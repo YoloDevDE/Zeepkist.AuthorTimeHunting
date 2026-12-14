@@ -253,3 +253,6 @@ costura_files.txt
 # accident - and the build embeds assets/icons/icons.png, so a clone without it does not compile.
 !/assets/icons/
 !/assets/icons/**
+
+# Python bytecode from running the tools.
+__pycache__/
