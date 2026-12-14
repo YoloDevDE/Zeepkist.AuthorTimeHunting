@@ -36,7 +36,8 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 
 	private const float _refreshInterval = 0.1f;
 
-	private static readonly float[] _weights = [0.1f, 0.45f, 0.45f];
+	/// <summary>The rank column's share of the table; name and time split the rest.</summary>
+	private const float _rankShare = 0.1f;
 
 	private static readonly Comparison<LeaderboardEntry> _byTime = (left, right) => left.Time.CompareTo(right.Time);
 
@@ -93,13 +94,7 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 
 		try
 		{
-			int first = FirstVisible();
-			int last = Mathf.Min(first + _maxRows, _entries.Count);
-
-			for (int i = first; i < last; i++)
-			{
-				DrawRow(gui, _entries[i], i + 1);
-			}
+			DrawTable(gui);
 
 			_contentHeight = UiMetrics.ContentHeight(gui);
 		}
@@ -109,21 +104,34 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 		}
 	}
 
-	private static void DrawRow(ImGui gui, LeaderboardEntry entry, int rank)
+	private void DrawTable(ImGui gui)
 	{
-		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight());
-		float size = gui.Style.Layout.TextSize;
+		int first = FirstVisible();
+		int last = Mathf.Min(first + _maxRows, _entries.Count);
 
-		Color32 rankColour = entry.IsLocal ? UiText.Default(gui) : UiText.Muted(gui);
+		gui.BeginTable(3);
+		gui.TableSetColumnWidth(0, gui.GetLayoutWidth() * _rankShare);
 
-		UiText.Draw(gui, UiNumbers.Text(rank), rankColour, Cell(row, 0), size * 0.9f, 0f);
-		UiText.Draw(gui, entry.Name, entry.Colour, Cell(row, 1), size, 0f);
-		UiText.Draw(gui, entry.Text, entry.Colour, Cell(row, 2), size, 1f);
+		for (int i = first; i < last; i++)
+		{
+			DrawRow(gui, _entries[i], i + 1);
+		}
+
+		gui.EndTable();
 	}
 
-	private static ImRect Cell(ImRect row, int column)
+	private static void DrawRow(ImGui gui, LeaderboardEntry entry, int rank)
 	{
-		return UiWidgets.Cell(row, _weights, column);
+		ImTextSettings right = new(gui.Style.Layout.TextSize, 1f);
+		Color32 rankColour = entry.IsLocal ? UiText.Default(gui) : UiText.Muted(gui);
+
+		gui.TableNextRow();
+		gui.TableNextColumn();
+		gui.Text(UiNumbers.Text(rank).AsSpan(), rankColour);
+		gui.TableNextColumn();
+		gui.Text(entry.Name.AsSpan(), entry.Colour);
+		gui.TableNextColumn();
+		gui.Text(entry.Text.AsSpan(), in right, entry.Colour);
 	}
 
 	private static float YourTime(AthCtx ctx)

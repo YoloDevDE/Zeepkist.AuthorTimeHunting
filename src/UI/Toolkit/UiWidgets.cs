@@ -83,12 +83,20 @@ public static class UiWidgets
 		return clicked;
 	}
 
-	public static void Row(ImGui gui, ImRect rect, string label, string value, Color32 valueColour)
+	/// <summary>A two column table for <see cref="Line" />s, its first column as wide as a label needs.</summary>
+	public static void BeginLines(ImGui gui)
 	{
-		ImRect labelRect = rect.TakeLeft(UiMetrics.LabelWidth(rect.W), out ImRect valueRect);
+		gui.BeginTable(2);
+		gui.TableSetColumnWidth(0, UiMetrics.LabelWidth(gui.GetLayoutWidth()));
+	}
 
-		UiText.Left(gui, label, UiText.Muted(gui), labelRect);
-		UiText.Left(gui, value, valueColour, valueRect);
+	public static void Line(ImGui gui, string label, string value, Color32 valueColour)
+	{
+		gui.TableNextRow();
+		gui.TableNextColumn();
+		gui.Text(label.AsSpan(), UiText.Muted(gui));
+		gui.TableNextColumn();
+		gui.Text(value.AsSpan(), valueColour);
 	}
 
 	/// <summary>

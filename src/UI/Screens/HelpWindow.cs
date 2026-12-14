@@ -84,38 +84,33 @@ public class HelpWindow : IZeepGUIDrawer
 	{
 		IGamemode mode = Plugin.Instance.Services.Gamemodes.Selected;
 
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), "GAMEMODE");
-		UiText.Left(gui, mode.DisplayName, Color.Zeepkist.Medal.Author, UiMetrics.Row(gui, 1f));
-		UiText.Paragraph(gui, mode.Description, UiText.Muted(gui));
+		gui.Separator("GAMEMODE".AsSpan());
+		gui.Text(mode.DisplayName.AsSpan(), Color.Zeepkist.Medal.Author);
+		gui.Text(mode.Description.AsSpan(), UiText.Muted(gui), true);
 		gui.AddSpacing();
 	}
 
 	private static void DrawWindows(ImGui gui)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), "THE WINDOWS");
+		gui.Separator("THE WINDOWS".AsSpan());
 
-		UiText.Paragraph(gui,
-			"Every window ATH draws can be switched on and off under Settings in the main menu. The run HUD "
-			+ "sits across the top, the level and the controls in the corners, and none of them can get lost - "
-			+ "the list is always there.", UiText.Default(gui));
+		gui.Text(("Every window ATH draws can be switched on and off under Settings in the main menu. The run HUD "
+		          + "sits across the top, the level and the controls in the corners, and none of them can get lost - "
+		          + "the list is always there.").AsSpan(), true);
 
 		gui.AddSpacing();
-
-		UiText.Paragraph(gui,
-			"The skip buttons stay dead unless the lobby is actually racing.", UiText.Muted(gui));
-
+		gui.Text("The skip buttons stay dead unless the lobby is actually racing.".AsSpan(), UiText.Muted(gui), true);
 		gui.AddSpacing();
 	}
 
 	private static void DrawWayIn(ImGui gui)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), "THE WAY IN");
+		gui.Separator("THE WAY IN".AsSpan());
 
-		UiText.Left(gui, "/ath", Color.Style.Text.Command, UiMetrics.Row(gui, 1f));
-		UiText.Paragraph(gui,
-			"The mod's only chat command, and the same thing as clicking ATH in the game's top bar: it opens "
-			+ "the main menu. Starting, stopping, restarting and the history all live in there.",
-			UiText.Muted(gui));
+		gui.Text("/ath".AsSpan(), Color.Style.Text.Command);
+		gui.Text(("The mod's only chat command, and the same thing as clicking ATH in the game's top bar: it opens "
+		          + "the main menu. Starting, stopping, restarting and the history all live in there.").AsSpan(),
+			UiText.Muted(gui), true);
 
 		gui.AddSpacing();
 	}

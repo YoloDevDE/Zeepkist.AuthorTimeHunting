@@ -1,3 +1,4 @@
+using System;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -13,9 +14,9 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The five things a player does to a running hunt: skip, report broken, pause, restart, stop.
-///     Drawn into the drawer under <see cref="RunOverlay" />, which decides when and where.
+///     Plain buttons in the drawer under <see cref="RunOverlay" />, icon tiles on the main menu.
 /// </summary>
-public class ControlPanel
+public static class ControlPanel
 {
 	private const int _buttons = 5;
 
@@ -24,38 +25,33 @@ public class ControlPanel
 	/// <summary>Barely wider than tall: the caption under the icon sets the width.</summary>
 	private const float _tileAspect = 1.05f;
 
-	private const float _tileRows = 1.25f;
-
-	/// <summary>The skip price above the row, shrunk with the tiles so the drawer stays one block.</summary>
-	private const float _captionRows = 0.75f;
-
-	private float _height;
-
-	/// <summary>
-	///     How far the drawer has to open to show all of this, measured on the last frame drawn.
-	///     The guess in rows only stands until the first measurement.
-	/// </summary>
-	public float Height(ImGui gui)
+	/// <summary>The skip price over a row of the five as plain buttons, each a fifth of the width.</summary>
+	public static void Draw(ImGui gui, AthController run, RunHudView view)
 	{
-		float fallback = gui.GetRowHeight() * (_tileRows + _captionRows + 0.4f);
+		ImTextSettings caption = new(gui.Style.Layout.TextSize * 0.8f, 0.5f);
+		float width = (gui.GetLayoutWidth() - gui.Style.Layout.Spacing * (_buttons - 1)) / _buttons;
+		ImSize size = new(width, UiMetrics.ButtonHeight(gui));
 
-		return (_height > 0f ? _height : fallback) + UiMetrics.Margin(gui);
-	}
+		gui.Text(view.SkipType.AsSpan(), in caption, view.SkipColour);
+		gui.BeginHorizontal();
+		DrawSkips(gui, size);
 
-	public void Draw(ImGui gui, ImRect rect, AthController run, RunHudView view)
-	{
-		gui.Layout.Push(ImAxis.Vertical, rect);
-
-		try
+		if (gui.Button((view.Paused ? "Resume" : "Pause").AsSpan(), size))
 		{
-			DrawControls(gui, run, view);
+			TogglePause(run, view);
+		}
 
-			_height = UiMetrics.ContentHeight(gui);
-		}
-		finally
+		if (gui.Button("Restart".AsSpan(), size))
 		{
-			gui.Layout.Pop();
+			AthRequests.Restart();
 		}
+
+		if (gui.Button(_stopLabel.AsSpan(), size))
+		{
+			AthRequests.Stop();
+		}
+
+		gui.EndHorizontal();
 	}
 
 	/// <summary>
@@ -104,12 +100,22 @@ public class ControlPanel
 		return new ImRect(row.X + (row.W - width) * 0.5f, row.Y, width, height);
 	}
 
-	private static void DrawControls(ImGui gui, AthController run, RunHudView view)
+	/// <summary>The two ways off a level, dead unless the lobby is racing.</summary>
+	private static void DrawSkips(ImGui gui, ImSize size)
 	{
-		UiText.Centre(gui, view.SkipType, view.SkipColour, UiMetrics.Row(gui, _captionRows),
-			gui.Style.Layout.TextSize * 0.8f);
+		gui.BeginReadOnly(!GameStateObserver.IsRacing);
 
-		Buttons(gui, Strip(gui), run, view, _stopLabel);
+		if (gui.Button("Skip".AsSpan(), size))
+		{
+			ChatApi.SendMessage("/fs");
+		}
+
+		if (gui.Button("Broken".AsSpan(), size))
+		{
+			AthRequests.SkipBroken();
+		}
+
+		gui.EndReadOnly();
 	}
 
 	private static void TogglePause(AthController run, RunHudView view)
@@ -122,14 +128,6 @@ public class ControlPanel
 		}
 
 		run.PauseRun();
-	}
-
-	/// <summary>Five tiles in the middle of the drawer rather than stretched across it.</summary>
-	private static ImRect Strip(ImGui gui)
-	{
-		float height = gui.GetRowHeight() * _tileRows;
-
-		return Centred(gui, gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), height), height);
 	}
 
 	private static ImRect Tile(ImGui gui, ImRect strip, int index)

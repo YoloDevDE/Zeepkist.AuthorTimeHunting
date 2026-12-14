@@ -96,13 +96,14 @@ public class DebugPanel : IZeepGUIDrawer
 
 	private static void DrawGameState(ImGui gui)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GAME");
-
+		gui.Separator("GAME".AsSpan());
+		UiWidgets.BeginLines(gui);
 		Line(gui, "Lobby", GameStateObserver.LobbyState.ToString());
 		Line(gui, "Online", GameStateObserver.IsInOnlineLobby.ToString());
 		Line(gui, "Racing", GameStateObserver.IsRacing.ToString());
 		Line(gui, "Level ready", GameStateObserver.IsLevelReady.ToString());
 		Line(gui, "Playlist", PlaylistPosition());
+		gui.EndTable();
 		gui.AddSpacing();
 	}
 
@@ -120,17 +121,18 @@ public class DebugPanel : IZeepGUIDrawer
 
 	private static void DrawRunState(ImGui gui, AthController run)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "RUN");
+		gui.Separator("RUN".AsSpan());
 
 		if (run == null)
 		{
-			Line(gui, "State", "idle");
+			gui.Text("idle".AsSpan(), UiText.Muted(gui));
 			gui.AddSpacing();
 			return;
 		}
 
 		AthCtx ctx = run.Ctx;
 
+		UiWidgets.BeginLines(gui);
 		Line(gui, "State", run.CurrentLeafState?.GetType().Name ?? "none");
 		Line(gui, "Gamemode", run.Gamemode.DisplayName);
 		Line(gui, "Paused", ctx.IsPaused.ToString());
@@ -141,30 +143,33 @@ public class DebugPanel : IZeepGUIDrawer
 		Line(gui, "Free skips", UiNumbers.Text(ctx.AvaiableFreeSkips));
 		Line(gui, "Duplicates", UiNumbers.Text(ctx.ConsecutiveDuplicateCount));
 		Line(gui, "Broken in a row", UiNumbers.Text(ctx.ConsecutiveBrokenCount));
+		gui.EndTable();
 		gui.AddSpacing();
 	}
 
 	private static void DrawLevelPool(ImGui gui, AthController run)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "LEVEL POOL");
+		gui.Separator("LEVEL POOL".AsSpan());
 
 		if (run == null)
 		{
-			Line(gui, "Pool", "no run");
+			gui.Text("no run".AsSpan(), UiText.Muted(gui));
 			gui.AddSpacing();
 			return;
 		}
 
 		RandomLevelService pool = run.RandomLevels;
 
+		UiWidgets.BeginLines(gui);
 		Line(gui, "This level", pool.SourceOf(run.Ctx.CurrentLevel?.LevelUid) ?? "lobby playlist");
 		Line(gui, "Last batch", pool.LastSource ?? "not fetched yet");
 		Line(gui, "Cached", UiNumbers.Text(pool.CachedCount));
 		Line(gui, "Drawn", UiNumbers.Text(pool.PlayedCount));
 		Line(gui, "Seen", UiNumbers.Text(pool.FetchedCount));
 		Line(gui, "Last", pool.LastDrawn ?? "none");
+		gui.EndTable();
 
-		if (UiWidgets.Button(gui, UiMetrics.ButtonRow(gui), "Fetch a level"))
+		if (gui.Button("Fetch a level".AsSpan()))
 		{
 			_ = TestDrawAsync(pool);
 		}
@@ -188,34 +193,32 @@ public class DebugPanel : IZeepGUIDrawer
 
 	private static void DrawActions(ImGui gui, AthController run)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GRANT A TIME");
+		gui.Separator("GRANT A TIME".AsSpan());
 
 		if (run?.Ctx.CurrentLevel == null)
 		{
-			UiText.Left(gui, "No level loaded.", UiText.Muted(gui), UiMetrics.Row(gui, 1f));
+			gui.Text("No level loaded.".AsSpan(), UiText.Muted(gui));
 			return;
 		}
 
 		Level level = run.Ctx.CurrentLevel;
-		ImRect row = UiMetrics.ButtonRow(gui);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.None, "Author",
-			    Color.Zeepkist.Medal.Author))
+		if (gui.Button("Author".AsSpan()))
 		{
 			Grant(run, (float)level.AuthorTime - Random.Range(0.05f, _spread));
 		}
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.None, "Gold", Color.Zeepkist.Medal.Gold))
+		if (gui.Button("Gold".AsSpan()))
 		{
 			Grant(run, (float)level.GoldTime - Random.Range(0.05f, _spread));
 		}
 
-		if (UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.None, "Missed", Color.Style.Action.Broken))
+		if (gui.Button("Missed".AsSpan()))
 		{
 			Grant(run, (float)level.GoldTime + Random.Range(0.05f, _spread));
 		}
 
-		UiText.Left(gui, "Only improvements stick.", UiText.Muted(gui), UiMetrics.Row(gui, 0.9f));
+		gui.Text("Only improvements stick.".AsSpan(), UiText.Muted(gui));
 	}
 
 	private static void Grant(AthController run, float time)
@@ -232,7 +235,7 @@ public class DebugPanel : IZeepGUIDrawer
 
 	private static void Line(ImGui gui, string label, string value)
 	{
-		UiWidgets.Row(gui, UiMetrics.Row(gui, 1f), label, value, UiText.Default(gui));
+		UiWidgets.Line(gui, label, value, UiText.Default(gui));
 	}
 
 	private float Height(ImGui gui)

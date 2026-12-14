@@ -104,12 +104,13 @@ public class StatusWindow : IZeepGUIDrawer
 	{
 		HealthService health = Plugin.Instance.Services.Health;
 
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "BACKENDS");
-
+		gui.Separator("BACKENDS".AsSpan());
+		UiWidgets.BeginLines(gui);
 		DrawHealth(gui, health.GraphQl);
 		DrawHealth(gui, health.Gtr);
+		gui.EndTable();
 
-		if (UiWidgets.Button(gui, UiMetrics.ButtonRow(gui), health.IsChecking ? "Checking..." : "Check again"))
+		if (gui.Button((health.IsChecking ? "Checking..." : "Check again").AsSpan()))
 		{
 			health.Refresh();
 		}
@@ -119,16 +120,8 @@ public class StatusWindow : IZeepGUIDrawer
 
 	private static void DrawHealth(ImGui gui, HealthStatus status)
 	{
-		ImRect row = UiMetrics.Row(gui, 1.2f);
-
-		float dotSize = row.H;
-		ImRect dot = row.TakeLeft(dotSize, gui.Style.Layout.InnerSpacing, out ImRect rest);
-
-		gui.Canvas.Circle(dot.Center, dotSize * 0.28f, DotColour(status));
-		UiWidgets.Row(gui, rest, status.Name, status.Verdict, DotColour(status));
-
-		UiText.Draw(gui, status.Detail ?? "", UiText.Muted(gui), UiMetrics.Row(gui, 0.9f),
-			gui.Style.Layout.TextSize * 0.85f, 0f);
+		UiWidgets.Line(gui, status.Name, status.Verdict, DotColour(status));
+		gui.Text((status.Detail ?? "").AsSpan(), UiText.Muted(gui), true);
 	}
 
 	private static Color32 DotColour(HealthStatus status)
@@ -143,23 +136,25 @@ public class StatusWindow : IZeepGUIDrawer
 
 	private void DrawLevel(ImGui gui)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "CURRENT LEVEL");
+		gui.Separator("CURRENT LEVEL".AsSpan());
 
 		AthController run = ActiveRun;
 		Level level = run?.Ctx.CurrentLevel;
 
 		if (level == null)
 		{
-			UiText.Left(gui, "No hunt running.", UiText.Muted(gui), UiMetrics.Row(gui, 1f));
+			gui.Text("No hunt running.".AsSpan(), UiText.Muted(gui));
 
 			return;
 		}
 
 		string source = run.RandomLevels.SourceOf(level.LevelUid) ?? _lobbySource;
 
-		UiWidgets.Row(gui, UiMetrics.Row(gui, 1f), "Source", source, SourceColour(source));
-		UiWidgets.Row(gui, UiMetrics.Row(gui, 1f), "Level", level.Name, Color.Style.Text.LevelName);
-		UiWidgets.Row(gui, UiMetrics.Row(gui, 1f), "Author", level.Author, Color.Style.Text.AuthorName);
+		UiWidgets.BeginLines(gui);
+		UiWidgets.Line(gui, "Source", source, SourceColour(source));
+		UiWidgets.Line(gui, "Level", level.Name, Color.Style.Text.LevelName);
+		UiWidgets.Line(gui, "Author", level.Author, Color.Style.Text.AuthorName);
+		gui.EndTable();
 	}
 
 	private static Color32 SourceColour(string source)

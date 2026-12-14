@@ -18,7 +18,7 @@ public class ModServices
 		Toolbar = new AthToolbar(this);
 		DebugToolbar = new AthDebugToolbar(this);
 		Health = new HealthService(GraphQL);
-		RunOverlay = new RunOverlay(Control, Medals);
+		RunOverlay = new RunOverlay(Medals);
 		Results = new ResultsScreen(Medals);
 		LevelSummary = new LevelSummaryOverlay(Medals);
 		Loading = new LoadingOverlay(Thumbnail);
@@ -47,9 +47,6 @@ public class ModServices
 	public AthMenu Menu { get; }
 
 	public StatusWindow Status { get; } = new();
-
-	/// <summary>Not a drawer of its own: <see cref="RunOverlay" /> draws it.</summary>
-	public ControlPanel Control { get; } = new();
 
 	public RunOverlay RunOverlay { get; }
 

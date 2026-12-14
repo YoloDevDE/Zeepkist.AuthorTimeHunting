@@ -103,14 +103,18 @@ public class WelcomeWindow : IZeepGUIDrawer
 	{
 		float text = gui.Style.Layout.TextSize;
 
-		UiText.Centre(gui, "WELCOME TO", UiText.Muted(gui), UiMetrics.Row(gui, 1f), text * 0.9f);
-		UiText.Centre(gui, "Author Time Hunting", UiText.Default(gui), UiMetrics.Row(gui, _titleSize * 1.2f),
-			text * _titleSize);
-		UiText.Centre(gui, "Beat the author's time. Then do it again, until the hour is gone.",
-			Color.Zeepkist.Medal.Author,
-			UiMetrics.Row(gui, 1.3f), text * 1.05f);
+		Centered(gui, "WELCOME TO", UiText.Muted(gui), text * 0.9f);
+		Centered(gui, "Author Time Hunting", UiText.Default(gui), text * _titleSize);
+		Centered(gui, "Beat the author's time. Then do it again, until the hour is gone.",
+			Color.Zeepkist.Medal.Author, text * 1.05f);
 
 		gui.AddSpacing();
+	}
+
+	private static void Centered(ImGui gui, string text, Color32 colour, float size)
+	{
+		ImTextSettings settings = new(size, 0.5f, 0f, true);
+		gui.Text(text.AsSpan(), in settings, colour);
 	}
 
 	private void DrawBody(ImGui gui)
@@ -150,29 +154,30 @@ public class WelcomeWindow : IZeepGUIDrawer
 	{
 		float text = gui.Style.Layout.TextSize;
 
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), "THE GAMEMODE");
+		gui.Separator("THE GAMEMODE".AsSpan());
 
 		foreach (WelcomeMode mode in _modes)
 		{
 			DrawGamemode(gui, mode, text);
 		}
 
-		UiText.Paragraph(gui,
-			"More modes are on the way. Classic is the one that exists today, and it is the one every "
-			+ "other mode will be measured against.", UiText.Muted(gui));
+		gui.Text(("More modes are on the way. Classic is the one that exists today, and it is the one every "
+		          + "other mode will be measured against.").AsSpan(), UiText.Muted(gui), true);
 
 		gui.AddSpacing();
 	}
 
 	private static void DrawGamemode(ImGui gui, WelcomeMode mode, float text)
 	{
-		UiText.Draw(gui, mode.Name, Color.Zeepkist.Medal.Author, UiMetrics.Row(gui, 1.3f), text * 1.15f, 0f);
-		UiText.Paragraph(gui, mode.Description, UiText.Default(gui));
+		ImTextSettings name = new(text * 1.15f, 0f, 0f, false);
+
+		gui.Text(mode.Name.AsSpan(), in name, Color.Zeepkist.Medal.Author);
+		gui.Text(mode.Description.AsSpan(), true);
 		gui.AddSpacing();
 
 		foreach (string rule in mode.Rules)
 		{
-			UiText.Paragraph(gui, rule, UiText.Default(gui));
+			gui.Text(rule.AsSpan(), true);
 		}
 
 		gui.AddSpacing();
@@ -180,40 +185,40 @@ public class WelcomeWindow : IZeepGUIDrawer
 
 	private static void DrawBrokenLevels(ImGui gui)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), "WHEN A LEVEL IS BROKEN");
+		gui.Separator("WHEN A LEVEL IS BROKEN".AsSpan());
 
-		UiText.Paragraph(gui,
-			"The workshop has levels that simply cannot be finished - a checkpoint that never arms, a jump "
+		gui.Text(("The workshop has levels that simply cannot be finished - a checkpoint that never arms, a jump "
 			+ "that does not exist any more, an author time nobody including the author has ever driven. "
 			+ "'Level is Broken' throws that level out, refunds every second you spent on it, and draws "
-			+ "another one.", UiText.Default(gui));
+			+ "another one.").AsSpan(), true);
 
 		gui.AddSpacing();
 
-		UiText.Paragraph(gui,
-			"Which is exactly why it must not be used on a level that is merely hard. A run where the hard "
+		gui.Text(("Which is exactly why it must not be used on a level that is merely hard. A run where the hard "
 			+ "ones were declared broken is not a run - there is nothing left in it to be proud of, and "
 			+ "nothing in it worth comparing to anybody else's. Hard levels get skipped, at the price the "
-			+ "gamemode asks. Broken ones get reported.", Color.Style.Status.Alert);
+			+ "gamemode asks. Broken ones get reported.").AsSpan(), Color.Style.Status.Alert, true);
 
 		gui.AddSpacing();
 	}
 
 	private void DrawFooter(ImGui gui)
 	{
-		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), UiMetrics.ButtonHeight(gui));
+		ImSize half = new((gui.GetLayoutWidth() - gui.Style.Layout.Spacing) * 0.5f, UiMetrics.ButtonHeight(gui));
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Info, "How do I use this?",
-			    Color.Style.Action.Restart))
+		gui.BeginHorizontal();
+
+		if (gui.Button("How do I use this?".AsSpan(), half))
 		{
 			Plugin.Instance.Services.Help.Visible = true;
 		}
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Play, "Let's hunt",
-			    Color.Style.Action.Resume))
+		if (gui.Button("Let's hunt".AsSpan(), half))
 		{
 			Visible = false;
 		}
+
+		gui.EndHorizontal();
 	}
 
 	private static WelcomeMode[] BuildModes()
