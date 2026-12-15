@@ -4,6 +4,7 @@ using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
+using Imui.Style;
 using UnityEngine;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -77,7 +78,12 @@ public class WelcomeWindow : IZeepGUIDrawer
 
 		bool open = true;
 
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags))
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
 		{
 			return;
 		}
@@ -106,7 +112,7 @@ public class WelcomeWindow : IZeepGUIDrawer
 		Centered(gui, "WELCOME TO", UiText.Muted(gui), text * 0.9f);
 		Centered(gui, "Author Time Hunting", UiText.Default(gui), text * _titleSize);
 		Centered(gui, "Beat the author's time. Then do it again, until the hour is gone.",
-			Color.Zeepkist.Medal.Author, text * 1.05f);
+			Color.Zeepkist.Medal.AuthorText, text * 1.05f);
 
 		gui.AddSpacing();
 	}
@@ -169,9 +175,9 @@ public class WelcomeWindow : IZeepGUIDrawer
 
 	private static void DrawGamemode(ImGui gui, WelcomeMode mode, float text)
 	{
-		ImTextSettings name = new(text * 1.15f, 0f, 0f, false);
+		ImTextSettings name = new(text * 1.15f);
 
-		gui.Text(mode.Name.AsSpan(), in name, Color.Zeepkist.Medal.Author);
+		gui.Text(mode.Name.AsSpan(), in name, Color.Zeepkist.Medal.AuthorText);
 		gui.Text(mode.Description.AsSpan(), true);
 		gui.AddSpacing();
 
@@ -188,16 +194,16 @@ public class WelcomeWindow : IZeepGUIDrawer
 		gui.Separator("WHEN A LEVEL IS BROKEN".AsSpan());
 
 		gui.Text(("The workshop has levels that simply cannot be finished - a checkpoint that never arms, a jump "
-			+ "that does not exist any more, an author time nobody including the author has ever driven. "
-			+ "'Level is Broken' throws that level out, refunds every second you spent on it, and draws "
-			+ "another one.").AsSpan(), true);
+		          + "that does not exist any more, an author time nobody including the author has ever driven. "
+		          + "'Level is Broken' throws that level out, refunds every second you spent on it, and draws "
+		          + "another one.").AsSpan(), true);
 
 		gui.AddSpacing();
 
 		gui.Text(("Which is exactly why it must not be used on a level that is merely hard. A run where the hard "
-			+ "ones were declared broken is not a run - there is nothing left in it to be proud of, and "
-			+ "nothing in it worth comparing to anybody else's. Hard levels get skipped, at the price the "
-			+ "gamemode asks. Broken ones get reported.").AsSpan(), Color.Style.Status.Alert, true);
+		          + "ones were declared broken is not a run - there is nothing left in it to be proud of, and "
+		          + "nothing in it worth comparing to anybody else's. Hard levels get skipped, at the price the "
+		          + "gamemode asks. Broken ones get reported.").AsSpan(), Color.Style.Status.Alert, true);
 
 		gui.AddSpacing();
 	}

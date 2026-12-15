@@ -4,6 +4,5 @@ namespace AuthorTimeHunting.UI.Toolkit;
 public enum UiMedal
 {
 	Author,
-	Gold,
-	OhNo
+	Gold
 }

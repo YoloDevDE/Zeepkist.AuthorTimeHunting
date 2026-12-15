@@ -64,7 +64,7 @@ public class RunReportView
 			Summary =
 			[
 				new ReportRow("Levels Played", ctx.Levels.Count.ToString()),
-				new ReportRow("Author Times", ctx.AuthorMedals.ToString(), Color.Zeepkist.Medal.Author),
+				new ReportRow("Author Times", ctx.AuthorMedals.ToString(), Color.Zeepkist.Medal.AuthorText),
 				new ReportRow("Gold Skips", ctx.GoldMedals.ToString(), Color.Zeepkist.Medal.Gold),
 				new ReportRow("Penalty Skips", ctx.Penalties.ToString(), Color.Style.Status.Penalty),
 				new ReportRow("Time Budget", TimeSpan.FromMilliseconds(ctx.Duration).ToFormattedString()),
@@ -118,7 +118,7 @@ public class RunReportView
 			Summary =
 			[
 				new ReportRow("Levels Played", record.LevelsPlayed.ToString()),
-				new ReportRow("Author Times", record.AuthorMedals.ToString(), Color.Zeepkist.Medal.Author),
+				new ReportRow("Author Times", record.AuthorMedals.ToString(), Color.Zeepkist.Medal.AuthorText),
 				new ReportRow("Gold Skips", record.GoldMedals.ToString(), Color.Zeepkist.Medal.Gold),
 				new ReportRow("Penalty Skips", record.Penalties.ToString(), Color.Style.Status.Penalty),
 				new ReportRow("Time Budget", TimeSpan.FromMilliseconds(record.DurationMs).ToFormattedString()),
@@ -149,7 +149,7 @@ public class RunReportView
 	{
 		return level.Status switch
 		{
-			LevelStatus.Author => Color.Zeepkist.Medal.Author,
+			LevelStatus.Author => Color.Zeepkist.Medal.AuthorText,
 			LevelStatus.Gold => Color.Zeepkist.Medal.Gold,
 			LevelStatus.Free => Color.Style.Status.FreeSkip,
 			LevelStatus.Broken => Color.Style.Status.Warning,
@@ -297,7 +297,7 @@ public class RunReportView
 	{
 		return status switch
 		{
-			"Completed" => Color.Zeepkist.Medal.Author,
+			"Completed" => Color.Zeepkist.Medal.AuthorText,
 			"Gold-Skipped" => Color.Zeepkist.Medal.Gold,
 			"Free-Skipped" => Color.Style.Status.FreeSkip,
 			"Broken" => Color.Style.Status.Warning,

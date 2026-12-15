@@ -6,6 +6,7 @@ using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
+using Imui.Style;
 using UnityEngine;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -102,7 +103,12 @@ public class ResultsScreen : IZeepGUIDrawer
 
 		bool open = true;
 
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags))
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
 		{
 			return;
 		}
@@ -131,12 +137,13 @@ public class ResultsScreen : IZeepGUIDrawer
 
 		Centered(gui, report.Kicker, UiText.Muted(gui), text * 0.9f);
 		Centered(gui, report.PlayerName, UiText.Default(gui), text * _headlineSize);
-		Centered(gui, report.Headline, Color.Zeepkist.Medal.Author, text * 1.2f);
+		Centered(gui, report.Headline, Color.Zeepkist.Medal.AuthorText, text * 1.2f);
 
 		gui.BeginHorizontal();
-		DrawMedalCount(gui, third, medalRow, _medals.Author, report.AuthorMedals, Color.Zeepkist.Medal.Author);
+		DrawMedalCount(gui, third, medalRow, _medals.Author, report.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
 		DrawMedalCount(gui, third, medalRow, _medals.Gold, report.GoldMedals, Color.Zeepkist.Medal.Gold);
-		DrawMedalCount(gui, third, medalRow, _medals.OhNo, report.Penalties, Color.Style.Status.Penalty);
+		UiWidgets.IconCount(gui, gui.AddLayoutRect(third, medalRow), UiIcon.Skull, report.Penalties,
+			Color.Style.Status.Penalty);
 		gui.EndHorizontal();
 
 		gui.AddSpacing();
@@ -263,7 +270,7 @@ public class ResultsScreen : IZeepGUIDrawer
 		gui.AddSpacing();
 
 		UiWidgets.BeginLines(gui);
-		UiWidgets.Line(gui, "Author Time", level.AuthorTime, Color.Zeepkist.Medal.Author);
+		UiWidgets.Line(gui, "Author Time", level.AuthorTime, Color.Zeepkist.Medal.AuthorText);
 		UiWidgets.Line(gui, "Gold Time", level.GoldTime, Color.Zeepkist.Medal.Gold);
 		UiWidgets.Line(gui, "Your Best", level.BestWithDelta ?? "never finished",
 			level.BestWithDelta == null ? UiText.Muted(gui) : level.StatusColour);
@@ -339,7 +346,7 @@ public class ResultsScreen : IZeepGUIDrawer
 		gui.TableNextColumn();
 		gui.Text(record.Gamemode.AsSpan(), Color.Style.Text.Default);
 		gui.TableNextColumn();
-		gui.Text(record.Medals.AsSpan(), Color.Zeepkist.Medal.Author);
+		gui.Text(record.Medals.AsSpan(), Color.Zeepkist.Medal.AuthorText);
 		gui.TableNextColumn();
 		gui.Text(record.Levels.AsSpan(), in right, Color.Style.Text.Default);
 		gui.TableNextColumn();

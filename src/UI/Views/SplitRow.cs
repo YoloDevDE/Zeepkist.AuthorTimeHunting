@@ -6,7 +6,8 @@ namespace AuthorTimeHunting.UI.Views;
 /// </summary>
 public readonly struct SplitRow
 {
-	public SplitRow(string label, string time, string gap, SplitPace pace, string speed, SplitPace speedPace)
+	public SplitRow(string label, string time, string gap, SplitPace pace, string speed, SplitPace speedPace,
+		bool live, bool driven)
 	{
 		Label = label;
 		Time = time;
@@ -14,6 +15,8 @@ public readonly struct SplitRow
 		Pace = pace;
 		Speed = speed;
 		SpeedPace = speedPace;
+		Live = live;
+		Driven = driven;
 	}
 
 	public string Label { get; }
@@ -28,4 +31,10 @@ public readonly struct SplitRow
 	public string Speed { get; }
 
 	public SplitPace SpeedPace { get; }
+
+	/// <summary>The checkpoint being driven towards right now, its time still counting.</summary>
+	public bool Live { get; }
+
+	/// <summary>Whether <see cref="Time" /> is this attempt's own, rather than the time to beat there.</summary>
+	public bool Driven { get; }
 }

@@ -7,20 +7,28 @@ public class PluginConfig
 {
 	public PluginConfig(ConfigFile config)
 	{
-		RandomPlaylist = config.Bind("Gameplay", "RTM", true,
-			"If enabled, the levels will be random. If disabled, the current playlist will be used.");
+		Enabled = config.Bind("General", "Enabled", true,
+			"Turned off, ATH leaves the game alone: no button, no menu, no hooks, until it is turned on again.");
 
-		Duration = config.Bind("Gameplay", "Duration", 3600,
-			"Total run duration in seconds. Default is 3600 (60 minutes).");
+		Sounds = config.Bind("Sound", "Sounds", true, "Plays the start lights and the medal sounds.");
 
-		PenaltyTime = config.Bind("Gameplay", "Penalty Time", 300,
-			"Penalty time per failed level in seconds. Default is 300 (5 minutes).");
+		SoundVolume = config.Bind("Sound", "Volume", 100,
+			new ConfigDescription("How loud ATH's sounds are, in percent of the game's own gameplay volume.",
+				new AcceptableValueRange<int>(0, 100)));
 
 		SavePlaylistOnRunEnd = config.Bind("Misc", "Save Playlist on Run End", false,
 			"Literally what it says. what did you expect");
 
 		StartLights = config.Bind("Race Timer", "Start Lights", true,
 			"Replaces the running time with three lights during the start countdown.");
+
+		StartLightPitch = config.Bind("Race Timer", "Start Light Pitch", 0,
+			new ConfigDescription("Moves the start lights' chord up or down, in semitones.",
+				new AcceptableValueRange<int>(-12, 12)));
+
+		StartLightGoStep = config.Bind("Race Timer", "Start Light Go Step", 7,
+			new ConfigDescription("How far above the red and amber chord the green one is, in semitones. "
+			                      + "7 is a fifth, 12 an octave.", new AcceptableValueRange<int>(0, 24)));
 
 		Splits = config.Bind("Race Timer", "Checkpoint Splits", true,
 			"Lists every checkpoint of the level down the left of the screen, with the gap to your best run "
@@ -38,19 +46,23 @@ public class PluginConfig
 			+ "worth little if the times are not being recorded.");
 	}
 
+	public ConfigEntry<bool> Enabled { get; }
+
+	public ConfigEntry<bool> Sounds { get; }
+
+	public ConfigEntry<int> SoundVolume { get; }
+
 	public ConfigEntry<bool> SavePlaylistOnRunEnd { get; }
-
-	public ConfigEntry<bool> RandomPlaylist { get; }
-
-	public ConfigEntry<int> Duration { get; }
-
-	public ConfigEntry<int> PenaltyTime { get; }
 
 	public ConfigEntry<string> GraphQlUrl { get; }
 
 	public ConfigEntry<string> GtrUrl { get; }
 
 	public ConfigEntry<bool> StartLights { get; }
+
+	public ConfigEntry<int> StartLightPitch { get; }
+
+	public ConfigEntry<int> StartLightGoStep { get; }
 
 	public ConfigEntry<bool> Splits { get; }
 

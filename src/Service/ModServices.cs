@@ -1,8 +1,13 @@
+using System;
+using System.Threading.Tasks;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Screens;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Service;
 
@@ -12,6 +17,8 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class ModServices
 {
+	private RandomLevelService _preparedLevels;
+
 	public ModServices()
 	{
 		Playlist = new PlaylistService(WorkshopDownloads);
@@ -19,9 +26,10 @@ public class ModServices
 		DebugToolbar = new AthDebugToolbar(this);
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
+		LevelCard = new LevelCard(Medals);
 		Results = new ResultsScreen(Medals);
 		LevelSummary = new LevelSummaryOverlay(Medals);
-		Loading = new LoadingOverlay(Thumbnail);
+		Loading = new LoadingOverlay(Thumbnail, MenuBackground);
 		Menu = new AthMenu(MenuBackground);
 	}
 
@@ -50,13 +58,13 @@ public class ModServices
 
 	public RunOverlay RunOverlay { get; }
 
+	public LevelCard LevelCard { get; }
+
 	public DebugPanel Debug { get; } = new();
 
 	public LevelSummaryOverlay LevelSummary { get; }
 
 	public RaceTimeDisplay RaceTime { get; } = new();
-
-	public LeaderboardOverlay Leaderboard { get; } = new();
 
 	public SplitsOverlay Splits { get; } = new();
 
@@ -88,10 +96,10 @@ public class ModServices
 		RunHudView.Clear();
 
 		RunOverlay.ActiveRun = run;
+		LevelCard.ActiveRun = run;
 		Debug.ActiveRun = run;
 		Status.ActiveRun = run;
 		RaceTime.ActiveRun = run;
-		Leaderboard.ActiveRun = run;
 		Splits.ActiveRun = run;
 		Loading.ActiveRun = run;
 	}
@@ -110,8 +118,47 @@ public class ModServices
 		Results.Close();
 	}
 
+	/// <summary>
+	///     The level pool for a new hunt: the one prepared ahead, whose first level is already downloaded, and a
+	///     fresh one is prepared for the hunt after it.
+	/// </summary>
 	public RandomLevelService CreateRandomLevelService()
 	{
-		return new RandomLevelService(GraphQL, LocalLevelCache);
+		RandomLevelService levels = _preparedLevels ?? new RandomLevelService(GraphQL, LocalLevelCache);
+
+		PrepareNextHunt();
+
+		return levels;
+	}
+
+	/// <summary>
+	///     Picks the first level of the next hunt now and downloads it, so its picture is ready by the time the hunt
+	///     shows it. Called once the game is up, and again whenever a hunt takes the prepared pool.
+	/// </summary>
+	public void PrepareNextHunt()
+	{
+		_preparedLevels = new RandomLevelService(GraphQL, LocalLevelCache);
+		_ = PrepareAsync(_preparedLevels);
+	}
+
+	private async Task PrepareAsync(RandomLevelService levels)
+	{
+		try
+		{
+			LevelItem first = await levels.PeekNextLevelAsync();
+
+			if (first == null)
+			{
+				return;
+			}
+
+			await WorkshopDownloads.EnsureDownloadedAsync(first.ToOnlineZeepLevel());
+			LevelThumbnails.Get(first.FileUid);
+			Logger.LogInfo($"ModServices: The next hunt starts on '{first.Name}', downloaded ahead.");
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"ModServices: Could not prepare the next hunt's first level: {e.Message}");
+		}
 	}
 }

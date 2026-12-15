@@ -44,6 +44,21 @@ public class MatchHistoryService
 		Save(records);
 	}
 
+	/// <summary>Forgets every run, on disk as well.</summary>
+	public void Clear()
+	{
+		_records = [];
+
+		try
+		{
+			File.Delete(Path);
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"MatchHistoryService: Could not delete {Path}: {e.Message}");
+		}
+	}
+
 	private static List<RunRecord> Load()
 	{
 		try

@@ -83,10 +83,22 @@ public class Level
 	} = -1f;
 
 	/// <summary>
-	///     The best each checkpoint has been driven, which is what an attempt is measured against.
-	///     Kept per checkpoint so it survives every respawn; <see cref="SplitSet.Best" /> says what "better" means.
+	///     What an attempt is measured against: the checkpoints of the fastest finished run, or, until there is one,
+	///     the best each checkpoint has been driven by any attempt at all.
 	/// </summary>
-	public SplitSet BestSplits { get; private set; } = SplitSet.Empty;
+	public SplitSet ReferenceSplits => HasFinishedReference ? PersonalBestSplits : BestSplits;
+
+	/// <summary>Whether <see cref="ReferenceSplits" /> comes from a finished run.</summary>
+	public bool HasFinishedReference => PersonalBestSplits.Count > 0;
+
+	/// <summary>
+	///     The best each checkpoint has been driven, finished or not. Kept per checkpoint so it survives every
+	///     respawn; <see cref="SplitSet.Best" /> says what "better" means.
+	/// </summary>
+	private SplitSet BestSplits { get; set; } = SplitSet.Empty;
+
+	/// <summary>The checkpoints of the fastest finished run, empty until a run is finished.</summary>
+	private SplitSet PersonalBestSplits { get; set; } = SplitSet.Empty;
 
 	/// <summary>
 	///     What the attempt being driven has done so far. It is not part of the reference yet - it
@@ -174,17 +186,33 @@ public class Level
 
 	/// <summary>
 	///     A finished attempt. Whether it is the new best is what <see cref="PersonalBestTime" />
-	///     answers by either taking the time or leaving it; the checkpoints it went through are
-	///     <see cref="TrackSplits" />'s business either way.
+	///     answers by either taking the time or leaving it; a new best also becomes the split reference.
 	/// </summary>
 	public void RecordRun(float time)
 	{
+		float previous = PersonalBestTime;
+
 		PersonalBestTime = time;
+
+		if (PersonalBestTime == previous)
+		{
+			return;
+		}
+
+		PersonalBestSplits = AttemptSplits;
 	}
 
-	/// <summary>Where the attempt being driven has got to, as the game last reported it.</summary>
+	/// <summary>
+	///     Where the attempt being driven has got to, as the game last reported it. The game empties its list on a
+	///     respawn, sometimes before the round start reaches the hunt, so a shorter list seals the old attempt first.
+	/// </summary>
 	public void TrackSplits(SplitSet splits)
 	{
+		if (splits.Count < AttemptSplits.Count)
+		{
+			SealAttempt();
+		}
+
 		AttemptSplits = splits;
 	}
 
@@ -212,7 +240,7 @@ public class Level
 	/// <summary>
 	///     A fresh level has no attempts on it. They are counted when the zeepkists are actually
 	///     released, so that during a countdown the attempt about to start is always
-	///     <c>Attempt + 1</c> - which is what the start lights put on screen.
+	///     <c>Attempt + 1</c>.
 	/// </summary>
 	public void Start()
 	{

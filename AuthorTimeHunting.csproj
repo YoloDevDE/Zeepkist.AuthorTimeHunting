@@ -33,8 +33,8 @@
     <ItemGroup>
         <PackageReference Include="GraphQL.Client" Version="6.1.0"/>
         <PackageReference Include="GraphQL.Client.Serializer.Newtonsoft" Version="6.1.0"/>
-        <PackageReference Include="Zeepkist.GameLibs" Version="18.18.2108" PrivateAssets="all" />
-        <PackageReference Include="ZeepSDK" Version="3.0.1" PrivateAssets="all" />
+        <PackageReference Include="Zeepkist.GameLibs" Version="18.18.2108" PrivateAssets="all"/>
+        <PackageReference Include="ZeepSDK" Version="3.0.1" PrivateAssets="all"/>
 
         <!-- Costura embeds the dependencies above into the plugin DLL. -->
         <PackageReference Include="Fody" Version="6.9.3" PrivateAssets="all"/>

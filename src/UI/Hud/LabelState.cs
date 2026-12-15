@@ -1,5 +1,4 @@
 using TMPro;
-using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Hud;
 
@@ -7,22 +6,23 @@ namespace AuthorTimeHunting.UI.Hud;
 public readonly struct LabelState
 {
 	public LabelState(TextOverflowModes overflow, bool autoSizing, float fontSize, bool wordWrapping,
-		Vector2 position, TMP_SpriteAsset spriteAsset)
+		TMP_SpriteAsset spriteAsset, TextAlignmentOptions alignment)
 	{
 		Overflow = overflow;
 		AutoSizing = autoSizing;
 		FontSize = fontSize;
 		WordWrapping = wordWrapping;
-		Position = position;
 		SpriteAsset = spriteAsset;
+		Alignment = alignment;
 	}
 
 	public TextOverflowModes Overflow { get; }
 	public bool AutoSizing { get; }
 	public float FontSize { get; }
 	public bool WordWrapping { get; }
-	public Vector2 Position { get; }
 
 	/// <summary>Normally none at all - a label picks TMP's default until it is handed its own.</summary>
 	public TMP_SpriteAsset SpriteAsset { get; }
+
+	public TextAlignmentOptions Alignment { get; }
 }

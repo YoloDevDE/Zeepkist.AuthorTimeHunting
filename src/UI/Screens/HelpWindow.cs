@@ -4,6 +4,7 @@ using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
+using Imui.Style;
 using UnityEngine;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -56,7 +57,12 @@ public class HelpWindow : IZeepGUIDrawer
 
 		bool open = true;
 
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags))
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
 		{
 			return;
 		}
@@ -85,7 +91,7 @@ public class HelpWindow : IZeepGUIDrawer
 		IGamemode mode = Plugin.Instance.Services.Gamemodes.Selected;
 
 		gui.Separator("GAMEMODE".AsSpan());
-		gui.Text(mode.DisplayName.AsSpan(), Color.Zeepkist.Medal.Author);
+		gui.Text(mode.DisplayName.AsSpan(), Color.Zeepkist.Medal.AuthorText);
 		gui.Text(mode.Description.AsSpan(), UiText.Muted(gui), true);
 		gui.AddSpacing();
 	}

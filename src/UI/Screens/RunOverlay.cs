@@ -1,13 +1,12 @@
 using System;
 using AuthorTimeHunting.States.Ath.StateMachine;
-using AuthorTimeHunting.States.Ath.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
-using Imui.Rendering;
+using Imui.Style;
 using UnityEngine;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -15,87 +14,88 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The hunt as a bar across the top: the hour in the middle, the hunt to its left, the level to its right,
-///     and the controls underneath while the pointer is in use. Folds to its first line while driving - see
-///     <see cref="Stage" />.
+///     The Run Bar: the hunt as a slim bar pinned to the top center. The score on the left, the time left in the
+///     middle, what a skip costs on the right, the timeline under all three. Moving the mouse slides the Run
+///     Controls out underneath; the level itself is the <see cref="LevelCard" />'s.
 /// </summary>
 public class RunOverlay : IZeepGUIDrawer
 {
-	private const string _windowTitle = "ATH Bar";
+	private const string _windowTitle = "ATH Run Bar";
 
 	private const ImWindowFlag _windowFlags =
 		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
-	private const float _widthFraction = 0.58f;
-	private const float _minWidth = 640f;
-	private const float _maxWidth = 1180f;
+	private const float _widthFraction = 0.34f;
+	private const float _minWidth = 520f;
+	private const float _maxWidth = 760f;
 
-	/// <summary>How tall the middle tile is, in rows.</summary>
-	private const float _tileRows = 1.9f;
+	/// <summary>How much of the bar's width the score and the skip take. The clock gets the middle.</summary>
+	private const float _scoreShare = 0.32f;
 
-	private const float _badgeAspect = 16f / 9f;
+	private const float _skipShare = 0.3f;
 
 	/// <summary>How tall the timeline under the bar is, in rows.</summary>
-	private const float _timelineRows = 0.16f;
+	private const float _timelineRows = 0.22f;
 
-	/// <summary>How big the hour is on the tile in the middle, as a multiple of the theme's text.</summary>
-	private const float _clockSize = 1.6f;
+	/// <summary>How tall the hour's digits are, as a share of the bar's two rows.</summary>
+	private const float _digitHeight = 0.62f;
 
-	/// <summary>How long the full bar stays up once the zeepkists are released, so restarts do not flicker it.</summary>
-	private const float _settleSeconds = 3f;
+	/// <summary>How often a paused clock blinks, per second.</summary>
+	private const float _pauseBlinks = 1.5f;
 
-	/// <summary>How far a fold or a side has to have come before its rows change over.</summary>
-	private const float _swapAt = 0.5f;
+	/// <summary>How big the medal counts are, as a multiple of the theme's text.</summary>
+	private const float _countSize = 1.15f;
 
-	private const string _by = " by ";
+	/// <summary>How big the skip inventory's text is, as a multiple of the theme's text.</summary>
+	private const float _smallSize = 0.85f;
 
-	private const string _attempts = " attempts";
+	/// <summary>How strongly the next skip's color shows through behind it.</summary>
+	private const byte _pillAlpha = 46;
 
-	private const string _best = "best ";
+	private const string _nextSkipLabel = "Next skip";
 
-	private const string _gold = "gold ";
-
-	private const string _owned = "taken";
-
-	private const int _left = 0;
-
-	private const int _right = 1;
-
-	/// <summary>Open or shut in a fifth of a second: too fast to wait for, too slow to be a jump cut.</summary>
-	private const float _slideSeconds = 0.2f;
-
-	/// <summary>One blink a second, lit for most of it. A recording light, not a turn signal.</summary>
-	private const float _blinkOnFraction = 0.6f;
+	/// <summary>How long the controls take to slide all the way out, or back in.</summary>
+	private const float _revealSeconds = 0.18f;
 
 	/// <summary>Pixels the pointer has to travel in a frame before it counts as having been moved.</summary>
 	private const float _motionThreshold = 1.5f;
 
-	/// <summary>How long a still pointer stays "just used" before the controls go away again.</summary>
+	/// <summary>How long a still pointer keeps the controls out. Over the bar they stay out regardless.</summary>
 	private const float _restSeconds = 2.5f;
+
+	/// <summary>How long a new author medal shows its old count in green before it rolls over.</summary>
+	private const float _flashSeconds = 0.5f;
+
+	private const float _rollSeconds = 0.35f;
+
+	/// <summary>How long the count takes to go from green back to its own color once it has rolled.</summary>
+	private const float _settleSeconds = 0.8f;
+
+	/// <summary>One blink a second, lit for most of it. A recording light, not a turn signal.</summary>
+	private const float _blinkOnFraction = 0.6f;
+
+	/// <summary>First of the three to come in when a level starts.</summary>
+	private readonly UiFadeIn _fade = new(0f);
 
 	private readonly MedalArt _medals;
 
-	/// <summary>How far each half of the bar has come open, 0 shut and 1 out. See <see cref="Sides" />.</summary>
-	private readonly float[] _sides = new float[2];
+	/// <summary>The author medal count last seen, or -1 before the first; a rise is what flashes and rolls.</summary>
+	private int _authorMedals = -1;
 
-	/// <summary>The attempt the bar last saw, so it can tell a respawn from a frame.</summary>
-	private int _attempt;
+	private int _authorMedalsBefore;
 
-	private float _contentHeight;
-
-	/// <summary>How much of the bar is showing, 0 minimal and 1 full.</summary>
-	private float _full = 1f;
+	/// <summary>When the author medal count last went up.</summary>
+	private float _authorGained = float.NegativeInfinity;
 
 	private bool _mouseOverWindow;
 
 	private Vector3 _pointer;
 
-	/// <summary>The earliest the bar may start folding away, which is what the settle is made of.</summary>
-	private float _shrinkAt;
+	/// <summary>How far the controls are out: 0 hidden under the bar, 1 all the way out.</summary>
+	private float _reveal;
 
+	/// <summary>When the pointer last moved.</summary>
 	private float _stirred;
-
-	private bool _wasDriving;
 
 	public RunOverlay(MedalArt medals)
 	{
@@ -137,7 +137,7 @@ public class RunOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The window is sized from what was drawn in it last frame, because it needs its rect up front.</summary>
+	/// <summary>Fades the bar in whenever a level puts it back on screen.</summary>
 	private void Draw(ImGui gui)
 	{
 		AthController run = ActiveRun;
@@ -148,29 +148,53 @@ public class RunOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		bool stirred = PointerActive();
-		bool full = Stage(run, stirred) >= _swapAt;
+		_fade.Begin(gui);
+
+		try
+		{
+			DrawWindow(gui, run, view);
+		}
+		finally
+		{
+			_fade.End(gui);
+		}
+	}
+
+	/// <summary>
+	///     One window that grows downwards while the mouse is in use. The controls sit under the bar inside it, so
+	///     growing the window is what slides them into view.
+	/// </summary>
+	private void DrawWindow(ImGui gui, AthController run, RunHudView view)
+	{
+		bool wanted = PointerActive() || _mouseOverWindow;
+
+		_reveal = Mathf.MoveTowards(_reveal, wanted ? 1f : 0f, Time.unscaledDeltaTime / _revealSeconds);
 
 		ImRect screen = gui.Canvas.SafeScreenRect;
 		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
-		float height = Height(gui);
-		ImRect rect = new(screen.X + (screen.W - width) * 0.5f, screen.Top - height, width, height);
-
-		Sides(gui, rect);
+		float drawer = (ControlPanel.DrawerHeight(gui) + gui.Style.Layout.Spacing) * UiMotion.Ease(_reveal);
+		float height = BarHeight(gui) + drawer + UiMetrics.ContentPadding(gui) + 1f;
+		float top = screen.Top - UiMetrics.Margin(gui) * 0.5f;
+		ImRect rect = new(screen.X + (screen.W - width) * 0.5f, top - height, width, height);
 
 		bool open = true;
 
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags))
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
 		{
 			return;
 		}
 
 		try
 		{
-			DrawBar(gui, view, full);
-			DrawControls(gui, run, view, stirred);
+			ImRect bar = gui.AddLayoutRect(gui.GetLayoutWidth(), BarHeight(gui));
 
-			_contentHeight = UiMetrics.ContentHeight(gui);
+			DrawBar(gui, view, bar);
+			DrawControls(gui, run, view, bar);
 		}
 		finally
 		{
@@ -178,69 +202,99 @@ public class RunOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The hunt, the hour and the level side by side, the timeline under them.</summary>
-	private void DrawBar(ImGui gui, RunHudView view, bool full)
+	/// <summary>
+	///     The controls, placed under the bar whether or not the window is tall enough yet to show them. Not drawn
+	///     at all while fully hidden, so a button cannot be clicked through the bar's edge.
+	/// </summary>
+	private void DrawControls(ImGui gui, AthController run, RunHudView view, ImRect bar)
 	{
-		float tileHeight = gui.GetRowHeight() * _tileRows;
-		float tileWidth = tileHeight * _badgeAspect;
-		float wing = (gui.GetLayoutWidth() - tileWidth - gui.Style.Layout.Spacing * 2f) * 0.5f;
-
-		gui.BeginHorizontal();
-
-		gui.BeginVertical(wing);
-		DrawHunt(gui, view, full);
-		gui.EndVertical();
-
-		DrawRunTime(gui, view, tileWidth, tileHeight);
-
-		gui.BeginVertical(wing);
-		DrawLevel(gui, view, full);
-		gui.EndVertical();
-
-		gui.EndHorizontal();
-
-		if (!full)
+		if (_reveal <= 0f)
 		{
 			return;
 		}
 
-		UiWidgets.Timeline(gui, gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetRowHeight() * _timelineRows),
-			view.Timeline);
+		float height = ControlPanel.DrawerHeight(gui);
+
+		ControlPanel.Drawer(gui, new ImRect(bar.X, bar.Y - gui.Style.Layout.Spacing - height, bar.W, height), run,
+			view);
 	}
 
-	/// <summary>The controls, while a hand is on the pointer. The pointer steers nothing in a racing game.</summary>
-	private static void DrawControls(ImGui gui, AthController run, RunHudView view, bool stirred)
+	/// <summary>The three columns with a hairline between them, and the timeline under all three.</summary>
+	private void DrawBar(ImGui gui, RunHudView view, ImRect content)
 	{
-		if (!stirred)
+		float row = gui.GetRowHeight();
+		float gap = gui.Style.Layout.Spacing;
+		float timeline = row * _timelineRows;
+		float y = content.Y + timeline + gap;
+
+		float scoreWidth = content.W * _scoreShare;
+		float skipWidth = content.W * _skipShare;
+		float clockWidth = content.W - scoreWidth - skipWidth - gap * 4f;
+
+		float clockX = content.X + scoreWidth + gap * 2f;
+		float skipX = clockX + clockWidth + gap * 2f;
+
+		DrawScore(gui, view, new ImRect(content.X, y, scoreWidth, row * 2f));
+		Divider(gui, clockX - gap, y, row);
+		DrawClock(gui, view, new ImRect(clockX, y, clockWidth, row * 2f));
+		Divider(gui, skipX - gap, y, row);
+		DrawSkips(gui, view, new ImRect(skipX, y, skipWidth, row * 2f));
+
+		UiWidgets.Timeline(gui, new ImRect(content.X, content.Y, content.W, timeline), view.Timeline);
+	}
+
+	/// <summary>
+	///     The hour, big and centered as a digital display, with the light that says it is running in front of it.
+	/// </summary>
+	private static void DrawClock(ImGui gui, RunHudView view, ImRect rect)
+	{
+		float light = rect.H * 0.3f;
+		float gap = gui.Style.Layout.InnerSpacing;
+		float digits = rect.H * _digitHeight;
+		float text = Mathf.Min(UiSegments.Width(view.TimeLeft, digits), rect.W - light - gap);
+		float x = rect.X + (rect.W - light - gap - text) * 0.5f;
+
+		DrawLive(gui, new ImRect(x, rect.Y, light, rect.H), view);
+		UiSegments.Draw(gui, new ImRect(x + light + gap, rect.Y + (rect.H - digits) * 0.5f, text, digits),
+			view.TimeLeft, ClockColour(view), Color.Style.Surface.Track);
+	}
+
+	/// <summary>A paused clock blinks yellow, so a stopped hour cannot be mistaken for a running one.</summary>
+	private static Color32 ClockColour(RunHudView view)
+	{
+		if (!view.Paused)
 		{
-			return;
+			return view.TimeColour;
 		}
 
-		gui.Separator();
-		ControlPanel.Draw(gui, run, view);
+		return Color32.Lerp(Color.Style.Status.Close, Color.Style.Surface.Track, PauseBlink());
 	}
 
-	/// <summary>The hour, in the middle, with the light that says it is running.</summary>
-	private static void DrawRunTime(ImGui gui, RunHudView view, float width, float height)
+	/// <summary>0 lit, 1 dark, swinging between them <see cref="_pauseBlinks" /> times a second.</summary>
+	private static float PauseBlink()
 	{
-		float light = height * 0.3f;
-		ImTextSettings clock = new(gui.Style.Layout.TextSize * _clockSize, 0.5f, 0.5f);
-
-		gui.Text(view.TimeLeft.AsSpan(), in clock, view.TimeColour, gui.AddLayoutRect(width - light, height));
-		DrawLive(gui, gui.AddLayoutRect(light, height), view.Running);
+		return (Mathf.Sin(Time.unscaledTime * _pauseBlinks * 2f * Mathf.PI) + 1f) * 0.35f;
 	}
 
 	/// <summary>
 	///     The dot a live broadcast puts in the corner: on for most of every second, hard edges both ways.
-	///     Unscaled time, so the game slowing down cannot stretch the second.
+	///     Unscaled time, so the game slowing down cannot stretch the second. Paused, it is a pause sign.
 	/// </summary>
-	private static void DrawLive(ImGui gui, ImRect rect, bool running)
+	private static void DrawLive(ImGui gui, ImRect rect, RunHudView view)
 	{
 		ImRect dot = new(rect.X, rect.Center.y - rect.W * 0.5f, rect.W, rect.W);
 
-		if (!running)
+		if (view.Paused)
 		{
-			UiIcons.Draw(gui, dot, UiIcon.Stop, Color.Style.Status.Warning);
+			UiIcons.Draw(gui, dot, UiIcon.Pause, Color32.Lerp(Color.Style.Status.Close, Color.Style.Surface.Track,
+				PauseBlink()));
+
+			return;
+		}
+
+		if (!view.Running)
+		{
+			UiIcons.Draw(gui, dot, UiIcon.Stop, Color.Style.Text.Muted);
 
 			return;
 		}
@@ -253,187 +307,115 @@ public class RunOverlay : IZeepGUIDrawer
 		gui.Canvas.Circle(dot.Center, dot.H * 0.25f, Color.Style.Status.Alert);
 	}
 
-	/// <summary>
-	///     The left wing: what the hour has bought, and what the next skip would cost it. A third row comes down
-	///     while the pointer is over this half - see <see cref="Sides" />.
-	/// </summary>
-	private void DrawHunt(ImGui gui, RunHudView view, bool full)
+	/// <summary>The author medals, gold medals and penalties so far, side by side.</summary>
+	private void DrawScore(ImGui gui, RunHudView view, ImRect rect)
 	{
-		float third = (gui.GetLayoutWidth() - gui.Style.Layout.Spacing * 2f) / 3f;
-		float row = gui.GetRowHeight();
+		float row = rect.H * 0.5f;
+		float third = rect.W / 3f;
+		float y = rect.Y + row * 0.5f;
 
-		gui.BeginHorizontal();
-		DrawMedalCount(gui, third, row, _medals.Author, view.AuthorMedals, Color.Zeepkist.Medal.Author);
-		DrawMedalCount(gui, third, row, _medals.Gold, view.GoldMedals, Color.Zeepkist.Medal.Gold);
-		DrawMedalCount(gui, third, row, _medals.OhNo, view.Penalties, Color.Style.Status.Penalty);
-		gui.EndHorizontal();
+		UiWidgets.Medal(gui, Icon(rect.X, y, row), _medals.Author, Color.Zeepkist.Medal.Author);
+		DrawAuthorCount(gui, new ImRect(rect.X, y, third, row), view.AuthorMedals);
 
-		if (!full)
-		{
-			return;
-		}
+		UiWidgets.Medal(gui, Icon(rect.X + third, y, row), _medals.Gold, Color.Zeepkist.Medal.Gold);
+		DrawCount(gui, new ImRect(rect.X + third, y, third, row), view.GoldMedals, Color.Zeepkist.Medal.Gold);
 
-		gui.Text(view.SkipType.AsSpan(), view.SkipCostColour);
-		DrawRunDetail(gui, view);
+		UiIcons.Draw(gui, Icon(rect.X + third * 2f, y, row), UiIcon.Skull, Tint(gui, view.Penalties,
+			Color.Style.Status.Penalty));
+		DrawCount(gui, new ImRect(rect.X + third * 2f, y, third, row), view.Penalties, Color.Style.Status.Penalty);
 	}
 
-	/// <summary>The medal, then how many of it. A zero is drawn muted.</summary>
-	private static void DrawMedalCount(ImGui gui, float width, float height, Texture2D medal, int count,
-		Color32 colour)
+	/// <summary>What the next skip does, centered in its column.</summary>
+	private static void DrawSkips(ImGui gui, RunHudView view, ImRect rect)
 	{
-		Color32 tint = count == 0 ? Color.Style.Text.Muted : colour;
-		ImTextSettings settings = new(gui.Style.Layout.TextSize * 1.5f, 0f, 0.5f);
+		float row = rect.H * 0.5f;
 
-		gui.BeginHorizontal(width, height);
-		DrawMedal(gui, medal, height);
-		gui.Text(UiNumbers.Text(count).AsSpan(), in settings, tint);
-		gui.EndHorizontal();
+		DrawNextSkip(gui, view, new ImRect(rect.X, rect.Y + row * 0.5f, rect.W, row));
 	}
 
-	/// <summary>The game's own medal art, or nothing where the mod has not got a copy of it yet.</summary>
-	private static void DrawMedal(ImGui gui, Texture2D medal, float size)
+	/// <summary>A pill tinted in the next skip's color, saying what it would do.</summary>
+	private static void DrawNextSkip(ImGui gui, RunHudView view, ImRect row)
 	{
-		if (medal == null)
-		{
-			return;
-		}
+		float size = gui.Style.Layout.TextSize * _smallSize;
+		float pad = row.H * 0.4f;
+		Color32 tint = view.SkipCostColour;
+		ImRect inner = new(row.X + pad, row.Y, row.W - pad * 2f, row.H);
 
-		gui.Image(medal, new ImSize(size, size), true);
+		tint.a = _pillAlpha;
+		gui.Canvas.Rect(row, tint, row.H * 0.5f);
+
+		UiText.Draw(gui, _nextSkipLabel, UiText.Muted(gui), inner, size, 0f);
+		UiText.Draw(gui, view.NextSkip, view.SkipCostColour, inner, size, 1f);
 	}
 
-	/// <summary>The hunt as a whole: levels played, attempts, and how much of the hour went on penalties.</summary>
-	private void DrawRunDetail(ImGui gui, RunHudView view)
+	/// <summary>The square an icon of a count sits in, at the left of its third.</summary>
+	private static ImRect Icon(float x, float y, float row)
 	{
-		if (_sides[_left] < _swapAt)
-		{
-			return;
-		}
+		float size = row * 0.85f;
 
-		gui.Text($"{view.LevelsPlayed} levels   {view.TotalAttempts} attempts   {view.TimeLostToPenalties} lost"
-			.AsSpan(), Color.Style.Text.Muted);
+		return new ImRect(x, y + (row - size) * 0.5f, size, size);
 	}
 
 	/// <summary>
-	///     The right wing: the level being driven, always named because the game's own name is hidden, and what
-	///     it is costing.
+	///     The author medals, which greet a new one: the old count turns green, rolls over to the new one like the
+	///     attempt number does, and settles back into its own color.
 	/// </summary>
-	private void DrawLevel(ImGui gui, RunHudView view, bool full)
+	private void DrawAuthorCount(ImGui gui, ImRect rect, int count)
 	{
-		float row = gui.GetRowHeight();
+		Track(count);
 
-		gui.Text((view.LevelName + _by + view.Author).AsSpan(), Color.Style.Surface.White, false,
-			ImTextOverflow.Ellipsis);
+		float since = Time.unscaledTime - _authorGained;
+		float roll = Mathf.Clamp01((since - _flashSeconds) / _rollSeconds);
+		float green = 1f - Mathf.Clamp01((since - _flashSeconds - _rollSeconds) / _settleSeconds);
+		Color32 own = Tint(gui, count, Color.Zeepkist.Medal.AuthorText);
+		float offset = rect.H * 0.85f + gui.Style.Layout.InnerSpacing;
 
-		gui.BeginHorizontal();
-		DrawMedal(gui, _medals.Author, row);
-		gui.Text(view.AuthorTime.AsSpan(), Color.Zeepkist.Medal.Author);
-		gui.AddSpacing();
-		DrawMedal(gui, _medals.Gold, row);
-		gui.Text((view.GoldOwned ? _owned : view.GoldTime).AsSpan(),
-			view.GoldOwned ? Color.Style.Status.Positive : Color.Zeepkist.Medal.Gold);
-		gui.EndHorizontal();
+		UiRoll.Draw(gui, new ImRect(rect.X + offset, rect.Y, rect.W - offset, rect.H), _authorMedalsBefore, count,
+			roll, Color32.Lerp(own, Color.Style.Status.Positive, green), gui.Style.Layout.TextSize * _countSize);
+	}
 
-		if (!full)
+	/// <summary>Notes a rise in the author medals. The first count of a run, or a lower one, is just taken.</summary>
+	private void Track(int count)
+	{
+		if (count == _authorMedals)
 		{
 			return;
 		}
 
-		DrawSpread(gui, view.Attempts + _attempts, view.LevelTime);
-		DrawLevelDetail(gui, view);
-	}
+		bool gained = _authorMedals >= 0 && count > _authorMedals;
 
-	/// <summary>The level in detail: your best on it, and the gold time.</summary>
-	private void DrawLevelDetail(ImGui gui, RunHudView view)
-	{
-		if (_sides[_right] < _swapAt)
+		_authorMedalsBefore = gained ? _authorMedals : count;
+		_authorMedals = count;
+
+		if (!gained)
 		{
 			return;
 		}
 
-		DrawSpread(gui, _gold + view.GoldTime, _best + view.PersonalBest);
+		_authorGained = Time.unscaledTime;
 	}
 
-	/// <summary>Two muted words on one line, the first at its left edge and the second at its right.</summary>
-	private static void DrawSpread(ImGui gui, string left, string right)
+	/// <summary>The number to the right of a count's icon. A zero is drawn muted.</summary>
+	private static void DrawCount(ImGui gui, ImRect rect, int count, Color32 colour)
 	{
-		ImTextSettings end = new(gui.Style.Layout.TextSize, 1f);
+		float offset = rect.H * 0.85f + gui.Style.Layout.InnerSpacing;
 
-		gui.BeginHorizontal();
-		gui.Text(left.AsSpan(), Color.Style.Text.Muted);
-		gui.Text(right.AsSpan(), in end, Color.Style.Text.Muted);
-		gui.EndHorizontal();
+		UiText.Draw(gui, UiNumbers.Text(count), Tint(gui, count, colour),
+			new ImRect(rect.X + offset, rect.Y, rect.W - offset, rect.H), gui.Style.Layout.TextSize * _countSize, 0f);
 	}
 
-	/// <summary>
-	///     How much of the bar is showing: it folds after <see cref="_settleSeconds" /> of driving and comes back
-	///     the instant driving stops. A moving mouse counts as not driving.
-	/// </summary>
-	private float Stage(AthController run, bool stirred)
+	private static Color32 Tint(ImGui gui, int count, Color32 colour)
 	{
-		bool driving = !stirred && run?.CurrentLeafState is StateAthWaitingForFinish;
-
-		if (driving != _wasDriving || Respawned(run))
-		{
-			_wasDriving = driving;
-			_shrinkAt = Time.unscaledTime + _settleSeconds;
-		}
-
-		float step = Time.unscaledDeltaTime / _slideSeconds;
-
-		if (!driving)
-		{
-			_full = Mathf.Clamp01(_full + step);
-
-			return _full;
-		}
-
-		if (Time.unscaledTime < _shrinkAt)
-		{
-			return _full;
-		}
-
-		_full = Mathf.Clamp01(_full - step);
-
-		return _full;
+		return count == 0 ? UiText.Muted(gui) : colour;
 	}
 
-	/// <summary>Opens whichever half of the bar the pointer is over: left is the hunt, right is the level.</summary>
-	private void Sides(ImGui gui, ImRect bar)
+	/// <summary>The hairline between two columns, a little shorter than they are.</summary>
+	private static void Divider(ImGui gui, float x, float y, float row)
 	{
-		Vector2 pointer = gui.Input.MousePosition;
-		bool inside = bar.Contains(pointer);
-
-		Open(_left, inside && pointer.x < bar.Center.x);
-		Open(_right, inside && pointer.x >= bar.Center.x);
+		gui.Canvas.Rect(new ImRect(x, y + row * 0.15f, 1f, row * 1.7f), Color.Style.Surface.Track);
 	}
 
-	private void Open(int side, bool wanted)
-	{
-		float step = Time.unscaledDeltaTime / _slideSeconds;
-
-		_sides[side] = Mathf.Clamp01(_sides[side] + (wanted ? step : -step));
-	}
-
-	/// <summary>
-	///     Whether a new attempt has begun since the last frame. A respawn brings the full bar back up until
-	///     driving resumes.
-	/// </summary>
-	private bool Respawned(AthController run)
-	{
-		int attempt = run?.Ctx.CurrentLevel?.Attempt ?? 0;
-
-		if (attempt == _attempt)
-		{
-			return false;
-		}
-
-		_attempt = attempt;
-		_full = 1f;
-
-		return true;
-	}
-
-	/// <summary>Whether the pointer has been used lately - the controls' signal.</summary>
+	/// <summary>Whether the pointer has moved lately - the controls' signal.</summary>
 	private bool PointerActive()
 	{
 		Vector3 now = Input.mousePosition;
@@ -449,11 +431,11 @@ public class RunOverlay : IZeepGUIDrawer
 		return Time.unscaledTime - _stirred < _restSeconds;
 	}
 
-	/// <summary>What the window has to be to hold what was drawn in it last frame. It has no title bar.</summary>
-	private float Height(ImGui gui)
+	/// <summary>Two rows of text and the timeline, which is all the bar ever is.</summary>
+	private static float BarHeight(ImGui gui)
 	{
-		float content = _contentHeight > 0f ? _contentHeight : gui.GetRowHeight() * 4f;
+		float row = gui.GetRowHeight();
 
-		return content + UiMetrics.ContentPadding(gui) + UiMetrics.Slack(gui);
+		return row * 2f + gui.Style.Layout.Spacing + row * _timelineRows;
 	}
 }

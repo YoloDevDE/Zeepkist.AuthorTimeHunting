@@ -21,7 +21,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The mod's front door: what /ath and the top bar open. One fullscreen window with pages.
+///     The mod's front door: what /ath opens. One fullscreen window with pages.
 ///     No page opens a scrollable of its own - Imui's would land on top of the header.
 /// </summary>
 public class AthMenu : IZeepGUIDrawer
@@ -45,7 +45,16 @@ public class AthMenu : IZeepGUIDrawer
 	private const float _tileRows = 4.4f;
 
 	private const int _tileColumns = 2;
-	private const int _tileRowCount = 3;
+	private const int _tileRowCount = 2;
+
+	/// <summary>History, Settings and Quit share one row.</summary>
+	private const int _sharedColumns = 3;
+
+	/// <summary>How far the dark panel behind the column reaches past it, so the words never sit on its edge.</summary>
+	private const float _panelBleed = 1.5f;
+
+	/// <summary>How wide the status corner is at most, and how far it keeps from the screen's edge.</summary>
+	private const float _statusWidth = 300f;
 
 	/// <summary>
 	///     Taller than the same five tiles in the run bar's drawer, which are sized to keep the
@@ -54,11 +63,11 @@ public class AthMenu : IZeepGUIDrawer
 	/// </summary>
 	private const float _runTileRows = 2.6f;
 
-	/// <summary>The strip of run buttons, and the two card rows under it.</summary>
-	private const int _sharedRowCount = 2;
+	/// <summary>The strip of run buttons, and the card row under it.</summary>
+	private const int _sharedRowCount = 1;
 
-	private const int _minMinutes = 1;
-	private const int _maxMinutes = 240;
+	/// <summary>How long the reset button waits for the second click that makes it delete.</summary>
+	private const float _resetConfirmSeconds = 4f;
 
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing | ImWindowFlag.NoMoving |
 	                                          ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton;
@@ -70,6 +79,9 @@ public class AthMenu : IZeepGUIDrawer
 	private bool _mouseOverWindow;
 
 	private AthMenuPage _page;
+
+	/// <summary>Until when a second click on the reset button deletes everything.</summary>
+	private float _resetArmedUntil;
 
 	public AthMenu(AthImage background)
 	{
@@ -88,6 +100,7 @@ public class AthMenu : IZeepGUIDrawer
 			{
 				_page = AthMenuPage.Root;
 				Plugin.Instance.Services.LevelSummary.Hide();
+				Plugin.Instance.Services.Health.Refresh();
 			}
 		}
 	}
@@ -191,7 +204,9 @@ public class AthMenu : IZeepGUIDrawer
 
 	private void DrawContent(ImGui gui, ImRect screen)
 	{
-		DrawBackdrop(gui, screen);
+		UiScreen.Picture(gui, screen, _background.Texture);
+		DrawPanel(gui, screen);
+		DrawStatus(gui, screen);
 
 		if (DrawHeadline(gui))
 		{
@@ -202,28 +217,74 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The mod's own picture, scaled to cover the screen, and a veil over it so the words on
-	///     top stay readable. Drawn first inside the window, so everything else lands on top.
+	///     A dark panel behind the title, subtitle and rule only, so the heading reads on any part of the picture
+	///     and the buttons under it stand on the picture itself.
 	/// </summary>
-	private void DrawBackdrop(ImGui gui, ImRect screen)
+	private static void DrawPanel(ImGui gui, ImRect screen)
 	{
-		Texture2D picture = _background.Texture;
+		float width = UiScreen.Width(screen);
+		float margin = UiMetrics.Margin(gui);
+		float bleed = margin * _panelBleed;
+		float height = margin * 1.5f + HeadlineHeight(gui);
 
-		if (picture == null)
+		ImRect panel = new(screen.X + (screen.W - width) * 0.5f - bleed, screen.Top - margin - height,
+			width + bleed * 2f, height);
+
+		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, gui.Style.Window.Box.BorderRadius);
+	}
+
+	/// <summary>How tall <see cref="DrawHeadline" /> comes out: its three rows and the spacing after each.</summary>
+	private static float HeadlineHeight(ImGui gui)
+	{
+		return gui.GetRowHeight() * (_titleSize * 1.6f + 1.5f + 1f) + gui.Style.Layout.Spacing * 4f;
+	}
+
+	/// <summary>Whether the backends are up, as a small panel in the bottom left corner beside the column.</summary>
+	private static void DrawStatus(ImGui gui, ImRect screen)
+	{
+		HealthService health = Plugin.Instance.Services.Health;
+		float margin = UiMetrics.Margin(gui);
+		float row = gui.GetRowHeight();
+		float width = Mathf.Min(_statusWidth, (screen.W - UiScreen.Width(screen)) * 0.5f - margin * 3f);
+
+		if (width <= 0f)
 		{
-			gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
-
 			return;
 		}
 
-		float scale = Mathf.Max(screen.W / picture.width, screen.H / picture.height);
-		float width = picture.width * scale;
-		float height = picture.height * scale;
+		ImRect box = new(screen.X + margin, screen.Y + margin, width, row * 3f + margin * 2f);
+		ImRect lines = box.WithPadding(margin);
 
-		gui.Image(picture,
-			new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + (screen.H - height) * 0.5f, width, height));
+		gui.Canvas.Rect(box, Color.Style.Surface.Panel, gui.Style.Window.Box.BorderRadius);
+		UiWidgets.Heading(gui, new ImRect(lines.X, lines.Y + row * 2f, lines.W, row), StatusHeading(health));
+		DrawHealth(gui, new ImRect(lines.X, lines.Y + row, lines.W, row), health.GraphQl);
+		DrawHealth(gui, new ImRect(lines.X, lines.Y, lines.W, row), health.Gtr);
+	}
 
-		gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+	private static string StatusHeading(HealthService health)
+	{
+		return health.IsChecking ? "STATUS - CHECKING" : "STATUS";
+	}
+
+	/// <summary>One backend: a dot in its state's color, its name, and the verdict at the right edge.</summary>
+	private static void DrawHealth(ImGui gui, ImRect row, HealthStatus status)
+	{
+		Color32 colour = HealthColour(status);
+		ImRect dot = row.TakeLeft(row.H * 0.6f, gui.Style.Layout.InnerSpacing, out ImRect text);
+
+		gui.Canvas.Circle(dot.Center, dot.W * 0.3f, colour);
+		UiText.Left(gui, status.Name, UiText.Default(gui), text);
+		UiText.Right(gui, status.Verdict, colour, text, gui.Style.Layout.TextSize);
+	}
+
+	private static Color32 HealthColour(HealthStatus status)
+	{
+		if (!status.Checked)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		return status.IsUp ? Color.Style.Status.Good : Color.Style.Status.Danger;
 	}
 
 	/// <summary>
@@ -236,7 +297,7 @@ public class AthMenu : IZeepGUIDrawer
 		float text = gui.Style.Layout.TextSize;
 		ImRect band = UiMetrics.Row(gui, _titleSize * 1.6f);
 
-		UiText.Centre(gui, UiScreen.Spaced(_title), Color.Zeepkist.Medal.Author, band, text * _titleSize);
+		UiText.Centre(gui, UiScreen.Spaced(_title), Color.Zeepkist.Medal.AuthorText, band, text * _titleSize);
 		UiText.Centre(gui, Subtitle(), Color.Style.Text.Muted, UiMetrics.Row(gui, 1.5f), text * 1.05f);
 		UiScreen.Rule(gui, UiMetrics.Row(gui, 1f), Color.Zeepkist.Medal.Author);
 
@@ -343,34 +404,25 @@ public class AthMenu : IZeepGUIDrawer
 		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, RunHudView.ForFrame(run), _endRunLabel);
 	}
 
-	/// <summary>The four tiles that mean the same thing whether a hunt is on or not.</summary>
+	/// <summary>The three tiles that mean the same thing whether a hunt is on or not.</summary>
 	private void DrawSharedTiles(ImGui gui)
 	{
-		ImRect first = TileRow(gui);
+		ImRect row = TileRow(gui);
 
-		if (UiWidgets.Card(gui, Tile(gui, first, 0), "Challenge History",
+		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 0, _sharedColumns), "History",
 			    "Every hunt this machine has recorded.", Color.Style.Action.Restart, true))
 		{
 			OpenHistory();
 		}
 
-		if (UiWidgets.Card(gui, Tile(gui, first, 1), "Status",
-			    "Whether the backends are up, and where this level came from.", Color.Style.Action.Restart, true))
-		{
-			Plugin.Instance.Services.Status.Visible = true;
-		}
-
-		ImRect second = TileRow(gui);
-
-		if (UiWidgets.Card(gui, Tile(gui, second, 0), "Settings",
+		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 1, _sharedColumns), "Settings",
 			    "What the mod draws and how loud it is.", Color.Style.Action.Restart, true))
 		{
 			_page = AthMenuPage.Settings;
 		}
 
-		if (UiWidgets.Card(gui, Tile(gui, second, 1), "Quit",
-			    "Closes this menu. Every other ATH window stays, and a hunt that is on keeps running.",
-			    Color.Style.Action.Stop, true))
+		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 2, _sharedColumns), "Quit",
+			    "Closes this menu. A running hunt keeps going.", Color.Style.Action.Stop, true))
 		{
 			Visible = false;
 		}
@@ -386,7 +438,6 @@ public class AthMenu : IZeepGUIDrawer
 	private void DrawPlay(ImGui gui)
 	{
 		DrawGamemode(gui);
-		DrawRunSettings(gui);
 
 		if (UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Start Hunt", Color.Style.Action.Resume,
 			    Plugin.Instance.Services.RunOverlay.ActiveRun == null))
@@ -409,24 +460,6 @@ public class AthMenu : IZeepGUIDrawer
 		}
 
 		UiText.Paragraph(gui, registry.Selected.Description, Color.Style.Text.Muted);
-		gui.AddSpacing();
-	}
-
-	private static void DrawRunSettings(ImGui gui)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "RULES OF THE RUN");
-
-		config.Duration.Value = Minutes(gui, "Duration", config.Duration.Value, 5) * 60;
-		config.PenaltyTime.Value = Minutes(gui, "Skip Penalty", config.PenaltyTime.Value, 1) * 60;
-
-		Toggle(gui, "Random workshop levels", config.RandomPlaylist);
-
-		UiText.Paragraph(gui,
-			"Later gamemodes bring their own rules here - Classic is the only one that reads yours.",
-			Color.Style.Text.Muted);
-
 		gui.AddSpacing();
 	}
 
@@ -456,42 +489,72 @@ public class AthMenu : IZeepGUIDrawer
 		}
 	}
 
-	private static void DrawSettings(ImGui gui)
+	/// <summary>Every entry of the plugin's config, grouped and named the way the game's mod settings show them.</summary>
+	private void DrawSettings(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		DrawWindowToggles(gui);
-
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "WHAT ATH DRAWS");
-		Toggle(gui, "Start lights", config.StartLights);
-		Toggle(gui, "Medals in the leaderboard", config.LeaderboardMedals);
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GENERAL");
+		Toggle(gui, "ATH enabled", config.Enabled);
+		UiText.Paragraph(gui, "Turned off, ATH is gone until you turn it on again in File > Settings.",
+			Color.Style.Text.Muted);
 
 		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "THE REST");
-		Toggle(gui, "Save the playlist when a run ends", config.SavePlaylistOnRunEnd);
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "START LIGHTS");
+		Toggle(gui, "Start Lights", config.StartLights);
+		Number(gui, "Pitch (semitones)", config.StartLightPitch, 1, -12, 12);
+		Number(gui, "Go Step (semitones)", config.StartLightGoStep, 1, 0, 24);
+
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "SOUND");
+		Toggle(gui, "Sounds", config.Sounds);
+		Number(gui, "Volume (%)", config.SoundVolume, 5, 0, 100);
+
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "RACE TIMER");
+		Toggle(gui, "Checkpoint Splits", config.Splits);
+		Toggle(gui, "Medals in the Leaderboard", config.LeaderboardMedals);
+
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "MISC");
+		Toggle(gui, "Save Playlist on Run End", config.SavePlaylistOnRunEnd);
+
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "BACKEND");
+		Url(gui, "GraphQL URL", config.GraphQlUrl);
+		Url(gui, "GTR URL", config.GtrUrl);
+
+		gui.AddSpacing();
+		DrawReset(gui);
 
 		gui.AddSpacing();
 		DrawHelpButtons(gui);
 	}
 
-	private static void DrawWindowToggles(ImGui gui)
+	/// <summary>Deletes every recorded run. The first click only arms it; the second, within a few seconds, deletes.</summary>
+	private void DrawReset(ImGui gui)
 	{
-		ModServices services = Plugin.Instance.Services;
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "PROGRESS");
 
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "WINDOWS");
-		services.RunOverlay.Visible = Window(gui, "Run bar", services.RunOverlay.Visible);
-		services.Leaderboard.Visible = Window(gui, "Leaderboard", services.Leaderboard.Visible);
-		services.Status.Visible = Window(gui, "Status", services.Status.Visible);
+		bool armed = Time.unscaledTime < _resetArmedUntil;
+		string label = armed ? "Click again to delete every run" : "Reset All Progress";
 
-		gui.AddSpacing();
-	}
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Warning, label, Color.Style.Action.Stop))
+		{
+			return;
+		}
 
-	/// <returns>What the checkbox says now, which is what it said before unless it was clicked.</returns>
-	private static bool Window(ImGui gui, string label, bool visible)
-	{
-		gui.Checkbox(ref visible, label.AsSpan(), UiMetrics.Row(gui, 1.1f));
+		if (!armed)
+		{
+			_resetArmedUntil = Time.unscaledTime + _resetConfirmSeconds;
 
-		return visible;
+			return;
+		}
+
+		_resetArmedUntil = 0f;
+		Plugin.Instance.Services.History.Clear();
+		OpenHistory();
+		FrogNotification.Info("Every run deleted - a fresh start");
 	}
 
 	private static void DrawHelpButtons(ImGui gui)
@@ -555,17 +618,34 @@ public class AthMenu : IZeepGUIDrawer
 		}
 	}
 
-	private static int Minutes(ImGui gui, string label, int seconds, int step)
+	private static void Url(ImGui gui, string label, ConfigEntry<string> entry)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
 
-		UiText.Left(gui, $"{label} (min)", Color.Style.Text.Muted, labelRect);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
 
-		int minutes = Mathf.Clamp(seconds / 60, _minMinutes, _maxMinutes);
-		ImNumericEdit.NumericEdit(gui, ref minutes, valueRect, "0".AsSpan(), step, _minMinutes, _maxMinutes);
+		string value = entry.Value;
 
-		return minutes;
+		if (gui.TextEdit(ref value, valueRect, false))
+		{
+			entry.Value = value;
+		}
+	}
+
+	private static void Number(ImGui gui, string label, ConfigEntry<int> entry, int step, int min, int max)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+
+		int value = entry.Value;
+
+		if (ImNumericEdit.NumericEdit(gui, ref value, valueRect, "0".AsSpan(), step, min, max))
+		{
+			entry.Value = value;
+		}
 	}
 
 	private static int SelectedIndex(GamemodeRegistry registry)

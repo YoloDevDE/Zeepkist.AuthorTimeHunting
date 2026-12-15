@@ -1,0 +1,246 @@
+using System.Globalization;
+using AuthorTimeHunting.Util;
+using TMPro;
+using UnityEngine;
+using Color = UnityEngine.Color;
+using Object = UnityEngine.Object;
+
+namespace AuthorTimeHunting.UI.Hud;
+
+/// <summary>
+///     The Start Banner: a copy of the game's "Round ending :)" text, in the same place and type, that shows the
+///     attempt and the start lights while a level starts.
+/// </summary>
+public class StartBanner
+{
+	/// <summary>How long the attempt number takes to roll over to the next one.</summary>
+	private const float _rollSeconds = 0.35f;
+
+	/// <summary>How far the numbers travel while rolling, in ems: the old one up and out, the new one up and in.</summary>
+	private const float _rollTravel = 0.7f;
+
+	/// <summary>The width every digit is drawn at, so the old number and the new one can sit on the same spot.</summary>
+	private const float _digitWidth = 0.6f;
+
+	private const int _lamps = 3;
+
+	private const int _red = 1;
+
+	private const int _green = 3;
+
+	/// <summary>
+	///     The lamp, in order of preference, from the big filled circle down to a letter every font on earth has.
+	/// </summary>
+	private static readonly string[] _lampGlyphs = ["●", "⬤", "◉", "•", "O"];
+
+	private static readonly string _unlitHex = Color.ToHex(Color.Style.Surface.Unlit);
+
+	private static readonly string _redHex = Color.ToHex(Color.Style.Status.Alert);
+
+	private static readonly string _amberHex = Color.ToHex(Color.Style.Status.Close);
+
+	private static readonly string _greenHex = Color.ToHex(Color.Style.Status.Positive);
+
+	/// <summary>The attempt that is about to be replaced, while it is still the one on screen.</summary>
+	private static readonly Color32 _waiting = Color.Style.Surface.White;
+
+	/// <summary>Where the replaced attempt fades to on its way out.</summary>
+	private static readonly Color32 _replaced = Color.Style.Text.Muted;
+
+	/// <summary>The attempt being driven, once it has rolled in.</summary>
+	private static readonly Color32 _current = Color.Style.Status.Positive;
+
+	private TMP_Text _label;
+
+	private string _lampGlyph;
+
+	private float _rollStarted;
+
+	/// <summary>The attempt that last rolled in, so each one rolls exactly once.</summary>
+	private int _rolledAttempt;
+
+	/// <summary>
+	///     Puts the attempt over the lamps, <paramref name="lit" /> of them lit, at the given opacity. Until
+	///     <paramref name="rolled" />, the last attempt is still on screen; then the new one rolls in over it.
+	/// </summary>
+	public void Draw(int attempt, bool rolled, int lit, float alpha)
+	{
+		if (_label == null)
+		{
+			Create();
+		}
+
+		if (_label == null)
+		{
+			return;
+		}
+
+		if (rolled && _rolledAttempt != attempt)
+		{
+			_rolledAttempt = attempt;
+			_rollStarted = Time.unscaledTime;
+		}
+
+		_label.text = $"Attempt {Reach()}{Number(attempt, rolled)}{Lamps(lit)}";
+		_label.alpha = alpha;
+		_label.gameObject.SetActive(true);
+	}
+
+	public void Hide()
+	{
+		if (_label == null)
+		{
+			return;
+		}
+
+		_label.gameObject.SetActive(false);
+	}
+
+	public void Dispose()
+	{
+		if (_label == null)
+		{
+			return;
+		}
+
+		Object.Destroy(_label.gameObject);
+		_label = null;
+	}
+
+	/// <summary>
+	///     Like a slot machine: the old number is pushed up and out and goes grey, the new one rises into its place
+	///     from below. Both sit on the same spot, the old one stepped back over before the new one is written. The
+	///     old one is padded to the new one's width, so the line is as wide before the roll as after it.
+	/// </summary>
+	private string Number(int attempt, bool rolled)
+	{
+		string current = attempt.ToString();
+		string previous = attempt > 1 ? (attempt - 1).ToString().PadLeft(current.Length) : new string(' ', current.Length);
+
+		if (!rolled)
+		{
+			return Digits(previous, _waiting, 0f, 1f);
+		}
+
+		float roll = Mathf.Clamp01((Time.unscaledTime - _rollStarted) / _rollSeconds);
+
+		if (roll >= 1f)
+		{
+			return Digits(current, _current, 0f, 1f);
+		}
+
+		float eased = roll * roll * (3f - 2f * roll);
+
+		return Digits(previous, Color32.Lerp(_waiting, _replaced, eased), eased * _rollTravel, 1f - eased)
+		       + Back(previous)
+		       + Digits(current, _current, (eased - 1f) * _rollTravel, eased);
+	}
+
+	/// <summary>
+	///     Two invisible digits as high and as low as a rolling number ever gets, taking no room. The line is then
+	///     always as tall as it is mid-roll, so neither the word nor the lamps under it move while the number does.
+	/// </summary>
+	private static string Reach()
+	{
+		return $"<mspace={Em(_digitWidth)}em><alpha=#00><voffset={Em(_rollTravel)}em>0</voffset>"
+		       + $"<space=-{Em(_digitWidth)}em><voffset=-{Em(_rollTravel)}em>0</voffset>"
+		       + $"<space=-{Em(_digitWidth)}em></mspace><alpha=#FF>";
+	}
+
+	/// <summary>A number at a fixed width per digit, lifted by <paramref name="lift" /> ems, at an opacity.</summary>
+	private static string Digits(string number, Color32 colour, float lift, float opacity)
+	{
+		int alpha = Mathf.RoundToInt(Mathf.Clamp01(opacity) * 255f);
+
+		return $"<mspace={Em(_digitWidth)}em><voffset={Em(lift)}em><alpha=#{alpha:X2}>"
+		       + $"<color={Color.ToHex(colour)}>{number}</color></voffset></mspace><alpha=#FF>";
+	}
+
+	/// <summary>A step back over <paramref name="number" />, so what follows is written on top of it.</summary>
+	private static string Back(string number)
+	{
+		if (number.Length == 0)
+		{
+			return "";
+		}
+
+		return $"<space=-{Em(number.Length * _digitWidth)}em>";
+	}
+
+	private static string Em(float value)
+	{
+		return value.ToString("0.00", CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>
+	///     A line under the attempt: one lamp red, then two amber, then all three green. Nothing while the start
+	///     lights are off.
+	/// </summary>
+	private string Lamps(int lit)
+	{
+		if (!Plugin.Instance.MyConfig.StartLights.Value)
+		{
+			return "";
+		}
+
+		string lamps = "<br>";
+
+		for (int lamp = 0; lamp < _lamps; lamp++)
+		{
+			string hex = lamp < lit ? LitHex(lit) : _unlitHex;
+
+			lamps += $"<color={hex}>{_lampGlyph}</color>";
+			lamps += lamp < _lamps - 1 ? " " : "";
+		}
+
+		return lamps;
+	}
+
+	private static string LitHex(int lit)
+	{
+		if (lit == _green)
+		{
+			return _greenHex;
+		}
+
+		return lit == _red ? _redHex : _amberHex;
+	}
+
+	/// <summary>
+	///     The game's text lives under a panel it only switches on when a round ends, so the copy hangs one level up
+	///     where it can be seen while driving. Everything on it but the text itself is dropped, so the game's own
+	///     scripts cannot write over it.
+	/// </summary>
+	private void Create()
+	{
+		if (PlayerManager.Instance == null || PlayerManager.Instance.currentMaster == null)
+		{
+			return;
+		}
+
+		OnlineGameplayUI ui = PlayerManager.Instance.currentMaster.OnlineGameplayUI;
+
+		if (ui == null || ui.RoundOverText == null || ui.EndRoundBuffer == null)
+		{
+			return;
+		}
+
+		GameObject copy = Object.Instantiate(ui.RoundOverText.gameObject, ui.EndRoundBuffer.transform.parent, true);
+		copy.name = nameof(StartBanner);
+
+		foreach (MonoBehaviour behaviour in copy.GetComponents<MonoBehaviour>())
+		{
+			if (behaviour is TMP_Text)
+			{
+				continue;
+			}
+
+			Object.Destroy(behaviour);
+		}
+
+		_label = copy.GetComponent<TMP_Text>();
+		_label.enableAutoSizing = false;
+		_label.enableWordWrapping = false;
+		_lampGlyph = GlyphChoice.First(_label, _lampGlyphs);
+	}
+}

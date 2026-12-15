@@ -29,6 +29,9 @@ public class AthCtx
 
 	public int PenaltyTimeInMilliseconds { get; }
 
+	/// <summary>Milliseconds added to the run's clock by hand, from the debug panel. Negative takes time away.</summary>
+	public int TimeAdjustment { get; set; }
+
 	public Level CurrentLevel { get; set; }
 
 	public List<Level> Levels { get; } = [];
@@ -70,13 +73,13 @@ public class AthCtx
 
 	public TimeSpan GetRemainingTime()
 	{
-		return TimeSpan.FromMilliseconds(Duration -
+		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment -
 		                                 (GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime()));
 	}
 
 	public TimeSpan GetRemainingTimeWithoutPunishments()
 	{
-		return TimeSpan.FromMilliseconds(Duration - GetTotalLevelPlayDuration().TotalMilliseconds);
+		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment - GetTotalLevelPlayDuration().TotalMilliseconds);
 	}
 
 	public bool IsTimeOver()

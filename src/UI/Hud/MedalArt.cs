@@ -22,9 +22,6 @@ public class MedalArt : IDisposable
 
 	public Texture2D Gold => Copy(UiMedal.Gold, GameSprites.GoldMedal);
 
-	/// <summary>What a penalty is counted in.</summary>
-	public Texture2D OhNo => Copy(UiMedal.OhNo, EmojiSprites.OhNo ?? GameSprites.YouTriedMedal);
-
 	public void Dispose()
 	{
 		foreach (Texture2D copy in _copies.Values)

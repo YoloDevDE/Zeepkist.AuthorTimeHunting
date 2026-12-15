@@ -27,9 +27,6 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Glyphs in "00:00.000".</summary>
 	private const int _timeWidth = 9;
 
-	/// <summary>Label, sign and time, the width every row is padded or centred to.</summary>
-	private const int _rowWidth = _labelWidth + 1 + _timeWidth;
-
 	private const string _minusSign = "-";
 
 	/// <summary>Drawn but not seen: the row keeps its place, the player keeps their eye still.</summary>
@@ -46,20 +43,14 @@ public class RaceTimeDisplay : IDisposable
 
 	private const float _greenHoldSeconds = 1f;
 
-	/// <summary>The game's label holds one line and grows downwards, and this one holds four.</summary>
-	private const float _linesUp = 1f;
-
-	/// <summary>The four rows at the game's own size crowd the screen, so the label is drawn smaller.</summary>
+	/// <summary>The two rows at the game's own size crowd the screen, so the label is drawn smaller.</summary>
 	private const float _fontScale = 0.7f;
 
 	private const double _shortestLevelWorthLights = 2d;
 
-	/// <summary>Glyphs in "● ● ●", so the row can be centred without measuring the markup.</summary>
-	private const int _lampRowWidth = 5;
-
 	private const int _noLights = 0;
 
-	/// <summary>The three the light actually has.</summary>
+	/// <summary>The three the light actually has, each also how many lamps it lights.</summary>
 	private const int _allRed = 1;
 
 	private const int _allAmber = 2;
@@ -79,13 +70,8 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>How often the warning swings from yellow to red and back.</summary>
 	private const float _pulsesPerSecond = 1.2f;
 
-	/// <summary>
-	///     The lamp, in order of preference, from the big filled circle down to a letter every font on earth has.
-	/// </summary>
-	private static readonly string[] _lampGlyphs = ["●", "⬤", "◉", "•", "O"];
-
 	private static readonly string _plainHex = Hex(Color.Style.Surface.White);
-	private static readonly string _authorHex = Hex(Color.Zeepkist.Medal.Author);
+	private static readonly string _authorHex = Hex(Color.Zeepkist.Medal.AuthorText);
 	private static readonly string _goldHex = Hex(Color.Zeepkist.Medal.Gold);
 
 	/// <summary>How the medal being chased is going: comfortable, then tight.</summary>
@@ -94,12 +80,8 @@ public class RaceTimeDisplay : IDisposable
 	private static readonly string _closeHex = Hex(Color.Style.Status.Close);
 
 	private static readonly string _amberHex = Hex(Color.Style.Status.Close);
-	private static readonly string _redHex = Hex(Color.Style.Status.Alert);
-	private static readonly string _greenHex = Hex(Color.Style.Status.Positive);
 
 	/// <summary>The medal is in the bag: nothing left to run out of.</summary>
-	private static readonly string _claimedHex = Hex(Color.Style.Status.Positive);
-
 	/// <summary>Nothing left to chase. Full red, the one color that cannot be read as anything else.</summary>
 	private static readonly string _missedHex = Hex(Color.Style.Status.Alert);
 
@@ -112,6 +94,8 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>What follows a medal, the sprite itself taking the first of the cell's three places.</summary>
 	private static readonly string _besideSprite = new(' ', _labelWidth - 1);
 
+	private readonly StartBanner _banner = new();
+
 	private readonly RaceTimeBehaviour _behaviour;
 
 	private readonly Dictionary<TMP_Text, LabelState> _borrowed = new();
@@ -122,13 +106,19 @@ public class RaceTimeDisplay : IDisposable
 
 	private readonly FinishVerdict _verdict = new();
 
-	/// <summary>Whether this level already had gold when this attempt started.</summary>
-	private bool _goldOwned;
+	/// <summary>The attempt being started, taken during the countdown so the number holds while it fades.</summary>
+	private int _attempt;
 
 	/// <summary>
-	///     The lamp row as it looks at every stage there is, built once the label has said which shape it can draw.
+	///     The finish that last played its medal, as the level and its attempt. A respawn after the author time
+	///     counts down again on the same finish, so a flag reset by the countdown would play it every frame.
 	/// </summary>
-	private string[] _lampRows;
+	private int _celebratedAttempt;
+
+	private Level _celebratedLevel;
+
+	/// <summary>Whether this level already had gold when this attempt started.</summary>
+	private bool _goldOwned;
 
 	/// <summary>How the chase last sounded, so each step is played once as it is entered.</summary>
 	private int _lastPace = _paceSafe;
@@ -186,6 +176,7 @@ public class RaceTimeDisplay : IDisposable
 		Restore();
 		_sounds.Dispose();
 		_medals.Dispose();
+		_banner.Dispose();
 
 		if (_behaviour != null)
 		{
@@ -257,6 +248,7 @@ public class RaceTimeDisplay : IDisposable
 
 		Announce(stage);
 		Rearm(master.currentLevelPhysicsTime);
+		Signal(stage, master.currentLevelPhysicsTime);
 		Mourn(elapsed, level.TimeAuthor);
 
 		label.text = Compose(stage, master.currentLevelPhysicsTime, elapsed, level.TimeGold, level.TimeAuthor);
@@ -275,7 +267,27 @@ public class RaceTimeDisplay : IDisposable
 		_verdict.Restore();
 		_lastPace = _paceSafe;
 		_missedAuthor = false;
-		_goldOwned = ActiveRun?.Ctx.CurrentLevel?.GoldMedalAcquired == true;
+		_goldOwned = ActiveRun.Ctx.CurrentLevel.GoldMedalAcquired;
+		_attempt = ActiveRun.Ctx.CurrentLevel.Attempt + 1;
+	}
+
+	/// <summary>
+	///     The attempt and the lights, full through the countdown and fading out over the release. The new attempt
+	///     rolls in when the light turns amber.
+	/// </summary>
+	private void Signal(int stage, float physicsTime)
+	{
+		float alpha = physicsTime < 0f ? 1f : 1f - physicsTime / _greenHoldSeconds;
+
+		if (alpha <= 0f)
+		{
+			_banner.Hide();
+			return;
+		}
+
+		bool rolled = physicsTime >= 0f || _countdownSeconds + physicsTime >= _amberAt;
+
+		_banner.Draw(_attempt, rolled, stage, alpha);
 	}
 
 	/// <summary>The author time going past, said once.</summary>
@@ -307,6 +319,44 @@ public class RaceTimeDisplay : IDisposable
 		}
 
 		_verdict.Draw(label, ActiveRun.Ctx, _medals);
+		Celebrate();
+	}
+
+	/// <summary>A medal taken, said once per finish: the author time loud, a new gold a little quieter.</summary>
+	private void Celebrate()
+	{
+		Level level = ActiveRun.Ctx.CurrentLevel;
+
+		if (level == _celebratedLevel && level.Attempt == _celebratedAttempt)
+		{
+			return;
+		}
+
+		_celebratedLevel = level;
+		_celebratedAttempt = level.Attempt;
+
+		try
+		{
+			PlayMedal(ActiveRun.Ctx);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"RaceTimeDisplay: Could not play the medal sound: {e.Message}");
+		}
+	}
+
+	private void PlayMedal(AthCtx ctx)
+	{
+		switch (ctx.LastRunMedalStatus)
+		{
+			case LevelStatus.Author:
+				_sounds.Author();
+				break;
+
+			case LevelStatus.Gold when ctx.LastRunMedalWasNew:
+				_sounds.Gold();
+				break;
+		}
 	}
 
 	private double Elapsed(ReadyToReset player)
@@ -320,20 +370,24 @@ public class RaceTimeDisplay : IDisposable
 	}
 
 	/// <summary>
-	///     The whole block, always written in full: the attempt, the lamps, the clock and the medal still in reach.
+	///     The whole block, always written in full: the clock and the medal still in reach. Both rows are the same
+	///     width, so centered they stay flush.
 	/// </summary>
 	private string Compose(int stage, float physicsTime, double elapsed, double goldTime, double authorTime)
 	{
+		if (Finished)
+		{
+			return "";
+		}
+
 		bool countingDown = stage != _noLights && physicsTime < 0f;
 		double run = Math.Max(0d, elapsed);
 
 		double last = _goldOwned ? authorTime : goldTime;
 		bool gone = !countingDown && last > 0d && run >= last;
 
-		return Mono(AttemptRow(countingDown)
-		            + "\n" + _lampRows[stage]
-		            + "\n" + ClockRow(countingDown, countingDown ? -physicsTime : run, gone)
-		            + "\n" + MedalRows(countingDown, Finished, run, goldTime, authorTime));
+		return Mono(ClockRow(countingDown, countingDown ? -physicsTime : run, gone)
+		            + "\n" + MedalRows(countingDown, run, goldTime, authorTime));
 	}
 
 	private static int Stage(float physicsTime, double authorTime)
@@ -386,61 +440,19 @@ public class RaceTimeDisplay : IDisposable
 
 	private void PlayStage(int stage)
 	{
-		if (stage == _greenStage)
+		switch (stage)
 		{
-			_sounds.Go();
+			case _allRed:
+			case _allAmber:
+				_sounds.Lamp();
+				break;
 
-			return;
-		}
-
-		if (stage != _noLights)
-		{
-			_sounds.Lamp();
+			case _greenStage:
+				_sounds.Go();
+				break;
 		}
 	}
 
-	private static string[] BuildLampRows(string glyph)
-	{
-		string[] rows = new string[_greenStage + 1];
-
-		for (int stage = 0; stage < rows.Length; stage++)
-		{
-			rows[stage] = LampRow(stage, glyph);
-		}
-
-		return rows;
-	}
-
-	private static string LampRow(int stage, string glyph)
-	{
-		string hex = LampHex(stage);
-
-		return Centered(_lampRowWidth) + Paint($"{glyph} {glyph} {glyph}", hex);
-	}
-
-	/// <summary>Three red, three amber, three green - the whole light, one color at a time.</summary>
-	private static string LampHex(int stage)
-	{
-		if (stage == _noLights)
-		{
-			return _hiddenHex;
-		}
-
-		if (stage == _greenStage)
-		{
-			return _greenHex;
-		}
-
-		return stage == _allRed ? _redHex : _amberHex;
-	}
-
-	private string AttemptRow(bool countingDown)
-	{
-		Level level = ActiveRun?.Ctx.CurrentLevel;
-		string attempt = level == null ? "" : $"Attempt {level.Attempt + 1}";
-
-		return Centered(attempt.Length) + Paint(attempt, countingDown ? _plainHex : _hiddenHex);
-	}
 
 	/// <summary>
 	///     The clock itself goes red the moment the last medal is out of reach and stays that way, driving or finished.
@@ -456,8 +468,7 @@ public class RaceTimeDisplay : IDisposable
 	}
 
 	/// <summary>The one medal still in reach, and nothing once there is none.</summary>
-	private string MedalRows(bool countingDown, bool finished, double elapsed, double goldTime,
-		double authorTime)
+	private string MedalRows(bool countingDown, double elapsed, double goldTime, double authorTime)
 	{
 		if (countingDown || goldTime <= 0d || authorTime <= 0d)
 		{
@@ -466,7 +477,7 @@ public class RaceTimeDisplay : IDisposable
 
 		if (elapsed < authorTime)
 		{
-			return Chase(AuthorCell, finished, elapsed, authorTime);
+			return Chase(AuthorCell, elapsed, authorTime);
 		}
 
 		if (_goldOwned || elapsed >= goldTime)
@@ -474,7 +485,7 @@ public class RaceTimeDisplay : IDisposable
 			return HiddenRow();
 		}
 
-		return Chase(GoldCell, finished, elapsed, goldTime);
+		return Chase(GoldCell, elapsed, goldTime);
 	}
 
 	/// <summary>A row nobody can see, so the one below it does not climb a line when it appears.</summary>
@@ -498,9 +509,9 @@ public class RaceTimeDisplay : IDisposable
 		return MedalSpriteAsset.Tag(medal, spriteHex) + _besideSprite;
 	}
 
-	private string Chase(string cell, bool finished, double elapsed, double target)
+	private string Chase(string cell, double elapsed, double target)
 	{
-		string paceHex = finished ? _claimedHex : PaceHex(elapsed, target);
+		string paceHex = PaceHex(elapsed, target);
 
 		return Row(cell, Paint(_minusSign, paceHex), TimeFormatter.FormatTime(target - elapsed), paceHex);
 	}
@@ -508,11 +519,6 @@ public class RaceTimeDisplay : IDisposable
 	private static string Row(string cell, string sign, string time, string timeHex)
 	{
 		return cell + sign + Paint(time, timeHex);
-	}
-
-	private static string Centered(int width)
-	{
-		return new string(' ', Math.Max(0, (_rowWidth - width) / 2));
 	}
 
 	private static string Paint(string text, string hex)
@@ -628,12 +634,8 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		_lampRows ??= BuildLampRows(GlyphChoice.First(label, _lampGlyphs));
-
-		RectTransform transform = label.rectTransform;
-
 		_borrowed[label] = new LabelState(label.overflowMode, label.enableAutoSizing, label.fontSize,
-			label.enableWordWrapping, transform.anchoredPosition, label.spriteAsset);
+			label.enableWordWrapping, label.spriteAsset, label.alignment);
 
 		label.overflowMode = TextOverflowModes.Overflow;
 
@@ -641,9 +643,9 @@ public class RaceTimeDisplay : IDisposable
 
 		label.enableAutoSizing = false;
 
-		label.fontSize *= _fontScale;
+		label.alignment = TextAlignmentOptions.Top;
 
-		transform.anchoredPosition += new Vector2(0f, label.fontSize * _linesUp);
+		label.fontSize *= _fontScale;
 	}
 
 	/// <summary>
@@ -653,6 +655,7 @@ public class RaceTimeDisplay : IDisposable
 	private void Restore()
 	{
 		_verdict.Restore();
+		_banner.Hide();
 		_sprites = false;
 
 		foreach (KeyValuePair<TMP_Text, LabelState> entry in _borrowed)
@@ -666,8 +669,8 @@ public class RaceTimeDisplay : IDisposable
 			entry.Key.enableAutoSizing = entry.Value.AutoSizing;
 			entry.Key.fontSize = entry.Value.FontSize;
 			entry.Key.enableWordWrapping = entry.Value.WordWrapping;
-			entry.Key.rectTransform.anchoredPosition = entry.Value.Position;
 			entry.Key.spriteAsset = entry.Value.SpriteAsset;
+			entry.Key.alignment = entry.Value.Alignment;
 		}
 
 		_borrowed.Clear();

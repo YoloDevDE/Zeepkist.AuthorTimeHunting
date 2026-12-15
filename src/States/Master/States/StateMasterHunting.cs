@@ -6,19 +6,23 @@ using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepSDK.Chat;
 using ZeepSDK.ChatCommands;
-using ZeepSDK.Multiplayer;
 using ZeepSDK.Racing;
 
 namespace AuthorTimeHunting.States.Master.States;
 
-public class StateMasterOn : StateBase
+/// <summary>
+///     A hunt is running in the lobby ATH opened for it. The run's machine is the sub-state machine; leaving the
+///     lobby ends the hunt.
+/// </summary>
+public class StateMasterHunting : MasterState
 {
 	private readonly CommandAthStop _stopCommand = new();
 
 	private CommandAthBroken _brokenCommand;
+
 	private bool _shuttingDown;
 
-	public StateMasterOn(AthMasterController controller, IGamemode gamemode) : base(controller)
+	public StateMasterHunting(AthMasterController controller, IGamemode gamemode) : base(controller)
 	{
 		Gamemode = gamemode;
 		AthController = new AthController(controller.Services, gamemode);
@@ -32,17 +36,10 @@ public class StateMasterOn : StateBase
 
 	public override StateMachineBase SubStateMachine => AthController;
 
-	private AthMasterController AthMaster => (AthMasterController)Controller;
-
 	public override void Enter()
 	{
 		IsActive = true;
-		AthRequests.StopRequested += Stop;
-		MultiplayerApi.DisconnectedFromGame += Stop;
-		AthRequests.StartRequested += Start;
-		AthRequests.RestartRequested += Restart;
 		RacingApi.RoundStarted += OnRoundStarted;
-		AthRequests.SkipBrokenRequested += SkipBrokenLevel;
 		SubStateMachine.StateMachineFinished += Stop;
 		ChatCommandApi.RegisterLocalChatCommand(_stopCommand);
 		AthMaster.Services.GameState.BecameRacing += RegisterBrokenCommand;
@@ -55,6 +52,8 @@ public class StateMasterOn : StateBase
 
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.TimeLeftText.enabled = false;
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled = false;
+		PlayerManager.Instance.currentMaster.OnlineGameplayUI.ChatUI.ClearChat();
+		AthMaster.Services.Results.Close();
 		AthMaster.Services.PublishRun(AthController);
 		AthController.StartTimer();
 		FrogNotification.Success($"{Gamemode.DisplayName} started");
@@ -63,21 +62,70 @@ public class StateMasterOn : StateBase
 	public override void Exit()
 	{
 		IsActive = false;
+		RestoreGameHud();
 		FrogNotification.Info("Hunt stopped");
 		AthMaster.Services.PublishRun(null);
 		AthController.StopTimer();
 		AthController.Dispose();
-		AthRequests.StopRequested -= Stop;
-		MultiplayerApi.DisconnectedFromGame -= Stop;
-		AthRequests.StartRequested -= Start;
-		AthRequests.RestartRequested -= Restart;
 		RacingApi.RoundStarted -= OnRoundStarted;
-		AthRequests.SkipBrokenRequested -= SkipBrokenLevel;
 		SubStateMachine.StateMachineFinished -= Stop;
 		AthMaster.Services.GameState.BecameRacing -= RegisterBrokenCommand;
 		AthMaster.Services.GameState.StoppedRacing -= UnregisterBrokenCommand;
 		UnregisterBrokenCommand();
 		ChatCommandApi.UnregisterLocalChatCommand(_stopCommand);
+	}
+
+	public override void OnLocationChanged()
+	{
+		if (GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
+		{
+			return;
+		}
+
+		Logger.LogInfo("StateMasterHunting: The player left the hunt's lobby, stopping the hunt.");
+		Stop();
+	}
+
+	public override void OnStartRequested()
+	{
+		FrogNotification.Warn("ATH is already running");
+	}
+
+	/// <summary>
+	///     A restart is a new run in the lobby the hunt already has. Only when that lobby is gone does it open a
+	///     new one, the same way a start does.
+	/// </summary>
+	public override void OnRestartRequested()
+	{
+		_shuttingDown = true;
+
+		if (GameStateObserver.LobbyId != AthMaster.OwnLobbyId)
+		{
+			Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode));
+
+			return;
+		}
+
+		AthMaster.Services.Loading.Show("Restarting the hunt");
+		AthMaster.Services.Loading.ShowWelcome(Gamemode);
+		AthMaster.Services.Loading.Reveal();
+		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, Gamemode));
+	}
+
+	public override void OnStopRequested()
+	{
+		Stop();
+	}
+
+	public override void OnSkipBrokenRequested()
+	{
+		if (AthController.Ctx.CurrentLevel == null)
+		{
+			return;
+		}
+
+		AthController.Ctx.CurrentLevel.LevelBroken = true;
+		ChatApi.SendMessage("/fs");
 	}
 
 	/// <summary>
@@ -113,32 +161,6 @@ public class StateMasterOn : StateBase
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled = false;
 	}
 
-	/// <summary>
-	///     A restart is a new run, and a new run gets a new lobby - the same way a start does.
-	/// </summary>
-	private void Restart()
-	{
-		_shuttingDown = true;
-		RestoreGameHud();
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode));
-	}
-
-	private void SkipBrokenLevel()
-	{
-		if (AthController.Ctx.CurrentLevel == null)
-		{
-			return;
-		}
-
-		AthController.Ctx.CurrentLevel.LevelBroken = true;
-		ChatApi.SendMessage("/fs");
-	}
-
-	private void Start()
-	{
-		FrogNotification.Warn("ATH is already running");
-	}
-
 	private void Stop()
 	{
 		if (_shuttingDown)
@@ -147,8 +169,7 @@ public class StateMasterOn : StateBase
 		}
 
 		_shuttingDown = true;
-		RestoreGameHud();
-		Controller.TransitionTo(new StateMasterOff(AthMaster));
+		AthMaster.FollowGame();
 	}
 
 	private static void RestoreGameHud()

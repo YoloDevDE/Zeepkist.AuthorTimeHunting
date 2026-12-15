@@ -180,6 +180,9 @@ public static class ColorExtensions
 	{
 		public Color32 Author { get; } = new(134, 56, 147, 255);
 
+		/// <summary>The author purple lifted far enough to be read as text on a dark panel.</summary>
+		public Color32 AuthorText { get; } = new(214, 150, 236, 255);
+
 		public Color32 Gold { get; } = new(255, 214, 0, 255);
 	}
 }

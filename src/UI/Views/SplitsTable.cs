@@ -6,8 +6,8 @@ using AuthorTimeHunting.Util;
 namespace AuthorTimeHunting.UI.Views;
 
 /// <summary>
-///     The split list as text: one row per checkpoint plus the finish, always full length.
-///     Rows are filled in as they are driven rather than appended, so nothing shifts while read.
+///     The split list as text: one row per checkpoint plus the finish, always full length. A row not driven yet
+///     shows the time to beat there; driving it replaces that with the attempt's own.
 /// </summary>
 public static class SplitsTable
 {
@@ -40,21 +40,21 @@ public static class SplitsTable
 
 		if (time >= 0d)
 		{
-			return Row(index, time, run.SpeedAt(index), best);
+			return Row(index, time, run.SpeedAt(index), best, false);
 		}
 
 		if (index != run.Count || running < 0d)
 		{
-			return Waiting(UiNumbers.Text(index + 1));
+			return Waiting(UiNumbers.Text(index + 1), best.TimeAt(index));
 		}
 
-		return Row(index, running, -1d, best);
+		return Row(index, running, -1d, best, true);
 	}
 
-	private static SplitRow Row(int index, double time, double speed, SplitSet best)
+	private static SplitRow Row(int index, double time, double speed, SplitSet best, bool live)
 	{
 		return new SplitRow(UiNumbers.Text(index + 1), TimeFormatter.FormatTime(time), Gap(time, best.TimeAt(index)),
-			Pace(time, best.TimeAt(index)), Speed(speed), SpeedPace(speed, best.SpeedAt(index)));
+			Pace(time, best.TimeAt(index)), Speed(speed), SpeedPace(speed, best.SpeedAt(index)), live, true);
 	}
 
 	/// <summary>
@@ -65,16 +65,19 @@ public static class SplitsTable
 	{
 		if (finishTime < 0d)
 		{
-			return Waiting(_finishLabel);
+			return Waiting(_finishLabel, bestTime);
 		}
 
 		return new SplitRow(_finishLabel, TimeFormatter.FormatTime(finishTime), Gap(finishTime, bestTime),
-			Pace(finishTime, bestTime), "", SplitPace.Unknown);
+			Pace(finishTime, bestTime), "", SplitPace.Unknown, false, true);
 	}
 
-	private static SplitRow Waiting(string label)
+	/// <summary>A row this attempt has not reached: the time to beat there, or a placeholder where there is none.</summary>
+	private static SplitRow Waiting(string label, double reference)
 	{
-		return new SplitRow(label, NoTime, "", SplitPace.Unknown, "", SplitPace.Unknown);
+		string time = reference <= 0d ? NoTime : TimeFormatter.FormatTime(reference);
+
+		return new SplitRow(label, time, "", SplitPace.Unknown, "", SplitPace.Unknown, false, false);
 	}
 
 	private static string Gap(double time, double reference)

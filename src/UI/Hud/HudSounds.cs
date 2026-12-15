@@ -40,10 +40,17 @@ public class HudSounds : IDisposable
 
 	private const string _beepResource = "AuthorTimeHunting.CountdownBeep.wav";
 
-	private const float _recordedPitch = 1f;
+	private const float _semitonesPerOctave = 12f;
 
-	/// <summary>The release, an octave above the lamps. Trackmania's countdown, near enough.</summary>
-	private const float _goPitch = 2f;
+	/// <summary>Where the beep's top end is cut off. Above it the recording rasps in the ear.</summary>
+	private const float _softenHz = 2400f;
+
+	/// <summary>Each note of a chord is quieter, so three together are not louder than the single beep was.</summary>
+	private const float _chordVolume = 0.45f;
+
+	private const float _fullVolume = 1f;
+
+	private const float _ownPitch = 1f;
 
 	/// <summary>The partials every clip is built from, as a share of the fundamental.</summary>
 	private static readonly float[] _partials = [1f, 0.34f, 0.16f, 0.07f];
@@ -51,24 +58,47 @@ public class HudSounds : IDisposable
 	/// <summary>The reverb, in samples of delay: 25, 38 and 59 milliseconds.</summary>
 	private static readonly int[] _echoes = [1103, 1697, 2593];
 
+	/// <summary>A major chord as pitch ratios: the root, the major third, the fifth.</summary>
+	private static readonly float[] _majorChord = [1f, 1.2599f, 1.4983f];
+
 	/// <summary>The medal getting tight.</summary>
 	private static readonly Tone[] _warningNotes = [new(587f, 0f, 0.18f)];
 
 	/// <summary>The medal about to be gone.</summary>
 	private static readonly Tone[] _alertNotes = [new(880f, 0f, 0.1f), new(880f, 0.15f, 0.1f)];
 
+	/// <summary>The author time taken: C major rolled up an octave and left to ring.</summary>
+	private static readonly Tone[] _authorNotes =
+	[
+		new(523.25f, 0f, 0.9f), new(659.25f, 0.08f, 0.82f), new(783.99f, 0.16f, 0.74f), new(1046.5f, 0.24f, 0.9f)
+	];
+
+	/// <summary>Gold taken: the same roll, shorter and lower, so the author time still has something to add.</summary>
+	private static readonly Tone[] _goldNotes =
+		[new(392f, 0f, 0.5f), new(493.88f, 0.08f, 0.45f), new(587.33f, 0.16f, 0.5f)];
+
 	/// <summary>The author time going past.</summary>
 	private static readonly Tone[] _missedNotes = [new(415f, 0f, 0.16f), new(311f, 0.18f, 0.32f)];
 
 	private Sound _alert;
 
-	/// <summary>One lamp of the countdown, and at <see cref="_goPitch" /> the release.</summary>
+	private Sound _author;
+
+	/// <summary>The recorded countdown beep every lamp is played from.</summary>
 	private Sound _beep;
+
+	/// <summary>Where the beeps are played, through <see cref="_softener" />.</summary>
+	private ChannelGroup _countdown;
+
+	private Sound _gold;
 
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
 	private bool _made;
 
 	private Sound _missed;
+
+	/// <summary>The low-pass that takes the rasp off the beep.</summary>
+	private DSP _softener;
 
 	private Sound _warning;
 
@@ -78,41 +108,60 @@ public class HudSounds : IDisposable
 		Release(_warning);
 		Release(_alert);
 		Release(_missed);
+		Release(_author);
+		Release(_gold);
+		ReleaseCountdown();
 
 		_beep = default;
 		_warning = default;
 		_alert = default;
 		_missed = default;
+		_author = default;
+		_gold = default;
 	}
 
+	/// <summary>A red or amber lamp: the beep as a major chord.</summary>
 	public void Lamp()
 	{
 		Make();
-		Play(_beep, _recordedPitch);
+		Chord(Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value));
 	}
 
+	/// <summary>The release: the same chord one step higher, the way Trackmania counts.</summary>
 	public void Go()
 	{
 		Make();
-		Play(_beep, _goPitch);
+		Chord(Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value + Plugin.Instance.MyConfig.StartLightGoStep.Value));
 	}
 
 	public void Warning()
 	{
 		Make();
-		Play(_warning, _recordedPitch);
+		Play(_warning, default, _ownPitch, _fullVolume);
 	}
 
 	public void Alert()
 	{
 		Make();
-		Play(_alert, _recordedPitch);
+		Play(_alert, default, _ownPitch, _fullVolume);
 	}
 
 	public void Missed()
 	{
 		Make();
-		Play(_missed, _recordedPitch);
+		Play(_missed, default, _ownPitch, _fullVolume);
+	}
+
+	public void Author()
+	{
+		Make();
+		Play(_author, default, _ownPitch, _fullVolume);
+	}
+
+	public void Gold()
+	{
+		Make();
+		Play(_gold, default, _ownPitch, _fullVolume);
 	}
 
 	private void Make()
@@ -124,56 +173,84 @@ public class HudSounds : IDisposable
 
 		_made = true;
 		_beep = Beep();
+		_countdown = Softened();
 		_warning = Clip(_warningNotes);
 		_alert = Clip(_alertNotes);
 		_missed = Clip(_missedNotes);
+		_author = Clip(_authorNotes);
+		_gold = Clip(_goldNotes);
+	}
+
+	/// <summary>A pitch ratio: 0 is the recording itself, 12 an octave up.</summary>
+	private static float Semitones(int semitones)
+	{
+		return Mathf.Pow(2f, semitones / _semitonesPerOctave);
+	}
+
+	/// <summary>The beep at every note of a major chord on <paramref name="root" />, all at once.</summary>
+	private void Chord(float root)
+	{
+		foreach (float ratio in _majorChord)
+		{
+			Play(_beep, _countdown, root * ratio, _chordVolume);
+		}
 	}
 
 	/// <summary>
 	///     Started paused so the volume is on it before its first sample is heard, which is the difference between
 	///     a beep and a beep with a click in front of it.
 	/// </summary>
-	private static void Play(Sound sound, float pitch)
+	private static void Play(Sound sound, ChannelGroup group, float pitch, float volume)
 	{
 		if (!sound.hasHandle())
 		{
 			return;
 		}
 
-		RESULT result =
-			RuntimeManager.CoreSystem.playSound(sound, default, true, out Channel channel);
+		RESULT result = RuntimeManager.CoreSystem.playSound(sound, group, true, out Channel channel);
 
 		if (result != RESULT.OK)
 		{
 			return;
 		}
 
-		channel.setVolume(Volume());
+		channel.setVolume(Volume() * volume);
 		channel.setPitch(pitch);
 		channel.setPaused(false);
 	}
 
-	private static void Release(Sound sound)
+	/// <summary>A channel group of its own with a low-pass on it, so the beep loses its rasp and nothing else does.</summary>
+	private ChannelGroup Softened()
 	{
-		if (!sound.hasHandle())
+		RuntimeManager.CoreSystem.createChannelGroup("ATH Countdown", out ChannelGroup group);
+
+		if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LOWPASS_SIMPLE, out _softener) != RESULT.OK)
 		{
-			return;
+			Logger.LogWarning("HudSounds: FMOD would not make the low-pass, the beep plays unsoftened.");
+
+			return group;
 		}
 
-		sound.release();
+		_softener.setParameterFloat((int)DSP_LOWPASS_SIMPLE.CUTOFF, _softenHz);
+		group.addDSP(0, _softener);
+
+		return group;
 	}
 
-	private static float Volume()
+	private void ReleaseCountdown()
 	{
-		if (PlayerManager.Instance == null || PlayerManager.Instance.instellingen == null)
+		if (_countdown.hasHandle())
 		{
-			return _baseVolume;
+			_countdown.release();
 		}
 
-		GameSettingsScriptableObject settings = GetSettings.Get();
+		if (_softener.hasHandle())
+		{
+			_softener.release();
+		}
 
-		return _baseVolume * Mathf.Clamp01(settings.audio_master / 100f)
-		                   * Mathf.Clamp01(settings.audio_gameplay / 100f);
+		_countdown = default;
+		_softener = default;
 	}
 
 	/// <summary>The wav as it sits in the plugin. FMOD reads the header itself, so only the length is said.</summary>
@@ -205,6 +282,38 @@ public class HudSounds : IDisposable
 		Logger.LogWarning($"HudSounds: FMOD would not take the beep ({result}), the countdown stays silent.");
 
 		return default;
+	}
+
+	private static void Release(Sound sound)
+	{
+		if (!sound.hasHandle())
+		{
+			return;
+		}
+
+		sound.release();
+	}
+
+	/// <summary>The game's own master and gameplay volume, times ATH's volume; nothing while ATH's sounds are off.</summary>
+	private static float Volume()
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		if (!config.Sounds.Value)
+		{
+			return 0f;
+		}
+
+		float own = _baseVolume * Mathf.Clamp01(config.SoundVolume.Value / 100f);
+
+		if (PlayerManager.Instance == null || PlayerManager.Instance.instellingen == null)
+		{
+			return own;
+		}
+
+		GameSettingsScriptableObject settings = GetSettings.Get();
+
+		return own * Mathf.Clamp01(settings.audio_master / 100f) * Mathf.Clamp01(settings.audio_gameplay / 100f);
 	}
 
 	/// <summary>

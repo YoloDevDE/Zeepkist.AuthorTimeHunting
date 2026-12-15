@@ -31,14 +31,26 @@ public class PlayMenuButton
 	/// <summary>What stays empty between the two halves of the row, in the panel's own units.</summary>
 	private const float _gap = 16f;
 
+	/// <summary>Puts the button on every main menu from now on, the one on screen included.</summary>
 	public void Listen()
 	{
 		SceneManager.sceneLoaded += OnSceneLoaded;
+		OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
 	}
 
+	/// <summary>Takes the button off the menu on screen and keeps it off the next ones.</summary>
 	public void Dispose()
 	{
 		SceneManager.sceneLoaded -= OnSceneLoaded;
+
+		GameObject existing = Existing();
+
+		if (existing == null)
+		{
+			return;
+		}
+
+		existing.SetActive(false);
 	}
 
 	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -50,12 +62,50 @@ public class PlayMenuButton
 
 		try
 		{
-			Add();
+			Show();
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"PlayMenuButton: Could not add the button: {e.Message}\n{e.StackTrace}");
 		}
+	}
+
+	/// <summary>A button switched off by an earlier <see cref="Dispose" /> comes back; otherwise a new one is made.</summary>
+	private static void Show()
+	{
+		GameObject existing = Existing();
+
+		if (existing != null)
+		{
+			existing.SetActive(true);
+
+			return;
+		}
+
+		Add();
+	}
+
+	/// <summary>The button this menu already has, switched on or off, or null.</summary>
+	private static GameObject Existing()
+	{
+		StartGameUI screen = Object.FindObjectOfType<StartGameUI>(true);
+
+		if (screen == null)
+		{
+			return null;
+		}
+
+		foreach (Transform child in screen.GetComponentsInChildren<Transform>(true))
+		{
+			if (child.name != _copyName)
+			{
+				continue;
+			}
+
+			return child.gameObject;
+		}
+
+		return null;
 	}
 
 	/// <summary>

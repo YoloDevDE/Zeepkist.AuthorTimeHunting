@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
 using UnityEngine.SceneManagement;
@@ -11,10 +11,11 @@ using ZeepkistClient;
 namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
-///     Gets the client onto the lobby server so the hunt can host its own lobby. Any existing
-///     connection is dropped first, because only a fresh connect raises an event to wait for.
+///     Gets the client onto the lobby server so the hunt can host its own lobby. Any existing connection is
+///     dropped first. Done once the server knows who the player is, whoever made the connection - leaving a lobby
+///     makes the game connect back on its own, and that one counts as well.
 /// </summary>
-public class StateMasterConnectingToServer : StateBase
+public class StateMasterConnectingToServer : MasterState
 {
 	private const string _onlineLobbyScene = "Online Lobby";
 
@@ -25,7 +26,6 @@ public class StateMasterConnectingToServer : StateBase
 	private readonly CancellationTokenSource _cts = new();
 	private readonly IGamemode _gamemode;
 
-	private bool _connected;
 	private bool _left;
 
 	public StateMasterConnectingToServer(AthMasterController controller, IGamemode gamemode) : base(controller)
@@ -33,13 +33,8 @@ public class StateMasterConnectingToServer : StateBase
 		_gamemode = gamemode;
 	}
 
-	private AthMasterController AthMaster => (AthMasterController)Controller;
-
 	public override async void Enter()
 	{
-		AthRequests.StopRequested += Cancel;
-		ZeepkistNetwork.ConnectedToMasterServer += OnConnected;
-
 		AthMaster.Services.CloseMenus();
 		AthMaster.Services.Loading.Show("Leaving the lobby");
 
@@ -60,10 +55,25 @@ public class StateMasterConnectingToServer : StateBase
 	public override void Exit()
 	{
 		_left = true;
-		AthRequests.StopRequested -= Cancel;
-		ZeepkistNetwork.ConnectedToMasterServer -= OnConnected;
 		_cts.Cancel();
 		_cts.Dispose();
+	}
+
+	/// <summary>Leaving the old lobby is this state's own doing, so a move of the player is expected here.</summary>
+	public override void OnLocationChanged()
+	{
+	}
+
+	public override void OnStartRequested()
+	{
+		FrogNotification.Warn("ATH is already starting");
+	}
+
+	public override void OnStopRequested()
+	{
+		AthMaster.Services.Loading.Hide();
+		FrogNotification.Info("Start cancelled");
+		AthMaster.FollowGame();
 	}
 
 	/// <summary>
@@ -94,12 +104,7 @@ public class StateMasterConnectingToServer : StateBase
 		AthMaster.Services.Loading.Show("Connecting to the lobby server");
 		StartConnecting();
 
-		return await Wait.UntilAsync(() => _connected, _timeout, _cts.Token);
-	}
-
-	private void OnConnected()
-	{
-		_connected = true;
+		return await Wait.UntilAsync(() => GameStateObserver.IsOnLobbyServer, _timeout, _cts.Token);
 	}
 
 	private void Finish(bool connected)
@@ -113,18 +118,11 @@ public class StateMasterConnectingToServer : StateBase
 		{
 			AthMaster.Services.Loading.Hide();
 			FrogNotification.Error("Could not reach the lobby server, the hunt did not start");
-			Controller.TransitionTo(new StateMasterOff(AthMaster));
+			AthMaster.FollowGame();
 
 			return;
 		}
 
 		Controller.TransitionTo(new StateMasterCreatingLobby(AthMaster, _gamemode));
-	}
-
-	private void Cancel()
-	{
-		AthMaster.Services.Loading.Hide();
-		FrogNotification.Info("Start cancelled");
-		Controller.TransitionTo(new StateMasterOff(AthMaster));
 	}
 }

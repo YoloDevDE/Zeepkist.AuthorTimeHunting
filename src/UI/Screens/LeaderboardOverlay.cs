@@ -170,7 +170,7 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 		Level level = ctx.CurrentLevel;
 
 		_entries.Clear();
-		_entries.Add(Medal(_authorLabel, (float)level.AuthorTime, Color.Zeepkist.Medal.Author, yourTime));
+		_entries.Add(Medal(_authorLabel, (float)level.AuthorTime, Color.Zeepkist.Medal.AuthorText, yourTime));
 		_entries.Add(Medal(_goldLabel, (float)level.GoldTime, Color.Zeepkist.Medal.Gold, yourTime));
 
 		AddPlayers(yourTime);

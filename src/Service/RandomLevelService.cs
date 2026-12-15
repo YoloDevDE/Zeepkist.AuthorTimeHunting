@@ -63,6 +63,17 @@ public class RandomLevelService
 			string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
 	}
 
+	/// <summary>The level the next <see cref="DrawRandomLevelAsync" /> will hand out, fetched if need be.</summary>
+	public async Task<LevelItem> PeekNextLevelAsync()
+	{
+		if (CachedLevels.Count == 0)
+		{
+			CachedLevels.AddRange(await GetRandomLevelsAsync());
+		}
+
+		return CachedLevels.Count == 0 ? null : CachedLevels[0];
+	}
+
 	public async Task<OnlineZeeplevel> DrawRandomLevelAsync()
 	{
 		if (CachedLevels.Count == 0)

@@ -8,7 +8,7 @@ using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
-using UnityEngine;
+using Imui.Style;
 using ZeepkistClient;
 using ZeepkistNetworking;
 using ZeepSDK.UI;
@@ -32,6 +32,13 @@ public class DebugPanel : IZeepGUIDrawer
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoResizing;
 
 	private const float _spread = 1.5f;
+
+	private const int _msPerMinute = 60000;
+
+	/// <summary>The most the clock can be moved by hand either way, in minutes.</summary>
+	private const int _maxAdjustMinutes = 600;
+
+	private const int _maxAttempts = 9999;
 
 	private float _contentHeight;
 	private bool _mouseOverWindow;
@@ -72,7 +79,12 @@ public class DebugPanel : IZeepGUIDrawer
 
 		bool open = true;
 
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags))
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
 		{
 			return;
 		}
@@ -84,6 +96,7 @@ public class DebugPanel : IZeepGUIDrawer
 			DrawGameState(gui);
 			DrawRunState(gui, run);
 			DrawLevelPool(gui, run);
+			DrawTweaks(gui, run);
 			DrawActions(gui, run);
 
 			_contentHeight = UiMetrics.ContentHeight(gui);
@@ -189,6 +202,39 @@ public class DebugPanel : IZeepGUIDrawer
 			FrogNotification.Error($"Draw failed: {e.Message}");
 			Logger.LogError($"DebugPanel: Test draw failed: {e.Message}\n{e.StackTrace}");
 		}
+	}
+
+	/// <summary>The run's clock and the level's attempts, nudged with the arrows or typed in.</summary>
+	private static void DrawTweaks(ImGui gui, AthController run)
+	{
+		gui.Separator("TWEAK THE RUN".AsSpan());
+
+		if (run?.Ctx.CurrentLevel == null)
+		{
+			gui.Text("No level loaded.".AsSpan(), UiText.Muted(gui));
+			gui.AddSpacing();
+			return;
+		}
+
+		AthCtx ctx = run.Ctx;
+
+		ctx.TimeAdjustment = Number(gui, "Clock +/- (min)", ctx.TimeAdjustment / _msPerMinute, -_maxAdjustMinutes,
+			_maxAdjustMinutes) * _msPerMinute;
+		ctx.CurrentLevel.Attempt = Number(gui, "Attempts", ctx.CurrentLevel.Attempt, 0, _maxAttempts);
+
+		gui.AddSpacing();
+	}
+
+	/// <summary>A label and a number with arrows beside it, which can also be typed into.</summary>
+	private static int Number(ImGui gui, string label, int value, int min, int max)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+
+		UiText.Left(gui, label, UiText.Muted(gui), labelRect);
+		ImNumericEdit.NumericEdit(gui, ref value, valueRect, "0".AsSpan(), 1, min, max);
+
+		return value;
 	}
 
 	private static void DrawActions(ImGui gui, AthController run)

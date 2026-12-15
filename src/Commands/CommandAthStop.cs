@@ -4,7 +4,7 @@ namespace AuthorTimeHunting.Commands;
 
 /// <summary>
 ///     Ends the running hunt. Registered only while one exists - see
-///     <see cref="States.Master.States.StateMasterOn" /> - so the command is absent rather than
+///     <see cref="States.Master.States.StateMasterHunting" /> - so the command is absent rather than
 ///     inert when there is nothing to stop.
 /// </summary>
 public class CommandAthStop : ILocalChatCommand

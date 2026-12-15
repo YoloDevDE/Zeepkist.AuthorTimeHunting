@@ -1,23 +1,19 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
-using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Views;
 
 /// <summary>
-///     What the run HUD shows, as data. Built from the run once per frame and shared by the bar,
-///     its drawer and the level card, so they cannot drift apart mid-frame.
+///     What the run HUD shows, as data. Built from the run once per frame and shared by the bar
+///     and its drawer, so they cannot drift apart mid-frame.
 /// </summary>
 public class RunHudView
 {
-	private const string _noTime = "--:--.---";
-
 	private static int _frame = -1;
 
 	private static AthController _run;
@@ -32,9 +28,13 @@ public class RunHudView
 	/// <summary>Whether the hour is actually being spent right now, which is what the live dot says.</summary>
 	public bool Running { get; private set; }
 
-	public string SkipType { get; private set; }
+	/// <summary>What the next skip does, in a word or two: "Free", "Free (gold)", "-5:00", "Ends run".</summary>
+	public string NextSkip { get; private set; }
 
-	public Color32 SkipColour { get; private set; }
+	public int Attempts { get; private set; }
+
+	/// <summary>How long has been spent on this level so far.</summary>
+	public string LevelDuration { get; private set; }
 
 	public string TimeLeft { get; private set; }
 
@@ -45,8 +45,6 @@ public class RunHudView
 	public int AuthorMedals { get; private set; }
 	public int GoldMedals { get; private set; }
 	public int Penalties { get; private set; }
-
-	public string TimeLostToPenalties { get; private set; }
 
 	public string LevelName { get; private set; }
 
@@ -59,18 +57,8 @@ public class RunHudView
 	/// <summary>Whether the gold time is already in the bag, which is what stops it being a target.</summary>
 	public bool GoldOwned { get; private set; }
 
-	/// <summary>How long this level has had of the hour, which is the other clock a hunt is spent by.</summary>
-	public string LevelTime { get; private set; }
-
-	public string Attempts { get; private set; }
-
-	public string PersonalBest { get; private set; }
 
 	public Color32 SkipCostColour { get; private set; }
-
-	public string LevelsPlayed { get; private set; }
-
-	public string TotalAttempts { get; private set; }
 
 	public static RunHudView ForFrame(AthController run)
 	{
@@ -114,26 +102,21 @@ public class RunHudView
 		{
 			Paused = paused,
 			Running = running,
-			TimeLeft = TimeFormatter.FormatDuration((int)remaining),
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, remaining)),
 			TimeColour = timeColour,
 			Timeline = BuildTimeline(ctx, timeColour),
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
-			TimeLostToPenalties = TimeSpan.FromMilliseconds(ctx.GetAccumulatedPenaltyTime()).ToFormattedString(),
-			SkipType = SkipTypeLabel(ctx),
-			SkipColour = SkipTypeColour(ctx),
+			NextSkip = NextSkipLabel(ctx),
 			SkipCostColour = SkipTypeColour(ctx),
+			Attempts = level.Attempt,
+			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
 			Author = level.Author,
 			AuthorTime = TimeFormatter.FormatTime(level.AuthorTime),
 			GoldTime = TimeFormatter.FormatTime(level.GoldTime),
-			GoldOwned = level.GoldMedalAcquired,
-			LevelTime = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
-			Attempts = UiNumbers.Text(level.Attempt),
-			PersonalBest = level.PersonalBestTime < 0f ? _noTime : TimeFormatter.FormatTime(level.PersonalBestTime),
-			LevelsPlayed = UiNumbers.Text(ctx.Levels.Count),
-			TotalAttempts = UiNumbers.Text(ctx.Levels.Sum(played => played.Attempt))
+			GoldOwned = level.GoldMedalAcquired
 		};
 	}
 
@@ -207,42 +190,37 @@ public class RunHudView
 		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Status.Warning : Color.Style.Status.Good;
 	}
 
-	/// <summary>What skipping this level right now would do, as one short sentence.</summary>
-	private static string SkipTypeLabel(AthCtx ctx)
+	/// <summary>What skipping this level right now would do. The free skips left are shown beside it as slots.</summary>
+	private static string NextSkipLabel(AthCtx ctx)
 	{
 		if (ctx.CurrentLevel.AuthorTimeAcquired)
 		{
-			return "Skip: free, author time taken";
+			return "Free (AT)";
 		}
 
 		if (ctx.CurrentLevel.GoldMedalAcquired)
 		{
-			return "Skip: free, gold taken";
+			return "Free (gold)";
 		}
 
-		if (ctx.AvaiableFreeSkips == 1)
+		if (ctx.AvaiableFreeSkips > 0)
 		{
-			return "Skip: free, 1 free skip left";
-		}
-
-		if (ctx.AvaiableFreeSkips > 1)
-		{
-			return $"Skip: free, {ctx.AvaiableFreeSkips} free skips left";
+			return "Free";
 		}
 
 		if (ctx.IsTimeRunningLow)
 		{
-			return "Skip: ends the run";
+			return "Ends run";
 		}
 
-		return "Skip: costs " + TimeFormatter.FormatDuration(ctx.PenaltyTimeInMilliseconds);
+		return "-" + TimeFormatter.FormatDuration(ctx.PenaltyTimeInMilliseconds);
 	}
 
 	private static Color32 SkipTypeColour(AthCtx ctx)
 	{
 		if (ctx.CurrentLevel.AuthorTimeAcquired)
 		{
-			return Color.Zeepkist.Medal.Author;
+			return Color.Zeepkist.Medal.AuthorText;
 		}
 
 		if (ctx.CurrentLevel.GoldMedalAcquired)
@@ -255,6 +233,6 @@ public class RunHudView
 			return Color.Style.Status.FreeSkip;
 		}
 
-		return ctx.IsTimeRunningLow ? Color.Style.Status.Fatal : Color.Style.Status.Penalty;
+		return ctx.IsTimeRunningLow ? Color.Style.Status.Alert : Color.Style.Status.Bad;
 	}
 }

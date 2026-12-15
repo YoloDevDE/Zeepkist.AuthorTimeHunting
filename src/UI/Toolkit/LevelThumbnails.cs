@@ -6,12 +6,20 @@ using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.UI.Toolkit;
 
-/// <summary>Level thumbnails, as something a drawer can ask for without waiting.</summary>
+/// <summary>
+///     Level thumbnails, as something a drawer can ask for without waiting. A level the game does not know yet -
+///     still downloading, say - has no thumbnail, so it is asked again a little later rather than given up on.
+/// </summary>
 public static class LevelThumbnails
 {
+	private const float _retrySeconds = 2f;
+
 	private static readonly Dictionary<string, Texture2D> _loaded = new();
 
 	private static readonly HashSet<string> _pending = new();
+
+	/// <summary>When a level that had no thumbnail may be asked again.</summary>
+	private static readonly Dictionary<string, float> _retryAt = new();
 
 	public static Texture2D Get(string levelUid)
 	{
@@ -32,6 +40,11 @@ public static class LevelThumbnails
 			return ready;
 		}
 
+		if (_retryAt.TryGetValue(levelUid, out float retryAt) && Time.unscaledTime < retryAt)
+		{
+			return null;
+		}
+
 		if (_pending.Add(levelUid))
 		{
 			_ = LoadAsync(levelUid);
@@ -46,16 +59,29 @@ public static class LevelThumbnails
 		{
 			Texture2D thumbnail = await ThumbnailManager.Instance.GetLevelThumbnailAsync(levelUid);
 
-			_loaded[levelUid] = thumbnail;
+			Keep(levelUid, thumbnail);
 		}
 		catch (Exception e)
 		{
-			_loaded[levelUid] = null;
+			Keep(levelUid, null);
 			Logger.LogWarning($"LevelThumbnails: Could not load the thumbnail for '{levelUid}': {e.Message}");
 		}
 		finally
 		{
 			_pending.Remove(levelUid);
 		}
+	}
+
+	private static void Keep(string levelUid, Texture2D thumbnail)
+	{
+		if (thumbnail == null)
+		{
+			_retryAt[levelUid] = Time.unscaledTime + _retrySeconds;
+
+			return;
+		}
+
+		_loaded[levelUid] = thumbnail;
+		_retryAt.Remove(levelUid);
 	}
 }

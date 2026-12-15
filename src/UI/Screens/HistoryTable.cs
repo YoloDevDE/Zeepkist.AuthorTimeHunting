@@ -35,7 +35,7 @@ public static class HistoryTable
 
 		UiText.Left(gui, record.When, when, Cell(row, 0));
 		UiText.Left(gui, record.Gamemode, Color.Style.Text.Default, Cell(row, 1));
-		UiText.Left(gui, record.Medals, Color.Zeepkist.Medal.Author, Cell(row, 2));
+		UiText.Left(gui, record.Medals, Color.Zeepkist.Medal.AuthorText, Cell(row, 2));
 		UiText.Right(gui, record.Levels, Color.Style.Text.Default, Cell(row, 3), gui.Style.Layout.TextSize);
 		UiText.Right(gui, record.Driven, Color.Style.Text.Default, Cell(row, 4), gui.Style.Layout.TextSize);
 

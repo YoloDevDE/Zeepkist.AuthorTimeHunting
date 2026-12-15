@@ -28,9 +28,13 @@ public class FinishVerdict
 
 	private static readonly string _gap = Color.ToHex(Color.Zeepkist.Medal.Gold);
 
-	private static readonly string _authorColor = Color.ToHex(Color.Zeepkist.Medal.Author);
+	private static readonly string _authorColor = Color.ToHex(Color.Zeepkist.Medal.AuthorText);
 
 	private static readonly string _missColor = Color.ToHex(Color.Style.Status.Penalty);
+
+	private static readonly string _aheadColor = Color.ToHex(Color.Style.Status.Positive);
+
+	private static readonly string _labelColor = Color.ToHex(Color.Style.Text.Muted);
 
 	private TMP_Text _label;
 
@@ -88,36 +92,48 @@ public class FinishVerdict
 		_written = null;
 	}
 
-	/// <summary>What the run was worth, in two lines.</summary>
+	/// <summary>What the run was worth: the medal, the run's time against the author time under it, then what next.</summary>
 	private static string Verdict(AthCtx ctx, MedalSpriteAsset medals)
 	{
 		switch (ctx.LastRunMedalStatus)
 		{
 			case LevelStatus.Author:
-				return Line(Head(medals, MedalSpriteAsset.Author, _authorWord + _acquired, _authorColor), _authorNote);
+				return Line(Head(medals, MedalSpriteAsset.Author, _authorWord + _acquired, _authorColor), ctx, false,
+					_authorNote);
 
 			case LevelStatus.Gold when ctx.LastRunMedalWasNew:
-				return Line(Head(medals, MedalSpriteAsset.Gold, _goldWord + _acquired, _gap), _goldNote);
+				return Line(Head(medals, MedalSpriteAsset.Gold, _goldWord + _acquired, _gap), ctx, true, _goldNote);
 
 			default:
-				return Line(Head(medals, MedalSpriteAsset.OhNo, _missWord + " " + _keepGoing, _missColor), Missed(ctx));
+				return Line(Head(medals, MedalSpriteAsset.OhNo, _missWord + " " + _keepGoing, _missColor), ctx, false,
+					"");
 		}
 	}
 
 	/// <summary>
-	///     How far the run was off the author time, which is the only number left worth reading once the medal has
-	///     been named.
+	///     Your time, the medal time it is measured against - gold for a new gold, the author time otherwise - and
+	///     the gap between them, green under it and gold over it.
 	/// </summary>
-	private static string Missed(AthCtx ctx)
+	private static string Result(AthCtx ctx, bool againstGold)
 	{
-		double authorTime = ctx.CurrentLevel?.AuthorTime ?? 0d;
+		string yours = Labelled("Your time", TimeFormatter.FormatTime(ctx.LastRunTime));
+		double target = againstGold ? ctx.CurrentLevel?.GoldTime ?? 0d : ctx.CurrentLevel?.AuthorTime ?? 0d;
 
-		if (authorTime <= 0d)
+		if (target <= 0d)
 		{
-			return "";
+			return yours;
 		}
 
-		return $"AT missed by <color={_gap}>{TimeFormatter.FormatDelta(ctx.LastRunTime - authorTime)}</color>";
+		double delta = ctx.LastRunTime - target;
+		string color = delta <= 0d ? _aheadColor : _gap;
+		string medal = Labelled(againstGold ? "Gold time" : "Author time", TimeFormatter.FormatTime(target));
+
+		return $"{yours}<br>{medal}<br><color={color}>{TimeFormatter.FormatDelta(delta)}</color>";
+	}
+
+	private static string Labelled(string label, string time)
+	{
+		return $"<color={_labelColor}>{label}</color>  {time}";
 	}
 
 	/// <summary>The medal over its name, the name in the medal's color, in a smaller type than the game's.</summary>
@@ -133,14 +149,16 @@ public class FinishVerdict
 		return MedalSpriteAsset.Tag(medal, _white) + "<br>" + named;
 	}
 
-	/// <summary>The verdict over its caption, the caption in the smaller type captions are read in.</summary>
-	private static string Line(string verdict, string note)
+	/// <summary>The verdict, the run's time right under it, and the caption in the smaller type captions are read in.</summary>
+	private static string Line(string verdict, AthCtx ctx, bool againstGold, string note)
 	{
+		string result = $"{verdict}<br><size=60%>{Result(ctx, againstGold)}</size>";
+
 		if (string.IsNullOrEmpty(note))
 		{
-			return verdict;
+			return result;
 		}
 
-		return $"{verdict}<br><br><size=60%>{note}</size>";
+		return $"{result}<br><br><size=60%>{note}</size>";
 	}
 }

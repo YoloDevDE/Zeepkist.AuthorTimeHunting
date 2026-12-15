@@ -1,5 +1,5 @@
 using System;
-using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -13,32 +13,74 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The screen that comes up between levels: the level just played at the top, the run so far
-///     below it, which is what the screen is really for.
+///     The screen that comes up between levels. The level just played and the one up next sit side by side on
+///     top, the medal counts under them, the run so far at the bottom - each coming in after the one before.
 ///     Painted on the canvas, not a window, so it takes no clicks; drawn at <see cref="UiScreen.Order" />.
 /// </summary>
 public class LevelSummaryOverlay : IZeepGUIDrawer
 {
-	private const float _titleSize = 1.6f;
-	private const float _scoreSize = 2.2f;
 	private const float _lineHeight = 1.8f;
 
-	/// <summary>The line beside the thumbnail, tighter so name, verdict and stats fit its height.</summary>
-	private const float _sideLine = 1.4f;
+	/// <summary>The line inside a card, tighter so a picture's height holds the name, the verdict and the stats.</summary>
+	private const float _cardLine = 1.35f;
 
-	private const float _columnGap = 0.03f;
+	private const float _cardText = 0.9f;
+
+	private const float _nameSize = 1.4f;
+
+	private const float _statusSize = 1.3f;
+
+	private const float _scoreSize = 2.2f;
+
+	private const float _countSize = 1.5f;
+
 	private const float _recentRow = 1.1f;
 
-	/// <summary>How much of its column the thumbnail takes, and the shape the game stores it in.</summary>
-	private const float _thumbnailWidth = 0.42f;
+	/// <summary>The lines a card holds, its title included; the card is as tall as they are.</summary>
+	private const float _cardLines = 10f;
+
+	/// <summary>How much of a card its picture takes, and the shape the game stores it in.</summary>
+	private const float _thumbnailWidth = 0.4f;
 
 	private const float _thumbnailAspect = 9f / 16f;
+
+	/// <summary>How much of the row the arrow between the two cards takes.</summary>
+	private const float _arrowWidth = 0.06f;
+
+	private const float _cardRadius = 0.04f;
+
+	/// <summary>When the medal counts roll over to include this level, and how long that takes.</summary>
+	private const float _rollAt = 0.6f;
+
+	private const float _rollSeconds = 0.35f;
+
+	private const string _summaryTitle = "LEVEL SUMMARY";
+
+	private const string _nextTitle = "UP NEXT";
+
+	private const string _prepare = "Prepare yourself!";
+
+	private const string _picking = "Picking the next level...";
 
 	private static readonly Color32 _ath = Color.Zeepkist.Medal.Author;
 
 	private static readonly float[] _weights = [0.07f, 0.38f, 0.31f, 0.1f, 0.14f];
 
 	private readonly MedalArt _medals;
+
+	private readonly UiFadeIn _nextFade = new(0.9f);
+
+	private readonly UiFadeIn _runFade = new(1.3f);
+
+	private readonly UiFadeIn _scoreFade = new(0.3f);
+
+	private readonly UiFadeIn _summaryFade = new(0f);
+
+	private NextLevelView _next;
+
+	private AthController _run;
+
+	private float _shownAt;
 
 	private LevelSummaryView _view;
 
@@ -69,14 +111,19 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 	}
 
-	public void Show(AthCtx ctx)
+	public void Show(AthController run)
 	{
-		_view = LevelSummaryView.From(ctx);
+		_run = run;
+		_view = LevelSummaryView.From(run.Ctx);
+		_next = null;
+		_shownAt = Time.unscaledTime;
 	}
 
 	public void Hide()
 	{
 		_view = null;
+		_run = null;
+		_next = null;
 	}
 
 	private void Draw(ImGui gui, LevelSummaryView view)
@@ -98,65 +145,143 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect screen = UiScreen.Full(gui);
 		float text = gui.Style.Layout.TextSize;
 
+		_next ??= NextLevelView.From(_run);
+
 		gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
 
 		UiColumn body = new(UiScreen.Column(screen), text * _lineHeight);
+		ImRect cards = body.Row(CardHeight(gui, text) / (text * _lineHeight));
 
-		body.Space(0.6f);
-		DrawLevel(gui, body, view, text);
-		body.Space(0.4f);
-		UiScreen.Rule(gui, body.Row(0.6f), _ath);
-		DrawScore(gui, body.Row(_scoreSize * 1.2f), view, text);
+		DrawCards(gui, cards, view, text);
 		body.Space(0.3f);
-		DrawRecentHeader(gui, body.Row(1f), text);
-		DrawRecent(gui, body, view, text);
+		DrawScore(gui, body, view, text);
+		body.Space(0.3f);
+		DrawRun(gui, body, view, text);
 	}
 
-	/// <summary>The level as a picture on the left, its name and how it went beside it.</summary>
-	private static void DrawLevel(ImGui gui, UiColumn body, LevelSummaryView view, float text)
+	/// <summary>The level just played, an arrow, and the level up next, the second one coming in after the first.</summary>
+	private void DrawCards(ImGui gui, ImRect row, LevelSummaryView view, float text)
 	{
-		float width = body.Rest().W * _thumbnailWidth;
-		float height = width * _thumbnailAspect;
-		ImRect block = body.Row(height / (text * _lineHeight));
-		ImRect picture = new(block.X, block.Y, width, height);
-		float gap = block.W * _columnGap;
+		float arrow = row.W * _arrowWidth;
+		float card = (row.W - arrow) * 0.5f;
 
-		DrawThumbnail(gui, picture, view, text);
+		ImRect summary = new(row.X, row.Y, card, row.H);
+		ImRect between = new(row.X + card, row.Y, arrow, row.H);
+		ImRect next = new(row.X + card + arrow, row.Y, card, row.H);
 
-		UiColumn side = new(new ImRect(picture.Right + gap, block.Y, block.W - width - gap, block.H),
-			text * _sideLine);
+		_summaryFade.Begin(gui);
+		DrawSummary(gui, summary, view, text);
+		_summaryFade.End(gui);
 
-		Left(gui, view.Name, Color.Style.Text.LevelName, side.Row(_titleSize), text * _titleSize);
-		Left(gui, view.ByAuthor, Color.Style.Text.AuthorName, side.Row(0.9f), text * 0.9f);
-		Left(gui, view.StatusUpper, view.StatusColour, side.Row(_titleSize), text * _titleSize);
-		side.Space(0.3f);
-
-		Stat(gui, side.Row(1f), "Author Time", view.AuthorTime, Color.Zeepkist.Medal.Author, text);
-		Stat(gui, side.Row(1f), "Your Time", view.Best ?? "never finished", Color.Style.Text.Default, text);
-		DrawDelta(gui, side.Row(1f), view, text);
-		Stat(gui, side.Row(1f), "Attempts / Crashes", view.Attempts + " / " + view.Crashes, Color.Style.Text.Muted,
-			text);
-		Stat(gui, side.Row(1f), "Time Here", view.TimeHere, Color.Style.Text.Muted, text);
+		_nextFade.Begin(gui);
+		DrawArrow(gui, between);
+		DrawNext(gui, next, text);
+		_nextFade.End(gui);
 	}
 
-	private static void DrawDelta(ImGui gui, ImRect row, LevelSummaryView view, float text)
+	private static void DrawSummary(ImGui gui, ImRect card, LevelSummaryView view, float text)
+	{
+		UiColumn side = Card(gui, card, _summaryTitle, view.StatusColour, view.Uid, text);
+		float size = text * _cardText;
+
+		Left(gui, view.Name, Color.Style.Text.LevelName, side.Row(_nameSize), size * _nameSize);
+		Left(gui, view.ByAuthor, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
+		Left(gui, view.StatusUpper, view.StatusColour, side.Row(_statusSize), size * _statusSize);
+
+		Stat(gui, side.Row(1f), "Author Time", view.AuthorTime, Color.Zeepkist.Medal.AuthorText, size);
+		Stat(gui, side.Row(1f), "Your Time", view.Best ?? "never finished", Color.Style.Text.Default, size);
+		DrawDelta(gui, side.Row(1f), view, size);
+		Stat(gui, side.Row(1f), "Attempts / Crashes", view.Attempts + " / " + view.Crashes, Color.Style.Text.Muted,
+			size);
+		Stat(gui, side.Row(1f), "Time Here", view.TimeHere, Color.Style.Text.Muted, size);
+	}
+
+	private void DrawNext(ImGui gui, ImRect card, float text)
+	{
+		UiColumn side = Card(gui, card, _nextTitle, _ath, _next?.LevelUid, text);
+		float size = text * _cardText;
+
+		if (_next == null)
+		{
+			Left(gui, _picking, Color.Style.Text.Muted, side.Row(1f), size);
+
+			return;
+		}
+
+		Left(gui, _next.Name, Color.Style.Text.LevelName, side.Row(_nameSize), size * _nameSize);
+		Left(gui, "by " + _next.Author, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
+		side.Space(_statusSize);
+
+		Stat(gui, side.Row(1f), "Author Time", _next.AuthorTime, Color.Zeepkist.Medal.AuthorText, size);
+		Stat(gui, side.Row(1f), "Gold Time", _next.GoldTime, Color.Zeepkist.Medal.Gold, size);
+		side.Space(1f);
+		Left(gui, _prepare, Color.Style.Status.Positive, side.Row(_statusSize), size * _statusSize);
+	}
+
+	/// <summary>
+	///     A panel with its title over a picture of the level on the left, an accent line along its top, and the
+	///     column beside the picture handed back for the card's lines.
+	/// </summary>
+	private static UiColumn Card(ImGui gui, ImRect card, string title, Color32 accent, string levelUid, float text)
+	{
+		float padding = Padding(gui);
+		float line = text * _cardLine * _cardText;
+
+		gui.Canvas.Rect(card, Color.Style.Surface.Panel, card.H * _cardRadius);
+		gui.Canvas.Rect(new ImRect(card.X, card.Top - padding * 0.4f, card.W, padding * 0.4f), accent);
+
+		ImRect inside = new(card.X + padding, card.Y + padding, card.W - padding * 2f, card.H - padding * 2f);
+		UiColumn column = new(inside, line);
+
+		UiText.Draw(gui, title, accent, column.Row(1f), text * 0.8f, 0f);
+		column.Space(0.2f);
+
+		ImRect rest = column.Rest();
+		float width = rest.W * _thumbnailWidth;
+		float height = width * _thumbnailAspect;
+		float gap = padding;
+
+		DrawThumbnail(gui, new ImRect(rest.X, rest.Top - height, width, height), levelUid, text);
+
+		return new UiColumn(new ImRect(rest.X + width + gap, rest.Y, rest.W - width - gap, rest.H), line);
+	}
+
+	private static float CardHeight(ImGui gui, float text)
+	{
+		return _cardLines * text * _cardLine * _cardText + Padding(gui) * 2f;
+	}
+
+	private static float Padding(ImGui gui)
+	{
+		return gui.Style.Layout.Spacing * 2f;
+	}
+
+	private static void DrawArrow(ImGui gui, ImRect rect)
+	{
+		float size = Mathf.Min(rect.W, rect.H) * 0.6f;
+		ImRect icon = new(rect.X + (rect.W - size) * 0.5f, rect.Y + (rect.H - size) * 0.5f, size, size);
+
+		UiIcons.Draw(gui, icon, UiIcon.Play, _ath);
+	}
+
+	private static void DrawDelta(ImGui gui, ImRect row, LevelSummaryView view, float size)
 	{
 		if (view.AuthorDelta == null)
 		{
 			return;
 		}
 
-		Stat(gui, row, view.AuthorDeltaLabel, view.AuthorDelta, view.AuthorDeltaColour, text);
+		Stat(gui, row, view.AuthorDeltaLabel, view.AuthorDelta, view.AuthorDeltaColour, size);
 	}
 
-	private static void DrawThumbnail(ImGui gui, ImRect box, LevelSummaryView view, float text)
+	private static void DrawThumbnail(ImGui gui, ImRect box, string levelUid, float text)
 	{
-		Texture2D thumbnail = LevelThumbnails.Get(view.Uid);
+		Texture2D thumbnail = LevelThumbnails.Get(levelUid);
 
 		if (thumbnail == null)
 		{
 			gui.Canvas.Rect(box, Color.Style.Surface.Track, box.H * 0.05f);
-			gui.Canvas.Text("no thumbnail".AsSpan(), Color.Style.Text.Muted, box, text);
+			gui.Canvas.Text("no thumbnail".AsSpan(), Color.Style.Text.Muted, box, text * 0.8f);
 
 			return;
 		}
@@ -164,19 +289,69 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		gui.Image(thumbnail, box);
 	}
 
-	/// <summary>The run so far, big: the medals on the left, the time left on the right.</summary>
-	private void DrawScore(ImGui gui, ImRect row, LevelSummaryView view, float text)
+	/// <summary>
+	///     The run so far, big: the medals on the left, the time left on the right. The counts roll over to include
+	///     this level the way the attempt number does at the start.
+	/// </summary>
+	private void DrawScore(ImGui gui, UiColumn body, LevelSummaryView view, float text)
 	{
-		ImRect medals = new(row.X, row.Y, row.W * 0.55f, row.H);
+		_scoreFade.Begin(gui);
 
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, medals, 0, 3), _medals.Author, view.AuthorMedals,
-			Color.Zeepkist.Medal.Author);
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, medals, 1, 3), _medals.Gold, view.GoldMedals,
-			Color.Zeepkist.Medal.Gold);
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, medals, 2, 3), _medals.OhNo, view.Penalties,
-			Color.Style.Status.Penalty);
+		UiScreen.Rule(gui, body.Row(0.6f), _ath);
+
+		ImRect row = body.Row(_scoreSize * 1.2f);
+		ImRect medals = new(row.X, row.Y, row.W * 0.55f, row.H);
+		float roll = Mathf.Clamp01((Time.unscaledTime - _shownAt - _rollAt) / _rollSeconds);
+
+		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, 3), _medals.Author, view.AuthorMedalsBefore,
+			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText, roll);
+		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, 3), _medals.Gold, view.GoldMedalsBefore,
+			view.GoldMedals, Color.Zeepkist.Medal.Gold, roll);
+		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view, roll);
 
 		gui.Canvas.Text(view.TimeLeft.AsSpan(), Color.Style.Status.Positive, row, text * _scoreSize, 1f);
+
+		_scoreFade.End(gui);
+	}
+
+	private static void DrawMedalCount(ImGui gui, ImRect rect, Texture2D medal, int before, int count,
+		Color32 colour, float roll)
+	{
+		ImRect icon = rect.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
+
+		UiWidgets.Medal(gui, icon, medal, Tint(count, colour));
+		UiRoll.Draw(gui, number, before, count, roll, Tint(count, colour), gui.Style.Layout.TextSize * _countSize);
+	}
+
+	private static void DrawPenaltyCount(ImGui gui, ImRect rect, LevelSummaryView view, float roll)
+	{
+		ImRect icon = rect.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
+		Color32 colour = Color.Style.Status.Penalty;
+
+		UiIcons.Draw(gui, icon, UiIcon.Skull, Tint(view.Penalties, colour));
+		UiRoll.Draw(gui, number, view.PenaltiesBefore, view.Penalties, roll, Tint(view.Penalties, colour),
+			gui.Style.Layout.TextSize * _countSize);
+	}
+
+	private static float IconSize(ImRect rect)
+	{
+		return Mathf.Min(rect.H, rect.W * 0.5f);
+	}
+
+	private static Color32 Tint(int count, Color32 colour)
+	{
+		return count == 0 ? Color.Style.Text.Muted : colour;
+	}
+
+	/// <summary>The run so far, last of all: as many of its levels as the screen still has room for.</summary>
+	private void DrawRun(ImGui gui, UiColumn body, LevelSummaryView view, float text)
+	{
+		_runFade.Begin(gui);
+
+		DrawRecentHeader(gui, body.Row(1f), text);
+		DrawRecent(gui, body, view, text);
+
+		_runFade.End(gui);
 	}
 
 	/// <summary>
@@ -235,7 +410,6 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			gui.Canvas.PopClipRect();
 		}
 	}
-
 
 	private static void Stat(ImGui gui, ImRect row, string label, string value, Color32 colour, float size)
 	{

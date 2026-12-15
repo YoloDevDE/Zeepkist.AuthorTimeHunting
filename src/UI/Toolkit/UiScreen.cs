@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Util;
+using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
 
@@ -38,6 +39,29 @@ public static class UiScreen
 		float margin = screen.H * _verticalMargin;
 
 		return new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + margin, width, screen.H - margin * 2f);
+	}
+
+	/// <summary>
+	///     A picture scaled to cover the screen, with a veil over it so the words on top stay readable. A dark
+	///     screen until the picture has loaded.
+	/// </summary>
+	public static void Picture(ImGui gui, ImRect screen, Texture2D picture)
+	{
+		if (picture == null)
+		{
+			gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
+
+			return;
+		}
+
+		float scale = Mathf.Max(screen.W / picture.width, screen.H / picture.height);
+		float width = picture.width * scale;
+		float height = picture.height * scale;
+
+		gui.Image(picture,
+			new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + (screen.H - height) * 0.5f, width, height));
+
+		gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
 	}
 
 	/// <summary>A hairline the width of the content, with a lit stretch in the middle.</summary>

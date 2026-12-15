@@ -6,6 +6,7 @@ using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
+using Imui.Style;
 using UnityEngine;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -77,7 +78,12 @@ public class StatusWindow : IZeepGUIDrawer
 
 		bool open = true;
 
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags))
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
 		{
 			return;
 		}
@@ -159,7 +165,7 @@ public class StatusWindow : IZeepGUIDrawer
 
 	private static Color32 SourceColour(string source)
 	{
-		return source == _lobbySource ? Color.Style.Text.Muted : Color.Zeepkist.Medal.Author;
+		return source == _lobbySource ? Color.Style.Text.Muted : Color.Zeepkist.Medal.AuthorText;
 	}
 
 	private float Height(ImGui gui)

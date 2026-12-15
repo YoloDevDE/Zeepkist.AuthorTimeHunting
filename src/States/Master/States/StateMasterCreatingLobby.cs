@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -16,9 +15,10 @@ namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
 ///     Opens the private lobby the hunt runs in. Privacy is set at creation and again once the
-///     lobby exists; the game scene is only loaded here when the online menu is not on screen.
+///     lobby exists; the game scene is only loaded here when the online menu is not on screen. From the moment
+///     the lobby stands it is the hunt's own, and leaving it cancels the start.
 /// </summary>
-public class StateMasterCreatingLobby : StateBase
+public class StateMasterCreatingLobby : MasterState
 {
 	private const string _lobbyName = "Author Time Hunting";
 
@@ -51,11 +51,9 @@ public class StateMasterCreatingLobby : StateBase
 		_gamemode = gamemode;
 	}
 
-	private AthMasterController AthMaster => (AthMasterController)Controller;
-
 	public override async void Enter()
 	{
-		AthRequests.StopRequested += Cancel;
+		AthMaster.OwnLobbyId = null;
 		RacingApi.RoundStarted += OnRoundStarted;
 
 		AthMaster.Services.Silence.Silence();
@@ -80,21 +78,46 @@ public class StateMasterCreatingLobby : StateBase
 	public override void Exit()
 	{
 		_left = true;
-		AthRequests.StopRequested -= Cancel;
 		RacingApi.RoundStarted -= OnRoundStarted;
 		AthMaster.Services.Silence.Restore();
 		_cts.Cancel();
 		_cts.Dispose();
 	}
 
+	/// <summary>Moves before the lobby stands are the connect settling; after that only the own lobby counts.</summary>
+	public override void OnLocationChanged()
+	{
+		if (AthMaster.OwnLobbyId == null || GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
+		{
+			return;
+		}
+
+		Logger.LogInfo("StateMasterCreatingLobby: The player left the new lobby, cancelling the start.");
+		OnStopRequested();
+	}
+
+	public override void OnStartRequested()
+	{
+		FrogNotification.Warn("ATH is already starting");
+	}
+
+	public override void OnStopRequested()
+	{
+		AthMaster.Services.Loading.Hide();
+		FrogNotification.Info("Start cancelled");
+		AthMaster.FollowGame();
+	}
+
 	/// <summary>
-	///     From the first round on every sound belongs to the hunt, so the game is unmuted here.
-	///     <see cref="Exit" /> unmutes too, so a cancelled start never leaves the game silent.
+	///     From the first round on every sound belongs to the hunt, so the game is unmuted here, and the setup
+	///     screen steps aside so the player sees the lobby they are in. <see cref="Exit" /> unmutes too, so a
+	///     cancelled start never leaves the game silent.
 	/// </summary>
 	private void OnRoundStarted()
 	{
 		_roundStarted = true;
 		AthMaster.Services.Silence.Restore();
+		AthMaster.Services.Loading.Reveal();
 	}
 
 	private static void HideFromTheRoomList()
@@ -129,18 +152,22 @@ public class StateMasterCreatingLobby : StateBase
 
 	private async Task<bool> Create()
 	{
-		if (!ZeepkistNetwork.IsConnected)
+		if (!await Wait.UntilAsync(() => GameStateObserver.IsOnLobbyServer, _timeout, _cts.Token))
 		{
+			Logger.LogWarning("StateMasterCreatingLobby: Not on the lobby server, no lobby can be created.");
+
 			return false;
 		}
 
 		ZeepkistNetwork.CreateLobby(_lobbyName, _maxPlayers, _isPublic);
 
-		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame, _timeout, _cts.Token))
+		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame && GameStateObserver.LobbyId != null, _timeout,
+			    _cts.Token))
 		{
 			return false;
 		}
 
+		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
 		HideFromTheRoomList();
 		AthMaster.Services.Loading.Step("Loading the lobby level");
 		EnterTheGameScene();
@@ -159,7 +186,7 @@ public class StateMasterCreatingLobby : StateBase
 
 		AthMaster.Services.Loading.Step("Fetching levels");
 
-		return true;
+		return GameStateObserver.LobbyId == AthMaster.OwnLobbyId;
 	}
 
 	private void Finish(bool created)
@@ -173,18 +200,11 @@ public class StateMasterCreatingLobby : StateBase
 		{
 			AthMaster.Services.Loading.Hide();
 			FrogNotification.Error("Could not open a lobby, the hunt did not start");
-			Controller.TransitionTo(new StateMasterOff(AthMaster));
+			AthMaster.FollowGame();
 
 			return;
 		}
 
-		Controller.TransitionTo(new StateMasterOff(AthMaster, _gamemode));
-	}
-
-	private void Cancel()
-	{
-		AthMaster.Services.Loading.Hide();
-		FrogNotification.Info("Start cancelled");
-		Controller.TransitionTo(new StateMasterOff(AthMaster));
+		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, _gamemode));
 	}
 }

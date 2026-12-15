@@ -1,23 +1,99 @@
-﻿using AuthorTimeHunting.Service;
+﻿using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.States;
 
 namespace AuthorTimeHunting.States.Master.StateMachine;
 
 /// <summary>
-///     The mod's own lifecycle: off until a start is asked for, on until a stop is. The
-///     running state carries the run's machine as a sub-state machine.
+///     The mod's view of the whole game: where the player is, and whether a hunt is being started or run there.
+///     It subscribes to the requests and the player's moves once and forwards them, so states can never leak a
+///     handler. A hunt only lives in the lobby ATH opened itself.
 /// </summary>
 public class AthMasterController : StateMachineBase
 {
 	public AthMasterController(ModServices services)
 	{
 		Services = services;
-		InitialState = new StateMasterOff(this);
-		FinalState = new StateMasterOff(this);
+
+		AthRequests.StartRequested += OnStartRequested;
+		AthRequests.RestartRequested += OnRestartRequested;
+		AthRequests.StopRequested += OnStopRequested;
+		AthRequests.SkipBrokenRequested += OnSkipBrokenRequested;
+		services.GameState.LocationChanged += OnLocationChanged;
 	}
 
 	public ModServices Services { get; }
 
-	public override StateBase InitialState { get; }
-	public override StateBase FinalState { get; }
+	/// <summary>The id of the lobby ATH opened for the current start or hunt, or null when there is none.</summary>
+	public string OwnLobbyId { get; set; }
+
+	public override StateBase InitialState => StateForLocation();
+
+	public override StateBase FinalState => StateForLocation();
+
+	private MasterState Current => CurrentState as MasterState;
+
+	/// <summary>Drops any claim on a lobby and moves to the state of wherever the player is now.</summary>
+	public void FollowGame()
+	{
+		OwnLobbyId = null;
+		StateBase next = StateForLocation();
+
+		if (CurrentState != null && CurrentState.GetType() == next.GetType())
+		{
+			return;
+		}
+
+		TransitionTo(next);
+	}
+
+	/// <summary>Lets go of every request and ends whatever is running, a hunt included, the way leaving it would.</summary>
+	public void Dispose()
+	{
+		AthRequests.StartRequested -= OnStartRequested;
+		AthRequests.RestartRequested -= OnRestartRequested;
+		AthRequests.StopRequested -= OnStopRequested;
+		AthRequests.SkipBrokenRequested -= OnSkipBrokenRequested;
+		Services.GameState.LocationChanged -= OnLocationChanged;
+		StopGracefully();
+	}
+
+	private void OnStartRequested()
+	{
+		Current?.OnStartRequested();
+	}
+
+	private void OnRestartRequested()
+	{
+		Current?.OnRestartRequested();
+	}
+
+	private void OnStopRequested()
+	{
+		Current?.OnStopRequested();
+	}
+
+	private void OnSkipBrokenRequested()
+	{
+		Current?.OnSkipBrokenRequested();
+	}
+
+	private void OnLocationChanged()
+	{
+		Current?.OnLocationChanged();
+	}
+
+	/// <summary>Any lobby reached this way is foreign - the own one is only ever entered by starting a hunt.</summary>
+	private StateBase StateForLocation()
+	{
+		return GameStateObserver.Location switch
+		{
+			GameLocation.MainMenu => new StateMasterMainMenu(this),
+			GameLocation.OnlineMenu => new StateMasterOnlineMenu(this),
+			GameLocation.Editor => new StateMasterEditor(this),
+			GameLocation.Lobby => new StateMasterForeignLobby(this),
+			_ => new StateMasterOffline(this)
+		};
+	}
 }

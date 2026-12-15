@@ -26,6 +26,19 @@ public static class UiWidgets
 		UiText.Draw(gui, UiNumbers.Text(count), tint, countRect, gui.Style.Layout.TextSize * 1.5f, 0f);
 	}
 
+	/// <summary>The same as <see cref="MedalCount" />, with one of ATH's own icons where the medal would be.</summary>
+	public static void IconCount(ImGui gui, ImRect rect, UiIcon icon, int count, Color32 colour)
+	{
+		float iconSize = Mathf.Min(rect.H, rect.W * 0.5f);
+		ImRect iconRect = rect.TakeLeft(iconSize, gui.Style.Layout.InnerSpacing, out ImRect countRect);
+
+		Color32 tint = count == 0 ? UiText.Muted(gui) : colour;
+
+		UiIcons.Draw(gui, iconRect, icon, tint);
+
+		UiText.Draw(gui, UiNumbers.Text(count), tint, countRect, gui.Style.Layout.TextSize * 1.5f, 0f);
+	}
+
 	/// <summary>The game's own medal, or a dot in its color where the mod has not got a copy of the art yet.</summary>
 	public static void Medal(ImGui gui, ImRect rect, Texture2D medal, Color32 tint)
 	{
@@ -79,6 +92,32 @@ public static class UiWidgets
 
 		Outline(gui, drawn, drawn.H * 0.16f);
 		DrawTile(gui, drawn, icon, label, Shade(accent, hover, press), Color.Style.Surface.White);
+
+		return clicked;
+	}
+
+	/// <summary>
+	///     A button filled with its accent, its symbol and its word side by side in the middle. It stands up under
+	///     the pointer and sinks while held, like <see cref="IconTile" />.
+	/// </summary>
+	public static bool ActionButton(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 accent, bool enabled)
+	{
+		if (!enabled)
+		{
+			DrawAction(gui, rect, icon, label, Color.Style.Surface.Track, Color.Style.Text.Muted);
+
+			return false;
+		}
+
+		uint id = gui.GetNextControlId();
+		bool clicked = gui.InvisibleButton(id, rect);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		float press = UiMotion.Press(id, gui.IsControlActive(id));
+
+		ImRect drawn = Lift(rect, hover, press);
+
+		Outline(gui, drawn, drawn.H * 0.2f);
+		DrawAction(gui, drawn, icon, label, Shade(accent, hover, press), Color.Style.Surface.White);
 
 		return clicked;
 	}
@@ -244,6 +283,21 @@ public static class UiWidgets
 
 		UiIcons.Draw(gui, glyph, icon, front);
 		UiText.Centre(gui, label, front, caption, labelSize);
+	}
+
+	/// <summary>Symbol and word as one group, centered. A word too long for the button shrinks rather than overlap.</summary>
+	private static void DrawAction(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 back, Color32 front)
+	{
+		float size = Mathf.Min(gui.Style.Layout.TextSize * 1.1f, rect.H * 0.42f);
+		float glyph = rect.H * 0.48f;
+		float gap = rect.H * 0.15f;
+		float pad = rect.H * 0.25f;
+		float text = Mathf.Max(0f, Mathf.Min(UiText.Width(gui, label, size), rect.W - pad * 2f - glyph - gap));
+		float x = rect.X + (rect.W - glyph - gap - text) * 0.5f;
+
+		gui.Canvas.Rect(rect, back, rect.H * 0.2f);
+		UiIcons.Draw(gui, new ImRect(x, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph), icon, front);
+		UiText.Draw(gui, label, front, new ImRect(x + glyph + gap, rect.Y, text, rect.H), size, 0f);
 	}
 
 	/// <summary>The button under the pointer stands up, and the one being held sinks past where it started.</summary>

@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Util;
+using UnityEngine.SceneManagement;
 using ZeepkistClient;
+using ZeepkistNetworking;
 using ZeepSDK.Level;
 using Logger = AuthorTimeHunting.Util.Logger;
 using Object = UnityEngine.Object;
@@ -16,21 +18,63 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class GameStateObserver
 {
+	private const string _mainMenuScene = "3D_MainMenu";
+	private const string _onlineMenuScene = "Online Lobby";
+	private const string _editorScene = "LevelEditor2";
+	private const string _workshopEditorScene = "WorkshopEditor";
+
 	private TickBehaviour _behaviour;
 	private bool _lastIsRacing;
 	private bool _lastKnownStateValid;
+	private string _lastLobbyId;
 
 	private ZeepkistLobbyState? _lastLobbyState;
+	private GameLocation? _lastLocation;
 
 	public GameStateObserver()
 	{
 		_behaviour = TickBehaviour.Create(nameof(GameStateObserver), Tick);
 	}
 
-	public static bool IsInOnlineLobby => ZeepkistNetwork.CurrentLobby != null;
+	/// <summary>
+	///     Whether the player is in a game lobby. The game never clears its last lobby after leaving it, so the
+	///     connection is asked as well.
+	/// </summary>
+	public static bool IsInOnlineLobby => ZeepkistNetwork.IsConnected && ZeepkistNetwork.LobbyType == LobbyType.Game
+	                                                                  && ZeepkistNetwork.CurrentLobby != null;
+
+	/// <summary>
+	///     Connected to the lobby server and told who the player is - the only state a lobby can be created from.
+	///     Before the player is known, creating one throws inside the game.
+	/// </summary>
+	public static bool IsOnLobbyServer => ZeepkistNetwork.IsConnected && ZeepkistNetwork.LobbyType == LobbyType.Master
+	                                                                  && ZeepkistNetwork.LocalPlayer != null;
 
 	/// <summary>Whether the lobby is ours to run - everything a hunt does to a lobby is a host power.</summary>
 	public static bool IsLobbyHost => IsInOnlineLobby && ZeepkistNetwork.IsMasterClient;
+
+	/// <summary>The server's id of the lobby the player is in, or null outside of one.</summary>
+	public static string LobbyId => IsInOnlineLobby ? ZeepkistNetwork.CurrentLobby.ID : null;
+
+	public static GameLocation Location
+	{
+		get
+		{
+			if (IsInOnlineLobby)
+			{
+				return GameLocation.Lobby;
+			}
+
+			return SceneManager.GetActiveScene().name switch
+			{
+				_mainMenuScene => GameLocation.MainMenu,
+				_onlineMenuScene => GameLocation.OnlineMenu,
+				_editorScene => GameLocation.Editor,
+				_workshopEditorScene => GameLocation.Editor,
+				_ => GameLocation.Offline
+			};
+		}
+	}
 
 	public static ZeepkistLobbyState? LobbyState
 	{
@@ -160,6 +204,9 @@ public class GameStateObserver
 		}
 	}
 
+	/// <summary>The scene or the lobby changed - read <see cref="Location" /> and <see cref="LobbyId" /> for the new one.</summary>
+	public event Action LocationChanged;
+
 	public event Action<ZeepkistLobbyState?> LobbyStateChanged;
 
 	public event Action BecameRacing;
@@ -198,6 +245,8 @@ public class GameStateObserver
 
 	public void Tick()
 	{
+		TickLocation();
+
 		ZeepkistLobbyState? state = LobbyState;
 
 		if (!_lastKnownStateValid || state != _lastLobbyState)
@@ -230,6 +279,22 @@ public class GameStateObserver
 
 		Object.Destroy(_behaviour.gameObject);
 		_behaviour = null;
+	}
+
+	private void TickLocation()
+	{
+		GameLocation location = Location;
+		string lobbyId = LobbyId;
+
+		if (location == _lastLocation && lobbyId == _lastLobbyId)
+		{
+			return;
+		}
+
+		_lastLocation = location;
+		_lastLobbyId = lobbyId;
+		Logger.LogInfo($"GameStateObserver: Location is now {location}{(lobbyId == null ? "" : $" ({lobbyId})")}.");
+		Raise(LocationChanged, nameof(LocationChanged));
 	}
 
 	/// <summary>Older replays were written without the speeds, so a missing one is an ordinary answer.</summary>

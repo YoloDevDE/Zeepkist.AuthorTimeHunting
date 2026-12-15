@@ -52,6 +52,13 @@ public class LevelSummaryView
 	public int GoldMedals { get; private set; }
 	public int Penalties { get; private set; }
 
+	/// <summary>The counts before this level was added to them, so the screen can roll each one over.</summary>
+	public int AuthorMedalsBefore { get; private set; }
+
+	public int GoldMedalsBefore { get; private set; }
+
+	public int PenaltiesBefore { get; private set; }
+
 	public string TimeLeft { get; private set; }
 
 	public static LevelSummaryView From(AthCtx ctx)
@@ -62,6 +69,8 @@ public class LevelSummaryView
 		{
 			return null;
 		}
+
+		LevelStatus status = level.Status;
 
 		LevelSummaryView view = new()
 		{
@@ -78,6 +87,9 @@ public class LevelSummaryView
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
+			AuthorMedalsBefore = ctx.AuthorMedals - (status == LevelStatus.Author ? 1 : 0),
+			GoldMedalsBefore = ctx.GoldMedals - (status == LevelStatus.Gold ? 1 : 0),
+			PenaltiesBefore = ctx.Penalties - (status == LevelStatus.Failed ? 1 : 0),
 			TimeLeft = TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds)
 		};
 

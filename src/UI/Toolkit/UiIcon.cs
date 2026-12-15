@@ -11,5 +11,6 @@ public enum UiIcon
 	Restart,
 	Warning,
 	Info,
-	Stopwatch
+	Stopwatch,
+	Skull
 }
