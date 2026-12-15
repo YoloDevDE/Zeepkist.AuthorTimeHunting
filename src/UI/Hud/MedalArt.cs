@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.Util;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
 using Object = UnityEngine.Object;
 
 namespace AuthorTimeHunting.UI.Hud;
 
-/// <summary>The game's medals, cut out once into textures of the mod's own.</summary>
+/// <summary>The game's medals and its Supercoin, cut out once into textures of the mod's own.</summary>
 public class MedalArt : IDisposable
 {
 	/// <summary>The side of one copy.</summary>
@@ -21,6 +22,9 @@ public class MedalArt : IDisposable
 	public Texture2D Author => Copy(UiMedal.Author, GameSprites.AuthorMedal);
 
 	public Texture2D Gold => Copy(UiMedal.Gold, GameSprites.GoldMedal);
+
+	/// <summary>In the free skip's blue rather than its own gold, so it does not read as a gold medal.</summary>
+	public Texture2D Supercoin => Copy(UiMedal.Supercoin, EmojiSprites.Supercoin);
 
 	public void Dispose()
 	{
@@ -49,6 +53,11 @@ public class MedalArt : IDisposable
 		if (copy == null)
 		{
 			return null;
+		}
+
+		if (medal == UiMedal.Supercoin)
+		{
+			Paint(copy, Color.Style.Status.FreeSkip);
 		}
 
 		_copies[medal] = copy;
@@ -102,5 +111,25 @@ public class MedalArt : IDisposable
 		}
 
 		return copy;
+	}
+
+	/// <summary>
+	///     Every pixel in <paramref name="colour" />, as bright as its brightest channel was, so the shading stays and
+	///     the gold goes.
+	/// </summary>
+	private static void Paint(Texture2D copy, Color32 colour)
+	{
+		Color32[] pixels = copy.GetPixels32();
+
+		for (int i = 0; i < pixels.Length; i++)
+		{
+			Color32 pixel = pixels[i];
+			float value = Mathf.Max(pixel.r, Mathf.Max(pixel.g, pixel.b)) / 255f;
+
+			pixels[i] = new Color32((byte)(colour.r * value), (byte)(colour.g * value), (byte)(colour.b * value), pixel.a);
+		}
+
+		copy.SetPixels32(pixels);
+		copy.Apply();
 	}
 }

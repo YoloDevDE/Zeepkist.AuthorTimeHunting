@@ -25,6 +25,7 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 
 		Logger.LogInfo("StateMasterForeignLobby: The player hosts this lobby alone, the hunt starts in it.");
 		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
+		AthMaster.Services.LoadingBackdrop.Cover();
 		AthMaster.Services.Loading.Show("Taking over your lobby");
 		AthMaster.Services.Loading.ShowWelcome(gamemode);
 		AthMaster.Services.Loading.Reveal();

@@ -32,7 +32,7 @@ public static class ImWindowPlacement
 		{
 			ref readonly ImRect existing = ref gui.WindowManager.GetWindowState(windowId).Rect;
 
-			return Clamp(new ImRect(existing.X, existing.Y, width, height), screen, margin);
+			return Clamp(new ImRect(existing.X, existing.Top - height, width, height), screen, margin);
 		}
 
 		ImRect placed = anchor switch

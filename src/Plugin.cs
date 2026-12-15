@@ -130,7 +130,6 @@ public class Plugin : BaseUnityPlugin
 	{
 		UIApi.AddZeepGUIDrawer(Services.RunOverlay);
 		UIApi.AddZeepGUIDrawer(Services.LevelCard);
-		UIApi.AddZeepGUIDrawer(Services.Splits);
 		UIApi.AddZeepGUIDrawer(Services.LevelSummary);
 		UIApi.AddZeepGUIDrawer(Services.Results);
 		UIApi.AddZeepGUIDrawer(Services.Help);
@@ -147,7 +146,6 @@ public class Plugin : BaseUnityPlugin
 	{
 		UIApi.RemoveZeepGUIDrawer(Services.RunOverlay);
 		UIApi.RemoveZeepGUIDrawer(Services.LevelCard);
-		UIApi.RemoveZeepGUIDrawer(Services.Splits);
 		UIApi.RemoveZeepGUIDrawer(Services.LevelSummary);
 		UIApi.RemoveZeepGUIDrawer(Services.Results);
 		UIApi.RemoveZeepGUIDrawer(Services.Help);

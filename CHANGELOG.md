@@ -48,20 +48,19 @@ This one stops trying. ATH now draws its own game.
   before.
 - **A restart keeps the lobby.** Restarting a hunt stays in the lobby ATH already opened and starts the new run there,
   instead of leaving it and building another one.
-- **You see your lobby open.** Starting a hunt puts up ATH's setup screen over the mod's own picture instead of a black
-  screen, and keeps the game quiet behind it. Once the lobby stands it steps aside and you are in it; when the podium
-  starts, the Next Level Overview takes the whole screen - the level, its author and gold times, the rules of the run,
-  "Starting in 5" and a good luck. When the level starts, the Run Bar, the Level Card and the splits fade in one after
-  the other.
+- **You see your lobby open.** Starting a hunt shows ATH's picture and what the mod is doing only until the lobby
+  loads - the loading screen has the picture too, darkened under the spinner. Then you are in the lobby, and the Run
+  Bar, the Level Card and the splits fade in one after the other, already showing the hour you are about to get.
+- **A Start Window, not a loading screen.** Then a window opens in the middle of the screen, a part at a time: welcome
+  to Author Time Hunting, the first level with its picture, its author and the author and gold times you are about to go
+  after, and
+  the rules of the run - the time you have, what a skip costs, your free skips - each in its own color, with the game's
+  own medals wherever a medal is meant. Under it, what ATH is doing right now and a good luck. Once all of it is in,
+  you get seven seconds to read it - "Starting in 7", counting down - and only then does the first level load. Press
+  Start now if you have read enough. It closes when the game's loading screen takes over.
 - **The first level is ready before you are.** As soon as the game is up, ATH picks the first level of your next hunt
-  and downloads it, so its picture is on the overview from the first second. The next one is prepared as soon as a
-  hunt takes it. What you get instead is a checklist
-  ticking itself off: creating the lobby, loading the level, fetching levels, starting in 3. It stays up all the way to
-  the green light, so the setup is one screen from start to finish rather than four scene loads you watch go past. Each
-  step fits on one line.
-- **You see what you are about to drive.** Once the podium starts, the setup screen stops describing the run and starts
-  describing the level: its thumbnail, its name, who made it, and the author and gold times you are about to go after.
-  The wait before a hunt is now the last few seconds to plan it in.
+  and downloads it, so its picture is in the Start Window from the first second. The next one is prepared as soon as a
+  hunt takes it.
 
 ### The hunt, while you are driving it
 
@@ -118,6 +117,14 @@ This one stops trying. ATH now draws its own game.
 - **Skip where you look.** The bar's right column is the Skip button itself, with what the next skip costs on it,
   and Broken under it. The controls that slide out are only the run's now - Pause, Restart, Stop - and every button
   is a plain one with only its symbol in color.
+- **One card for the level.** The splits now fold out under the Level Card instead of sitting in a window of their
+  own - click "Splits" to show or hide them. The card can be dragged anywhere and stays where you put it. Once the
+  author time is in, the card says "taken" for it, just like for gold.
+- **The Skip button shows why.** Instead of "Free (AT)" it shows the medal that made the skip free, a blue Supercoin
+  for a free skip, a red skull for a penalty skip and a white one when the skip would end the run.
+- **A cleaner finish.** "Level Completed" sits a little lower, with a green tick, and more room before the medal line.
+  The medal is centered on its words, the rows are labelled just AT, You and Gold, and the times are in the game's
+  own monospaced font.
 - **Your own lobby is kept.** Starting ATH in a lobby you host with nobody else in it runs the hunt right there
   instead of leaving it for a new one.
 - **Medal warnings in tune.** The medal getting tight, about to be gone and gone are now the start lights' own beep
@@ -129,9 +136,12 @@ This one stops trying. ATH now draws its own game.
   each in their own column.
 - **A smaller Start Banner.** The attempt and the lamps are half the size, and closer together. The start lights
   sit an octave lower by default, with the green one a fifth above.
-- **The time sits under the medal.** After a finish, your time, the author time - the gold time for a new gold -
-  and the gap between them stand right under the verdict, above "Respawn to continue", instead of further down the
-  screen.
+- **The finish says what to press.** An author medal completes the level, so it gets "Level Completed" in green on
+  top; a gold medal is just "Gold Medal acquired!". Your time, in its own blue, and the gap to the author time take
+  the place of the checkpoint count, which told you nothing at the finish. A new gold shows the author time on top,
+  your time in the middle and the gold time under it, each medal with how far you were from it. The blinking prompt says
+  what respawning does now, "play the next level"
+  or "try again", with your own respawn key in orange.
 - **The Start Banner holds still.** While the attempt number rolls over, the word "Attempt" and the lamps under it
   stay exactly where they are.
 - **Fuller sounds.** Every tone is built from a stack of harmonics with a short room reverb behind it, instead of the
@@ -144,8 +154,6 @@ This one stops trying. ATH now draws its own game.
   thing in the opposite corner, while the finish panel was coming up, are gone.
 - **A broadcast bar, not a panel.** The Run Bar is one slim band pinned to the top center, in three columns: the score
   on the left, the hour big in the middle, what a skip costs on the right, and the timeline under all three.
-- **It waits for the green light.** The bar does not appear until you are actually on a level. It used to come up with
-  the run and hang there through the whole lobby setup with nothing in it.
 - **The hour comes first.** It used to be the mod's crest - a picture that never changed, in the one place your eye
   keeps going back to. The clock is there now, big, as a digital display with the live dot beside it.
 - **Skips have a skull.** Penalty skips are counted next to a skull - on the bar, the level summary and the results -
@@ -168,11 +176,12 @@ This one stops trying. ATH now draws its own game.
   takes the whole column with it. Once you finish, your fastest finished run is the reference. If you have driven the
   level before on this machine, your
   saved replay is the starting reference, so the first attempt of a hunt already has one.
-- **Gaps read like times.** A split is behind by `+00:00.042` now, not by `+0.042` - the same shape as the clock in the
-  column beside it.
+- **Gaps without the zeros.** A gap reads `+0.042` or `-1:02.345`, the way Trackmania writes it - minutes and hours
+  only show up when there are any. The same goes for every gap in the mod: splits, finish, leaderboard and summaries.
 - **A dot that says it is live.** Beside the clock, blinking once a second the way a recording light does, so a running
   hour looks different from a stopped one at a glance. Pause, and it becomes a pause sign and the whole clock blinks
   yellow.
+- **Minutes you can count.** The timeline under the Run Bar has a notch for every minute of the run.
 - **The bar shows where the hour went.** Not a fill any more but a run of blocks along the bottom edge, one per level,
   as wide as the level took and coloured by what you got out of it - author, gold, free skip, penalty. Skips you paid
   for sit on the end in red. What is left over is what you have left.
@@ -213,13 +222,11 @@ This one stops trying. ATH now draws its own game.
   now waits for the playlist to land.
 - **Toasts read at a glance.** The colour is on the toast rather than on its words, which is the only way one gets read
   from the corner of your eye at speed.
-- The setup screen no longer disappears halfway through the podium.
 - **The medals stay medals.** From the second level of a hunt onwards, every medal in the bar turned into a plain
   coloured dot and stayed that way for the rest of the run. The mod now keeps its own copy of the game's medal art, so
   loading a level cannot take it away again.
-- **The setup screen can no longer trap you.** It covers the whole game on purpose, which meant that when a hunt failed
-  to start, it took the game with it. Now it gives up after thirty seconds with nothing happening, and closes on Escape
-  whenever you have had enough of it.
+- **The Start Window can no longer trap you.** It gives up after thirty seconds with nothing happening, and closes on
+  Escape whenever you have had enough of it.
 - **No more loading screen you cannot get out of.** Some levels are filed under a different name than the one they
   answer to, and the hunt read that as a level that had failed to load - so it swapped it out, restarted, decided the
   same thing again, and left you watching the same level load forever. It now recognises the level it asked for.

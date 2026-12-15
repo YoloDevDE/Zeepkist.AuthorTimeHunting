@@ -1,6 +1,7 @@
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
@@ -45,14 +46,15 @@ public static class ControlPanel
 
 	/// <summary>
 	///     The two ways off a level, stacked: Skip on top with what it would cost, Broken under it. Dead unless the
-	///     lobby is racing.
+	///     lobby is racing one of the hunt's levels.
 	/// </summary>
-	public static void Skips(ImGui gui, ImRect rect, RunHudView view)
+	public static void Skips(ImGui gui, ImRect rect, RunHudView view, MedalArt medals)
 	{
-		bool racing = GameStateObserver.IsRacing;
+		bool racing = GameStateObserver.IsRacing && view.HasLevel;
 		ImRect skip = rect.TakeTop(rect.H * _skipShare, gui.Style.Layout.InnerSpacing, out ImRect broken);
 
-		if (UiWidgets.ValueButton(gui, skip, UiIcon.Skip, "Skip", view.NextSkip, view.SkipCostColour, racing))
+		if (UiWidgets.ValueButton(gui, skip, UiIcon.Skip, "Skip", view.NextSkip, view.SkipCostColour,
+			    badge => SkipBadge(gui, badge, view.NextSkipKind, medals), racing))
 		{
 			ChatApi.SendMessage("/fs");
 		}
@@ -69,7 +71,7 @@ public static class ControlPanel
 	/// </summary>
 	public static void Buttons(ImGui gui, ImRect strip, AthController run, RunHudView view, string stopLabel)
 	{
-		bool racing = GameStateObserver.IsRacing;
+		bool racing = GameStateObserver.IsRacing && view.HasLevel;
 
 		if (UiWidgets.IconTile(gui, Tile(gui, strip, 0), UiIcon.Skip, "Skip", Color.Style.Action.Skip, racing))
 		{
@@ -83,7 +85,7 @@ public static class ControlPanel
 
 		if (UiWidgets.IconTile(gui, Tile(gui, strip, 2), view.Paused ? UiIcon.Play : UiIcon.Pause,
 			    view.Paused ? "Resume" : "Pause",
-			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, true))
+			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, view.HasLevel))
 		{
 			TogglePause(run, view);
 		}
@@ -164,5 +166,35 @@ public static class ControlPanel
 		float gap = gui.Style.Layout.InnerSpacing;
 
 		return new ImRect(strip.X + index * (side + gap), strip.Y, side, strip.H);
+	}
+
+	/// <summary>
+	///     Why the skip costs what it does: the medal that made it free, the coin of a free skip, a red skull for the
+	///     penalty, a white one when it ends the run.
+	/// </summary>
+	private static void SkipBadge(ImGui gui, ImRect rect, SkipKind kind, MedalArt medals)
+	{
+		switch (kind)
+		{
+			case SkipKind.Author:
+				UiWidgets.Medal(gui, rect, medals.Author, Color.Zeepkist.Medal.AuthorText);
+				break;
+
+			case SkipKind.Gold:
+				UiWidgets.Medal(gui, rect, medals.Gold, Color.Zeepkist.Medal.Gold);
+				break;
+
+			case SkipKind.FreeSkip:
+				UiWidgets.Medal(gui, rect, medals.Supercoin, Color.Style.Status.FreeSkip);
+				break;
+
+			case SkipKind.Penalty:
+				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Status.Penalty);
+				break;
+
+			case SkipKind.EndsRun:
+				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Surface.White);
+				break;
+		}
 	}
 }

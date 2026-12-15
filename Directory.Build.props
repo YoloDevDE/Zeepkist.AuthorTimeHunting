@@ -27,6 +27,9 @@
         -->
         <MinVerTagPrefix>v</MinVerTagPrefix>
 
+        <!-- Beta build for the mod.io test project. Remove before the next v* tag. -->
+        <MinVerVersionOverride>2.18.2</MinVerVersionOverride>
+
         <!-- Required for file:line stack traces -->
         <DebugSymbols>true</DebugSymbols>
         <DebugType>portable</DebugType>

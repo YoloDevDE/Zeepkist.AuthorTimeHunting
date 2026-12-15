@@ -9,11 +9,16 @@ namespace AuthorTimeHunting.UI.Hud;
 /// <summary>The game's chat emoji, as sprites the mod can draw.</summary>
 public static class EmojiSprites
 {
-	private const string _ohNoAsset = "Zeepkist2";
+	/// <summary>The game's chat emoji sheet. Every face ATH borrows is on it.</summary>
+	private const string _emojiAsset = "Zeepkist2";
 
 	private const string _ohNoGlyph = "OhNo";
 
+	private const string _supercoinGlyph = "Supercoin";
+
 	private static Sprite _ohNo;
+
+	private static Sprite _supercoin;
 
 	/// <summary>The face this mode makes when a run misses the author time.</summary>
 	public static Sprite OhNo
@@ -25,9 +30,25 @@ public static class EmojiSprites
 				return _ohNo;
 			}
 
-			_ohNo = Cut(_ohNoAsset, _ohNoGlyph);
+			_ohNo = Cut(_emojiAsset, _ohNoGlyph);
 
 			return _ohNo;
+		}
+	}
+
+	/// <summary>The coin a free skip is paid with.</summary>
+	public static Sprite Supercoin
+	{
+		get
+		{
+			if (_supercoin != null)
+			{
+				return _supercoin;
+			}
+
+			_supercoin = Cut(_emojiAsset, _supercoinGlyph);
+
+			return _supercoin;
 		}
 	}
 

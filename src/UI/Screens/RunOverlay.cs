@@ -66,8 +66,8 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>One blink a second, lit for most of it. A recording light, not a turn signal.</summary>
 	private const float _blinkOnFraction = 0.6f;
 
-	/// <summary>First of the three to come in when a level starts.</summary>
-	private readonly UiFadeIn _fade = new(0f);
+	/// <summary>First of the run's windows to come in.</summary>
+	private readonly UiFadeIn _fade = new(0.5f);
 
 	private readonly MedalArt _medals;
 
@@ -232,7 +232,7 @@ public class RunOverlay : IZeepGUIDrawer
 		Divider(gui, skipX - gap, y, row);
 		DrawSkips(gui, view, new ImRect(skipX, y, skipWidth, row * 2f));
 
-		UiWidgets.Timeline(gui, new ImRect(content.X, content.Y, content.W, timeline), view.Timeline);
+		UiWidgets.Timeline(gui, new ImRect(content.X, content.Y, content.W, timeline), view.Timeline, view.Minute);
 	}
 
 	/// <summary>
@@ -318,9 +318,9 @@ public class RunOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>Skip, with what it would cost, over Broken.</summary>
-	private static void DrawSkips(ImGui gui, RunHudView view, ImRect rect)
+	private void DrawSkips(ImGui gui, RunHudView view, ImRect rect)
 	{
-		ControlPanel.Skips(gui, rect, view);
+		ControlPanel.Skips(gui, rect, view, _medals);
 	}
 
 	/// <summary>The square an icon of a count sits in, at the left of its third.</summary>

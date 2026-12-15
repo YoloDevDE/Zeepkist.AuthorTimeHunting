@@ -52,6 +52,7 @@ public class StateMasterWaitingForRace : MasterState
 
 	public override void OnStopRequested()
 	{
+		AthMaster.Services.LoadingBackdrop.Uncover();
 		AthMaster.Services.Loading.Hide();
 		FrogNotification.Info("Start cancelled");
 		AthMaster.FollowGame();

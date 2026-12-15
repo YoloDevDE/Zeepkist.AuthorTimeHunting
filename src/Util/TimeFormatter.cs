@@ -45,12 +45,24 @@ public abstract class TimeFormatter
 	}
 
 	/// <summary>
-	///     How far apart two times are, written as a signed clock: <c>-00:01.749</c>.
+	///     How far apart two times are, signed and without the leading zeros a clock would carry: <c>-1.749</c>,
+	///     <c>+1:02.345</c>.
 	/// </summary>
 	public static string FormatDelta(double seconds)
 	{
 		string sign = seconds <= 0 ? "-" : "+";
+		TimeSpan span = TimeSpan.FromSeconds(Math.Abs(seconds));
 
-		return sign + FormatTime(Math.Abs(seconds));
+		if (span.TotalHours >= 1)
+		{
+			return $"{sign}{(int)span.TotalHours}:{span.Minutes:D2}:{span.Seconds:D2}.{span.Milliseconds:D3}";
+		}
+
+		if (span.TotalMinutes >= 1)
+		{
+			return $"{sign}{span.Minutes}:{span.Seconds:D2}.{span.Milliseconds:D3}";
+		}
+
+		return $"{sign}{span.Seconds}.{span.Milliseconds:D3}";
 	}
 }

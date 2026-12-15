@@ -8,7 +8,7 @@ using ZeepkistNetworking;
 namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
-///     Waits for the first level to be on disk, then skips to it the moment it can.
+///     Waits for the first level to be on disk and for the Start Window to let the hunt go, then skips to it.
 /// </summary>
 public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZeeplevel level)
 	: AthState(phase, phase.Ath)
@@ -43,12 +43,15 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 
 	private async Task WaitForLevel(CancellationToken stopped)
 	{
-		// The setup screen is still up and its watchdog only counts silence. Downloading a
+		// The Start Window is still up and its watchdog only counts silence. Downloading a
 		// level off the workshop is the longest wait in the whole setup and the only one that
 		// arrives without a step of its own, so it says so before it starts.
 		AthController.Services.Loading.Step("Downloading the level");
 
 		await AthController.Services.WorkshopDownloads.WaitUntilReadyAsync(level);
+		stopped.ThrowIfCancellationRequested();
+
+		await AthController.Services.Loading.WaitForStartAsync();
 		stopped.ThrowIfCancellationRequested();
 
 		SkipToFirstLevel();

@@ -36,6 +36,7 @@ public class StateMasterConnectingToServer : MasterState
 	public override async void Enter()
 	{
 		AthMaster.Services.CloseMenus();
+		AthMaster.Services.LoadingBackdrop.Cover();
 		AthMaster.Services.Loading.Show("Leaving the lobby");
 
 		try
@@ -71,6 +72,7 @@ public class StateMasterConnectingToServer : MasterState
 
 	public override void OnStopRequested()
 	{
+		AthMaster.Services.LoadingBackdrop.Uncover();
 		AthMaster.Services.Loading.Hide();
 		FrogNotification.Info("Start cancelled");
 		AthMaster.FollowGame();
@@ -116,6 +118,7 @@ public class StateMasterConnectingToServer : MasterState
 
 		if (!connected)
 		{
+			AthMaster.Services.LoadingBackdrop.Uncover();
 			AthMaster.Services.Loading.Hide();
 			FrogNotification.Error("Could not reach the lobby server, the hunt did not start");
 			AthMaster.FollowGame();

@@ -1,126 +1,50 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
-using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
-using Imui.Style;
 using UnityEngine;
-using ZeepSDK.UI;
-using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The run so far, checkpoint by checkpoint, down the left edge of the screen. Measured
+///     The run so far, checkpoint by checkpoint, folded out under the <see cref="LevelCard" />. Measured
 ///     against <see cref="Level.ReferenceSplits" />, not the game's live reference, which a setting
 ///     can point at somebody else's run. Its width is measured from the widest thing each column can hold, so
 ///     nothing in it ever overlaps.
 /// </summary>
-public class SplitsOverlay : IZeepGUIDrawer
+public static class SplitsPanel
 {
-	private const string _windowTitle = "Splits";
-
-	/// <summary>
-	///     How much of the screen the list may take before it scrolls. A level with thirty checkpoints is rare and
-	///     would otherwise draw a column taller than the game.
-	/// </summary>
-	private const float _heightCap = 0.7f;
+	private const string _noLevelCaption = "Waiting for the first level";
 
 	private const float _headerSize = 0.8f;
-
-	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoResizing;
 
 	private static readonly string[] _headers = ["CP", "TIME", "GAP", "KM/H"];
 
 	/// <summary>The widest value each column can hold, in the order of <see cref="_headers" />.</summary>
 	private static readonly string[] _widest = ["99", "00:00.000", "+00:00.000", "9999"];
 
-	/// <summary>Comes in last, after the Run Bar and the Level Card.</summary>
-	private readonly UiFadeIn _fade = new(0.6f);
-
-	private float _contentHeight;
-
-	private bool _mouseOverWindow;
-
-	public AthController ActiveRun { get; set; }
-
-	public bool Visible { get; set; } = true;
-
-	public void OnZeepGUI(ImGui gui)
+	/// <summary>Wide enough for every column and for the caption, whichever needs more.</summary>
+	public static float Width(ImGui gui, AthCtx ctx)
 	{
-		AthController run = ActiveRun;
-
-		if (!Visible || run?.Ctx.CurrentLevel == null || !Plugin.Instance.MyConfig.Splits.Value)
-		{
-			return;
-		}
-
-		_fade.Begin(gui);
-
-		try
-		{
-			Draw(gui, run.Ctx);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"SplitsOverlay: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
-			Visible = false;
-		}
-		finally
-		{
-			_fade.End(gui);
-		}
-	}
-
-	private void Draw(ImGui gui, AthCtx ctx)
-	{
-		Level level = ctx.CurrentLevel;
-
-		IReadOnlyList<SplitRow> rows = SplitsTable.Build(GameStateObserver.CheckpointCount,
-			GameStateObserver.CurrentSplits, level.ReferenceSplits, GameStateObserver.RunTime, FinishTime(ctx),
-			level.PersonalBestTime);
-
-		string caption = Caption(level);
 		float[] columns = ColumnWidths(gui);
+		float table = columns.Sum() + ColumnGap(gui) * (columns.Length - 1);
 
-		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), Width(gui, columns, caption),
-			Height(gui), ImWindowAnchor.MiddleLeft);
-
-		bool open = true;
-
-		ImStyleWindow style = UiWindow.Translucent(gui);
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
-
-		gui.Style.Window = style;
-
-		if (!began)
-		{
-			return;
-		}
-
-		try
-		{
-			DrawList(gui, rows, columns, caption);
-
-			_contentHeight = UiMetrics.ContentHeight(gui);
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
+		return Mathf.Max(table, UiText.Width(gui, Caption(ctx.CurrentLevel), gui.Style.Layout.TextSize));
 	}
 
 	/// <summary>What the gaps are measured against, then the columns, the checkpoints and the finish under a rule.</summary>
-	private static void DrawList(ImGui gui, IReadOnlyList<SplitRow> rows, float[] columns, string caption)
+	public static void Draw(ImGui gui, AthCtx ctx)
 	{
-		UiText.Left(gui, caption, Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
+		IReadOnlyList<SplitRow> rows = Rows(ctx);
+		float[] columns = ColumnWidths(gui);
+
+		UiText.Left(gui, Caption(ctx.CurrentLevel), Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
 		DrawHeader(gui, columns);
 
 		for (int i = 0; i < rows.Count - 1; i++)
@@ -193,17 +117,27 @@ public class SplitsOverlay : IZeepGUIDrawer
 		return gui.Style.Layout.Spacing * 3f;
 	}
 
-	/// <summary>Wide enough for every column and for the caption, whichever needs more.</summary>
-	private static float Width(ImGui gui, float[] columns, string caption)
+	/// <summary>Before the hunt's first level only the empty finish row, so the frame is already in place.</summary>
+	private static IReadOnlyList<SplitRow> Rows(AthCtx ctx)
 	{
-		float table = columns.Sum() + ColumnGap(gui) * (columns.Length - 1);
-		float content = Mathf.Max(table, UiText.Width(gui, caption, gui.Style.Layout.TextSize));
+		Level level = ctx.CurrentLevel;
 
-		return content + gui.Style.Window.ContentPadding.Horizontal + UiMetrics.Slack(gui) * 2f;
+		if (level == null)
+		{
+			return SplitsTable.Build(0, SplitSet.Empty, SplitSet.Empty, -1d, -1d, -1d);
+		}
+
+		return SplitsTable.Build(GameStateObserver.CheckpointCount, GameStateObserver.CurrentSplits,
+			level.ReferenceSplits, GameStateObserver.RunTime, FinishTime(ctx), level.PersonalBestTime);
 	}
 
 	private static string Caption(Level level)
 	{
+		if (level == null)
+		{
+			return _noLevelCaption;
+		}
+
 		if (level.HasFinishedReference)
 		{
 			return "vs. your best finished run";
@@ -220,13 +154,6 @@ public class SplitsOverlay : IZeepGUIDrawer
 			SplitPace.Behind => Color.Style.Status.Bad,
 			_ => Color.Style.Text.Muted
 		};
-	}
-
-	private float Height(ImGui gui)
-	{
-		float cap = gui.Canvas.SafeScreenRect.H * _heightCap;
-
-		return Mathf.Min(UiMetrics.WindowHeight(gui, _contentHeight, 12f), cap);
 	}
 
 	/// <summary>

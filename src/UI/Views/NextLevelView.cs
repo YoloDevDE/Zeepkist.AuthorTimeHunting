@@ -45,6 +45,26 @@ public class NextLevelView
 		};
 	}
 
+	/// <summary>The hunt's first level from its own pool, known before the lobby has queued anything.</summary>
+	public static NextLevelView FirstOf(AthController run)
+	{
+		LevelItem first = run?.RandomLevels.First;
+
+		if (first == null || string.IsNullOrEmpty(first.FileUid))
+		{
+			return null;
+		}
+
+		return new NextLevelView
+		{
+			LevelUid = first.FileUid,
+			Name = first.Name,
+			Author = first.FileAuthor,
+			AuthorTime = Formatted(first.ValidationTimeAuthor),
+			GoldTime = Formatted(first.ValidationTimeGold)
+		};
+	}
+
 	private static OnlineZeeplevel Queued()
 	{
 		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;

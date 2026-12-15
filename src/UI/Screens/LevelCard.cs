@@ -1,9 +1,11 @@
 using System;
+using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
+using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
 using Imui.Rendering;
@@ -15,15 +17,15 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The Level Card: the level being hunted, pinned top right where the game writes the level name. Its name,
-///     who made it, the author and gold times to beat, and how many attempts and how long it has taken so far.
+///     The Level Card: the level being hunted, top right where the game writes the level name until the player
+///     drags it elsewhere. Its name, who made it, the author and gold times to beat, how many attempts and how long
+///     it has taken so far, and the <see cref="SplitsPanel" /> folded out under it.
 /// </summary>
 public class LevelCard : IZeepGUIDrawer
 {
-	private const string _windowTitle = "ATH Level Card";
+	private const string _windowTitle = "Level Card";
 
-	private const ImWindowFlag _windowFlags =
-		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
+	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoResizing;
 
 	private const float _widthFraction = 0.2f;
 	private const float _minWidth = 300f;
@@ -38,10 +40,27 @@ public class LevelCard : IZeepGUIDrawer
 
 	private const string _attemptsLabel = "Attempts ";
 
+	private const string _splitsLabel = "Splits";
+
+	private const string _show = "show";
+
+	private const string _hide = "hide";
+
+	/// <summary>
+	///     How much of the screen the card may take before it scrolls. A level with thirty checkpoints is rare and
+	///     would otherwise draw a column taller than the game.
+	/// </summary>
+	private const float _heightCap = 0.7f;
+
+	/// <summary>What the card is taken to need before it has been drawn once: the card itself and the Splits row.</summary>
+	private const float _fallbackRows = 6f;
+
 	/// <summary>Comes in after the Run Bar.</summary>
-	private readonly UiFadeIn _fade = new(0.3f);
+	private readonly UiFadeIn _fade = new(1.5f);
 
 	private readonly MedalArt _medals;
+
+	private float _contentHeight;
 
 	private bool _mouseOverWindow;
 
@@ -85,7 +104,7 @@ public class LevelCard : IZeepGUIDrawer
 
 		try
 		{
-			DrawWindow(gui, view);
+			DrawWindow(gui, view, ActiveRun.Ctx);
 		}
 		finally
 		{
@@ -93,13 +112,10 @@ public class LevelCard : IZeepGUIDrawer
 		}
 	}
 
-	private void DrawWindow(ImGui gui, RunHudView view)
+	private void DrawWindow(ImGui gui, RunHudView view, AthCtx ctx)
 	{
-		ImRect screen = gui.Canvas.SafeScreenRect;
-		float margin = UiMetrics.Margin(gui) * 0.5f;
-		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
-		float height = ContentHeight(gui) + UiMetrics.ContentPadding(gui) + 1f;
-		ImRect rect = new(screen.Right - width - margin, screen.Top - height - margin, width, height);
+		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), Width(gui, ctx), Height(gui),
+			ImWindowAnchor.TopRight);
 
 		bool open = true;
 
@@ -116,6 +132,9 @@ public class LevelCard : IZeepGUIDrawer
 		try
 		{
 			DrawCard(gui, view);
+			DrawSplits(gui, ctx);
+
+			_contentHeight = UiMetrics.ContentHeight(gui);
 		}
 		finally
 		{
@@ -133,7 +152,32 @@ public class LevelCard : IZeepGUIDrawer
 			size * _nameSize);
 		DrawAuthor(gui, view, gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), row));
 		DrawTimes(gui, view, gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), row));
-		DrawEffort(gui, view, gui.AddLayoutRect(gui.GetLayoutWidth(), row));
+		DrawEffort(gui, view, gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), row));
+	}
+
+	/// <summary>A row that folds the splits out or away, and the splits under it while they are out.</summary>
+	private static void DrawSplits(ImGui gui, AthCtx ctx)
+	{
+		ConfigEntry<bool> shown = Plugin.Instance.MyConfig.Splits;
+
+		gui.Separator();
+
+		ImRect row = UiMetrics.Row(gui, 1f);
+
+		if (UiWidgets.Clickable(gui, row))
+		{
+			shown.Value = !shown.Value;
+		}
+
+		UiText.Left(gui, _splitsLabel, Color.Style.Surface.White, row);
+		UiText.Draw(gui, shown.Value ? _hide : _show, UiText.Muted(gui), row, gui.Style.Layout.TextSize, 1f);
+
+		if (!shown.Value)
+		{
+			return;
+		}
+
+		SplitsPanel.Draw(gui, ctx);
 	}
 
 	/// <summary>The attempts on the left, the stopwatch and the time spent on the right.</summary>
@@ -165,12 +209,14 @@ public class LevelCard : IZeepGUIDrawer
 		Line(gui, view.Author, Color.Style.Text.AuthorName, new ImRect(row.X + by, row.Y, row.W - by, row.H), size);
 	}
 
+	/// <summary>The author and gold times, each saying "taken" once it is in the bag.</summary>
 	private void DrawTimes(ImGui gui, RunHudView view, ImRect row)
 	{
 		float half = row.W * 0.5f;
 
-		DrawTarget(gui, new ImRect(row.X, row.Y, half, row.H), _medals.Author, view.AuthorTime,
-			Color.Zeepkist.Medal.AuthorText);
+		DrawTarget(gui, new ImRect(row.X, row.Y, half, row.H), _medals.Author,
+			view.AuthorOwned ? _owned : view.AuthorTime,
+			view.AuthorOwned ? Color.Style.Status.Positive : Color.Zeepkist.Medal.AuthorText);
 		DrawTarget(gui, new ImRect(row.X + half, row.Y, half, row.H), _medals.Gold,
 			view.GoldOwned ? _owned : view.GoldTime,
 			view.GoldOwned ? Color.Style.Status.Positive : Color.Zeepkist.Medal.Gold);
@@ -194,10 +240,20 @@ public class LevelCard : IZeepGUIDrawer
 		gui.Text(text.AsSpan(), in settings, colour, rect);
 	}
 
-	private static float ContentHeight(ImGui gui)
+	/// <summary>As wide as the card wants to be, or as the splits need, whichever is more.</summary>
+	private static float Width(ImGui gui, AthCtx ctx)
 	{
-		float row = gui.GetRowHeight();
+		float card = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
+		float splits = SplitsPanel.Width(gui, ctx) + gui.Style.Window.ContentPadding.Horizontal
+		                                           + UiMetrics.Slack(gui) * 2f;
 
-		return row * (_nameSize + 3f) + gui.Style.Layout.Spacing * 2f;
+		return Mathf.Max(card, splits);
+	}
+
+	private float Height(ImGui gui)
+	{
+		float cap = gui.Canvas.SafeScreenRect.H * _heightCap;
+
+		return Mathf.Min(UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows), cap);
 	}
 }

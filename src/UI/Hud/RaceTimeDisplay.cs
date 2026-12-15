@@ -254,7 +254,7 @@ public class RaceTimeDisplay : IDisposable
 
 		label.text = Compose(stage, master.currentLevelPhysicsTime, elapsed, level.TimeGold, level.TimeAuthor);
 
-		Judge(player.screenPointer.resultTime);
+		Judge(player);
 	}
 
 	/// <summary>A new attempt is a new warning, and the countdown running is what says one has begun.</summary>
@@ -311,7 +311,7 @@ public class RaceTimeDisplay : IDisposable
 		}
 	}
 
-	private void Judge(TMP_Text label)
+	private void Judge(ReadyToReset player)
 	{
 		if (!Finished)
 		{
@@ -319,7 +319,7 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		_verdict.Draw(label, ActiveRun.Ctx, _medals);
+		_verdict.Draw(player, ActiveRun.Ctx, _medals);
 		Celebrate();
 	}
 

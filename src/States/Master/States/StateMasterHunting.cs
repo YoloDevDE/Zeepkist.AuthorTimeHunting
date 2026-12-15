@@ -39,6 +39,7 @@ public class StateMasterHunting : MasterState
 	public override void Enter()
 	{
 		IsActive = true;
+		AthMaster.Services.LoadingBackdrop.Cover();
 		RacingApi.RoundStarted += OnRoundStarted;
 		SubStateMachine.StateMachineFinished += Stop;
 		ChatCommandApi.RegisterLocalChatCommand(_stopCommand);
@@ -62,6 +63,7 @@ public class StateMasterHunting : MasterState
 	public override void Exit()
 	{
 		IsActive = false;
+		AthMaster.Services.LoadingBackdrop.Uncover();
 		RestoreGameHud();
 		FrogNotification.Info("Hunt stopped");
 		AthMaster.Services.PublishRun(null);

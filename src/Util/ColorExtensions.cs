@@ -78,6 +78,12 @@ public static class ColorExtensions
 
 		/// <summary>The little word between two names, colored so that both of them read as names.</summary>
 		public Color32 Joiner { get; } = new(255, 150, 60, 255);
+
+		/// <summary>The player's own time, set apart from the medal times around it.</summary>
+		public Color32 Yours { get; } = new(120, 200, 255, 255);
+
+		/// <summary>A key the player has bound, wherever the mod names one.</summary>
+		public Color32 Key { get; } = new(255, 140, 0, 255);
 	}
 
 	/// <summary>How a value or an outcome stands: fine, worth a look, or lost.</summary>

@@ -35,6 +35,9 @@ public class RandomLevelService
 
 	public string LastDrawn { get; private set; }
 
+	/// <summary>The hunt's first level: the one drawn first, or the one about to be drawn while none is yet.</summary>
+	public LevelItem First => PlayedLevels.Count > 0 ? PlayedLevels[0] : CachedLevels.FirstOrDefault();
+
 	private HashSet<string> FetchedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
 
 	private Dictionary<string, string> DrawnFrom { get; } = new(StringComparer.OrdinalIgnoreCase);

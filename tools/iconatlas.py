@@ -40,6 +40,7 @@ ICONS = [
     ("Info", "info-circle-fill"),
     ("Stopwatch", "stopwatch-fill"),
     ("Skull", "skull"),  # drawn for ATH, Bootstrap has no skull
+    ("Check", "check-lg"),
 ]
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and

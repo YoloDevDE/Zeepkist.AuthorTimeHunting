@@ -52,8 +52,11 @@ public static class UiWidgets
 		gui.Image(medal, Square(rect), true);
 	}
 
-	/// <summary>The hour, left to right, one block per stretch already spent, the rest of it empty.</summary>
-	public static void Timeline(ImGui gui, ImRect rect, IReadOnlyList<TimelineSegment> segments)
+	/// <summary>
+	///     The hour, left to right, one block per stretch already spent, the rest of it empty, with a notch after
+	///     every minute. <paramref name="minute" /> is how much of the hour one minute is.
+	/// </summary>
+	public static void Timeline(ImGui gui, ImRect rect, IReadOnlyList<TimelineSegment> segments, float minute)
 	{
 		float radius = rect.H * 0.5f;
 
@@ -63,6 +66,7 @@ public static class UiWidgets
 		try
 		{
 			Segments(gui, rect, segments);
+			Notches(gui, rect, minute);
 		}
 		finally
 		{
@@ -128,11 +132,12 @@ public static class UiWidgets
 	///     would cost.
 	/// </summary>
 	public static bool ValueButton(ImGui gui, ImRect rect, UiIcon icon, string label, string value,
-		Color32 valueColour, bool enabled)
+		Color32 valueColour, Action<ImRect> badge, bool enabled)
 	{
 		if (!enabled)
 		{
-			DrawValue(gui, rect, icon, label, value, Color.Style.Surface.Track, Color.Style.Text.Muted, valueColour);
+			DrawValue(gui, rect, icon, label, value, Color.Style.Surface.Track, Color.Style.Text.Muted, valueColour,
+				badge);
 
 			return false;
 		}
@@ -145,7 +150,7 @@ public static class UiWidgets
 		ImRect drawn = Lift(rect, hover, press);
 
 		Outline(gui, drawn, drawn.H * 0.2f);
-		DrawValue(gui, drawn, icon, label, value, Face(hover, press), Color.Style.Surface.White, valueColour);
+		DrawValue(gui, drawn, icon, label, value, Face(hover, press), Color.Style.Surface.White, valueColour, badge);
 
 		return clicked;
 	}
@@ -295,6 +300,21 @@ public static class UiWidgets
 		}
 	}
 
+	/// <summary>A dark hairline where each minute ends, so how much is spent and how much is left can be counted.</summary>
+	private static void Notches(ImGui gui, ImRect rect, float minute)
+	{
+		if (minute <= 0f)
+		{
+			return;
+		}
+
+		for (int passed = 1; passed * minute < 1f; passed++)
+		{
+			gui.Canvas.Rect(new ImRect(rect.X + rect.W * passed * minute, rect.Y, 1f, rect.H),
+				Color.Style.Surface.Shade);
+		}
+	}
+
 	private static void DrawTile(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 back, Color32 front)
 	{
 		float pad = rect.H * 0.12f;
@@ -329,8 +349,9 @@ public static class UiWidgets
 		UiText.Draw(gui, label, front, new ImRect(x + glyph + gap, rect.Y, text, rect.H), size, 0f);
 	}
 
+	/// <summary>The icon and label on the left, the value on the right with <paramref name="badge" /> drawn behind it.</summary>
 	private static void DrawValue(ImGui gui, ImRect rect, UiIcon icon, string label, string value, Color32 back,
-		Color32 front, Color32 valueColour)
+		Color32 front, Color32 valueColour, Action<ImRect> badge)
 	{
 		float size = Mathf.Min(gui.Style.Layout.TextSize * 0.95f, rect.H * 0.5f);
 		float glyph = rect.H * 0.5f;
@@ -342,7 +363,8 @@ public static class UiWidgets
 		UiIcons.Draw(gui, new ImRect(inner.X, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph), icon, front);
 		UiText.Draw(gui, label, front, new ImRect(inner.X + glyph + gap, rect.Y, inner.W - glyph - gap, rect.H), size,
 			0f);
-		UiText.Draw(gui, value, valueColour, inner, size, 1f);
+		UiText.Draw(gui, value, valueColour, new ImRect(inner.X, rect.Y, inner.W - glyph - gap, rect.H), size, 1f);
+		badge(new ImRect(inner.Right - glyph, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph));
 	}
 
 	/// <summary>The button under the pointer stands up, and the one being held sinks past where it started.</summary>

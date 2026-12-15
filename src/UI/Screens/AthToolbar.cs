@@ -47,7 +47,6 @@ public class AthToolbar : IZeepToolbarDrawer
 
 		_services.RunOverlay.Visible = Item(gui, "Run Bar", _services.RunOverlay.Visible);
 		_services.LevelCard.Visible = Item(gui, "Level Card", _services.LevelCard.Visible);
-		_services.Splits.Visible = Item(gui, "Splits Window", _services.Splits.Visible);
 		_services.Status.Visible = Item(gui, "Status", _services.Status.Visible);
 		_services.Welcome.Visible = Item(gui, "Welcome", _services.Welcome.Visible);
 		_services.Help.Visible = Item(gui, "Help", _services.Help.Visible);

@@ -103,15 +103,16 @@ public class StateMasterCreatingLobby : MasterState
 
 	public override void OnStopRequested()
 	{
+		AthMaster.Services.LoadingBackdrop.Uncover();
 		AthMaster.Services.Loading.Hide();
 		FrogNotification.Info("Start cancelled");
 		AthMaster.FollowGame();
 	}
 
 	/// <summary>
-	///     From the first round on every sound belongs to the hunt, so the game is unmuted here, and the setup
-	///     screen steps aside so the player sees the lobby they are in. <see cref="Exit" /> unmutes too, so a
-	///     cancelled start never leaves the game silent.
+	///     From the first round on every sound belongs to the hunt, so the game is unmuted here, and the Start
+	///     Window opens over the lobby. <see cref="Exit" /> unmutes too, so a cancelled start never leaves the game
+	///     silent.
 	/// </summary>
 	private void OnRoundStarted()
 	{
@@ -198,6 +199,7 @@ public class StateMasterCreatingLobby : MasterState
 
 		if (!created)
 		{
+			AthMaster.Services.LoadingBackdrop.Uncover();
 			AthMaster.Services.Loading.Hide();
 			FrogNotification.Error("Could not open a lobby, the hunt did not start");
 			AthMaster.FollowGame();

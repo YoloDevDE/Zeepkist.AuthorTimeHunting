@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Threading.Tasks;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
@@ -8,6 +8,7 @@ using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
+using Imui.Style;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using ZeepSDK.Racing;
@@ -17,120 +18,150 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The two full screens around the start of a hunt. First the setup, over the mod's own picture, while the mod
-///     leaves a lobby, reaches the server and opens a new one. Then, once the hunt's lobby stands and the podium
-///     starts, the Next Level Overview: the level about to load, the rules of the run, and the countdown.
+///     The start of a hunt. Until the hunt's lobby loads, the mod's picture with what the mod is doing, so the
+///     menu behind it never looks stuck. Then the Start Window in the middle of the screen, over the lobby: the
+///     hunt's first level with its picture and times, the rules of the run, what the mod is doing and the countdown.
+///     The hunt only goes to its first level once that countdown has run out or the player pressed Start now. The
+///     window goes when the game's own loading screen takes over.
 /// </summary>
 public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 {
-	private const string _title = "AUTHOR TIME HUNTING";
+	private const string _windowTitle = "ATH Start";
 
-	private const string _overviewTitle = "NEXT LEVEL";
+	private const ImWindowFlag _windowFlags =
+		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
+
+	private const string _welcome = "WELCOME TO";
+
+	private const string _title = "AUTHOR TIME HUNTING";
 
 	private const string _goodLuck = "Good luck, have fun!";
 
 	private const string _pickingLevel = "Picking the level";
 
-	private const float _titleSize = 1.8f;
-	private const float _messageSize = 1.05f;
+	private const string _loadingLevel = "Loading the level";
 
-	/// <summary>Smaller than a message so "Starting in 5" stays on one line in the narrow column.</summary>
-	private const float _stepSize = 0.8f;
+	private const string _startNow = "Start now";
+
+	/// <summary>The scene the hunt's lobby plays in. Its first load ends the picture shown over the menu.</summary>
+	private const string _gameScene = "GameScene";
+
+	private const float _widthFraction = 0.42f;
+	private const float _minWidth = 620f;
+	private const float _maxWidth = 900f;
 
 	private const float _lineHeight = 1.9f;
+
+	private const float _welcomeLines = 0.8f;
 	private const float _titleLines = 1.4f;
+	private const float _dividerLines = 0.6f;
+	private const float _gapLines = 0.3f;
+	private const float _ruleLines = 0.8f;
+	private const float _statusGapLines = 0.4f;
+	private const float _countdownLines = 1.6f;
+	private const float _buttonLines = 1f;
 
-	/// <summary>The air between the rules of the run and the list of what the mod is doing about it.</summary>
-	private const float _stepsGap = 1.2f;
+	/// <summary>How much of the window's width the Start now button takes.</summary>
+	private const float _buttonWidth = 0.3f;
 
-	/// <summary>How much of a line the box in front of a step takes.</summary>
-	private const float _markSize = 0.7f;
+	/// <summary>The two rules every mode shares, drawn with their medal: author time and gold.</summary>
+	private const int _medalRules = 2;
 
-	private const float _thumbnailWidthFraction = 0.34f;
-	private const float _thumbnailMaxWidth = 640f;
+	/// <summary>How much of the window the level's picture takes.</summary>
+	private const float _thumbnailWidth = 0.46f;
+
 	private const float _thumbnailAspect = 9f / 16f;
 
-	private const float _settingsWidthFraction = 0.3f;
-	private const float _settingsMaxWidth = 520f;
+	private const float _columnGap = 0.04f;
 
-	/// <summary>How much of the overview's column the level's picture takes.</summary>
-	private const float _overviewThumbnailWidth = 0.46f;
-
-	private const float _overviewColumnGap = 0.04f;
-
-	private const float _overviewNameSize = 1.5f;
-
-	private const float _countdownSize = 1.6f;
+	private const float _levelNameSize = 1.5f;
 
 	private const float _dotsPerSecond = 2f;
 
 	/// <summary>
-	///     Thirty seconds of no progress at all - every finished step resets the clock. Past that
-	///     something has gone wrong, and a screen covering the whole game must not stay behind.
+	///     Thirty seconds of no progress at all - every step resets the clock. Past that something has gone wrong,
+	///     and the window must not stay behind.
 	/// </summary>
 	private const float _maxSeconds = 30f;
 
 	/// <summary>How long the podium runs for - the one wait with a fixed length, so it is counted down.</summary>
 	private const float _podiumSeconds = 8f;
 
-	private static readonly string _spacedTitle = UiScreen.Spaced(_title);
+	/// <summary>How long the window waits, once all of it has faded in, before the hunt goes to its first level.</summary>
+	private const float _startSeconds = 7f;
 
-	private static readonly string _spacedOverviewTitle = UiScreen.Spaced(_overviewTitle);
+	private static readonly string _spacedTitle = UiScreen.Spaced(_title);
 
 	/// <summary>The four dot counts the animation cycles through, so no draw builds a string.</summary>
 	private static readonly string[] _dotSteps = ["", ".", "..", "..."];
 
 	private readonly AthImage _background;
 
-	private readonly OverlayLayer _layer = new();
+	/// <summary>Comes in last, after the Run Bar, the Level Card and the splits, one part after the other.</summary>
+	private readonly UiFadeIn _fade = new(4f);
 
-	/// <summary>What the mod has done so far, oldest first. The last one is the one it is doing.</summary>
-	private readonly List<SetupStep> _steps = [];
+	private readonly UiFadeIn _levelFade = new(4.6f);
+
+	private readonly MedalArt _medals;
+
+	private readonly UiFadeIn _rulesFade = new(5.2f);
+
+	private readonly UiFadeIn _statusFade = new(5.8f);
 
 	private readonly AthImage _thumbnail;
 
 	/// <summary>
-	///     Set from the start of a hunt until its first level is under the wheels. While set, the podium brings the
-	///     overview up even after the setup screen has stepped aside for the lobby.
+	///     Set from the start of a hunt until its first level loads. While set, the podium brings the window up even
+	///     when the lobby never had a round start to open it.
 	/// </summary>
 	private bool _armed;
 
 	private float _countdownEnd;
 
+	private string _gamemode = "";
+
 	private float _hideAt;
 
-	/// <summary>
-	///     Set once the game has started loading the level. Only shown on the checklist - the
-	///     screen stays up until the hunt has the level.
-	/// </summary>
-	private bool _loading;
+	private bool _mouseOverWindow;
 
-	/// <summary>The level the lobby is about to load, once there is one to name.</summary>
+	/// <summary>The hunt's first level, once there is one to name.</summary>
 	private NextLevelView _next;
 
-	/// <summary>Set when the podium starts. From here the screen is the Next Level Overview.</summary>
+	/// <summary>Set when the podium starts. From here the countdown runs.</summary>
 	private bool _podium;
 
 	/// <summary>The rules of the run about to start.</summary>
 	private SetupLine[] _rules = [];
 
-	private string _tagline = "";
+	/// <summary>
+	///     Finished once the hunt may go to its first level. See <see cref="WaitForStartAsync" />. The waiting state
+	///     goes on next frame rather than in the middle of this window's draw.
+	/// </summary>
+	private TaskCompletionSource<bool> _start = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-	public LoadingOverlay(AthImage thumbnail, AthImage background)
+	/// <summary>When the countdown to the first level runs out. Zero until everything has faded in.</summary>
+	private float _startAt;
+
+	/// <summary>What the mod is doing right now.</summary>
+	private string _status = "";
+
+	/// <summary>Set while the mod's picture covers the menu, from the start until the hunt's lobby loads.</summary>
+	private bool _transition;
+
+	public LoadingOverlay(AthImage thumbnail, AthImage background, MedalArt medals)
 	{
 		_thumbnail = thumbnail;
 		_background = background;
+		_medals = medals;
 		RacingApi.RoundEnded += OnRoundEnded;
 		SceneManager.sceneLoaded += OnSceneLoaded;
 	}
 
-	public string Message { get; private set; } = "";
-
 	public bool Visible { get; private set; }
 
 	/// <summary>
-	///     The hunt this screen is waiting for. It goes away once that hunt has a level under the
-	///     wheels, after the game's own loading screen.
+	///     The hunt this window is waiting for. The window is only drawn once there is one, so it comes in after
+	///     the run's own HUD.
 	/// </summary>
 	public AthController ActiveRun { get; set; }
 
@@ -138,7 +169,6 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	{
 		RacingApi.RoundEnded -= OnRoundEnded;
 		SceneManager.sceneLoaded -= OnSceneLoaded;
-		_layer.Drop();
 	}
 
 	public void OnZeepGUI(ImGui gui)
@@ -146,6 +176,13 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		if (_armed && ActiveRun?.Ctx.CurrentLevel != null)
 		{
 			Hide();
+
+			return;
+		}
+
+		if (_transition)
+		{
+			Cover(gui);
 
 			return;
 		}
@@ -162,6 +199,11 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return;
 		}
 
+		if (ActiveRun == null)
+		{
+			return;
+		}
+
 		try
 		{
 			Draw(gui);
@@ -173,97 +215,84 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 	}
 
+	/// <summary>A hunt starts getting ready: the mod's picture covers the menu until the lobby loads or <see cref="Reveal" />.</summary>
 	public void Show(string message)
 	{
-		Message = message;
 		_armed = true;
+		_transition = true;
 		_podium = false;
-		_loading = false;
 		_next = null;
-		_steps.Clear();
+		_status = message;
 		_countdownEnd = 0f;
-		_hideAt = Time.unscaledTime + _maxSeconds;
-		Visible = true;
-		_layer.Raise();
+		_startAt = 0f;
+		_start.TrySetResult(true);
+		_start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		Visible = false;
 		Logger.LogInfo($"LoadingOverlay: {message}");
 	}
 
 	/// <summary>
-	///     Ticks off whatever the mod was doing and says what it is doing now. A step never puts
-	///     the screen back up, so Escape stays dismissed.
+	///     Says what the mod is doing now. A step never puts the window back up, so Escape stays dismissed.
 	/// </summary>
 	public void Step(string label)
 	{
-		if (!Visible)
+		if (!_armed)
 		{
 			return;
 		}
 
-		Finish();
-
-		_steps.Add(new SetupStep(label));
+		_status = label;
 		_countdownEnd = 0f;
 		_hideAt = Time.unscaledTime + _maxSeconds;
 
 		Logger.LogInfo($"LoadingOverlay: {label}");
 	}
 
-	/// <summary>
-	///     The last step counts down instead of waiting. Used once the mod knows how long is left -
-	///     the podium runs for a fixed time, and that time is the run about to start.
-	/// </summary>
-	public void CountdownTo(float seconds)
-	{
-		_countdownEnd = Time.unscaledTime + seconds;
-	}
-
-	public void Finish()
-	{
-		if (_steps.Count == 0)
-		{
-			return;
-		}
-
-		_steps[_steps.Count - 1].Done = true;
-	}
-
-	/// <summary>The rules of the run about to start, shown on the setup screen and again on the overview.</summary>
+	/// <summary>The rules of the run about to start.</summary>
 	public void ShowWelcome(IGamemode gamemode)
 	{
-		_tagline = gamemode.Description;
+		_gamemode = gamemode.DisplayName;
 		_rules = Describe(gamemode);
 	}
 
-	/// <summary>
-	///     The hunt's lobby stands, so the setup screen steps aside and the player sees it. The overview still
-	///     comes up when the podium starts.
-	/// </summary>
+	/// <summary>The hunt's lobby stands, so the window opens over it.</summary>
 	public void Reveal()
 	{
-		if (!Visible)
+		if (!_armed)
 		{
 			return;
 		}
 
-		Visible = false;
-		_layer.Drop();
-		Logger.LogInfo("LoadingOverlay: Revealing the lobby.");
+		_transition = false;
+		Visible = true;
+		_hideAt = Time.unscaledTime + _maxSeconds;
+		Logger.LogInfo("LoadingOverlay: Opening the start window.");
+	}
+
+	/// <summary>
+	///     Finishes when the player is ready for the first level: the countdown ran out, Start now was pressed, or
+	///     the window went.
+	/// </summary>
+	public Task WaitForStartAsync()
+	{
+		return _armed ? _start.Task : Task.CompletedTask;
 	}
 
 	public void Hide()
 	{
+		_start.TrySetResult(true);
 		Visible = false;
 		_armed = false;
-		_layer.Drop();
+		_transition = false;
 		_rules = [];
-		_steps.Clear();
-		_tagline = "";
+		_gamemode = "";
+		_status = "";
 		_next = null;
 	}
 
 	/// <summary>
-	///     Three ways this screen ends: the hunt got its level, the player pressed Escape, or
-	///     nothing has happened for long enough that nothing is going to.
+	///     Three ways this window ends early: the hunt got its level, the player pressed Escape, or nothing has
+	///     happened for long enough that nothing is going to.
 	/// </summary>
 	private bool Done()
 	{
@@ -289,29 +318,34 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return false;
 		}
 
-		Logger.LogWarning($"LoadingOverlay: '{Message}' has been up for {_maxSeconds:0} seconds. Standing down.");
+		Logger.LogWarning($"LoadingOverlay: '{_status}' has been up for {_maxSeconds:0} seconds. Standing down.");
 
 		return true;
 	}
 
 	/// <summary>
-	///     The scene load after the podium is the level itself starting to load - the last step,
-	///     and the last thing that resets the watchdog.
+	///     The hunt's lobby loading ends the picture over the menu. The scene load after the podium is the game's
+	///     loading screen, which takes over from the window.
 	/// </summary>
 	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
 	{
-		if (!Visible || !_podium || _loading)
+		if (scene.name == _gameScene)
+		{
+			_transition = false;
+		}
+
+		if (!Visible || !_podium)
 		{
 			return;
 		}
 
-		_loading = true;
-		Step("Loading the level");
+		Logger.LogInfo("LoadingOverlay: The level is loading, closing the start window.");
+		Hide();
 	}
 
 	/// <summary>
-	///     The round ending in the hunt's lobby is the podium starting: the overview comes up, counts down, and
-	///     the lobby's playlist has settled on which level is next.
+	///     The round ending in the hunt's lobby is the podium starting: the window comes up if it is not already,
+	///     and counts down.
 	/// </summary>
 	private void OnRoundEnded()
 	{
@@ -321,11 +355,15 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		_podium = true;
-		_hideAt = Time.unscaledTime + _maxSeconds;
 		Visible = true;
-		_layer.Raise();
-		Step("Starting in");
+		Step(_loadingLevel);
 		CountdownTo(_podiumSeconds);
+	}
+
+	/// <summary>The status counts down instead of waiting, once the mod knows how long is left.</summary>
+	private void CountdownTo(float seconds)
+	{
+		_countdownEnd = Time.unscaledTime + seconds;
 	}
 
 	private static SetupLine[] Describe(IGamemode gamemode)
@@ -334,32 +372,100 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		return
 		[
-			new SetupLine("Gamemode", gamemode.DisplayName),
-			new SetupLine("You have", TimeFormatter.FormatDuration(settings.DurationMs)),
-			new SetupLine("A skip costs", TimeFormatter.FormatDuration(settings.PenaltyTimeMs)),
-			new SetupLine("Free skips", settings.FreeSkips.ToString()),
-			new SetupLine("Levels", settings.RandomPlaylist ? "drawn from the workshop" : "the lobby playlist")
+			new SetupLine("You have", TimeFormatter.FormatDuration(settings.DurationMs), Color.Style.Status.Positive),
+			new SetupLine("Penalty per skip", "-" + TimeFormatter.FormatDuration(settings.PenaltyTimeMs),
+				Color.Style.Status.Penalty),
+			new SetupLine("Free skips", settings.FreeSkips.ToString(), Color.Style.Status.FreeSkip),
+			new SetupLine("Levels", settings.RandomPlaylist ? "drawn from the workshop" : "the lobby playlist",
+				Color.Style.Text.Default)
 		];
 	}
 
-	/// <summary>Asked every frame until the lobby names the next level, then kept.</summary>
+	/// <summary>
+	///     Asked every frame until a level is known, then kept. Before the podium the lobby still queues its own
+	///     levels, so the hunt's pool names the first one.
+	/// </summary>
 	private void Preview()
 	{
-		if (!_podium || _next != null)
+		if (_next != null)
 		{
 			return;
 		}
 
-		_next = NextLevelView.From(ActiveRun);
+		_next = _podium ? NextLevelView.From(ActiveRun) : NextLevelView.FirstOf(ActiveRun);
 	}
 
 	private void Draw(ImGui gui)
 	{
+		Preview();
+
+		float text = gui.Style.Layout.TextSize;
+		float line = text * _lineHeight;
+		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
+		float picture = (width - gui.Style.Window.ContentPadding.Horizontal) * _thumbnailWidth * _thumbnailAspect;
+		float height = Lines() * line + picture + UiMetrics.ContentPadding(gui) + UiMetrics.Slack(gui);
+
+		ImRect screen = gui.Canvas.SafeScreenRect;
+		ImRect rect = new(screen.Left + (screen.W - width) * 0.5f, screen.Bottom + (screen.H - height) * 0.5f, width,
+			height);
+
+		_fade.Begin(gui);
+
+		bool began;
+
+		try
+		{
+			began = OpenWindow(gui, rect);
+		}
+		finally
+		{
+			_fade.End(gui);
+		}
+
+		if (!began)
+		{
+			return;
+		}
+
+		try
+		{
+			DrawContent(gui, new UiColumn(gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetLayoutHeight()), line),
+				picture / line);
+		}
+		finally
+		{
+			gui.EndWindow();
+		}
+	}
+
+	private bool OpenWindow(ImGui gui, ImRect rect)
+	{
+		bool open = true;
+
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		return began;
+	}
+
+	/// <summary>The mod's picture over the whole screen, its name and what it is doing, until the lobby loads.</summary>
+	private void Cover(ImGui gui)
+	{
+		if (Input.GetKeyDown(KeyCode.Escape))
+		{
+			Logger.LogInfo("LoadingOverlay: Picture dismissed with Escape.");
+			_transition = false;
+
+			return;
+		}
+
 		gui.Canvas.PushOrder(UiScreen.Order);
 
 		try
 		{
-			Paint(gui);
+			PaintCover(gui);
 		}
 		finally
 		{
@@ -367,220 +473,191 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 	}
 
-	private void Paint(ImGui gui)
+	private void PaintCover(ImGui gui)
 	{
-		Preview();
+		ImRect screen = gui.Canvas.ScreenRect;
+		float text = gui.Style.Layout.TextSize;
+		float line = text * _lineHeight;
+		float middle = screen.Y + screen.H * 0.5f;
 
-		UiScreen.Picture(gui, gui.Canvas.ScreenRect, _background.Texture);
+		UiScreen.Picture(gui, screen, _background.Texture);
+		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText,
+			new ImRect(screen.X, middle, screen.W, line * _titleLines), text * _titleLines);
+		UiText.Centre(gui, _status + Dots(), Color.Style.Surface.White, new ImRect(screen.X, middle - line, screen.W, line),
+			text);
+	}
 
-		if (_podium)
+	/// <summary>Every row of the window apart from the level's picture, in lines.</summary>
+	private float Lines()
+	{
+		float head = _welcomeLines + _titleLines + 1f;
+		float dividers = (_dividerLines + _gapLines) * 2f;
+		float rules = _ruleLines * (_rules.Length + _medalRules);
+		float foot = _statusGapLines + _countdownLines + _buttonLines + 1f;
+
+		return head + dividers + rules + foot;
+	}
+
+	/// <summary>Who is welcoming, the level, the rules, and what is happening at the bottom, each after the one before.</summary>
+	private void DrawContent(ImGui gui, UiColumn body, float pictureLines)
+	{
+		float text = gui.Style.Layout.TextSize;
+
+		_fade.Begin(gui);
+		UiText.Centre(gui, _welcome, UiText.Muted(gui), body.Row(_welcomeLines), text * _welcomeLines);
+		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText, body.Row(_titleLines), text * _titleLines);
+		UiText.Centre(gui, _gamemode, UiText.Default(gui), body.Row(1f), text);
+		UiScreen.Rule(gui, body.Row(_dividerLines), Color.Zeepkist.Medal.Author);
+		_fade.End(gui);
+
+		body.Space(_gapLines);
+
+		_levelFade.Begin(gui);
+		DrawLevel(gui, body.Row(pictureLines), text);
+		_levelFade.End(gui);
+
+		body.Space(_gapLines);
+
+		_rulesFade.Begin(gui);
+		UiScreen.Rule(gui, body.Row(_dividerLines), Color.Zeepkist.Medal.Author);
+		DrawRules(gui, body);
+		_rulesFade.End(gui);
+
+		body.Space(_statusGapLines);
+
+		_statusFade.Begin(gui);
+		UiText.Centre(gui, Status(), UiText.Default(gui), body.Row(_countdownLines), text * _countdownLines);
+		DrawStartNow(gui, body.Row(_buttonLines));
+		UiText.Centre(gui, _goodLuck, Color.Style.Status.Positive, body.Row(1f), text);
+		_statusFade.End(gui);
+
+		CountDownToStart();
+	}
+
+	/// <summary>The button that cuts the countdown short. Only there while the countdown runs.</summary>
+	private void DrawStartNow(ImGui gui, ImRect row)
+	{
+		if (_startAt <= 0f || _start.Task.IsCompleted)
 		{
-			DrawOverview(gui);
-
 			return;
 		}
 
-		DrawSetup(gui);
+		float width = row.W * _buttonWidth;
+
+		if (UiWidgets.Button(gui, new ImRect(row.X + (row.W - width) * 0.5f, row.Y, width, row.H), _startNow))
+		{
+			Start("Start now was pressed");
+		}
 	}
 
-	/// <summary>The mod's logo, its name, the rules of the run and the checklist of what is being done.</summary>
-	private void DrawSetup(ImGui gui)
+	/// <summary>The countdown starts once the last part has faded in, and lets the hunt go when it runs out.</summary>
+	private void CountDownToStart()
 	{
-		ImRect screen = gui.Canvas.ScreenRect;
-		float size = gui.Style.Layout.TextSize;
-		float line = size * _lineHeight;
+		if (_startAt <= 0f && _statusFade.Shown)
+		{
+			_startAt = Time.unscaledTime + _startSeconds;
+		}
 
-		float picture = Mathf.Min(screen.W * _thumbnailWidthFraction, _thumbnailMaxWidth) * _thumbnailAspect;
-		float tagline = _rules.Length == 0 ? 0f : line;
-		float rows = _rules.Length * line;
-		float steps = Mathf.Max(1, _steps.Count) * line;
-		float height = picture + line * (_titleLines + _stepsGap) + tagline + rows + steps;
-
-		float top = screen.Y + (screen.H + height) * 0.5f;
-		float underPicture = top - picture;
-		float underTitle = underPicture - line * _titleLines;
-		float underTagline = underTitle - tagline;
-		float underRows = underTagline - rows;
-
-		DrawLogo(gui, new ImRect(screen.X, underPicture, screen.W, picture));
-
-		gui.Canvas.Text(_spacedTitle.AsSpan(), Color.Zeepkist.Medal.AuthorText,
-			new ImRect(screen.X, underTitle, screen.W, line * _titleLines), size * _titleSize);
-
-		gui.Canvas.Text(_tagline.AsSpan(), Color.Style.Surface.White,
-			new ImRect(screen.X, underTagline, screen.W, tagline), size * _messageSize);
-
-		DrawSettings(gui, screen, underTagline, line, size);
-		DrawSteps(gui, screen, underRows - line * _stepsGap, line, size);
+		if (_startAt > 0f && Time.unscaledTime >= _startAt)
+		{
+			Start("The countdown ran out");
+		}
 	}
 
-	/// <summary>
-	///     Built like the level summary between levels: the level's picture beside its name and times, the rules
-	///     of the run under them, and the countdown at the bottom.
-	/// </summary>
-	private void DrawOverview(ImGui gui)
+	private void Start(string reason)
 	{
-		ImRect screen = UiScreen.Full(gui);
-		float text = gui.Style.Layout.TextSize;
-		UiColumn body = new(UiScreen.Column(screen), text * _lineHeight);
+		if (_start.Task.IsCompleted)
+		{
+			return;
+		}
 
-		UiText.Centre(gui, _spacedOverviewTitle, Color.Zeepkist.Medal.AuthorText, body.Row(_titleLines),
-			text * _titleLines);
-		UiScreen.Rule(gui, body.Row(0.6f), Color.Zeepkist.Medal.Author);
-		body.Space(0.3f);
-		DrawNextLevel(gui, body, text);
-		body.Space(0.3f);
-		UiScreen.Rule(gui, body.Row(0.6f), Color.Zeepkist.Medal.Author);
-		DrawRules(gui, body);
-		body.Space(0.4f);
-		UiText.Centre(gui, OverviewStatus(), Color.Style.Surface.White, body.Row(_countdownSize),
-			text * _countdownSize);
-		UiText.Centre(gui, _goodLuck, Color.Style.Status.Positive, body.Row(1f), text);
+		Logger.LogInfo($"LoadingOverlay: {reason}, going to the first level.");
+		_start.TrySetResult(true);
 	}
 
 	/// <summary>The level's picture on the left, its name, author and the two times to beat beside it.</summary>
-	private void DrawNextLevel(ImGui gui, UiColumn body, float text)
+	private void DrawLevel(ImGui gui, ImRect block, float text)
 	{
-		float width = body.Rest().W * _overviewThumbnailWidth;
-		float height = width * _thumbnailAspect;
-		ImRect block = body.Row(height / (text * _lineHeight));
-		float gap = block.W * _overviewColumnGap;
+		float width = block.W * _thumbnailWidth;
+		float gap = block.W * _columnGap;
 
-		DrawPicture(gui, new ImRect(block.X, block.Y, width, height));
+		DrawPicture(gui, new ImRect(block.X, block.Y, width, block.H));
 
 		UiColumn side = new(new ImRect(block.X + width + gap, block.Y, block.W - width - gap, block.H),
 			text * _lineHeight);
 
 		if (_next == null)
 		{
-			UiText.Left(gui, _pickingLevel + Dots(), Color.Style.Text.Muted, side.Row(1f));
+			UiText.Left(gui, _pickingLevel + Dots(), UiText.Muted(gui), side.Row(1f));
 
 			return;
 		}
 
-		UiText.Draw(gui, _next.Name, Color.Style.Text.LevelName, side.Row(_overviewNameSize),
-			text * _overviewNameSize, 0f);
+		UiText.Draw(gui, _next.Name, Color.Style.Text.LevelName, side.Row(_levelNameSize), text * _levelNameSize, 0f);
 		UiText.Draw(gui, "by " + _next.Author, Color.Style.Text.AuthorName, side.Row(0.9f), text * 0.9f, 0f);
-		side.Space(0.3f);
-		Stat(gui, side.Row(1f), "Author Time", _next.AuthorTime, Color.Zeepkist.Medal.AuthorText);
-		Stat(gui, side.Row(1f), "Gold Time", _next.GoldTime, Color.Zeepkist.Medal.Gold);
+		side.Space(_gapLines);
+		Target(gui, side.Row(1f), _medals.Author, "Author Time", _next.AuthorTime, Color.Zeepkist.Medal.AuthorText);
+		Target(gui, side.Row(1f), _medals.Gold, "Gold Time", _next.GoldTime, Color.Zeepkist.Medal.Gold);
 	}
 
+	/// <summary>What a medal is worth first, each with its medal, then the rules of the mode lined up under them.</summary>
 	private void DrawRules(ImGui gui, UiColumn body)
 	{
+		Target(gui, body.Row(_ruleLines), _medals.Author, "Beat the author time", "next level",
+			Color.Zeepkist.Medal.AuthorText);
+		Target(gui, body.Row(_ruleLines), _medals.Gold, "Beat only gold", "free skip", Color.Zeepkist.Medal.Gold);
+
 		foreach (SetupLine rule in _rules)
 		{
-			Stat(gui, body.Row(0.8f), rule.Label, rule.Value, Color.Style.Text.Default);
+			Stat(gui, BesideIcon(body.Row(_ruleLines)), rule.Label, rule.Value, rule.Colour);
 		}
+	}
+
+	/// <summary>A medal, then a label and the value it stands for.</summary>
+	private static void Target(ImGui gui, ImRect row, Texture2D medal, string label, string value, Color32 colour)
+	{
+		UiWidgets.Medal(gui, new ImRect(row.X, row.Y, row.H, row.H), medal, colour);
+		Stat(gui, BesideIcon(row), label, value, colour);
+	}
+
+	/// <summary>The row after the square a medal takes, so rows with and without one line up.</summary>
+	private static ImRect BesideIcon(ImRect row)
+	{
+		float icon = row.H * 1.3f;
+
+		return new ImRect(row.X + icon, row.Y, row.W - icon, row.H);
 	}
 
 	private static void Stat(ImGui gui, ImRect row, string label, string value, Color32 colour)
 	{
-		UiText.Left(gui, label, Color.Style.Text.Muted, row);
+		UiText.Left(gui, label, UiText.Muted(gui), row);
 		UiText.Right(gui, value, colour, row, gui.Style.Layout.TextSize);
 	}
 
-	/// <summary>The seconds left while the podium runs, and what the mod is waiting for once they are up.</summary>
-	private string OverviewStatus()
-	{
-		int left = Mathf.CeilToInt(_countdownEnd - Time.unscaledTime);
-
-		if (_countdownEnd > 0f && left > 0)
-		{
-			return $"Starting in {left}";
-		}
-
-		if (_steps.Count == 0)
-		{
-			return "Loading the level" + Dots();
-		}
-
-		return _steps[_steps.Count - 1].Label + Dots();
-	}
-
-	private void DrawSteps(ImGui gui, ImRect screen, float top, float line, float size)
-	{
-		if (_steps.Count == 0)
-		{
-			gui.Canvas.Text((Message + Dots()).AsSpan(), Color.Style.Text.Muted,
-				new ImRect(screen.X, top - line, screen.W, line), size * _messageSize);
-
-			return;
-		}
-
-		float width = Mathf.Min(screen.W * _settingsWidthFraction, _settingsMaxWidth);
-		float left = screen.X + (screen.W - width) * 0.5f;
-
-		for (int i = 0; i < _steps.Count; i++)
-		{
-			DrawStep(gui, new ImRect(left, top - line * (i + 1), width, line), _steps[i], size,
-				i == _steps.Count - 1);
-		}
-	}
-
 	/// <summary>
-	///     A box that fills in when the step is done. Imui draws everything in one font and a tick
-	///     is a glyph that font may not have, so the mark is drawn rather than written.
+	///     The seconds left while the podium runs, the seconds left to the start before that, and what the mod is
+	///     doing otherwise.
 	/// </summary>
-	private void DrawStep(ImGui gui, ImRect row, SetupStep step, float size, bool last)
+	private string Status()
 	{
-		float box = size * _markSize;
-		ImRect mark = new(row.X, row.Y + (row.H - box) * 0.5f, box, box);
+		int podium = Mathf.CeilToInt(_countdownEnd - Time.unscaledTime);
 
-		gui.Canvas.Rect(mark, step.Done ? Color.Style.Status.Positive : Color.Style.Surface.Track, box * 0.25f);
-
-		ImRect text = new(row.X + box * 2f, row.Y, row.W - box * 2f, row.H);
-
-		gui.Canvas.Text(StepLabel(step, last).AsSpan(),
-			step.Done ? Color.Style.Text.Muted : Color.Style.Surface.White, text, size * _stepSize, 0f);
-	}
-
-	/// <summary>
-	///     The step being worked on says so, with dots while the wait is open ended and with the
-	///     seconds left once the mod knows how many there are.
-	/// </summary>
-	private string StepLabel(SetupStep step, bool last)
-	{
-		if (step.Done || !last)
+		if (_countdownEnd > 0f && podium > 0)
 		{
-			return step.Label;
+			return $"Loading the level in {podium}";
 		}
 
-		int left = Mathf.CeilToInt(_countdownEnd - Time.unscaledTime);
+		int start = Mathf.CeilToInt(_startAt - Time.unscaledTime);
 
-		if (_countdownEnd > 0f && left > 0)
+		if (_startAt > 0f && start > 0 && !_start.Task.IsCompleted)
 		{
-			return $"{step.Label} {left}";
+			return $"Starting in {start}";
 		}
 
-		return step.Label + Dots();
+		return _status + Dots();
 	}
 
-	private void DrawSettings(ImGui gui, ImRect screen, float top, float line, float size)
-	{
-		float width = Mathf.Min(screen.W * _settingsWidthFraction, _settingsMaxWidth);
-		float left = screen.X + (screen.W - width) * 0.5f;
-
-		for (int i = 0; i < _rules.Length; i++)
-		{
-			ImRect row = new(left, top - line * (i + 1), width, line);
-
-			gui.Canvas.Text(_rules[i].Label.AsSpan(), Color.Style.Text.Muted, row, size, 0f);
-			gui.Canvas.Text(_rules[i].Value.AsSpan(), Color.Style.Text.Default, row, size, 1f);
-		}
-	}
-
-	private void DrawLogo(ImGui gui, ImRect rect)
-	{
-		if (_thumbnail.Texture == null)
-		{
-			return;
-		}
-
-		gui.Image(_thumbnail.Texture, rect, true);
-	}
-
-	/// <summary>The level's own picture once the game has loaded one, the mod's logo until then.</summary>
+	/// <summary>The level's own picture once the game has one, the mod's logo until then.</summary>
 	private void DrawPicture(ImGui gui, ImRect rect)
 	{
 		Texture2D level = _next == null ? null : LevelThumbnails.Get(_next.LevelUid);

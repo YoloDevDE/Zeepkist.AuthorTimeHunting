@@ -30,8 +30,9 @@ public class ModServices
 		LevelCard = new LevelCard(Medals);
 		Results = new ResultsScreen(Medals);
 		LevelSummary = new LevelSummaryOverlay(Medals);
-		Loading = new LoadingOverlay(Thumbnail, MenuBackground);
+		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Menu = new AthMenu(MenuBackground);
+		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 	}
 
 	public AthToolbar Toolbar { get; }
@@ -70,8 +71,6 @@ public class ModServices
 
 	public RaceTimeDisplay RaceTime { get; }
 
-	public SplitsOverlay Splits { get; } = new();
-
 	public ResultsScreen Results { get; }
 
 	public WelcomeWindow Welcome { get; } = new();
@@ -80,10 +79,13 @@ public class ModServices
 
 	public LoadingOverlay Loading { get; }
 
-	/// <summary>The mod's logo, shared by the loading screen and the run bar.</summary>
+	/// <summary>The mod's picture on the game's loading screen while a hunt starts or runs.</summary>
+	public LoadingBackdrop LoadingBackdrop { get; }
+
+	/// <summary>The mod's logo, shared by the Start Window and the run bar.</summary>
 	public AthImage Thumbnail { get; } = new("AuthorTimeHunting.Thumbnail.png");
 
-	/// <summary>What the menu puts behind itself instead of a flat black screen.</summary>
+	/// <summary>What the menu, the start of a hunt and the loading screen put behind themselves.</summary>
 	public AthImage MenuBackground { get; } = new("AuthorTimeHunting.MenuBackground.jpg");
 
 	/// <summary>The game's medals, copied once and shared by everything that draws one.</summary>
@@ -104,7 +106,6 @@ public class ModServices
 		Debug.ActiveRun = run;
 		Status.ActiveRun = run;
 		RaceTime.ActiveRun = run;
-		Splits.ActiveRun = run;
 		Loading.ActiveRun = run;
 	}
 

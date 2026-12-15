@@ -14,6 +14,9 @@ namespace AuthorTimeHunting.UI.Views;
 /// </summary>
 public class RunHudView
 {
+	/// <summary>What the level fields say while the hunt has no level yet.</summary>
+	private const string _placeholder = "-";
+
 	private static int _frame = -1;
 
 	private static AthController _run;
@@ -23,13 +26,19 @@ public class RunHudView
 	{
 	}
 
+	/// <summary>Whether the hunt has a level under the wheels. Before its first one the HUD shows the start values.</summary>
+	public bool HasLevel { get; private set; }
+
 	public bool Paused { get; private set; }
 
 	/// <summary>Whether the hour is actually being spent right now, which is what the live dot says.</summary>
 	public bool Running { get; private set; }
 
-	/// <summary>What the next skip does, in a word or two: "Free", "Free (gold)", "-5:00", "Ends run".</summary>
+	/// <summary>What the next skip does, in a word or two: "Free", "-5:00", "Ends run".</summary>
 	public string NextSkip { get; private set; }
+
+	/// <summary>Why the next skip costs what it does, which the Skip button shows as a picture beside the price.</summary>
+	public SkipKind NextSkipKind { get; private set; }
 
 	public int Attempts { get; private set; }
 
@@ -41,6 +50,9 @@ public class RunHudView
 	public Color32 TimeColour { get; private set; }
 
 	public IReadOnlyList<TimelineSegment> Timeline { get; private set; } = [];
+
+	/// <summary>How much of the run one minute is, which spaces the timeline's notches.</summary>
+	public float Minute { get; private set; }
 
 	public int AuthorMedals { get; private set; }
 	public int GoldMedals { get; private set; }
@@ -56,6 +68,8 @@ public class RunHudView
 
 	/// <summary>Whether the gold time is already in the bag, which is what stops it being a target.</summary>
 	public bool GoldOwned { get; private set; }
+
+	public bool AuthorOwned { get; private set; }
 
 
 	public Color32 SkipCostColour { get; private set; }
@@ -84,11 +98,17 @@ public class RunHudView
 	private static RunHudView From(AthController run)
 	{
 		AthCtx ctx = run?.Ctx;
-		Level level = ctx?.CurrentLevel;
+
+		if (ctx == null)
+		{
+			return null;
+		}
+
+		Level level = ctx.CurrentLevel;
 
 		if (level == null)
 		{
-			return null;
+			return Waiting(ctx);
 		}
 
 		bool paused = ctx.IsPaused;
@@ -97,26 +117,49 @@ public class RunHudView
 		bool running = !paused && level.IsTiming;
 
 		Color32 timeColour = TimeLeftColour(ctx, running);
+		SkipKind skip = NextSkipKindOf(ctx);
 
 		return new RunHudView
 		{
+			HasLevel = true,
 			Paused = paused,
 			Running = running,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, remaining)),
 			TimeColour = timeColour,
 			Timeline = BuildTimeline(ctx, timeColour),
+			Minute = MinuteOf(ctx),
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
-			NextSkip = NextSkipLabel(ctx),
-			SkipCostColour = SkipTypeColour(ctx),
+			NextSkip = NextSkipLabel(ctx, skip),
+			NextSkipKind = skip,
+			SkipCostColour = SkipTypeColour(skip),
 			Attempts = level.Attempt,
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
 			Author = level.Author,
 			AuthorTime = TimeFormatter.FormatTime(level.AuthorTime),
 			GoldTime = TimeFormatter.FormatTime(level.GoldTime),
-			GoldOwned = level.GoldMedalAcquired
+			GoldOwned = level.GoldMedalAcquired,
+			AuthorOwned = level.AuthorTimeAcquired
+		};
+	}
+
+	/// <summary>The run before its first level: the whole hour left, nothing won, nothing to skip.</summary>
+	private static RunHudView Waiting(AthCtx ctx)
+	{
+		return new RunHudView
+		{
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, ctx.GetRemainingTime().TotalMilliseconds)),
+			TimeColour = Color.Style.Text.Muted,
+			Minute = MinuteOf(ctx),
+			NextSkip = _placeholder,
+			SkipCostColour = Color.Style.Text.Muted,
+			LevelDuration = _placeholder,
+			LevelName = _placeholder,
+			Author = _placeholder,
+			AuthorTime = _placeholder,
+			GoldTime = _placeholder
 		};
 	}
 
@@ -142,6 +185,11 @@ public class RunHudView
 		Add(segments, ctx.Duration, ctx.GetAccumulatedPenaltyTime(), Color.Style.Status.Danger);
 
 		return segments;
+	}
+
+	private static float MinuteOf(AthCtx ctx)
+	{
+		return ctx.Duration <= 0 ? 0f : 60000f / ctx.Duration;
 	}
 
 	private static void Add(List<TimelineSegment> segments, int duration, double milliseconds, Color32 colour)
@@ -190,49 +238,47 @@ public class RunHudView
 		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Status.Warning : Color.Style.Status.Good;
 	}
 
-	/// <summary>What skipping this level right now would do. The free skips left are shown beside it as slots.</summary>
-	private static string NextSkipLabel(AthCtx ctx)
+	/// <summary>Why skipping this level right now would cost what it does, the first reason that holds.</summary>
+	private static SkipKind NextSkipKindOf(AthCtx ctx)
 	{
 		if (ctx.CurrentLevel.AuthorTimeAcquired)
 		{
-			return "Free (AT)";
+			return SkipKind.Author;
 		}
 
 		if (ctx.CurrentLevel.GoldMedalAcquired)
 		{
-			return "Free (gold)";
+			return SkipKind.Gold;
 		}
 
 		if (ctx.AvaiableFreeSkips > 0)
 		{
-			return "Free";
+			return SkipKind.FreeSkip;
 		}
 
-		if (ctx.IsTimeRunningLow)
-		{
-			return "Ends run";
-		}
-
-		return "-" + TimeFormatter.FormatDuration(ctx.PenaltyTimeInMilliseconds);
+		return ctx.IsTimeRunningLow ? SkipKind.EndsRun : SkipKind.Penalty;
 	}
 
-	private static Color32 SkipTypeColour(AthCtx ctx)
+	/// <summary>What skipping this level right now would do. Why it is free, the button shows as a picture.</summary>
+	private static string NextSkipLabel(AthCtx ctx, SkipKind skip)
 	{
-		if (ctx.CurrentLevel.AuthorTimeAcquired)
+		return skip switch
 		{
-			return Color.Zeepkist.Medal.AuthorText;
-		}
+			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(ctx.PenaltyTimeInMilliseconds),
+			SkipKind.EndsRun => "Ends run",
+			_ => "Free"
+		};
+	}
 
-		if (ctx.CurrentLevel.GoldMedalAcquired)
+	private static Color32 SkipTypeColour(SkipKind skip)
+	{
+		return skip switch
 		{
-			return Color.Zeepkist.Medal.Gold;
-		}
-
-		if (ctx.AvaiableFreeSkips > 0)
-		{
-			return Color.Style.Status.FreeSkip;
-		}
-
-		return ctx.IsTimeRunningLow ? Color.Style.Status.Alert : Color.Style.Status.Bad;
+			SkipKind.Author => Color.Zeepkist.Medal.AuthorText,
+			SkipKind.Gold => Color.Zeepkist.Medal.Gold,
+			SkipKind.FreeSkip => Color.Style.Status.FreeSkip,
+			SkipKind.EndsRun => Color.Style.Status.Alert,
+			_ => Color.Style.Status.Bad
+		};
 	}
 }

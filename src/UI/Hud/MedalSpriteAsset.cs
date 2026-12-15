@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.UI.Toolkit;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TextCore;
@@ -7,14 +8,16 @@ using Object = UnityEngine.Object;
 
 namespace AuthorTimeHunting.UI.Hud;
 
-/// <summary>The game's medals, as characters a TMP label can write.</summary>
+/// <summary>The game's medals and ATH's tick, as characters a TMP label can write.</summary>
 public class MedalSpriteAsset : IDisposable
 {
 	public const int Author = 0;
 
 	public const int Gold = 1;
 
-	public const int OhNo = 2;
+	public const int Check = 2;
+
+	public const int OhNo = 3;
 
 	/// <summary>The side of one cell in the strip.</summary>
 	private const int _cell = 128;
@@ -100,14 +103,41 @@ public class MedalSpriteAsset : IDisposable
 	/// </summary>
 	private static Sprite[] Sprites(Sprite author, Sprite gold)
 	{
-		Sprite ohNo = EmojiSprites.OhNo;
+		Sprite check = IconSprite(UiIcon.Check);
 
-		if (ohNo == null)
+		if (check == null)
 		{
 			return [author, gold];
 		}
 
-		return [author, gold, ohNo];
+		Sprite ohNo = EmojiSprites.OhNo;
+
+		if (ohNo == null)
+		{
+			return [author, gold, check];
+		}
+
+		return [author, gold, check, ohNo];
+	}
+
+	/// <summary>One cell of ATH's icon strip, as a sprite the strip can be painted from.</summary>
+	private static Sprite IconSprite(UiIcon icon)
+	{
+		Texture2D atlas = UiIconAtlas.Texture;
+
+		if (atlas == null)
+		{
+			return null;
+		}
+
+		Vector4 cell = UiIconAtlas.Cell(icon);
+		Rect rect = new(cell.z * atlas.width, 0f, cell.x * atlas.width, atlas.height);
+
+		Sprite sprite = Sprite.Create(atlas, rect, new Vector2(0.5f, 0.5f));
+
+		sprite.hideFlags = HideFlags.HideAndDontSave;
+
+		return sprite;
 	}
 
 	private static TMP_SpriteAsset Build(Sprite[] sprites)
@@ -156,6 +186,7 @@ public class MedalSpriteAsset : IDisposable
 		{
 			Author => "author",
 			Gold => "gold",
+			Check => "check",
 			_ => "ohno"
 		};
 	}
