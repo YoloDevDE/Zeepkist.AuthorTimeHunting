@@ -34,6 +34,11 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const float _countSize = 1.5f;
 
+	/// <summary>How tall the medal counts' row is, in lines, and how much of the column it is wide.</summary>
+	private const float _medalRows = 1.4f;
+
+	private const float _medalsWidth = 0.5f;
+
 	private const float _recentRow = 1.1f;
 
 	/// <summary>The lines a card holds, its title included; the card is as tall as they are.</summary>
@@ -290,8 +295,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The run so far, big: the medals on the left, the time left on the right. The counts roll over to include
-	///     this level the way the attempt number does at the start.
+	///     The run so far, big and centered: the medals, and the time left under them. The counts roll over to
+	///     include this level the way the attempt number does at the start.
 	/// </summary>
 	private void DrawScore(ImGui gui, UiColumn body, LevelSummaryView view, float text)
 	{
@@ -299,8 +304,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		UiScreen.Rule(gui, body.Row(0.6f), _ath);
 
-		ImRect row = body.Row(_scoreSize * 1.2f);
-		ImRect medals = new(row.X, row.Y, row.W * 0.55f, row.H);
+		ImRect row = body.Row(_medalRows);
+		ImRect medals = new(row.X + row.W * (1f - _medalsWidth) * 0.5f, row.Y, row.W * _medalsWidth, row.H);
 		float roll = Mathf.Clamp01((Time.unscaledTime - _shownAt - _rollAt) / _rollSeconds);
 
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, 3), _medals.Author, view.AuthorMedalsBefore,
@@ -309,7 +314,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			view.GoldMedals, Color.Zeepkist.Medal.Gold, roll);
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view, roll);
 
-		gui.Canvas.Text(view.TimeLeft.AsSpan(), Color.Style.Status.Positive, row, text * _scoreSize, 1f);
+		gui.Canvas.Text(view.TimeLeft.AsSpan(), Color.Style.Status.Positive, body.Row(_scoreSize), text * _scoreSize,
+			0.5f);
 
 		_scoreFade.End(gui);
 	}

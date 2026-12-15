@@ -109,7 +109,8 @@ This one stops trying. ATH now draws its own game.
 - **Level Summary with Up Next.** Between levels, the level you just played and the one up next stand side by side
   as two cards with an arrow between them - the next one with its author and gold times and a "Prepare yourself!".
   Under them the medal counts, then the run so far. Everything comes in one after the other, and a count that this
-  level changed rolls over like the attempt number does at the start.
+  level changed rolls over like the attempt number does at the start. The medals sit in the middle, the time left
+  under them.
 - **A sound for every medal.** Taking the author time plays a bright chord rolled up an octave, a new gold a shorter
   one - once per finish, however often you respawn after it.
 - **The Run Bar cheers along.** A new author medal turns its count green, rolls it over to the next number and lets
