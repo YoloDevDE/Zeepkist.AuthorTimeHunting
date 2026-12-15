@@ -2,6 +2,8 @@
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using FMODSyntax;
+using UnityEngine;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
@@ -80,17 +82,22 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		Blargh();
 	}
 
-	/// <summary>The game's own sound for a soapbox driver losing his head - what a penalty feels like.</summary>
+	/// <summary>
+	///     The game's own sound for a soapbox driver losing their head - what a penalty feels like. It is a sound in
+	///     the world, so it is played at the camera, where the listener is; without a place it plays at the origin.
+	/// </summary>
 	private static void Blargh()
 	{
-		if (!Plugin.Instance.MyConfig.Sounds.Value)
+		Camera camera = Camera.main;
+
+		if (!Plugin.Instance.MyConfig.Sounds.Value || camera == null)
 		{
 			return;
 		}
 
 		try
 		{
-			AudioEvents.Blarghl.Play();
+			AudioEvents.Blarghl.Play(camera.transform);
 		}
 		catch (Exception e)
 		{

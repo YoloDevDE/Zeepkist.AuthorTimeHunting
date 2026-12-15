@@ -24,6 +24,15 @@ public class FinishVerdict
 
 	private const string _acquired = " acquired!";
 
+	/// <summary>Every character of the time table as wide as every other, so its columns line up when centered.</summary>
+	private const string _monoSpace = "0.6em";
+
+	/// <summary>The widest label, "Author time", plus the gap to its value.</summary>
+	private const int _labelWidth = 13;
+
+	/// <summary>The widest value, a signed gap like "+00:00.123".</summary>
+	private const int _valueWidth = 10;
+
 	private static readonly string _white = Color.ToHex(Color.Style.Surface.White);
 
 	private static readonly string _gap = Color.ToHex(Color.Zeepkist.Medal.Gold);
@@ -116,24 +125,32 @@ public class FinishVerdict
 	/// </summary>
 	private static string Result(AthCtx ctx, bool againstGold)
 	{
-		string yours = Labelled("Your time", TimeFormatter.FormatTime(ctx.LastRunTime));
+		string yours = Labelled("Your time", TimeFormatter.FormatTime(ctx.LastRunTime), _white);
 		double target = againstGold ? ctx.CurrentLevel?.GoldTime ?? 0d : ctx.CurrentLevel?.AuthorTime ?? 0d;
 
 		if (target <= 0d)
 		{
-			return yours;
+			return Table(yours);
 		}
 
 		double delta = ctx.LastRunTime - target;
-		string color = delta <= 0d ? _aheadColor : _gap;
-		string medal = Labelled(againstGold ? "Gold time" : "Author time", TimeFormatter.FormatTime(target));
+		string medal = Labelled(againstGold ? "Gold time" : "Author time", TimeFormatter.FormatTime(target),
+			_white);
+		string gap = Labelled("Difference", TimeFormatter.FormatDelta(delta), delta <= 0d ? _aheadColor : _gap);
 
-		return $"{yours}<br>{medal}<br><color={color}>{TimeFormatter.FormatDelta(delta)}</color>";
+		return Table($"{yours}<br>{medal}<br>{gap}");
 	}
 
-	private static string Labelled(string label, string time)
+	/// <summary>One row of the table: the label padded on the right, the value on the left, both at a fixed width.</summary>
+	private static string Labelled(string label, string value, string valueColor)
 	{
-		return $"<color={_labelColor}>{label}</color>  {time}";
+		return $"<color={_labelColor}>{label.PadRight(_labelWidth)}</color>"
+		       + $"<color={valueColor}>{value.PadLeft(_valueWidth)}</color>";
+	}
+
+	private static string Table(string rows)
+	{
+		return $"<mspace={_monoSpace}>{rows}</mspace>";
 	}
 
 	/// <summary>The medal over its name, the name in the medal's color, in a smaller type than the game's.</summary>

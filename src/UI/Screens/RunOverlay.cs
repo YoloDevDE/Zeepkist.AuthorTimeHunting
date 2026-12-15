@@ -71,13 +71,13 @@ public class RunOverlay : IZeepGUIDrawer
 
 	private readonly MedalArt _medals;
 
+	/// <summary>When the author medal count last went up.</summary>
+	private float _authorGained = float.NegativeInfinity;
+
 	/// <summary>The author medal count last seen, or -1 before the first; a rise is what flashes and rolls.</summary>
 	private int _authorMedals = -1;
 
 	private int _authorMedalsBefore;
-
-	/// <summary>When the author medal count last went up.</summary>
-	private float _authorGained = float.NegativeInfinity;
 
 	private bool _mouseOverWindow;
 

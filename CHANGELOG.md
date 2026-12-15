@@ -118,6 +118,8 @@ This one stops trying. ATH now draws its own game.
   and Broken under it. The controls that slide out are only the run's now - Pause, Restart, Stop - and every button
   is a plain one with only its symbol in color.
 - **A penalty hurts.** A penalty skip plays the game's own "Blargh" from a crash.
+- **The finish times line up.** Your time, the medal time and the difference stand in one table, label and value
+  each in their own column.
 - **A smaller Start Banner.** The attempt and the lamps are half the size, and closer together. The start lights
   sit an octave lower by default, with the green one a fifth above.
 - **The time sits under the medal.** After a finish, your time, the author time - the gold time for a new gold -
