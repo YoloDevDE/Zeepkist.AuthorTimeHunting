@@ -107,6 +107,8 @@ public class AthMenu : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		if (!Visible)
 		{
 			return;
@@ -146,6 +148,13 @@ public class AthMenu : IZeepGUIDrawer
 		}
 
 		Start();
+	}
+
+	/// <summary>Opens the menu straight on its History page.</summary>
+	public void ShowHistory()
+	{
+		Visible = true;
+		OpenHistory();
 	}
 
 	private void Draw(ImGui gui)
@@ -480,7 +489,7 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		foreach (HistoryRow record in _history)
 		{
-			if (!HistoryTable.Row(gui, record))
+			if (!HistoryTable.Row(gui, record, Plugin.Instance.Services.Medals))
 			{
 				continue;
 			}

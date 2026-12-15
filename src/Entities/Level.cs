@@ -66,6 +66,9 @@ public class Level
 		}
 	}
 
+	/// <summary>A gold time faster than the author time, like a gold of 0: no time can earn the medals in order.</summary>
+	public bool HasImpossibleMedals => GoldTime < AuthorTime;
+
 	public bool AuthorTimeAcquired => Status == LevelStatus.Author;
 	public bool GoldMedalAcquired => Status is LevelStatus.Gold or LevelStatus.Author;
 	public bool PenaltySkipped => Status == LevelStatus.Failed && Skipped;

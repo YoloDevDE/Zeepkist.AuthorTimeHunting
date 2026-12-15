@@ -14,10 +14,16 @@ public readonly struct HistoryRow
 		Levels = levels;
 		Driven = driven;
 		IsCurrent = isCurrent;
-		Medals = $"{authorMedals} / {goldMedals} / {penalties}";
+		AuthorMedals = authorMedals;
+		GoldMedals = goldMedals;
+		Penalties = penalties;
 	}
 
-	public string Medals { get; }
+	public int AuthorMedals { get; }
+
+	public int GoldMedals { get; }
+
+	public int Penalties { get; }
 
 	public RunRecord Record { get; }
 

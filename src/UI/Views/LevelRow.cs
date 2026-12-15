@@ -15,6 +15,7 @@ public class LevelRow
 		Index = index;
 		Uid = uid;
 		Name = name;
+		Author = author;
 		Status = status;
 		StatusColour = statusColour;
 		Attempts = attempts;
@@ -42,6 +43,8 @@ public class LevelRow
 	public string Uid { get; }
 
 	public string Name { get; }
+
+	public string Author { get; }
 	public string Status { get; }
 	public Color32 StatusColour { get; }
 	public string Attempts { get; }

@@ -355,7 +355,7 @@ public class PlayMenuButton
 	/// <summary>The hunt's own color, in every state the game paints a button in.</summary>
 	private static void Paint(GenericButton button)
 	{
-		Color hunt = Color.Zeepkist.Medal.Author;
+		Color hunt = Color.HudZeepkist.Medal.Author;
 		Color lit = Color.Lerp(hunt, Color.white, 0.35f);
 		Color pressed = Color.Lerp(hunt, Color.white, 0.6f);
 		Color deep = Color.Lerp(hunt, Color.black, 0.4f);

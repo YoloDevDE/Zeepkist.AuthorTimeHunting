@@ -53,6 +53,8 @@ public class StatusWindow : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		if (!Visible)
 		{
 			return;

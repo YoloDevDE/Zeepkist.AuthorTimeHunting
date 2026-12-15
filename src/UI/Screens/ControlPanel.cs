@@ -193,7 +193,7 @@ public static class ControlPanel
 				break;
 
 			case SkipKind.EndsRun:
-				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Surface.White);
+				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Text.Strong);
 				break;
 		}
 	}

@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Util;
 using ZeepkistClient;
 using ZeepkistNetworking;
 using ZeepSDK.Chat;
@@ -9,29 +13,53 @@ using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Service;
 
-/// <summary>Edits the lobby playlist and pushes it to the server within its 5 second rate limit.</summary>
+/// <summary>
+///     Keeps the playlist ATH wants on the server, pushes it within the server's rate limit, compares it with every
+///     playlist the server sends back and holds every skip until the two agree.
+/// </summary>
 public class PlaylistService
 {
+	private const int _maxPushAttempts = 3;
+
 	private static readonly TimeSpan _minUpdateInterval = TimeSpan.FromSeconds(5);
+
+	/// <summary>The server answers a rejected push in the same second, so a quiet window means it took it.</summary>
+	private static readonly TimeSpan _confirmWindow = TimeSpan.FromSeconds(2);
+
+	private static readonly TimeSpan _retryMargin = TimeSpan.FromSeconds(0.5);
+
+	/// <summary>"Tried to change playlist again too fast... Please wait 2.74 seconds", wrapped in rich text.</summary>
+	private static readonly Regex _rejection = new(@"too fast.*?wait ([\d.]+) seconds", RegexOptions.IgnoreCase);
+
 	private readonly object _queueLock = new();
 
 	private readonly Queue<Action> _updateQueue = new();
 
 	private readonly WorkshopDownloadService _workshopDownloads;
+
+	/// <summary>The playlist ATH wants on the server. The lobby's copy can be overwritten by the server at any time.</summary>
+	private List<OnlineZeeplevel> _intended;
+
 	private DateTime _lastUpdate = DateTime.MinValue;
 	private Task _processingTask;
+	private TimeSpan? _rejectedWait;
+
+	/// <summary>Whether the last playlist the server sent equals <see cref="_intended" />; null while none came yet.</summary>
+	private bool? _serverMatches;
 
 	public PlaylistService(WorkshopDownloadService workshopDownloads)
 	{
 		_workshopDownloads = workshopDownloads;
+		ZeepkistNetwork.ChatMessageReceived += OnChatMessage;
+		ZeepkistNetwork.LobbyPlaylistChanged += OnLobbyPlaylistChanged;
 	}
 
 	private static List<OnlineZeeplevel> CurrentLobbyPlaylist => ZeepkistNetwork.CurrentLobby.Playlist;
 	private static int CurrentPlaylistIndex => ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
 
 	/// <summary>
-	///     The returned task completes once the playlist has actually reached the server, up to
-	///     the rate limit later. A skip sent before that lands on the old playlist.
+	///     The returned task completes once the server has taken the playlist, up to the rate limit later,
+	///     and fails when the server keeps rejecting it.
 	/// </summary>
 	public Task StartNewPlaylist(OnlineZeeplevel initialLevel)
 	{
@@ -39,9 +67,8 @@ public class PlaylistService
 			$"PlaylistService: Starting a new playlist from index {CurrentPlaylistIndex} of {CurrentLobbyPlaylist.Count} entries with {Describe(initialLevel)}.");
 		WarnIfUnplayable(initialLevel);
 
-		CurrentLobbyPlaylist.Clear();
-		CurrentLobbyPlaylist.Add(initialLevel);
-
+		_intended = [initialLevel];
+		WriteIntendedToLobby();
 		ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex = 0;
 
 		_workshopDownloads.EnsureDownloaded(initialLevel);
@@ -53,8 +80,11 @@ public class PlaylistService
 	public Task AddLevelToCurrentPlaylist(OnlineZeeplevel level)
 	{
 		WarnIfUnplayable(level);
+		Intent();
+		WriteIntendedToLobby();
 		PlaylistItem playlistItem = new(level.UID, level.WorkshopID, level.Name, level.Author);
 		MultiplayerApi.AddLevelToPlaylist(playlistItem, true);
+		_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
 		Logger.LogInfo(
 			$"PlaylistService: Added {Describe(level)} to the playlist. Playlist count is now {CurrentLobbyPlaylist.Count}, current index {CurrentPlaylistIndex}.");
 		_workshopDownloads.EnsureDownloaded(level);
@@ -65,7 +95,7 @@ public class PlaylistService
 	/// <summary>The returned task carries the same promise as <see cref="StartNewPlaylist" />'s.</summary>
 	public Task ReplaceLevelInCurrentPlaylist(OnlineZeeplevel oldLevel, OnlineZeeplevel newLevel)
 	{
-		int index = CurrentLobbyPlaylist.FindIndex(old => old.UID == oldLevel.UID);
+		int index = Intent().FindIndex(old => old.UID == oldLevel.UID);
 
 		if (index == -1)
 		{
@@ -75,7 +105,8 @@ public class PlaylistService
 		}
 
 		WarnIfUnplayable(newLevel);
-		CurrentLobbyPlaylist[index] = newLevel;
+		_intended[index] = newLevel;
+		WriteIntendedToLobby();
 		Logger.LogInfo(
 			$"PlaylistService: Replaced '{oldLevel.Name}' with {Describe(newLevel)} at index {index}, current index {CurrentPlaylistIndex}.");
 		_workshopDownloads.EnsureDownloaded(newLevel);
@@ -83,34 +114,50 @@ public class PlaylistService
 		return QueueServerPlaylistUpdate();
 	}
 
-	public void SkipLevel()
+	/// <summary>Takes the lobby's playlist as it stands as the one ATH wants, and pushes it.</summary>
+	public Task PushLobbyPlaylist()
 	{
-		SkipCommand();
+		_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
+		Logger.LogInfo($"PlaylistService: Pushing the lobby's own playlist of {_intended.Count} entries.");
+
+		return QueueServerPlaylistUpdate();
 	}
 
-	public void SkipToNextLevel()
+	/// <summary>A fresh lobby sets its own playlist, and the server counts that against the rate limit.</summary>
+	public void StartRateLimit()
 	{
-		SkipCommand("next");
+		_lastUpdate = DateTime.UtcNow;
+		Logger.LogInfo("PlaylistService: The lobby just set its playlist, the next push waits out the rate limit.");
 	}
 
-	public void SkipToPrevLevel()
+	public Task SkipLevel()
 	{
-		SkipCommand("prev");
+		return SkipCommand();
 	}
 
-	public void SkipToLastLevel()
+	public Task SkipToNextLevel()
 	{
-		SkipCommand(CurrentLobbyPlaylist.Count - 1);
+		return SkipCommand("next");
 	}
 
-	public void SkipToFirstLevel()
+	public Task SkipToPrevLevel()
 	{
-		SkipCommand(0);
+		return SkipCommand("prev");
 	}
 
-	public void RestartCurrentLevel()
+	public Task SkipToLastLevel()
 	{
-		SkipCommand("restart");
+		return SkipCommand(CurrentLobbyPlaylist.Count - 1);
+	}
+
+	public Task SkipToFirstLevel()
+	{
+		return SkipCommand(0);
+	}
+
+	public Task RestartCurrentLevel()
+	{
+		return SkipCommand("restart");
 	}
 
 	private static string Describe(OnlineZeeplevel level)
@@ -133,6 +180,61 @@ public class PlaylistService
 
 		Logger.LogError(
 			$"PlaylistService: {Describe(level)} has no workshop id - the server cannot serve it and the lobby will skip it.");
+	}
+
+	/// <summary>Compares only the levels and their order - the index moves with every skip.</summary>
+	private static int FirstDifference(List<OnlineZeeplevel> server, List<OnlineZeeplevel> intended)
+	{
+		int shared = Math.Min(server.Count, intended.Count);
+
+		for (int i = 0; i < shared; i++)
+		{
+			if (server[i].UID != intended[i].UID)
+			{
+				return i;
+			}
+		}
+
+		return server.Count == intended.Count ? -1 : shared;
+	}
+
+	/// <summary>Every playlist the server sends overwrites the lobby's, so this is where the two are compared.</summary>
+	private void OnLobbyPlaylistChanged()
+	{
+		if (_intended == null || ZeepkistNetwork.CurrentLobby == null || CurrentLobbyPlaylist == null)
+		{
+			return;
+		}
+
+		int difference = FirstDifference(CurrentLobbyPlaylist, _intended);
+		_serverMatches = difference == -1;
+
+		if (difference == -1)
+		{
+			Logger.LogInfo($"PlaylistService: The server's playlist matches ATH's ({_intended.Count} entries).");
+			return;
+		}
+
+		Logger.LogWarning(
+			$"PlaylistService: The server's playlist differs from ATH's: {CurrentLobbyPlaylist.Count} vs {_intended.Count} entries, first difference at index {difference}.");
+	}
+
+	/// <summary>The server only says no in the chat, so the chat is where a rejected push is noticed.</summary>
+	private void OnChatMessage(ZeepkistChatMessage message)
+	{
+		if (message.Player != null || message.Message == null)
+		{
+			return;
+		}
+
+		Match match = _rejection.Match(message.Message);
+
+		if (!match.Success)
+		{
+			return;
+		}
+
+		_rejectedWait = TimeSpan.FromSeconds(double.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture));
 	}
 
 	private Task QueueServerPlaylistUpdate()
@@ -168,69 +270,196 @@ public class PlaylistService
 
 		Logger.LogInfo("PlaylistService: Queue processing loop started.");
 
-		while (true)
+		try
 		{
-			Action update;
-
-			lock (_queueLock)
-			{
-				if (_updateQueue.Count == 0)
-				{
-					Logger.LogInfo("PlaylistService: Queue empty, stopping processing loop.");
-					_processingTask = null;
-					return;
-				}
-
-				update = _updateQueue.Dequeue();
-				Logger.LogInfo(
-					$"PlaylistService: Dequeued update. {_updateQueue.Count} update(s) remaining in queue.");
-			}
-
-			TimeSpan sinceLastUpdate = DateTime.UtcNow - _lastUpdate;
-
-			if (sinceLastUpdate < _minUpdateInterval)
-			{
-				TimeSpan waitTime = _minUpdateInterval - sinceLastUpdate;
-				Logger.LogInfo(
-					$"PlaylistService: Rate limit active, waiting {waitTime.TotalSeconds:F1}s before applying update.");
-				await Task.Delay(waitTime);
-			}
-
-			try
-			{
-				Logger.LogInfo("PlaylistService: Applying server playlist update now.");
-				update();
-				Logger.LogInfo("PlaylistService: Server playlist update applied successfully.");
-			}
-			catch (Exception ex)
-			{
-				Logger.LogError($"PlaylistService: Server playlist update failed: {ex.Message}");
-			}
-
-			_lastUpdate = DateTime.UtcNow;
+			await DrainQueueAsync();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"PlaylistService: Server playlist update failed: {ex.Message}");
+			StopProcessing();
+			throw;
 		}
 	}
 
-	private static void SkipCommand(int command)
+	private async Task DrainQueueAsync()
 	{
-		Send($"/fs {command}");
+		Action update = Dequeue();
+
+		while (update != null)
+		{
+			await WaitOutRateLimit();
+			await PushUntilTakenAsync(update);
+			update = Dequeue();
+		}
 	}
 
-	private static void SkipCommand(string command = null)
+	private Action Dequeue()
 	{
-		if (command == null)
+		lock (_queueLock)
 		{
-			Send("/fs");
+			if (_updateQueue.Count == 0)
+			{
+				Logger.LogInfo("PlaylistService: Queue empty, stopping processing loop.");
+				_processingTask = null;
+				return null;
+			}
+
+			Action update = _updateQueue.Dequeue();
+			Logger.LogInfo($"PlaylistService: Dequeued update. {_updateQueue.Count} update(s) remaining in queue.");
+
+			return update;
+		}
+	}
+
+	private void StopProcessing()
+	{
+		lock (_queueLock)
+		{
+			_updateQueue.Clear();
+			_processingTask = null;
+		}
+	}
+
+	private async Task WaitOutRateLimit()
+	{
+		TimeSpan sinceLastUpdate = DateTime.UtcNow - _lastUpdate;
+
+		if (sinceLastUpdate >= _minUpdateInterval)
+		{
 			return;
 		}
 
-		Send($"/fs {command}");
+		TimeSpan waitTime = _minUpdateInterval - sinceLastUpdate;
+		Logger.LogInfo($"PlaylistService: Rate limit active, waiting {waitTime.TotalSeconds:F1}s before applying update.");
+		await Task.Delay(waitTime);
 	}
 
-	private static void Send(string command)
+	private async Task PushUntilTakenAsync(Action update)
 	{
+		for (int attempt = 1; attempt <= _maxPushAttempts; attempt++)
+		{
+			TimeSpan? retryWait = await PushAsync(update);
+
+			if (retryWait == null)
+			{
+				Logger.LogInfo($"PlaylistService: The server took the playlist on attempt {attempt}.");
+				return;
+			}
+
+			Logger.LogWarning(
+				$"PlaylistService: Attempt {attempt} of {_maxPushAttempts} did not land, pushing again in {retryWait.Value.TotalSeconds:F1}s.");
+			await Task.Delay(retryWait.Value + _retryMargin);
+		}
+
+		throw new InvalidOperationException($"The server did not take the playlist in {_maxPushAttempts} attempts.");
+	}
+
+	/// <summary>
+	///     Returns how long to wait before pushing again, or null once the server has the playlist. Whether the
+	///     server answers an accepted push at all is not known, so silence counts as taken.
+	/// </summary>
+	private async Task<TimeSpan?> PushAsync(Action update)
+	{
+		_rejectedWait = null;
+		_serverMatches = null;
+		WriteIntendedToLobby();
+		Logger.LogInfo("PlaylistService: Applying server playlist update now.");
+		update();
+		_lastUpdate = DateTime.UtcNow;
+
+		await Wait.UntilAsync(() => _rejectedWait != null || _serverMatches != null, _confirmWindow,
+			CancellationToken.None);
+
+		if (_rejectedWait != null)
+		{
+			Logger.LogWarning("PlaylistService: The server rejected the playlist as too soon.");
+			return _rejectedWait;
+		}
+
+		if (_serverMatches == false)
+		{
+			Logger.LogWarning("PlaylistService: The server answered with a different playlist.");
+			return TimeSpan.Zero;
+		}
+
+		if (_serverMatches == null)
+		{
+			Logger.LogInfo("PlaylistService: No answer from the server, taking the playlist as accepted.");
+			_serverMatches = true;
+			return null;
+		}
+
+		Logger.LogInfo("PlaylistService: The server confirmed the playlist.");
+		return null;
+	}
+
+	/// <summary>Before any hunt has set one, the lobby's own playlist is the one ATH wants.</summary>
+	private List<OnlineZeeplevel> Intent()
+	{
+		if (_intended == null)
+		{
+			_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
+		}
+
+		return _intended;
+	}
+
+	private void WriteIntendedToLobby()
+	{
+		ZeepkistNetwork.CurrentLobby.Playlist = new List<OnlineZeeplevel>(_intended);
+	}
+
+	private Task SkipCommand(int command)
+	{
+		return Send($"/fs {command}");
+	}
+
+	private Task SkipCommand(string command = null)
+	{
+		if (command == null)
+		{
+			return Send("/fs");
+		}
+
+		return Send($"/fs {command}");
+	}
+
+	/// <summary>A skip sent before the push is taken lands on the old playlist, so it waits for the push.</summary>
+	private async Task Send(string command)
+	{
+		await PendingPush();
+		await PushAgainIfServerDiffers();
 		Logger.LogInfo(
 			$"PlaylistService: Sending '{command}' at index {CurrentPlaylistIndex} of {CurrentLobbyPlaylist.Count} entries.");
 		ChatApi.SendMessage(command);
+	}
+
+	/// <summary>The last playlist the server sent is the only word on what it has, so a skip trusts nothing else.</summary>
+	private Task PushAgainIfServerDiffers()
+	{
+		if (_intended == null || _serverMatches != false)
+		{
+			return Task.CompletedTask;
+		}
+
+		Logger.LogWarning("PlaylistService: The server's last playlist differs from ATH's, pushing again before the skip.");
+
+		return QueueServerPlaylistUpdate();
+	}
+
+	private Task PendingPush()
+	{
+		lock (_queueLock)
+		{
+			if (_processingTask == null)
+			{
+				return Task.CompletedTask;
+			}
+
+			Logger.LogInfo("PlaylistService: Holding the skip until the server has taken the playlist.");
+
+			return _processingTask;
+		}
 	}
 }

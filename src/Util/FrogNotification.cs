@@ -20,32 +20,32 @@ public static class FrogNotification
 
 	public static void Info(string message, float duration = 2.5f)
 	{
-		Tinted(message, Color.Style.Text.Default, duration);
+		Tinted(message, Color.HudStyle.Text.Default, duration);
 	}
 
 	public static void Success(string message, float duration = 2.5f)
 	{
-		Tinted(message, Color.Style.Status.Positive, duration);
+		Tinted(message, Color.HudStyle.Status.Positive, duration);
 	}
 
 	public static void Warn(string message, float duration = 2.5f)
 	{
-		Tinted(message, Color.Style.Status.Negative, duration);
+		Tinted(message, Color.HudStyle.Status.Negative, duration);
 	}
 
 	public static void Error(string message, float duration = 2.5f)
 	{
-		Tinted(message, Color.Style.Status.Bad, duration);
+		Tinted(message, Color.HudStyle.Status.Bad, duration);
 	}
 
 	public static void Gold(string message, float duration = 2.5f)
 	{
-		Tinted(message, Color.Zeepkist.Medal.Gold, duration);
+		Tinted(message, Color.HudZeepkist.Medal.Gold, duration);
 	}
 
 	/// <summary>The color goes on the toast, not its words, so it reads from the corner of the eye.</summary>
 	private static void Tinted(string message, Color32 tint, float duration)
 	{
-		_tagged?.LogCustomColors(message, Color.Style.Surface.Panel, tint, duration);
+		_tagged?.LogCustomColors(message, Color.HudStyle.Surface.Panel, tint, duration);
 	}
 }

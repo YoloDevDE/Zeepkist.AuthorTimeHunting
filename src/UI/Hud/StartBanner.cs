@@ -36,22 +36,22 @@ public class StartBanner
 	/// </summary>
 	private static readonly string[] _lampGlyphs = ["●", "⬤", "◉", "•", "O"];
 
-	private static readonly string _unlitHex = Color.ToHex(Color.Style.Surface.Unlit);
+	private static readonly string _unlitHex = Color.ToHex(Color.HudStyle.Surface.Unlit);
 
-	private static readonly string _redHex = Color.ToHex(Color.Style.Status.Alert);
+	private static readonly string _redHex = Color.ToHex(Color.HudStyle.Status.Alert);
 
-	private static readonly string _amberHex = Color.ToHex(Color.Style.Status.Close);
+	private static readonly string _amberHex = Color.ToHex(Color.HudStyle.Status.Close);
 
-	private static readonly string _greenHex = Color.ToHex(Color.Style.Status.Positive);
+	private static readonly string _greenHex = Color.ToHex(Color.HudStyle.Status.Positive);
 
 	/// <summary>The attempt that is about to be replaced, while it is still the one on screen.</summary>
-	private static readonly Color32 _waiting = Color.Style.Surface.White;
+	private static readonly Color32 _waiting = Color.HudStyle.Surface.White;
 
 	/// <summary>Where the replaced attempt fades to on its way out.</summary>
-	private static readonly Color32 _replaced = Color.Style.Text.Muted;
+	private static readonly Color32 _replaced = Color.HudStyle.Text.Muted;
 
 	/// <summary>The attempt being driven, once it has rolled in.</summary>
-	private static readonly Color32 _current = Color.Style.Status.Positive;
+	private static readonly Color32 _current = Color.HudStyle.Status.Positive;
 
 	private TMP_Text _label;
 

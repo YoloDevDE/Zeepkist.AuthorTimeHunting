@@ -117,6 +117,7 @@ public class StateMasterCreatingLobby : MasterState
 	private void OnRoundStarted()
 	{
 		_roundStarted = true;
+		AthMaster.Services.Playlist.StartRateLimit();
 		AthMaster.Services.Silence.Restore();
 		AthMaster.Services.Loading.Reveal();
 	}
@@ -133,6 +134,11 @@ public class StateMasterCreatingLobby : MasterState
 		lobby.IsPublic = _isPublic;
 
 		ZeepkistNetwork.NetworkClient?.SendPacket(new ChangeLobbyVisibilityPacket { Visiblity = _isPublic });
+	}
+
+	private static bool IsNewLobby(string previousLobbyId)
+	{
+		return GameStateObserver.LobbyId != null && GameStateObserver.LobbyId != previousLobbyId;
 	}
 
 	private static void EnterTheGameScene()
@@ -160,9 +166,11 @@ public class StateMasterCreatingLobby : MasterState
 			return false;
 		}
 
+		// The game keeps the lobby it last left until the new one replaces it, so that id is never ours.
+		string previousLobbyId = ZeepkistNetwork.CurrentLobby?.ID;
 		ZeepkistNetwork.CreateLobby(_lobbyName, _maxPlayers, _isPublic);
 
-		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame && GameStateObserver.LobbyId != null, _timeout,
+		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame && IsNewLobby(previousLobbyId), _timeout,
 			    _cts.Token))
 		{
 			return false;

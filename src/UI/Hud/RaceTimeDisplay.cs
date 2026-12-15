@@ -70,20 +70,20 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>How often the warning swings from yellow to red and back.</summary>
 	private const float _pulsesPerSecond = 1.2f;
 
-	private static readonly string _plainHex = Hex(Color.Style.Surface.White);
-	private static readonly string _authorHex = Hex(Color.Zeepkist.Medal.AuthorText);
-	private static readonly string _goldHex = Hex(Color.Zeepkist.Medal.Gold);
+	private static readonly string _plainHex = Hex(Color.HudStyle.Surface.White);
+	private static readonly string _authorHex = Hex(Color.HudZeepkist.Medal.AuthorText);
+	private static readonly string _goldHex = Hex(Color.HudZeepkist.Medal.Gold);
 
 	/// <summary>How the medal being chased is going: comfortable, then tight.</summary>
-	private static readonly string _safeHex = Hex(Color.Style.Status.Positive);
+	private static readonly string _safeHex = Hex(Color.HudStyle.Status.Positive);
 
-	private static readonly string _closeHex = Hex(Color.Style.Status.Close);
+	private static readonly string _closeHex = Hex(Color.HudStyle.Status.Close);
 
-	private static readonly string _amberHex = Hex(Color.Style.Status.Close);
+	private static readonly string _amberHex = Hex(Color.HudStyle.Status.Close);
 
 	/// <summary>The medal is in the bag: nothing left to run out of.</summary>
 	/// <summary>Nothing left to chase. Full red, the one color that cannot be read as anything else.</summary>
-	private static readonly string _missedHex = Hex(Color.Style.Status.Alert);
+	private static readonly string _missedHex = Hex(Color.HudStyle.Status.Alert);
 
 	/// <summary>The place a sign takes up on a time that has none.</summary>
 	private static readonly string _noSign = Paint(_minusSign, _hiddenHex);
@@ -549,7 +549,7 @@ public class RaceTimeDisplay : IDisposable
 			return _closeHex;
 		}
 
-		return Hex(Color32.Lerp(Color.Style.Status.Close, Color.Style.Status.Alert, Pulse()));
+		return Hex(Color32.Lerp(Color.HudStyle.Status.Close, Color.HudStyle.Status.Alert, Pulse()));
 	}
 
 	private static int Pace(double fraction)

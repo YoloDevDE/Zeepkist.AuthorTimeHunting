@@ -22,7 +22,11 @@ public static class SplitsPanel
 {
 	private const string _noLevelCaption = "Waiting for the first level";
 
+	/// <summary>How big the caption and the column heads are, as a multiple of the theme's text.</summary>
 	private const float _headerSize = 0.8f;
+
+	/// <summary>How wide the mark beside the checkpoint being driven at is.</summary>
+	private const float _liveMark = 3f;
 
 	private static readonly string[] _headers = ["CP", "TIME", "GAP", "KM/H"];
 
@@ -44,7 +48,8 @@ public static class SplitsPanel
 		IReadOnlyList<SplitRow> rows = Rows(ctx);
 		float[] columns = ColumnWidths(gui);
 
-		UiText.Left(gui, Caption(ctx.CurrentLevel), Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
+		UiText.Draw(gui, Caption(ctx.CurrentLevel), Color.Style.Text.Muted, UiMetrics.Row(gui, _headerSize),
+			gui.Style.Layout.TextSize * _headerSize, 0f);
 		DrawHeader(gui, columns);
 
 		for (int i = 0; i < rows.Count - 1; i++)
@@ -52,7 +57,7 @@ public static class SplitsPanel
 			DrawRow(gui, rows[i], columns);
 		}
 
-		gui.Separator();
+		UiWidgets.Rule(gui);
 		DrawRow(gui, rows[rows.Count - 1], columns);
 	}
 
@@ -66,6 +71,8 @@ public static class SplitsPanel
 			UiText.Draw(gui, _headers[column], Color.Style.Text.Muted, Cell(gui, row, columns, column), size,
 				Align(column));
 		}
+
+		gui.Canvas.Rect(new ImRect(row.X, row.Y, row.W, 1f), Color.Style.Surface.Outline);
 	}
 
 	private static void DrawRow(ImGui gui, SplitRow split, float[] columns)
@@ -76,10 +83,11 @@ public static class SplitsPanel
 		if (split.Live)
 		{
 			gui.Canvas.Rect(row, Color.Style.Surface.Track);
+			gui.Canvas.Rect(new ImRect(row.X - _liveMark * 2f, row.Y, _liveMark, row.H), Color.Style.Text.Yours);
 		}
 
 		UiText.Draw(gui, split.Label, Color.Style.Text.Muted, Cell(gui, row, columns, 0), size, Align(0));
-		UiText.Draw(gui, split.Time, split.Driven ? Color.Style.Surface.White : Color.Style.Text.Muted,
+		UiText.Draw(gui, split.Time, split.Driven ? Color.Style.Text.Strong : Color.Style.Text.Muted,
 			Cell(gui, row, columns, 1), size, Align(1));
 		UiText.Draw(gui, split.Gap, PaceColour(split.Pace), Cell(gui, row, columns, 2), size, Align(2));
 		UiText.Draw(gui, split.Speed, PaceColour(split.SpeedPace), Cell(gui, row, columns, 3), size, Align(3));

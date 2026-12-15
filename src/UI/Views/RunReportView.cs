@@ -31,9 +31,8 @@ public class RunReportView
 	public int GoldMedals { get; private set; }
 	public int Penalties { get; private set; }
 
-	public IReadOnlyList<ReportRow> Summary { get; private set; }
-
-	public IReadOnlyList<ReportRow> Records { get; private set; }
+	/// <summary>The cards of the Overview: the time, the effort and, for a run just ended, its records.</summary>
+	public IReadOnlyList<ReportSection> Sections { get; private set; }
 
 	public IReadOnlyList<LevelRow> Levels { get; private set; }
 
@@ -61,19 +60,21 @@ public class RunReportView
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
-			Summary =
+			Sections =
 			[
-				new ReportRow("Levels Played", ctx.Levels.Count.ToString()),
-				new ReportRow("Author Times", ctx.AuthorMedals.ToString(), Color.Zeepkist.Medal.AuthorText),
-				new ReportRow("Gold Skips", ctx.GoldMedals.ToString(), Color.Zeepkist.Medal.Gold),
-				new ReportRow("Penalty Skips", ctx.Penalties.ToString(), Color.Style.Status.Penalty),
-				new ReportRow("Time Budget", TimeSpan.FromMilliseconds(ctx.Duration).ToFormattedString()),
-				new ReportRow("Time Driven", spent.ToFormattedString()),
-				new ReportRow("Time Left",
-					TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds)),
-				new ReportRow("Total Attempts", stats.TotalAttempts.ToString())
+				new ReportSection("TIME",
+				[
+					new ReportRow("Budget", TimeSpan.FromMilliseconds(ctx.Duration).ToFormattedString()),
+					new ReportRow("Driven", spent.ToFormattedString()),
+					new ReportRow("Left", TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds))
+				]),
+				new ReportSection("EFFORT",
+				[
+					new ReportRow("Levels Played", ctx.Levels.Count.ToString()),
+					new ReportRow("Attempts", stats.TotalAttempts.ToString())
+				]),
+				new ReportSection("RECORDS", BuildRecords(stats))
 			],
-			Records = BuildRecords(stats),
 			Levels = BuildLevels(ctx.Levels)
 		};
 	}
@@ -91,8 +92,7 @@ public class RunReportView
 			AuthorMedals = records.Sum(record => record.AuthorMedals),
 			GoldMedals = records.Sum(record => record.GoldMedals),
 			Penalties = records.Sum(record => record.Penalties),
-			Summary = [],
-			Records = [],
+			Sections = [],
 			Levels = []
 		};
 	}
@@ -115,20 +115,22 @@ public class RunReportView
 			AuthorMedals = record.AuthorMedals,
 			GoldMedals = record.GoldMedals,
 			Penalties = record.Penalties,
-			Summary =
+			Sections =
 			[
-				new ReportRow("Levels Played", record.LevelsPlayed.ToString()),
-				new ReportRow("Author Times", record.AuthorMedals.ToString(), Color.Zeepkist.Medal.AuthorText),
-				new ReportRow("Gold Skips", record.GoldMedals.ToString(), Color.Zeepkist.Medal.Gold),
-				new ReportRow("Penalty Skips", record.Penalties.ToString(), Color.Style.Status.Penalty),
-				new ReportRow("Time Budget", TimeSpan.FromMilliseconds(record.DurationMs).ToFormattedString()),
-				new ReportRow("Time Driven", TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString()),
-				new ReportRow("Total Attempts", record.TotalAttempts.ToString()),
-				new ReportRow("Ended", record.RanOutOfTime ? "clock ran out" : "stopped early",
-					record.RanOutOfTime ? Color.Style.Status.Penalty : Color.Style.Text.Muted),
-				new ReportRow("Gamemode", string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode)
+				new ReportSection("TIME",
+				[
+					new ReportRow("Budget", TimeSpan.FromMilliseconds(record.DurationMs).ToFormattedString()),
+					new ReportRow("Driven", TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString()),
+					new ReportRow("Ended", record.RanOutOfTime ? "clock ran out" : "stopped early",
+						record.RanOutOfTime ? Color.Style.Status.Penalty : Color.Style.Text.Muted)
+				]),
+				new ReportSection("EFFORT",
+				[
+					new ReportRow("Levels Played", record.LevelsPlayed.ToString()),
+					new ReportRow("Attempts", record.TotalAttempts.ToString()),
+					new ReportRow("Gamemode", string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode)
+				])
 			],
-			Records = [],
 			Levels = BuildLevels(levels)
 		};
 	}
@@ -242,7 +244,7 @@ public class RunReportView
 	{
 		List<ReportRow> rows =
 		[
-			new("One-Shot Author Times", stats.OneShotAuthorTimes.ToString(), Color.Style.Status.Positive),
+			new("One-Shot ATs", stats.OneShotAuthorTimes.ToString(), Color.Style.Status.Positive),
 			new("Avg. Attempts per AT", stats.AverageAttemptsPerAuthorTime.ToString("F1")),
 			new("Avg. Time per AT", stats.AverageTimePerAuthorTime.ToFormattedString()),
 			new("Time Wasted", stats.TotalTimeWasted.ToFormattedString(), Color.Style.Status.Bad)

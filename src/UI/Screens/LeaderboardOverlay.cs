@@ -58,6 +58,8 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		AthController run = ActiveRun;
 
 		if (!Visible || run?.Ctx.CurrentLevel == null || !Plugin.Instance.MyConfig.LeaderboardMedals.Value)
@@ -203,7 +205,7 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 			}
 
 			_entries.Add(new LeaderboardEntry(player.Username, time,
-				local ? Color.Style.Surface.White : Color.Style.Text.Default, local,
+				local ? Color.Style.Text.Strong : Color.Style.Text.Default, local,
 				TimeFormatter.FormatTime(time)));
 		}
 	}

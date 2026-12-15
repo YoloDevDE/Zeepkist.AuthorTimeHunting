@@ -98,6 +98,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		LevelSummaryView view = _view;
 
 		if (view == null)

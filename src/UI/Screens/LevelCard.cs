@@ -42,9 +42,12 @@ public class LevelCard : IZeepGUIDrawer
 
 	private const string _splitsLabel = "Splits";
 
-	private const string _show = "show";
+	private const string _show = "Show";
 
-	private const string _hide = "hide";
+	private const string _hide = "Hide";
+
+	/// <summary>How big the word on the Show/Hide button is, as a multiple of the theme's text.</summary>
+	private const float _toggleSize = 0.85f;
 
 	/// <summary>
 	///     How much of the screen the card may take before it scrolls. A level with thirty checkpoints is rare and
@@ -75,6 +78,8 @@ public class LevelCard : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		if (!Visible)
 		{
 			return;
@@ -160,17 +165,16 @@ public class LevelCard : IZeepGUIDrawer
 	{
 		ConfigEntry<bool> shown = Plugin.Instance.MyConfig.Splits;
 
-		gui.Separator();
+		UiWidgets.Rule(gui);
 
 		ImRect row = UiMetrics.Row(gui, 1f);
 
-		if (UiWidgets.Clickable(gui, row))
+		UiWidgets.Heading(gui, row, _splitsLabel);
+
+		if (Toggle(gui, row, shown.Value ? _hide : _show))
 		{
 			shown.Value = !shown.Value;
 		}
-
-		UiText.Left(gui, _splitsLabel, Color.Style.Surface.White, row);
-		UiText.Draw(gui, shown.Value ? _hide : _show, UiText.Muted(gui), row, gui.Style.Layout.TextSize, 1f);
 
 		if (!shown.Value)
 		{
@@ -178,6 +182,23 @@ public class LevelCard : IZeepGUIDrawer
 		}
 
 		SplitsPanel.Draw(gui, ctx);
+	}
+
+	/// <summary>A small button at the right end of the Splits row that folds them out or away.</summary>
+	private static bool Toggle(ImGui gui, ImRect row, string label)
+	{
+		float size = gui.Style.Layout.TextSize * _toggleSize;
+		float width = UiText.Width(gui, label, size) + row.H;
+		ImRect button = new(row.Right - width, row.Y, width, row.H);
+
+		uint id = gui.GetNextControlId();
+		bool clicked = gui.InvisibleButton(id, button);
+		Color32 back = gui.IsControlHovered(id) ? Color.Style.Surface.ButtonHovered : Color.Style.Surface.Button;
+
+		gui.Canvas.Rect(button, back, button.H * 0.3f);
+		UiText.Centre(gui, label, Color.Style.Text.Default, button, size);
+
+		return clicked;
 	}
 
 	/// <summary>The attempts on the left, the stopwatch and the time spent on the right.</summary>
@@ -190,12 +211,12 @@ public class LevelCard : IZeepGUIDrawer
 		float gap = gui.Style.Layout.InnerSpacing;
 
 		Line(gui, _attemptsLabel, UiText.Muted(gui), new ImRect(row.X, row.Y, label, row.H), size);
-		Line(gui, UiNumbers.Text(view.Attempts), Color.Style.Surface.White,
+		Line(gui, UiNumbers.Text(view.Attempts), Color.Style.Text.Strong,
 			new ImRect(row.X + label, row.Y, half - label, row.H), size);
 
 		UiIcons.Draw(gui, new ImRect(row.X + half, row.Y + (row.H - icon) * 0.5f, icon, icon), UiIcon.Stopwatch,
 			UiText.Muted(gui));
-		Line(gui, view.LevelDuration, Color.Style.Surface.White,
+		Line(gui, view.LevelDuration, Color.Style.Text.Strong,
 			new ImRect(row.X + half + icon + gap, row.Y, half - icon - gap, row.H), size);
 	}
 

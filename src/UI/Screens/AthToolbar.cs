@@ -34,8 +34,37 @@ public class AthToolbar : IZeepToolbarDrawer
 
 	private void DrawItems(ImGui gui)
 	{
+		DrawQuickstart(gui);
+		DrawHistory(gui);
 		DrawUi(gui);
 		DrawSettings(gui);
+	}
+
+	/// <summary>Classic ATH straight away, the same as the menu's Quickstart tile. Gone while a hunt is running.</summary>
+	private void DrawQuickstart(ImGui gui)
+	{
+		if (_services.RunOverlay.ActiveRun != null)
+		{
+			return;
+		}
+
+		if (!gui.Menu("Quickstart Hunt".AsSpan()))
+		{
+			return;
+		}
+
+		_services.Menu.Quickstart();
+	}
+
+	/// <summary>The menu, opened on every hunt this machine has recorded.</summary>
+	private void DrawHistory(ImGui gui)
+	{
+		if (!gui.Menu("Challenge History".AsSpan()))
+		{
+			return;
+		}
+
+		_services.Menu.ShowHistory();
 	}
 
 	private void DrawUi(ImGui gui)

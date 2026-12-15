@@ -122,7 +122,7 @@ public static class UiWidgets
 		ImRect drawn = Lift(rect, hover, press);
 
 		Outline(gui, drawn, drawn.H * 0.2f);
-		DrawAction(gui, drawn, icon, label, Face(hover, press), accent, Color.Style.Surface.White);
+		DrawAction(gui, drawn, icon, label, Face(hover, press), accent, Color.Style.Text.Strong);
 
 		return clicked;
 	}
@@ -150,7 +150,7 @@ public static class UiWidgets
 		ImRect drawn = Lift(rect, hover, press);
 
 		Outline(gui, drawn, drawn.H * 0.2f);
-		DrawValue(gui, drawn, icon, label, value, Face(hover, press), Color.Style.Surface.White, valueColour, badge);
+		DrawValue(gui, drawn, icon, label, value, Face(hover, press), Color.Style.Text.Strong, valueColour, badge);
 
 		return clicked;
 	}
@@ -193,7 +193,7 @@ public static class UiWidgets
 		ImRect drawn = Lift(rect, hover, press);
 
 		Outline(gui, drawn, drawn.H * 0.1f);
-		DrawCard(gui, drawn, title, caption, accent, Face(hover, press), Color.Style.Surface.White);
+		DrawCard(gui, drawn, title, caption, accent, Face(hover, press), Color.Style.Text.Strong);
 
 		return clicked;
 	}
@@ -234,6 +234,14 @@ public static class UiWidgets
 	public static void Heading(ImGui gui, ImRect rect, string text)
 	{
 		UiText.Draw(gui, text, Color.Style.Text.Section, rect, gui.Style.Layout.TextSize * 0.85f, 0f);
+	}
+
+	/// <summary>A hairline across the layout with room above and below it, so what follows reads as its own section.</summary>
+	public static void Rule(ImGui gui)
+	{
+		ImRect band = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.Style.Layout.Spacing * 2f);
+
+		gui.Canvas.Rect(new ImRect(band.X, band.Center.y - 0.5f, band.W, 1f), Color.Style.Text.Muted);
 	}
 
 	public static bool Button(ImGui gui, ImRect rect, string label)

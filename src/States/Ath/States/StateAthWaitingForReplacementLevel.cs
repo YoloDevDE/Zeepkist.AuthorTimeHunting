@@ -38,7 +38,7 @@ public class StateAthWaitingForReplacementLevel(AthPreparingController phase) : 
 				return;
 			}
 
-			PlaylistService.RestartCurrentLevel();
+			await PlaylistService.RestartCurrentLevel();
 		}
 		catch (Exception ex)
 		{

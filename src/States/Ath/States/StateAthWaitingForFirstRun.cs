@@ -1,5 +1,7 @@
 using System;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
@@ -25,8 +27,29 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 
 	public override void OnRoundStarted()
 	{
-		_ = AddLevelAsync();
+		_ = StartRoundAsync();
 		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
+	}
+
+	/// <summary>
+	///     Queues the next level first, so a level written off right away still has one to skip to, then writes
+	///     the level off the way the Broken button does when its medals cannot be earned in order.
+	/// </summary>
+	private async Task StartRoundAsync()
+	{
+		await AddLevelAsync();
+
+		Level level = AthController.Ctx.CurrentLevel;
+
+		if (level == null || !level.HasImpossibleMedals)
+		{
+			return;
+		}
+
+		Logger.LogWarning(
+			$"StateAthWaitingForFirstRun: '{level.Name}' has gold {level.GoldTime} under author {level.AuthorTime}, writing it off as broken.");
+		FrogNotification.Warn("Gold is faster than the author time - skipped as broken", 4f);
+		AthRequests.SkipBroken();
 	}
 
 	private async Task AddLevelAsync()

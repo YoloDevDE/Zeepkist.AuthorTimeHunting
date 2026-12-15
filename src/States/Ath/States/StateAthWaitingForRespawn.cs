@@ -1,4 +1,7 @@
+using System;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.Util;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
@@ -18,8 +21,17 @@ public class StateAthWaitingForRespawn(AthPlayingController phase) : AthState(ph
 		Controller.InvokeFinish();
 	}
 
-	public override void OnPlayerSpawned()
+	public override async void OnPlayerSpawned()
 	{
-		PlaylistService.SkipLevel();
+		try
+		{
+			await PlaylistService.SkipLevel();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"StateAthWaitingForRespawn: Could not move on to the next level: {ex.Message}");
+			FrogNotification.Error("The server did not take the playlist - the hunt was stopped");
+			phase.Fail();
+		}
 	}
 }

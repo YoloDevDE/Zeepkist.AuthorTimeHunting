@@ -34,7 +34,7 @@ public class StateAthWaitingForExtraLevel(AthPreparingController phase) : AthSta
 				return;
 			}
 
-			PlaylistService.SkipToNextLevel();
+			await PlaylistService.SkipToNextLevel();
 		}
 		catch (Exception ex)
 		{

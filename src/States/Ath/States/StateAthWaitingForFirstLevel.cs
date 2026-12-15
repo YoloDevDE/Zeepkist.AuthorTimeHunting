@@ -54,15 +54,17 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 		await AthController.Services.Loading.WaitForStartAsync();
 		stopped.ThrowIfCancellationRequested();
 
-		SkipToFirstLevel();
+		await SkipToFirstLevel();
+		stopped.ThrowIfCancellationRequested();
+
 		Controller.InvokeFinish();
 	}
 
-	private void SkipToFirstLevel()
+	private async Task SkipToFirstLevel()
 	{
 		try
 		{
-			PlaylistService.SkipToFirstLevel();
+			await PlaylistService.SkipToFirstLevel();
 		}
 		catch (Exception ex)
 		{

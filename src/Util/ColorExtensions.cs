@@ -1,3 +1,4 @@
+using AuthorTimeHunting.UI.Toolkit;
 using UnityEngine;
 
 namespace AuthorTimeHunting.Util;
@@ -8,15 +9,25 @@ namespace AuthorTimeHunting.Util;
 /// </summary>
 public static class ColorExtensions
 {
-	private static readonly StyleColors _sharedStyle = new();
+	private static readonly StyleColors _darkStyle = new(false);
 
-	private static readonly ZeepkistColors _sharedZeepkist = new();
+	private static readonly StyleColors _lightStyle = new(true);
+
+	private static readonly ZeepkistColors _darkZeepkist = new(false);
+
+	private static readonly ZeepkistColors _lightZeepkist = new(true);
 
 	extension(Color)
 	{
-		public static StyleColors Style => _sharedStyle;
+		/// <summary>The palette for ATH's own windows, dark or light with the ZeepSDK theme.</summary>
+		public static StyleColors Style => UiTheme.IsLight ? _lightStyle : _darkStyle;
 
-		public static ZeepkistColors Zeepkist => _sharedZeepkist;
+		public static ZeepkistColors Zeepkist => UiTheme.IsLight ? _lightZeepkist : _darkZeepkist;
+
+		/// <summary>The palette for text drawn over the race itself, which stays dark whatever the theme.</summary>
+		public static StyleColors HudStyle => _darkStyle;
+
+		public static ZeepkistColors HudZeepkist => _darkZeepkist;
 
 		/// <summary>
 		///     Reads <c>RRGGBB</c> or <c>RRGGBBAA</c>, with or without a leading <c>#</c>.
@@ -49,71 +60,108 @@ public static class ColorExtensions
 		}
 	}
 
-	/// <summary>The mod's own palette.</summary>
+	/// <summary>The mod's own palette, for a dark back or a light one.</summary>
 	public class StyleColors
 	{
-		public TextColors Text { get; } = new();
+		public StyleColors(bool light)
+		{
+			Text = new TextColors(light);
+			Status = new StatusColors(light);
+			Surface = new SurfaceColors(light);
+		}
 
-		public StatusColors Status { get; } = new();
+		public TextColors Text { get; }
+
+		public StatusColors Status { get; }
 
 		public ActionColors Action { get; } = new();
 
-		public SurfaceColors Surface { get; } = new();
+		public SurfaceColors Surface { get; }
 	}
 
 	/// <summary>What written text is worth: body, aside, heading, and the words that carry their own color.</summary>
 	public class TextColors
 	{
-		public Color32 Default { get; } = new(230, 230, 230, 255);
+		public TextColors(bool light)
+		{
+			Default = light ? new Color32(28, 30, 34, 255) : new Color32(230, 230, 230, 255);
+			Strong = light ? new Color32(10, 10, 12, 255) : new Color32(255, 255, 255, 255);
+			Muted = light ? new Color32(80, 80, 80, 255) : new Color32(153, 153, 153, 255);
+			Section = light ? new Color32(150, 75, 10, 255) : new Color32(255, 212, 166, 255);
+			Command = light ? new Color32(15, 115, 25, 255) : new Color32(122, 255, 122, 255);
+			LevelName = light ? new Color32(0, 90, 150, 255) : new Color32(100, 210, 255, 255);
+			AuthorName = light ? new Color32(135, 95, 0, 255) : new Color32(255, 215, 0, 255);
+			Joiner = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
+			Yours = light ? new Color32(0, 85, 160, 255) : new Color32(120, 200, 255, 255);
+			Key = light ? new Color32(170, 70, 0, 255) : new Color32(255, 140, 0, 255);
+		}
 
-		public Color32 Muted { get; } = new(153, 153, 153, 255);
+		public Color32 Default { get; }
 
-		public Color32 Section { get; } = new(255, 212, 166, 255);
+		/// <summary>Text that has to stand out most: white on a dark back, near black on a light one.</summary>
+		public Color32 Strong { get; }
 
-		public Color32 Command { get; } = new(122, 255, 122, 255);
+		public Color32 Muted { get; }
 
-		public Color32 LevelName { get; } = new(100, 210, 255, 255);
+		public Color32 Section { get; }
 
-		public Color32 AuthorName { get; } = new(255, 215, 0, 255);
+		public Color32 Command { get; }
+
+		public Color32 LevelName { get; }
+
+		public Color32 AuthorName { get; }
 
 		/// <summary>The little word between two names, colored so that both of them read as names.</summary>
-		public Color32 Joiner { get; } = new(255, 150, 60, 255);
+		public Color32 Joiner { get; }
 
 		/// <summary>The player's own time, set apart from the medal times around it.</summary>
-		public Color32 Yours { get; } = new(120, 200, 255, 255);
+		public Color32 Yours { get; }
 
 		/// <summary>A key the player has bound, wherever the mod names one.</summary>
-		public Color32 Key { get; } = new(255, 140, 0, 255);
+		public Color32 Key { get; }
 	}
 
 	/// <summary>How a value or an outcome stands: fine, worth a look, or lost.</summary>
 	public class StatusColors
 	{
-		public Color32 Good { get; } = new(66, 179, 54, 255);
+		public StatusColors(bool light)
+		{
+			Good = light ? new Color32(30, 120, 30, 255) : new Color32(66, 179, 54, 255);
+			Warning = light ? new Color32(125, 100, 0, 255) : new Color32(179, 179, 0, 255);
+			Positive = light ? new Color32(15, 120, 35, 255) : new Color32(80, 228, 81, 255);
+			Negative = light ? new Color32(155, 100, 0, 255) : new Color32(237, 178, 39, 255);
+			Bad = light ? new Color32(185, 30, 30, 255) : new Color32(255, 90, 90, 255);
+			Alert = light ? new Color32(210, 0, 0, 255) : new Color32(255, 0, 0, 255);
+			FreeSkip = light ? new Color32(0, 115, 135, 255) : new Color32(0, 255, 255, 255);
+			Missed = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
+			Close = light ? new Color32(145, 105, 0, 255) : new Color32(255, 226, 84, 255);
+		}
 
-		public Color32 Warning { get; } = new(179, 179, 0, 255);
+		public Color32 Good { get; }
+
+		public Color32 Warning { get; }
 
 		public Color32 Danger { get; } = new(191, 57, 57, 255);
 
-		public Color32 Positive { get; } = new(80, 228, 81, 255);
+		public Color32 Positive { get; }
 
-		public Color32 Negative { get; } = new(237, 178, 39, 255);
+		public Color32 Negative { get; }
 
-		public Color32 Bad { get; } = new(255, 90, 90, 255);
+		public Color32 Bad { get; }
 
-		public Color32 Alert { get; } = new(255, 0, 0, 255);
+		public Color32 Alert { get; }
 
 		public Color32 Fatal { get; } = new(15, 15, 15, 255);
 
-		public Color32 FreeSkip { get; } = new(0, 255, 255, 255);
+		public Color32 FreeSkip { get; }
 
 		public Color32 Penalty { get; } = new(191, 57, 57, 255);
 
 		/// <summary>A target that was not reached.</summary>
-		public Color32 Missed { get; } = new(255, 150, 60, 255);
+		public Color32 Missed { get; }
 
 		/// <summary>The medal is still in reach, but not by much.</summary>
-		public Color32 Close { get; } = new(255, 226, 84, 255);
+		public Color32 Close { get; }
 	}
 
 	/// <summary>The accent a button carries, so the same action always looks the same.</summary>
@@ -135,60 +183,87 @@ public static class ColorExtensions
 	/// <summary>What is drawn behind the text: panel backgrounds, bar tracks, unlit things, plain white.</summary>
 	public class SurfaceColors
 	{
-		public Color32 Panel { get; } = new(12, 14, 18, 214);
+		public SurfaceColors(bool light)
+		{
+			Panel = light ? new Color32(244, 245, 248, 230) : new Color32(12, 14, 18, 214);
+			Track = light ? new Color32(0, 0, 0, 30) : new Color32(255, 255, 255, 38);
+			Backdrop = light ? new Color32(236, 238, 242, 242) : new Color32(8, 9, 12, 242);
+			Veil = light ? new Color32(236, 238, 242, 176) : new Color32(8, 9, 12, 176);
+			Shade = light ? new Color32(236, 238, 242, 208) : new Color32(8, 9, 12, 208);
+			Tile = light ? new Color32(0, 0, 0, 20) : new Color32(255, 255, 255, 20);
+			TileHovered = light ? new Color32(0, 0, 0, 44) : new Color32(255, 255, 255, 48);
+			Button = light ? new Color32(226, 229, 235, 255) : new Color32(30, 33, 40, 255);
+			ButtonHovered = light ? new Color32(210, 214, 222, 255) : new Color32(46, 50, 60, 255);
+			ButtonPressed = light ? new Color32(192, 197, 206, 255) : new Color32(20, 22, 27, 255);
+			Outline = light ? new Color32(0, 0, 0, 60) : new Color32(255, 255, 255, 40);
+			Unlit = light ? new Color32(190, 190, 190, 255) : new Color32(64, 64, 64, 255);
+		}
 
-		public Color32 Track { get; } = new(255, 255, 255, 38);
+		public Color32 Panel { get; }
+
+		public Color32 Track { get; }
 
 		public Color32 White { get; } = new(255, 255, 255, 255);
 
 		/// <summary>What a screen that takes the whole game over puts over the game.</summary>
-		public Color32 Backdrop { get; } = new(8, 9, 12, 242);
+		public Color32 Backdrop { get; }
 
 		/// <summary>
 		///     The backdrop thinned until a picture behind it is still a picture.
 		/// </summary>
-		public Color32 Veil { get; } = new(8, 9, 12, 176);
+		public Color32 Veil { get; }
 
 		/// <summary>
 		///     The backdrop for a screen the player still has to see past, like the podium's "press Y".
 		/// </summary>
-		public Color32 Shade { get; } = new(8, 9, 12, 208);
+		public Color32 Shade { get; }
 
 		/// <summary>A tile lifted off that backdrop, and the same tile under the pointer.</summary>
-		public Color32 Tile { get; } = new(255, 255, 255, 20);
+		public Color32 Tile { get; }
 
-		public Color32 TileHovered { get; } = new(255, 255, 255, 48);
+		public Color32 TileHovered { get; }
 
 		/// <summary>
 		///     An opaque button, so the art behind the menu does not show through it.
 		/// </summary>
-		public Color32 Button { get; } = new(30, 33, 40, 255);
+		public Color32 Button { get; }
 
-		public Color32 ButtonHovered { get; } = new(46, 50, 60, 255);
+		public Color32 ButtonHovered { get; }
 
-		public Color32 ButtonPressed { get; } = new(20, 22, 27, 255);
+		public Color32 ButtonPressed { get; }
 
-		/// <summary>The hairline that keeps a dark button off a dark backdrop.</summary>
-		public Color32 Outline { get; } = new(255, 255, 255, 40);
+		/// <summary>The hairline that keeps a button off a backdrop of its own shade.</summary>
+		public Color32 Outline { get; }
 
-		/// <summary>A lamp that is not lit yet: visible enough to be counted, dark enough to be off.</summary>
-		public Color32 Unlit { get; } = new(64, 64, 64, 255);
+		/// <summary>A lamp that is not lit yet: visible enough to be counted, faint enough to be off.</summary>
+		public Color32 Unlit { get; }
 	}
 
 	/// <summary>Everything the game itself gives a color to.</summary>
 	public class ZeepkistColors
 	{
-		public MedalColors Medal { get; } = new();
+		public ZeepkistColors(bool light)
+		{
+			Medal = new MedalColors(light);
+		}
+
+		public MedalColors Medal { get; }
 	}
 
 	/// <summary>The colors the game gives its medals.</summary>
 	public class MedalColors
 	{
+		public MedalColors(bool light)
+		{
+			AuthorText = light ? new Color32(105, 35, 125, 255) : new Color32(214, 150, 236, 255);
+			Gold = light ? new Color32(140, 100, 0, 255) : new Color32(255, 214, 0, 255);
+		}
+
 		public Color32 Author { get; } = new(134, 56, 147, 255);
 
-		/// <summary>The author purple lifted far enough to be read as text on a dark panel.</summary>
-		public Color32 AuthorText { get; } = new(214, 150, 236, 255);
+		/// <summary>The author purple, lifted on a dark back and deepened on a light one, so it reads as text.</summary>
+		public Color32 AuthorText { get; }
 
-		public Color32 Gold { get; } = new(255, 214, 0, 255);
+		public Color32 Gold { get; }
 	}
 }

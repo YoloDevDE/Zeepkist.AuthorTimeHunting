@@ -58,21 +58,21 @@ public class FinishVerdict
 	/// </summary>
 	private static readonly string _blankValue = "<alpha=#00>" + new string('0', _valueWidth) + "<alpha=#FF>";
 
-	private static readonly string _white = Color.ToHex(Color.Style.Surface.White);
+	private static readonly string _white = Color.ToHex(Color.HudStyle.Surface.White);
 
-	private static readonly string _gap = Color.ToHex(Color.Zeepkist.Medal.Gold);
+	private static readonly string _gap = Color.ToHex(Color.HudZeepkist.Medal.Gold);
 
-	private static readonly string _authorColor = Color.ToHex(Color.Zeepkist.Medal.AuthorText);
+	private static readonly string _authorColor = Color.ToHex(Color.HudZeepkist.Medal.AuthorText);
 
-	private static readonly string _missColor = Color.ToHex(Color.Style.Status.Penalty);
+	private static readonly string _missColor = Color.ToHex(Color.HudStyle.Status.Penalty);
 
-	private static readonly string _aheadColor = Color.ToHex(Color.Style.Status.Positive);
+	private static readonly string _aheadColor = Color.ToHex(Color.HudStyle.Status.Positive);
 
-	private static readonly string _labelColor = Color.ToHex(Color.Style.Text.Default);
+	private static readonly string _labelColor = Color.ToHex(Color.HudStyle.Text.Default);
 
-	private static readonly string _yoursColor = Color.ToHex(Color.Style.Text.Yours);
+	private static readonly string _yoursColor = Color.ToHex(Color.HudStyle.Text.Yours);
 
-	private static readonly string _keyColor = Color.ToHex(Color.Style.Text.Key);
+	private static readonly string _keyColor = Color.ToHex(Color.HudStyle.Text.Key);
 
 	private readonly BorrowedLabel _headline = new();
 

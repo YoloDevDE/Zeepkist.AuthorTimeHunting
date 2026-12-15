@@ -173,6 +173,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		if (_armed && ActiveRun?.Ctx.CurrentLevel != null)
 		{
 			Hide();
@@ -483,7 +485,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		UiScreen.Picture(gui, screen, _background.Texture);
 		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText,
 			new ImRect(screen.X, middle, screen.W, line * _titleLines), text * _titleLines);
-		UiText.Centre(gui, _status + Dots(), Color.Style.Surface.White, new ImRect(screen.X, middle - line, screen.W, line),
+		UiText.Centre(gui, _status + Dots(), Color.Style.Text.Strong, new ImRect(screen.X, middle - line, screen.W, line),
 			text);
 	}
 

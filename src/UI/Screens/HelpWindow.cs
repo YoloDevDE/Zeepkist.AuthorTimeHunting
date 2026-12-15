@@ -32,6 +32,8 @@ public class HelpWindow : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		if (!Visible)
 		{
 			return;

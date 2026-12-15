@@ -118,8 +118,9 @@ This one stops trying. ATH now draws its own game.
   and Broken under it. The controls that slide out are only the run's now - Pause, Restart, Stop - and every button
   is a plain one with only its symbol in color.
 - **One card for the level.** The splits now fold out under the Level Card instead of sitting in a window of their
-  own - click "Splits" to show or hide them. The card can be dragged anywhere and stays where you put it. Once the
-  author time is in, the card says "taken" for it, just like for gold.
+  own - a line sets them apart, and a small Show/Hide button next to their heading folds them out or away. The card
+  grows and shrinks with them, no scrollbar, and can be dragged anywhere and stays where you put it. Once the author
+  time is in, the card says "taken" for it, just like for gold.
 - **The Skip button shows why.** Instead of "Free (AT)" it shows the medal that made the skip free, a blue Supercoin
   for a free skip, a red skull for a penalty skip and a white one when the skip would end the run.
 - **A cleaner finish.** "Level Completed" sits a little lower, with a green tick, and more room before the medal line.
@@ -210,11 +211,22 @@ This one stops trying. ATH now draws its own game.
   while driving, instead of a line of text. Long results like "Free Skip" shrink to fit instead of being cut off.
 - **Challenge History** keeps every hunt this machine has recorded, so you can go back and look at a run instead of
   remembering it.
+- **A run report in cards.** When the run is over, your author, gold and penalty counts sit on three tiles in the
+  middle, and the Overview groups the rest into cards - Time, Effort and the run's records - with every value right
+  next to its label instead of across the window. Levels and past runs are tiles you click anywhere on, a level opens
+  with its thumbnail beside its name, and a past run shows its medals as pictures instead of "0 / 0 / 0" - in the
+  report and in the menu's History alike.
 
 ### Fixed
 
-- **Readable with light themes.** The text in the help, welcome, status, results and debug windows follows
-  your ZeepSDK theme instead of being drawn light on light.
+- **Readable with light themes.** Every ATH window, menu and overlay has a light version now and picks it whenever your
+  ZeepSDK theme is a light one: dark text, deeper medal, name and status colors, light panels and buttons. No more
+  light on light. Light windows also let less of the race through, so it cannot drown the text. The times drawn over
+  the race itself stay as they are.
+- **Levels with impossible medals skip themselves.** A level whose gold time is faster than its author time - most
+  often a gold time of 0 - can never hand out its medals in order, and the timer showed no medal for it at all. ATH
+  now writes such a level off as broken the moment its first round starts, exactly like the Broken button, and says
+  why.
 - The finish verdict no longer stays on screen through the next attempt after you respawn. It goes with the countdown of
   the attempt after it, whatever the last one did - claiming an author time and respawning used to leave it up.
 - **A restarted run no longer loads the level you just left.** Swapping a broken level out, or adding one to the
@@ -241,6 +253,16 @@ This one stops trying. ATH now draws its own game.
 - **A cancelled start stays cancelled.** Leaving a hunt's lobby while it was still being set up left the start waiting
   in the background, and the next lobby you joined - anybody's - got a hunt started in it. A hunt now only ever runs in
   the lobby ATH opened for it: leave that lobby and the start is cancelled, or the running hunt ends.
+- **The first level is the one ATH drew.** On a fast PC, a hunt started from the main menu sent its playlist before the
+  server would take another one, and the server quietly kept the lobby's default level instead - so the hunt opened on
+  "Level A-01" and spent its next levels trying to swap it out. ATH now waits until the new lobby will take a playlist,
+  notices when the server turns one down, sends it again, and only moves the lobby on once the server has it. It also
+  keeps its own copy of the playlist and checks it against every playlist the server sends back - when the two differ,
+  the next skip sends the playlist again first.
+- **No more "Start cancelled" on a second start.** Starting again right after leaving a hunt could mistake the old
+  lobby,
+  which the game still remembered for a moment, for the new one - and then call the start off when the new one turned
+  up.
 
 ### Also
 
@@ -249,7 +271,9 @@ This one stops trying. ATH now draws its own game.
   them, which was a squint you should not have needed.
 - Every setting in the menu, where settings go - the same ones, with the same names, as the game's mod settings.
 - The ATH dropdown in the top bar has two parts, UI and Settings, with real checkboxes: show and hide every window and
-  flip every on/off setting in one click.
+  flip every on/off setting in one click. Above them, "Quickstart Hunt" starts classic ATH straight away, without
+  opening the menu first - it is there whenever no hunt is running - and "Challenge History" opens the menu right on
+  every hunt this machine has recorded.
 - A status screen for when a level will not load and you want to know whose fault it is.
 - The button icons are Bootstrap Icons, used under the MIT licence.
 - Every ATH window is slightly see-through, so the race stays visible behind it.

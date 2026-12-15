@@ -15,7 +15,7 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The end-of-run report: a large results screen with tabs, in the shape a party game
-///     puts up when the round is over.
+///     puts up when the round is over. Its numbers come in cards rather than one long table.
 ///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
 /// </summary>
 public class ResultsScreen : IZeepGUIDrawer
@@ -28,19 +28,25 @@ public class ResultsScreen : IZeepGUIDrawer
 	private const float _minHeight = 420f;
 
 	private const float _headlineSize = 1.9f;
-	private const float _medalRowSize = 2.2f;
+
+	/// <summary>How tall a medal tile under the headline is, in rows.</summary>
+	private const float _tileRows = 2f;
+
+	/// <summary>The widest a medal tile gets, so the three stay together in the middle.</summary>
+	private const float _tileMaxWidth = 170f;
+
+	/// <summary>How tall a level's tile in the list is, in rows.</summary>
+	private const float _levelRows = 1.3f;
+
+	private const float _headerSize = 0.8f;
 
 	private const float _thumbnailMaxWidth = 360f;
 
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing;
 
-	private static readonly float[] _levelWeights = [0.06f, 0.44f, 0.2f, 0.12f, 0.18f];
+	private static readonly float[] _levelWeights = [0.06f, 0.34f, 0.2f, 0.18f, 0.08f, 0.14f];
 
-	private static readonly string[] _levelHeader = ["#", "LEVEL", "RESULT", "TRIES", "TIME"];
-
-	private static readonly float[] _historyWeights = [0.26f, 0.24f, 0.24f, 0.11f, 0.15f];
-
-	private static readonly string[] _historyHeader = ["WHEN", "MODE", "AT / GOLD / PEN", "LEVELS", "DRIVEN"];
+	private static readonly string[] _levelHeader = ["#", "LEVEL", "BY", "RESULT", "TRIES", "TIME"];
 
 	private readonly MedalArt _medals;
 
@@ -60,6 +66,8 @@ public class ResultsScreen : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		RunReportView report = _report;
 
 		if (report == null)
@@ -129,54 +137,46 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>Who drove, what it came to, and the three counts on tiles in the middle.</summary>
 	private void DrawHeadline(ImGui gui, RunReportView report)
 	{
 		float text = gui.Style.Layout.TextSize;
-		float third = (gui.GetLayoutWidth() - gui.Style.Layout.Spacing * 2f) / 3f;
-		float medalRow = gui.GetRowHeight() * _medalRowSize;
 
 		Centered(gui, report.Kicker, UiText.Muted(gui), text * 0.9f);
 		Centered(gui, report.PlayerName, UiText.Default(gui), text * _headlineSize);
 		Centered(gui, report.Headline, Color.Zeepkist.Medal.AuthorText, text * 1.2f);
 
-		gui.BeginHorizontal();
-		DrawMedalCount(gui, third, medalRow, _medals.Author, report.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
-		DrawMedalCount(gui, third, medalRow, _medals.Gold, report.GoldMedals, Color.Zeepkist.Medal.Gold);
-		UiWidgets.IconCount(gui, gui.AddLayoutRect(third, medalRow), UiIcon.Skull, report.Penalties,
-			Color.Style.Status.Penalty);
-		gui.EndHorizontal();
+		DrawMedalTiles(gui, report);
+	}
 
-		gui.AddSpacing();
+	private void DrawMedalTiles(ImGui gui, RunReportView report)
+	{
+		float gap = gui.Style.Layout.Spacing * 2f;
+		ImRect strip = UiMetrics.Row(gui, _tileRows);
+		float width = Mathf.Min(_tileMaxWidth, (strip.W - gap * 2f) / 3f);
+		float left = strip.X + (strip.W - width * 3f - gap * 2f) * 0.5f;
+
+		ImRect author = Tile(gui, new ImRect(left, strip.Y, width, strip.H));
+		ImRect gold = Tile(gui, new ImRect(left + width + gap, strip.Y, width, strip.H));
+		ImRect skull = Tile(gui, new ImRect(left + (width + gap) * 2f, strip.Y, width, strip.H));
+
+		UiWidgets.MedalCount(gui, author, _medals.Author, report.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
+		UiWidgets.MedalCount(gui, gold, _medals.Gold, report.GoldMedals, Color.Zeepkist.Medal.Gold);
+		UiWidgets.IconCount(gui, skull, UiIcon.Skull, report.Penalties, Color.Style.Status.Penalty);
+	}
+
+	/// <summary>Paints a tile and hands back the room inside it.</summary>
+	private static ImRect Tile(ImGui gui, ImRect rect)
+	{
+		gui.Canvas.Rect(rect, Color.Style.Surface.Tile, rect.H * 0.2f);
+
+		return rect.WithPadding(gui.Style.Layout.Spacing * 1.5f);
 	}
 
 	private static void Centered(ImGui gui, string text, Color32 colour, float size)
 	{
 		ImTextSettings settings = new(size, 0.5f, 0f, true);
 		gui.Text(text.AsSpan(), in settings, colour);
-	}
-
-	/// <summary>The medal, then how many of it, in one third of the row. A zero is drawn muted.</summary>
-	private static void DrawMedalCount(ImGui gui, float width, float height, Texture2D medal, int count,
-		Color32 colour)
-	{
-		Color32 tint = count == 0 ? Color.Style.Text.Muted : colour;
-		ImTextSettings settings = new(gui.Style.Layout.TextSize * 1.5f, 0f, 0.5f);
-
-		gui.BeginHorizontal(width, height);
-		DrawMedal(gui, medal, height);
-		gui.Text(UiNumbers.Text(count).AsSpan(), in settings, tint);
-		gui.EndHorizontal();
-	}
-
-	/// <summary>The game's own medal art, or nothing where the mod has not got a copy of it yet.</summary>
-	private static void DrawMedal(ImGui gui, Texture2D medal, float size)
-	{
-		if (medal == null)
-		{
-			return;
-		}
-
-		gui.Image(medal, new ImSize(size, size), true);
 	}
 
 	private void DrawTabs(ImGui gui, RunReportView report)
@@ -195,11 +195,12 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>History only where there is one: a past run opened from it has none of its own.</summary>
 	private void DrawTabPages(ImGui gui, RunReportView report)
 	{
-		if (gui.BeginTab("Summary".AsSpan()))
+		if (gui.BeginTab("Overview".AsSpan()))
 		{
-			DrawRows(gui, report.Summary);
+			DrawSections(gui, report.Sections);
 			gui.EndTab();
 		}
 
@@ -209,10 +210,9 @@ public class ResultsScreen : IZeepGUIDrawer
 			gui.EndTab();
 		}
 
-		if (gui.BeginTab("Records".AsSpan()))
+		if (report.History.Count == 0)
 		{
-			DrawRows(gui, report.Records);
-			gui.EndTab();
+			return;
 		}
 
 		if (gui.BeginTab("History".AsSpan()))
@@ -222,16 +222,57 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 	}
 
-	private static void DrawRows(ImGui gui, IReadOnlyList<ReportRow> rows)
+	/// <summary>The cards in two columns, each card going into whichever column is shorter so far.</summary>
+	private static void DrawSections(ImGui gui, IReadOnlyList<ReportSection> sections)
 	{
-		UiWidgets.BeginLines(gui);
-
-		foreach (ReportRow row in rows)
+		if (sections.Count == 0)
 		{
-			UiWidgets.Line(gui, row.Label, row.Value, row.ValueColour);
+			return;
 		}
 
-		gui.EndTable();
+		float gap = gui.Style.Layout.Spacing * 2f;
+		float width = (gui.GetLayoutWidth() - gap) * 0.5f;
+		List<ImRect> placed = Place(gui, sections, width, gap);
+		float height = 0f;
+
+		foreach (ImRect card in placed)
+		{
+			height = Mathf.Max(height, -card.Y);
+		}
+
+		ImRect area = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), height);
+
+		for (int i = 0; i < sections.Count; i++)
+		{
+			ImRect card = placed[i];
+
+			ReportCard.Draw(gui, new ImRect(area.X + card.X, area.Top + card.Y, card.W, card.H), sections[i]);
+		}
+	}
+
+	/// <summary>Where each card goes, measured from the top left corner of the area: x to the right, y down as negative.</summary>
+	private static List<ImRect> Place(ImGui gui, IReadOnlyList<ReportSection> sections, float width, float gap)
+	{
+		List<ImRect> placed = [];
+		float left = 0f;
+		float right = 0f;
+
+		foreach (ReportSection section in sections)
+		{
+			float height = ReportCard.Height(gui, section);
+
+			if (left <= right)
+			{
+				placed.Add(new ImRect(0f, -left - height, width, height));
+				left += height + gap;
+				continue;
+			}
+
+			placed.Add(new ImRect(width + gap, -right - height, width, height));
+			right += height + gap;
+		}
+
+		return placed;
 	}
 
 	private void DrawLevels(ImGui gui, RunReportView report)
@@ -246,56 +287,73 @@ public class ResultsScreen : IZeepGUIDrawer
 
 		if (levels.Count == 0)
 		{
-			gui.Text("No levels were played.".AsSpan(), UiText.Muted(gui));
+			UiText.Left(gui, "No levels were played.", UiText.Muted(gui), UiMetrics.Row(gui, 1f));
 			return;
 		}
 
-		DrawLevelTable(gui, levels);
+		DrawLevelList(gui, levels);
 	}
 
+	/// <summary>The level's picture beside its name, then its times and the effort it took as two cards.</summary>
 	private void DrawLevelDetail(ImGui gui, LevelRow level)
 	{
-		float text = gui.Style.Layout.TextSize;
-
-		if (gui.Button("Back to the list".AsSpan()))
+		if (Back(gui))
 		{
 			_level = null;
+			return;
 		}
 
-		DrawThumbnail(gui, level);
-
-		Centered(gui, level.Name, Color.Style.Text.LevelName, text * 1.4f);
-		Centered(gui, level.ByAuthor, Color.Style.Text.AuthorName, text * 0.9f);
-		Centered(gui, level.StatusUpper, level.StatusColour, text * 1.5f);
-		gui.AddSpacing();
-
-		UiWidgets.BeginLines(gui);
-		UiWidgets.Line(gui, "Author Time", level.AuthorTime, Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.Line(gui, "Gold Time", level.GoldTime, Color.Zeepkist.Medal.Gold);
-		UiWidgets.Line(gui, "Your Best", level.BestWithDelta ?? "never finished",
-			level.BestWithDelta == null ? UiText.Muted(gui) : level.StatusColour);
-		gui.EndTable();
-
-		gui.Separator("EFFORT".AsSpan());
-		UiWidgets.BeginLines(gui);
-		UiWidgets.Line(gui, "Attempts", level.Attempts, UiText.Default(gui));
-		UiWidgets.Line(gui, "Crashes", level.Crashes, UiText.Default(gui));
-		UiWidgets.Line(gui, "Wheels Lost", level.WheelsLost, UiText.Default(gui));
-		UiWidgets.Line(gui, "Time Spent", level.Duration, UiText.Default(gui));
-		gui.EndTable();
+		DrawLevelTitle(gui, level);
+		DrawSections(gui, LevelSections(gui, level));
 	}
 
-	private static void DrawThumbnail(ImGui gui, LevelRow level)
+	private static void DrawLevelTitle(ImGui gui, LevelRow level)
 	{
-		float width = Mathf.Min(gui.GetLayoutWidth(), _thumbnailMaxWidth);
+		float text = gui.Style.Layout.TextSize;
+		float width = Mathf.Min(gui.GetLayoutWidth() * 0.4f, _thumbnailMaxWidth);
 		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), width * 9f / 16f);
-		ImRect box = new(row.X + (row.W - width) * 0.5f, row.Y, width, row.H);
+		float gap = gui.Style.Layout.Spacing * 2f;
 
+		DrawThumbnail(gui, new ImRect(row.X, row.Y, width, row.H), level);
+
+		UiColumn side = new(new ImRect(row.X + width + gap, row.Y, row.W - width - gap, row.H), gui.GetRowHeight());
+
+		UiText.Draw(gui, level.Name, Color.Style.Text.LevelName, side.Row(1.4f), text * 1.4f, 0f);
+		UiText.Draw(gui, level.ByAuthor, Color.Style.Text.AuthorName, side.Row(1f), text, 0f);
+		side.Space(0.5f);
+		UiText.Draw(gui, level.StatusUpper, level.StatusColour, side.Row(1.5f), text * 1.5f, 0f);
+	}
+
+	private static IReadOnlyList<ReportSection> LevelSections(ImGui gui, LevelRow level)
+	{
+		Color32 best = level.BestWithDelta == null ? UiText.Muted(gui) : level.StatusColour;
+
+		return
+		[
+			new ReportSection("TIMES",
+			[
+				new ReportRow("Author Time", level.AuthorTime, Color.Zeepkist.Medal.AuthorText),
+				new ReportRow("Gold Time", level.GoldTime, Color.Zeepkist.Medal.Gold),
+				new ReportRow("Your Best", level.BestWithDelta ?? "never finished", best)
+			]),
+			new ReportSection("EFFORT",
+			[
+				new ReportRow("Attempts", level.Attempts),
+				new ReportRow("Crashes", level.Crashes),
+				new ReportRow("Wheels Lost", level.WheelsLost),
+				new ReportRow("Time Spent", level.Duration)
+			])
+		];
+	}
+
+	private static void DrawThumbnail(ImGui gui, ImRect box, LevelRow level)
+	{
 		Texture2D thumbnail = LevelThumbnails.Get(level.Uid);
 
 		if (thumbnail == null)
 		{
-			gui.Text("no thumbnail".AsSpan(), UiText.Muted(gui), box);
+			gui.Canvas.Rect(box, Color.Style.Surface.Tile, box.H * 0.05f);
+			UiText.Centre(gui, "no thumbnail", UiText.Muted(gui), box, gui.Style.Layout.TextSize);
 			return;
 		}
 
@@ -310,20 +368,11 @@ public class ResultsScreen : IZeepGUIDrawer
 			return;
 		}
 
-		IReadOnlyList<HistoryRow> history = report.History;
+		HistoryTable.Header(gui);
 
-		if (history.Count == 0)
+		foreach (HistoryRow record in report.History)
 		{
-			gui.Text("No runs recorded yet. This one is the first.".AsSpan(), UiText.Muted(gui));
-			return;
-		}
-
-		BeginColumns(gui, _historyWeights);
-		Header(gui, _historyHeader);
-
-		foreach (HistoryRow record in history)
-		{
-			if (!DrawHistoryRow(gui, record))
+			if (!HistoryTable.Row(gui, record, _medals))
 			{
 				continue;
 			}
@@ -331,28 +380,6 @@ public class ResultsScreen : IZeepGUIDrawer
 			_run = RunReportView.FromRecord(record.Record);
 			_level = null;
 		}
-
-		gui.EndTable();
-	}
-
-	/// <summary>One past run; its date is the button that opens it.</summary>
-	private static bool DrawHistoryRow(ImGui gui, HistoryRow record)
-	{
-		ImTextSettings right = new(gui.Style.Layout.TextSize, 1f);
-
-		gui.TableNextRow();
-		gui.TableNextColumn();
-		bool clicked = gui.Button(record.When.AsSpan());
-		gui.TableNextColumn();
-		gui.Text(record.Gamemode.AsSpan(), Color.Style.Text.Default);
-		gui.TableNextColumn();
-		gui.Text(record.Medals.AsSpan(), Color.Zeepkist.Medal.AuthorText);
-		gui.TableNextColumn();
-		gui.Text(record.Levels.AsSpan(), in right, Color.Style.Text.Default);
-		gui.TableNextColumn();
-		gui.Text(record.Driven.AsSpan(), in right, Color.Style.Text.Default);
-
-		return clicked;
 	}
 
 	private void DrawRunDetail(ImGui gui, RunReportView run)
@@ -363,31 +390,39 @@ public class ResultsScreen : IZeepGUIDrawer
 			return;
 		}
 
-		if (gui.Button("Back to the history".AsSpan()))
+		if (Back(gui))
 		{
 			_run = null;
 			return;
 		}
 
 		DrawHeadline(gui, run);
-		DrawRows(gui, run.Summary);
+		DrawSections(gui, run.Sections);
 
-		gui.Separator("LEVELS".AsSpan());
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), "LEVELS");
 
 		if (run.Levels.Count == 0)
 		{
-			gui.Text("This run was recorded before levels were kept.".AsSpan(), UiText.Muted(gui));
-
+			UiText.Left(gui, "This run was recorded before levels were kept.", UiText.Muted(gui),
+				UiMetrics.Row(gui, 1f));
 			return;
 		}
 
-		DrawLevelTable(gui, run.Levels);
+		DrawLevelList(gui, run.Levels);
 	}
 
-	private void DrawLevelTable(ImGui gui, IReadOnlyList<LevelRow> levels)
+	/// <summary>A small Back button on the left, rather than one across the whole tab.</summary>
+	private static bool Back(ImGui gui)
 	{
-		BeginColumns(gui, _levelWeights);
-		Header(gui, _levelHeader);
+		ImRect row = UiMetrics.ButtonRow(gui);
+		float width = UiText.Width(gui, "Back", gui.Style.Layout.TextSize) + row.H * 2f;
+
+		return UiWidgets.Button(gui, new ImRect(row.X, row.Y, width, row.H), "Back");
+	}
+
+	private void DrawLevelList(ImGui gui, IReadOnlyList<LevelRow> levels)
+	{
+		DrawLevelHeader(gui);
 
 		foreach (LevelRow level in levels)
 		{
@@ -398,50 +433,57 @@ public class ResultsScreen : IZeepGUIDrawer
 
 			_level = level;
 		}
-
-		gui.EndTable();
 	}
 
-	private static void BeginColumns(ImGui gui, float[] weights)
+	private static void DrawLevelHeader(ImGui gui)
 	{
-		float width = gui.GetLayoutWidth();
+		ImRect row = Inner(gui, UiMetrics.Row(gui, 0.9f));
+		float size = gui.Style.Layout.TextSize * _headerSize;
 
-		gui.BeginTable(weights.Length);
-
-		for (int column = 0; column < weights.Length; column++)
+		for (int column = 0; column < _levelHeader.Length; column++)
 		{
-			gui.TableSetColumnWidth(column, width * weights[column]);
+			UiText.Draw(gui, _levelHeader[column], Color.Style.Text.Muted, LevelCell(row, column), size,
+				LevelAlign(column));
 		}
 	}
 
-	private static void Header(ImGui gui, string[] titles)
-	{
-		gui.TableNextRow();
-
-		foreach (string title in titles)
-		{
-			gui.TableNextColumn();
-			gui.Text(title.AsSpan(), UiText.Muted(gui));
-		}
-	}
-
-	/// <summary>One level of the run; its name is the button that opens it.</summary>
+	/// <summary>One level of the run on a tile of its own; the whole tile opens it.</summary>
 	private static bool DrawLevelRow(ImGui gui, LevelRow level)
 	{
-		ImTextSettings right = new(gui.Style.Layout.TextSize, 1f);
+		ImRect tile = UiMetrics.Row(gui, _levelRows);
+		float size = gui.Style.Layout.TextSize;
 
-		gui.TableNextRow();
-		gui.TableNextColumn();
-		gui.Text(UiNumbers.Text(level.Index).AsSpan(), UiText.Muted(gui));
-		gui.TableNextColumn();
-		bool clicked = gui.Button(level.Title.AsSpan());
-		gui.TableNextColumn();
-		gui.Text(level.Status.AsSpan(), level.StatusColour);
-		gui.TableNextColumn();
-		gui.Text(level.Attempts.AsSpan(), in right, UiText.Default(gui));
-		gui.TableNextColumn();
-		gui.Text(level.Duration.AsSpan(), in right, UiText.Default(gui));
+		gui.Canvas.Rect(tile, Color.Style.Surface.Tile, tile.H * 0.2f);
+
+		bool clicked = UiWidgets.Clickable(gui, tile);
+		ImRect row = Inner(gui, tile);
+
+		UiText.Draw(gui, UiNumbers.Text(level.Index), Color.Style.Text.Muted, LevelCell(row, 0), size, 0f);
+		UiText.Draw(gui, level.Name, Color.Style.Text.LevelName, LevelCell(row, 1), size, 0f);
+		UiText.Draw(gui, level.Author, Color.Style.Text.Muted, LevelCell(row, 2), size, 0f);
+		UiText.Draw(gui, level.Status, level.StatusColour, LevelCell(row, 3), size, 0f);
+		UiText.Draw(gui, level.Attempts, Color.Style.Text.Default, LevelCell(row, 4), size, 1f);
+		UiText.Draw(gui, level.Duration, Color.Style.Text.Default, LevelCell(row, 5), size, 1f);
 
 		return clicked;
+	}
+
+	/// <summary>The words read from the left, the counts from the right.</summary>
+	private static float LevelAlign(int column)
+	{
+		return column >= 4 ? 1f : 0f;
+	}
+
+	private static ImRect LevelCell(ImRect row, int column)
+	{
+		return UiWidgets.Cell(row, _levelWeights, column);
+	}
+
+	/// <summary>The tile with room left and right, so the text does not touch its edges.</summary>
+	private static ImRect Inner(ImGui gui, ImRect tile)
+	{
+		float pad = gui.Style.Layout.Spacing * 1.5f;
+
+		return new ImRect(tile.X + pad, tile.Y, tile.W - pad * 2f, tile.H);
 	}
 }

@@ -16,8 +16,8 @@ public enum ImWindowAnchor
 }
 
 /// <summary>
-///     Places an Imui window the first time it appears and then gets out of the way, so a window the player dragged
-///     somewhere stays where they put it.
+///     Places an Imui window the first time it appears and then only sizes it, so a window the player dragged
+///     somewhere stays where they put it while it grows and shrinks with what it holds.
 /// </summary>
 public static class ImWindowPlacement
 {
@@ -30,9 +30,7 @@ public static class ImWindowPlacement
 
 		if (gui.WindowManager.TryFindWindow(windowId) >= 0)
 		{
-			ref readonly ImRect existing = ref gui.WindowManager.GetWindowState(windowId).Rect;
-
-			return Clamp(new ImRect(existing.X, existing.Top - height, width, height), screen, margin);
+			return Resize(gui, windowId, width, height, screen, margin);
 		}
 
 		ImRect placed = anchor switch
@@ -53,6 +51,20 @@ public static class ImWindowPlacement
 		};
 
 		return Clamp(placed, screen, margin);
+	}
+
+	/// <summary>
+	///     Imui only takes a movable window's rect the frame it is created, so the new size is written into the
+	///     window's own state. The top edge stays put and the window grows downward.
+	/// </summary>
+	private static ImRect Resize(ImGui gui, uint windowId, float width, float height, ImRect screen, float margin)
+	{
+		ImRect existing = gui.WindowManager.GetWindowState(windowId).Rect;
+		ImRect resized = Clamp(new ImRect(existing.X, existing.Top - height, width, height), screen, margin);
+
+		gui.WindowManager.GetWindowState(windowId).Rect = resized;
+
+		return resized;
 	}
 
 	private static ImRect Clamp(ImRect rect, ImRect screen, float margin)

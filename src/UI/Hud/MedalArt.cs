@@ -57,7 +57,7 @@ public class MedalArt : IDisposable
 
 		if (medal == UiMedal.Supercoin)
 		{
-			Paint(copy, Color.Style.Status.FreeSkip);
+			Paint(copy, Color.HudStyle.Status.FreeSkip);
 		}
 
 		_copies[medal] = copy;

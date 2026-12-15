@@ -49,6 +49,8 @@ public class WelcomeWindow : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		UiTheme.Read(gui);
+
 		if (!Visible)
 		{
 			return;

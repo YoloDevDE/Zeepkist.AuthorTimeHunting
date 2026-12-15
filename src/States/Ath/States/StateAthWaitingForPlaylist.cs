@@ -5,7 +5,6 @@ using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
 using ZeepkistNetworking;
-using ZeepSDK.Multiplayer;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
@@ -17,8 +16,6 @@ namespace AuthorTimeHunting.States.Ath.States;
 public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(phase, phase.Ath)
 {
 	private const int _roundTimeSeconds = 86400;
-	private const int _pushDelay = 2500;
-	private const int _settleDelay = 500;
 	private const int _retryDelay = 500;
 	private const int _playlistAttempts = 3;
 
@@ -56,9 +53,8 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 
 		if (!AthController.Ctx.Settings.RandomPlaylist)
 		{
-			await Task.Delay(_pushDelay, stopped);
-			MultiplayerApi.UpdateServerPlaylist();
-			await Task.Delay(_settleDelay, stopped);
+			await PlaylistService.PushLobbyPlaylist();
+			stopped.ThrowIfCancellationRequested();
 			Controller.InvokeFinish();
 			return;
 		}
