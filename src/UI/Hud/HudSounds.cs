@@ -52,6 +52,20 @@ public class HudSounds : IDisposable
 
 	private const float _ownPitch = 1f;
 
+	private const float _now = 0f;
+
+	/// <summary>Where the medal warnings sit above the lamps' chord, in semitones: a fourth, a fifth, a minor third.</summary>
+	private const int _warningStep = 5;
+
+	private const int _alertStep = 7;
+
+	private const int _missedStep = 3;
+
+	/// <summary>The gap between the two hits of the alert, and between the two chords of a missed medal falling.</summary>
+	private const float _hitGap = 0.15f;
+
+	private const float _fallGap = 0.22f;
+
 	/// <summary>The partials every clip is built from, as a share of the fundamental.</summary>
 	private static readonly float[] _partials = [1f, 0.34f, 0.16f, 0.07f];
 
@@ -61,11 +75,8 @@ public class HudSounds : IDisposable
 	/// <summary>A major chord as pitch ratios: the root, the major third, the fifth.</summary>
 	private static readonly float[] _majorChord = [1f, 1.2599f, 1.4983f];
 
-	/// <summary>The medal getting tight.</summary>
-	private static readonly Tone[] _warningNotes = [new(587f, 0f, 0.18f)];
-
-	/// <summary>The medal about to be gone.</summary>
-	private static readonly Tone[] _alertNotes = [new(880f, 0f, 0.1f), new(880f, 0.15f, 0.1f)];
+	/// <summary>A minor chord: the root, the minor third, the fifth.</summary>
+	private static readonly float[] _minorChord = [1f, 1.1892f, 1.4983f];
 
 	/// <summary>The author time taken: C major rolled up an octave and left to ring.</summary>
 	private static readonly Tone[] _authorNotes =
@@ -77,9 +88,6 @@ public class HudSounds : IDisposable
 	private static readonly Tone[] _goldNotes =
 		[new(392f, 0f, 0.5f), new(493.88f, 0.08f, 0.45f), new(587.33f, 0.16f, 0.5f)];
 
-	/// <summary>The author time going past.</summary>
-	private static readonly Tone[] _missedNotes = [new(415f, 0f, 0.16f), new(311f, 0.18f, 0.32f)];
-
 	/// <summary>The run clock turning yellow: two soft notes down.</summary>
 	private static readonly Tone[] _clockLowNotes = [new(784f, 0f, 0.18f), new(659.25f, 0.16f, 0.3f)];
 
@@ -89,8 +97,6 @@ public class HudSounds : IDisposable
 
 	/// <summary>The run is over: an octave up, the low note first and the high one left to ring.</summary>
 	private static readonly Tone[] _runOverNotes = [new(523.25f, 0f, 0.35f), new(1046.5f, 0.25f, 0.9f)];
-
-	private Sound _alert;
 
 	private Sound _author;
 
@@ -109,21 +115,14 @@ public class HudSounds : IDisposable
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
 	private bool _made;
 
-	private Sound _missed;
-
 	private Sound _runOver;
 
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
 
-	private Sound _warning;
-
 	public void Dispose()
 	{
 		Release(_beep);
-		Release(_warning);
-		Release(_alert);
-		Release(_missed);
 		Release(_author);
 		Release(_gold);
 		Release(_clockLow);
@@ -132,9 +131,6 @@ public class HudSounds : IDisposable
 		ReleaseCountdown();
 
 		_beep = default;
-		_warning = default;
-		_alert = default;
-		_missed = default;
 		_author = default;
 		_gold = default;
 		_clockLow = default;
@@ -146,62 +142,67 @@ public class HudSounds : IDisposable
 	public void Lamp()
 	{
 		Make();
-		Chord(Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value));
+		Chord(Root(), _majorChord, _now);
 	}
 
 	/// <summary>The release: the same chord one step higher, the way Trackmania counts.</summary>
 	public void Go()
 	{
 		Make();
-		Chord(Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value + Plugin.Instance.MyConfig.StartLightGoStep.Value));
+		Chord(Root() * Semitones(Plugin.Instance.MyConfig.StartLightGoStep.Value), _majorChord, _now);
 	}
 
+	/// <summary>The medal getting tight: the start's beep, one major chord a fourth above the lamps.</summary>
 	public void Warning()
 	{
 		Make();
-		Play(_warning, default, _ownPitch, _fullVolume);
+		Chord(Root() * Semitones(_warningStep), _majorChord, _now);
 	}
 
+	/// <summary>The medal about to be gone: two quick minor chords a fifth above the lamps.</summary>
 	public void Alert()
 	{
 		Make();
-		Play(_alert, default, _ownPitch, _fullVolume);
+		Chord(Root() * Semitones(_alertStep), _minorChord, _now);
+		Chord(Root() * Semitones(_alertStep), _minorChord, _hitGap);
 	}
 
+	/// <summary>The medal gone: a minor chord falling from a minor third above the lamps onto them.</summary>
 	public void Missed()
 	{
 		Make();
-		Play(_missed, default, _ownPitch, _fullVolume);
+		Chord(Root() * Semitones(_missedStep), _minorChord, _now);
+		Chord(Root(), _minorChord, _fallGap);
 	}
 
 	public void Author()
 	{
 		Make();
-		Play(_author, default, _ownPitch, _fullVolume);
+		Play(_author, default, _ownPitch, _fullVolume, _now);
 	}
 
 	public void Gold()
 	{
 		Make();
-		Play(_gold, default, _ownPitch, _fullVolume);
+		Play(_gold, default, _ownPitch, _fullVolume, _now);
 	}
 
 	public void ClockLow()
 	{
 		Make();
-		Play(_clockLow, default, _ownPitch, _fullVolume);
+		Play(_clockLow, default, _ownPitch, _fullVolume, _now);
 	}
 
 	public void LastSkip()
 	{
 		Make();
-		Play(_lastSkip, default, _ownPitch, _fullVolume);
+		Play(_lastSkip, default, _ownPitch, _fullVolume, _now);
 	}
 
 	public void RunOver()
 	{
 		Make();
-		Play(_runOver, default, _ownPitch, _fullVolume);
+		Play(_runOver, default, _ownPitch, _fullVolume, _now);
 	}
 
 	private void Make()
@@ -214,9 +215,6 @@ public class HudSounds : IDisposable
 		_made = true;
 		_beep = Beep();
 		_countdown = Softened();
-		_warning = Clip(_warningNotes);
-		_alert = Clip(_alertNotes);
-		_missed = Clip(_missedNotes);
 		_author = Clip(_authorNotes);
 		_gold = Clip(_goldNotes);
 		_clockLow = Clip(_clockLowNotes);
@@ -230,12 +228,18 @@ public class HudSounds : IDisposable
 		return Mathf.Pow(2f, semitones / _semitonesPerOctave);
 	}
 
-	/// <summary>The beep at every note of a major chord on <paramref name="root" />, all at once.</summary>
-	private void Chord(float root)
+	/// <summary>Where the lamps' chord sits: the recording moved by the Start Light Pitch setting.</summary>
+	private static float Root()
 	{
-		foreach (float ratio in _majorChord)
+		return Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value);
+	}
+
+	/// <summary>The beep at every note of <paramref name="chord" /> on <paramref name="root" />, all at once.</summary>
+	private void Chord(float root, float[] chord, float delaySeconds)
+	{
+		foreach (float ratio in chord)
 		{
-			Play(_beep, _countdown, root * ratio, _chordVolume);
+			Play(_beep, _countdown, root * ratio, _chordVolume, delaySeconds);
 		}
 	}
 
@@ -243,7 +247,7 @@ public class HudSounds : IDisposable
 	///     Started paused so the volume is on it before its first sample is heard, which is the difference between
 	///     a beep and a beep with a click in front of it.
 	/// </summary>
-	private static void Play(Sound sound, ChannelGroup group, float pitch, float volume)
+	private static void Play(Sound sound, ChannelGroup group, float pitch, float volume, float delaySeconds)
 	{
 		if (!sound.hasHandle())
 		{
@@ -259,7 +263,21 @@ public class HudSounds : IDisposable
 
 		channel.setVolume(Volume() * volume);
 		channel.setPitch(pitch);
+		Delay(channel, delaySeconds);
 		channel.setPaused(false);
+	}
+
+	/// <summary>Holds a channel back by its delay on FMOD's own clock, so a phrase keeps its rhythm.</summary>
+	private static void Delay(Channel channel, float seconds)
+	{
+		if (seconds <= 0f)
+		{
+			return;
+		}
+
+		RuntimeManager.CoreSystem.getSoftwareFormat(out int sampleRate, out _, out _);
+		channel.getDSPClock(out _, out ulong parentClock);
+		channel.setDelay(parentClock + (ulong)(seconds * sampleRate), 0, false);
 	}
 
 	/// <summary>A channel group of its own with a low-pass on it, so the beep loses its rasp and nothing else does.</summary>

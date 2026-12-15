@@ -120,6 +120,8 @@ This one stops trying. ATH now draws its own game.
   is a plain one with only its symbol in color.
 - **Your own lobby is kept.** Starting ATH in a lobby you host with nobody else in it runs the hunt right there
   instead of leaving it for a new one.
+- **Medal warnings in tune.** The medal getting tight, about to be gone and gone are now the start lights' own beep
+  as chords: a major chord, two quick minor ones, and a minor chord falling - in the same key as the start.
 - **The clock speaks up.** Two soft notes when the run clock turns yellow, three urgent ones when the next penalty
   skip would end the run, and an octave going up when the clock runs out.
 - **A penalty hurts.** A penalty skip plays the game's own "Blargh" from a crash.

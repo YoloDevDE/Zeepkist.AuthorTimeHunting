@@ -13,9 +13,9 @@ namespace AuthorTimeHunting.States.Ath;
 public class AthCtx
 {
 	private const int _retries = 3;
-	private bool _previousTimeRunningLowState;
 
 	private bool _previousTimeAfterSkipRunningLowState;
+	private bool _previousTimeRunningLowState;
 
 	public AthCtx(RunSettings settings)
 	{

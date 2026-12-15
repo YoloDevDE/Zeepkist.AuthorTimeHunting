@@ -314,8 +314,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			view.GoldMedals, Color.Zeepkist.Medal.Gold, roll);
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view, roll);
 
-		gui.Canvas.Text(view.TimeLeft.AsSpan(), Color.Style.Status.Positive, body.Row(_scoreSize), text * _scoreSize,
-			0.5f);
+		gui.Canvas.Text(view.TimeLeft.AsSpan(), Color.Style.Status.Positive, body.Row(_scoreSize), text * _scoreSize);
 
 		_scoreFade.End(gui);
 	}
