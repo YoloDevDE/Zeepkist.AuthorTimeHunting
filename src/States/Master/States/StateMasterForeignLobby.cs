@@ -1,6 +1,39 @@
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
+using AuthorTimeHunting.Util;
+using ZeepkistClient;
 
 namespace AuthorTimeHunting.States.Master.States;
 
-/// <summary>The player is in a lobby no hunt belongs to. ATH leaves it alone and only waits for a start.</summary>
-public class StateMasterForeignLobby(AthMasterController controller) : MasterState(controller);
+/// <summary>
+///     The player is in a lobby no hunt belongs to. ATH leaves it alone and only waits for a start - and a lobby
+///     the player hosts all alone is taken over on a start instead of left for a new one.
+/// </summary>
+public class StateMasterForeignLobby(AthMasterController controller) : MasterState(controller)
+{
+	public override void OnStartRequested()
+	{
+		if (!IsOwnEmptyLobby())
+		{
+			base.OnStartRequested();
+
+			return;
+		}
+
+		IGamemode gamemode = AthMaster.Services.Gamemodes.Selected;
+
+		Logger.LogInfo("StateMasterForeignLobby: The player hosts this lobby alone, the hunt starts in it.");
+		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
+		AthMaster.Services.Loading.Show("Taking over your lobby");
+		AthMaster.Services.Loading.ShowWelcome(gamemode);
+		AthMaster.Services.Loading.Reveal();
+		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode));
+	}
+
+	/// <summary>Hosted by the player, with nobody else in it - the same as the lobby a start would open.</summary>
+	private static bool IsOwnEmptyLobby()
+	{
+		return GameStateObserver.IsInOnlineLobby && ZeepkistNetwork.IsMasterClient && ZeepkistNetwork.PlayerList.Count == 1;
+	}
+}

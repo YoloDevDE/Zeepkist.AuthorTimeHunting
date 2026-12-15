@@ -117,6 +117,8 @@ This one stops trying. ATH now draws its own game.
 - **Skip where you look.** The bar's right column is the Skip button itself, with what the next skip costs on it,
   and Broken under it. The controls that slide out are only the run's now - Pause, Restart, Stop - and every button
   is a plain one with only its symbol in color.
+- **Your own lobby is kept.** Starting ATH in a lobby you host with nobody else in it runs the hunt right there
+  instead of leaving it for a new one.
 - **A penalty hurts.** A penalty skip plays the game's own "Blargh" from a crash.
 - **The finish times line up.** Your time, the medal time and the difference stand in one table, label and value
   each in their own column.
