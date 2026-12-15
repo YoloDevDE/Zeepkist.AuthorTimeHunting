@@ -102,7 +102,7 @@ public class RaceTimeDisplay : IDisposable
 
 	private readonly MedalSpriteAsset _medals = new();
 
-	private readonly HudSounds _sounds = new();
+	private readonly HudSounds _sounds;
 
 	private readonly FinishVerdict _verdict = new();
 
@@ -131,8 +131,10 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Whether the label took the medal sprites. If it did not, the two letters stand in.</summary>
 	private bool _sprites;
 
-	public RaceTimeDisplay()
+	public RaceTimeDisplay(HudSounds sounds)
 	{
+		_sounds = sounds;
+
 		GameObject host = new(nameof(RaceTimeDisplay)) { hideFlags = HideFlags.HideAndDontSave };
 
 		Object.DontDestroyOnLoad(host);
@@ -174,7 +176,6 @@ public class RaceTimeDisplay : IDisposable
 	public void Dispose()
 	{
 		Restore();
-		_sounds.Dispose();
 		_medals.Dispose();
 		_banner.Dispose();
 

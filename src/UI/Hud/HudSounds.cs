@@ -80,6 +80,16 @@ public class HudSounds : IDisposable
 	/// <summary>The author time going past.</summary>
 	private static readonly Tone[] _missedNotes = [new(415f, 0f, 0.16f), new(311f, 0.18f, 0.32f)];
 
+	/// <summary>The run clock turning yellow: two soft notes down.</summary>
+	private static readonly Tone[] _clockLowNotes = [new(784f, 0f, 0.18f), new(659.25f, 0.16f, 0.3f)];
+
+	/// <summary>The next penalty skip would end the run: three notes down, more urgent than the yellow.</summary>
+	private static readonly Tone[] _lastSkipNotes =
+		[new(880f, 0f, 0.14f), new(698.46f, 0.15f, 0.14f), new(587.33f, 0.3f, 0.4f)];
+
+	/// <summary>The run is over: an octave up, the low note first and the high one left to ring.</summary>
+	private static readonly Tone[] _runOverNotes = [new(523.25f, 0f, 0.35f), new(1046.5f, 0.25f, 0.9f)];
+
 	private Sound _alert;
 
 	private Sound _author;
@@ -87,15 +97,21 @@ public class HudSounds : IDisposable
 	/// <summary>The recorded countdown beep every lamp is played from.</summary>
 	private Sound _beep;
 
+	private Sound _clockLow;
+
 	/// <summary>Where the beeps are played, through <see cref="_softener" />.</summary>
 	private ChannelGroup _countdown;
 
 	private Sound _gold;
 
+	private Sound _lastSkip;
+
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
 	private bool _made;
 
 	private Sound _missed;
+
+	private Sound _runOver;
 
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
@@ -110,6 +126,9 @@ public class HudSounds : IDisposable
 		Release(_missed);
 		Release(_author);
 		Release(_gold);
+		Release(_clockLow);
+		Release(_lastSkip);
+		Release(_runOver);
 		ReleaseCountdown();
 
 		_beep = default;
@@ -118,6 +137,9 @@ public class HudSounds : IDisposable
 		_missed = default;
 		_author = default;
 		_gold = default;
+		_clockLow = default;
+		_lastSkip = default;
+		_runOver = default;
 	}
 
 	/// <summary>A red or amber lamp: the beep as a major chord.</summary>
@@ -164,6 +186,24 @@ public class HudSounds : IDisposable
 		Play(_gold, default, _ownPitch, _fullVolume);
 	}
 
+	public void ClockLow()
+	{
+		Make();
+		Play(_clockLow, default, _ownPitch, _fullVolume);
+	}
+
+	public void LastSkip()
+	{
+		Make();
+		Play(_lastSkip, default, _ownPitch, _fullVolume);
+	}
+
+	public void RunOver()
+	{
+		Make();
+		Play(_runOver, default, _ownPitch, _fullVolume);
+	}
+
 	private void Make()
 	{
 		if (_made)
@@ -179,6 +219,9 @@ public class HudSounds : IDisposable
 		_missed = Clip(_missedNotes);
 		_author = Clip(_authorNotes);
 		_gold = Clip(_goldNotes);
+		_clockLow = Clip(_clockLowNotes);
+		_lastSkip = Clip(_lastSkipNotes);
+		_runOver = Clip(_runOverNotes);
 	}
 
 	/// <summary>A pitch ratio: 0 is the recording itself, 12 an octave up.</summary>

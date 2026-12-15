@@ -15,6 +15,7 @@ public class StateAthStopping(AthController controller) : AthState(controller)
 		try
 		{
 			AthController.Ctx.CurrentLevel?.Stop();
+			AnnounceRunOver();
 
 			AthController.Services.LevelSummary.Hide();
 
@@ -39,6 +40,17 @@ public class StateAthStopping(AthController controller) : AthState(controller)
 				Logger.LogError(e);
 			}
 		}
+	}
+
+	/// <summary>An octave up when the clock ran out - the run ended on its own, not because somebody stopped it.</summary>
+	private void AnnounceRunOver()
+	{
+		if (!AthController.Ctx.IsTimeOver())
+		{
+			return;
+		}
+
+		AthController.Services.Sounds.RunOver();
 	}
 
 	private RunRecord BuildRecord()

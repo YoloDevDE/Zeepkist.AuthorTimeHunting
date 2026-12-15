@@ -22,6 +22,7 @@ public class ModServices
 	public ModServices()
 	{
 		Playlist = new PlaylistService(WorkshopDownloads);
+		RaceTime = new RaceTimeDisplay(Sounds);
 		Toolbar = new AthToolbar(this);
 		DebugToolbar = new AthDebugToolbar(this);
 		Health = new HealthService(GraphQL);
@@ -64,7 +65,10 @@ public class ModServices
 
 	public LevelSummaryOverlay LevelSummary { get; }
 
-	public RaceTimeDisplay RaceTime { get; } = new();
+	/// <summary>Everything the mod says out loud, shared by the race timer and the run's states.</summary>
+	public HudSounds Sounds { get; } = new();
+
+	public RaceTimeDisplay RaceTime { get; }
 
 	public SplitsOverlay Splits { get; } = new();
 

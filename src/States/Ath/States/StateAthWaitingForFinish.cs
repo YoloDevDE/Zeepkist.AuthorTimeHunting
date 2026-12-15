@@ -90,9 +90,15 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 			return;
 		}
 
+		if (AthController.Ctx.CheckAndNotifyTimeAfterSkipRunningLow())
+		{
+			AthController.Services.Sounds.ClockLow();
+		}
+
 		if (AthController.Ctx.CheckAndNotifyTimeRunningLow())
 		{
 			FrogNotification.Info("<b>Time is running low!</b><br>A 'Penalty-Skip' will end the run!", 10f);
+			AthController.Services.Sounds.LastSkip();
 		}
 	}
 

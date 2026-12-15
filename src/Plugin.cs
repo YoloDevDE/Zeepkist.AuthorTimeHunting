@@ -111,6 +111,7 @@ public class Plugin : BaseUnityPlugin
 		Services.Silence.Restore();
 		RemoveDrawers();
 		Services.RaceTime.Dispose();
+		Services.Sounds.Dispose();
 		Services.Loading.Dispose();
 		Services.Thumbnail.Dispose();
 		Services.MenuBackground.Dispose();

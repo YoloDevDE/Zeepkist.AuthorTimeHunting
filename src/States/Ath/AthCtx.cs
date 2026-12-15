@@ -15,6 +15,8 @@ public class AthCtx
 	private const int _retries = 3;
 	private bool _previousTimeRunningLowState;
 
+	private bool _previousTimeAfterSkipRunningLowState;
+
 	public AthCtx(RunSettings settings)
 	{
 		Settings = settings;
@@ -92,6 +94,15 @@ public class AthCtx
 		bool currentState = IsTimeRunningLow;
 		bool shouldNotify = currentState && !_previousTimeRunningLowState;
 		_previousTimeRunningLowState = currentState;
+		return shouldNotify;
+	}
+
+	/// <summary>Whether the clock has just turned yellow: one more penalty and the next one ends the run.</summary>
+	public bool CheckAndNotifyTimeAfterSkipRunningLow()
+	{
+		bool currentState = IsTimeAfterSkipRunningLow;
+		bool shouldNotify = currentState && !_previousTimeAfterSkipRunningLowState;
+		_previousTimeAfterSkipRunningLowState = currentState;
 		return shouldNotify;
 	}
 
