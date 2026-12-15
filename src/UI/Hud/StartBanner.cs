@@ -17,7 +17,10 @@ public class StartBanner
 	private const float _rollSeconds = 0.35f;
 
 	/// <summary>How far the numbers travel while rolling, in ems: the old one up and out, the new one up and in.</summary>
-	private const float _rollTravel = 0.7f;
+	private const float _rollTravel = 0.5f;
+
+	/// <summary>The banner's size against the game's "Round ending :)", which is far bigger than a caption needs.</summary>
+	private const float _scale = 0.5f;
 
 	/// <summary>The width every digit is drawn at, so the old number and the new one can sit on the same spot.</summary>
 	private const float _digitWidth = 0.6f;
@@ -240,6 +243,7 @@ public class StartBanner
 
 		_label = copy.GetComponent<TMP_Text>();
 		_label.enableAutoSizing = false;
+		_label.fontSize *= _scale;
 		_label.enableWordWrapping = false;
 		_lampGlyph = GlyphChoice.First(_label, _lampGlyphs);
 	}

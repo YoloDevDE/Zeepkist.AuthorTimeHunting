@@ -97,14 +97,15 @@ public static class UiWidgets
 	}
 
 	/// <summary>
-	///     A button filled with its accent, its symbol and its word side by side in the middle. It stands up under
-	///     the pointer and sinks while held, like <see cref="IconTile" />.
+	///     A plain button, its symbol in the accent and its word side by side in the middle. It stands up under the
+	///     pointer and sinks while held, like <see cref="IconTile" />.
 	/// </summary>
 	public static bool ActionButton(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 accent, bool enabled)
 	{
 		if (!enabled)
 		{
-			DrawAction(gui, rect, icon, label, Color.Style.Surface.Track, Color.Style.Text.Muted);
+			DrawAction(gui, rect, icon, label, Color.Style.Surface.Track, Color.Style.Text.Muted,
+				Color.Style.Text.Muted);
 
 			return false;
 		}
@@ -117,7 +118,34 @@ public static class UiWidgets
 		ImRect drawn = Lift(rect, hover, press);
 
 		Outline(gui, drawn, drawn.H * 0.2f);
-		DrawAction(gui, drawn, icon, label, Shade(accent, hover, press), Color.Style.Surface.White);
+		DrawAction(gui, drawn, icon, label, Face(hover, press), accent, Color.Style.Surface.White);
+
+		return clicked;
+	}
+
+	/// <summary>
+	///     A plain button with its symbol and word on the left and a value on the right, such as what pressing it
+	///     would cost.
+	/// </summary>
+	public static bool ValueButton(ImGui gui, ImRect rect, UiIcon icon, string label, string value,
+		Color32 valueColour, bool enabled)
+	{
+		if (!enabled)
+		{
+			DrawValue(gui, rect, icon, label, value, Color.Style.Surface.Track, Color.Style.Text.Muted, valueColour);
+
+			return false;
+		}
+
+		uint id = gui.GetNextControlId();
+		bool clicked = gui.InvisibleButton(id, rect);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		float press = UiMotion.Press(id, gui.IsControlActive(id));
+
+		ImRect drawn = Lift(rect, hover, press);
+
+		Outline(gui, drawn, drawn.H * 0.2f);
+		DrawValue(gui, drawn, icon, label, value, Face(hover, press), Color.Style.Surface.White, valueColour);
 
 		return clicked;
 	}
@@ -286,7 +314,8 @@ public static class UiWidgets
 	}
 
 	/// <summary>Symbol and word as one group, centered. A word too long for the button shrinks rather than overlap.</summary>
-	private static void DrawAction(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 back, Color32 front)
+	private static void DrawAction(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 back, Color32 glyphColour,
+		Color32 front)
 	{
 		float size = Mathf.Min(gui.Style.Layout.TextSize * 1.1f, rect.H * 0.42f);
 		float glyph = rect.H * 0.48f;
@@ -296,8 +325,24 @@ public static class UiWidgets
 		float x = rect.X + (rect.W - glyph - gap - text) * 0.5f;
 
 		gui.Canvas.Rect(rect, back, rect.H * 0.2f);
-		UiIcons.Draw(gui, new ImRect(x, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph), icon, front);
+		UiIcons.Draw(gui, new ImRect(x, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph), icon, glyphColour);
 		UiText.Draw(gui, label, front, new ImRect(x + glyph + gap, rect.Y, text, rect.H), size, 0f);
+	}
+
+	private static void DrawValue(ImGui gui, ImRect rect, UiIcon icon, string label, string value, Color32 back,
+		Color32 front, Color32 valueColour)
+	{
+		float size = Mathf.Min(gui.Style.Layout.TextSize * 0.95f, rect.H * 0.5f);
+		float glyph = rect.H * 0.5f;
+		float pad = rect.H * 0.3f;
+		float gap = rect.H * 0.2f;
+		ImRect inner = new(rect.X + pad, rect.Y, rect.W - pad * 2f, rect.H);
+
+		gui.Canvas.Rect(rect, back, rect.H * 0.2f);
+		UiIcons.Draw(gui, new ImRect(inner.X, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph), icon, front);
+		UiText.Draw(gui, label, front, new ImRect(inner.X + glyph + gap, rect.Y, inner.W - glyph - gap, rect.H), size,
+			0f);
+		UiText.Draw(gui, value, valueColour, inner, size, 1f);
 	}
 
 	/// <summary>The button under the pointer stands up, and the one being held sinks past where it started.</summary>

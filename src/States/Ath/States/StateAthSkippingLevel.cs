@@ -1,5 +1,7 @@
-﻿using AuthorTimeHunting.States.Ath.StateMachine;
+﻿using System;
+using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
+using FMODSyntax;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
@@ -69,10 +71,30 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	private void HandleTimeExpiredSkip()
 	{
 		FrogNotification.Error("Well.. I tried to warn you.. Hunt is over once the level is loaded.", 10f);
+		Blargh();
 	}
 
 	private void HandlePenaltySkip()
 	{
 		FrogNotification.Error("'Penalty-Skip' used");
+		Blargh();
+	}
+
+	/// <summary>The game's own sound for a soapbox driver losing his head - what a penalty feels like.</summary>
+	private static void Blargh()
+	{
+		if (!Plugin.Instance.MyConfig.Sounds.Value)
+		{
+			return;
+		}
+
+		try
+		{
+			AudioEvents.Blarghl.Play();
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"StateAthSkippingLevel: Could not play the penalty sound: {e.Message}");
+		}
 	}
 }

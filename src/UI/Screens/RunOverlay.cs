@@ -46,14 +46,6 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>How big the medal counts are, as a multiple of the theme's text.</summary>
 	private const float _countSize = 1.15f;
 
-	/// <summary>How big the skip inventory's text is, as a multiple of the theme's text.</summary>
-	private const float _smallSize = 0.85f;
-
-	/// <summary>How strongly the next skip's color shows through behind it.</summary>
-	private const byte _pillAlpha = 46;
-
-	private const string _nextSkipLabel = "Next skip";
-
 	/// <summary>How long the controls take to slide all the way out, or back in.</summary>
 	private const float _revealSeconds = 0.18f;
 
@@ -325,27 +317,10 @@ public class RunOverlay : IZeepGUIDrawer
 		DrawCount(gui, new ImRect(rect.X + third * 2f, y, third, row), view.Penalties, Color.Style.Status.Penalty);
 	}
 
-	/// <summary>What the next skip does, centered in its column.</summary>
+	/// <summary>Skip, with what it would cost, over Broken.</summary>
 	private static void DrawSkips(ImGui gui, RunHudView view, ImRect rect)
 	{
-		float row = rect.H * 0.5f;
-
-		DrawNextSkip(gui, view, new ImRect(rect.X, rect.Y + row * 0.5f, rect.W, row));
-	}
-
-	/// <summary>A pill tinted in the next skip's color, saying what it would do.</summary>
-	private static void DrawNextSkip(ImGui gui, RunHudView view, ImRect row)
-	{
-		float size = gui.Style.Layout.TextSize * _smallSize;
-		float pad = row.H * 0.4f;
-		Color32 tint = view.SkipCostColour;
-		ImRect inner = new(row.X + pad, row.Y, row.W - pad * 2f, row.H);
-
-		tint.a = _pillAlpha;
-		gui.Canvas.Rect(row, tint, row.H * 0.5f);
-
-		UiText.Draw(gui, _nextSkipLabel, UiText.Muted(gui), inner, size, 0f);
-		UiText.Draw(gui, view.NextSkip, view.SkipCostColour, inner, size, 1f);
+		ControlPanel.Skips(gui, rect, view);
 	}
 
 	/// <summary>The square an icon of a count sits in, at the left of its third.</summary>

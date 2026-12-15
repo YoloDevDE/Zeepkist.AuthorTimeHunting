@@ -113,7 +113,13 @@ This one stops trying. ATH now draws its own game.
 - **A sound for every medal.** Taking the author time plays a bright chord rolled up an octave, a new gold a shorter
   one - once per finish, however often you respawn after it.
 - **The Run Bar cheers along.** A new author medal turns its count green, rolls it over to the next number and lets
-  it settle back. The free skip slots are gone from the bar; the next skip stays.
+  it settle back.
+- **Skip where you look.** The bar's right column is the Skip button itself, with what the next skip costs on it,
+  and Broken under it. The controls that slide out are only the run's now - Pause, Restart, Stop - and every button
+  is a plain one with only its symbol in color.
+- **A penalty hurts.** A penalty skip plays the game's own "Blargh" from a crash.
+- **A smaller Start Banner.** The attempt and the lamps are half the size, and closer together. The start lights
+  sit an octave lower by default, with the green one a fifth above.
 - **The time sits under the medal.** After a finish, your time, the author time - the gold time for a new gold -
   and the gap between them stand right under the verdict, above "Respawn to continue", instead of further down the
   screen.

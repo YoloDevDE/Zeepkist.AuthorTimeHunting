@@ -13,7 +13,7 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The five things a player does to a running hunt: skip, report broken, pause, restart, stop.
-///     Two labelled groups in the Run Controls under <see cref="RunOverlay" />, icon tiles on the main menu.
+///     Skip and Broken sit in the Run Bar, the run's three in the Run Controls under it, icon tiles on the menu.
 /// </summary>
 public static class ControlPanel
 {
@@ -23,16 +23,10 @@ public static class ControlPanel
 	private const float _tileAspect = 1.05f;
 
 	/// <summary>How tall the Run Controls' buttons are, as a multiple of a normal button.</summary>
-	private const float _drawerButtons = 1.45f;
+	private const float _drawerButtons = 1.2f;
 
-	/// <summary>How tall the group headings over them are, in rows.</summary>
-	private const float _headingRows = 0.75f;
-
-	/// <summary>How much of the width the skips take. The run gets the rest.</summary>
-	private const float _skipShare = 0.44f;
-
-	/// <summary>Skip is pressed far more than Broken, so it gets most of its group.</summary>
-	private static readonly float[] _skipWeights = [0.64f, 0.36f];
+	/// <summary>Skip is pressed far more than Broken, so it gets most of the column.</summary>
+	private const float _skipShare = 0.56f;
 
 	/// <summary>Pause first and widest. Stop ends the hour, so it is the smallest to hit.</summary>
 	private static readonly float[] _runWeights = [0.42f, 0.31f, 0.27f];
@@ -40,27 +34,33 @@ public static class ControlPanel
 	/// <summary>How tall <see cref="Drawer" /> is.</summary>
 	public static float DrawerHeight(ImGui gui)
 	{
-		return gui.GetRowHeight() * _headingRows + gui.Style.Layout.InnerSpacing
-		                                         + UiMetrics.ButtonHeight(gui) * _drawerButtons;
+		return UiMetrics.ButtonHeight(gui) * _drawerButtons;
+	}
+
+	/// <summary>The Run Controls: pause, restart and stop, sized by how often they are pressed.</summary>
+	public static void Drawer(ImGui gui, ImRect rect, AthController run, RunHudView view)
+	{
+		DrawRunGroup(gui, rect, run, view);
 	}
 
 	/// <summary>
-	///     The Run Controls: the skips on the left, the run itself on the right, each under its heading. The
-	///     buttons are sized by how often they are pressed.
+	///     The two ways off a level, stacked: Skip on top with what it would cost, Broken under it. Dead unless the
+	///     lobby is racing.
 	/// </summary>
-	public static void Drawer(ImGui gui, ImRect rect, AthController run, RunHudView view)
+	public static void Skips(ImGui gui, ImRect rect, RunHudView view)
 	{
-		float groupGap = gui.Style.Layout.Spacing * 4f;
-		float skipWidth = (rect.W - groupGap) * _skipShare;
-		float runWidth = rect.W - groupGap - skipWidth;
-		ImRect heads = rect.TakeTop(gui.GetRowHeight() * _headingRows, gui.Style.Layout.InnerSpacing,
-			out ImRect buttons);
+		bool racing = GameStateObserver.IsRacing;
+		ImRect skip = rect.TakeTop(rect.H * _skipShare, gui.Style.Layout.InnerSpacing, out ImRect broken);
 
-		UiWidgets.Heading(gui, new ImRect(heads.X, heads.Y, skipWidth, heads.H), "SKIP");
-		UiWidgets.Heading(gui, new ImRect(heads.X + skipWidth + groupGap, heads.Y, runWidth, heads.H), "RUN");
+		if (UiWidgets.ValueButton(gui, skip, UiIcon.Skip, "Skip", view.NextSkip, view.SkipCostColour, racing))
+		{
+			ChatApi.SendMessage("/fs");
+		}
 
-		DrawSkipGroup(gui, new ImRect(buttons.X, buttons.Y, skipWidth, buttons.H));
-		DrawRunGroup(gui, new ImRect(buttons.X + skipWidth + groupGap, buttons.Y, runWidth, buttons.H), run, view);
+		if (UiWidgets.ActionButton(gui, broken, UiIcon.Warning, "Broken", Color.Style.Action.Broken, racing))
+		{
+			AthRequests.SkipBroken();
+		}
 	}
 
 	/// <summary>
@@ -107,24 +107,6 @@ public static class ControlPanel
 		float width = side * _buttons + gap * (_buttons - 1);
 
 		return new ImRect(row.X + (row.W - width) * 0.5f, row.Y, width, height);
-	}
-
-	/// <summary>The two ways off a level, dead unless the lobby is racing.</summary>
-	private static void DrawSkipGroup(ImGui gui, ImRect group)
-	{
-		bool racing = GameStateObserver.IsRacing;
-
-		if (UiWidgets.ActionButton(gui, Part(gui, group, _skipWeights, 0), UiIcon.Skip, "Skip",
-			    Color.Style.Action.Skip, racing))
-		{
-			ChatApi.SendMessage("/fs");
-		}
-
-		if (UiWidgets.ActionButton(gui, Part(gui, group, _skipWeights, 1), UiIcon.Warning, "Broken",
-			    Color.Style.Action.Broken, racing))
-		{
-			AthRequests.SkipBroken();
-		}
 	}
 
 	private static void DrawRunGroup(ImGui gui, ImRect group, AthController run, RunHudView view)

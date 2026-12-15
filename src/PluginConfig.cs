@@ -22,7 +22,7 @@ public class PluginConfig
 		StartLights = config.Bind("Race Timer", "Start Lights", true,
 			"Replaces the running time with three lights during the start countdown.");
 
-		StartLightPitch = config.Bind("Race Timer", "Start Light Pitch", 0,
+		StartLightPitch = config.Bind("Race Timer", "Start Light Pitch", -12,
 			new ConfigDescription("Moves the start lights' chord up or down, in semitones.",
 				new AcceptableValueRange<int>(-12, 12)));
 
