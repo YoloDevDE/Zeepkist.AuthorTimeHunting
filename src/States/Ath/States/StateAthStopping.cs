@@ -18,6 +18,7 @@ public class StateAthStopping(AthController controller) : AthState(controller)
 			AnnounceRunOver();
 
 			AthController.Services.LevelSummary.Hide();
+			AthController.Services.Recovery.Hide();
 
 			AthController.Services.History.Add(BuildRecord());
 

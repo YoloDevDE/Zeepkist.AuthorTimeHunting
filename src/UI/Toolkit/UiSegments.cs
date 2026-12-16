@@ -30,7 +30,7 @@ public static class UiSegments
 
 	/// <summary>
 	///     Draws <paramref name="text" /> centered in <paramref name="rect" />, as tall as the rect allows and narrow
-	///     enough to fit it. Digits, colons and minus signs are drawn; anything else is a gap.
+	///     enough to fit it. Digits, colons, minus and plus signs are drawn; anything else is a gap.
 	/// </summary>
 	public static void Draw(ImGui gui, ImRect rect, string text, Color32 lit, Color32 unlit)
 	{
@@ -68,6 +68,13 @@ public static class UiSegments
 			return CharacterWidth(character, height);
 		}
 
+		if (character == '+')
+		{
+			Plus(gui, x, y, height, lit);
+
+			return CharacterWidth(character, height);
+		}
+
 		Digit(gui, new ImRect(x, y, height * _digitAspect, height), Mask(character), lit, unlit);
 
 		return CharacterWidth(character, height);
@@ -94,6 +101,17 @@ public static class UiSegments
 
 		gui.Canvas.Rect(new ImRect(x, y + height * 0.25f, dot, dot), colour, dot * 0.3f);
 		gui.Canvas.Rect(new ImRect(x, y + height * 0.7f, dot, dot), colour, dot * 0.3f);
+	}
+
+	/// <summary>A plus as two crossed bars in a digit's cell. No display has one, so it has no unlit segments.</summary>
+	private static void Plus(ImGui gui, float x, float y, float height, Color32 colour)
+	{
+		float width = height * _digitAspect;
+		float t = height * _thickness;
+		float middle = y + height * 0.5f;
+
+		gui.Canvas.Rect(new ImRect(x, middle - t * 0.5f, width, t), colour, t * 0.2f);
+		gui.Canvas.Rect(new ImRect(x + (width - t) * 0.5f, middle - width * 0.5f, t, width), colour, t * 0.2f);
 	}
 
 	private static void Digit(ImGui gui, ImRect cell, int mask, Color32 lit, Color32 unlit)

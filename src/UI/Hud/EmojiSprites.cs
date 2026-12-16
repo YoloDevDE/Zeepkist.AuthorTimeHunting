@@ -16,6 +16,18 @@ public static class EmojiSprites
 
 	private const string _supercoinGlyph = "Supercoin";
 
+	/// <summary>
+	///     How long to wait before looking for the sheet again while the game has not loaded it. Looking is one of the
+	///     most expensive calls Unity has; done every frame, it halves the frame rate.
+	/// </summary>
+	private const float _searchSeconds = 10f;
+
+	private static TMP_SpriteAsset _asset;
+
+	private static float _nextSearch;
+
+	private static bool _reportedMissing;
+
 	private static Sprite _ohNo;
 
 	private static Sprite _supercoin;
@@ -30,7 +42,7 @@ public static class EmojiSprites
 				return _ohNo;
 			}
 
-			_ohNo = Cut(_emojiAsset, _ohNoGlyph);
+			_ohNo = Cut(_ohNoGlyph);
 
 			return _ohNo;
 		}
@@ -46,16 +58,15 @@ public static class EmojiSprites
 				return _supercoin;
 			}
 
-			_supercoin = Cut(_emojiAsset, _supercoinGlyph);
+			_supercoin = Cut(_supercoinGlyph);
 
 			return _supercoin;
 		}
 	}
 
-	private static Sprite Cut(string assetName, string glyphName)
+	private static Sprite Cut(string glyphName)
 	{
-		TMP_SpriteAsset asset = Resources.FindObjectsOfTypeAll<TMP_SpriteAsset>()
-			.FirstOrDefault(candidate => candidate.name == assetName);
+		TMP_SpriteAsset asset = Asset();
 
 		if (asset == null || asset.spriteSheet == null)
 		{
@@ -67,7 +78,7 @@ public static class EmojiSprites
 
 		if (character?.glyph == null)
 		{
-			Logger.LogWarning($"EmojiSprites: '{assetName}' has no glyph called '{glyphName}'.");
+			Logger.LogWarning($"EmojiSprites: '{_emojiAsset}' has no glyph called '{glyphName}'.");
 
 			return null;
 		}
@@ -80,5 +91,61 @@ public static class EmojiSprites
 		sprite.hideFlags = HideFlags.HideAndDontSave;
 
 		return sprite;
+	}
+
+	/// <summary>The emoji sheet, looked for at most every <see cref="_searchSeconds" /> while it is not loaded.</summary>
+	private static TMP_SpriteAsset Asset()
+	{
+		if (_asset != null)
+		{
+			return _asset;
+		}
+
+		if (Time.unscaledTime < _nextSearch)
+		{
+			return null;
+		}
+
+		_nextSearch = Time.unscaledTime + _searchSeconds;
+		_asset = Load();
+
+		Report();
+
+		return _asset;
+	}
+
+	/// <summary>
+	///     The sheet the way TextMeshPro itself gets it for a <c>&lt;sprite&gt;</c> tag: loaded from the sprite asset
+	///     folder on first use. Until the chat has shown one of its emoji it is in no list of loaded objects.
+	/// </summary>
+	private static TMP_SpriteAsset Load()
+	{
+		TMP_SpriteAsset loaded = Resources.Load<TMP_SpriteAsset>(TMP_Settings.defaultSpriteAssetPath + _emojiAsset);
+
+		if (loaded != null)
+		{
+			return loaded;
+		}
+
+		return Resources.FindObjectsOfTypeAll<TMP_SpriteAsset>()
+			.FirstOrDefault(candidate => candidate.name == _emojiAsset);
+	}
+
+	/// <summary>Says once that the sheet is missing, and when it turns up.</summary>
+	private static void Report()
+	{
+		if (_asset != null)
+		{
+			Logger.LogInfo($"EmojiSprites: Found '{_emojiAsset}'.");
+			return;
+		}
+
+		if (_reportedMissing)
+		{
+			return;
+		}
+
+		_reportedMissing = true;
+		Logger.LogInfo($"EmojiSprites: '{_emojiAsset}' is not loaded yet, looking again every {_searchSeconds}s.");
 	}
 }

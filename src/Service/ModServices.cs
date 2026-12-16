@@ -17,6 +17,11 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class ModServices
 {
+	/// <summary>How often the next hunt's first level is tried. Right after the game starts, Steam may not answer yet.</summary>
+	private const int _downloadTries = 5;
+
+	private const int _retryMilliseconds = 5000;
+
 	private RandomLevelService _preparedLevels;
 
 	public ModServices()
@@ -31,6 +36,7 @@ public class ModServices
 		Results = new ResultsScreen(Medals);
 		LevelSummary = new LevelSummaryOverlay(Medals);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
+		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 	}
@@ -78,6 +84,9 @@ public class ModServices
 	public HelpWindow Help { get; } = new();
 
 	public LoadingOverlay Loading { get; }
+
+	/// <summary>The cover over a wrong level while a replacement is drawn.</summary>
+	public RecoveryOverlay Recovery { get; }
 
 	/// <summary>The mod's picture on the game's loading screen while a hunt starts or runs.</summary>
 	public LoadingBackdrop LoadingBackdrop { get; }
@@ -157,7 +166,12 @@ public class ModServices
 				return;
 			}
 
-			await WorkshopDownloads.EnsureDownloadedAsync(first.ToOnlineZeepLevel());
+			if (!await DownloadAheadAsync(first))
+			{
+				Logger.LogWarning($"ModServices: The next hunt starts on '{first.Name}', but it could not be downloaded ahead.");
+				return;
+			}
+
 			LevelThumbnails.Get(first.FileUid);
 			Logger.LogInfo($"ModServices: The next hunt starts on '{first.Name}', downloaded ahead.");
 		}
@@ -165,5 +179,21 @@ public class ModServices
 		{
 			Logger.LogWarning($"ModServices: Could not prepare the next hunt's first level: {e.Message}");
 		}
+	}
+
+	/// <summary>Downloads the level, a few seconds apart until Steam answers or the tries run out.</summary>
+	private async Task<bool> DownloadAheadAsync(LevelItem level)
+	{
+		for (int attempt = 1; attempt <= _downloadTries; attempt++)
+		{
+			if (await WorkshopDownloads.EnsureDownloadedAsync(level.ToOnlineZeepLevel()))
+			{
+				return true;
+			}
+
+			await Task.Delay(_retryMilliseconds);
+		}
+
+		return false;
 	}
 }

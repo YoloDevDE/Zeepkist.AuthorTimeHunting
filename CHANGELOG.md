@@ -207,6 +207,22 @@ This one stops trying. ATH now draws its own game.
 - **A level summary about the run.** The thumbnail sits on the left with the level and how far you beat or missed
   the author time beside it - green when beaten, orange when missed. Below it, big, your medals and the time left,
   then the run history.
+- **Level pictures as card backgrounds.** On the level summary, the level just played and the one up next each fill
+  their card with the level's picture, which fades into a solid panel behind the text so every line stays readable.
+  The three medal counts under them now sit exactly under the middle of the screen, and the whole screen sits a little
+  lower under an "AUTHOR TIME HUNTING" title in the mod's purple.
+- **A wrong level is covered, not shown.** When the lobby loads something other than the level the hunt asked for -
+  its own Level A-05, say - the mod's picture now covers it with an orange "WRONG LEVEL" badge, which level did not
+  load, and a note that a replacement is being drawn, until the hunt is back on track.
+- **Broken levels say so.** A level written off as broken - by the Broken button or because its medals are
+  impossible - gets its picture dimmed on the level summary and an orange "BROKEN" stamp pressed onto it, with
+  "time refunded" under it.
+- **The time left, counted.** The clock on the level summary is the run bar's digital display now, in a calm neutral
+  color. A penalty skip shows "-5:00" next to it, a broken level the time it gives back, like "+12:32" - which then
+  slides into the clock while it counts to the new time, lighting up red or green for just that moment.
+- **The run so far as a stack.** Under them, the run is a stack of small level cards - picture, name, author, result,
+  tries and time - newest on top. The level you just played is set apart at the top and drops onto the stack a moment
+  after the rest has come in.
 - **Medals on the level summary.** The run so far shows the same author, gold and penalty medals as the overlay
   while driving, instead of a line of text. Long results like "Free Skip" shrink to fit instead of being cut off.
 - **Challenge History** keeps every hunt this machine has recorded, so you can go back and look at a run instead of
@@ -223,6 +239,15 @@ This one stops trying. ATH now draws its own game.
   ZeepSDK theme is a light one: dark text, deeper medal, name and status colors, light panels and buttons. No more
   light on light. Light windows also let less of the race through, so it cannot drown the text. The times drawn over
   the race itself stay as they are.
+- **No more frame drop at the start of a run.** While a run still had its free skip, the Skip button looked for the
+  game's Supercoin picture every single frame and never found it - which could halve the frame rate, and the button
+  showed a blue dot instead of the coin. ATH now loads the picture the way the game's chat does, so the Supercoin is
+  there from the start, and if it ever is not, it looks again only every ten seconds.
+- **The level picture is there right away.** The start window and the loading screen waited for the game to load a
+  level before they could show its thumbnail, even though ATH had downloaded it long before. ATH now reads the picture
+  straight from the downloaded level, so it is there as soon as the download is. And the level ATH picks for your next
+  hunt while the game starts up is really downloaded now: Steam often is not ready that early, the download failed, and
+  ATH never tried again. It now tries a few times, seconds apart.
 - **Levels with impossible medals skip themselves.** A level whose gold time is faster than its author time - most
   often a gold time of 0 - can never hand out its medals in order, and the timer showed no medal for it at all. ATH
   now writes such a level off as broken the moment its first round starts, exactly like the Broken button, and says

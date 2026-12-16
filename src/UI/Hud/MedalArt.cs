@@ -19,12 +19,12 @@ public class MedalArt : IDisposable
 	/// <summary>Set once a copy has been attempted and thrown.</summary>
 	private bool _failed;
 
-	public Texture2D Author => Copy(UiMedal.Author, GameSprites.AuthorMedal);
+	public Texture2D Author => Copy(UiMedal.Author, () => GameSprites.AuthorMedal);
 
-	public Texture2D Gold => Copy(UiMedal.Gold, GameSprites.GoldMedal);
+	public Texture2D Gold => Copy(UiMedal.Gold, () => GameSprites.GoldMedal);
 
 	/// <summary>In the free skip's blue rather than its own gold, so it does not read as a gold medal.</summary>
-	public Texture2D Supercoin => Copy(UiMedal.Supercoin, EmojiSprites.Supercoin);
+	public Texture2D Supercoin => Copy(UiMedal.Supercoin, () => EmojiSprites.Supercoin);
 
 	public void Dispose()
 	{
@@ -36,14 +36,22 @@ public class MedalArt : IDisposable
 		_copies.Clear();
 	}
 
-	private Texture2D Copy(UiMedal medal, Sprite sprite)
+	/// <summary>The copy made earlier, or a new one. The sprite is only asked for when there is no copy yet.</summary>
+	private Texture2D Copy(UiMedal medal, Func<Sprite> source)
 	{
 		if (_copies.TryGetValue(medal, out Texture2D done) && done != null)
 		{
 			return done;
 		}
 
-		if (_failed || sprite == null)
+		if (_failed)
+		{
+			return null;
+		}
+
+		Sprite sprite = source();
+
+		if (sprite == null)
 		{
 			return null;
 		}

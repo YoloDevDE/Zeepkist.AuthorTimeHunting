@@ -43,6 +43,7 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 
 			AthController.Ctx.ConsecutiveDuplicateCount = 0;
 			AthController.Ctx.ConsecutiveBrokenCount = 0;
+			AthController.Services.Recovery.Hide();
 			Controller.InvokeFinish();
 		}
 		catch (Exception ex)
@@ -62,6 +63,7 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 		{
 			Logger.LogError(
 				$"StateAthWaitingForLevelData: {_maxConsecutiveBrokenLevels} levels in a row failed to load, stopping the run.");
+			AthController.Services.Recovery.Hide();
 			FrogNotification.Error("Levels keep failing to load - the hunt was stopped");
 			phase.Fail();
 			return;

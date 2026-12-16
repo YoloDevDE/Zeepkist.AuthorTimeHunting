@@ -28,6 +28,9 @@ public class LevelSummaryView
 
 	public string ByAuthor { get; private set; }
 
+	/// <summary>Whether the level was written off as broken, its time given back.</summary>
+	public bool Broken { get; private set; }
+
 	public string StatusUpper { get; private set; }
 
 	public string Best { get; private set; }
@@ -46,6 +49,7 @@ public class LevelSummaryView
 	public string Crashes { get; private set; }
 	public string TimeHere { get; private set; }
 
+	/// <summary>The last levels of the run, newest first, like a stack each level is laid on top of.</summary>
 	public IReadOnlyList<LevelRow> Recent { get; private set; }
 
 	public int AuthorMedals { get; private set; }
@@ -59,7 +63,11 @@ public class LevelSummaryView
 
 	public int PenaltiesBefore { get; private set; }
 
-	public string TimeLeft { get; private set; }
+	/// <summary>The run's time left in milliseconds, this level's penalty or refund already counted.</summary>
+	public double TimeLeftMs { get; private set; }
+
+	/// <summary>What this level did to the time left: a refund for a broken level, minus a penalty skip, else 0.</summary>
+	public double TimeChangeMs { get; private set; }
 
 	public static LevelSummaryView From(AthCtx ctx)
 	{
@@ -79,6 +87,7 @@ public class LevelSummaryView
 			ByAuthor = $"by {level.Author}",
 			StatusUpper = level.StatusString?.ToUpperInvariant(),
 			StatusColour = RunReportView.StatusColour(level),
+			Broken = level.LevelBroken,
 			AuthorTime = TimeFormatter.FormatTime(level.AuthorTime),
 			Attempts = UiNumbers.Text(level.Attempt),
 			Crashes = UiNumbers.Text(level.Crashes),
@@ -90,7 +99,8 @@ public class LevelSummaryView
 			AuthorMedalsBefore = ctx.AuthorMedals - (status == LevelStatus.Author ? 1 : 0),
 			GoldMedalsBefore = ctx.GoldMedals - (status == LevelStatus.Gold ? 1 : 0),
 			PenaltiesBefore = ctx.Penalties - (status == LevelStatus.Failed ? 1 : 0),
-			TimeLeft = TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds)
+			TimeLeftMs = ctx.GetRemainingTime().TotalMilliseconds,
+			TimeChangeMs = TimeChange(ctx, level)
 		};
 
 		if (level.PersonalBestTime < 0)
@@ -109,6 +119,17 @@ public class LevelSummaryView
 		return view;
 	}
 
+	/// <summary>A broken level gives back the time spent on it; a penalty skip takes the penalty. Nothing else does.</summary>
+	private static double TimeChange(AthCtx ctx, Level level)
+	{
+		if (level.LevelBroken)
+		{
+			return level.GetPlayDuration().TotalMilliseconds;
+		}
+
+		return level.PenaltySkipped ? -ctx.PenaltyTimeInMilliseconds : 0d;
+	}
+
 	private static LevelRow[] Tail(IReadOnlyList<Level> levels)
 	{
 		if (levels == null || levels.Count == 0)
@@ -119,7 +140,7 @@ public class LevelSummaryView
 		int first = Math.Max(0, levels.Count - _recentLevels);
 		List<Level> recent = new(levels.Count - first);
 
-		for (int i = first; i < levels.Count; i++)
+		for (int i = levels.Count - 1; i >= first; i--)
 		{
 			recent.Add(levels[i]);
 		}
@@ -128,7 +149,7 @@ public class LevelSummaryView
 
 		for (int i = 0; i < rows.Length; i++)
 		{
-			rows[i] = rows[i].Renumbered(first + i + 1);
+			rows[i] = rows[i].Renumbered(levels.Count - i);
 		}
 
 		return rows;

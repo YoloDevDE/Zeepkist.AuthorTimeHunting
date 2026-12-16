@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Steamworks.Data;
 using Steamworks.Ugc;
@@ -48,7 +49,14 @@ public class WorkshopDownloadService
 			return running;
 		}
 
-		Task<bool> download = DownloadAsync(level.WorkshopID, level.Name);
+		Task<bool> download = DownloadAsync(level);
+
+		// A download that failed before its first await - Steam not up yet - must not be kept, or it is never tried again.
+		if (download.IsCompleted && !download.Result)
+		{
+			return download;
+		}
+
 		_downloads[level.WorkshopID] = download;
 
 		return download;
@@ -127,8 +135,12 @@ public class WorkshopDownloadService
 		return lobby.Playlist[index];
 	}
 
-	private async Task<bool> DownloadAsync(ulong workshopId, string levelName)
+	/// <summary>Downloads the level unless Steam already has it, and reads its thumbnail from where it landed.</summary>
+	private async Task<bool> DownloadAsync(OnlineZeeplevel level)
 	{
+		ulong workshopId = level.WorkshopID;
+		string levelName = level.Name;
+
 		try
 		{
 			Item? item = await Item.GetAsync(new PublishedFileId { Value = workshopId });
@@ -143,6 +155,8 @@ public class WorkshopDownloadService
 
 			if (item.Value.IsInstalled && !item.Value.NeedsUpdate)
 			{
+				LevelThumbnails.LoadFromFolder(level.UID, levelName, item.Value.Directory);
+
 				return true;
 			}
 
@@ -151,6 +165,7 @@ public class WorkshopDownloadService
 			if (await item.Value.DownloadAsync())
 			{
 				Logger.LogInfo($"WorkshopDownloadService: '{levelName}' ({workshopId}) is ready.");
+				LevelThumbnails.LoadFromFolder(level.UID, levelName, item.Value.Directory);
 
 				return true;
 			}

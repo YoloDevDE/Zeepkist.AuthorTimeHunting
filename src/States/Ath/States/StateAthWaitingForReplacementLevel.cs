@@ -26,6 +26,8 @@ public class StateAthWaitingForReplacementLevel(AthPreparingController phase) : 
 			return;
 		}
 
+		AthController.Services.Recovery.Show(brokenLevel.Name, AthController.Ctx.ConsecutiveBrokenCount);
+
 		try
 		{
 			OnlineZeeplevel newLevel = await RandomLevels.DrawRandomLevelAsync();
@@ -43,6 +45,7 @@ public class StateAthWaitingForReplacementLevel(AthPreparingController phase) : 
 		catch (Exception ex)
 		{
 			Logger.LogError($"StateAthWaitingForReplacementLevel: Could not draw a replacement level: {ex.Message}");
+			AthController.Services.Recovery.Hide();
 			FrogNotification.Error("Could not find a replacement for the broken level");
 			phase.Fail();
 		}

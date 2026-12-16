@@ -138,6 +138,7 @@ public class Plugin : BaseUnityPlugin
 		UIApi.AddZeepGUIDrawer(Services.Status);
 		UIApi.AddZeepGUIDrawer(Services.Debug);
 		UIApi.AddZeepGUIDrawer(Services.Loading);
+		UIApi.AddZeepGUIDrawer(Services.Recovery);
 		UIApi.AddToolbarDrawer(Services.Toolbar);
 		UIApi.AddToolbarDrawer(Services.DebugToolbar);
 	}
@@ -154,6 +155,7 @@ public class Plugin : BaseUnityPlugin
 		UIApi.RemoveZeepGUIDrawer(Services.Status);
 		UIApi.RemoveZeepGUIDrawer(Services.Debug);
 		UIApi.RemoveZeepGUIDrawer(Services.Loading);
+		UIApi.RemoveZeepGUIDrawer(Services.Recovery);
 		UIApi.RemoveToolbarDrawer(Services.Toolbar);
 		UIApi.RemoveToolbarDrawer(Services.DebugToolbar);
 	}
