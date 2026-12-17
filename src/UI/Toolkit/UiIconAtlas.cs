@@ -16,7 +16,7 @@ public static class UiIconAtlas
 	private const string _resource = "AuthorTimeHunting.Icons.png";
 
 	/// <summary>How many cells the strip has. One per <see cref="UiIcon" /> except None.</summary>
-	private const int _cells = 10;
+	private const int _cells = 11;
 
 	private static Texture2D _strip;
 

@@ -21,8 +21,25 @@ public class StateAthWaitingForNextRun(AthPlayingController phase) : AthState(ph
 		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
 	}
 
+	/// <summary>A respawn in overtime is the end of the run - the last attempt was the last chance.</summary>
+	public override void OnPlayerSpawned()
+	{
+		if (!AthController.Ctx.Overtime)
+		{
+			return;
+		}
+
+		phase.RunOut();
+	}
+
 	public override void OnPhotoModeEntered()
 	{
+		if (AthController.Ctx.IsPaused)
+		{
+			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered for a break, the clock stays paused.");
+			return;
+		}
+
 		if (!GameStateObserver.IsRacing)
 		{
 			Logger.LogInfo(

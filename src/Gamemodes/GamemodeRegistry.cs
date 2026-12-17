@@ -11,7 +11,8 @@ public class GamemodeRegistry
 {
 	private readonly List<IGamemode> _modes =
 	[
-		new ClassicGamemode()
+		new ClassicGamemode(),
+		new CustomGamemode()
 	];
 
 	public GamemodeRegistry()

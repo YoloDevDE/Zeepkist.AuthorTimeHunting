@@ -87,6 +87,59 @@ public class RunStatistics
 			.Where(group => group.Count() >= _hauntingAuthorMinimumLevels)
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
+	public int TotalCrashes => _levels.Sum(level => level.Crashes);
+
+	public int TotalWheelsLost => _levels.Sum(level => level.WheelsLost);
+
+	/// <summary>The author time beaten by the least: the level whose best was closest to it.</summary>
+	public Level ClosestAuthorTime => BeatenLevels().OrderBy(AuthorMargin).FirstOrDefault();
+
+	/// <summary>The author time beaten by the most.</summary>
+	public Level BiggestAuthorMargin => BeatenLevels().OrderByDescending(AuthorMargin).FirstOrDefault();
+
+	/// <summary>The author time that took the least of the hour, from arriving on the level to taking it.</summary>
+	public Level FastestAuthorTime =>
+		BeatenLevels().OrderBy(level => level.GetPlayDuration()).FirstOrDefault();
+
+	/// <summary>The level that took the most attempts, author time or not.</summary>
+	public Level MostAttempts => _levels.OrderByDescending(level => level.Attempt).FirstOrDefault();
+
+	/// <summary>The most author times in a row, in the order the levels were played.</summary>
+	public int LongestAuthorStreak
+	{
+		get
+		{
+			int longest = 0;
+			int current = 0;
+
+			foreach (Level level in _levels)
+			{
+				current = level.AuthorTimeAcquired ? current + 1 : 0;
+				longest = Math.Max(longest, current);
+			}
+
+			return longest;
+		}
+	}
+
+	/// <summary>The fastest any checkpoint was driven through on the level's reference run, and on which level.</summary>
+	public (Level Level, double Speed) TopSpeed =>
+		_levels.Select(level => (Level: level, Speed: FastestCheckpoint(level)))
+			.OrderByDescending(entry => entry.Speed).FirstOrDefault();
+
+	/// <summary>Seconds the best run was under the author time.</summary>
+	public static double AuthorMargin(Level level)
+	{
+		return level.AuthorTime - level.PersonalBestTime;
+	}
+
+	private static double FastestCheckpoint(Level level)
+	{
+		IReadOnlyList<double> speeds = level.ReferenceSplits.Speeds;
+
+		return speeds.Count == 0 ? 0d : speeds.Max();
+	}
+
 	private List<Level> BeatenLevels()
 	{
 		return _levels.Where(level => level.AuthorTimeAcquired).ToList();

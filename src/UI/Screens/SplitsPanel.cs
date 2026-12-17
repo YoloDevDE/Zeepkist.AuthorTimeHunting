@@ -13,43 +13,53 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The run so far, checkpoint by checkpoint, folded out under the <see cref="LevelCard" />. Measured
-///     against <see cref="Level.ReferenceSplits" />, not the game's live reference, which a setting
-///     can point at somebody else's run. Its width is measured from the widest thing each column can hold, so
-///     nothing in it ever overlaps.
+///     The run so far, checkpoint by checkpoint, folded out under the <see cref="LevelCard" />. Every number of
+///     this attempt has the one it is measured against beside it, small and grey: <see cref="Level.ReferenceSplits" />,
+///     not the game's live reference, which a setting can point at somebody else's run. Its width is measured from
+///     the widest thing each column can hold, so nothing in it ever overlaps.
 /// </summary>
 public static class SplitsPanel
 {
 	private const string _noLevelCaption = "Waiting for the first level";
 
-	/// <summary>How big the caption and the column heads are, as a multiple of the theme's text.</summary>
-	private const float _headerSize = 0.8f;
+	/// <summary>How big the caption, the column heads and the grey times to beat are, against the theme's text.</summary>
+	private const float _smallSize = 0.8f;
 
 	/// <summary>How wide the mark beside the checkpoint being driven at is.</summary>
 	private const float _liveMark = 3f;
 
-	private static readonly string[] _headers = ["CP", "TIME", "GAP", "KM/H"];
+	/// <summary>The columns: checkpoint, time, its reference, the difference, speed, its reference.</summary>
+	private const int _label = 0;
+
+	private const int _time = 1;
+	private const int _referenceTime = 2;
+	private const int _delta = 3;
+	private const int _speed = 4;
+	private const int _referenceSpeed = 5;
+
+	/// <summary>A grey reference has no head of its own - it reads as part of the column before it.</summary>
+	private static readonly string[] _headers = ["CP", "TIME", "", "+/-", "KM/H", ""];
 
 	/// <summary>The widest value each column can hold, in the order of <see cref="_headers" />.</summary>
-	private static readonly string[] _widest = ["99", "00:00.000", "+00:00.000", "9999"];
+	private static readonly string[] _widest = ["99", "00:00.000", "00:00.000", "+00:00.000", "9999", "9999"];
 
 	/// <summary>Wide enough for every column and for the caption, whichever needs more.</summary>
 	public static float Width(ImGui gui, AthCtx ctx)
 	{
 		float[] columns = ColumnWidths(gui);
-		float table = columns.Sum() + ColumnGap(gui) * (columns.Length - 1);
+		float table = columns.Sum() + Enumerable.Range(0, columns.Length).Sum(column => GapBefore(gui, column));
 
-		return Mathf.Max(table, UiText.Width(gui, Caption(ctx.CurrentLevel), gui.Style.Layout.TextSize));
+		return Mathf.Max(table, UiText.Width(gui, Caption(ctx.CurrentLevel), gui.Style.Layout.TextSize * _smallSize));
 	}
 
-	/// <summary>What the gaps are measured against, then the columns, the checkpoints and the finish under a rule.</summary>
+	/// <summary>What the grey numbers are, then the columns, the checkpoints and the finish under a rule.</summary>
 	public static void Draw(ImGui gui, AthCtx ctx)
 	{
 		IReadOnlyList<SplitRow> rows = Rows(ctx);
 		float[] columns = ColumnWidths(gui);
 
-		UiText.Draw(gui, Caption(ctx.CurrentLevel), Color.Style.Text.Muted, UiMetrics.Row(gui, _headerSize),
-			gui.Style.Layout.TextSize * _headerSize, 0f);
+		UiText.Draw(gui, Caption(ctx.CurrentLevel), Color.Style.Text.Muted, UiMetrics.Row(gui, _smallSize),
+			gui.Style.Layout.TextSize * _smallSize, 0f);
 		DrawHeader(gui, columns);
 
 		for (int i = 0; i < rows.Count - 1; i++)
@@ -64,7 +74,7 @@ public static class SplitsPanel
 	private static void DrawHeader(ImGui gui, float[] columns)
 	{
 		ImRect row = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetRowHeight());
-		float size = gui.Style.Layout.TextSize * _headerSize;
+		float size = gui.Style.Layout.TextSize * _smallSize;
 
 		for (int column = 0; column < _headers.Length; column++)
 		{
@@ -79,6 +89,7 @@ public static class SplitsPanel
 	{
 		ImRect row = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetRowHeight());
 		float size = gui.Style.Layout.TextSize;
+		float small = size * _smallSize;
 
 		if (split.Live)
 		{
@@ -86,42 +97,69 @@ public static class SplitsPanel
 			gui.Canvas.Rect(new ImRect(row.X - _liveMark * 2f, row.Y, _liveMark, row.H), Color.Style.Text.Yours);
 		}
 
-		UiText.Draw(gui, split.Label, Color.Style.Text.Muted, Cell(gui, row, columns, 0), size, Align(0));
-		UiText.Draw(gui, split.Time, split.Driven ? Color.Style.Text.Strong : Color.Style.Text.Muted,
-			Cell(gui, row, columns, 1), size, Align(1));
-		UiText.Draw(gui, split.Gap, PaceColour(split.Pace), Cell(gui, row, columns, 2), size, Align(2));
-		UiText.Draw(gui, split.Speed, PaceColour(split.SpeedPace), Cell(gui, row, columns, 3), size, Align(3));
+		UiText.Draw(gui, split.Label, Color.Style.Text.Muted, Cell(gui, row, columns, _label), size, Align(_label));
+		UiText.Draw(gui, split.Time, Color.Style.Text.Strong, Cell(gui, row, columns, _time), size, Align(_time));
+		UiText.Draw(gui, split.ReferenceTime, Color.Style.Text.Muted, Cell(gui, row, columns, _referenceTime), small,
+			Align(_referenceTime));
+		UiText.Draw(gui, split.Delta, PaceColour(split.Pace), Cell(gui, row, columns, _delta), size, Align(_delta));
+		UiText.Draw(gui, split.Speed, PaceColour(split.SpeedPace), Cell(gui, row, columns, _speed), size,
+			Align(_speed));
+		UiText.Draw(gui, split.ReferenceSpeed, Color.Style.Text.Muted, Cell(gui, row, columns, _referenceSpeed),
+			small, Align(_referenceSpeed));
 	}
 
 	/// <summary>The checkpoint number reads from the left, every number after it from the right.</summary>
 	private static float Align(int column)
 	{
-		return column == 0 ? 0f : 1f;
+		return column == _label ? 0f : 1f;
 	}
 
 	private static ImRect Cell(ImGui gui, ImRect row, float[] columns, int column)
 	{
-		float x = row.X + columns.Take(column).Sum() + ColumnGap(gui) * column;
+		float x = row.X;
+
+		for (int before = 0; before < column; before++)
+		{
+			x += columns[before] + GapBefore(gui, before + 1);
+		}
 
 		return new ImRect(x, row.Y, columns[column], row.H);
 	}
 
 	private static float[] ColumnWidths(ImGui gui)
 	{
-		float size = gui.Style.Layout.TextSize;
 		float[] widths = new float[_headers.Length];
 
 		for (int column = 0; column < widths.Length; column++)
 		{
+			float size = gui.Style.Layout.TextSize * ValueSize(column);
+
 			widths[column] = Mathf.Max(UiText.Width(gui, _widest[column], size),
-				UiText.Width(gui, _headers[column], size * _headerSize));
+				UiText.Width(gui, _headers[column], gui.Style.Layout.TextSize * _smallSize));
 		}
 
 		return widths;
 	}
 
-	private static float ColumnGap(ImGui gui)
+	/// <summary>The grey references are small, the attempt's own numbers full size.</summary>
+	private static float ValueSize(int column)
 	{
+		return column is _referenceTime or _referenceSpeed ? _smallSize : 1f;
+	}
+
+	/// <summary>Wide between columns, narrow between a number and its grey reference, so the two read as a pair.</summary>
+	private static float GapBefore(ImGui gui, int column)
+	{
+		if (column == _label)
+		{
+			return 0f;
+		}
+
+		if (column is _referenceTime or _referenceSpeed)
+		{
+			return gui.Style.Layout.Spacing;
+		}
+
 		return gui.Style.Layout.Spacing * 3f;
 	}
 
@@ -148,10 +186,10 @@ public static class SplitsPanel
 
 		if (level.HasFinishedReference)
 		{
-			return "vs. your best finished run";
+			return $"Grey: your fastest finish, {TimeFormatter.FormatTime(level.PersonalBestTime)}";
 		}
 
-		return level.ReferenceSplits.Count > 0 ? "vs. your best splits" : "No reference yet";
+		return level.ReferenceSplits.Count > 0 ? "Grey: your best at each checkpoint" : "Nothing to compare with yet";
 	}
 
 	private static Color32 PaceColour(SplitPace pace)

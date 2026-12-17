@@ -31,6 +31,12 @@ public abstract class StateAthPhase : AthState
 
 	private void OnPhaseFinished()
 	{
+		if (Phase.HasRunOut)
+		{
+			Controller.TransitionTo(new StateAthRunOver(AthController, Phase.HoldsRecap));
+			return;
+		}
+
 		if (Phase.HasFailed)
 		{
 			Controller.TransitionTo(new StateAthStopping(AthController));

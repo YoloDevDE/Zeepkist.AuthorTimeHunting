@@ -1,4 +1,5 @@
-﻿using BepInEx.Configuration;
+﻿using AuthorTimeHunting.UI.Toolkit;
+using BepInEx.Configuration;
 
 namespace AuthorTimeHunting;
 
@@ -23,11 +24,11 @@ public class PluginConfig
 			"Replaces the running time with three lights during the start countdown.");
 
 		StartLightPitch = config.Bind("Race Timer", "Start Light Pitch", -12,
-			new ConfigDescription("Moves the start lights' chord up or down, in semitones.",
+			new ConfigDescription("Moves the start lights' beep up or down, in semitones.",
 				new AcceptableValueRange<int>(-12, 12)));
 
 		StartLightGoStep = config.Bind("Race Timer", "Start Light Go Step", 7,
-			new ConfigDescription("How far above the red and amber chord the green one is, in semitones. "
+			new ConfigDescription("How far above the red and amber beep the green chord is, in semitones. "
 			                      + "7 is a fifth, 12 an octave.", new AcceptableValueRange<int>(0, 24)));
 
 		Splits = config.Bind("Race Timer", "Checkpoint Splits", true,
@@ -37,6 +38,34 @@ public class PluginConfig
 		LeaderboardMedals = config.Bind("Race Timer", "Medals in the Leaderboard", true,
 			"Adds the author and gold times to the small in-race leaderboard as if they were two more players, "
 			+ "with the gap to your own time instead of theirs.");
+
+		RunBarLayout = config.Bind("HUD", "Run Bar Layout", UI.Toolkit.RunBarLayout.Horizontal,
+			"The Run Bar's shape: a bar along the top or bottom edge, a column down the left or right side, or an L "
+			+ "around a corner.");
+
+		RunBarVertical = config.Bind("HUD", "Run Bar Vertical", HudVertical.Top,
+			"Where the Run Bar sits between the top and the bottom. Middle is only for the Vertical layout - the "
+			+ "others take Top instead. At the bottom, the Run Controls slide out above it.");
+
+		RunBarHorizontal = config.Bind("HUD", "Run Bar Horizontal", HudHorizontal.Center,
+			"Where the Run Bar sits between the left and the right. Center is only for the Horizontal layout - the "
+			+ "others take Right instead.");
+
+		RunBarOffsetX = config.Bind("HUD", "Run Bar Offset X", 0,
+			new ConfigDescription("Moves the Run Bar from its place, in pixels. More is further right.",
+				new AcceptableValueRange<int>(-500, 500)));
+
+		RunBarOffsetY = config.Bind("HUD", "Run Bar Offset Y", 0,
+			new ConfigDescription("Moves the Run Bar from its place, in pixels. More is further down.",
+				new AcceptableValueRange<int>(-500, 500)));
+
+		RunBarOpacity = config.Bind("HUD", "Run Bar Opacity", 100,
+			new ConfigDescription("How solid the Run Bar's background is, in percent. The text stays as it is.",
+				new AcceptableValueRange<int>(0, 100)));
+
+		LevelCardOpacity = config.Bind("HUD", "Level Card Opacity", 100,
+			new ConfigDescription("How solid the Level Card's background is, in percent. The text stays as it is.",
+				new AcceptableValueRange<int>(0, 100)));
 
 		GraphQlUrl = config.Bind("Backend", "GraphQL URL", "https://graphql.zeepki.st/",
 			"GraphQL endpoint used for level queries.");
@@ -67,4 +96,18 @@ public class PluginConfig
 	public ConfigEntry<bool> Splits { get; }
 
 	public ConfigEntry<bool> LeaderboardMedals { get; }
+
+	public ConfigEntry<RunBarLayout> RunBarLayout { get; }
+
+	public ConfigEntry<HudVertical> RunBarVertical { get; }
+
+	public ConfigEntry<HudHorizontal> RunBarHorizontal { get; }
+
+	public ConfigEntry<int> RunBarOffsetX { get; }
+
+	public ConfigEntry<int> RunBarOffsetY { get; }
+
+	public ConfigEntry<int> RunBarOpacity { get; }
+
+	public ConfigEntry<int> LevelCardOpacity { get; }
 }

@@ -82,6 +82,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	/// <summary>How many strips the fade is drawn in. Imui has no gradient of its own.</summary>
 	private const int _fadeSteps = 28;
 
+	/// <summary>How much of the picture the panel behind the text still lets through.</summary>
+	private const float _panelOpacity = 0.8f;
+
 	/// <summary>How much of the row the arrow between the two cards takes.</summary>
 	private const float _arrowWidth = 0.06f;
 
@@ -248,19 +251,21 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect next = new(row.X + card + arrow, row.Y, card, row.H);
 
 		_summaryFade.Begin(gui);
+		DrawBackdrop(gui, summary, view.Uid);
 		DrawSummary(gui, summary, view, text);
 		DrawBrokenStamp(gui, summary, view, text);
 		_summaryFade.End(gui);
 
 		_nextFade.Begin(gui);
 		DrawArrow(gui, between);
+		DrawBackdrop(gui, next, _next?.LevelUid);
 		DrawNext(gui, next, text);
 		_nextFade.End(gui);
 	}
 
 	private static void DrawSummary(ImGui gui, ImRect card, LevelSummaryView view, float text)
 	{
-		UiColumn side = Card(gui, card, _summaryTitle, view.StatusColour, view.Uid, text);
+		UiColumn side = Card(gui, card, _summaryTitle, view.StatusColour, text);
 		float size = text * _cardText;
 
 		Left(gui, view.Name, Color.Style.Text.LevelName, side.Row(_nameSize), size * _nameSize);
@@ -319,7 +324,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private void DrawNext(ImGui gui, ImRect card, float text)
 	{
-		UiColumn side = Card(gui, card, _nextTitle, _ath, _next?.LevelUid, text);
+		UiColumn side = Card(gui, card, _nextTitle, _ath, text);
 		float size = text * _cardText;
 
 		if (_next == null)
@@ -339,18 +344,25 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Left(gui, _prepare, Color.Style.Status.Positive, side.Row(_statusSize), size * _statusSize);
 	}
 
+	/// <summary>The level's picture across the whole card, on the panel's color where there is none.</summary>
+	private static void DrawBackdrop(ImGui gui, ImRect card, string levelUid)
+	{
+		float radius = card.H * _cardRadius;
+
+		gui.Canvas.Rect(card, Color.Style.Surface.Panel, radius);
+		DrawCover(gui, card, LevelThumbnails.Get(levelUid), radius);
+	}
+
 	/// <summary>
-	///     The level's picture across the whole card, running into a solid panel where the text goes, an accent line
-	///     along its top, and the column on the panel handed back for the card's lines, its title already in it.
+	///     A panel over the card's picture where the text goes, the picture running into it, an accent line along
+	///     its top, and the column on the panel handed back for the card's lines, its title already in it.
 	/// </summary>
-	private static UiColumn Card(ImGui gui, ImRect card, string title, Color32 accent, string levelUid, float text)
+	private static UiColumn Card(ImGui gui, ImRect card, string title, Color32 accent, float text)
 	{
 		float padding = Padding(gui);
 		float line = text * _cardLine * _cardText;
 		float radius = card.H * _cardRadius;
 
-		gui.Canvas.Rect(card, Color.Style.Surface.Panel, radius);
-		DrawCover(gui, card, LevelThumbnails.Get(levelUid), radius);
 		DrawFade(gui, card, radius);
 		gui.Canvas.Rect(new ImRect(card.X, card.Top - padding * 0.4f, card.W, padding * 0.4f), accent);
 
@@ -407,8 +419,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Clear over the picture on the left, then thicker strip by strip until the panel is solid behind the text.
-	///     The solid part keeps the card's rounded corners on the right.
+	///     Clear over the picture on the left, then thicker strip by strip until the panel is at
+	///     <see cref="_panelOpacity" /> behind the text. That part keeps the card's rounded corners on the right.
 	/// </summary>
 	private static void DrawFade(ImGui gui, ImRect card, float radius)
 	{
@@ -419,16 +431,16 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		for (int i = 0; i < _fadeSteps; i++)
 		{
-			byte alpha = (byte)(255f * UiMotion.Ease((i + 1f) / _fadeSteps));
+			byte alpha = (byte)(255f * _panelOpacity * UiMotion.Ease((i + 1f) / _fadeSteps));
 
 			gui.Canvas.Rect(new ImRect(from + step * i, card.Y, step, card.H),
 				new Color32(panel.r, panel.g, panel.b, alpha));
 		}
 
-		Color32 opaque = new(panel.r, panel.g, panel.b, 255);
+		Color32 back = new(panel.r, panel.g, panel.b, (byte)(255f * _panelOpacity));
 
-		gui.Canvas.Rect(new ImRect(solid, card.Y, card.Right - solid, card.H), opaque, radius);
-		gui.Canvas.Rect(new ImRect(solid, card.Y, card.Right - solid - radius, card.H), opaque);
+		gui.Canvas.Rect(new ImRect(solid, card.Y, card.Right - solid, card.H), back,
+			new ImRectRadius(0f, radius, radius));
 	}
 
 	private static float CardHeight(ImGui gui, float text)

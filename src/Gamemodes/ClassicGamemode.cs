@@ -20,7 +20,9 @@ public class ClassicGamemode : IGamemode
 
 	public IReadOnlyList<string> Rules =>
 	[
-		$"You get {_durationSeconds / 60} minutes. When the clock hits zero, the hunt is over.",
+		$"You get {_durationSeconds / 60} minutes.",
+		"When the clock hits zero mid-run, you are in overtime: finish under the author time to still take it. " +
+		"Once the author time is out of reach, or on a respawn, the hunt ends.",
 		"Random workshop levels, drops included, none of them longer than a three minute author time.",
 		"Beat the author time and the next level is drawn. That is the whole loop.",
 		"Beat only gold and you may skip on for free. So may the first skip of the run.",

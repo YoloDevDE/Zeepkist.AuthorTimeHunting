@@ -21,8 +21,15 @@ public class AthPlayingController : AthPhaseController
 
 	public override StateBase FinalState { get; }
 
+	/// <summary>In overtime there is no next level to skip to - leaving the level ends the run.</summary>
 	public void Skip()
 	{
+		if (Ath.Ctx.Overtime)
+		{
+			RunOut();
+			return;
+		}
+
 		WasSkipped = true;
 		InvokeFinish();
 	}

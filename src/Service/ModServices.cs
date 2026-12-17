@@ -33,12 +33,16 @@ public class ModServices
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
 		LevelCard = new LevelCard(Medals);
-		Results = new ResultsScreen(Medals);
+		Results = new ResultsScreen(Medals, Sounds);
 		LevelSummary = new LevelSummaryOverlay(Medals);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
+		FrameCost = new FrameCost([
+			RunOverlay, LevelCard, LevelSummary, Break, Results, Help, Welcome, Menu, Status, Debug, Loading, Recovery
+		]);
+		Debug.Cost = FrameCost;
 	}
 
 	public AthToolbar Toolbar { get; }
@@ -70,7 +74,16 @@ public class ModServices
 
 	public DebugPanel Debug { get; } = new();
 
+	/// <summary>The drawers above in their timers, as ZeepSDK gets them, and what a frame costs.</summary>
+	public FrameCost FrameCost { get; }
+
 	public LevelSummaryOverlay LevelSummary { get; }
+
+	/// <summary>What a paused run shows instead of the race.</summary>
+	public BreakScreen Break { get; } = new();
+
+	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
+	public PhotoModeLock PhotoLock { get; } = new();
 
 	/// <summary>Everything the mod says out loud, shared by the race timer and the run's states.</summary>
 	public HudSounds Sounds { get; } = new();

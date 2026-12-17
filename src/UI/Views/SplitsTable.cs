@@ -6,12 +6,13 @@ using AuthorTimeHunting.Util;
 namespace AuthorTimeHunting.UI.Views;
 
 /// <summary>
-///     The split list as text: one row per checkpoint plus the finish, always full length. A row not driven yet
-///     shows the time to beat there; driving it replaces that with the attempt's own.
+///     The split list as text: one row per checkpoint plus the finish, always full length. Every row carries the
+///     time to beat there; driving it adds the attempt's own time and how far it is off.
 /// </summary>
 public static class SplitsTable
 {
-	public const string NoTime = "--:--.---";
+	/// <summary>What a time not driven yet reads as.</summary>
+	private const string _noTime = "-";
 
 	private const string _finishLabel = "F";
 
@@ -45,7 +46,7 @@ public static class SplitsTable
 
 		if (index != run.Count || running < 0d)
 		{
-			return Waiting(UiNumbers.Text(index + 1), best.TimeAt(index));
+			return Waiting(UiNumbers.Text(index + 1), best.TimeAt(index), Speed(best.SpeedAt(index)));
 		}
 
 		return Row(index, running, -1d, best, true);
@@ -53,8 +54,12 @@ public static class SplitsTable
 
 	private static SplitRow Row(int index, double time, double speed, SplitSet best, bool live)
 	{
-		return new SplitRow(UiNumbers.Text(index + 1), TimeFormatter.FormatTime(time), Gap(time, best.TimeAt(index)),
-			Pace(time, best.TimeAt(index)), Speed(speed), SpeedPace(speed, best.SpeedAt(index)), live, true);
+		double reference = best.TimeAt(index);
+		double referenceSpeed = best.SpeedAt(index);
+
+		return new SplitRow(UiNumbers.Text(index + 1), TimeFormatter.FormatTime(time), Reference(reference),
+			Delta(time, reference), Pace(time, reference), Speed(speed), Speed(referenceSpeed),
+			SpeedPace(speed, referenceSpeed), live);
 	}
 
 	/// <summary>
@@ -65,22 +70,26 @@ public static class SplitsTable
 	{
 		if (finishTime < 0d)
 		{
-			return Waiting(_finishLabel, bestTime);
+			return Waiting(_finishLabel, bestTime, "");
 		}
 
-		return new SplitRow(_finishLabel, TimeFormatter.FormatTime(finishTime), Gap(finishTime, bestTime),
-			Pace(finishTime, bestTime), "", SplitPace.Unknown, false, true);
+		return new SplitRow(_finishLabel, TimeFormatter.FormatTime(finishTime), Reference(bestTime),
+			Delta(finishTime, bestTime), Pace(finishTime, bestTime), "", "", SplitPace.Unknown, false);
 	}
 
-	/// <summary>A row this attempt has not reached: the time to beat there, or a placeholder where there is none.</summary>
-	private static SplitRow Waiting(string label, double reference)
+	/// <summary>A row this attempt has not reached: nothing of its own yet, only the time to beat there.</summary>
+	private static SplitRow Waiting(string label, double reference, string referenceSpeed)
 	{
-		string time = reference <= 0d ? NoTime : TimeFormatter.FormatTime(reference);
-
-		return new SplitRow(label, time, "", SplitPace.Unknown, "", SplitPace.Unknown, false, false);
+		return new SplitRow(label, _noTime, Reference(reference), "", SplitPace.Unknown, "", referenceSpeed,
+			SplitPace.Unknown, false);
 	}
 
-	private static string Gap(double time, double reference)
+	private static string Reference(double reference)
+	{
+		return reference <= 0d ? "" : TimeFormatter.FormatTime(reference);
+	}
+
+	private static string Delta(double time, double reference)
 	{
 		return reference <= 0d ? "" : TimeFormatter.FormatDelta(time - reference);
 	}
@@ -99,7 +108,7 @@ public static class SplitsTable
 	/// <summary>A speed: more of it is better. The same shape as <see cref="Pace" /> and the opposite rule.</summary>
 	private static SplitPace SpeedPace(double speed, double reference)
 	{
-		if (reference <= 0d)
+		if (reference <= 0d || speed < 0d)
 		{
 			return SplitPace.Unknown;
 		}

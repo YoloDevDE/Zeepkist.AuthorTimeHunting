@@ -3,6 +3,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using FMOD;
+using FMODSyntax;
 using FMODUnity;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -54,12 +55,15 @@ public class HudSounds : IDisposable
 
 	private const float _now = 0f;
 
-	/// <summary>Where the medal warnings sit above the lamps' chord, in semitones: a fourth, a fifth, a minor third.</summary>
+	/// <summary>Where the medal warnings sit above the lamps' beep, in semitones: a fourth, a fifth, a minor third.</summary>
 	private const int _warningStep = 5;
 
 	private const int _alertStep = 7;
 
 	private const int _missedStep = 3;
+
+	/// <summary>Where the recap's first highlight sits above the lamps; every one after it climbs a semitone.</summary>
+	private const int _awardBase = 2;
 
 	/// <summary>The gap between the two hits of the alert, and between the two chords of a missed medal falling.</summary>
 	private const float _hitGap = 0.15f;
@@ -95,9 +99,6 @@ public class HudSounds : IDisposable
 	private static readonly Tone[] _lastSkipNotes =
 		[new(880f, 0f, 0.14f), new(698.46f, 0.15f, 0.14f), new(587.33f, 0.3f, 0.4f)];
 
-	/// <summary>The run is over: an octave up, the low note first and the high one left to ring.</summary>
-	private static readonly Tone[] _runOverNotes = [new(523.25f, 0f, 0.35f), new(1046.5f, 0.25f, 0.9f)];
-
 	private Sound _author;
 
 	/// <summary>The recorded countdown beep every lamp is played from.</summary>
@@ -115,8 +116,6 @@ public class HudSounds : IDisposable
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
 	private bool _made;
 
-	private Sound _runOver;
-
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
 
@@ -127,7 +126,6 @@ public class HudSounds : IDisposable
 		Release(_gold);
 		Release(_clockLow);
 		Release(_lastSkip);
-		Release(_runOver);
 		ReleaseCountdown();
 
 		_beep = default;
@@ -135,17 +133,16 @@ public class HudSounds : IDisposable
 		_gold = default;
 		_clockLow = default;
 		_lastSkip = default;
-		_runOver = default;
 	}
 
-	/// <summary>A red or amber lamp: the beep as a major chord.</summary>
+	/// <summary>A red or amber lamp: the beep on its own, one note.</summary>
 	public void Lamp()
 	{
 		Make();
-		Chord(Root(), _majorChord, _now);
+		Play(_beep, _countdown, Root(), _fullVolume, _now);
 	}
 
-	/// <summary>The release: the same chord one step higher, the way Trackmania counts.</summary>
+	/// <summary>The release: the beep as a major chord one step higher, the way Trackmania counts.</summary>
 	public void Go()
 	{
 		Make();
@@ -199,10 +196,32 @@ public class HudSounds : IDisposable
 		Play(_lastSkip, default, _ownPitch, _fullVolume, _now);
 	}
 
+	/// <summary>
+	///     The run is over: the game's own jingle for finding a gift. A sound of the game, so it follows the game's
+	///     volume rather than ATH's.
+	/// </summary>
 	public void RunOver()
 	{
+		if (!Plugin.Instance.MyConfig.Sounds.Value)
+		{
+			return;
+		}
+
+		try
+		{
+			AudioEvents.FoundGift.Play();
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"HudSounds: Could not play the run-over jingle: {e.Message}");
+		}
+	}
+
+	/// <summary>One more highlight of the recap: the start's beep as a major chord, a step higher every time.</summary>
+	public void Award(int step)
+	{
 		Make();
-		Play(_runOver, default, _ownPitch, _fullVolume, _now);
+		Chord(Root() * Semitones(_awardBase + step), _majorChord, _now);
 	}
 
 	private void Make()
@@ -219,7 +238,6 @@ public class HudSounds : IDisposable
 		_gold = Clip(_goldNotes);
 		_clockLow = Clip(_clockLowNotes);
 		_lastSkip = Clip(_lastSkipNotes);
-		_runOver = Clip(_runOverNotes);
 	}
 
 	/// <summary>A pitch ratio: 0 is the recording itself, 12 an octave up.</summary>
@@ -228,7 +246,7 @@ public class HudSounds : IDisposable
 		return Mathf.Pow(2f, semitones / _semitonesPerOctave);
 	}
 
-	/// <summary>Where the lamps' chord sits: the recording moved by the Start Light Pitch setting.</summary>
+	/// <summary>Where the lamps' beep sits: the recording moved by the Start Light Pitch setting.</summary>
 	private static float Root()
 	{
 		return Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value);

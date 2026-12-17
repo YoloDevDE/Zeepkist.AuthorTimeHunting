@@ -1,4 +1,6 @@
 using System;
+using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
@@ -40,15 +42,22 @@ public class DebugPanel : IZeepGUIDrawer
 
 	private const int _maxAttempts = 9999;
 
+	/// <summary>How many of the drawers the performance section lists, the most expensive first.</summary>
+	private const int _costliest = 5;
+
 	private float _contentHeight;
 	private bool _mouseOverWindow;
 
 	public AthController ActiveRun { get; set; }
 
+	/// <summary>Sampled every frame, shown or not, so the numbers are settled by the time the panel opens.</summary>
+	public FrameCost Cost { get; set; }
+
 	public bool Visible { get; set; }
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		Cost?.Sample();
 		UiTheme.Read(gui);
 
 		if (!Visible)
@@ -95,6 +104,7 @@ public class DebugPanel : IZeepGUIDrawer
 		{
 			AthController run = ActiveRun;
 
+			DrawPerformance(gui);
 			DrawGameState(gui);
 			DrawRunState(gui, run);
 			DrawLevelPool(gui, run);
@@ -107,6 +117,36 @@ public class DebugPanel : IZeepGUIDrawer
 		{
 			gui.EndWindow();
 		}
+	}
+
+	/// <summary>The frame, ATH's share of it, the garbage collections, and the drawers that cost the most.</summary>
+	private void DrawPerformance(ImGui gui)
+	{
+		if (Cost == null)
+		{
+			return;
+		}
+
+		float frame = Math.Max(0.001f, Cost.FrameMs);
+
+		gui.Separator("PERFORMANCE".AsSpan());
+		UiWidgets.BeginLines(gui);
+		Line(gui, "FPS", $"{Number(1000f / frame, "0")} ({Number(frame, "0.0")} ms)");
+		Line(gui, "ATH drawing", $"{Number(Cost.DrawMs, "0.00")} ms ({Number(Cost.DrawMs / frame * 100f, "0")}%)");
+		Line(gui, "GC per second", UiNumbers.Text(Cost.CollectionsPerSecond));
+
+		foreach (TimedDrawer drawer in Cost.Drawers.OrderByDescending(drawer => drawer.AverageMs).Take(_costliest))
+		{
+			Line(gui, drawer.Name, $"{Number(drawer.AverageMs, "0.00")} ms, peak {Number(drawer.PeakMs, "0.00")}");
+		}
+
+		gui.EndTable();
+		gui.AddSpacing();
+	}
+
+	private static string Number(float value, string format)
+	{
+		return value.ToString(format, CultureInfo.InvariantCulture);
 	}
 
 	private static void DrawGameState(ImGui gui)

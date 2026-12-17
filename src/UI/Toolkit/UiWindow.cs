@@ -22,18 +22,30 @@ public static class UiWindow
 	/// </summary>
 	public static ImStyleWindow Translucent(ImGui gui)
 	{
+		return Translucent(gui, 1f);
+	}
+
+	/// <summary>The same with the back thinned further, 0 gone and 1 as the theme has it. The text is untouched.</summary>
+	public static ImStyleWindow Translucent(ImGui gui, float opacity)
+	{
 		ImStyleWindow previous = gui.Style.Window;
 
-		gui.Style.Window.Box.BackColor = Faded(previous.Box.BackColor);
-		gui.Style.Window.TitleBar.BackColor = Faded(previous.TitleBar.BackColor);
+		gui.Style.Window.Box.BackColor = Faded(previous.Box.BackColor, opacity);
+		gui.Style.Window.TitleBar.BackColor = Faded(previous.TitleBar.BackColor, opacity);
 
 		return previous;
 	}
 
-	private static Color Faded(Color color)
+	/// <summary>The color such a window's back has, for a shape painted to look like one.</summary>
+	public static Color32 Back(ImGui gui, float opacity)
 	{
-		float opacity = UiTheme.IsLight ? _lightOpacity : _darkOpacity;
+		return Faded(gui.Style.Window.Box.BackColor, opacity);
+	}
 
-		return new Color(color.r, color.g, color.b, color.a * opacity);
+	private static Color Faded(Color color, float opacity)
+	{
+		float theme = UiTheme.IsLight ? _lightOpacity : _darkOpacity;
+
+		return new Color(color.r, color.g, color.b, color.a * theme * Mathf.Clamp01(opacity));
 	}
 }

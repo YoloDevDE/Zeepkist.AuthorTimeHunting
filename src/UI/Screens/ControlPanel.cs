@@ -50,16 +50,17 @@ public static class ControlPanel
 	/// </summary>
 	public static void Skips(ImGui gui, ImRect rect, RunHudView view, MedalArt medals)
 	{
-		bool racing = GameStateObserver.IsRacing && view.HasLevel;
+		bool racing = Racing(view);
+		bool counting = Counting(view);
 		ImRect skip = rect.TakeTop(rect.H * _skipShare, gui.Style.Layout.InnerSpacing, out ImRect broken);
 
 		if (UiWidgets.ValueButton(gui, skip, UiIcon.Skip, "Skip", view.NextSkip, view.SkipCostColour,
 			    badge => SkipBadge(gui, badge, view.NextSkipKind, medals), racing))
 		{
-			ChatApi.SendMessage("/fs");
+			Skip();
 		}
 
-		if (UiWidgets.ActionButton(gui, broken, UiIcon.Warning, "Broken", Color.Style.Action.Broken, racing))
+		if (UiWidgets.ActionButton(gui, broken, UiIcon.Warning, "Broken", Color.Style.Action.Broken, counting))
 		{
 			AthRequests.SkipBroken();
 		}
@@ -71,21 +72,23 @@ public static class ControlPanel
 	/// </summary>
 	public static void Buttons(ImGui gui, ImRect strip, AthController run, RunHudView view, string stopLabel)
 	{
-		bool racing = GameStateObserver.IsRacing && view.HasLevel;
+		bool racing = Racing(view);
+		bool counting = Counting(view);
 
 		if (UiWidgets.IconTile(gui, Tile(gui, strip, 0), UiIcon.Skip, "Skip", Color.Style.Action.Skip, racing))
 		{
-			ChatApi.SendMessage("/fs");
+			Skip();
 		}
 
-		if (UiWidgets.IconTile(gui, Tile(gui, strip, 1), UiIcon.Warning, "Broken", Color.Style.Action.Broken, racing))
+		if (UiWidgets.IconTile(gui, Tile(gui, strip, 1), UiIcon.Warning, "Broken", Color.Style.Action.Broken,
+			    counting))
 		{
 			AthRequests.SkipBroken();
 		}
 
 		if (UiWidgets.IconTile(gui, Tile(gui, strip, 2), view.Paused ? UiIcon.Play : UiIcon.Pause,
 			    view.Paused ? "Resume" : "Pause",
-			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, view.HasLevel))
+			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, counting || view.Paused))
 		{
 			TogglePause(run, view);
 		}
@@ -111,44 +114,28 @@ public static class ControlPanel
 		return new ImRect(row.X + (row.W - width) * 0.5f, row.Y, width, height);
 	}
 
-	private static void DrawRunGroup(ImGui gui, ImRect group, AthController run, RunHudView view)
+	/// <summary>Whether the lobby is racing one of the hunt's levels - the only time Skip, Broken and Pause work.</summary>
+	public static bool Racing(RunHudView view)
 	{
-		if (UiWidgets.ActionButton(gui, Part(gui, group, _runWeights, 0), view.Paused ? UiIcon.Play : UiIcon.Pause,
-			    view.Paused ? "Resume" : "Pause", view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause,
-			    true))
-		{
-			TogglePause(run, view);
-		}
-
-		if (UiWidgets.ActionButton(gui, Part(gui, group, _runWeights, 1), UiIcon.Restart, "Restart",
-			    Color.Style.Action.Restart, true))
-		{
-			AthRequests.Restart();
-		}
-
-		if (UiWidgets.ActionButton(gui, Part(gui, group, _runWeights, 2), UiIcon.Stop, "Stop",
-			    Color.Style.Action.Stop, true))
-		{
-			AthRequests.Stop();
-		}
+		return GameStateObserver.IsRacing && view.HasLevel && !view.Over;
 	}
 
-	/// <summary>One button's share of its group, with a gap on every side that has a neighbor.</summary>
-	private static ImRect Part(ImGui gui, ImRect group, float[] weights, int index)
+	/// <summary>
+	///     Racing with the clock still running. In overtime a break or a refunded level would hand back time the
+	///     run no longer has, so Broken and Pause wait for this; Skip, which only ends the run there, does not.
+	/// </summary>
+	public static bool Counting(RunHudView view)
 	{
-		float gap = gui.Style.Layout.InnerSpacing;
-		float width = group.W - gap * (weights.Length - 1);
-		float x = group.X + gap * index;
-
-		for (int i = 0; i < index; i++)
-		{
-			x += width * weights[i];
-		}
-
-		return new ImRect(x, group.Y, width * weights[index], group.H);
+		return Racing(view) && !view.Overtime;
 	}
 
-	private static void TogglePause(AthController run, RunHudView view)
+	/// <summary>Skips the level the way the game does: the forced-skip vote in the chat.</summary>
+	public static void Skip()
+	{
+		ChatApi.SendMessage("/fs");
+	}
+
+	public static void TogglePause(AthController run, RunHudView view)
 	{
 		if (view.Paused)
 		{
@@ -160,19 +147,11 @@ public static class ControlPanel
 		run.PauseRun();
 	}
 
-	private static ImRect Tile(ImGui gui, ImRect strip, int index)
-	{
-		float side = strip.H * _tileAspect;
-		float gap = gui.Style.Layout.InnerSpacing;
-
-		return new ImRect(strip.X + index * (side + gap), strip.Y, side, strip.H);
-	}
-
 	/// <summary>
 	///     Why the skip costs what it does: the medal that made it free, the coin of a free skip, a red skull for the
 	///     penalty, a white one when it ends the run.
 	/// </summary>
-	private static void SkipBadge(ImGui gui, ImRect rect, SkipKind kind, MedalArt medals)
+	public static void SkipBadge(ImGui gui, ImRect rect, SkipKind kind, MedalArt medals)
 	{
 		switch (kind)
 		{
@@ -196,5 +175,75 @@ public static class ControlPanel
 				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Text.Strong);
 				break;
 		}
+	}
+
+	/// <summary>
+	///     Pause only while a level is being raced - a break needs a level to hold the game in photo mode on. Once
+	///     the run is over there is nothing left to pause, and the first button opens the recap instead.
+	/// </summary>
+	private static void DrawRunGroup(ImGui gui, ImRect group, AthController run, RunHudView view)
+	{
+		DrawFirstButton(gui, Part(gui, group, _runWeights, 0), run, view);
+
+		if (UiWidgets.ActionButton(gui, Part(gui, group, _runWeights, 1), UiIcon.Restart, "Restart",
+			    Color.Style.Action.Restart, true))
+		{
+			AthRequests.Restart();
+		}
+
+		if (UiWidgets.ActionButton(gui, Part(gui, group, _runWeights, 2), UiIcon.Stop,
+			    view.Over ? "End" : "Stop", Color.Style.Action.Stop, true))
+		{
+			AthRequests.Stop();
+		}
+	}
+
+	private static void DrawFirstButton(ImGui gui, ImRect rect, AthController run, RunHudView view)
+	{
+		if (view.Over)
+		{
+			DrawRecapButton(gui, rect, run);
+			return;
+		}
+
+		if (UiWidgets.ActionButton(gui, rect, view.Paused ? UiIcon.Play : UiIcon.Pause,
+			    view.Paused ? "Resume" : "Pause", view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause,
+			    Counting(view) || view.Paused))
+		{
+			TogglePause(run, view);
+		}
+	}
+
+	private static void DrawRecapButton(ImGui gui, ImRect rect, AthController run)
+	{
+		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Info, "Recap", Color.Style.Action.Resume, true))
+		{
+			return;
+		}
+
+		run.ShowRecap();
+	}
+
+	/// <summary>One button's share of its group, with a gap on every side that has a neighbor.</summary>
+	private static ImRect Part(ImGui gui, ImRect group, float[] weights, int index)
+	{
+		float gap = gui.Style.Layout.InnerSpacing;
+		float width = group.W - gap * (weights.Length - 1);
+		float x = group.X + gap * index;
+
+		for (int i = 0; i < index; i++)
+		{
+			x += width * weights[i];
+		}
+
+		return new ImRect(x, group.Y, width * weights[index], group.H);
+	}
+
+	private static ImRect Tile(ImGui gui, ImRect strip, int index)
+	{
+		float side = strip.H * _tileAspect;
+		float gap = gui.Style.Layout.InnerSpacing;
+
+		return new ImRect(strip.X + index * (side + gap), strip.Y, side, strip.H);
 	}
 }

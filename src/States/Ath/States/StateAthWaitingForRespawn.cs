@@ -18,11 +18,24 @@ public class StateAthWaitingForRespawn(AthPlayingController phase) : AthState(ph
 
 	public override void OnRoundEnded()
 	{
+		if (AthController.Ctx.Overtime)
+		{
+			phase.RunOut();
+			return;
+		}
+
 		Controller.InvokeFinish();
 	}
 
+	/// <summary>An author time taken in overtime is the run's last one: the respawn ends it.</summary>
 	public override async void OnPlayerSpawned()
 	{
+		if (AthController.Ctx.Overtime)
+		{
+			phase.RunOut();
+			return;
+		}
+
 		try
 		{
 			await PlaylistService.SkipLevel();

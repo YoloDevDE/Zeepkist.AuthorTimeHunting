@@ -1,6 +1,7 @@
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.States;
+using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using ZeepSDK.PhotoMode;
 using ZeepSDK.Racing;
@@ -48,6 +49,10 @@ public class AthController : StateMachineBase
 
 	private AthState Current => CurrentState as AthState;
 
+	/// <summary>
+	///     Stops the clock and puts the Break Screen up, with the game held in photo mode behind it so the level
+	///     cannot be driven or finished during the break.
+	/// </summary>
 	public void PauseRun()
 	{
 		if (Ctx.IsPaused)
@@ -57,9 +62,14 @@ public class AthController : StateMachineBase
 
 		Ctx.IsPaused = true;
 		Ctx.CurrentLevel?.PauseTiming();
+		Services.RunOverlay.Visible = false;
+		Services.LevelCard.Visible = false;
+		Services.PhotoLock.Hold();
+		Services.Break.Show(this);
 		Logger.LogInfo("AthStateMachine: Run paused.");
 	}
 
+	/// <summary>Ends the break. Leaving photo mode restarts the level, so the run goes on with a fresh attempt.</summary>
 	public void ResumeRun()
 	{
 		if (!Ctx.IsPaused)
@@ -68,6 +78,10 @@ public class AthController : StateMachineBase
 		}
 
 		Ctx.IsPaused = false;
+		Services.Break.Hide();
+		Services.PhotoLock.Release();
+		Services.RunOverlay.Visible = true;
+		Services.LevelCard.Visible = true;
 
 		if (CurrentLeafState is StateAthWaitingForFinish)
 		{
@@ -75,6 +89,12 @@ public class AthController : StateMachineBase
 		}
 
 		Logger.LogInfo("AthStateMachine: Run resumed.");
+	}
+
+	/// <summary>Puts the end-of-run report up, with this run at the top of the history.</summary>
+	public void ShowRecap()
+	{
+		Services.Results.Show(RunReportView.From(Ctx, RunArchive.PlayerName(), Services.History.Records));
 	}
 
 	public void StartTimer()
@@ -101,6 +121,7 @@ public class AthController : StateMachineBase
 
 	public void Dispose()
 	{
+		ResumeRun();
 		StopTimer();
 
 		if (_behaviour == null)

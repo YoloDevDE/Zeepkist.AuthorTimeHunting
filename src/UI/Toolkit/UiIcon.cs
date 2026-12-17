@@ -13,5 +13,6 @@ public enum UiIcon
 	Info,
 	Stopwatch,
 	Skull,
-	Check
+	Check,
+	Flag
 }

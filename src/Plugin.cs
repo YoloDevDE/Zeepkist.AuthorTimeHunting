@@ -1,6 +1,7 @@
 ﻿using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
+using AuthorTimeHunting.UI.Screens;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using BepInEx;
@@ -45,6 +46,7 @@ public class Plugin : BaseUnityPlugin
 	private void Awake()
 	{
 		MyConfig = new PluginConfig(Config);
+		RunBarPicker.Register(this);
 		InitializeHarmony();
 
 		Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
@@ -128,34 +130,22 @@ public class Plugin : BaseUnityPlugin
 
 	private void AddDrawers()
 	{
-		UIApi.AddZeepGUIDrawer(Services.RunOverlay);
-		UIApi.AddZeepGUIDrawer(Services.LevelCard);
-		UIApi.AddZeepGUIDrawer(Services.LevelSummary);
-		UIApi.AddZeepGUIDrawer(Services.Results);
-		UIApi.AddZeepGUIDrawer(Services.Help);
-		UIApi.AddZeepGUIDrawer(Services.Welcome);
-		UIApi.AddZeepGUIDrawer(Services.Menu);
-		UIApi.AddZeepGUIDrawer(Services.Status);
-		UIApi.AddZeepGUIDrawer(Services.Debug);
-		UIApi.AddZeepGUIDrawer(Services.Loading);
-		UIApi.AddZeepGUIDrawer(Services.Recovery);
+		foreach (TimedDrawer drawer in Services.FrameCost.Drawers)
+		{
+			UIApi.AddZeepGUIDrawer(drawer);
+		}
+
 		UIApi.AddToolbarDrawer(Services.Toolbar);
 		UIApi.AddToolbarDrawer(Services.DebugToolbar);
 	}
 
 	private void RemoveDrawers()
 	{
-		UIApi.RemoveZeepGUIDrawer(Services.RunOverlay);
-		UIApi.RemoveZeepGUIDrawer(Services.LevelCard);
-		UIApi.RemoveZeepGUIDrawer(Services.LevelSummary);
-		UIApi.RemoveZeepGUIDrawer(Services.Results);
-		UIApi.RemoveZeepGUIDrawer(Services.Help);
-		UIApi.RemoveZeepGUIDrawer(Services.Welcome);
-		UIApi.RemoveZeepGUIDrawer(Services.Menu);
-		UIApi.RemoveZeepGUIDrawer(Services.Status);
-		UIApi.RemoveZeepGUIDrawer(Services.Debug);
-		UIApi.RemoveZeepGUIDrawer(Services.Loading);
-		UIApi.RemoveZeepGUIDrawer(Services.Recovery);
+		foreach (TimedDrawer drawer in Services.FrameCost.Drawers)
+		{
+			UIApi.RemoveZeepGUIDrawer(drawer);
+		}
+
 		UIApi.RemoveToolbarDrawer(Services.Toolbar);
 		UIApi.RemoveToolbarDrawer(Services.DebugToolbar);
 	}

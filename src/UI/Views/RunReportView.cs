@@ -36,6 +36,9 @@ public class RunReportView
 
 	public IReadOnlyList<LevelRow> Levels { get; private set; }
 
+	/// <summary>The run's highlights. Only a run just ended has them - a past one kept too little to tell.</summary>
+	public IReadOnlyList<RunAward> Awards { get; private set; } = [];
+
 	public static RunReportView From(AthCtx ctx)
 	{
 		return From(ctx, null, null);
@@ -75,7 +78,8 @@ public class RunReportView
 				]),
 				new ReportSection("RECORDS", BuildRecords(stats))
 			],
-			Levels = BuildLevels(ctx.Levels)
+			Levels = BuildLevels(ctx.Levels),
+			Awards = RunAwards.Build(ctx)
 		};
 	}
 

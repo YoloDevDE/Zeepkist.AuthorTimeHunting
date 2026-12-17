@@ -12,6 +12,13 @@ public class StateAthPlayingLevel(AthController controller)
 {
 	private AthPlayingController Playing => (AthPlayingController)Phase;
 
+	/// <summary>A break does not outlive its level - a round that ends during one takes it along.</summary>
+	public override void Exit()
+	{
+		AthController.ResumeRun();
+		base.Exit();
+	}
+
 	protected override StateBase NextState()
 	{
 		if (Playing.WasSkipped)

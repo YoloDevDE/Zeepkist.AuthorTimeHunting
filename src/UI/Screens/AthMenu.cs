@@ -470,6 +470,22 @@ public class AthMenu : IZeepGUIDrawer
 
 		UiText.Paragraph(gui, registry.Selected.Description, Color.Style.Text.Muted);
 		gui.AddSpacing();
+
+		if (registry.Selected is not CustomGamemode custom)
+		{
+			return;
+		}
+
+		DrawCustom(gui, custom);
+	}
+
+	private static void DrawCustom(ImGui gui, CustomGamemode custom)
+	{
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "CUSTOM RULES");
+		custom.DurationMinutes = Number(gui, "Duration (minutes)", custom.DurationMinutes, 5, 5, 240);
+		custom.PenaltySeconds = Number(gui, "Penalty per Skip (seconds)", custom.PenaltySeconds, 15, 0, 1800);
+		custom.FreeSkips = Number(gui, "Free Skips", custom.FreeSkips, 1, 0, 10);
+		gui.AddSpacing();
 	}
 
 	private void DrawHistory(ImGui gui)
@@ -523,6 +539,14 @@ public class AthMenu : IZeepGUIDrawer
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "RACE TIMER");
 		Toggle(gui, "Checkpoint Splits", config.Splits);
 		Toggle(gui, "Medals in the Leaderboard", config.LeaderboardMedals);
+
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "HUD");
+		RunBarPicker.Draw(gui, config);
+		Number(gui, "Run Bar Offset X", config.RunBarOffsetX, 5, -500, 500);
+		Number(gui, "Run Bar Offset Y", config.RunBarOffsetY, 5, -500, 500);
+		Number(gui, "Run Bar Opacity (%)", config.RunBarOpacity, 5, 0, 100);
+		Number(gui, "Level Card Opacity (%)", config.LevelCardOpacity, 5, 0, 100);
 
 		gui.AddSpacing();
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "MISC");
@@ -655,6 +679,17 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			entry.Value = value;
 		}
+	}
+
+	private static int Number(ImGui gui, string label, int value, int step, int min, int max)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		ImNumericEdit.NumericEdit(gui, ref value, valueRect, "0".AsSpan(), step, min, max);
+
+		return value;
 	}
 
 	private static int SelectedIndex(GamemodeRegistry registry)

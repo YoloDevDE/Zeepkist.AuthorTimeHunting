@@ -1,0 +1,249 @@
+using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.UI.Hud;
+using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.UI.Views;
+using AuthorTimeHunting.Util;
+using Imui.Controls;
+using Imui.Core;
+using UnityEngine;
+
+namespace AuthorTimeHunting.UI.Screens;
+
+/// <summary>
+///     What the Run Bar's Horizontal and Vertical layouts are built from: one band with the timeline along its edge,
+///     the sections on it, and the tab the Run Controls slide out in. The layouts only differ in where each piece goes.
+/// </summary>
+public static class RunBarBand
+{
+	/// <summary>Sizes in rows: the room inside the band, the timeline, and the gap between it and the sections.</summary>
+	public const float PadRows = 0.35f;
+
+	public const float StripRows = 0.3f;
+
+	public const float StripGapRows = 0.3f;
+
+	/// <summary>The room on each side of the hairline between two sections, in rows.</summary>
+	public const float SectionGapRows = 0.5f;
+
+	/// <summary>How big the clock is, in rows. Every other section is as tall as it in the Horizontal layout.</summary>
+	public const float ClockWidthRows = 5.5f;
+
+	public const float ClockHeightRows = 1.6f;
+
+	/// <summary>How tall a count's digits are, in rows. Every count on the Run Bar uses it, whatever the layout.</summary>
+	public const float DigitRows = 0.6f;
+
+	public const float ButtonRows = 1.5f;
+
+	private const float _iconRows = 0.9f;
+
+	/// <summary>How big the skip's cost is, as a multiple of the theme's text.</summary>
+	private const float _costSize = 0.85f;
+
+	/// <summary>The room inside the tab around the controls, in rows.</summary>
+	private const float _tabPadRows = 0.25f;
+
+	private const int _controls = 3;
+
+	/// <summary>The widest count a medal needs room for.</summary>
+	private const string _widestCount = "00";
+
+	/// <summary>A window with nothing of its own - no back, no border, no padding. The band is its look.</summary>
+	public static void Bare(ImGui gui)
+	{
+		gui.Style.Window.Box.BackColor = Color.clear;
+		gui.Style.Window.Box.BorderThickness = 0f;
+		gui.Style.Window.ContentPadding.Left = 0f;
+		gui.Style.Window.ContentPadding.Right = 0f;
+		gui.Style.Window.ContentPadding.Top = 0f;
+		gui.Style.Window.ContentPadding.Bottom = 0f;
+	}
+
+	/// <summary>
+	///     The band's color: the window's, as see-through as the Run Bar's opacity setting says. Read before
+	///     <see cref="Bare" />, which clears the window's.
+	/// </summary>
+	public static Color32 Back(ImGui gui)
+	{
+		return UiWindow.Back(gui, Plugin.Instance.MyConfig.RunBarOpacity.Value / 100f);
+	}
+
+	public static float Radius(ImGui gui)
+	{
+		return gui.GetRowHeight() * 0.45f;
+	}
+
+	/// <summary>The hairline between two sections, across the band.</summary>
+	public static void Divider(ImGui gui, ImRect line)
+	{
+		gui.Canvas.Rect(line, Color.Style.Surface.Track);
+	}
+
+	/// <summary>One medal count: its icon, and its digits beside it. Author medals, gold medals and penalties.</summary>
+	public static void DrawMedals(ImGui gui, ImRect author, ImRect gold, ImRect penalties, RunHudView view,
+		Color32 authorColour, MedalArt medals)
+	{
+		Color32 goldColour = Tint(gui, view.GoldMedals, Color.Zeepkist.Medal.Gold);
+		Color32 penaltyColour = Tint(gui, view.Penalties, Color.Style.Status.Penalty);
+
+		UiWidgets.Medal(gui, Icon(gui, author), medals.Author, Color.Zeepkist.Medal.Author);
+		Count(gui, author, view.AuthorMedals, authorColour);
+
+		UiWidgets.Medal(gui, Icon(gui, gold), medals.Gold, Color.Zeepkist.Medal.Gold);
+		Count(gui, gold, view.GoldMedals, goldColour);
+
+		UiIcons.Draw(gui, Icon(gui, penalties), UiIcon.Skull, penaltyColour);
+		Count(gui, penalties, view.Penalties, penaltyColour);
+	}
+
+	/// <summary>How wide one medal count is: its icon and two digits.</summary>
+	public static float MedalWidth(ImGui gui)
+	{
+		float row = gui.GetRowHeight();
+
+		return row * _iconRows + gui.Style.Layout.InnerSpacing + UiSegments.Width(_widestCount, row * DigitRows);
+	}
+
+	/// <summary>Skip and Broken as buttons. Both only work while a level is being raced.</summary>
+	public static void DrawSkips(ImGui gui, ImRect skip, ImRect broken, RunHudView view, MedalArt medals)
+	{
+		bool racing = ControlPanel.Racing(view);
+		float size = Mathf.Min(gui.GetRowHeight() * ButtonRows, Mathf.Min(broken.W, broken.H));
+
+		if (SkipButton(gui, skip, view, racing, medals))
+		{
+			ControlPanel.Skip();
+		}
+
+		if (UiWidgets.GlyphButton(gui, Centered(broken, size, size), UiIcon.Warning, Color.Style.Action.Broken,
+			    ControlPanel.Counting(view)))
+		{
+			AthRequests.SkipBroken();
+		}
+	}
+
+	/// <summary>The tab's size once all the way out: the controls in a row and the room around them.</summary>
+	public static Vector2 TabSize(ImGui gui)
+	{
+		float row = gui.GetRowHeight();
+		float button = row * ButtonRows;
+		float pad = row * _tabPadRows * 2f;
+
+		return new Vector2(button * _controls + gui.Style.Layout.InnerSpacing * (_controls - 1) + pad, button + pad);
+	}
+
+	/// <summary>
+	///     The tab and the controls on it, at their place once all the way out. The window around the band is only
+	///     as big as the tab is out, so it shows as much of them as that.
+	/// </summary>
+	public static void DrawTab(ImGui gui, ImRect tab, ImRectRadius radius, Color32 back, AthController run,
+		RunHudView view)
+	{
+		float row = gui.GetRowHeight();
+		float size = row * ButtonRows;
+		float step = size + gui.Style.Layout.InnerSpacing;
+		float x = tab.X + row * _tabPadRows;
+		float y = tab.Y + row * _tabPadRows;
+
+		gui.Canvas.Rect(tab, back, radius);
+
+		DrawFirstGlyph(gui, new ImRect(x, y, size, size), run, view);
+
+		if (UiWidgets.GlyphButton(gui, new ImRect(x + step, y, size, size), UiIcon.Restart,
+			    Color.Style.Action.Restart, true))
+		{
+			AthRequests.Restart();
+		}
+
+		if (UiWidgets.GlyphButton(gui, new ImRect(x + step * 2f, y, size, size), UiIcon.Stop,
+			    Color.Style.Action.Stop, true))
+		{
+			AthRequests.Stop();
+		}
+	}
+
+	public static ImRect Centered(ImRect rect, float width, float height)
+	{
+		return new ImRect(rect.Center.x - width * 0.5f, rect.Center.y - height * 0.5f, width, height);
+	}
+
+	/// <summary>Pause, or once the run is over, the recap.</summary>
+	private static void DrawFirstGlyph(ImGui gui, ImRect rect, AthController run, RunHudView view)
+	{
+		if (view.Over)
+		{
+			DrawRecapGlyph(gui, rect, run);
+			return;
+		}
+
+		if (UiWidgets.GlyphButton(gui, rect, view.Paused ? UiIcon.Play : UiIcon.Pause,
+			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause,
+			    ControlPanel.Counting(view) || view.Paused))
+		{
+			ControlPanel.TogglePause(run, view);
+		}
+	}
+
+	private static void DrawRecapGlyph(ImGui gui, ImRect rect, AthController run)
+	{
+		if (!UiWidgets.GlyphButton(gui, rect, UiIcon.Info, Color.Style.Action.Resume, true))
+		{
+			return;
+		}
+
+		run.ShowRecap();
+	}
+
+	/// <summary>The square a medal's icon sits in: at the left of its count, the digits right after it.</summary>
+	private static ImRect Icon(ImGui gui, ImRect cell)
+	{
+		float size = gui.GetRowHeight() * _iconRows;
+		float x = cell.Center.x - MedalWidth(gui) * 0.5f;
+
+		return new ImRect(x, cell.Center.y - size * 0.5f, size, size);
+	}
+
+	private static void Count(ImGui gui, ImRect cell, int count, Color32 colour)
+	{
+		float row = gui.GetRowHeight();
+		float height = row * DigitRows;
+		string text = UiNumbers.Text(count);
+		ImRect icon = Icon(gui, cell);
+		float x = icon.Right + gui.Style.Layout.InnerSpacing;
+		float width = Mathf.Min(UiSegments.Width(text, height), cell.Right - x);
+
+		UiSegments.Draw(gui, new ImRect(x, cell.Center.y - height * 0.5f, width, height), text, colour,
+			Color.Style.Surface.Track);
+	}
+
+	private static Color32 Tint(ImGui gui, int count, Color32 colour)
+	{
+		return count == 0 ? UiText.Muted(gui) : colour;
+	}
+
+	/// <summary>The skip as a button: what it costs, and beside it the badge that says why.</summary>
+	private static bool SkipButton(ImGui gui, ImRect rect, RunHudView view, bool racing, MedalArt medals)
+	{
+		uint id = gui.GetNextControlId();
+		bool clicked = gui.InvisibleButton(id, rect);
+		float size = gui.Style.Layout.TextSize * _costSize;
+		float badge = gui.GetRowHeight() * _iconRows;
+		float gap = gui.Style.Layout.InnerSpacing;
+		float text = Mathf.Min(UiText.Width(gui, view.NextSkip, size), rect.W - badge - gap);
+		float x = rect.Center.x - (text + gap + badge) * 0.5f;
+		float line = UiText.LineHeight(gui, size);
+
+		if (racing && gui.IsControlHovered(id))
+		{
+			gui.Canvas.Rect(rect, Color.Style.Surface.TileHovered, Radius(gui));
+		}
+
+		UiText.Draw(gui, view.NextSkip, racing ? view.SkipCostColour : UiText.Muted(gui),
+			new ImRect(x, rect.Center.y - line * 0.5f, text, line), size, 0f);
+		ControlPanel.SkipBadge(gui, new ImRect(x + text + gap, rect.Center.y - badge * 0.5f, badge, badge),
+			view.NextSkipKind, medals);
+
+		return clicked && racing;
+	}
+}

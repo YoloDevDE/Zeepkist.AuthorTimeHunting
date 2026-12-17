@@ -74,6 +74,25 @@ public static class UiWidgets
 		}
 	}
 
+	/// <summary>The same hour standing up: top to bottom, the notches across it.</summary>
+	public static void TimelineDown(ImGui gui, ImRect rect, IReadOnlyList<TimelineSegment> segments, float minute)
+	{
+		float radius = rect.W * 0.5f;
+
+		gui.Canvas.Rect(rect, Color.Style.Surface.Track, radius);
+		gui.Canvas.PushRectMask(rect, radius);
+
+		try
+		{
+			SegmentsDown(gui, rect, segments);
+			NotchesDown(gui, rect, minute);
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+		}
+	}
+
 	/// <summary>
 	///     A button that is its symbol over a word: the shape carries it at a glance and the word settles which one
 	///     it was.
@@ -96,6 +115,31 @@ public static class UiWidgets
 
 		Outline(gui, drawn, drawn.H * 0.16f);
 		DrawTile(gui, drawn, icon, label, Shade(accent, hover, press), Color.Style.Surface.White);
+
+		return clicked;
+	}
+
+	/// <summary>A plain button that is only its symbol, in the accent. It stands up and sinks like the others.</summary>
+	public static bool GlyphButton(ImGui gui, ImRect rect, UiIcon icon, Color32 accent, bool enabled)
+	{
+		if (!enabled)
+		{
+			gui.Canvas.Rect(rect, Color.Style.Surface.Track, rect.H * 0.2f);
+			UiIcons.Draw(gui, Glyph(rect), icon, Color.Style.Text.Muted);
+
+			return false;
+		}
+
+		uint id = gui.GetNextControlId();
+		bool clicked = gui.InvisibleButton(id, rect);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		float press = UiMotion.Press(id, gui.IsControlActive(id));
+
+		ImRect drawn = Lift(rect, hover, press);
+
+		Outline(gui, drawn, drawn.H * 0.2f);
+		gui.Canvas.Rect(drawn, Face(hover, press), drawn.H * 0.2f);
+		UiIcons.Draw(gui, Glyph(drawn), icon, accent);
 
 		return clicked;
 	}
@@ -323,6 +367,41 @@ public static class UiWidgets
 		}
 	}
 
+	private static void SegmentsDown(ImGui gui, ImRect rect, IReadOnlyList<TimelineSegment> segments)
+	{
+		float hairline = Mathf.Max(1f, rect.W * 0.12f);
+		float y = rect.Top;
+
+		foreach (TimelineSegment segment in segments)
+		{
+			float height = rect.H * Mathf.Clamp01(segment.Fraction);
+			y -= height;
+
+			if (height <= 0f)
+			{
+				continue;
+			}
+
+			float drawn = Mathf.Max(1f, height - hairline);
+
+			gui.Canvas.Rect(new ImRect(rect.X, y + height - drawn, rect.W, drawn), segment.Colour);
+		}
+	}
+
+	private static void NotchesDown(ImGui gui, ImRect rect, float minute)
+	{
+		if (minute <= 0f)
+		{
+			return;
+		}
+
+		for (int passed = 1; passed * minute < 1f; passed++)
+		{
+			gui.Canvas.Rect(new ImRect(rect.X, rect.Top - rect.H * passed * minute, rect.W, 1f),
+				Color.Style.Surface.Shade);
+		}
+	}
+
 	private static void DrawTile(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 back, Color32 front)
 	{
 		float pad = rect.H * 0.12f;
@@ -381,6 +460,14 @@ public static class UiWidgets
 		float rise = rect.H * (0.03f * hover - 0.02f * press);
 
 		return new ImRect(rect.X, rect.Y + rise, rect.W, rect.H);
+	}
+
+	/// <summary>The square in the middle of a glyph button its symbol is drawn in.</summary>
+	private static ImRect Glyph(ImRect rect)
+	{
+		float size = Mathf.Min(rect.W, rect.H) * 0.6f;
+
+		return new ImRect(rect.Center.x - size * 0.5f, rect.Center.y - size * 0.5f, size, size);
 	}
 
 	/// <summary>A hairline behind the fill, drawn as a rect one pixel bigger on every side.</summary>

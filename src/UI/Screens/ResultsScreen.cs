@@ -15,7 +15,8 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The end-of-run report: a large results screen with tabs, in the shape a party game
-///     puts up when the round is over. Its numbers come in cards rather than one long table.
+///     puts up when the round is over. The medals count up, then the highlights are turned over one by one, each
+///     with a chord a step higher. Its numbers come in cards rather than one long table.
 ///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
 /// </summary>
 public class ResultsScreen : IZeepGUIDrawer
@@ -44,11 +45,22 @@ public class ResultsScreen : IZeepGUIDrawer
 
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing;
 
+	/// <summary>How long the medal counts take to count up from zero.</summary>
+	private const float _countSeconds = 1f;
+
+	/// <summary>When the first highlight is turned over: once the medals have counted up.</summary>
+	private const float _awardsDelay = 1.1f;
+
 	private static readonly float[] _levelWeights = [0.06f, 0.34f, 0.2f, 0.18f, 0.08f, 0.14f];
 
 	private static readonly string[] _levelHeader = ["#", "LEVEL", "BY", "RESULT", "TRIES", "TIME"];
 
 	private readonly MedalArt _medals;
+
+	private readonly HudSounds _sounds;
+
+	/// <summary>How many highlights have had their chord.</summary>
+	private int _announced;
 
 	private LevelRow _level;
 
@@ -57,9 +69,13 @@ public class ResultsScreen : IZeepGUIDrawer
 
 	private RunReportView _run;
 
-	public ResultsScreen(MedalArt medals)
+	/// <summary>When the report was put up, which everything that counts up or turns over starts from.</summary>
+	private float _shownAt;
+
+	public ResultsScreen(MedalArt medals, HudSounds sounds)
 	{
 		_medals = medals;
+		_sounds = sounds;
 	}
 
 	public bool Visible => _report != null;
@@ -91,6 +107,8 @@ public class ResultsScreen : IZeepGUIDrawer
 		_report = report;
 		_level = null;
 		_run = null;
+		_shownAt = Time.unscaledTime;
+		_announced = 0;
 	}
 
 	public void Close()
@@ -160,9 +178,18 @@ public class ResultsScreen : IZeepGUIDrawer
 		ImRect gold = Tile(gui, new ImRect(left + width + gap, strip.Y, width, strip.H));
 		ImRect skull = Tile(gui, new ImRect(left + (width + gap) * 2f, strip.Y, width, strip.H));
 
-		UiWidgets.MedalCount(gui, author, _medals.Author, report.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.MedalCount(gui, gold, _medals.Gold, report.GoldMedals, Color.Zeepkist.Medal.Gold);
-		UiWidgets.IconCount(gui, skull, UiIcon.Skull, report.Penalties, Color.Style.Status.Penalty);
+		UiWidgets.MedalCount(gui, author, _medals.Author, Counted(report.AuthorMedals),
+			Color.Zeepkist.Medal.AuthorText);
+		UiWidgets.MedalCount(gui, gold, _medals.Gold, Counted(report.GoldMedals), Color.Zeepkist.Medal.Gold);
+		UiWidgets.IconCount(gui, skull, UiIcon.Skull, Counted(report.Penalties), Color.Style.Status.Penalty);
+	}
+
+	/// <summary>The count as far as it has counted up since the report was put up.</summary>
+	private int Counted(int count)
+	{
+		float progress = Mathf.Clamp01((Time.unscaledTime - _shownAt) / _countSeconds);
+
+		return Mathf.RoundToInt(count * UiMotion.Ease(progress));
 	}
 
 	/// <summary>Paints a tile and hands back the room inside it.</summary>
@@ -195,9 +222,18 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>History only where there is one: a past run opened from it has none of its own.</summary>
+	/// <summary>
+	///     Highlights only for a run just ended, History only where there is one: a past run opened from it has
+	///     neither of its own.
+	/// </summary>
 	private void DrawTabPages(ImGui gui, RunReportView report)
 	{
+		if (report.Awards.Count > 0 && gui.BeginTab("Highlights".AsSpan()))
+		{
+			DrawAwards(gui, report);
+			gui.EndTab();
+		}
+
 		if (gui.BeginTab("Overview".AsSpan()))
 		{
 			DrawSections(gui, report.Sections);
@@ -220,6 +256,20 @@ public class ResultsScreen : IZeepGUIDrawer
 			DrawHistory(gui, report);
 			gui.EndTab();
 		}
+	}
+
+	/// <summary>The highlights turning over, and a chord for each one the moment it does.</summary>
+	private void DrawAwards(ImGui gui, RunReportView report)
+	{
+		int shown = AwardsPanel.Draw(gui, report.Awards, Time.unscaledTime - _shownAt - _awardsDelay);
+
+		if (shown <= _announced)
+		{
+			return;
+		}
+
+		_sounds.Award(_announced);
+		_announced = shown;
 	}
 
 	/// <summary>The cards in two columns, each card going into whichever column is shorter so far.</summary>

@@ -14,6 +14,12 @@ public class AthCtx
 {
 	private const int _retries = 3;
 
+	/// <summary>How many seconds before the end the clock beeps once a second.</summary>
+	private const int _countdownSeconds = 10;
+
+	/// <summary>The whole second of the last countdown beep, so each one sounds once.</summary>
+	private int _lastCountdownSecond = int.MaxValue;
+
 	private bool _previousTimeAfterSkipRunningLowState;
 	private bool _previousTimeRunningLowState;
 
@@ -47,6 +53,12 @@ public class AthCtx
 	public int AvaiableFreeSkips { get; set; }
 
 	public bool IsPaused { get; set; }
+
+	/// <summary>The clock ran out mid-attempt. The attempt still counts; a respawn ends the run.</summary>
+	public bool Overtime { get; set; }
+
+	/// <summary>The run is over and saved. The hunt stays open for the recap until it is ended or restarted.</summary>
+	public bool IsOver { get; set; }
 
 	public LevelStatus LastRunMedalStatus { get; set; } = LevelStatus.Unknown;
 	public bool LastRunMedalWasNew { get; set; }
@@ -104,6 +116,21 @@ public class AthCtx
 		bool shouldNotify = currentState && !_previousTimeAfterSkipRunningLowState;
 		_previousTimeAfterSkipRunningLowState = currentState;
 		return shouldNotify;
+	}
+
+	/// <summary>Whether the clock has just passed one of its last ten whole seconds.</summary>
+	public bool CheckAndNotifyCountdownTick()
+	{
+		int second = (int)Math.Ceiling(GetRemainingTime().TotalSeconds);
+
+		if (second <= 0 || second > _countdownSeconds || second >= _lastCountdownSecond)
+		{
+			return false;
+		}
+
+		_lastCountdownSecond = second;
+
+		return true;
 	}
 
 	public void InitializingNewLevel(LevelScriptableObject levelScriptableObject)

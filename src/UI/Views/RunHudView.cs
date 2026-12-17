@@ -31,6 +31,12 @@ public class RunHudView
 
 	public bool Paused { get; private set; }
 
+	/// <summary>The clock ran out mid-attempt: the attempt still counts, a respawn ends the run.</summary>
+	public bool Overtime { get; private set; }
+
+	/// <summary>The run is over and the hunt only waits for a restart or its end.</summary>
+	public bool Over { get; private set; }
+
 	/// <summary>Whether the hour is actually being spent right now, which is what the live dot says.</summary>
 	public bool Running { get; private set; }
 
@@ -123,6 +129,8 @@ public class RunHudView
 		{
 			HasLevel = true,
 			Paused = paused,
+			Overtime = ctx.Overtime,
+			Over = ctx.IsOver,
 			Running = running,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, remaining)),
 			TimeColour = timeColour,
@@ -225,6 +233,11 @@ public class RunHudView
 
 	private static Color32 TimeLeftColour(AthCtx ctx, bool running)
 	{
+		if (ctx.IsOver || ctx.Overtime)
+		{
+			return Color.Style.Status.Danger;
+		}
+
 		if (!running)
 		{
 			return Color.Style.Text.Muted;
@@ -241,6 +254,11 @@ public class RunHudView
 	/// <summary>Why skipping this level right now would cost what it does, the first reason that holds.</summary>
 	private static SkipKind NextSkipKindOf(AthCtx ctx)
 	{
+		if (ctx.Overtime || ctx.IsOver)
+		{
+			return SkipKind.EndsRun;
+		}
+
 		if (ctx.CurrentLevel.AuthorTimeAcquired)
 		{
 			return SkipKind.Author;
@@ -265,7 +283,7 @@ public class RunHudView
 		return skip switch
 		{
 			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(ctx.PenaltyTimeInMilliseconds),
-			SkipKind.EndsRun => "Ends run",
+			SkipKind.EndsRun => ctx.IsOver ? "Run over" : "Ends run",
 			_ => "Free"
 		};
 	}

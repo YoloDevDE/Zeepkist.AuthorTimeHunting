@@ -20,9 +20,9 @@ namespace AuthorTimeHunting.UI.Screens;
 /// <summary>
 ///     The start of a hunt. Until the hunt's lobby loads, the mod's picture with what the mod is doing, so the
 ///     menu behind it never looks stuck. Then the Start Window in the middle of the screen, over the lobby: the
-///     hunt's first level with its picture and times, the rules of the run, what the mod is doing and the countdown.
-///     The hunt only goes to its first level once that countdown has run out or the player pressed Start now. The
-///     window goes when the game's own loading screen takes over.
+///     gamemode first, then its <see cref="StartGuide" />, then the hunt's first level and the Start button. The
+///     first hunt of a session waits for Start; later ones count down and go on their own. The window goes when the
+///     game's own loading screen takes over.
 /// </summary>
 public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 {
@@ -31,50 +31,51 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	private const ImWindowFlag _windowFlags =
 		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
-	private const string _welcome = "WELCOME TO";
-
 	private const string _title = "AUTHOR TIME HUNTING";
 
-	private const string _goodLuck = "Good luck, have fun!";
+	private const string _gamemodeLabel = "GAMEMODE";
+
+	private const string _firstLevel = "FIRST LEVEL";
 
 	private const string _pickingLevel = "Picking the level";
 
 	private const string _loadingLevel = "Loading the level";
 
-	private const string _startNow = "Start now";
+	private const string _whenReady = "Start when you are ready";
+
+	private const string _startNow = "Start";
 
 	/// <summary>The scene the hunt's lobby plays in. Its first load ends the picture shown over the menu.</summary>
 	private const string _gameScene = "GameScene";
 
-	private const float _widthFraction = 0.42f;
-	private const float _minWidth = 620f;
-	private const float _maxWidth = 900f;
+	private const float _widthFraction = 0.62f;
+	private const float _minWidth = 900f;
+	private const float _maxWidth = 1320f;
 
 	private const float _lineHeight = 1.9f;
 
-	private const float _welcomeLines = 0.8f;
-	private const float _titleLines = 1.4f;
+	/// <summary>Heights in lines: the header's label, the mode's name, the gaps, the hairline and the bottom row.</summary>
+	private const float _labelLines = 0.75f;
+
+	private const float _nameLines = 1.6f;
+	private const float _gapLines = 0.45f;
 	private const float _dividerLines = 0.6f;
-	private const float _gapLines = 0.3f;
-	private const float _ruleLines = 0.8f;
-	private const float _statusGapLines = 0.4f;
-	private const float _countdownLines = 1.6f;
-	private const float _buttonLines = 1f;
+	private const float _bottomLines = 2.6f;
 
-	/// <summary>How much of the window's width the Start now button takes.</summary>
-	private const float _buttonWidth = 0.3f;
+	/// <summary>How tall the mod's name is on the cover over the menu, in lines.</summary>
+	private const float _titleLines = 1.4f;
 
-	/// <summary>The two rules every mode shares, drawn with their medal: author time and gold.</summary>
-	private const int _medalRules = 2;
+	/// <summary>How much of the header the clock takes, at its right.</summary>
+	private const float _clockShare = 0.2f;
 
-	/// <summary>How much of the window the level's picture takes.</summary>
-	private const float _thumbnailWidth = 0.46f;
+	/// <summary>How the bottom row is shared out after the level's picture: the level, its times, the start.</summary>
+	private const float _infoShare = 0.42f;
 
-	private const float _thumbnailAspect = 9f / 16f;
+	private const float _timesShare = 0.26f;
 
-	private const float _columnGap = 0.04f;
+	private const float _thumbnailAspect = 16f / 9f;
 
-	private const float _levelNameSize = 1.5f;
+	private const float _levelNameSize = 1.2f;
 
 	private const float _dotsPerSecond = 2f;
 
@@ -100,11 +101,11 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>Comes in last, after the Run Bar, the Level Card and the splits, one part after the other.</summary>
 	private readonly UiFadeIn _fade = new(4f);
 
-	private readonly UiFadeIn _levelFade = new(4.6f);
+	private readonly UiFadeIn _levelFade = new(5.2f);
 
 	private readonly MedalArt _medals;
 
-	private readonly UiFadeIn _rulesFade = new(5.2f);
+	private readonly UiFadeIn _rulesFade = new(4.6f);
 
 	private readonly UiFadeIn _statusFade = new(5.8f);
 
@@ -118,7 +119,20 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private float _countdownEnd;
 
+	private string _description = "";
+
+	private string _duration = "";
+
+	/// <summary>
+	///     Set once a hunt was started from this window. The first one of a session waits for Start, so the guide
+	///     can be read; from then on the window counts down on its own.
+	/// </summary>
+	private bool _explained;
+
 	private string _gamemode = "";
+
+	/// <summary>The guide to the run about to start.</summary>
+	private StartGuide _guide;
 
 	private float _hideAt;
 
@@ -129,9 +143,6 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	/// <summary>Set when the podium starts. From here the countdown runs.</summary>
 	private bool _podium;
-
-	/// <summary>The rules of the run about to start.</summary>
-	private SetupLine[] _rules = [];
 
 	/// <summary>
 	///     Finished once the hunt may go to its first level. See <see cref="WaitForStartAsync" />. The waiting state
@@ -234,7 +245,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	}
 
 	/// <summary>
-	///     Says what the mod is doing now. A step never puts the window back up, so Escape stays dismissed.
+	///     Says what the mod is doing now. A step never puts the window back up once it has gone.
 	/// </summary>
 	public void Step(string label)
 	{
@@ -250,11 +261,15 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		Logger.LogInfo($"LoadingOverlay: {label}");
 	}
 
-	/// <summary>The rules of the run about to start.</summary>
+	/// <summary>The gamemode and the guide to it.</summary>
 	public void ShowWelcome(IGamemode gamemode)
 	{
+		RunSettings settings = gamemode.CreateSettings();
+
 		_gamemode = gamemode.DisplayName;
-		_rules = Describe(gamemode);
+		_description = gamemode.Description;
+		_duration = TimeFormatter.FormatDuration(settings.DurationMs);
+		_guide = new StartGuide(settings, _medals);
 	}
 
 	/// <summary>The hunt's lobby stands, so the window opens over it.</summary>
@@ -286,15 +301,16 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		Visible = false;
 		_armed = false;
 		_transition = false;
-		_rules = [];
+		_guide = null;
 		_gamemode = "";
 		_status = "";
 		_next = null;
 	}
 
 	/// <summary>
-	///     Three ways this window ends early: the hunt got its level, the player pressed Escape, or nothing has
-	///     happened for long enough that nothing is going to.
+	///     Two ways this window ends early: the hunt got its level, or nothing has happened for long enough that
+	///     nothing is going to. Escape is not one - it opens the game's own menu, and closing the window would start
+	///     the hunt. Start now is how to skip the wait.
 	/// </summary>
 	private bool Done()
 	{
@@ -303,19 +319,13 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return true;
 		}
 
-		if (Input.GetKeyDown(KeyCode.Escape))
-		{
-			Logger.LogInfo("LoadingOverlay: Dismissed with Escape.");
-
-			return true;
-		}
-
 		return TimedOut();
 	}
 
+	/// <summary>A window waiting for the player to read is not stuck, so it does not time out.</summary>
 	private bool TimedOut()
 	{
-		if (Time.unscaledTime <= _hideAt)
+		if (Time.unscaledTime <= _hideAt || WaitsForPlayer())
 		{
 			return false;
 		}
@@ -323,6 +333,11 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		Logger.LogWarning($"LoadingOverlay: '{_status}' has been up for {_maxSeconds:0} seconds. Standing down.");
 
 		return true;
+	}
+
+	private bool WaitsForPlayer()
+	{
+		return !_explained && !_podium && !_start.Task.IsCompleted;
 	}
 
 	/// <summary>
@@ -368,21 +383,6 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_countdownEnd = Time.unscaledTime + seconds;
 	}
 
-	private static SetupLine[] Describe(IGamemode gamemode)
-	{
-		RunSettings settings = gamemode.CreateSettings();
-
-		return
-		[
-			new SetupLine("You have", TimeFormatter.FormatDuration(settings.DurationMs), Color.Style.Status.Positive),
-			new SetupLine("Penalty per skip", "-" + TimeFormatter.FormatDuration(settings.PenaltyTimeMs),
-				Color.Style.Status.Penalty),
-			new SetupLine("Free skips", settings.FreeSkips.ToString(), Color.Style.Status.FreeSkip),
-			new SetupLine("Levels", settings.RandomPlaylist ? "drawn from the workshop" : "the lobby playlist",
-				Color.Style.Text.Default)
-		];
-	}
-
 	/// <summary>
 	///     Asked every frame until a level is known, then kept. Before the podium the lobby still queues its own
 	///     levels, so the hunt's pool names the first one.
@@ -404,8 +404,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		float text = gui.Style.Layout.TextSize;
 		float line = text * _lineHeight;
 		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
-		float picture = (width - gui.Style.Window.ContentPadding.Horizontal) * _thumbnailWidth * _thumbnailAspect;
-		float height = Lines() * line + picture + UiMetrics.ContentPadding(gui) + UiMetrics.Slack(gui);
+		float height = Lines() * line + UiMetrics.ContentPadding(gui) + UiMetrics.Slack(gui);
 
 		ImRect screen = gui.Canvas.SafeScreenRect;
 		ImRect rect = new(screen.Left + (screen.W - width) * 0.5f, screen.Bottom + (screen.H - height) * 0.5f, width,
@@ -431,8 +430,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		try
 		{
-			DrawContent(gui, new UiColumn(gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetLayoutHeight()), line),
-				picture / line);
+			DrawContent(gui, new UiColumn(gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetLayoutHeight()), line));
 		}
 		finally
 		{
@@ -489,73 +487,107 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			text);
 	}
 
-	/// <summary>Every row of the window apart from the level's picture, in lines.</summary>
+	/// <summary>Every row of the window, in lines.</summary>
 	private float Lines()
 	{
-		float head = _welcomeLines + _titleLines + 1f;
-		float dividers = (_dividerLines + _gapLines) * 2f;
-		float rules = _ruleLines * (_rules.Length + _medalRules);
-		float foot = _statusGapLines + _countdownLines + _buttonLines + 1f;
+		float head = _labelLines + _nameLines + 1f;
+		float guide = _guide == null ? 0f : _guide.Lines;
 
-		return head + dividers + rules + foot;
+		return head + _gapLines * 2f + guide + _dividerLines + _bottomLines;
 	}
 
-	/// <summary>Who is welcoming, the level, the rules, and what is happening at the bottom, each after the one before.</summary>
-	private void DrawContent(ImGui gui, UiColumn body, float pictureLines)
+	/// <summary>The gamemode, its guide, then the first level and the start at the bottom, each after the one before.</summary>
+	private void DrawContent(ImGui gui, UiColumn body)
 	{
-		float text = gui.Style.Layout.TextSize;
-
 		_fade.Begin(gui);
-		UiText.Centre(gui, _welcome, UiText.Muted(gui), body.Row(_welcomeLines), text * _welcomeLines);
-		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText, body.Row(_titleLines), text * _titleLines);
-		UiText.Centre(gui, _gamemode, UiText.Default(gui), body.Row(1f), text);
-		UiScreen.Rule(gui, body.Row(_dividerLines), Color.Zeepkist.Medal.Author);
+		DrawHeader(gui, body);
 		_fade.End(gui);
 
 		body.Space(_gapLines);
 
-		_levelFade.Begin(gui);
-		DrawLevel(gui, body.Row(pictureLines), text);
-		_levelFade.End(gui);
+		_rulesFade.Begin(gui);
+		_guide?.Draw(gui, body);
+		_rulesFade.End(gui);
 
 		body.Space(_gapLines);
 
-		_rulesFade.Begin(gui);
 		UiScreen.Rule(gui, body.Row(_dividerLines), Color.Zeepkist.Medal.Author);
-		DrawRules(gui, body);
-		_rulesFade.End(gui);
+		ImRect bottom = body.Row(_bottomLines);
+		float picture = bottom.H * _thumbnailAspect;
+		float gap = gui.Style.Layout.Spacing * 4f;
+		float rest = bottom.W - picture - gap * 3f;
+		float info = rest * _infoShare;
+		float times = rest * _timesShare;
 
-		body.Space(_statusGapLines);
+		_levelFade.Begin(gui);
+		DrawPicture(gui, new ImRect(bottom.X, bottom.Y, picture, bottom.H));
+		DrawLevel(gui, new ImRect(bottom.X + picture + gap, bottom.Y, info, bottom.H));
+		DrawTimes(gui, new ImRect(bottom.X + picture + info + gap * 2f, bottom.Y, times, bottom.H));
+		_levelFade.End(gui);
 
 		_statusFade.Begin(gui);
-		UiText.Centre(gui, Status(), UiText.Default(gui), body.Row(_countdownLines), text * _countdownLines);
-		DrawStartNow(gui, body.Row(_buttonLines));
-		UiText.Centre(gui, _goodLuck, Color.Style.Status.Positive, body.Row(1f), text);
+		DrawStart(gui, new ImRect(bottom.Right - (rest - info - times), bottom.Y, rest - info - times, bottom.H));
 		_statusFade.End(gui);
 
 		CountDownToStart();
 	}
 
-	/// <summary>The button that cuts the countdown short. Only there while the countdown runs.</summary>
+	/// <summary>The mode's name big, the clock it gives at its right, and what the mode is about under both.</summary>
+	private void DrawHeader(ImGui gui, UiColumn body)
+	{
+		float text = gui.Style.Layout.TextSize;
+		ImRect name = body.Row(_nameLines + _labelLines);
+		float clock = name.W * _clockShare;
+
+		UiText.Draw(gui, _title + "  -  " + _gamemodeLabel, UiText.Muted(gui),
+			new ImRect(name.X, name.Top - name.H * 0.3f, name.W - clock, name.H * 0.3f), text * _labelLines, 0f);
+		UiText.Draw(gui, _gamemode, Color.Style.Text.Strong, new ImRect(name.X, name.Y, name.W - clock, name.H * 0.7f),
+			text * _nameLines, 0f);
+		DrawClock(gui, new ImRect(name.Right - clock, name.Y + name.H * 0.1f, clock, name.H * 0.8f));
+		UiText.Draw(gui, _description, UiText.Default(gui), body.Row(1f), text, 0f);
+	}
+
+	/// <summary>The time the run starts with, on a tile with a stopwatch.</summary>
+	private void DrawClock(ImGui gui, ImRect rect)
+	{
+		float pad = rect.H * 0.15f;
+		float icon = rect.H - pad * 2f;
+
+		gui.Canvas.Rect(rect, Color.Style.Surface.Tile, pad);
+		UiIcons.Draw(gui, new ImRect(rect.X + pad, rect.Y + pad, icon, icon), UiIcon.Stopwatch,
+			Color.Style.Status.Good);
+		UiText.Draw(gui, _duration, Color.Style.Status.Good, new ImRect(rect.X + icon + pad * 2f, rect.Y,
+			rect.W - icon - pad * 3f, rect.H), rect.H * 0.6f, 0.5f);
+	}
+
+	/// <summary>What the window is waiting for, and the button that starts the hunt under it.</summary>
+	private void DrawStart(ImGui gui, ImRect block)
+	{
+		float text = gui.Style.Layout.TextSize;
+		float line = block.H / _bottomLines;
+
+		UiText.Draw(gui, Status(), UiText.Default(gui), new ImRect(block.X, block.Top - line, block.W, line), text, 1f);
+		DrawStartNow(gui, new ImRect(block.X, block.Y + line * 0.1f, block.W, line * 1.3f));
+	}
+
+	/// <summary>The button that starts the hunt, there once the window is read and until the hunt goes.</summary>
 	private void DrawStartNow(ImGui gui, ImRect row)
 	{
-		if (_startAt <= 0f || _start.Task.IsCompleted)
+		if (!_statusFade.Shown || _start.Task.IsCompleted)
 		{
 			return;
 		}
 
-		float width = row.W * _buttonWidth;
-
-		if (UiWidgets.Button(gui, new ImRect(row.X + (row.W - width) * 0.5f, row.Y, width, row.H), _startNow))
+		if (UiWidgets.Button(gui, row, _startNow))
 		{
-			Start("Start now was pressed");
+			Start("Start was pressed");
 		}
 	}
 
 	/// <summary>The countdown starts once the last part has faded in, and lets the hunt go when it runs out.</summary>
 	private void CountDownToStart()
 	{
-		if (_startAt <= 0f && _statusFade.Shown)
+		if (_startAt <= 0f && _statusFade.Shown && _explained)
 		{
 			_startAt = Time.unscaledTime + _startSeconds;
 		}
@@ -574,19 +606,17 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		Logger.LogInfo($"LoadingOverlay: {reason}, going to the first level.");
+		_explained = true;
 		_start.TrySetResult(true);
 	}
 
-	/// <summary>The level's picture on the left, its name, author and the two times to beat beside it.</summary>
-	private void DrawLevel(ImGui gui, ImRect block, float text)
+	/// <summary>The first level's name and author, under a label that says which level it is.</summary>
+	private void DrawLevel(ImGui gui, ImRect block)
 	{
-		float width = block.W * _thumbnailWidth;
-		float gap = block.W * _columnGap;
+		float text = gui.Style.Layout.TextSize;
+		UiColumn side = new(block, block.H / _bottomLines);
 
-		DrawPicture(gui, new ImRect(block.X, block.Y, width, block.H));
-
-		UiColumn side = new(new ImRect(block.X + width + gap, block.Y, block.W - width - gap, block.H),
-			text * _lineHeight);
+		UiText.Draw(gui, _firstLevel, UiText.Muted(gui), side.Row(0.6f), text * 0.75f, 0f);
 
 		if (_next == null)
 		{
@@ -595,45 +625,32 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return;
 		}
 
-		UiText.Draw(gui, _next.Name, Color.Style.Text.LevelName, side.Row(_levelNameSize), text * _levelNameSize, 0f);
-		UiText.Draw(gui, "by " + _next.Author, Color.Style.Text.AuthorName, side.Row(0.9f), text * 0.9f, 0f);
-		side.Space(_gapLines);
-		Target(gui, side.Row(1f), _medals.Author, "Author Time", _next.AuthorTime, Color.Zeepkist.Medal.AuthorText);
-		Target(gui, side.Row(1f), _medals.Gold, "Gold Time", _next.GoldTime, Color.Zeepkist.Medal.Gold);
+		UiText.Draw(gui, _next.Name, Color.Style.Text.LevelName, side.Row(1.1f), text * _levelNameSize, 0f);
+		UiText.Draw(gui, "by " + _next.Author, Color.Style.Text.AuthorName, side.Row(0.8f), text * 0.9f, 0f);
 	}
 
-	/// <summary>What a medal is worth first, each with its medal, then the rules of the mode lined up under them.</summary>
-	private void DrawRules(ImGui gui, UiColumn body)
+	/// <summary>The two times to beat, each with its medal.</summary>
+	private void DrawTimes(ImGui gui, ImRect block)
 	{
-		Target(gui, body.Row(_ruleLines), _medals.Author, "Beat the author time", "next level",
-			Color.Zeepkist.Medal.AuthorText);
-		Target(gui, body.Row(_ruleLines), _medals.Gold, "Beat only gold", "free skip", Color.Zeepkist.Medal.Gold);
-
-		foreach (SetupLine rule in _rules)
+		if (_next == null)
 		{
-			Stat(gui, BesideIcon(body.Row(_ruleLines)), rule.Label, rule.Value, rule.Colour);
+			return;
 		}
+
+		UiColumn column = new(block, block.H / _bottomLines);
+
+		column.Space(0.3f);
+		Target(gui, column.Row(1f), _medals.Author, _next.AuthorTime, Color.Zeepkist.Medal.AuthorText);
+		Target(gui, column.Row(1f), _medals.Gold, _next.GoldTime, Color.Zeepkist.Medal.Gold);
 	}
 
-	/// <summary>A medal, then a label and the value it stands for.</summary>
-	private static void Target(ImGui gui, ImRect row, Texture2D medal, string label, string value, Color32 colour)
-	{
-		UiWidgets.Medal(gui, new ImRect(row.X, row.Y, row.H, row.H), medal, colour);
-		Stat(gui, BesideIcon(row), label, value, colour);
-	}
-
-	/// <summary>The row after the square a medal takes, so rows with and without one line up.</summary>
-	private static ImRect BesideIcon(ImRect row)
+	/// <summary>A medal and the time it stands for, beside it.</summary>
+	private static void Target(ImGui gui, ImRect row, Texture2D medal, string value, Color32 colour)
 	{
 		float icon = row.H * 1.3f;
 
-		return new ImRect(row.X + icon, row.Y, row.W - icon, row.H);
-	}
-
-	private static void Stat(ImGui gui, ImRect row, string label, string value, Color32 colour)
-	{
-		UiText.Left(gui, label, UiText.Muted(gui), row);
-		UiText.Right(gui, value, colour, row, gui.Style.Layout.TextSize);
+		UiWidgets.Medal(gui, new ImRect(row.X, row.Y, row.H, row.H), medal, colour);
+		UiText.Left(gui, value, colour, new ImRect(row.X + icon, row.Y, row.W - icon, row.H));
 	}
 
 	/// <summary>
@@ -654,6 +671,11 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		if (_startAt > 0f && start > 0 && !_start.Task.IsCompleted)
 		{
 			return $"Starting in {start}";
+		}
+
+		if (WaitsForPlayer())
+		{
+			return _whenReady;
 		}
 
 		return _status + Dots();

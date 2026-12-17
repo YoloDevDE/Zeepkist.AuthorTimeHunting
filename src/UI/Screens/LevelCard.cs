@@ -124,7 +124,7 @@ public class LevelCard : IZeepGUIDrawer
 
 		bool open = true;
 
-		ImStyleWindow style = UiWindow.Translucent(gui);
+		ImStyleWindow style = UiWindow.Translucent(gui, Plugin.Instance.MyConfig.LevelCardOpacity.Value / 100f);
 		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
 
 		gui.Style.Window = style;
@@ -136,6 +136,7 @@ public class LevelCard : IZeepGUIDrawer
 
 		try
 		{
+			UiWarningFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, view);
 			DrawCard(gui, view);
 			DrawSplits(gui, ctx);
 

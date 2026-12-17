@@ -29,6 +29,14 @@ public class RaceTimeDisplay : IDisposable
 
 	private const string _minusSign = "-";
 
+	/// <summary>What the medal row says once the run is over, as wide as a time so both rows stay flush.</summary>
+	private const string _runOverWords = " RUN OVER";
+
+	private const string _recapHint = "Respawn for your recap";
+
+	/// <summary>The hint under a run that is over is an aside, so it is drawn smaller than the rows.</summary>
+	private const string _hintSize = "60%";
+
 	/// <summary>Drawn but not seen: the row keeps its place, the player keeps their eye still.</summary>
 	private const string _hiddenHex = "#00000000";
 
@@ -130,6 +138,9 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>Whether the label took the medal sprites. If it did not, the two letters stand in.</summary>
 	private bool _sprites;
+
+	/// <summary>Where the clock stood when the run ended, or -1 while it is not over. The clock holds it.</summary>
+	private double _stoppedAt = -1d;
 
 	public RaceTimeDisplay(HudSounds sounds)
 	{
@@ -245,7 +256,7 @@ public class RaceTimeDisplay : IDisposable
 		Borrow(label);
 
 		int stage = Stage(master.currentLevelPhysicsTime, level.TimeAuthor);
-		double elapsed = Elapsed(player);
+		double elapsed = Hold(Elapsed(player));
 
 		Announce(stage);
 		Rearm(master.currentLevelPhysicsTime);
@@ -278,6 +289,12 @@ public class RaceTimeDisplay : IDisposable
 	/// </summary>
 	private void Signal(int stage, float physicsTime)
 	{
+		if (ActiveRun.Ctx.IsOver)
+		{
+			_banner.Hide();
+			return;
+		}
+
 		float alpha = physicsTime < 0f ? 1f : 1f - physicsTime / _greenHoldSeconds;
 
 		if (alpha <= 0f)
@@ -294,7 +311,7 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>The author time going past, said once.</summary>
 	private void Mourn(double elapsed, double authorTime)
 	{
-		if (_missedAuthor || authorTime <= 0d || elapsed < authorTime || Finished)
+		if (_missedAuthor || authorTime <= 0d || elapsed < authorTime || Finished || ActiveRun.Ctx.IsOver)
 		{
 			return;
 		}
@@ -370,6 +387,23 @@ public class RaceTimeDisplay : IDisposable
 		return player.ticker.GetTicker();
 	}
 
+	/// <summary>The clock as it runs, until the run is over - from then on it stays where the run ended.</summary>
+	private double Hold(double elapsed)
+	{
+		if (!ActiveRun.Ctx.IsOver)
+		{
+			_stoppedAt = -1d;
+			return elapsed;
+		}
+
+		if (_stoppedAt < 0d)
+		{
+			_stoppedAt = elapsed;
+		}
+
+		return _stoppedAt;
+	}
+
 	/// <summary>
 	///     The whole block, always written in full: the clock and the medal still in reach. Both rows are the same
 	///     width, so centered they stay flush.
@@ -379,6 +413,11 @@ public class RaceTimeDisplay : IDisposable
 		if (Finished)
 		{
 			return "";
+		}
+
+		if (ActiveRun.Ctx.IsOver)
+		{
+			return Over(elapsed);
 		}
 
 		bool countingDown = stage != _noLights && physicsTime < 0f;
@@ -487,6 +526,15 @@ public class RaceTimeDisplay : IDisposable
 		}
 
 		return Chase(GoldCell, elapsed, goldTime);
+	}
+
+	/// <summary>The stopped clock in red, the end of the run under it, and what the respawn does now.</summary>
+	private static string Over(double stoppedAt)
+	{
+		string rows = ClockRow(false, Math.Max(0d, stoppedAt), true) + "\n"
+		                                                             + Row(_emptyCell, _noSign, _runOverWords, _missedHex);
+
+		return Mono(rows) + $"\n<size={_hintSize}>{Paint(_recapHint, _plainHex)}</size>";
 	}
 
 	/// <summary>A row nobody can see, so the one below it does not climb a line when it appears.</summary>

@@ -14,9 +14,10 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The Run Bar: the hunt as a slim bar pinned to the top center. The score on the left, the time left in the
-///     middle, what a skip costs on the right, the timeline under all three. Moving the mouse slides the Run
-///     Controls out underneath; the level itself is the <see cref="LevelCard" />'s.
+///     The Run Bar: the score, the time left, what a skip costs and the timeline - as a band along an edge
+///     (<see cref="RunBarRow" />), down a side (<see cref="RunBarColumn" />) or as an L around a corner, wherever
+///     the settings put it (<see cref="RunBarPlacement" />). Moving the mouse slides the Run Controls out; the level
+///     itself is the <see cref="LevelCard" />'s. Once the run is over the controls stay out.
 /// </summary>
 public class RunOverlay : IZeepGUIDrawer
 {
@@ -28,6 +29,18 @@ public class RunOverlay : IZeepGUIDrawer
 	private const float _widthFraction = 0.34f;
 	private const float _minWidth = 520f;
 	private const float _maxWidth = 760f;
+
+	/// <summary>What the clock says once it has run out mid-attempt. Seven segments cannot write it.</summary>
+	private const string _overtimeWord = "OVERTIME";
+
+	/// <summary>The second window, the corner's side arm.</summary>
+	private const string _armTitle = "ATH Run Bar Skips";
+
+	/// <summary>How wide the Corner layout's side arm is.</summary>
+	private const float _armFraction = 0.14f;
+
+	private const float _minArm = 260f;
+	private const float _maxArm = 320f;
 
 	/// <summary>How much of the bar's width the score and the skip take. The clock gets the middle.</summary>
 	private const float _scoreShare = 0.32f;
@@ -43,9 +56,6 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>How often a paused clock blinks, per second.</summary>
 	private const float _pauseBlinks = 1.5f;
 
-	/// <summary>How big the medal counts are, as a multiple of the theme's text.</summary>
-	private const float _countSize = 1.15f;
-
 	/// <summary>How long the controls take to slide all the way out, or back in.</summary>
 	private const float _revealSeconds = 0.18f;
 
@@ -55,29 +65,31 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>How long a still pointer keeps the controls out. Over the bar they stay out regardless.</summary>
 	private const float _restSeconds = 2.5f;
 
-	/// <summary>How long a new author medal shows its old count in green before it rolls over.</summary>
-	private const float _flashSeconds = 0.5f;
+	/// <summary>How long a new author medal's count stays green, and how long it then takes to fade back.</summary>
+	private const float _flashSeconds = 0.85f;
 
-	private const float _rollSeconds = 0.35f;
-
-	/// <summary>How long the count takes to go from green back to its own color once it has rolled.</summary>
 	private const float _settleSeconds = 0.8f;
 
 	/// <summary>One blink a second, lit for most of it. A recording light, not a turn signal.</summary>
 	private const float _blinkOnFraction = 0.6f;
+
+	/// <summary>The Vertical and Horizontal layouts, which are one band rather than a window.</summary>
+	private readonly RunBarColumn _column;
 
 	/// <summary>First of the run's windows to come in.</summary>
 	private readonly UiFadeIn _fade = new(0.5f);
 
 	private readonly MedalArt _medals;
 
+	private readonly RunBarRow _row;
+
 	/// <summary>When the author medal count last went up.</summary>
 	private float _authorGained = float.NegativeInfinity;
 
-	/// <summary>The author medal count last seen, or -1 before the first; a rise is what flashes and rolls.</summary>
+	/// <summary>The author medal count last seen, or -1 before the first; a rise is what flashes.</summary>
 	private int _authorMedals = -1;
 
-	private int _authorMedalsBefore;
+	private bool _mouseOverArm;
 
 	private bool _mouseOverWindow;
 
@@ -92,6 +104,8 @@ public class RunOverlay : IZeepGUIDrawer
 	public RunOverlay(MedalArt medals)
 	{
 		_medals = medals;
+		_column = new RunBarColumn(medals);
+		_row = new RunBarRow(medals);
 	}
 
 	/// <summary>Starting a hunt arms the bar; the first level is what puts it on screen.</summary>
@@ -131,6 +145,29 @@ public class RunOverlay : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>
+	///     The hour, big and centered as a digital display, with the light that says it is running in front of it.
+	///     Shared with the <see cref="RunBarRow" /> and the <see cref="RunBarColumn" />. In overtime it is a word.
+	/// </summary>
+	public static void DrawClock(ImGui gui, RunHudView view, ImRect rect)
+	{
+		if (view.Overtime && !view.Over)
+		{
+			DrawOvertime(gui, rect);
+			return;
+		}
+
+		float light = rect.H * 0.3f;
+		float gap = gui.Style.Layout.InnerSpacing;
+		float digits = rect.H * _digitHeight;
+		float text = Mathf.Min(UiSegments.Width(view.TimeLeft, digits), rect.W - light - gap);
+		float x = rect.X + (rect.W - light - gap - text) * 0.5f;
+
+		DrawLive(gui, new ImRect(x, rect.Y, light, rect.H), view);
+		UiSegments.Draw(gui, new ImRect(x + light + gap, rect.Y + (rect.H - digits) * 0.5f, text, digits),
+			view.TimeLeft, ClockColour(view), Color.Style.Surface.Track);
+	}
+
 	/// <summary>Fades the bar in whenever a level puts it back on screen.</summary>
 	private void Draw(ImGui gui)
 	{
@@ -155,40 +192,70 @@ public class RunOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     One window that grows downwards while the mouse is in use. The controls sit under the bar inside it, so
-	///     growing the window is what slides them into view.
+	///     The bar in the shape the settings pick. The controls sit next to it inside its window, so growing the
+	///     window while the mouse is in use is what slides them into view.
 	/// </summary>
 	private void DrawWindow(ImGui gui, AthController run, RunHudView view)
 	{
-		bool wanted = PointerActive() || _mouseOverWindow;
+		PluginConfig config = Plugin.Instance.MyConfig;
+		RunBarLayout layout = config.RunBarLayout.Value;
+		HudVertical vertical = RunBarPlacement.Row(layout, config.RunBarVertical.Value);
+		HudHorizontal horizontal = RunBarPlacement.Column(layout, config.RunBarHorizontal.Value);
+
+		_mouseOverWindow = _mouseOverWindow && layout == RunBarLayout.Corner;
+		_mouseOverArm = _mouseOverArm && layout == RunBarLayout.Corner;
+
+		bool overPills = (layout == RunBarLayout.Vertical && _column.MouseOver)
+		                 || (layout == RunBarLayout.Horizontal && _row.MouseOver);
+		bool wanted = PointerActive() || _mouseOverWindow || _mouseOverArm || overPills || view.Over;
 
 		_reveal = Mathf.MoveTowards(_reveal, wanted ? 1f : 0f, Time.unscaledDeltaTime / _revealSeconds);
 
-		ImRect screen = gui.Canvas.SafeScreenRect;
-		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
-		float drawer = (ControlPanel.DrawerHeight(gui) + gui.Style.Layout.Spacing) * UiMotion.Ease(_reveal);
-		float height = BarHeight(gui) + drawer + UiMetrics.ContentPadding(gui) + 1f;
-		float top = screen.Top - UiMetrics.Margin(gui) * 0.5f;
-		ImRect rect = new(screen.X + (screen.W - width) * 0.5f, top - height, width, height);
+		switch (layout)
+		{
+			case RunBarLayout.Vertical:
+				_column.Draw(gui, run, view, vertical, horizontal, _reveal, AuthorColour(gui, view.AuthorMedals));
+				return;
+			case RunBarLayout.Corner:
+				DrawCorner(gui, run, view, vertical, horizontal);
+				return;
+			default:
+				_row.Draw(gui, run, view, vertical, horizontal, _reveal, AuthorColour(gui, view.AuthorMedals));
+				return;
+		}
+	}
 
-		bool open = true;
+	/// <summary>
+	///     The L around a corner, in two windows: score and clock along the edge, the skips down the side under the
+	///     clock, and the controls sliding out of the side.
+	/// </summary>
+	private void DrawCorner(ImGui gui, AthController run, RunHudView view, HudVertical vertical,
+		HudHorizontal horizontal)
+	{
+		float bar = BarHeight(gui);
+		float skips = gui.GetRowHeight() * 2f;
+		float drawer = DrawerRoom(gui);
+		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth) * (1f - _skipShare);
 
-		ImStyleWindow style = UiWindow.Translucent(gui);
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+		ImRect edge = RunBarPlacement.Place(gui, vertical, horizontal, width, bar + Chrome(gui), bar + Chrome(gui));
+		ImRect side = RunBarPlacement.SideArm(edge, vertical, horizontal, ArmWidth(gui),
+			skips + drawer + Chrome(gui), gui.Style.Layout.Spacing);
 
-		gui.Style.Window = style;
+		DrawEdgeArm(gui, view, edge, horizontal == HudHorizontal.Left);
+		DrawSideArm(gui, run, view, side, vertical == HudVertical.Bottom, drawer, skips);
+	}
 
-		if (!began)
+	private void DrawEdgeArm(ImGui gui, RunHudView view, ImRect rect, bool left)
+	{
+		if (!BeginBar(gui, rect))
 		{
 			return;
 		}
 
 		try
 		{
-			ImRect bar = gui.AddLayoutRect(gui.GetLayoutWidth(), BarHeight(gui));
-
-			DrawBar(gui, view, bar);
-			DrawControls(gui, run, view, bar);
+			UiWarningFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, view);
+			DrawArm(gui, view, gui.AddLayoutRect(gui.GetLayoutWidth(), BarHeight(gui)), left);
 		}
 		finally
 		{
@@ -196,11 +263,88 @@ public class RunOverlay : IZeepGUIDrawer
 		}
 	}
 
+	private void DrawSideArm(ImGui gui, AthController run, RunHudView view, ImRect rect, bool bottom, float drawer,
+		float skips)
+	{
+		if (!BeginArm(gui, rect))
+		{
+			return;
+		}
+
+		try
+		{
+			UiWarningFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, view);
+			ImRect content = LayoutBar(gui, bottom, drawer, skips);
+
+			DrawSkips(gui, view, content);
+			DrawControls(gui, run, view, content, bottom);
+		}
+		finally
+		{
+			gui.EndWindow();
+		}
+	}
+
+	/// <summary>The bar's window, as see-through as the settings say. False while Imui does not draw it.</summary>
+	private bool BeginBar(ImGui gui, ImRect rect)
+	{
+		bool open = true;
+
+		ImStyleWindow style = UiWindow.Translucent(gui, Opacity());
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		return began;
+	}
+
+	/// <summary>The same for the corner's side arm, the bar's second window.</summary>
+	private bool BeginArm(ImGui gui, ImRect rect)
+	{
+		bool open = true;
+
+		ImStyleWindow style = UiWindow.Translucent(gui, Opacity());
+		bool began = gui.BeginWindow(_armTitle, ref open, ref _mouseOverArm, rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		return began;
+	}
+
+	private static float Opacity()
+	{
+		return Plugin.Instance.MyConfig.RunBarOpacity.Value / 100f;
+	}
+
+	/// <summary>How much room the controls take right now, growing with how far they are out.</summary>
+	private float DrawerRoom(ImGui gui)
+	{
+		return (ControlPanel.DrawerHeight(gui) + gui.Style.Layout.Spacing) * UiMotion.Ease(_reveal);
+	}
+
+	/// <summary>What a window needs around what it holds.</summary>
+	private static float Chrome(ImGui gui)
+	{
+		return UiMetrics.ContentPadding(gui) + 1f;
+	}
+
+	/// <summary>The bar's place in the window. At the bottom the drawer's room comes first, so the bar stays below it.</summary>
+	private static ImRect LayoutBar(ImGui gui, bool bottom, float drawer, float height)
+	{
+		if (bottom)
+		{
+			gui.AddLayoutRect(gui.GetLayoutWidth(), drawer);
+		}
+
+		return gui.AddLayoutRect(gui.GetLayoutWidth(), height);
+	}
+
 	/// <summary>
-	///     The controls, placed under the bar whether or not the window is tall enough yet to show them. Not drawn
-	///     at all while fully hidden, so a button cannot be clicked through the bar's edge.
+	///     The controls, placed next to the bar whether or not the window is tall enough yet to show them: under it
+	///     at the top of the screen, over it at the bottom. Not drawn at all while fully hidden, so a button cannot be
+	///     clicked through the bar's edge.
 	/// </summary>
-	private void DrawControls(ImGui gui, AthController run, RunHudView view, ImRect bar)
+	private void DrawControls(ImGui gui, AthController run, RunHudView view, ImRect bar, bool bottom)
 	{
 		if (_reveal <= 0f)
 		{
@@ -208,54 +352,51 @@ public class RunOverlay : IZeepGUIDrawer
 		}
 
 		float height = ControlPanel.DrawerHeight(gui);
+		float gap = gui.Style.Layout.Spacing;
+		float y = bottom ? bar.Top + gap : bar.Y - gap - height;
 
-		ControlPanel.Drawer(gui, new ImRect(bar.X, bar.Y - gui.Style.Layout.Spacing - height, bar.W, height), run,
-			view);
+		ControlPanel.Drawer(gui, new ImRect(bar.X, y, bar.W, height), run, view);
 	}
 
-	/// <summary>The three columns with a hairline between them, and the timeline under all three.</summary>
-	private void DrawBar(ImGui gui, RunHudView view, ImRect content)
+	/// <summary>The corner's arm along the edge: the score and the clock, the clock at the corner's end, the timeline under both.</summary>
+	private void DrawArm(ImGui gui, RunHudView view, ImRect content, bool left)
 	{
 		float row = gui.GetRowHeight();
 		float gap = gui.Style.Layout.Spacing;
 		float timeline = row * _timelineRows;
 		float y = content.Y + timeline + gap;
 
-		float scoreWidth = content.W * _scoreShare;
-		float skipWidth = content.W * _skipShare;
-		float clockWidth = content.W - scoreWidth - skipWidth - gap * 4f;
+		float scoreWidth = content.W * _scoreShare / (1f - _skipShare);
+		float clockWidth = content.W - scoreWidth - gap * 2f;
+		float scoreX = left ? content.X + clockWidth + gap * 2f : content.X;
+		float clockX = left ? content.X : content.X + scoreWidth + gap * 2f;
 
-		float clockX = content.X + scoreWidth + gap * 2f;
-		float skipX = clockX + clockWidth + gap * 2f;
-
-		DrawScore(gui, view, new ImRect(content.X, y, scoreWidth, row * 2f));
-		Divider(gui, clockX - gap, y, row);
+		DrawScore(gui, view, new ImRect(scoreX, y, scoreWidth, row * 2f));
+		Divider(gui, Mathf.Max(scoreX, clockX) - gap, y, row);
 		DrawClock(gui, view, new ImRect(clockX, y, clockWidth, row * 2f));
-		Divider(gui, skipX - gap, y, row);
-		DrawSkips(gui, view, new ImRect(skipX, y, skipWidth, row * 2f));
 
 		UiWidgets.Timeline(gui, new ImRect(content.X, content.Y, content.W, timeline), view.Timeline, view.Minute);
 	}
 
-	/// <summary>
-	///     The hour, big and centered as a digital display, with the light that says it is running in front of it.
-	/// </summary>
-	private static void DrawClock(ImGui gui, RunHudView view, ImRect rect)
+	/// <summary>"OVERTIME" where the hour was, blinking yellow like a paused clock.</summary>
+	private static void DrawOvertime(ImGui gui, ImRect rect)
 	{
-		float light = rect.H * 0.3f;
-		float gap = gui.Style.Layout.InnerSpacing;
-		float digits = rect.H * _digitHeight;
-		float text = Mathf.Min(UiSegments.Width(view.TimeLeft, digits), rect.W - light - gap);
-		float x = rect.X + (rect.W - light - gap - text) * 0.5f;
+		Color32 colour = Color32.Lerp(Color.Style.Status.Warning, Color.Style.Surface.Track, PauseBlink());
 
-		DrawLive(gui, new ImRect(x, rect.Y, light, rect.H), view);
-		UiSegments.Draw(gui, new ImRect(x + light + gap, rect.Y + (rect.H - digits) * 0.5f, text, digits),
-			view.TimeLeft, ClockColour(view), Color.Style.Surface.Track);
+		UiText.Draw(gui, _overtimeWord, colour, rect, rect.H * _digitHeight, 0.5f);
 	}
 
-	/// <summary>A paused clock blinks yellow, so a stopped hour cannot be mistaken for a running one.</summary>
+	/// <summary>
+	///     A paused clock blinks yellow, so a stopped hour cannot be mistaken for a running one. A run that is over
+	///     keeps its zero, dimmed.
+	/// </summary>
 	private static Color32 ClockColour(RunHudView view)
 	{
+		if (view.Over)
+		{
+			return Color.Style.Text.Muted;
+		}
+
 		if (!view.Paused)
 		{
 			return view.TimeColour;
@@ -272,11 +413,19 @@ public class RunOverlay : IZeepGUIDrawer
 
 	/// <summary>
 	///     The dot a live broadcast puts in the corner: on for most of every second, hard edges both ways.
-	///     Unscaled time, so the game slowing down cannot stretch the second. Paused, it is a pause sign.
+	///     Unscaled time, so the game slowing down cannot stretch the second. Paused, it is a pause sign; once the
+	///     run is over, the finish flag.
 	/// </summary>
 	private static void DrawLive(ImGui gui, ImRect rect, RunHudView view)
 	{
 		ImRect dot = new(rect.X, rect.Center.y - rect.W * 0.5f, rect.W, rect.W);
+
+		if (view.Over)
+		{
+			UiIcons.Draw(gui, dot, UiIcon.Flag, Color.Style.Text.Strong);
+
+			return;
+		}
 
 		if (view.Paused)
 		{
@@ -309,7 +458,7 @@ public class RunOverlay : IZeepGUIDrawer
 		float y = rect.Y + row * 0.5f;
 
 		UiWidgets.Medal(gui, Icon(rect.X, y, row), _medals.Author, Color.Zeepkist.Medal.Author);
-		DrawAuthorCount(gui, new ImRect(rect.X, y, third, row), view.AuthorMedals);
+		DrawCount(gui, new ImRect(rect.X, y, third, row), view.AuthorMedals, AuthorColour(gui, view.AuthorMedals));
 
 		UiWidgets.Medal(gui, Icon(rect.X + third, y, row), _medals.Gold, Color.Zeepkist.Medal.Gold);
 		DrawCount(gui, new ImRect(rect.X + third, y, third, row), view.GoldMedals, Color.Zeepkist.Medal.Gold);
@@ -333,22 +482,15 @@ public class RunOverlay : IZeepGUIDrawer
 		return new ImRect(x, y + (row - size) * 0.5f, size, size);
 	}
 
-	/// <summary>
-	///     The author medals, which greet a new one: the old count turns green, rolls over to the new one like the
-	///     attempt number does, and settles back into its own color.
-	/// </summary>
-	private void DrawAuthorCount(ImGui gui, ImRect rect, int count)
+	/// <summary>The author count's color: green for a moment after a new medal, then back to its own.</summary>
+	private Color32 AuthorColour(ImGui gui, int count)
 	{
 		Track(count);
 
 		float since = Time.unscaledTime - _authorGained;
-		float roll = Mathf.Clamp01((since - _flashSeconds) / _rollSeconds);
-		float green = 1f - Mathf.Clamp01((since - _flashSeconds - _rollSeconds) / _settleSeconds);
-		Color32 own = Tint(gui, count, Color.Zeepkist.Medal.AuthorText);
-		float offset = rect.H * 0.85f + gui.Style.Layout.InnerSpacing;
+		float green = 1f - Mathf.Clamp01((since - _flashSeconds) / _settleSeconds);
 
-		UiRoll.Draw(gui, new ImRect(rect.X + offset, rect.Y, rect.W - offset, rect.H), _authorMedalsBefore, count,
-			roll, Color32.Lerp(own, Color.Style.Status.Positive, green), gui.Style.Layout.TextSize * _countSize);
+		return Color32.Lerp(Tint(gui, count, Color.Zeepkist.Medal.AuthorText), Color.Style.Status.Positive, green);
 	}
 
 	/// <summary>Notes a rise in the author medals. The first count of a run, or a lower one, is just taken.</summary>
@@ -361,7 +503,6 @@ public class RunOverlay : IZeepGUIDrawer
 
 		bool gained = _authorMedals >= 0 && count > _authorMedals;
 
-		_authorMedalsBefore = gained ? _authorMedals : count;
 		_authorMedals = count;
 
 		if (!gained)
@@ -372,13 +513,16 @@ public class RunOverlay : IZeepGUIDrawer
 		_authorGained = Time.unscaledTime;
 	}
 
-	/// <summary>The number to the right of a count's icon. A zero is drawn muted.</summary>
+	/// <summary>The number to the right of a count's icon, in the clock's digits. A zero is drawn muted.</summary>
 	private static void DrawCount(ImGui gui, ImRect rect, int count, Color32 colour)
 	{
 		float offset = rect.H * 0.85f + gui.Style.Layout.InnerSpacing;
+		float height = gui.GetRowHeight() * RunBarBand.DigitRows;
+		string text = UiNumbers.Text(count);
+		float width = Mathf.Min(UiSegments.Width(text, height), rect.W - offset);
 
-		UiText.Draw(gui, UiNumbers.Text(count), Tint(gui, count, colour),
-			new ImRect(rect.X + offset, rect.Y, rect.W - offset, rect.H), gui.Style.Layout.TextSize * _countSize, 0f);
+		UiSegments.Draw(gui, new ImRect(rect.X + offset, rect.Center.y - height * 0.5f, width, height), text,
+			Tint(gui, count, colour), Color.Style.Surface.Track);
 	}
 
 	private static Color32 Tint(ImGui gui, int count, Color32 colour)
@@ -414,5 +558,10 @@ public class RunOverlay : IZeepGUIDrawer
 		float row = gui.GetRowHeight();
 
 		return row * 2f + gui.Style.Layout.Spacing + row * _timelineRows;
+	}
+
+	private static float ArmWidth(ImGui gui)
+	{
+		return UiMetrics.Width(gui, _armFraction, _minArm, _maxArm);
 	}
 }

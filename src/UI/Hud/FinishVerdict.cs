@@ -31,6 +31,10 @@ public class FinishVerdict
 
 	private const string _tryAgain = "to try again!";
 
+	private const string _seeRecap = "to see your recap!";
+
+	private const string _runOverWord = "RUN OVER";
+
 	/// <summary>What the prompt calls the key when the game cannot name it.</summary>
 	private const string _unnamedKey = "respawn";
 
@@ -73,6 +77,8 @@ public class FinishVerdict
 	private static readonly string _yoursColor = Color.ToHex(Color.HudStyle.Text.Yours);
 
 	private static readonly string _keyColor = Color.ToHex(Color.HudStyle.Text.Key);
+
+	private static readonly string _overColor = Color.ToHex(Color.HudStyle.Status.Alert);
 
 	private readonly BorrowedLabel _headline = new();
 
@@ -127,10 +133,15 @@ public class FinishVerdict
 
 	/// <summary>
 	///     What the run was worth. Only the author medal completes a level, so only it gets the green line on top,
-	///     two lines down so it clears the Run Bar.
+	///     two lines down so it clears the Run Bar. A finish that ended the run says only that.
 	/// </summary>
 	private static string Headline(AthCtx ctx, MedalSpriteAsset medals)
 	{
+		if (ctx.IsOver)
+		{
+			return $"<br><br><color={_overColor}>{_runOverWord}</color>";
+		}
+
 		switch (ctx.LastRunMedalStatus)
 		{
 			case LevelStatus.Author:
@@ -240,12 +251,23 @@ public class FinishVerdict
 		return $"<size={_timesSize}>{text}</size>";
 	}
 
-	/// <summary>What the respawn key does now: the next level once the author time is taken, another go otherwise.</summary>
+	/// <summary>
+	///     What the respawn key does now: the recap once overtime is spent, the next level once the author time is
+	///     taken, another go otherwise.
+	/// </summary>
 	private static string Prompt(AthCtx ctx, string key)
 	{
-		string action = ctx.LastRunMedalStatus == LevelStatus.Author ? _nextLevel : _tryAgain;
+		return $"<color={_white}>Press </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
+	}
 
-		return $"<color={_white}>Press </color><color={_keyColor}>{key}</color><color={_white}> {action}</color>";
+	private static string Action(AthCtx ctx)
+	{
+		if (ctx.Overtime || ctx.IsOver)
+		{
+			return _seeRecap;
+		}
+
+		return ctx.LastRunMedalStatus == LevelStatus.Author ? _nextLevel : _tryAgain;
 	}
 
 	/// <summary>The key the player has bound to respawn, named the way the game's own prompt names it.</summary>

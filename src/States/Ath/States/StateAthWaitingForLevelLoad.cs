@@ -9,7 +9,7 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 	{
 		if (IsRunOut())
 		{
-			phase.Fail();
+			phase.RunOut();
 			return;
 		}
 
