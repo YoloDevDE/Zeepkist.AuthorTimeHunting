@@ -25,9 +25,6 @@ public static class UiFocus
 	/// <summary>How often a held direction repeats once it does.</summary>
 	private const float _repeatRate = 0.12f;
 
-	/// <summary>How far off the stick may point from a widget and still aim at it, in degrees.</summary>
-	private const float _aimReach = 50f;
-
 	/// <summary>A sideways step counts double, so the focus prefers the next widget in line.</summary>
 	private const float _sidewaysWeight = 2f;
 
@@ -101,17 +98,6 @@ public static class UiFocus
 		ReadDirection();
 	}
 
-	/// <summary>
-	///     Like <see cref="Begin" />, for a ring the stick points into: A does nothing, the focus always shows, and
-	///     <paramref name="press" /> presses the focused widget - for the ATH Quick Menu, letting go of respawn.
-	/// </summary>
-	public static void BeginAiming(ImGui gui, bool press)
-	{
-		Begin(gui, true);
-		_accept = press;
-		Active = true;
-	}
-
 	/// <summary>Moves the focus by this frame's push and draws the ring around the focused widget.</summary>
 	public static void End(ImGui gui)
 	{
@@ -145,25 +131,6 @@ public static class UiFocus
 	public static void FocusLast()
 	{
 		_focused = _last;
-	}
-
-	/// <summary>
-	///     The stick as a pointer out of <paramref name="center" />: the widget lying closest to where it leans takes
-	///     the focus, in any direction. Let go, or pointed where nothing is, the focus goes back to the widget in the
-	///     middle. Replaces this frame's step.
-	/// </summary>
-	public static void Aim(Vector2 center)
-	{
-		_push = Vector2Int.zero;
-
-		if (!_drawing)
-		{
-			return;
-		}
-
-		uint aimed = _lean.magnitude < _deadZone ? 0 : Aimed(center);
-
-		_focused = aimed == 0 ? Middle(center) : aimed;
 	}
 
 	/// <summary>Whether A pressed this widget this frame.</summary>
@@ -268,51 +235,6 @@ public static class UiFocus
 		}
 
 		return new Vector2Int(0, (int)Mathf.Sign(y));
-	}
-
-	/// <summary>The widget sitting closest to <paramref name="center" />.</summary>
-	private static uint Middle(Vector2 center)
-	{
-		uint middle = 0;
-		float best = float.MaxValue;
-
-		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
-		{
-			float distance = (candidate.Value.Center - center).sqrMagnitude;
-
-			if (distance >= best)
-			{
-				continue;
-			}
-
-			middle = candidate.Key;
-			best = distance;
-		}
-
-		return middle;
-	}
-
-	/// <summary>The widget whose direction from <paramref name="center" /> is nearest the lean, the middle one aside.</summary>
-	private static uint Aimed(Vector2 center)
-	{
-		uint aimed = 0;
-		float best = _aimReach;
-
-		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
-		{
-			Vector2 toward = candidate.Value.Center - center;
-			float angle = Vector2.Angle(toward, _lean);
-
-			if (toward.sqrMagnitude < 1f || angle >= best)
-			{
-				continue;
-			}
-
-			aimed = candidate.Key;
-			best = angle;
-		}
-
-		return aimed;
 	}
 
 	private static void Move()

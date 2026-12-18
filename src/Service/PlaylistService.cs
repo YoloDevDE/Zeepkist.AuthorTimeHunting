@@ -155,6 +155,22 @@ public class PlaylistService
 		return SkipCommand(0);
 	}
 
+	/// <summary>Where the level sits in the lobby's playlist, or -1 when it is not in it or there is no lobby.</summary>
+	public int IndexOf(string levelUid)
+	{
+		if (!GameStateObserver.IsInOnlineLobby)
+		{
+			return -1;
+		}
+
+		return CurrentLobbyPlaylist.FindIndex(level => level.UID == levelUid);
+	}
+
+	public Task SkipToLevel(int index)
+	{
+		return SkipCommand(index);
+	}
+
 	public Task RestartCurrentLevel()
 	{
 		return SkipCommand("restart");

@@ -2,8 +2,10 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
+using UnityEngine;
 using ZeepkistClient;
 using ZeepkistNetworking;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
@@ -14,6 +16,14 @@ namespace AuthorTimeHunting.States.Ath.States;
 /// </summary>
 public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
+	private double _gameStart;
+
+	/// <summary>When the attempt began, in real seconds and in the game's own seconds, for the drift check.</summary>
+	private double _realStart = -1d;
+
+	/// <summary>The longest frame of the attempt, in real seconds. Only a frame over Unity's cap can slow the game.</summary>
+	private float _worstFrame;
+
 	public override void Enter()
 	{
 		BeginAttempt();
@@ -29,6 +39,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 	public override void Exit()
 	{
 		AthController.Ctx.CurrentLevel.PauseTiming();
+		LogDrift();
 	}
 
 	public override void OnRoundEnded()
@@ -100,6 +111,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 	public override void Update()
 	{
+		_worstFrame = Mathf.Max(_worstFrame, Time.unscaledDeltaTime);
 		AthController.Ctx.CurrentLevel.TrackSplits(GameStateObserver.CurrentSplits);
 
 		if (AthController.Ctx.Overtime)
@@ -171,9 +183,34 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 	/// </summary>
 	private void BeginAttempt()
 	{
+		LogDrift();
+		_realStart = Time.realtimeSinceStartupAsDouble;
+		_gameStart = Time.timeAsDouble;
+		_worstFrame = 0f;
+
 		AthController.Ctx.CurrentLevel.SealAttempt();
 		AthController.Ctx.CurrentLevel.Attempt++;
 		AthController.Ctx.LastRunTime = -1;
+	}
+
+	/// <summary>
+	///     How far the game's clock fell behind the real one during the attempt that just ended. The run clock
+	///     counts real time, so a drift here is time a slow machine loses that a fast one does not.
+	/// </summary>
+	private void LogDrift()
+	{
+		if (_realStart < 0d)
+		{
+			return;
+		}
+
+		double real = Time.realtimeSinceStartupAsDouble - _realStart;
+		double game = Time.timeAsDouble - _gameStart;
+
+		Logger.LogInfo($"StateAthWaitingForFinish: Drift on attempt {AthController.Ctx.CurrentLevel.Attempt}: "
+		               + $"real {real:F3} s, game {game:F3} s, behind {real - game:F3} s, "
+		               + $"worst frame {_worstFrame * 1000f:F0} ms, cap {Time.maximumDeltaTime * 1000f:F0} ms.");
+		_realStart = -1d;
 	}
 
 	private static int GetMedalRank(LevelStatus status)

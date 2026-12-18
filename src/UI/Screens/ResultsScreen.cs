@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -16,7 +18,7 @@ namespace AuthorTimeHunting.UI.Screens;
 /// <summary>
 ///     The end-of-run report: a large results screen with tabs, in the shape a party game
 ///     puts up when the round is over. The medals count up, then the highlights are turned over one by one, each
-///     with a chord a step higher. Its numbers come in cards rather than one long table.
+///     with a chord a step higher - only the first time in a run. Its numbers come in cards rather than one long table.
 ///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
 /// </summary>
 public class ResultsScreen : IZeepGUIDrawer
@@ -78,6 +80,8 @@ public class ResultsScreen : IZeepGUIDrawer
 		_sounds = sounds;
 	}
 
+	public AthController ActiveRun { get; set; }
+
 	public bool Visible => _report != null;
 
 	public void OnZeepGUI(ImGui gui)
@@ -102,13 +106,14 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 	}
 
-	public void Show(RunReportView report)
+	/// <summary>Without <paramref name="animate" />, everything is already counted up and turned over, without a sound.</summary>
+	public void Show(RunReportView report, bool animate)
 	{
 		_report = report;
 		_level = null;
 		_run = null;
-		_shownAt = Time.unscaledTime;
-		_announced = 0;
+		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
+		_announced = animate ? 0 : report.Awards.Count;
 	}
 
 	public void Close()
@@ -258,10 +263,16 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The highlights turning over, and a chord for each one the moment it does.</summary>
+	/// <summary>The highlights turning over, and a chord for each one the moment it does. A level's card opens it.</summary>
 	private void DrawAwards(ImGui gui, RunReportView report)
 	{
-		int shown = AwardsPanel.Draw(gui, report.Awards, Time.unscaledTime - _shownAt - _awardsDelay);
+		if (_level != null)
+		{
+			DrawLevelDetail(gui, _level);
+			return;
+		}
+
+		int shown = AwardsPanel.Draw(gui, report.Awards, Time.unscaledTime - _shownAt - _awardsDelay, OpenLevel);
 
 		if (shown <= _announced)
 		{
@@ -270,6 +281,11 @@ public class ResultsScreen : IZeepGUIDrawer
 
 		_sounds.Award(_announced);
 		_announced = shown;
+	}
+
+	private void OpenLevel(string levelUid)
+	{
+		_level = _report.Levels.FirstOrDefault(level => level.Uid == levelUid);
 	}
 
 	/// <summary>The cards in two columns, each card going into whichever column is shorter so far.</summary>
@@ -355,6 +371,36 @@ public class ResultsScreen : IZeepGUIDrawer
 
 		DrawLevelTitle(gui, level);
 		DrawSections(gui, LevelSections(gui, level));
+		DrawPlay(gui, level);
+	}
+
+	/// <summary>Plays the level again, once the run is over and while the lobby's playlist still has it.</summary>
+	private void DrawPlay(ImGui gui, LevelRow level)
+	{
+		int index = Plugin.Instance.Services.Playlist.IndexOf(level.Uid);
+		bool enabled = index >= 0 && (ActiveRun == null || ActiveRun.Ctx.IsOver);
+
+		if (!UiWidgets.ActionButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Play Level", Color.Style.Action.Resume,
+			    enabled))
+		{
+			return;
+		}
+
+		Close();
+		PlayLevel(index);
+	}
+
+	private static async void PlayLevel(int index)
+	{
+		try
+		{
+			await Plugin.Instance.Services.Playlist.SkipToLevel(index);
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"ResultsScreen: Could not play the level: {e.Message}");
+			FrogNotification.Error("The level could not be played");
+		}
 	}
 
 	private static void DrawLevelTitle(ImGui gui, LevelRow level)

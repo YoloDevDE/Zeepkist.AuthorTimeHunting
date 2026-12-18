@@ -157,7 +157,7 @@ public class Level
 
 	private List<DateTime> TimeStamps { get; } = [];
 
-	/// <summary>Time handed back after it was on the clock, such as the hold that opened the ATH Quick Menu.</summary>
+	/// <summary>Time handed back after it was on the clock, such as the moments spent in the pause menu before a skip.</summary>
 	private TimeSpan Refunded { get; set; }
 
 	public bool IsTiming => TimeStamps.Count % 2 == 1;

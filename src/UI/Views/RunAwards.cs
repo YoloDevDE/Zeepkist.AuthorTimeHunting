@@ -46,7 +46,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("OVERTIME HERO", "0:00", "author time taken after the clock ran out", level.Name,
-			Color.Zeepkist.Medal.AuthorText));
+			level.LevelUid, Color.Zeepkist.Medal.AuthorText));
 	}
 
 	private static void AddFirstTry(List<RunAward> awards, RunStatistics stats)
@@ -59,7 +59,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("FIRST TRY", UiNumbers.Text(count),
-			count == 1 ? "author time on the first attempt" : "author times on the first attempt", "",
+			count == 1 ? "author time on the first attempt" : "author times on the first attempt", "", "",
 			Color.Style.Status.Positive));
 	}
 
@@ -74,7 +74,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("PHOTO FINISH", Margin(closest), "under the author time", closest.Name,
-			Color.Zeepkist.Medal.AuthorText));
+			closest.LevelUid, Color.Zeepkist.Medal.AuthorText));
 
 		Level biggest = stats.BiggestAuthorMargin;
 
@@ -84,7 +84,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("CRUSHED IT", Margin(biggest), "under the author time", biggest.Name,
-			Color.Style.Status.Positive));
+			biggest.LevelUid, Color.Style.Status.Positive));
 	}
 
 	private static void AddSpeedrun(List<RunAward> awards, RunStatistics stats)
@@ -97,7 +97,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("SPEEDRUNNER", level.GetPlayDuration().ToFormattedString(),
-			"from arriving to the author time", level.Name, Color.Style.Status.Positive));
+			"from arriving to the author time", level.Name, level.LevelUid, Color.Style.Status.Positive));
 	}
 
 	private static void AddStreak(List<RunAward> awards, RunStatistics stats)
@@ -109,7 +109,7 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(new RunAward("HOT STREAK", UiNumbers.Text(streak), "author times in a row", "",
+		awards.Add(new RunAward("HOT STREAK", UiNumbers.Text(streak), "author times in a row", "", "",
 			Color.Style.Status.Positive));
 	}
 
@@ -123,7 +123,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("TOP SPEED", $"{UiNumbers.Text((int)speed)} km/h", "through a checkpoint",
-			level.Name, Color.Style.Text.Yours));
+			level.Name, level.LevelUid, Color.Style.Text.Yours));
 	}
 
 	private static void AddFanClub(List<RunAward> awards, RunStatistics stats)
@@ -135,7 +135,7 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(new RunAward("FAN CLUB", $"{UiNumbers.Text(levels.Count)}x", "author times on levels by", author,
+		awards.Add(new RunAward("FAN CLUB", $"{UiNumbers.Text(levels.Count)}x", "author times on levels by", author, "",
 			Color.Style.Text.AuthorName));
 	}
 
@@ -149,7 +149,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("TIME SINK", level.GetPlayDuration().ToFormattedString(), "spent on one level",
-			level.Name, Color.Style.Status.Bad));
+			level.Name, level.LevelUid, Color.Style.Status.Bad));
 	}
 
 	private static void AddStubborn(List<RunAward> awards, RunStatistics stats)
@@ -162,7 +162,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("STUBBORN", UiNumbers.Text(level.Attempt), "attempts on one level", level.Name,
-			Color.Style.Status.Warning));
+			level.LevelUid, Color.Style.Status.Warning));
 	}
 
 	private static void AddCrashes(List<RunAward> awards, RunStatistics stats)
@@ -174,7 +174,7 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(new RunAward("CRASH TEST DUMMY", UiNumbers.Text(crashes), crashes == 1 ? "crash" : "crashes", "",
+		awards.Add(new RunAward("CRASH TEST DUMMY", UiNumbers.Text(crashes), crashes == 1 ? "crash" : "crashes", "", "",
 			Color.Style.Status.Bad));
 	}
 
@@ -188,7 +188,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward("WHEEL COLLECTOR", UiNumbers.Text(wheels),
-			wheels == 1 ? "wheel left behind" : "wheels left behind", "", Color.Style.Status.Warning));
+			wheels == 1 ? "wheel left behind" : "wheels left behind", "", "", Color.Style.Status.Warning));
 	}
 
 	private static string Margin(Level level)

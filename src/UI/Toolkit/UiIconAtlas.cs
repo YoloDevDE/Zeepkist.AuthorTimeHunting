@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEngine;
@@ -17,6 +18,9 @@ public static class UiIconAtlas
 
 	/// <summary>How many cells the strip has. One per <see cref="UiIcon" /> except None.</summary>
 	private const int _cells = 11;
+
+	/// <summary>The cells as sprites, for the game's own buttons, made the first time each one is asked for.</summary>
+	private static readonly Dictionary<UiIcon, Sprite> _sprites = new();
 
 	private static Texture2D _strip;
 
@@ -49,8 +53,40 @@ public static class UiIconAtlas
 		return new Vector4(1f / _cells, 1f, index / (float)_cells, 0f);
 	}
 
+	/// <summary>The icon as a sprite, for a Unity UI image; null when the strip could not be loaded.</summary>
+	public static Sprite Sprite(UiIcon icon)
+	{
+		if (_sprites.TryGetValue(icon, out Sprite cached) && cached != null)
+		{
+			return cached;
+		}
+
+		Texture2D strip = Texture;
+
+		if (strip == null)
+		{
+			return null;
+		}
+
+		Vector4 cell = Cell(icon);
+		Rect rect = new(cell.z * strip.width, 0f, cell.x * strip.width, strip.height);
+		Sprite sprite = UnityEngine.Sprite.Create(strip, rect, new Vector2(0.5f, 0.5f));
+
+		sprite.hideFlags = HideFlags.HideAndDontSave;
+		_sprites[icon] = sprite;
+
+		return sprite;
+	}
+
 	public static void Release()
 	{
+		foreach (Sprite sprite in _sprites.Values)
+		{
+			Object.Destroy(sprite);
+		}
+
+		_sprites.Clear();
+
 		if (_strip == null)
 		{
 			return;

@@ -67,7 +67,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	private const float _bottomLines = 2.6f;
 	private const float _quickResetLines = 0.7f;
 
-	private const string _quickResetLabel = "Quick Reset - after an author time, tap respawn for the next level";
+	private const string _quickResetLabel = "Quick Reset - after an author time, respawn for the next level";
 
 	/// <summary>How tall the mod's name is on the cover over the menu, in lines.</summary>
 	private const float _titleLines = 1.4f;
@@ -592,7 +592,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 	}
 
-	/// <summary>Quick Reset, to choose before the first level. The ATH Quick Menu and the ATH Menu change the same setting.</summary>
+	/// <summary>Quick Reset, to choose before the first level. The pause menu and the ATH Menu change the same setting.</summary>
 	private void DrawQuickReset(ImGui gui, ImRect row)
 	{
 		if (!_statusFade.Shown)

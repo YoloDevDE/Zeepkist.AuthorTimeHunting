@@ -35,10 +35,8 @@ public class FinishVerdict
 
 	private const string _press = "Press";
 
-	private const string _hold = "Hold";
-
-	/// <summary>Holding respawn opens the ATH Quick Menu; Skip on it is what moves on.</summary>
-	private const string _thenSkip = ", then Skip,";
+	/// <summary>Without Quick Reset a respawn only respawns; ATH Skip in the pause menu is what moves on.</summary>
+	private const string _pauseThenSkip = "Pause, then ATH Skip,";
 
 	private const string _runOverWord = "RUN OVER";
 
@@ -261,17 +259,17 @@ public class FinishVerdict
 	/// <summary>
 	///     What the respawn key does now: the recap once overtime is spent, the next level once the author time is
 	///     taken, another go otherwise. After an author time without Quick Reset a press only respawns, so the
-	///     prompt asks for the hold and the Skip on the Quick Menu it opens.
+	///     prompt points to ATH Skip in the pause menu - except in overtime, where a respawn ends the run.
 	/// </summary>
 	private static string Prompt(AthCtx ctx, string key)
 	{
-		if (ctx.LastRunMedalStatus != LevelStatus.Author || ctx.IsOver || Plugin.Instance.MyConfig.QuickReset.Value)
+		if (ctx.LastRunMedalStatus != LevelStatus.Author || ctx.IsOver || ctx.Overtime ||
+		    Plugin.Instance.MyConfig.QuickReset.Value)
 		{
 			return $"<color={_white}>{_press} </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
 		}
 
-		return
-			$"<color={_white}>{_hold} </color><color={_keyColor}>{key}</color><color={_white}>{_thenSkip} {Action(ctx)}</color>";
+		return $"<color={_white}>{_pauseThenSkip} {Action(ctx)}</color>";
 	}
 
 	private static string Action(AthCtx ctx)

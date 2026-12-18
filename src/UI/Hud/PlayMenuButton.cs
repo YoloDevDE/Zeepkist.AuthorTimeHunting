@@ -1,6 +1,5 @@
 using System;
 using AuthorTimeHunting.Util;
-using I2.Loc;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -199,8 +198,8 @@ public class PlayMenuButton
 
 		GenericButton button = copy.GetComponentInChildren<GenericButton>(true);
 
-		Rename(button);
-		Paint(button);
+		GameButtons.Label(button, _label);
+		GameButtons.Paint(button, Color.HudZeepkist.Medal.Author);
 		Picture(button);
 
 		button.onClick = new UnityEvent();
@@ -321,65 +320,6 @@ public class PlayMenuButton
 			               + $"{(part.GetComponent<Image>() == null ? "" : ", picture")}"
 			               + $"{(part.GetComponent<TMP_Text>() == null ? "" : ", label")}");
 		}
-	}
-
-	/// <summary>
-	///     A cloned button carries the original's label and, with it, whatever localiser was keeping that label up
-	///     to date.
-	/// </summary>
-	private static void Rename(GenericButton button)
-	{
-		foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
-		{
-			Write(label);
-		}
-	}
-
-	private static void Write(TMP_Text label)
-	{
-		if (label == null)
-		{
-			return;
-		}
-
-		Localize localize = label.GetComponent<Localize>();
-
-		if (localize != null)
-		{
-			Object.Destroy(localize);
-		}
-
-		label.text = _label;
-	}
-
-	/// <summary>The hunt's own color, in every state the game paints a button in.</summary>
-	private static void Paint(GenericButton button)
-	{
-		Color hunt = Color.HudZeepkist.Medal.Author;
-		Color lit = Color.Lerp(hunt, Color.white, 0.35f);
-		Color pressed = Color.Lerp(hunt, Color.white, 0.6f);
-		Color deep = Color.Lerp(hunt, Color.black, 0.4f);
-		Color deepLit = Color.Lerp(deep, Color.white, 0.3f);
-
-		button.normalColor = hunt;
-		button.hoverColor = lit;
-		button.clickColor = pressed;
-		button.selectedColor = deep;
-		button.selectedHoverColor = deepLit;
-
-		button.normalColor_disabled = Faded(hunt);
-		button.hoverColor_disabled = Faded(lit);
-		button.clickColor_disabled = Faded(pressed);
-		button.selectedColor_disabled = Faded(deep);
-		button.selectedHoverColor_disabled = Faded(deepLit);
-
-		button.buttonImage.color = hunt;
-	}
-
-	/// <summary>Half there, which is what the game means by a disabled button.</summary>
-	private static Color Faded(Color color)
-	{
-		return new Color(color.r, color.g, color.b, 0.5f);
 	}
 
 	/// <summary>

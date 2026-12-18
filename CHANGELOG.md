@@ -145,19 +145,20 @@ This one stops trying. ATH now draws its own game.
 - **The Warning Frame.** The Run Bar and the Level Card glow at the edge when the end of the run comes close: yellow
   when time gets short, red once a penalty skip would end the run, blinking red through the last ten seconds, and
   orange in overtime. No glow while there is time to spare.
-- **The ATH Quick Menu.** Hold your respawn button for a moment, on a controller or a keyboard, and a ring of tiles
-  opens around Drive in the middle of the screen, evenly spaced: Skip at the top, then clockwise Quick Reset, Pause,
-  Restart and Broken. Keep holding, point the stick at a tile - the nearest one takes it - and let go of respawn to do
-  it. Let go with the stick in the middle and you are back on Drive, which only closes the menu. B closes it too.
-  While it is open the clock stops and the stick leaves your soapbox alone - and if you skip, the moment you held is
-  handed back. In overtime the clock keeps running, as it should. A tap still just respawns, and a bar fills while
-  you hold, so you can see it coming.
-- **Quick Reset.** On by default: after the author time, tap respawn and the next level comes. Switch it in the Start
-  Window, on the Quick Menu or in the ATH Menu. Turned off, a tap only respawns and Skip on the Quick Menu moves on.
-- **Keep driving after the author time.** Hold respawn after the author time and the level stays yours to drive, with
-  the clock stopped and nothing counted - no attempts, no crashes. The finish panel goes once you respawn, the running
-  time comes back, and the start lights count you in without an attempt number. Skip on the Quick Menu when you are
-  done with it.
+- **ATH in the pause menu.** Press Escape or Start during a run and the game's own pause menu has ATH's buttons
+  under Photo Mode, each in its Run Controls color and with its icon: Skip, Broken, then Pause, Restart and End Hunt
+  side by side, then Quick Reset. Each one is greyed out when it makes no sense right now, like Skip in overtime.
+  Quick Reset says On or Off and flips right there. The clock runs on while the menu is open, but Skip and Pause
+  hand that time back - looking for the button costs you nothing.
+- **Quick Reset.** On by default: after the author time, respawn and the next level comes. Switch it in the Start
+  Window, in the pause menu or in the ATH Menu. Turned off, a respawn only respawns and ATH Skip in the pause menu
+  moves on.
+- **Keep driving after the author time.** The race results after an author time read **Stay on this map for a
+  while**, **Next Level** and Quit. Pick Stay and the level stays yours to drive, with the clock stopped and nothing
+  counted - no attempts, no crashes. Next Level has the focus, so respawning twice or respawn then A both move on. The
+  finish panel
+  goes once you respawn, the running time comes back, and the start lights count you in without an attempt number.
+  ATH Skip in the pause menu when you are done with it.
 - **A break you can end with a controller.** A on the Break Screen presses Resume.
 - **When the level came out.** The Level Card shows the day a level went up on the workshop, at the end of the
   author line. Levels from your own playlists have no date to show.
@@ -295,9 +296,14 @@ This one stops trying. ATH now draws its own game.
   run's highlights are turned over one card at a time, each with a chord a step higher than the last. First Try,
   Photo Finish (your closest author time), Crushed It, Speedrunner, Hot Streak, Top Speed, Overtime Hero and Fan
   Club for what went well - and Time Sink, Stubborn, Crash Test Dummy and Wheel Collector for the rest. Only what
-  actually happened gets a card.
+  actually happened gets a card. A card earned on a level shows its thumbnail; click it for the level's page, with
+  attempts, crashes, time spent and a **Play Level** button once the run is over. The show plays once per run -
+  open the recap again and everything is already there, without a sound.
 
 ### Fixed
+
+- **Overtime author times end the run.** An author time taken in overtime ends the run on the next respawn, with
+  Quick Reset on or off - no more skipping to the next level first.
 
 - **The history lives in the mod's own folder.** Your past runs are kept in Zeepkist's Mods folder
   (`%AppData%\Zeepkist\Mods\AuthorTimeHunting\history.json`) instead of between the BepInEx config files. A history

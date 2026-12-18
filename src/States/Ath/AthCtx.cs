@@ -60,6 +60,9 @@ public class AthCtx
 	/// <summary>The run is over and saved. The hunt stays open for the recap until it is ended or restarted.</summary>
 	public bool IsOver { get; set; }
 
+	/// <summary>The recap has been up once: from then on it opens at once, without counting up or sounds.</summary>
+	public bool RecapShown { get; set; }
+
 	public LevelStatus LastRunMedalStatus { get; set; } = LevelStatus.Unknown;
 	public bool LastRunMedalWasNew { get; set; }
 	public double LastRunTime { get; set; } = -1;

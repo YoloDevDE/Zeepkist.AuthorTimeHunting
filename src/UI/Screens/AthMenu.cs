@@ -547,7 +547,7 @@ public class AthMenu : IZeepGUIDrawer
 				continue;
 			}
 
-			Plugin.Instance.Services.Results.Show(RunReportView.FromRecord(record.Record));
+			Plugin.Instance.Services.Results.Show(RunReportView.FromRecord(record.Record), true);
 		}
 	}
 
@@ -561,7 +561,7 @@ public class AthMenu : IZeepGUIDrawer
 		UiText.Paragraph(gui, "Turned off, ATH is gone until you turn it on again in File > Settings.",
 			Color.Style.Text.Muted);
 		Toggle(gui, "Quick Reset", config.QuickReset);
-		UiText.Paragraph(gui, "After an author time, tap respawn for the next level. Hold it to stay and drive on.",
+		UiText.Paragraph(gui, "After an author time, respawn for the next level. Stay on this map keeps it.",
 			Color.Style.Text.Muted);
 
 		gui.AddSpacing();

@@ -48,7 +48,7 @@ public class ModServices
 		Menu = new AthMenu(MenuBackground);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, QuickMenu, LevelSummary, Break, Results, Help, Welcome, Menu, Status, Debug, Loading, Recovery
+			RunOverlay, LevelCard, LevelSummary, Break, Results, Help, Welcome, Menu, Status, Debug, Loading, Recovery
 		]);
 		Debug.Cost = FrameCost;
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
@@ -92,13 +92,17 @@ public class ModServices
 	/// <summary>What a paused run shows instead of the race.</summary>
 	public BreakScreen Break { get; } = new();
 
-	public QuickMenu QuickMenu { get; } = new();
+	/// <summary>The run's actions in the game's own pause menu.</summary>
+	public PauseMenuButtons PauseMenu { get; } = new();
+
+	/// <summary>"Stay on this map for a while" in the game's race results.</summary>
+	public StayButton Stay { get; } = new();
 
 	/// <summary>
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
 	///     own menus and pause stay out of the way.
 	/// </summary>
-	public bool ControllerOwned => Menu.Visible || QuickMenu.Visible || Break.Visible;
+	public bool ControllerOwned => Menu.Visible || Break.Visible;
 
 	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
 	public PhotoModeLock PhotoLock { get; } = new();
@@ -150,7 +154,9 @@ public class ModServices
 
 		RunOverlay.ActiveRun = run;
 		LevelCard.ActiveRun = run;
-		QuickMenu.ActiveRun = run;
+		PauseMenu.ActiveRun = run;
+		Stay.ActiveRun = run;
+		Results.ActiveRun = run;
 		Debug.ActiveRun = run;
 		Status.ActiveRun = run;
 		RaceTime.ActiveRun = run;

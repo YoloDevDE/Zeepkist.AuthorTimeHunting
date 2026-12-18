@@ -371,7 +371,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		float radius = card.H * _cardRadius;
 
 		gui.Canvas.Rect(card, Color.Style.Surface.Panel, radius);
-		DrawCover(gui, card, LevelThumbnails.Get(levelUid), radius);
+		UiThumbnail.DrawCover(gui, card, LevelThumbnails.Get(levelUid), radius);
 	}
 
 	/// <summary>
@@ -395,48 +395,6 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		column.Space(0.2f);
 
 		return column;
-	}
-
-	/// <summary>The picture scaled to fill the card and cut to its shape, rounded corners included.</summary>
-	private static void DrawCover(ImGui gui, ImRect card, Texture2D picture, float radius)
-	{
-		if (picture == null)
-		{
-			return;
-		}
-
-		Vector4 previous = gui.Canvas.GetTexScaleOffset();
-
-		gui.Canvas.PushTexture(picture);
-		gui.Canvas.SetTexScaleOffset(Cover(card, picture));
-
-		try
-		{
-			gui.Canvas.Rect(card, Color.Style.Surface.White, radius);
-		}
-		finally
-		{
-			gui.Canvas.SetTexScaleOffset(previous);
-			gui.Canvas.PopTexture();
-		}
-	}
-
-	/// <summary>The middle of the picture in the card's shape: the sides cut off a wide picture, top and bottom a tall one.</summary>
-	private static Vector4 Cover(ImRect card, Texture2D picture)
-	{
-		float cardShape = card.W / card.H;
-		float pictureShape = (float)picture.width / picture.height;
-
-		if (cardShape >= pictureShape)
-		{
-			float tall = pictureShape / cardShape;
-
-			return new Vector4(1f, tall, 0f, (1f - tall) * 0.5f);
-		}
-
-		float wide = cardShape / pictureShape;
-
-		return new Vector4(wide, 1f, (1f - wide) * 0.5f, 0f);
 	}
 
 	/// <summary>
@@ -669,26 +627,13 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect names = UiWidgets.Cell(info, _weights, 0);
 		float half = names.H * 0.5f;
 
-		DrawPicture(gui, picture, level.Uid, radius);
+		UiThumbnail.Draw(gui, picture, level.Uid, radius);
 		Cell(gui, new ImRect(names.X, names.Y + half, names.W, half), level.Name, Color.Style.Text.LevelName, size, 0f);
 		Cell(gui, new ImRect(names.X, names.Y, names.W, half), "by " + level.Author, Color.Style.Text.AuthorName,
 			size * 0.85f, 0f);
 		Cell(gui, UiWidgets.Cell(info, _weights, 1), level.Status, level.StatusColour, size, 0f);
 		Cell(gui, UiWidgets.Cell(info, _weights, 2), level.Attempts, Color.Style.Text.Muted, size, 1f);
 		Cell(gui, UiWidgets.Cell(info, _weights, 3), level.Duration, Color.Style.Text.Muted, size, 1f);
-	}
-
-	private static void DrawPicture(ImGui gui, ImRect rect, string levelUid, float radius)
-	{
-		Texture2D picture = LevelThumbnails.Get(levelUid);
-
-		if (picture == null)
-		{
-			gui.Canvas.Rect(rect, Color.Style.Surface.Track, radius);
-			return;
-		}
-
-		DrawCover(gui, rect, picture, radius);
 	}
 
 	private static void Cell(ImGui gui, ImRect rect, string value, Color32 colour, float size, float alignX)

@@ -111,6 +111,8 @@ public class Plugin : BaseUnityPlugin
 		CommandAth.CommandTrigger -= Services.Menu.Toggle;
 		Services.ReleaseController();
 		Services.PlayMenu.Dispose();
+		Services.PauseMenu.Dispose();
+		Services.Stay.Dispose();
 		Services.Silence.Restore();
 		RemoveDrawers();
 		Services.RaceTime.Dispose();

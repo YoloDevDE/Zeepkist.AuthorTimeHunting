@@ -12,8 +12,8 @@ public class PluginConfig
 			"Turned off, ATH leaves the game alone: no button, no menu, no hooks, until it is turned on again.");
 
 		QuickReset = config.Bind("General", "Quick Reset", true,
-			"After an author time, tapping respawn plays the next level. Holding it opens the ATH Quick Menu and keeps the "
-			+ "level to drive on. Turned off, a tap only respawns and Skip on the Quick Menu moves on.");
+			"After an author time, respawning plays the next level - unless you pick Stay on this map in the race "
+			+ "results. Turned off, a respawn only respawns and ATH Skip in the pause menu moves on.");
 
 		Sounds = config.Bind("Sound", "Sounds", true, "Plays the start lights and the medal sounds.");
 
