@@ -83,7 +83,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	private const int _fadeSteps = 28;
 
 	/// <summary>How much of the picture the panel behind the text still lets through.</summary>
-	private const float _panelOpacity = 0.8f;
+	private const float _panelOpacity = 0.65f;
 
 	/// <summary>How much of the row the arrow between the two cards takes.</summary>
 	private const float _arrowWidth = 0.06f;
@@ -251,16 +251,37 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect next = new(row.X + card + arrow, row.Y, card, row.H);
 
 		_summaryFade.Begin(gui);
-		DrawBackdrop(gui, summary, view.Uid);
-		DrawSummary(gui, summary, view, text);
+		InCard(gui, summary, () =>
+		{
+			DrawBackdrop(gui, summary, view.Uid);
+			DrawSummary(gui, summary, view, text);
+		});
 		DrawBrokenStamp(gui, summary, view, text);
 		_summaryFade.End(gui);
 
 		_nextFade.Begin(gui);
 		DrawArrow(gui, between);
-		DrawBackdrop(gui, next, _next?.LevelUid);
-		DrawNext(gui, next, text);
+		InCard(gui, next, () =>
+		{
+			DrawBackdrop(gui, next, _next?.LevelUid);
+			DrawNext(gui, next, text);
+		});
 		_nextFade.End(gui);
+	}
+
+	/// <summary>Cuts what <paramref name="draw" /> puts on a card to the card's rounded shape, so no corner is sharp.</summary>
+	private static void InCard(ImGui gui, ImRect card, Action draw)
+	{
+		gui.Canvas.PushRectMask(card, card.H * _cardRadius);
+
+		try
+		{
+			draw();
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+		}
 	}
 
 	private static void DrawSummary(ImGui gui, ImRect card, LevelSummaryView view, float text)

@@ -7,6 +7,8 @@ using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Screens;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
+using ZeepSDK.Controls;
+using ZeepSDK.Storage;
 using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Service;
@@ -21,6 +23,12 @@ public class ModServices
 	private const int _downloadTries = 5;
 
 	private const int _retryMilliseconds = 5000;
+
+	/// <summary>While an ATH screen has the controller, the stick does not steer the soapbox.</summary>
+	private readonly IDisposable _gameplayOff;
+
+	/// <summary>While an ATH screen has the controller, its buttons are read - even mid-race, where the game turns them off.</summary>
+	private readonly IDisposable _menuOn;
 
 	private RandomLevelService _preparedLevels;
 
@@ -40,9 +48,11 @@ public class ModServices
 		Menu = new AthMenu(MenuBackground);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, LevelSummary, Break, Results, Help, Welcome, Menu, Status, Debug, Loading, Recovery
+			RunOverlay, LevelCard, QuickMenu, LevelSummary, Break, Results, Help, Welcome, Menu, Status, Debug, Loading, Recovery
 		]);
 		Debug.Cost = FrameCost;
+		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
+		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => ControllerOwned);
 	}
 
 	public AthToolbar Toolbar { get; }
@@ -82,6 +92,14 @@ public class ModServices
 	/// <summary>What a paused run shows instead of the race.</summary>
 	public BreakScreen Break { get; } = new();
 
+	public QuickMenu QuickMenu { get; } = new();
+
+	/// <summary>
+	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
+	///     own menus and pause stay out of the way.
+	/// </summary>
+	public bool ControllerOwned => Menu.Visible || QuickMenu.Visible || Break.Visible;
+
 	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
 	public PhotoModeLock PhotoLock { get; } = new();
 
@@ -117,7 +135,14 @@ public class ModServices
 
 	public PlayMenuButton PlayMenu { get; } = new();
 
-	public MatchHistoryService History { get; } = new();
+	public MatchHistoryService History { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
+
+	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
+	public void ReleaseController()
+	{
+		_gameplayOff.Dispose();
+		_menuOn.Dispose();
+	}
 
 	public void PublishRun(AthController run)
 	{
@@ -125,6 +150,7 @@ public class ModServices
 
 		RunOverlay.ActiveRun = run;
 		LevelCard.ActiveRun = run;
+		QuickMenu.ActiveRun = run;
 		Debug.ActiveRun = run;
 		Status.ActiveRun = run;
 		RaceTime.ActiveRun = run;

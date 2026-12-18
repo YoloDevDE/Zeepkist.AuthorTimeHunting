@@ -221,14 +221,34 @@ public class LevelCard : IZeepGUIDrawer
 			new ImRect(row.X + half + icon + gap, row.Y, half - icon - gap, row.H), size);
 	}
 
-	/// <summary>"by" and the author, each in the color every other ATH screen gives them.</summary>
+	/// <summary>
+	///     "by" and the author, each in the color every other ATH screen gives them, and the day the level went up
+	///     at the right end.
+	/// </summary>
 	private static void DrawAuthor(ImGui gui, RunHudView view, ImRect row)
 	{
 		float size = gui.Style.Layout.TextSize;
 		float by = UiText.Width(gui, _by, size);
+		float released = DrawReleased(gui, view.Released, row, size);
 
 		Line(gui, _by, Color.Style.Text.Joiner, new ImRect(row.X, row.Y, by, row.H), size);
-		Line(gui, view.Author, Color.Style.Text.AuthorName, new ImRect(row.X + by, row.Y, row.W - by, row.H), size);
+		Line(gui, view.Author, Color.Style.Text.AuthorName,
+			new ImRect(row.X + by, row.Y, row.W - by - released, row.H), size);
+	}
+
+	/// <summary>The release date, right-aligned. Returns how much of the row it took.</summary>
+	private static float DrawReleased(ImGui gui, string released, ImRect row, float size)
+	{
+		if (string.IsNullOrEmpty(released))
+		{
+			return 0f;
+		}
+
+		float width = UiText.Width(gui, released, size) + gui.Style.Layout.InnerSpacing;
+
+		UiText.Draw(gui, released, Color.Style.Text.Joiner, row, size, 1f);
+
+		return width;
 	}
 
 	/// <summary>The author and gold times, each saying "taken" once it is in the bag.</summary>

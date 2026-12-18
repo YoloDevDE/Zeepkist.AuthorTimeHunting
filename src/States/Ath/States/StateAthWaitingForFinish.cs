@@ -68,7 +68,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		if (currentLevel.Status == LevelStatus.Author)
 		{
-			Controller.TransitionTo(new StateAthWaitingForRespawn(phase));
+			Controller.TransitionTo(new StateAthAuthorTaken(phase));
 			return;
 		}
 

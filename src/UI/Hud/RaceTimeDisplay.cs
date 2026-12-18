@@ -128,6 +128,12 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Whether this level already had gold when this attempt started.</summary>
 	private bool _goldOwned;
 
+	/// <summary>
+	///     The level was respawned on after its author time: it is driven on with the attempts stopped, so the finish
+	///     that took the author time is no longer on screen.
+	/// </summary>
+	private bool _grinding;
+
 	/// <summary>How the chase last sounded, so each step is played once as it is entered.</summary>
 	private int _lastPace = _paceSafe;
 
@@ -180,7 +186,7 @@ public class RaceTimeDisplay : IDisposable
 		{
 			AthCtx ctx = ActiveRun?.Ctx;
 
-			return ctx?.CurrentLevel != null && !ctx.CurrentLevel.IsTiming && ctx.LastRunTime >= 0;
+			return ctx?.CurrentLevel != null && !ctx.CurrentLevel.IsTiming && ctx.LastRunTime >= 0 && !_grinding;
 		}
 	}
 
@@ -277,6 +283,7 @@ public class RaceTimeDisplay : IDisposable
 		}
 
 		_verdict.Restore();
+		_grinding = ActiveRun.Ctx.CurrentLevel.IsStopped;
 		_lastPace = _paceSafe;
 		_missedAuthor = false;
 		_goldOwned = ActiveRun.Ctx.CurrentLevel.GoldMedalAcquired;
@@ -300,6 +307,12 @@ public class RaceTimeDisplay : IDisposable
 		if (alpha <= 0f)
 		{
 			_banner.Hide();
+			return;
+		}
+
+		if (_grinding)
+		{
+			_banner.DrawLights(stage, alpha);
 			return;
 		}
 

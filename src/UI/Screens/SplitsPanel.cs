@@ -25,6 +25,12 @@ public static class SplitsPanel
 	/// <summary>How big the caption, the column heads and the grey times to beat are, against the theme's text.</summary>
 	private const float _smallSize = 0.8f;
 
+	/// <summary>How many checkpoints are on screen at once. A level with more shows the part around the car.</summary>
+	private const int _visibleCheckpoints = 10;
+
+	/// <summary>How many checkpoints already driven stay above the one being driven at.</summary>
+	private const int _behind = 6;
+
 	/// <summary>How wide the mark beside the checkpoint being driven at is.</summary>
 	private const float _liveMark = 3f;
 
@@ -41,7 +47,7 @@ public static class SplitsPanel
 	private static readonly string[] _headers = ["CP", "TIME", "", "+/-", "KM/H", ""];
 
 	/// <summary>The widest value each column can hold, in the order of <see cref="_headers" />.</summary>
-	private static readonly string[] _widest = ["99", "00:00.000", "00:00.000", "+00:00.000", "9999", "9999"];
+	private static readonly string[] _widest = ["9999", "00:00.000", "00:00.000", "+00:00.000", "9999", "9999"];
 
 	/// <summary>Wide enough for every column and for the caption, whichever needs more.</summary>
 	public static float Width(ImGui gui, AthCtx ctx)
@@ -52,23 +58,43 @@ public static class SplitsPanel
 		return Mathf.Max(table, UiText.Width(gui, Caption(ctx.CurrentLevel), gui.Style.Layout.TextSize * _smallSize));
 	}
 
-	/// <summary>What the grey numbers are, then the columns, the checkpoints and the finish under a rule.</summary>
+	/// <summary>
+	///     What the grey numbers are, then the columns, at most ten checkpoints around the car, and the finish
+	///     under a rule.
+	/// </summary>
 	public static void Draw(ImGui gui, AthCtx ctx)
 	{
 		IReadOnlyList<SplitRow> rows = Rows(ctx);
 		float[] columns = ColumnWidths(gui);
+		int checkpoints = rows.Count - 1;
+		int first = First(checkpoints);
+		int end = Mathf.Min(checkpoints, first + _visibleCheckpoints);
 
 		UiText.Draw(gui, Caption(ctx.CurrentLevel), Color.Style.Text.Muted, UiMetrics.Row(gui, _smallSize),
 			gui.Style.Layout.TextSize * _smallSize, 0f);
 		DrawHeader(gui, columns);
 
-		for (int i = 0; i < rows.Count - 1; i++)
+		for (int i = first; i < end; i++)
 		{
 			DrawRow(gui, rows[i], columns);
 		}
 
 		UiWidgets.Rule(gui);
 		DrawRow(gui, rows[rows.Count - 1], columns);
+	}
+
+	/// <summary>
+	///     The first checkpoint on screen: the one being driven at, with a few driven ones above it. Worked out
+	///     fresh every frame, so a respawn starts at the top and a finish shows the last ones.
+	/// </summary>
+	private static int First(int checkpoints)
+	{
+		if (checkpoints <= _visibleCheckpoints)
+		{
+			return 0;
+		}
+
+		return Mathf.Clamp(GameStateObserver.CurrentSplits.Count - _behind, 0, checkpoints - _visibleCheckpoints);
 	}
 
 	private static void DrawHeader(ImGui gui, float[] columns)

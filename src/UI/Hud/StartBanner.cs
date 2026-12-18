@@ -89,6 +89,27 @@ public class StartBanner
 		_label.gameObject.SetActive(true);
 	}
 
+	/// <summary>
+	///     Only the lamps, on the line they always sit on: a level driven on after its author time has no attempt
+	///     left to count.
+	/// </summary>
+	public void DrawLights(int lit, float alpha)
+	{
+		if (_label == null)
+		{
+			Create();
+		}
+
+		if (_label == null)
+		{
+			return;
+		}
+
+		_label.text = Lamps(lit);
+		_label.alpha = alpha;
+		_label.gameObject.SetActive(true);
+	}
+
 	public void Hide()
 	{
 		if (_label == null)

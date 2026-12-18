@@ -109,6 +109,7 @@ public class Plugin : BaseUnityPlugin
 		ChatCommandApi.UnregisterLocalChatCommand(_athCommand);
 		ChatCommandApi.UnregisterLocalChatCommand(_startCommand);
 		CommandAth.CommandTrigger -= Services.Menu.Toggle;
+		Services.ReleaseController();
 		Services.PlayMenu.Dispose();
 		Services.Silence.Restore();
 		RemoveDrawers();

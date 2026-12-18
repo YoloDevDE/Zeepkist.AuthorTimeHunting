@@ -107,8 +107,9 @@ public static class UiWidgets
 		}
 
 		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, rect);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
 		float press = UiMotion.Press(id, gui.IsControlActive(id));
 
 		ImRect drawn = Lift(rect, hover, press);
@@ -131,8 +132,9 @@ public static class UiWidgets
 		}
 
 		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, rect);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
 		float press = UiMotion.Press(id, gui.IsControlActive(id));
 
 		ImRect drawn = Lift(rect, hover, press);
@@ -159,8 +161,9 @@ public static class UiWidgets
 		}
 
 		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, rect);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
 		float press = UiMotion.Press(id, gui.IsControlActive(id));
 
 		ImRect drawn = Lift(rect, hover, press);
@@ -187,8 +190,9 @@ public static class UiWidgets
 		}
 
 		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, rect);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
 		float press = UiMotion.Press(id, gui.IsControlActive(id));
 
 		ImRect drawn = Lift(rect, hover, press);
@@ -230,8 +234,9 @@ public static class UiWidgets
 		}
 
 		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, rect);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id));
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
 		float press = UiMotion.Press(id, gui.IsControlActive(id));
 
 		ImRect drawn = Lift(rect, hover, press);
@@ -245,9 +250,10 @@ public static class UiWidgets
 	public static bool Clickable(ImGui gui, ImRect row)
 	{
 		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, row);
+		bool focused = UiFocus.Register(id, row);
+		bool clicked = gui.InvisibleButton(id, row) || UiFocus.Accepted(id);
 
-		if (gui.IsControlHovered(id))
+		if (gui.IsControlHovered(id) || focused)
 		{
 			gui.Canvas.Rect(row, Color.Style.Surface.Track, row.H * 0.2f);
 		}
@@ -306,6 +312,10 @@ public static class UiWidgets
 			return false;
 		}
 
+		uint id = gui.GetNextControlId();
+
+		UiFocus.Register(id, rect);
+
 		ImStyleButton previous = gui.Style.Button;
 
 		gui.Style.Button.Normal.BackColor = accent;
@@ -319,7 +329,7 @@ public static class UiWidgets
 
 		try
 		{
-			pressed = gui.Button(label.AsSpan(), rect);
+			pressed = gui.Button(label.AsSpan(), rect) || UiFocus.Accepted(id);
 		}
 		finally
 		{

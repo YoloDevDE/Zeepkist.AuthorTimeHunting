@@ -135,6 +135,7 @@ public static class ColorExtensions
 			FreeSkip = light ? new Color32(0, 115, 135, 255) : new Color32(0, 255, 255, 255);
 			Missed = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
 			Close = light ? new Color32(145, 105, 0, 255) : new Color32(255, 226, 84, 255);
+			Overtime = light ? new Color32(200, 95, 0, 255) : new Color32(255, 140, 20, 255);
 		}
 
 		public Color32 Good { get; }
@@ -162,6 +163,9 @@ public static class ColorExtensions
 
 		/// <summary>The medal is still in reach, but not by much.</summary>
 		public Color32 Close { get; }
+
+		/// <summary>The hour is spent and the run is in overtime.</summary>
+		public Color32 Overtime { get; }
 	}
 
 	/// <summary>The accent a button carries, so the same action always looks the same.</summary>

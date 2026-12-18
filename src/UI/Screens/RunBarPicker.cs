@@ -93,7 +93,8 @@ public static class RunBarPicker
 		HudVertical vertical, HudHorizontal horizontal)
 	{
 		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, shape);
+		UiFocus.Register(id, shape);
+		bool clicked = gui.InvisibleButton(id, shape) || UiFocus.Accepted(id);
 		bool picked = Picked(config, layout, vertical, horizontal);
 		float radius = Mathf.Min(shape.W, shape.H) * 0.35f;
 

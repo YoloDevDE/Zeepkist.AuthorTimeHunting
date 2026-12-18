@@ -7,8 +7,9 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Toolkit;
 
 /// <summary>
-///     The Overtime Frame: a yellow glow along the inside of a HUD element's edge, pulsing while the run is in
-///     overtime. Drawn inward, so a window's clipping cannot cut it off.
+///     The Warning Frame: a glow along the inside of a HUD element's edge, colored by how close the run is to its
+///     end - yellow when time gets short, red once a penalty skip would end the run, blinking red through the last
+///     seconds, orange in overtime. Drawn inward, so a window's clipping cannot cut it off.
 /// </summary>
 public static class UiWarningFrame
 {
@@ -18,34 +19,57 @@ public static class UiWarningFrame
 	/// <summary>How thick one line is, in rows.</summary>
 	private const float _ringRows = 0.07f;
 
-	private const float _pulsesPerSecond = 0.8f;
+	private const float _blinksPerSecond = 1f;
 
-	/// <summary>How faint the glow gets at the low point of a pulse.</summary>
-	private const float _dimmest = 0.45f;
+	/// <summary>How faint the glow gets at the low point of a blink.</summary>
+	private const float _dimmest = 0.25f;
 
 	public static void Draw(ImGui gui, ImRect rect, float radius, RunHudView view)
 	{
-		if (!view.Overtime || view.Over)
+		if (view.Warning == RunWarning.None)
 		{
 			return;
 		}
 
 		float thickness = gui.GetRowHeight() * _ringRows;
-		float wave = (Mathf.Sin(Time.unscaledTime * _pulsesPerSecond * 2f * Mathf.PI) + 1f) * 0.5f;
-		float pulse = Mathf.Lerp(_dimmest, 1f, wave);
+		float strength = Strength(view.Warning);
+		Color32 colour = Colour(view.Warning);
 
 		for (int ring = 0; ring < _rings; ring++)
 		{
-			Ring(gui, rect, radius, thickness, ring, pulse);
+			Ring(gui, rect, radius, thickness, ring, colour, strength);
 		}
 	}
 
-	private static void Ring(ImGui gui, ImRect rect, float radius, float thickness, int ring, float pulse)
+	private static Color32 Colour(RunWarning warning)
+	{
+		return warning switch
+		{
+			RunWarning.ShortTime => Color.Style.Status.Warning,
+			RunWarning.Overtime => Color.Style.Status.Overtime,
+			_ => Color.Style.Status.Alert
+		};
+	}
+
+	/// <summary>Full, except through the last seconds, where it blinks.</summary>
+	private static float Strength(RunWarning warning)
+	{
+		if (warning != RunWarning.FinalSeconds)
+		{
+			return 1f;
+		}
+
+		float wave = (Mathf.Sin(Time.unscaledTime * _blinksPerSecond * 2f * Mathf.PI) + 1f) * 0.5f;
+
+		return Mathf.Lerp(_dimmest, 1f, wave);
+	}
+
+	private static void Ring(ImGui gui, ImRect rect, float radius, float thickness, int ring, Color32 colour,
+		float strength)
 	{
 		float inset = thickness * ring;
-		Color32 colour = Color.Style.Status.Warning;
 
-		colour.a = (byte)(colour.a * pulse / (ring + 1));
+		colour.a = (byte)(colour.a * strength / (ring + 1));
 
 		gui.Canvas.RectOutline(new ImRect(rect.X + inset, rect.Y + inset, rect.W - inset * 2f, rect.H - inset * 2f),
 			colour, thickness, Mathf.Max(0f, radius - inset));

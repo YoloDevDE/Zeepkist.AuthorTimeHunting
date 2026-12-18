@@ -1,4 +1,5 @@
-﻿using ZeepkistNetworking;
+﻿using System;
+using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Entities;
 
@@ -11,6 +12,9 @@ public class LevelItem
 	public float ValidationTimeAuthor { get; set; }
 	public float ValidationTimeGold { get; set; }
 	public ulong AuthorId { get; set; }
+
+	/// <summary>When the level went up on the workshop. Only the GraphQL backend knows it.</summary>
+	public DateTime? CreatedAt { get; set; }
 
 	public OnlineZeeplevel ToOnlineZeepLevel()
 	{

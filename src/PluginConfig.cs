@@ -11,6 +11,10 @@ public class PluginConfig
 		Enabled = config.Bind("General", "Enabled", true,
 			"Turned off, ATH leaves the game alone: no button, no menu, no hooks, until it is turned on again.");
 
+		QuickReset = config.Bind("General", "Quick Reset", true,
+			"After an author time, tapping respawn plays the next level. Holding it opens the ATH Quick Menu and keeps the "
+			+ "level to drive on. Turned off, a tap only respawns and Skip on the Quick Menu moves on.");
+
 		Sounds = config.Bind("Sound", "Sounds", true, "Plays the start lights and the medal sounds.");
 
 		SoundVolume = config.Bind("Sound", "Volume", 100,
@@ -76,6 +80,8 @@ public class PluginConfig
 	}
 
 	public ConfigEntry<bool> Enabled { get; }
+
+	public ConfigEntry<bool> QuickReset { get; }
 
 	public ConfigEntry<bool> Sounds { get; }
 

@@ -74,6 +74,9 @@ public class AthCtx
 
 	public bool IsTimeAfterSkipRunningLow => GetRemainingTime().TotalMilliseconds <= 2 * PenaltyTimeInMilliseconds;
 
+	/// <summary>The last seconds of the hour, the ones the clock beeps through.</summary>
+	public bool IsInFinalSeconds => GetRemainingTime().TotalSeconds <= _countdownSeconds;
+
 	public int GetAccumulatedPenaltyTime()
 	{
 		return PenaltyTimeInMilliseconds * Penalties;

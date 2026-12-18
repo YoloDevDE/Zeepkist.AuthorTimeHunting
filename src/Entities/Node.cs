@@ -1,3 +1,5 @@
+using System;
+
 namespace AuthorTimeHunting.Entities;
 
 /// <summary>
@@ -13,4 +15,7 @@ public class Node
 
 	public string AuthorId { get; set; }
 	public float ValidationTimeGold { get; set; }
+
+	/// <summary>When the level went up on the workshop.</summary>
+	public DateTime? CreatedAt { get; set; }
 }

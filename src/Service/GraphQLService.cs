@@ -60,6 +60,7 @@ public class GraphQLService
 				                 fileUid
 				                 workshopId
 				                 authorId
+				                 createdAt
 				               }
 				             }
 				           }
@@ -104,7 +105,8 @@ public class GraphQLService
 					FileAuthor = node.FileAuthor,
 					FileUid = node.FileUid,
 					AuthorId = ParseId(node.AuthorId),
-					WorkshopId = ParseId(node.WorkshopId)
+					WorkshopId = ParseId(node.WorkshopId),
+					CreatedAt = node.CreatedAt
 				});
 			}
 

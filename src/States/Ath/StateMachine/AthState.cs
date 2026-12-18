@@ -55,4 +55,10 @@ public abstract class AthState : StateBase
 	{
 		SubState?.OnPhotoModeEntered();
 	}
+
+	/// <summary>Respawn was pressed and let go before it opened the ATH Quick Menu.</summary>
+	public virtual void OnRespawnTapped()
+	{
+		SubState?.OnRespawnTapped();
+	}
 }

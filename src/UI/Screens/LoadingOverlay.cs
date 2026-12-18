@@ -6,6 +6,7 @@ using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
+using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
 using Imui.Style;
@@ -54,13 +55,19 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private const float _lineHeight = 1.9f;
 
-	/// <summary>Heights in lines: the header's label, the mode's name, the gaps, the hairline and the bottom row.</summary>
+	/// <summary>
+	///     Heights in lines: the header's label, the mode's name, the gaps, the hairline, the bottom row and the
+	///     Quick Reset box under it.
+	/// </summary>
 	private const float _labelLines = 0.75f;
 
 	private const float _nameLines = 1.6f;
 	private const float _gapLines = 0.45f;
 	private const float _dividerLines = 0.6f;
 	private const float _bottomLines = 2.6f;
+	private const float _quickResetLines = 0.7f;
+
+	private const string _quickResetLabel = "Quick Reset - after an author time, tap respawn for the next level";
 
 	/// <summary>How tall the mod's name is on the cover over the menu, in lines.</summary>
 	private const float _titleLines = 1.4f;
@@ -493,7 +500,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		float head = _labelLines + _nameLines + 1f;
 		float guide = _guide == null ? 0f : _guide.Lines;
 
-		return head + _gapLines * 2f + guide + _dividerLines + _bottomLines;
+		return head + _gapLines * 2f + guide + _dividerLines + _bottomLines + _quickResetLines;
 	}
 
 	/// <summary>The gamemode, its guide, then the first level and the start at the bottom, each after the one before.</summary>
@@ -527,6 +534,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		_statusFade.Begin(gui);
 		DrawStart(gui, new ImRect(bottom.Right - (rest - info - times), bottom.Y, rest - info - times, bottom.H));
+		DrawQuickReset(gui, body.Row(_quickResetLines));
 		_statusFade.End(gui);
 
 		CountDownToStart();
@@ -582,6 +590,25 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		{
 			Start("Start was pressed");
 		}
+	}
+
+	/// <summary>Quick Reset, to choose before the first level. The ATH Quick Menu and the ATH Menu change the same setting.</summary>
+	private void DrawQuickReset(ImGui gui, ImRect row)
+	{
+		if (!_statusFade.Shown)
+		{
+			return;
+		}
+
+		ConfigEntry<bool> quickReset = Plugin.Instance.MyConfig.QuickReset;
+		bool value = quickReset.Value;
+
+		if (!gui.Checkbox(ref value, _quickResetLabel.AsSpan(), row))
+		{
+			return;
+		}
+
+		quickReset.Value = value;
 	}
 
 	/// <summary>The countdown starts once the last part has faded in, and lets the hunt go when it runs out.</summary>

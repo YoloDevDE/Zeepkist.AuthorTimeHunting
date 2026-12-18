@@ -152,7 +152,13 @@ public class Level
 		set;
 	}
 
+	/// <summary>The level is done with: it is still drivable after an author time, but nothing counts any more.</summary>
+	public bool IsStopped { get; private set; }
+
 	private List<DateTime> TimeStamps { get; } = [];
+
+	/// <summary>Time handed back after it was on the clock, such as the hold that opened the ATH Quick Menu.</summary>
+	private TimeSpan Refunded { get; set; }
 
 	public bool IsTiming => TimeStamps.Count % 2 == 1;
 
@@ -232,11 +238,21 @@ public class Level
 
 	public void RegisterCrash()
 	{
+		if (IsStopped)
+		{
+			return;
+		}
+
 		Crashes++;
 	}
 
 	public void RegisterWheelLost()
 	{
+		if (IsStopped)
+		{
+			return;
+		}
+
 		WheelsLost++;
 	}
 
@@ -250,11 +266,13 @@ public class Level
 		StartTime = DateTime.Now;
 		TimeStamps.Clear();
 		Attempt = 0;
+		IsStopped = false;
 	}
 
 	public void Stop()
 	{
 		EndTime = DateTime.Now;
+		IsStopped = true;
 
 		if (TimeStamps.Count % 2 == 1)
 		{
@@ -263,6 +281,35 @@ public class Level
 	}
 
 	public TimeSpan GetPlayDuration()
+	{
+		TimeSpan played = TimedDuration() - Refunded;
+
+		return played > TimeSpan.Zero ? played : TimeSpan.Zero;
+	}
+
+	public void Refund(TimeSpan time)
+	{
+		Refunded += time;
+	}
+
+	public override bool Equals(object obj)
+	{
+		Level other = obj as Level;
+
+		if (other == null)
+		{
+			return false;
+		}
+
+		return LevelUid == other.LevelUid;
+	}
+
+	public override int GetHashCode()
+	{
+		return LevelUid.GetHashCode();
+	}
+
+	private TimeSpan TimedDuration()
 	{
 		if (TimeStamps == null || TimeStamps.Count == 0)
 		{
@@ -304,22 +351,5 @@ public class Level
 		}
 
 		return result;
-	}
-
-	public override bool Equals(object obj)
-	{
-		Level other = obj as Level;
-
-		if (other == null)
-		{
-			return false;
-		}
-
-		return LevelUid == other.LevelUid;
-	}
-
-	public override int GetHashCode()
-	{
-		return LevelUid.GetHashCode();
 	}
 }

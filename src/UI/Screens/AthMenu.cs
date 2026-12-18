@@ -99,6 +99,7 @@ public class AthMenu : IZeepGUIDrawer
 			if (value && !wasVisible)
 			{
 				_page = AthMenuPage.Root;
+				UiFocus.Reset();
 				Plugin.Instance.Services.LevelSummary.Hide();
 				Plugin.Instance.Services.Health.Refresh();
 			}
@@ -136,6 +137,7 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		Visible = !Visible;
 	}
+
 
 	public void Quickstart()
 	{
@@ -201,14 +203,45 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
+		ResultsScreen results = Plugin.Instance.Services.Results;
+
+		UiFocus.Begin(gui, !results.Visible);
+
 		try
 		{
+			Cancel(results);
 			DrawContent(gui, screen);
 		}
 		finally
 		{
+			UiFocus.End(gui);
 			gui.EndWindow();
 		}
+	}
+
+	/// <summary>B: closes the recap opened from History, else goes back a page, else closes the menu.</summary>
+	private void Cancel(ResultsScreen results)
+	{
+		if (!UiFocus.Cancelled)
+		{
+			return;
+		}
+
+		if (results.Visible)
+		{
+			results.Close();
+
+			return;
+		}
+
+		if (_page != AthMenuPage.Root)
+		{
+			_page = AthMenuPage.Root;
+
+			return;
+		}
+
+		Visible = false;
 	}
 
 	private void DrawContent(ImGui gui, ImRect screen)
@@ -462,11 +495,15 @@ public class AthMenu : IZeepGUIDrawer
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GAMEMODE");
 
 		int selected = SelectedIndex(registry);
+		uint id = gui.GetNextControlId();
 
 		if (gui.Dropdown(ref selected, registry.DisplayNames, (gui.GetLayoutWidth(), UiMetrics.ButtonHeight(gui))))
 		{
 			registry.Selected = registry.All[selected];
 		}
+
+		UiFocus.Register(id, gui.LastControlRect);
+		Cycle(registry, selected, UiFocus.Nudge(id));
 
 		UiText.Paragraph(gui, registry.Selected.Description, Color.Style.Text.Muted);
 		gui.AddSpacing();
@@ -522,6 +559,9 @@ public class AthMenu : IZeepGUIDrawer
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GENERAL");
 		Toggle(gui, "ATH enabled", config.Enabled);
 		UiText.Paragraph(gui, "Turned off, ATH is gone until you turn it on again in File > Settings.",
+			Color.Style.Text.Muted);
+		Toggle(gui, "Quick Reset", config.QuickReset);
+		UiText.Paragraph(gui, "After an author time, tap respawn for the next level. Hold it to stay and drive on.",
 			Color.Style.Text.Muted);
 
 		gui.AddSpacing();
@@ -641,14 +681,38 @@ public class AthMenu : IZeepGUIDrawer
 		return true;
 	}
 
+	/// <summary>Left or right on the gamemode row steps through the gamemodes, round the end.</summary>
+	private static void Cycle(GamemodeRegistry registry, int selected, int nudge)
+	{
+		if (nudge == 0)
+		{
+			return;
+		}
+
+		int count = registry.All.Count;
+
+		registry.Selected = registry.All[(selected + nudge + count) % count];
+	}
+
 	private static void Toggle(ImGui gui, string label, ConfigEntry<bool> entry)
 	{
+		ImRect row = UiMetrics.Row(gui, 1.1f);
+		uint id = gui.GetNextControlId();
 		bool value = entry.Value;
 
-		if (gui.Checkbox(ref value, label.AsSpan(), UiMetrics.Row(gui, 1.1f)))
+		UiFocus.Register(id, row);
+
+		if (gui.Checkbox(ref value, label.AsSpan(), row))
 		{
 			entry.Value = value;
 		}
+
+		if (!UiFocus.Accepted(id))
+		{
+			return;
+		}
+
+		entry.Value = !entry.Value;
 	}
 
 	private static void Url(ImGui gui, string label, ConfigEntry<string> entry)
@@ -668,28 +732,28 @@ public class AthMenu : IZeepGUIDrawer
 
 	private static void Number(ImGui gui, string label, ConfigEntry<int> entry, int step, int min, int max)
 	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+		int value = Number(gui, label, entry.Value, step, min, max);
 
-		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
-
-		int value = entry.Value;
-
-		if (ImNumericEdit.NumericEdit(gui, ref value, valueRect, "0".AsSpan(), step, min, max))
+		if (value == entry.Value)
 		{
-			entry.Value = value;
+			return;
 		}
+
+		entry.Value = value;
 	}
 
+	/// <summary>A label and a number field. With the controller, left and right step the number.</summary>
 	private static int Number(ImGui gui, string label, int value, int step, int min, int max)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+		uint id = gui.GetNextControlId();
 
+		UiFocus.Register(id, row);
 		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
 		ImNumericEdit.NumericEdit(gui, ref value, valueRect, "0".AsSpan(), step, min, max);
 
-		return value;
+		return Mathf.Clamp(value + UiFocus.Nudge(id) * step, min, max);
 	}
 
 	private static int SelectedIndex(GamemodeRegistry registry)

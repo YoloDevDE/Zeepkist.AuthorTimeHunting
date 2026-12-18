@@ -26,6 +26,10 @@ This one stops trying. ATH now draws its own game.
   out what the mod just told you. Escape closes it again, the buttons are solid rather than a wash over the picture
   behind them, and they light up and sink under the pointer like buttons in a game should. The heading sits on a dark
   panel, so no part of the picture behind it can swallow it; the buttons stand on the picture itself.
+- **The menu takes a controller.** The d-pad or stick moves a white frame from button to button, A presses, B goes
+  back a page or closes the menu. Left and right change a number or the gamemode. While the menu is open the stick
+  no longer steers your soapbox, and the game's own menu behind it stays still. A long page like Settings scrolls
+  along with the frame, so the button you picked is always on screen.
 - **Status in the corner.** Whether GraphQL and the GTR backend are up is a small panel in the bottom left of the menu,
   checked every time the menu opens - a dot, a name and a verdict each. It used to be a tile you had to open first.
 - **The menu knows a hunt is on.** Open it mid-run and Quickstart and Play - the two things you cannot do while a hunt
@@ -68,7 +72,7 @@ This one stops trying. ATH now draws its own game.
 
 - **Overtime.** This one is new, and it changes how a hunt ends: when the clock hits zero in the middle of a run,
   the hunt is no longer over on the spot. You are in **overtime**, like a tied game in Rocket League - the clock says
-  OVERTIME, the Run Bar and the Level Card glow yellow, and the run you are on still counts. Finish it under the author
+  OVERTIME, the Run Bar and the Level Card glow orange, and the run you are on still counts. Finish it under the author
   time and the medal is yours. The moment the author time is out of reach, or you respawn, the hunt is over - the race
   timer stops and says RUN OVER, and your next respawn brings up the recap. The last ten seconds before it beep
   once a second, so you hear it coming without looking, and a chord and a message say when overtime starts. Broken and
@@ -126,7 +130,7 @@ This one stops trying. ATH now draws its own game.
   as two cards with an arrow between them - the next one with its author and gold times and a "Prepare yourself!".
   Under them the medal counts, then the run so far. Everything comes in one after the other, and a count that this
   level changed rolls over like the attempt number does at the start. The medals sit in the middle, the time left
-  under them.
+  under them. Both cards are rounded on every corner, and the level's picture shows through the text panel more.
 - **A sound for every medal.** Taking the author time plays a bright chord rolled up an octave, a new gold a shorter
   one - once per finish, however often you respawn after it.
 - **The Run Bar cheers along.** A new author medal turns its count green for a moment and lets it settle back.
@@ -136,7 +140,27 @@ This one stops trying. ATH now draws its own game.
 - **Splits you can read.** Every time in the splits now has the time it is measured against right beside it, small
   and grey, and the same for the speed - so a red number says what it lost to. A checkpoint you have not reached yet
   shows only the grey time to beat. The line above says what grey means: your fastest finish, or your best at each
-  checkpoint until there is one. The difference column is "+/-" now.
+  checkpoint until there is one. The difference column is "+/-" now. A level with lots of checkpoints shows ten at a
+  time, the part around your car, moving along as you drive - no scrollbar, and the finish always under them.
+- **The Warning Frame.** The Run Bar and the Level Card glow at the edge when the end of the run comes close: yellow
+  when time gets short, red once a penalty skip would end the run, blinking red through the last ten seconds, and
+  orange in overtime. No glow while there is time to spare.
+- **The ATH Quick Menu.** Hold your respawn button for a moment, on a controller or a keyboard, and a ring of tiles
+  opens around Drive in the middle of the screen, evenly spaced: Skip at the top, then clockwise Quick Reset, Pause,
+  Restart and Broken. Keep holding, point the stick at a tile - the nearest one takes it - and let go of respawn to do
+  it. Let go with the stick in the middle and you are back on Drive, which only closes the menu. B closes it too.
+  While it is open the clock stops and the stick leaves your soapbox alone - and if you skip, the moment you held is
+  handed back. In overtime the clock keeps running, as it should. A tap still just respawns, and a bar fills while
+  you hold, so you can see it coming.
+- **Quick Reset.** On by default: after the author time, tap respawn and the next level comes. Switch it in the Start
+  Window, on the Quick Menu or in the ATH Menu. Turned off, a tap only respawns and Skip on the Quick Menu moves on.
+- **Keep driving after the author time.** Hold respawn after the author time and the level stays yours to drive, with
+  the clock stopped and nothing counted - no attempts, no crashes. The finish panel goes once you respawn, the running
+  time comes back, and the start lights count you in without an attempt number. Skip on the Quick Menu when you are
+  done with it.
+- **A break you can end with a controller.** A on the Break Screen presses Resume.
+- **When the level came out.** The Level Card shows the day a level went up on the workshop, at the end of the
+  author line. Levels from your own playlists have no date to show.
 - **One card for the level.** The splits now fold out under the Level Card instead of sitting in a window of their
   own - a line sets them apart, and a small Show/Hide button next to their heading folds them out or away. The card
   grows and shrinks with them, no scrollbar, and can be dragged anywhere and stays where you put it. Once the author
@@ -275,6 +299,9 @@ This one stops trying. ATH now draws its own game.
 
 ### Fixed
 
+- **The history lives in the mod's own folder.** Your past runs are kept in Zeepkist's Mods folder
+  (`%AppData%\Zeepkist\Mods\AuthorTimeHunting\history.json`) instead of between the BepInEx config files. A history
+  in the old place is moved over the first time you open it.
 - **Readable with light themes.** Every ATH window, menu and overlay has a light version now and picks it whenever your
   ZeepSDK theme is a light one: dark text, deeper medal, name and status colors, light panels and buttons. No more
   light on light. Light windows also let less of the race through, so it cannot drown the text. The times drawn over

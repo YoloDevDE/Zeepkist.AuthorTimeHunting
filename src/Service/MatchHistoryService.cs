@@ -6,24 +6,36 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Util;
 using BepInEx;
 using Newtonsoft.Json;
+using ZeepSDK.Storage;
 
 namespace AuthorTimeHunting.Service;
 
 /// <summary>
-///     Every finished run on this machine, kept in one JSON file next to the mod's config.
-///     Loaded once and held in memory, so no disk IO happens inside a GUI pass.
+///     Every finished run on this machine, kept in one JSON file in the mod's own folder under Zeepkist's Mods
+///     folder. Loaded once and held in memory, so no disk IO happens inside a GUI pass.
 /// </summary>
 public class MatchHistoryService
 {
-	private const string _fileName = "AuthorTimeHunting.history.json";
+	/// <summary>The file's name in the mod's storage, without its extension.</summary>
+	private const string _name = "history";
+
+	/// <summary>Where the history was kept before it moved into the mod's storage.</summary>
+	private const string _legacyFileName = "AuthorTimeHunting.history.json";
 
 	private const int _maxRecords = 200;
 
+	private readonly IModStorage _storage;
+
 	private List<RunRecord> _records;
+
+	public MatchHistoryService(IModStorage storage)
+	{
+		_storage = storage;
+	}
 
 	public IReadOnlyList<RunRecord> Records => _records ??= Load();
 
-	private static string Path => System.IO.Path.Combine(Paths.ConfigPath, _fileName);
+	private static string LegacyPath => Path.Combine(Paths.ConfigPath, _legacyFileName);
 
 	public void Add(RunRecord record)
 	{
@@ -41,58 +53,66 @@ public class MatchHistoryService
 			records.RemoveRange(_maxRecords, records.Count - _maxRecords);
 		}
 
-		Save(records);
+		_storage.SaveToJson(_name, records);
 	}
 
 	/// <summary>Forgets every run, on disk as well.</summary>
 	public void Clear()
 	{
 		_records = [];
-
-		try
-		{
-			File.Delete(Path);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"MatchHistoryService: Could not delete {Path}: {e.Message}");
-		}
+		_storage.DeleteJsonFile(_name);
 	}
 
-	private static List<RunRecord> Load()
+	private List<RunRecord> Load()
 	{
-		try
+		MoveLegacyFile();
+
+		if (!_storage.JsonFileExists(_name))
 		{
-			if (!File.Exists(Path))
-			{
-				return [];
-			}
-
-			List<RunRecord> records = JsonConvert.DeserializeObject<List<RunRecord>>(File.ReadAllText(Path));
-
-			if (records == null)
-			{
-				return [];
-			}
-
-			return records.Where(record => record != null).OrderByDescending(record => record.EndedAt).ToList();
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"MatchHistoryService: Could not read {Path}: {e.Message}");
 			return [];
 		}
+
+		List<RunRecord> records = _storage.LoadFromJson<List<RunRecord>>(_name);
+
+		if (records == null)
+		{
+			return [];
+		}
+
+		return records.Where(record => record != null).OrderByDescending(record => record.EndedAt).ToList();
 	}
 
-	private static void Save(List<RunRecord> records)
+	/// <summary>A history still next to the config is moved into the mod's storage, once.</summary>
+	private void MoveLegacyFile()
 	{
+		if (_storage.JsonFileExists(_name) || !File.Exists(LegacyPath))
+		{
+			return;
+		}
+
 		try
 		{
-			File.WriteAllText(Path, JsonConvert.SerializeObject(records, Formatting.Indented));
+			CopyLegacyFile();
 		}
 		catch (Exception e)
 		{
-			Logger.LogError($"MatchHistoryService: Could not write {Path}: {e.Message}");
+			Logger.LogError($"MatchHistoryService: Could not move {LegacyPath}: {e.Message}");
 		}
+	}
+
+	/// <summary>The old file is only deleted once the copy is on disk.</summary>
+	private void CopyLegacyFile()
+	{
+		List<RunRecord> records = JsonConvert.DeserializeObject<List<RunRecord>>(File.ReadAllText(LegacyPath));
+
+		_storage.SaveToJson(_name, records ?? []);
+
+		if (!_storage.JsonFileExists(_name))
+		{
+			return;
+		}
+
+		File.Delete(LegacyPath);
+		Logger.LogInfo($"MatchHistoryService: Moved the history from {LegacyPath} into the mod's storage.");
 	}
 }

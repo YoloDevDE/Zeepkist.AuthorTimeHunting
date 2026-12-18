@@ -1,3 +1,4 @@
+using System;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.States;
@@ -18,6 +19,9 @@ public class AthController : StateMachineBase
 {
 	private TickBehaviour _behaviour;
 	private bool _eventsSubscribed;
+
+	/// <summary>The ATH Quick Menu stopped the clock when it opened, so closing it starts it again.</summary>
+	private bool _quickMenuStoppedClock;
 
 	public AthController(ModServices services, IGamemode gamemode)
 	{
@@ -41,11 +45,17 @@ public class AthController : StateMachineBase
 
 	public RandomLevelService RandomLevels { get; }
 
+	public RespawnHold RespawnHold { get; } = new();
+
 	public override StateBase InitialState { get; }
 	public override StateBase FinalState { get; }
 
 	public bool IsBetweenAttempts =>
-		Ctx.CurrentLevel != null && CurrentLeafState is StateAthWaitingForNextRun or StateAthWaitingForRespawn;
+		Ctx.CurrentLevel != null && CurrentLeafState is StateAthWaitingForNextRun or StateAthAuthorTaken;
+
+	/// <summary>Whether a held respawn opens the ATH Quick Menu: racing one of the hunt's levels, no break, run not over.</summary>
+	public bool CanSkipOnHold =>
+		Ctx.CurrentLevel != null && !Ctx.IsPaused && !Ctx.IsOver && GameStateObserver.IsRacing;
 
 	private AthState Current => CurrentState as AthState;
 
@@ -89,6 +99,35 @@ public class AthController : StateMachineBase
 		}
 
 		Logger.LogInfo("AthStateMachine: Run resumed.");
+	}
+
+	/// <summary>The ATH Quick Menu closed without doing anything: the level goes on.</summary>
+	public void CloseQuickMenu()
+	{
+		RestartClockAfterQuickMenu();
+	}
+
+	/// <summary>
+	///     Skip from the ATH Quick Menu, at the Skip button's price. The hold that opened the menu is handed back,
+	///     unless the clock was not running then.
+	/// </summary>
+	public async void SkipFromQuickMenu()
+	{
+		if (_quickMenuStoppedClock)
+		{
+			Ctx.CurrentLevel.Refund(TimeSpan.FromSeconds(RespawnHold.HoldSeconds));
+		}
+
+		try
+		{
+			await Services.Playlist.SkipLevel();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"AthController: The Quick Menu could not skip the level: {ex.Message}");
+			FrogNotification.Error("The skip did not go through");
+			RestartClockAfterQuickMenu();
+		}
 	}
 
 	/// <summary>Puts the end-of-run report up, with this run at the top of the history.</summary>
@@ -140,7 +179,64 @@ public class AthController : StateMachineBase
 			return;
 		}
 
+		if (RespawnHold.Tick())
+		{
+			OpenQuickMenu();
+		}
+
+		if (RespawnHold.LetGo)
+		{
+			Services.QuickMenu.LetGo();
+		}
+
+		if (RespawnHold.Tapped && !Ctx.IsPaused && !Services.ControllerOwned)
+		{
+			Current?.OnRespawnTapped();
+		}
+
 		Update();
+	}
+
+	/// <summary>
+	///     Respawn held long enough: the ATH Quick Menu opens and the clock stops while it is up. In overtime it
+	///     keeps running - there is no time left to hand back. Held after an author time, the level stays to drive on.
+	///     Not over another ATH screen that has the controller.
+	/// </summary>
+	private void OpenQuickMenu()
+	{
+		if (!CanSkipOnHold || Services.ControllerOwned)
+		{
+			return;
+		}
+
+		(CurrentLeafState as StateAthAuthorTaken)?.Stay();
+
+		_quickMenuStoppedClock = !Ctx.Overtime && Ctx.CurrentLevel.IsTiming;
+
+		if (_quickMenuStoppedClock)
+		{
+			Ctx.CurrentLevel.PauseTiming();
+		}
+
+		Services.QuickMenu.Open(this);
+	}
+
+	/// <summary>The clock as it was before the Quick Menu opened: running again if the level is still being driven.</summary>
+	private void RestartClockAfterQuickMenu()
+	{
+		if (!_quickMenuStoppedClock)
+		{
+			return;
+		}
+
+		_quickMenuStoppedClock = false;
+
+		if (Ctx.IsPaused || CurrentLeafState is not StateAthWaitingForFinish)
+		{
+			return;
+		}
+
+		Ctx.CurrentLevel?.ResumeTiming();
 	}
 
 	private void OnRoundStarted()

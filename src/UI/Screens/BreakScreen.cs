@@ -47,6 +47,8 @@ public class BreakScreen : IZeepGUIDrawer
 
 	private AthController _run;
 
+	public bool Visible => _run != null;
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -73,6 +75,7 @@ public class BreakScreen : IZeepGUIDrawer
 	{
 		_run = run;
 		_resumeAt = 0f;
+		UiFocus.Reset();
 	}
 
 	public void Hide()
@@ -137,11 +140,32 @@ public class BreakScreen : IZeepGUIDrawer
 
 		try
 		{
-			DrawContent(gui, screen, run, view);
+			DrawFocused(gui, screen, run, view);
 		}
 		finally
 		{
 			gui.EndWindow();
+		}
+	}
+
+	/// <summary>A presses Resume - unless the ATH Menu is open over the break, which then has the controller.</summary>
+	private void DrawFocused(ImGui gui, ImRect screen, AthController run, RunHudView view)
+	{
+		if (Plugin.Instance.Services.Menu.Visible)
+		{
+			DrawContent(gui, screen, run, view);
+			return;
+		}
+
+		UiFocus.Begin(gui, true);
+
+		try
+		{
+			DrawContent(gui, screen, run, view);
+		}
+		finally
+		{
+			UiFocus.End(gui);
 		}
 	}
 

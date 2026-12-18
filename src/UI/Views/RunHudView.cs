@@ -72,6 +72,9 @@ public class RunHudView
 	public string AuthorTime { get; private set; }
 	public string GoldTime { get; private set; }
 
+	/// <summary>The day the level went up on the workshop, or null when the backend never said.</summary>
+	public string Released { get; private set; }
+
 	/// <summary>Whether the gold time is already in the bag, which is what stops it being a target.</summary>
 	public bool GoldOwned { get; private set; }
 
@@ -79,6 +82,8 @@ public class RunHudView
 
 
 	public Color32 SkipCostColour { get; private set; }
+
+	public RunWarning Warning { get; private set; }
 
 	public static RunHudView ForFrame(AthController run)
 	{
@@ -142,15 +147,24 @@ public class RunHudView
 			NextSkip = NextSkipLabel(ctx, skip),
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
+			Warning = WarningOf(ctx),
 			Attempts = level.Attempt,
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
 			Author = level.Author,
 			AuthorTime = TimeFormatter.FormatTime(level.AuthorTime),
 			GoldTime = TimeFormatter.FormatTime(level.GoldTime),
+			Released = ReleasedOf(run, level),
 			GoldOwned = level.GoldMedalAcquired,
 			AuthorOwned = level.AuthorTimeAcquired
 		};
+	}
+
+	private static string ReleasedOf(AthController run, Level level)
+	{
+		DateTime? created = run.RandomLevels.Drawn(level.LevelUid)?.CreatedAt;
+
+		return created?.ToString("yyyy-MM-dd");
 	}
 
 	/// <summary>The run before its first level: the whole hour left, nothing won, nothing to skip.</summary>
@@ -249,6 +263,32 @@ public class RunHudView
 		}
 
 		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Status.Warning : Color.Style.Status.Good;
+	}
+
+	/// <summary>How close the run is to its end, the first reason that holds. A run that is over warns of nothing.</summary>
+	private static RunWarning WarningOf(AthCtx ctx)
+	{
+		if (ctx.IsOver)
+		{
+			return RunWarning.None;
+		}
+
+		if (ctx.Overtime)
+		{
+			return RunWarning.Overtime;
+		}
+
+		if (ctx.IsInFinalSeconds)
+		{
+			return RunWarning.FinalSeconds;
+		}
+
+		if (ctx.IsTimeRunningLow)
+		{
+			return RunWarning.EndsRun;
+		}
+
+		return ctx.IsTimeAfterSkipRunningLow ? RunWarning.ShortTime : RunWarning.None;
 	}
 
 	/// <summary>Why skipping this level right now would cost what it does, the first reason that holds.</summary>
