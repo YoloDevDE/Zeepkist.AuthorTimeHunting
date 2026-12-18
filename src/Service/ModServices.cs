@@ -178,12 +178,17 @@ public class ModServices
 	}
 
 	/// <summary>
-	///     The level pool for a new hunt: the one prepared ahead, whose first level is already downloaded, and a
-	///     fresh one is prepared for the hunt after it.
+	///     The level pool for a new hunt: for any level, the one prepared ahead, whose first level is already
+	///     downloaded, and a fresh one is prepared for the hunt after it. Other pools start cold.
 	/// </summary>
-	public RandomLevelService CreateRandomLevelService()
+	public RandomLevelService CreateRandomLevelService(LevelPool pool)
 	{
-		RandomLevelService levels = _preparedLevels ?? new RandomLevelService(GraphQL, LocalLevelCache);
+		if (pool != LevelPool.Any)
+		{
+			return new RandomLevelService(GraphQL, LocalLevelCache, pool);
+		}
+
+		RandomLevelService levels = _preparedLevels ?? new RandomLevelService(GraphQL, LocalLevelCache, pool);
 
 		PrepareNextHunt();
 
@@ -196,7 +201,7 @@ public class ModServices
 	/// </summary>
 	public void PrepareNextHunt()
 	{
-		_preparedLevels = new RandomLevelService(GraphQL, LocalLevelCache);
+		_preparedLevels = new RandomLevelService(GraphQL, LocalLevelCache, LevelPool.Any);
 		_ = PrepareAsync(_preparedLevels);
 	}
 

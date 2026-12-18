@@ -51,6 +51,13 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 	{
 		ZeepkistNetwork.CurrentLobby.RoundTime = _roundTimeSeconds;
 
+		if (!AthController.Ctx.Settings.RandomPlaylist && ZeepkistNetwork.CurrentLobby.Playlist.Count == 0)
+		{
+			FrogNotification.Error("The lobby's playlist is empty - set one before you start");
+			phase.Fail();
+			return;
+		}
+
 		if (!AthController.Ctx.Settings.RandomPlaylist)
 		{
 			await PlaylistService.PushLobbyPlaylist();

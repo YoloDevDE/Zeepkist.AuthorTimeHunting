@@ -98,6 +98,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>How long the window waits, once all of it has faded in, before the hunt goes to its first level.</summary>
 	private const float _startSeconds = 7f;
 
+	/// <summary>The same wait for the first hunt of a session, long enough to read the guide. Start skips it.</summary>
+	private const float _firstStartSeconds = 15f;
+
 	private static readonly string _spacedTitle = UiScreen.Spaced(_title);
 
 	/// <summary>The four dot counts the animation cycles through, so no draw builds a string.</summary>
@@ -131,8 +134,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	private string _duration = "";
 
 	/// <summary>
-	///     Set once a hunt was started from this window. The first one of a session waits for Start, so the guide
-	///     can be read; from then on the window counts down on its own.
+	///     Set once a hunt was started from this window. The first one of a session counts down longer, so the guide
+	///     can be read; from then on the window counts down the short wait.
 	/// </summary>
 	private bool _explained;
 
@@ -275,7 +278,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		_gamemode = gamemode.DisplayName;
 		_description = gamemode.Description;
-		_duration = TimeFormatter.FormatDuration(settings.DurationMs);
+		_duration = settings.Timed ? TimeFormatter.FormatDuration(settings.DurationMs) : "No clock";
 		_guide = new StartGuide(settings, _medals);
 	}
 
@@ -614,9 +617,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>The countdown starts once the last part has faded in, and lets the hunt go when it runs out.</summary>
 	private void CountDownToStart()
 	{
-		if (_startAt <= 0f && _statusFade.Shown && _explained)
+		if (_startAt <= 0f && _statusFade.Shown)
 		{
-			_startAt = Time.unscaledTime + _startSeconds;
+			_startAt = Time.unscaledTime + (_explained ? _startSeconds : _firstStartSeconds);
 		}
 
 		if (_startAt > 0f && Time.unscaledTime >= _startAt)

@@ -189,7 +189,7 @@ public static class RunBarPills
 		UiText.Centre(gui, view.NextSkip, racing ? view.SkipCostColour : UiText.Muted(gui),
 			new ImRect(rect.X, rect.Top - line, rect.W, line), cost);
 		ControlPanel.SkipBadge(gui, new ImRect(rect.Center.x - badge * 0.5f, rect.Y, badge, badge), view.NextSkipKind,
-			medals);
+			medals, view.Goal, view.SkipMedal);
 
 		return clicked && racing;
 	}

@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.UI.Toolkit;
 
-/// <summary>What a control does, as a transport-bar shape.</summary>
+/// <summary>A symbol from the icon strip: what a control does, or which gamemode a card stands for.</summary>
 public enum UiIcon
 {
 	None,
@@ -14,5 +14,8 @@ public enum UiIcon
 	Stopwatch,
 	Skull,
 	Check,
-	Flag
+	Flag,
+	Hourglass,
+	Sliders,
+	Playlist
 }

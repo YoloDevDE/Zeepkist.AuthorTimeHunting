@@ -3,16 +3,25 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Util;
 using GraphQL;
 using GraphQL.Client.Http;
 using GraphQL.Client.Serializer.Newtonsoft;
+using Newtonsoft.Json.Linq;
 
 namespace AuthorTimeHunting.Service;
 
 /// <summary>Queries the zeepki.st GraphQL backend for levels.</summary>
 public class GraphQLService
 {
+	private const int _batchSize = 100;
+
+	private const int _maxAuthorTime = 180;
+
+	/// <summary>The backend only calculates apex and expert medals once a level has enough records.</summary>
+	private const int _minRecordsForMedals = 10;
+
 	private GraphQLHttpClient _graphQLClient;
 
 	public GraphQLService()
@@ -38,19 +47,63 @@ public class GraphQLService
 		return string.Join(", ", response.Errors.Select(e => e.Message));
 	}
 
-	public async Task<List<LevelItem>> GetRandomLevelAsync(int amount = 100, int maxAuthorTime = 180)
+	/// <summary>
+	///     A batch of random levels from the pool, each with the times its pool is about. Pools that need the world
+	///     record or the medals keep only the levels that have them, so a batch can come back smaller than asked.
+	/// </summary>
+	public async Task<List<LevelItem>> GetRandomLevelsAsync(LevelPool pool)
+	{
+		List<LevelItem> levels = await GetRandomLevelsAsync(RecordBounds(pool));
+
+		if (levels == null || pool == LevelPool.Any || pool == LevelPool.NoRecords)
+		{
+			return levels;
+		}
+
+		await AddRecordTimesAsync(levels);
+
+		List<LevelItem> kept = levels.Where(level => Keeps(pool, level)).ToList();
+		Logger.LogInfo($"{kept.Count} of {levels.Count} levels fit the pool {pool}.");
+
+		return kept;
+	}
+
+	private static string RecordBounds(LevelPool pool)
+	{
+		return pool switch
+		{
+			LevelPool.NoRecords => "pMaxRecords: 0",
+			LevelPool.UnbeatenAuthor => "pMinRecords: 1",
+			LevelPool.WithMedals => $"pMinRecords: {_minRecordsForMedals}",
+			_ => ""
+		};
+	}
+
+	private static bool Keeps(LevelPool pool, LevelItem level)
+	{
+		return pool switch
+		{
+			LevelPool.UnbeatenAuthor => level.WorldRecordTime > level.ValidationTimeAuthor,
+			LevelPool.WithMedals => level.ApexTime > 0f && level.ExpertTime > 0f && level.WorldRecordTime > 0f,
+			_ => true
+		};
+	}
+
+	private async Task<List<LevelItem>> GetRandomLevelsAsync(string recordBounds)
 	{
 		try
 		{
-			Logger.LogInfo($"Fetching {amount} random levels with max author time of {maxAuthorTime} seconds.");
+			Logger.LogInfo($"Fetching {_batchSize} random levels with max author time of {_maxAuthorTime} seconds.");
 			GraphQLRequest query = new()
 			{
 				Query = $$$"""
 				           query GetRandomLevel {
 				             zRtm(
-				               pMaxAuthorTime: {{{maxAuthorTime}}}
+				               pMaxAuthorTime: {{{_maxAuthorTime}}}
+				               pSampleSize: {{{_batchSize}}}
+				               {{{recordBounds}}}
 				               filter: {deleted: {equalTo: false}, amountFinishes: {notEqualTo: 0}}
-				               first: {{{amount}}}
+				               first: {{{_batchSize}}}
 				             ) {
 				               nodes {
 				                 name
@@ -60,6 +113,7 @@ public class GraphQLService
 				                 fileUid
 				                 workshopId
 				                 authorId
+				                 levelId
 				                 createdAt
 				               }
 				             }
@@ -67,7 +121,7 @@ public class GraphQLService
 				           """
 			};
 			GraphQLResponse<Root> response = await _graphQLClient.SendQueryAsync<Root>(query).ConfigureAwait(false);
-			Logger.LogInfo($"Fetched {amount} random levels with max author time of {maxAuthorTime} seconds.");
+			Logger.LogInfo($"Fetched random levels with max author time of {_maxAuthorTime} seconds.");
 
 			if (response.Errors != null && response.Errors.Any())
 			{
@@ -106,6 +160,7 @@ public class GraphQLService
 					FileUid = node.FileUid,
 					AuthorId = ParseId(node.AuthorId),
 					WorkshopId = ParseId(node.WorkshopId),
+					LevelId = node.LevelId,
 					CreatedAt = node.CreatedAt
 				});
 			}
@@ -115,9 +170,69 @@ public class GraphQLService
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"GraphQL GetRandomLevelAsync failed: {ex.Message}");
+			Logger.LogError($"GraphQL GetRandomLevelsAsync failed: {ex.Message}");
 			throw;
 		}
+	}
+
+	/// <summary>
+	///     Looks up the world record, apex and expert times of the levels in one query, by level id because that is
+	///     what the backend indexes. A level the backend knows none of them for keeps its zeros.
+	/// </summary>
+	private async Task AddRecordTimesAsync(List<LevelItem> levels)
+	{
+		GraphQLRequest query = new()
+		{
+			Query = """
+			        query GetRecordTimes($ids: [Int!]) {
+			          levelItems(filter: {levelId: {in: $ids}, deleted: {equalTo: false}}) {
+			            nodes {
+			              fileUid
+			              validationTimeApex
+			              validationTimeExpert
+			              level { worldRecordGlobal { record { time } } }
+			            }
+			          }
+			        }
+			        """,
+			Variables = new { ids = levels.Select(level => level.LevelId).Distinct().ToArray() }
+		};
+
+		GraphQLResponse<JObject> response = await _graphQLClient.SendQueryAsync<JObject>(query).ConfigureAwait(false);
+
+		if (response.Errors != null && response.Errors.Any())
+		{
+			Logger.LogError($"GraphQL record times failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
+			return;
+		}
+
+		JToken nodes = response.Data?.SelectToken("levelItems.nodes");
+
+		if (nodes == null)
+		{
+			return;
+		}
+
+		foreach (JToken node in nodes)
+		{
+			AddRecordTimes(levels, node);
+		}
+	}
+
+	private static void AddRecordTimes(List<LevelItem> levels, JToken node)
+	{
+		string uid = node.Value<string>("fileUid");
+		LevelItem level =
+			levels.FirstOrDefault(item => string.Equals(item.FileUid, uid, StringComparison.OrdinalIgnoreCase));
+
+		if (level == null)
+		{
+			return;
+		}
+
+		level.ApexTime = node.Value<float?>("validationTimeApex") ?? 0f;
+		level.ExpertTime = node.Value<float?>("validationTimeExpert") ?? 0f;
+		level.WorldRecordTime = node.SelectToken("level.worldRecordGlobal.record.time")?.Value<float?>() ?? 0f;
 	}
 
 	private static ulong ParseId(string id)

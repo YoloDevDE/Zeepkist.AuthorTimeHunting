@@ -247,6 +247,37 @@ public static class UiWidgets
 		return clicked;
 	}
 
+	/// <summary>
+	///     One gamemode on the Play page: its symbol, its name and a line under it, on a tile the whole of which is the
+	///     button. The chosen one is filled with the accent. <paramref name="symbol" /> draws into the square it is
+	///     given, in the color it is given.
+	/// </summary>
+	public static bool ModeCard(ImGui gui, ImRect rect, Action<ImRect, Color32> symbol, string title, string tagline,
+		Color32 accent, bool chosen)
+	{
+		uint id = gui.GetNextControlId();
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
+		float press = UiMotion.Press(id, gui.IsControlActive(id));
+
+		ImRect drawn = Lift(rect, hover, press);
+
+		Outline(gui, drawn, drawn.H * 0.12f);
+
+		if (chosen)
+		{
+			DrawModeCard(gui, drawn, symbol, title, tagline, Shade(accent, hover, press), Color.Style.Surface.White,
+				Color.Style.Surface.White);
+
+			return clicked;
+		}
+
+		DrawModeCard(gui, drawn, symbol, title, tagline, Face(hover, press), accent, Color.Style.Text.Strong);
+
+		return clicked;
+	}
+
 	public static bool Clickable(ImGui gui, ImRect row)
 	{
 		uint id = gui.GetNextControlId();
@@ -501,6 +532,27 @@ public static class UiWidgets
 		Color32 lit = Color32.Lerp(accent, Lighten(accent, 1.35f), hover);
 
 		return Color32.Lerp(lit, Lighten(accent, 0.75f), press);
+	}
+
+	/// <summary>The symbol on the left, the name beside it and the tagline under the name.</summary>
+	private static void DrawModeCard(ImGui gui, ImRect rect, Action<ImRect, Color32> symbol, string title,
+		string tagline, Color32 back, Color32 symbolColour, Color32 titleColour)
+	{
+		float pad = rect.H * 0.2f;
+		float side = rect.H - pad * 2f;
+		float text = gui.Style.Layout.TextSize;
+		float titleSize = Mathf.Min(text * 1.2f, rect.H * 0.3f);
+		float taglineSize = Mathf.Min(text * 0.8f, rect.H * 0.2f);
+
+		gui.Canvas.Rect(rect, back, rect.H * 0.12f);
+
+		ImRect inner = new(rect.X + pad, rect.Y + pad, rect.W - pad * 2f, side);
+		ImRect glyph = inner.TakeLeft(side, pad, out ImRect words);
+		ImRect name = words.TakeTop(words.H * 0.55f, 0f, out ImRect line);
+
+		symbol(glyph, symbolColour);
+		UiText.Draw(gui, title, titleColour, name, titleSize, 0f);
+		UiText.Draw(gui, tagline, Color32.Lerp(titleColour, back, 0.35f), line, taglineSize, 0f);
 	}
 
 	/// <summary>Top down: title, rule, caption.</summary>

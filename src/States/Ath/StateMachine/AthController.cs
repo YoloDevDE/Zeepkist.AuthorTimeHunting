@@ -25,7 +25,7 @@ public class AthController : StateMachineBase
 		Services = services;
 		Gamemode = gamemode;
 		Ctx = new AthCtx(gamemode.CreateSettings());
-		RandomLevels = services.CreateRandomLevelService();
+		RandomLevels = services.CreateRandomLevelService(Ctx.Settings.Pool);
 		InitialState = new StateAthStarting(this);
 		FinalState = new StateAthStopping(this);
 

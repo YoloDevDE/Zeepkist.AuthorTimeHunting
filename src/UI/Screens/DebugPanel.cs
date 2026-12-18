@@ -291,9 +291,9 @@ public class DebugPanel : IZeepGUIDrawer
 
 		Level level = run.Ctx.CurrentLevel;
 
-		if (gui.Button("Author".AsSpan()))
+		if (gui.Button("Target".AsSpan()))
 		{
-			Grant(run, (float)level.AuthorTime - Random.Range(0.05f, _spread));
+			Grant(run, (float)level.TargetTime - Random.Range(0.05f, _spread));
 		}
 
 		if (gui.Button("Gold".AsSpan()))

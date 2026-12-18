@@ -13,8 +13,20 @@ public class LevelItem
 	public float ValidationTimeGold { get; set; }
 	public ulong AuthorId { get; set; }
 
+	/// <summary>The backend's id of the level, 0 for a level from a local playlist.</summary>
+	public int LevelId { get; set; }
+
 	/// <summary>When the level went up on the workshop. Only the GraphQL backend knows it.</summary>
 	public DateTime? CreatedAt { get; set; }
+
+	/// <summary>The fastest time anyone has driven here, 0 when it was not looked up or there is none.</summary>
+	public float WorldRecordTime { get; set; }
+
+	/// <summary>The backend's apex medal, 0 when it was not looked up or there is none.</summary>
+	public float ApexTime { get; set; }
+
+	/// <summary>The backend's expert medal, 0 when it was not looked up or there is none.</summary>
+	public float ExpertTime { get; set; }
 
 	public OnlineZeeplevel ToOnlineZeepLevel()
 	{

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.UI.Toolkit;
 
 namespace AuthorTimeHunting.Gamemodes;
 
@@ -13,6 +14,12 @@ public interface IGamemode
 	string DisplayName { get; }
 
 	string Description { get; }
+
+	/// <summary>A few words under the mode's name on its card.</summary>
+	string Tagline { get; }
+
+	/// <summary>The symbol on the mode's card. None shows the medal the mode hunts instead.</summary>
+	UiIcon Icon { get; }
 
 	IReadOnlyList<string> Rules { get; }
 

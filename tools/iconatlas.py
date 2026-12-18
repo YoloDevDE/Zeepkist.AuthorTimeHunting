@@ -42,6 +42,9 @@ ICONS = [
     ("Skull", "skull"),  # drawn for ATH, Bootstrap has no skull
     ("Check", "check-lg"),
     ("Flag", "flag-fill"),
+    ("Hourglass", "hourglass-split"),
+    ("Sliders", "sliders"),
+    ("Playlist", "collection-play-fill"),
 ]
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and

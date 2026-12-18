@@ -14,4 +14,57 @@ public class RunSettings
 	public int FreeSkips { get; set; } = 1;
 
 	public bool RejectDuplicateLevels { get; set; } = true;
+
+	public HuntMedal Goal { get; set; } = HuntMedal.Author;
+
+	public LevelPool Pool { get; set; } = LevelPool.Any;
+
+	/// <summary>Whether the attempt the clock runs out on may still be finished, or the hunt ends on the spot.</summary>
+	public bool Overtime { get; set; } = true;
+
+	/// <summary>Whether the run has a clock at all. Without one it only ends when the playlist does, or by hand.</summary>
+	public bool Timed => DurationMs > 0;
+
+	/// <summary>The medal one below the goal. Taking it lets the level be skipped for free, like gold does.</summary>
+	public HuntMedal SkipMedal => Goal switch
+	{
+		HuntMedal.WorldRecord => HuntMedal.Apex,
+		HuntMedal.Apex => HuntMedal.Expert,
+		HuntMedal.Expert => HuntMedal.Author,
+		_ => HuntMedal.Gold
+	};
+
+	public string GoalName => NameOf(Goal);
+
+	public string GoalLabel => LabelOf(Goal);
+
+	public string SkipName => NameOf(SkipMedal);
+
+	public string SkipLabel => LabelOf(SkipMedal);
+
+	/// <summary>A medal in a word or two, for headings and rows: "Author Time", "World Record".</summary>
+	public static string NameOf(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "World Record",
+			HuntMedal.Apex => "Apex",
+			HuntMedal.Expert => "Expert",
+			HuntMedal.Author => "Author Time",
+			_ => "Gold"
+		};
+	}
+
+	/// <summary>A medal as the race timer labels it, next to a time: "AT", "WR".</summary>
+	public static string LabelOf(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "WR",
+			HuntMedal.Apex => "APEX",
+			HuntMedal.Expert => "EXP",
+			HuntMedal.Author => "AT",
+			_ => "G"
+		};
+	}
 }

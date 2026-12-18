@@ -242,7 +242,7 @@ public static class RunBarBand
 		UiText.Draw(gui, view.NextSkip, racing ? view.SkipCostColour : UiText.Muted(gui),
 			new ImRect(x, rect.Center.y - line * 0.5f, text, line), size, 0f);
 		ControlPanel.SkipBadge(gui, new ImRect(x + text + gap, rect.Center.y - badge * 0.5f, badge, badge),
-			view.NextSkipKind, medals);
+			view.NextSkipKind, medals, view.Goal, view.SkipMedal);
 
 		return clicked && racing;
 	}

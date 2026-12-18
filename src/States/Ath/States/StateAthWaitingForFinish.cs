@@ -77,7 +77,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		AthController.Ctx.LastRunMedalStatus = runMedalStatus;
 		AthController.Ctx.LastRunMedalWasNew = GetMedalRank(runMedalStatus) > GetMedalRank(previousStatus);
 
-		if (currentLevel.Status == LevelStatus.Author)
+		if (currentLevel.Status == LevelStatus.Target)
 		{
 			Controller.TransitionTo(new StateAthAuthorTaken(phase));
 			return;
@@ -116,7 +116,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		if (AthController.Ctx.Overtime)
 		{
-			EndIfAuthorTimeGone();
+			EndIfTargetGone();
 			return;
 		}
 
@@ -145,7 +145,14 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 	private void StartOvertime()
 	{
-		if (AuthorTimeGone())
+		if (!AthController.Ctx.Settings.Overtime)
+		{
+			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out and the mode has no overtime, the run is over.");
+			phase.RunOutUntilRespawn();
+			return;
+		}
+
+		if (TargetGone())
 		{
 			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out past the author time, the run is over.");
 			phase.RunOutUntilRespawn();
@@ -161,20 +168,20 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 	}
 
 	/// <summary>Overtime is only worth driving while the author time can still be beaten.</summary>
-	private void EndIfAuthorTimeGone()
+	private void EndIfTargetGone()
 	{
-		if (!AuthorTimeGone())
+		if (!TargetGone())
 		{
 			return;
 		}
 
-		Logger.LogInfo("StateAthWaitingForFinish: The author time is out of reach in overtime, the run is over.");
+		Logger.LogInfo("StateAthWaitingForFinish: The target is out of reach in overtime, the run is over.");
 		phase.RunOutUntilRespawn();
 	}
 
-	private bool AuthorTimeGone()
+	private bool TargetGone()
 	{
-		return GameStateObserver.RunTime >= AthController.Ctx.CurrentLevel.AuthorTime;
+		return GameStateObserver.RunTime >= AthController.Ctx.CurrentLevel.TargetTime;
 	}
 
 	/// <summary>
@@ -217,8 +224,8 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 	{
 		return status switch
 		{
-			LevelStatus.Author => 2,
-			LevelStatus.Gold => 1,
+			LevelStatus.Target => 2,
+			LevelStatus.Second => 1,
 			_ => 0
 		};
 	}

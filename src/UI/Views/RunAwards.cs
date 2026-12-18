@@ -40,7 +40,7 @@ public static class RunAwards
 	{
 		Level level = ctx.CurrentLevel;
 
-		if (!ctx.Overtime || level == null || !level.AuthorTimeAcquired)
+		if (!ctx.Overtime || level == null || !level.TargetAcquired)
 		{
 			return;
 		}
@@ -193,6 +193,6 @@ public static class RunAwards
 
 	private static string Margin(Level level)
 	{
-		return TimeFormatter.FormatDelta(-RunStatistics.AuthorMargin(level));
+		return TimeFormatter.FormatDelta(-RunStatistics.TargetMargin(level));
 	}
 }

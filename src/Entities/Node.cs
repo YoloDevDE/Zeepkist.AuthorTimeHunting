@@ -14,6 +14,9 @@ public class Node
 	public string WorkshopId { get; set; }
 
 	public string AuthorId { get; set; }
+
+	/// <summary>The backend's id of the level behind this workshop item, shared by all its versions.</summary>
+	public int LevelId { get; set; }
 	public float ValidationTimeGold { get; set; }
 
 	/// <summary>When the level went up on the workshop.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -39,6 +40,14 @@ public class RunReportView
 	/// <summary>The run's highlights. Only a run just ended has them - a past one kept too little to tell.</summary>
 	public IReadOnlyList<RunAward> Awards { get; private set; } = [];
 
+	/// <summary>What the levels' target column holds: "Author Time" for a saved run, the goal for a live one.</summary>
+	public string TargetName { get; private set; } = "Author Time";
+
+	/// <summary>The medals the counts stand for. A saved run does not know its own, so it shows author and gold.</summary>
+	public HuntMedal Goal { get; private set; } = HuntMedal.Author;
+
+	public HuntMedal SkipMedal { get; private set; } = HuntMedal.Gold;
+
 	public static RunReportView From(AthCtx ctx)
 	{
 		return From(ctx, null, null);
@@ -57,6 +66,9 @@ public class RunReportView
 		return new RunReportView
 		{
 			Kicker = "RUN OVER",
+			TargetName = ctx.Settings.GoalName,
+			Goal = ctx.Settings.Goal,
+			SkipMedal = ctx.Settings.SkipMedal,
 			Headline = Headlines(ctx),
 			PlayerName = Name(playerName),
 			History = BuildHistory(history),
@@ -65,12 +77,7 @@ public class RunReportView
 			Penalties = ctx.Penalties,
 			Sections =
 			[
-				new ReportSection("TIME",
-				[
-					new ReportRow("Budget", TimeSpan.FromMilliseconds(ctx.Duration).ToFormattedString()),
-					new ReportRow("Driven", spent.ToFormattedString()),
-					new ReportRow("Left", TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds))
-				]),
+				new ReportSection("TIME", TimeRows(ctx, spent)),
 				new ReportSection("EFFORT",
 				[
 					new ReportRow("Levels Played", ctx.Levels.Count.ToString()),
@@ -123,7 +130,7 @@ public class RunReportView
 			[
 				new ReportSection("TIME",
 				[
-					new ReportRow("Budget", TimeSpan.FromMilliseconds(record.DurationMs).ToFormattedString()),
+					new ReportRow("Budget", Budget(record.DurationMs)),
 					new ReportRow("Driven", TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString()),
 					new ReportRow("Ended", record.RanOutOfTime ? "clock ran out" : "stopped early",
 						record.RanOutOfTime ? Color.Style.Status.Penalty : Color.Style.Text.Muted)
@@ -155,8 +162,8 @@ public class RunReportView
 	{
 		return level.Status switch
 		{
-			LevelStatus.Author => Color.Zeepkist.Medal.AuthorText,
-			LevelStatus.Gold => Color.Zeepkist.Medal.Gold,
+			LevelStatus.Target => Color.Zeepkist.Medal.AuthorText,
+			LevelStatus.Second => Color.Zeepkist.Medal.Gold,
 			LevelStatus.Free => Color.Style.Status.FreeSkip,
 			LevelStatus.Broken => Color.Style.Status.Warning,
 			LevelStatus.Failed => Color.Style.Status.Penalty,
@@ -205,6 +212,27 @@ public class RunReportView
 	private static string Name(string playerName)
 	{
 		return string.IsNullOrWhiteSpace(playerName) ? "Unknown driver" : playerName;
+	}
+
+	/// <summary>A run without a clock has no budget and nothing left of it, only the time driven.</summary>
+	private static ReportRow[] TimeRows(AthCtx ctx, TimeSpan spent)
+	{
+		if (!ctx.Settings.Timed)
+		{
+			return [new ReportRow("Budget", Budget(ctx.Duration)), new ReportRow("Driven", spent.ToFormattedString())];
+		}
+
+		return
+		[
+			new ReportRow("Budget", Budget(ctx.Duration)),
+			new ReportRow("Driven", spent.ToFormattedString()),
+			new ReportRow("Left", TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds))
+		];
+	}
+
+	private static string Budget(double durationMs)
+	{
+		return durationMs > 0d ? TimeSpan.FromMilliseconds(durationMs).ToFormattedString() : "No clock";
 	}
 
 	private static string Headlines(AthCtx ctx)
@@ -281,7 +309,7 @@ public class RunReportView
 	private static LevelRow ToRow(Level level, int index)
 	{
 		bool finished = level.PersonalBestTime >= 0;
-		double delta = level.PersonalBestTime - level.AuthorTime;
+		double delta = level.PersonalBestTime - level.TargetTime;
 
 		return new LevelRow(index,
 			level.LevelUid,
@@ -291,7 +319,7 @@ public class RunReportView
 			StatusColour(level),
 			UiNumbers.Text(level.Attempt),
 			level.GetPlayDuration().ToFormattedString(),
-			TimeFormatter.FormatTime(level.AuthorTime),
+			TimeFormatter.FormatTime(level.TargetTime),
 			TimeFormatter.FormatTime(level.GoldTime),
 			finished ? TimeFormatter.FormatTime(level.PersonalBestTime) : null,
 			finished ? TimeFormatter.FormatDelta(delta) : null,

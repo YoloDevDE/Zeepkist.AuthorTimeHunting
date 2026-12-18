@@ -96,20 +96,20 @@ public class PauseMenuButtons
 
 		Transform holder = menu.PhotoModeHolder.transform;
 
-		_skip = Clone(holder, Below(holder), "ATH Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
-		_broken = Clone(holder, Below(holder), "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
+		_skip = Below(holder, "ATH Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
+		_broken = Below(holder, "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
 
 		Transform row = Row(holder);
 
-		_pause = Clone(holder, row, "Pause", UiIcon.Pause, Color.Style.Action.Pause, Pause);
-		GenericButton restart = Clone(holder, row, "Restart", UiIcon.Restart, Color.Style.Action.Restart, Restart);
-		GenericButton end = Clone(holder, row, "End Hunt", UiIcon.Stop, Color.Style.Action.Stop, End);
+		_pause = InRow(holder, row, "Pause", UiIcon.Pause, Color.Style.Action.Pause, Pause);
+		GenericButton restart = InRow(holder, row, "Restart", UiIcon.Restart, Color.Style.Action.Restart, Restart);
+		GenericButton end = InRow(holder, row, "End Hunt", UiIcon.Stop, Color.Style.Action.Stop, End);
 
-		_quickReset = Clone(holder, Below(holder), QuickResetLabel(), QuickResetIcon(), QuickResetColor(),
-			FlipQuickReset);
+		_quickReset = Below(holder, QuickResetLabel(), QuickResetIcon(), QuickResetColor(), FlipQuickReset);
 
 		Link(menu.PhotoModeButton, [_skip, _broken, _pause, _quickReset]);
 		LinkRow([_pause, restart, end], _broken, _quickReset);
+		ClearLabels([_skip, _broken, _pause, restart, end, _quickReset]);
 		Report(holder);
 	}
 
@@ -136,28 +136,37 @@ public class PauseMenuButtons
 		ShowQuickReset();
 	}
 
-	/// <summary>A new, empty row under the ones added before it, for one button.</summary>
-	private Transform Below(Transform holder)
+	/// <summary>
+	///     A copy of Photo Mode's holder under the rows added before it. Being a copy, the menu's layout gives it the
+	///     same height as every other row.
+	/// </summary>
+	private GenericButton Below(Transform holder, string label, UiIcon icon, Color color, UnityAction click)
 	{
-		GameObject row = new(_rowName, typeof(RectTransform));
-		RectTransform rect = row.GetComponent<RectTransform>();
+		GameObject copy = Object.Instantiate(holder.gameObject, holder.parent);
 
-		Place(rect, holder);
-		Fit(rect, holder as RectTransform);
-		Stretch(row);
+		Place(copy.transform, holder);
 
-		return rect;
+		return Dress(copy, label, icon, color, click);
 	}
 
-	/// <summary>A new row under the ones added before it, laying its buttons side by side with equal widths.</summary>
+	/// <summary>
+	///     An emptied copy of Photo Mode's holder under the rows added before it, so it is as tall as the others, laying
+	///     its buttons side by side with equal widths.
+	/// </summary>
 	private Transform Row(Transform holder)
 	{
-		GameObject row = new(_rowName, typeof(RectTransform), typeof(HorizontalLayoutGroup));
-		RectTransform rect = row.GetComponent<RectTransform>();
+		GameObject row = Object.Instantiate(holder.gameObject, holder.parent);
+
+		row.name = _rowName;
+		Empty(row.transform);
+		Place(row.transform, holder);
+
 		HorizontalLayoutGroup layout = row.GetComponent<HorizontalLayoutGroup>();
 
-		Place(rect, holder);
-		Fit(rect, holder as RectTransform);
+		if (layout == null)
+		{
+			layout = row.AddComponent<HorizontalLayoutGroup>();
+		}
 
 		layout.spacing = _gap;
 		layout.childControlWidth = true;
@@ -165,27 +174,41 @@ public class PauseMenuButtons
 		layout.childForceExpandWidth = true;
 		layout.childForceExpandHeight = true;
 
-		return rect;
+		return row.transform;
 	}
 
-	private void Place(RectTransform row, Transform holder)
-	{
-		row.SetParent(holder.parent, false);
-		row.SetSiblingIndex(holder.GetSiblingIndex() + _rows.Count + 1);
-		_rows.Add(row.gameObject);
-	}
-
-	/// <summary>
-	///     A copy of Photo Mode's holder in <paramref name="row" />. The copy starts with Photo Mode's clicks, links
-	///     and disabled state, so all three are replaced.
-	/// </summary>
-	private static GenericButton Clone(Transform holder, Transform row, string label, UiIcon icon, Color color,
+	/// <summary>A copy of Photo Mode's holder in the row, taking one equal share of its width.</summary>
+	private static GenericButton InRow(Transform holder, Transform row, string label, UiIcon icon, Color color,
 		UnityAction click)
 	{
 		GameObject copy = Object.Instantiate(holder.gameObject, row);
 
-		copy.name = label;
 		Share(copy);
+
+		return Dress(copy, label, icon, color, click);
+	}
+
+	private void Place(Transform row, Transform holder)
+	{
+		row.SetSiblingIndex(holder.GetSiblingIndex() + _rows.Count + 1);
+		_rows.Add(row.gameObject);
+	}
+
+	private static void Empty(Transform row)
+	{
+		for (int i = row.childCount - 1; i >= 0; i--)
+		{
+			Object.DestroyImmediate(row.GetChild(i).gameObject);
+		}
+	}
+
+	/// <summary>
+	///     Turns a copy of Photo Mode's holder into an ATH button. The copy starts with Photo Mode's clicks, links and
+	///     disabled state, so all three are replaced.
+	/// </summary>
+	private static GenericButton Dress(GameObject copy, string label, UiIcon icon, Color color, UnityAction click)
+	{
+		copy.name = label;
 
 		GenericButton button = copy.GetComponentInChildren<GenericButton>(true);
 
@@ -199,65 +222,30 @@ public class PauseMenuButtons
 		return button;
 	}
 
-	/// <summary>
-	///     The row stands where a copy of Photo Mode's holder would: the same anchors, and the same height if a
-	///     <c>LayoutGroup</c> places the menu's rows.
-	/// </summary>
-	private static void Fit(RectTransform row, RectTransform holder)
-	{
-		row.anchorMin = holder.anchorMin;
-		row.anchorMax = holder.anchorMax;
-		row.pivot = holder.pivot;
-		row.anchoredPosition = holder.anchoredPosition;
-		row.sizeDelta = holder.sizeDelta;
-
-		LayoutElement mine = Element(row.gameObject);
-		LayoutElement theirs = holder.GetComponent<LayoutElement>();
-
-		if (theirs == null)
-		{
-			mine.preferredHeight = holder.rect.height;
-
-			return;
-		}
-
-		mine.minHeight = theirs.minHeight;
-		mine.preferredHeight = theirs.preferredHeight;
-		mine.flexibleHeight = theirs.flexibleHeight;
-		mine.flexibleWidth = theirs.flexibleWidth;
-	}
-
-	/// <summary>A row of one fills it with its button, the way the row of three does.</summary>
-	private static void Stretch(GameObject row)
-	{
-		HorizontalLayoutGroup layout = row.AddComponent<HorizontalLayoutGroup>();
-
-		layout.childControlWidth = true;
-		layout.childControlHeight = true;
-		layout.childForceExpandWidth = true;
-		layout.childForceExpandHeight = true;
-	}
-
 	/// <summary>One equal share of its row's width.</summary>
 	private static void Share(GameObject button)
 	{
-		LayoutElement element = Element(button);
+		LayoutElement element = button.GetComponent<LayoutElement>();
+
+		if (element == null)
+		{
+			element = button.AddComponent<LayoutElement>();
+		}
 
 		element.minWidth = 0f;
 		element.preferredWidth = 0f;
 		element.flexibleWidth = 1f;
 	}
 
-	private static LayoutElement Element(GameObject target)
+	/// <summary>The labels only know where the icons ended up once the menu has laid out the new rows.</summary>
+	private static void ClearLabels(List<GenericButton> buttons)
 	{
-		LayoutElement element = target.GetComponent<LayoutElement>();
+		Canvas.ForceUpdateCanvases();
 
-		if (element == null)
+		foreach (GenericButton button in buttons)
 		{
-			return target.AddComponent<LayoutElement>();
+			GameButtons.ClearLabel(button);
 		}
-
-		return element;
 	}
 
 	/// <summary>

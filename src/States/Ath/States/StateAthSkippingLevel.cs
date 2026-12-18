@@ -29,9 +29,16 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 			return;
 		}
 
-		if (ctx.CurrentLevel.GoldMedalAcquired)
+		if (ctx.CurrentLevel.SecondAcquired)
 		{
 			HandleGoldSkip();
+
+			return;
+		}
+
+		if (!ctx.Settings.Timed)
+		{
+			HandleUntimedSkip(ctx);
 
 			return;
 		}
@@ -68,6 +75,13 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		ctx.AvaiableFreeSkips -= 1;
 		ctx.CurrentLevel.FreeSkipped = true;
 		FrogNotification.Success("'Free-Skip' used");
+	}
+
+	/// <summary>Without a clock there is nothing a skip could cost.</summary>
+	private void HandleUntimedSkip(AthCtx ctx)
+	{
+		ctx.CurrentLevel.FreeSkipped = true;
+		FrogNotification.Success("Skipped");
 	}
 
 	private void HandleTimeExpiredSkip()

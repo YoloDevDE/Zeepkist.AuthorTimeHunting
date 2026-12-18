@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.UI.Toolkit;
 
 namespace AuthorTimeHunting.Gamemodes;
 
@@ -14,9 +15,13 @@ public class CustomGamemode : IGamemode
 	public int FreeSkips { get; set; } = 1;
 	public string Id => "custom";
 
-	public string DisplayName => "ATH Solo Hunt (Custom)";
+	public string DisplayName => "Custom";
 
 	public string Description => "Classic ATH on your own terms: pick the time, the penalty and the free skips.";
+
+	public string Tagline => "Your clock, your penalty, your skips.";
+
+	public UiIcon Icon => UiIcon.Sliders;
 
 	public IReadOnlyList<string> Rules =>
 	[

@@ -251,17 +251,17 @@ public class LevelCard : IZeepGUIDrawer
 		return width;
 	}
 
-	/// <summary>The author and gold times, each saying "taken" once it is in the bag.</summary>
+	/// <summary>The target and the medal under it, each saying "taken" once it is in the bag.</summary>
 	private void DrawTimes(ImGui gui, RunHudView view, ImRect row)
 	{
 		float half = row.W * 0.5f;
 
-		DrawTarget(gui, new ImRect(row.X, row.Y, half, row.H), _medals.Author,
-			view.AuthorOwned ? _owned : view.AuthorTime,
-			view.AuthorOwned ? Color.Style.Status.Positive : Color.Zeepkist.Medal.AuthorText);
-		DrawTarget(gui, new ImRect(row.X + half, row.Y, half, row.H), _medals.Gold,
-			view.GoldOwned ? _owned : view.GoldTime,
-			view.GoldOwned ? Color.Style.Status.Positive : Color.Zeepkist.Medal.Gold);
+		DrawTarget(gui, new ImRect(row.X, row.Y, half, row.H), _medals.Of(view.Goal),
+			view.TargetOwned ? _owned : view.TargetTime,
+			view.TargetOwned ? Color.Style.Status.Positive : Color.Zeepkist.Medal.AuthorText);
+		DrawTarget(gui, new ImRect(row.X + half, row.Y, half, row.H), _medals.Of(view.SkipMedal),
+			view.SkipOwned ? _owned : view.SkipTime,
+			view.SkipOwned ? Color.Style.Status.Positive : Color.Zeepkist.Medal.Gold);
 	}
 
 	/// <summary>A medal and the time it takes.</summary>

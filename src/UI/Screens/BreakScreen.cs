@@ -219,11 +219,11 @@ public class BreakScreen : IZeepGUIDrawer
 	private static void DrawLines(ImGui gui, RunHudView view)
 	{
 		UiWidgets.BeginLines(gui);
-		UiWidgets.Line(gui, "Author Time", view.AuthorTime, Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.Line(gui, "Gold Time", view.GoldTime, Color.Zeepkist.Medal.Gold);
+		UiWidgets.Line(gui, view.TargetName, view.TargetTime, Color.Zeepkist.Medal.AuthorText);
+		UiWidgets.Line(gui, view.SkipName, view.SkipTime, Color.Zeepkist.Medal.Gold);
 		UiWidgets.Line(gui, "Attempts", UiNumbers.Text(view.Attempts), Color.Style.Text.Strong);
 		UiWidgets.Line(gui, "Time Here", view.LevelDuration, Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Time Left", view.TimeLeft, Color.Style.Status.Positive);
+		UiWidgets.Line(gui, view.Timed ? "Time Left" : "Time Played", view.TimeLeft, Color.Style.Status.Positive);
 		UiWidgets.Line(gui, "Medals", view.AuthorMedals + " author / " + view.GoldMedals + " gold",
 			Color.Style.Text.Default);
 		gui.EndTable();

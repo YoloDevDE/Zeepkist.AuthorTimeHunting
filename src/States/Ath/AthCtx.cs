@@ -4,6 +4,7 @@ using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.States.Ath;
 
@@ -67,18 +68,20 @@ public class AthCtx
 	public bool LastRunMedalWasNew { get; set; }
 	public double LastRunTime { get; set; } = -1;
 
-	public int AuthorMedals => Levels.Count(level => level.Status == LevelStatus.Author);
+	public int AuthorMedals => Levels.Count(level => level.Status == LevelStatus.Target);
 
-	public int GoldMedals => Levels.Count(level => level.Status == LevelStatus.Gold);
+	public int GoldMedals => Levels.Count(level => level.Status == LevelStatus.Second);
 
 	public int Penalties => Levels.Count(level => level.Status == LevelStatus.Failed);
 
-	public bool IsTimeRunningLow => GetRemainingTime().TotalMilliseconds <= PenaltyTimeInMilliseconds;
+	public bool IsTimeRunningLow =>
+		Settings.Timed && GetRemainingTime().TotalMilliseconds <= PenaltyTimeInMilliseconds;
 
-	public bool IsTimeAfterSkipRunningLow => GetRemainingTime().TotalMilliseconds <= 2 * PenaltyTimeInMilliseconds;
+	public bool IsTimeAfterSkipRunningLow =>
+		Settings.Timed && GetRemainingTime().TotalMilliseconds <= 2 * PenaltyTimeInMilliseconds;
 
 	/// <summary>The last seconds of the hour, the ones the clock beeps through.</summary>
-	public bool IsInFinalSeconds => GetRemainingTime().TotalSeconds <= _countdownSeconds;
+	public bool IsInFinalSeconds => Settings.Timed && GetRemainingTime().TotalSeconds <= _countdownSeconds;
 
 	public int GetAccumulatedPenaltyTime()
 	{
@@ -97,6 +100,12 @@ public class AthCtx
 		                                 (GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime()));
 	}
 
+	/// <summary>What the run's clock shows: the time left, or on a run without a clock the time played.</summary>
+	public TimeSpan GetClockTime()
+	{
+		return Settings.Timed ? GetRemainingTime() : GetTotalLevelPlayDuration();
+	}
+
 	public TimeSpan GetRemainingTimeWithoutPunishments()
 	{
 		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment - GetTotalLevelPlayDuration().TotalMilliseconds);
@@ -104,7 +113,7 @@ public class AthCtx
 
 	public bool IsTimeOver()
 	{
-		return GetRemainingTime() <= TimeSpan.Zero;
+		return Settings.Timed && GetRemainingTime() <= TimeSpan.Zero;
 	}
 
 	public bool CheckAndNotifyTimeRunningLow()
@@ -139,9 +148,10 @@ public class AthCtx
 		return true;
 	}
 
-	public void InitializingNewLevel(LevelScriptableObject levelScriptableObject)
+	/// <summary><paramref name="drawn" /> is what the level pool knew of it, or null.</summary>
+	public void InitializingNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn)
 	{
-		Level level = new(levelScriptableObject);
+		Level level = NewLevel(levelScriptableObject, drawn);
 		CurrentLevel = level;
 		Levels.Add(level);
 
@@ -157,6 +167,38 @@ public class AthCtx
 	public void ResetRetries()
 	{
 		Retries = _retries;
+	}
+
+	/// <summary>
+	///     What a medal takes on this level. Only the level pool knows the world record and the medals past the author;
+	///     a medal it does not know is 0.
+	/// </summary>
+	private static double TimeOf(HuntMedal medal, LevelScriptableObject level, LevelItem drawn)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => drawn?.WorldRecordTime ?? 0f,
+			HuntMedal.Apex => drawn?.ApexTime ?? 0f,
+			HuntMedal.Expert => drawn?.ExpertTime ?? 0f,
+			HuntMedal.Author => level.TimeAuthor,
+			_ => level.TimeGold
+		};
+	}
+
+	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>
+	private Level NewLevel(LevelScriptableObject level, LevelItem drawn)
+	{
+		double target = TimeOf(Settings.Goal, level, drawn);
+		double skip = TimeOf(Settings.SkipMedal, level, drawn);
+
+		if (target > 0d && skip > 0d)
+		{
+			return new Level(level, target, skip);
+		}
+
+		Logger.LogWarning($"AthCtx: No {Settings.GoalName} known for '{level.Name}', hunting its author time.");
+
+		return new Level(level);
 	}
 
 	/// <summary>

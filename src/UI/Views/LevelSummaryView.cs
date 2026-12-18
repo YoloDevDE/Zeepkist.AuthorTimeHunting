@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -35,16 +36,24 @@ public class LevelSummaryView
 
 	public string Best { get; private set; }
 
-	/// <summary>"Author beaten by" or "Author missed by", whichever the best run did.</summary>
-	public string AuthorDeltaLabel { get; private set; }
+	/// <summary>"Author Time beaten by" or "World Record missed by", whichever the best run did.</summary>
+	public string TargetDeltaLabel { get; private set; }
 
-	public string AuthorDelta { get; private set; }
+	public string TargetDelta { get; private set; }
 
-	public Color32 AuthorDeltaColour { get; private set; }
+	public Color32 TargetDeltaColour { get; private set; }
 
 	public Color32 StatusColour { get; private set; }
 
-	public string AuthorTime { get; private set; }
+	/// <summary>The time the hunt is after, and its name: "Author Time", "World Record".</summary>
+	public string TargetTime { get; private set; }
+
+	public string TargetName { get; private set; }
+
+	public HuntMedal Goal { get; private set; }
+
+	public HuntMedal SkipMedal { get; private set; }
+
 	public string Attempts { get; private set; }
 	public string Crashes { get; private set; }
 	public string TimeHere { get; private set; }
@@ -63,7 +72,10 @@ public class LevelSummaryView
 
 	public int PenaltiesBefore { get; private set; }
 
-	/// <summary>The run's time left in milliseconds, this level's penalty or refund already counted.</summary>
+	/// <summary>
+	///     The run's time left in milliseconds, this level's penalty or refund already counted. Without a clock, the
+	///     time played.
+	/// </summary>
 	public double TimeLeftMs { get; private set; }
 
 	/// <summary>What this level did to the time left: a refund for a broken level, minus a penalty skip, else 0.</summary>
@@ -88,7 +100,10 @@ public class LevelSummaryView
 			StatusUpper = level.StatusString?.ToUpperInvariant(),
 			StatusColour = RunReportView.StatusColour(level),
 			Broken = level.LevelBroken,
-			AuthorTime = TimeFormatter.FormatTime(level.AuthorTime),
+			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
+			TargetName = ctx.Settings.GoalName,
+			Goal = ctx.Settings.Goal,
+			SkipMedal = ctx.Settings.SkipMedal,
 			Attempts = UiNumbers.Text(level.Attempt),
 			Crashes = UiNumbers.Text(level.Crashes),
 			TimeHere = level.GetPlayDuration().ToFormattedString(),
@@ -96,10 +111,10 @@ public class LevelSummaryView
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
-			AuthorMedalsBefore = ctx.AuthorMedals - (status == LevelStatus.Author ? 1 : 0),
-			GoldMedalsBefore = ctx.GoldMedals - (status == LevelStatus.Gold ? 1 : 0),
+			AuthorMedalsBefore = ctx.AuthorMedals - (status == LevelStatus.Target ? 1 : 0),
+			GoldMedalsBefore = ctx.GoldMedals - (status == LevelStatus.Second ? 1 : 0),
 			PenaltiesBefore = ctx.Penalties - (status == LevelStatus.Failed ? 1 : 0),
-			TimeLeftMs = ctx.GetRemainingTime().TotalMilliseconds,
+			TimeLeftMs = ctx.GetClockTime().TotalMilliseconds,
 			TimeChangeMs = TimeChange(ctx, level)
 		};
 
@@ -108,13 +123,13 @@ public class LevelSummaryView
 			return view;
 		}
 
-		double delta = level.PersonalBestTime - level.AuthorTime;
+		double delta = level.PersonalBestTime - level.TargetTime;
 		bool beaten = delta <= 0d;
 
 		view.Best = TimeFormatter.FormatTime(level.PersonalBestTime);
-		view.AuthorDeltaLabel = beaten ? "Author beaten by" : "Author missed by";
-		view.AuthorDelta = TimeFormatter.FormatDelta(delta);
-		view.AuthorDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
+		view.TargetDeltaLabel = ctx.Settings.GoalName + (beaten ? " beaten by" : " missed by");
+		view.TargetDelta = TimeFormatter.FormatDelta(delta);
+		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
 
 		return view;
 	}
@@ -122,6 +137,11 @@ public class LevelSummaryView
 	/// <summary>A broken level gives back the time spent on it; a penalty skip takes the penalty. Nothing else does.</summary>
 	private static double TimeChange(AthCtx ctx, Level level)
 	{
+		if (!ctx.Settings.Timed)
+		{
+			return 0d;
+		}
+
 		if (level.LevelBroken)
 		{
 			return level.GetPlayDuration().TotalMilliseconds;

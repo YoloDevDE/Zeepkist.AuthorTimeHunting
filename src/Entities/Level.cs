@@ -6,17 +6,19 @@ namespace AuthorTimeHunting.Entities;
 public class Level
 {
 	public Level(LevelScriptableObject level)
-		: this(level.UID, level.Name, level.Author, level.TimeAuthor, level.TimeGold)
+		: this(level, level.TimeAuthor, level.TimeGold)
 	{
 	}
 
-	public Level(string levelUid, string name, string author, double authorTime, double goldTime)
+	public Level(LevelScriptableObject level, double targetTime, double skipTime)
 	{
-		LevelUid = levelUid;
-		Name = name;
-		Author = author;
-		AuthorTime = authorTime;
-		GoldTime = goldTime;
+		LevelUid = level.UID;
+		Name = level.Name;
+		Author = level.Author;
+		AuthorTime = level.TimeAuthor;
+		GoldTime = level.TimeGold;
+		TargetTime = targetTime;
+		SkipTime = skipTime;
 	}
 
 	public string LevelUid { get; }
@@ -25,6 +27,12 @@ public class Level
 	public string Author { get; }
 	public double AuthorTime { get; }
 	public double GoldTime { get; }
+
+	/// <summary>What the hunt is after on this level: the author time, or the world record, apex or expert time.</summary>
+	public double TargetTime { get; }
+
+	/// <summary>The medal one below the target: gold in an author hunt. It is what earns a free skip.</summary>
+	public double SkipTime { get; }
 
 	public int Attempt { get; set; }
 
@@ -69,8 +77,8 @@ public class Level
 	/// <summary>A gold time faster than the author time, like a gold of 0: no time can earn the medals in order.</summary>
 	public bool HasImpossibleMedals => GoldTime < AuthorTime;
 
-	public bool AuthorTimeAcquired => Status == LevelStatus.Author;
-	public bool GoldMedalAcquired => Status is LevelStatus.Gold or LevelStatus.Author;
+	public bool TargetAcquired => Status == LevelStatus.Target;
+	public bool SecondAcquired => Status is LevelStatus.Second or LevelStatus.Target;
 	public bool PenaltySkipped => Status == LevelStatus.Failed && Skipped;
 
 	public float PersonalBestTime
@@ -119,7 +127,7 @@ public class Level
 				return TimeSpan.Zero;
 			}
 
-			if (AuthorTimeAcquired)
+			if (TargetAcquired)
 			{
 				return GetPlayDuration() - TimeSpan.FromSeconds(PersonalBestTime);
 			}
@@ -134,8 +142,8 @@ public class Level
 		{
 			return Status switch
 			{
-				LevelStatus.Author => "Completed",
-				LevelStatus.Gold => "Gold-Skipped",
+				LevelStatus.Target => "Completed",
+				LevelStatus.Second => "Gold-Skipped",
 				LevelStatus.Free => "Free-Skipped",
 				LevelStatus.Broken => "Broken",
 				LevelStatus.Failed => "Failed",
@@ -165,12 +173,12 @@ public class Level
 	/// <summary>The medal a run of <paramref name="time" /> earns on this level.</summary>
 	public LevelStatus MedalFor(float time)
 	{
-		if (time <= AuthorTime)
+		if (time <= TargetTime)
 		{
-			return LevelStatus.Author;
+			return LevelStatus.Target;
 		}
 
-		return time <= GoldTime ? LevelStatus.Gold : LevelStatus.Unknown;
+		return time <= SkipTime ? LevelStatus.Second : LevelStatus.Unknown;
 	}
 
 	public void PauseTiming()

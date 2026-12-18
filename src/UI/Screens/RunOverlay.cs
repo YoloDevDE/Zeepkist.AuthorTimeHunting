@@ -457,10 +457,10 @@ public class RunOverlay : IZeepGUIDrawer
 		float third = rect.W / 3f;
 		float y = rect.Y + row * 0.5f;
 
-		UiWidgets.Medal(gui, Icon(rect.X, y, row), _medals.Author, Color.Zeepkist.Medal.Author);
+		UiWidgets.Medal(gui, Icon(rect.X, y, row), _medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
 		DrawCount(gui, new ImRect(rect.X, y, third, row), view.AuthorMedals, AuthorColour(gui, view.AuthorMedals));
 
-		UiWidgets.Medal(gui, Icon(rect.X + third, y, row), _medals.Gold, Color.Zeepkist.Medal.Gold);
+		UiWidgets.Medal(gui, Icon(rect.X + third, y, row), _medals.Of(view.SkipMedal), Color.Zeepkist.Medal.Gold);
 		DrawCount(gui, new ImRect(rect.X + third, y, third, row), view.GoldMedals, Color.Zeepkist.Medal.Gold);
 
 		UiIcons.Draw(gui, Icon(rect.X + third * 2f, y, row), UiIcon.Skull, Tint(gui, view.Penalties,

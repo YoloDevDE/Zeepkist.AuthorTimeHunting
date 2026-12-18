@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
@@ -19,8 +20,6 @@ public class RaceTimeDisplay : IDisposable
 {
 	private const string _monoSpace = "0.62em";
 
-	private const string _authorLabel = "AT";
-	private const string _goldLabel = "G";
 
 	private const int _labelWidth = 3;
 
@@ -175,9 +174,12 @@ public class RaceTimeDisplay : IDisposable
 
 	private bool IsActive => ActiveRun?.Ctx.CurrentLevel != null;
 
-	private string AuthorCell => Cell(MedalSpriteAsset.Author, _authorLabel, _authorHex, _plainHex);
+	private string AuthorCell => Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _authorHex, _plainHex);
 
-	private string GoldCell => Cell(MedalSpriteAsset.Gold, _goldLabel, _goldHex, _plainHex);
+	/// <summary>The run's rules, which name the medal it hunts and the one below it.</summary>
+	private RunSettings Settings => ActiveRun.Ctx.Settings;
+
+	private string GoldCell => Cell(MedalSpriteAsset.Of(Settings.SkipMedal), Settings.SkipLabel, _goldHex, _plainHex);
 
 	/// <summary>The attempt is over and its time is on the board.</summary>
 	private bool Finished
@@ -267,9 +269,12 @@ public class RaceTimeDisplay : IDisposable
 		Announce(stage);
 		Rearm(master.currentLevelPhysicsTime);
 		Signal(stage, master.currentLevelPhysicsTime);
-		Mourn(elapsed, level.TimeAuthor);
+		double target = ActiveRun.Ctx.CurrentLevel.TargetTime;
+		double skip = ActiveRun.Ctx.CurrentLevel.SkipTime;
 
-		label.text = Compose(stage, master.currentLevelPhysicsTime, elapsed, level.TimeGold, level.TimeAuthor);
+		Mourn(elapsed, target);
+
+		label.text = Compose(stage, master.currentLevelPhysicsTime, elapsed, skip, target);
 
 		Judge(player);
 	}
@@ -286,7 +291,7 @@ public class RaceTimeDisplay : IDisposable
 		_grinding = ActiveRun.Ctx.CurrentLevel.IsStopped;
 		_lastPace = _paceSafe;
 		_missedAuthor = false;
-		_goldOwned = ActiveRun.Ctx.CurrentLevel.GoldMedalAcquired;
+		_goldOwned = ActiveRun.Ctx.CurrentLevel.SecondAcquired;
 		_attempt = ActiveRun.Ctx.CurrentLevel.Attempt + 1;
 	}
 
@@ -380,11 +385,11 @@ public class RaceTimeDisplay : IDisposable
 	{
 		switch (ctx.LastRunMedalStatus)
 		{
-			case LevelStatus.Author:
+			case LevelStatus.Target:
 				_sounds.Author();
 				break;
 
-			case LevelStatus.Gold when ctx.LastRunMedalWasNew:
+			case LevelStatus.Second when ctx.LastRunMedalWasNew:
 				_sounds.Gold();
 				break;
 		}
@@ -553,7 +558,7 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>A row nobody can see, so the one below it does not climb a line when it appears.</summary>
 	private string HiddenRow()
 	{
-		return Row(Cell(MedalSpriteAsset.Author, _authorLabel, _hiddenHex, _hiddenHex), _noSign,
+		return Row(Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _hiddenHex, _hiddenHex), _noSign,
 			TimeFormatter.FormatTime(0d), _hiddenHex);
 	}
 

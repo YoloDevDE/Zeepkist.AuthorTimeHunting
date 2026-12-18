@@ -23,7 +23,7 @@ public class RunStatistics
 
 	public int TotalAttempts => _levels.Sum(level => level.Attempt);
 
-	public int OneShotAuthorTimes => _levels.Count(level => level.AuthorTimeAcquired && level.Attempt == 1);
+	public int OneShotAuthorTimes => _levels.Count(level => level.TargetAcquired && level.Attempt == 1);
 
 	public int PenaltySkipCount => _levels.Count(level => level.PenaltySkipped);
 
@@ -79,11 +79,11 @@ public class RunStatistics
 		_levels.Where(level => !level.LevelBroken && level.GetPlayDuration().TotalMinutes >= _timeSinkThresholdInMinutes)
 			.OrderByDescending(level => level.GetPlayDuration()).FirstOrDefault();
 
-	public Level EasiestBeatenLevel => _levels.Where(level => level.AuthorTimeAcquired).OrderBy(level => level.Attempt)
+	public Level EasiestBeatenLevel => _levels.Where(level => level.TargetAcquired).OrderBy(level => level.Attempt)
 		.ThenBy(level => level.GetPlayDuration()).FirstOrDefault();
 
 	public (string Author, List<Level> Levels) MostBeatenAuthor =>
-		_levels.Where(level => level.AuthorTimeAcquired).GroupBy(level => level.Author)
+		_levels.Where(level => level.TargetAcquired).GroupBy(level => level.Author)
 			.Where(group => group.Count() >= _hauntingAuthorMinimumLevels)
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
@@ -92,10 +92,10 @@ public class RunStatistics
 	public int TotalWheelsLost => _levels.Sum(level => level.WheelsLost);
 
 	/// <summary>The author time beaten by the least: the level whose best was closest to it.</summary>
-	public Level ClosestAuthorTime => BeatenLevels().OrderBy(AuthorMargin).FirstOrDefault();
+	public Level ClosestAuthorTime => BeatenLevels().OrderBy(TargetMargin).FirstOrDefault();
 
 	/// <summary>The author time beaten by the most.</summary>
-	public Level BiggestAuthorMargin => BeatenLevels().OrderByDescending(AuthorMargin).FirstOrDefault();
+	public Level BiggestAuthorMargin => BeatenLevels().OrderByDescending(TargetMargin).FirstOrDefault();
 
 	/// <summary>The author time that took the least of the hour, from arriving on the level to taking it.</summary>
 	public Level FastestAuthorTime =>
@@ -114,7 +114,7 @@ public class RunStatistics
 
 			foreach (Level level in _levels)
 			{
-				current = level.AuthorTimeAcquired ? current + 1 : 0;
+				current = level.TargetAcquired ? current + 1 : 0;
 				longest = Math.Max(longest, current);
 			}
 
@@ -127,10 +127,10 @@ public class RunStatistics
 		_levels.Select(level => (Level: level, Speed: FastestCheckpoint(level)))
 			.OrderByDescending(entry => entry.Speed).FirstOrDefault();
 
-	/// <summary>Seconds the best run was under the author time.</summary>
-	public static double AuthorMargin(Level level)
+	/// <summary>Seconds the best run was under the hunt's target.</summary>
+	public static double TargetMargin(Level level)
 	{
-		return level.AuthorTime - level.PersonalBestTime;
+		return level.TargetTime - level.PersonalBestTime;
 	}
 
 	private static double FastestCheckpoint(Level level)
@@ -142,6 +142,6 @@ public class RunStatistics
 
 	private List<Level> BeatenLevels()
 	{
-		return _levels.Where(level => level.AuthorTimeAcquired).ToList();
+		return _levels.Where(level => level.TargetAcquired).ToList();
 	}
 }

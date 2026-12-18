@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
@@ -51,9 +52,12 @@ public class StartGuide
 
 	private readonly MedalArt _medals;
 
+	private readonly RunSettings _settings;
+
 	public StartGuide(RunSettings settings, MedalArt medals)
 	{
 		_medals = medals;
+		_settings = settings;
 		_loop = Loop(settings);
 		_items = Items(settings);
 		_colors = Colors();
@@ -92,18 +96,24 @@ public class StartGuide
 		return
 		[
 			new GuideEntry(SkipKind.None, UiIcon.Play, drive, "", "", Color.Style.Text.LevelName),
-			new GuideEntry(SkipKind.Author, UiIcon.None, "Beat the author time", "", "",
+			new GuideEntry(SkipKind.Author, UiIcon.None, "Beat the " + settings.GoalName.ToLowerInvariant(), "", "",
 				Color.Zeepkist.Medal.AuthorText),
 			new GuideEntry(SkipKind.None, UiIcon.Skip, "On to the next level", "", "", Color.Style.Status.Positive)
 		];
 	}
 
-	/// <summary>Every item the mode hands out. The free skip only when the mode has any.</summary>
+	/// <summary>Every item the mode hands out. The free skip only when it has any, overtime only when it has it.</summary>
 	private static GuideEntry[] Items(RunSettings settings)
 	{
+		if (!settings.Timed)
+		{
+			return UntimedItems();
+		}
+
 		GuideEntry freeSkip = new(SkipKind.FreeSkip, UiIcon.None, "Free Skip", "Skip any level.",
 			$"{settings.FreeSkips}x FREE", Color.Style.Status.FreeSkip);
-		GuideEntry goldSkip = new(SkipKind.Gold, UiIcon.None, "Gold Skip", "Gold taken? Skip on.", "FREE",
+		GuideEntry goldSkip = new(SkipKind.Gold, UiIcon.None, settings.SkipName + " Skip",
+			settings.SkipName + " taken? Skip on.", "FREE",
 			Color.Zeepkist.Medal.Gold);
 		GuideEntry penaltySkip = new(SkipKind.Penalty, UiIcon.None, "Penalty Skip", "Skip without a medal.",
 			"-" + TimeFormatter.FormatDuration(settings.PenaltyTimeMs), Color.Style.Status.Penalty);
@@ -114,12 +124,31 @@ public class StartGuide
 		GuideEntry overtime = new(SkipKind.None, UiIcon.Stopwatch, "Overtime", "Clock hits 0? Finish this run.",
 			"SUDDEN DEATH", Color.Style.Status.Warning);
 
+		List<GuideEntry> items = [freeSkip, goldSkip, penaltySkip, broken, pause, overtime];
+
 		if (settings.FreeSkips <= 0)
 		{
-			return [goldSkip, penaltySkip, broken, pause, overtime];
+			items.Remove(freeSkip);
 		}
 
-		return [freeSkip, goldSkip, penaltySkip, broken, pause, overtime];
+		if (!settings.Overtime)
+		{
+			items.Remove(overtime);
+		}
+
+		return items.ToArray();
+	}
+
+	private static GuideEntry[] UntimedItems()
+	{
+		return
+		[
+			new GuideEntry(SkipKind.FreeSkip, UiIcon.None, "Skip", "Skip any level.", "FREE",
+				Color.Style.Status.FreeSkip),
+			new GuideEntry(SkipKind.None, UiIcon.Warning, "Broken", "Level can't be finished?", "SKIP",
+				Color.Style.Action.Broken),
+			new GuideEntry(SkipKind.None, UiIcon.Pause, "Pause", "Take a break.", "ANY TIME", Color.Style.Action.Pause)
+		];
 	}
 
 	/// <summary>The colors the HUD speaks in, each with what it says.</summary>
@@ -275,7 +304,7 @@ public class StartGuide
 	{
 		if (entry.Skip != SkipKind.None)
 		{
-			ControlPanel.SkipBadge(gui, rect, entry.Skip, _medals);
+			ControlPanel.SkipBadge(gui, rect, entry.Skip, _medals, _settings.Goal, _settings.SkipMedal);
 			return;
 		}
 

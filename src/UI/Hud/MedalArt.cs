@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
@@ -23,8 +24,30 @@ public class MedalArt : IDisposable
 
 	public Texture2D Gold => Copy(UiMedal.Gold, () => GameSprites.GoldMedal);
 
+	public Texture2D Expert => Copy(UiMedal.Expert, () => EmojiSprites.ExpertMedal);
+
+	public Texture2D Apex => Copy(UiMedal.Apex, () => EmojiSprites.ApexMedal);
+
+	/// <summary>
+	///     The game has no medal for the world record. GTR marks it with the host's star, so ATH does too; a game
+	///     without the star gets the apex medal in red.
+	/// </summary>
+	public Texture2D WorldRecord => StarOrRedApex();
+
 	/// <summary>In the free skip's blue rather than its own gold, so it does not read as a gold medal.</summary>
 	public Texture2D Supercoin => Copy(UiMedal.Supercoin, () => EmojiSprites.Supercoin);
+
+	public Texture2D Of(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => WorldRecord,
+			HuntMedal.Apex => Apex,
+			HuntMedal.Expert => Expert,
+			HuntMedal.Author => Author,
+			_ => Gold
+		};
+	}
 
 	public void Dispose()
 	{
@@ -63,14 +86,36 @@ public class MedalArt : IDisposable
 			return null;
 		}
 
-		if (medal == UiMedal.Supercoin)
-		{
-			Paint(copy, Color.HudStyle.Status.FreeSkip);
-		}
+		Recolor(medal, copy);
 
 		_copies[medal] = copy;
 
 		return copy;
+	}
+
+	private Texture2D StarOrRedApex()
+	{
+		Texture2D star = Copy(UiMedal.HostStar, () => EmojiSprites.HostStar);
+
+		if (star != null)
+		{
+			return star;
+		}
+
+		return Copy(UiMedal.RedApex, () => EmojiSprites.ApexMedal);
+	}
+
+	private static void Recolor(UiMedal medal, Texture2D copy)
+	{
+		switch (medal)
+		{
+			case UiMedal.Supercoin:
+				Paint(copy, Color.HudStyle.Status.FreeSkip);
+				break;
+			case UiMedal.RedApex:
+				Paint(copy, Color.HudStyle.Status.Danger);
+				break;
+		}
 	}
 
 	private Texture2D Cut(Sprite sprite)

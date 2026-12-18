@@ -2,8 +2,8 @@ namespace AuthorTimeHunting.Entities;
 
 public enum LevelStatus
 {
-	Author = 0,
-	Gold = 1,
+	Target = 0,
+	Second = 1,
 	Free = 2,
 	Failed = 3,
 	Broken = 4,

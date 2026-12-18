@@ -5,26 +5,29 @@ using System.Linq;
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
-///     Every mode the mod knows, and which one the next run will use. Deliberately not persisted.
+///     Every mode the mod knows, the main one first, and which one the next run will use. Deliberately not persisted.
 /// </summary>
 public class GamemodeRegistry
 {
 	private readonly List<IGamemode> _modes =
 	[
+		new NormalGamemode(),
 		new ClassicGamemode(),
-		new CustomGamemode()
+		new CustomGamemode(),
+		new CasualGamemode(),
+		new UnbeatenGamemode(),
+		new UnchartedGamemode(),
+		new ExpertGamemode(),
+		new ApexGamemode(),
+		new WorldRecordGamemode()
 	];
 
 	public GamemodeRegistry()
 	{
 		Selected = _modes[0];
-		DisplayNames = _modes.Select(mode => mode.DisplayName).ToArray();
 	}
 
 	public IReadOnlyList<IGamemode> All => _modes;
-
-	/// <summary>What a dropdown lists, in the order of <see cref="All" />. The list never changes.</summary>
-	public string[] DisplayNames { get; }
 
 	public IGamemode Selected { get; set; }
 

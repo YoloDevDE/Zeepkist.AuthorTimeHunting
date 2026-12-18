@@ -183,9 +183,10 @@ public class ResultsScreen : IZeepGUIDrawer
 		ImRect gold = Tile(gui, new ImRect(left + width + gap, strip.Y, width, strip.H));
 		ImRect skull = Tile(gui, new ImRect(left + (width + gap) * 2f, strip.Y, width, strip.H));
 
-		UiWidgets.MedalCount(gui, author, _medals.Author, Counted(report.AuthorMedals),
+		UiWidgets.MedalCount(gui, author, _medals.Of(report.Goal), Counted(report.AuthorMedals),
 			Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.MedalCount(gui, gold, _medals.Gold, Counted(report.GoldMedals), Color.Zeepkist.Medal.Gold);
+		UiWidgets.MedalCount(gui, gold, _medals.Of(report.SkipMedal), Counted(report.GoldMedals),
+			Color.Zeepkist.Medal.Gold);
 		UiWidgets.IconCount(gui, skull, UiIcon.Skull, Counted(report.Penalties), Color.Style.Status.Penalty);
 	}
 
@@ -370,7 +371,7 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 
 		DrawLevelTitle(gui, level);
-		DrawSections(gui, LevelSections(gui, level));
+		DrawSections(gui, LevelSections(gui, level, _report.TargetName));
 		DrawPlay(gui, level);
 	}
 
@@ -420,7 +421,7 @@ public class ResultsScreen : IZeepGUIDrawer
 		UiText.Draw(gui, level.StatusUpper, level.StatusColour, side.Row(1.5f), text * 1.5f, 0f);
 	}
 
-	private static IReadOnlyList<ReportSection> LevelSections(ImGui gui, LevelRow level)
+	private static IReadOnlyList<ReportSection> LevelSections(ImGui gui, LevelRow level, string targetName)
 	{
 		Color32 best = level.BestWithDelta == null ? UiText.Muted(gui) : level.StatusColour;
 
@@ -428,7 +429,7 @@ public class ResultsScreen : IZeepGUIDrawer
 		[
 			new ReportSection("TIMES",
 			[
-				new ReportRow("Author Time", level.AuthorTime, Color.Zeepkist.Medal.AuthorText),
+				new ReportRow(targetName, level.TargetTime, Color.Zeepkist.Medal.AuthorText),
 				new ReportRow("Gold Time", level.GoldTime, Color.Zeepkist.Medal.Gold),
 				new ReportRow("Your Best", level.BestWithDelta ?? "never finished", best)
 			]),

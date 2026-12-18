@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
 using TMPro;
 using UnityEngine;
@@ -18,6 +20,13 @@ public class MedalSpriteAsset : IDisposable
 	public const int Check = 2;
 
 	public const int OhNo = 3;
+
+	public const int Expert = 4;
+
+	public const int Apex = 5;
+
+	/// <summary>The host's star: the game has no medal for the world record, and GTR marks it with the star.</summary>
+	public const int WorldRecord = 6;
 
 	/// <summary>The side of one cell in the strip.</summary>
 	private const int _cell = 128;
@@ -65,6 +74,19 @@ public class MedalSpriteAsset : IDisposable
 		return true;
 	}
 
+	/// <summary>The index of the picture for a medal a hunt can be after.</summary>
+	public static int Of(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => WorldRecord,
+			HuntMedal.Apex => Apex,
+			HuntMedal.Expert => Expert,
+			HuntMedal.Author => Author,
+			_ => Gold
+		};
+	}
+
 	/// <summary>The tag for one medal, tinted.</summary>
 	public static string Tag(int medal, string hex)
 	{
@@ -103,21 +125,14 @@ public class MedalSpriteAsset : IDisposable
 	/// </summary>
 	private static Sprite[] Sprites(Sprite author, Sprite gold)
 	{
-		Sprite check = IconSprite(UiIcon.Check);
+		Sprite[] all =
+		[
+			author, gold, IconSprite(UiIcon.Check), EmojiSprites.OhNo, EmojiSprites.ExpertMedal,
+			EmojiSprites.ApexMedal, EmojiSprites.HostStar
+		];
+		int missing = Array.FindIndex(all, sprite => sprite == null);
 
-		if (check == null)
-		{
-			return [author, gold];
-		}
-
-		Sprite ohNo = EmojiSprites.OhNo;
-
-		if (ohNo == null)
-		{
-			return [author, gold, check];
-		}
-
-		return [author, gold, check, ohNo];
+		return missing < 0 ? all : all.Take(missing).ToArray();
 	}
 
 	/// <summary>One cell of ATH's icon strip, as a sprite the strip can be painted from.</summary>
@@ -187,7 +202,10 @@ public class MedalSpriteAsset : IDisposable
 			Author => "author",
 			Gold => "gold",
 			Check => "check",
-			_ => "ohno"
+			OhNo => "ohno",
+			Expert => "expert",
+			Apex => "apex",
+			_ => "worldrecord"
 		};
 	}
 

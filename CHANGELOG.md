@@ -36,15 +36,28 @@ This one stops trying. ATH now draws its own game.
   is running - are replaced by the five things you can: Skip, Broken, Pause, Restart and End Run, without going through
   the drawer on the run bar. Quit and Escape only close the menu itself - the run bar and splits stay where
   they were; End Run is the one that ends the hour.
-- **Three commands, for when your hands are on the wheel.** `/ath start` opens a classic hunt without opening a menu
+- **Three commands, for when your hands are on the wheel.** `/ath start` opens a Normal hunt without opening a menu
   first, `/ath stop` ends it, and `/ath broken` writes off a level that cannot be finished and moves on. The last two
   only exist while a hunt is on, and `/ath broken` only while you are actually on a level - so there is no command in
   the list that would do nothing if you typed it.
-- **Gamemodes.** A hunt is now a mode you pick rather than the only thing the mod does. **ATH Solo Hunt (Classic)** is
-  the first one in the list - the hunt you already know, with its rules written out in front of you before you start -
-  and the picker is there so the next ones can move in beside it.
-- **ATH Solo Hunt (Custom).** The second mode is the Classic hunt on your own terms. Pick it under Play and set how
-  long the hunt runs, what a skip costs and how many free skips you start with.
+- **Nine gamemodes, on cards.** A hunt is now a mode you pick rather than the only thing the mod does. Play shows
+  them as cards, each with its symbol and a line saying what it is: **Normal** and **Classic** side by side on top,
+  the other seven in a grid under them. The medal hunts wear their medal. Click one, read its rules, start.
+  - **Normal** - the main hunt. An hour, random levels, and when the clock runs out mid-run you are in overtime:
+    finish under the author time to still take it. Quickstart and `/ath start` start this one.
+  - **Classic** - the hunt as it always was. When the clock hits zero, it is over, even in the middle of a run.
+  - **Custom** - Normal on your own terms: how long the hunt runs, what a skip costs, how many free skips you get.
+  - **Casual** - for grinding the author times of a playlist you picked yourself. Set the lobby's playlist and drive
+    it in order. No clock and every skip is free - the Run Bar counts the time you have played instead, and the hunt
+    ends with the playlist's last level. Want the pressure back? Turn the clock on and set it up like Custom.
+  - **Unbeaten AT** - levels whose author time nobody has beaten yet. Be the first.
+  - **Uncharted** - levels nobody has a single record on. No ghosts, no replays, just you and the author.
+  - **Expert** and **Apex** - beat the game's expert or apex medal on levels GTR has them for.
+  - **World Record** - beat the world record. The hardest hunt there is.
+- **The medal you hunt is the medal you see.** In an Apex hunt the race timer, the finish, the Level Card, the Run Bar
+  and the results show the apex medal where the author medal used to be, and the medal one below it takes gold's
+  place: beat the expert medal and you skip on for free. Expert hunts skip free on the author time, world record hunts
+  on the apex medal. The world record has no medal of its own, so it wears the host's star, the way GTR shows it.
 - **A run has a shape.** Briefing, hunt, level summary, results. You are told what the run is worth before it starts,
   you are shown where you stand between levels, and you get a full report at the end instead of a line in the chat.
 - **The mod runs the lobby.** ATH hosts the hunt itself now, so nothing outside the run can move the playlist out from
@@ -61,8 +74,8 @@ This one stops trying. ATH now draws its own game.
   the tutorial of a game: the gamemode first, big, with the time it gives you. Then the loop in three steps - drive,
   beat the author time, next level. Then your items as cards, each with its symbol, what it does and what it costs:
   Free Skip, Gold Skip, Penalty Skip, Broken, Pause and Overtime. Then what every color on the HUD means. At the bottom,
-  the first level with its picture, its author and the times to beat. Your first hunt of a session waits until you
-  press Start, so you can read it all; after that it counts down from seven on its own. It closes when the game's
+  the first level with its picture, its author and the times to beat. Your first hunt of a session counts down from
+  fifteen, so you can read it all - or press Start to go now; after that it counts down from seven. It closes when the game's
   loading screen takes over.
 - **The first level is ready before you are.** As soon as the game is up, ATH picks the first level of your next hunt
   and downloads it, so its picture is in the Start Window from the first second. The next one is prepared as soon as a

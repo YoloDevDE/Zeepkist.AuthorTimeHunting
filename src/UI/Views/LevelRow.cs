@@ -9,7 +9,7 @@ namespace AuthorTimeHunting.UI.Views;
 public class LevelRow
 {
 	public LevelRow(int index, string uid, string name, string author, string status, Color32 statusColour,
-		string attempts, string duration, string authorTime, string goldTime, string personalBest,
+		string attempts, string duration, string targetTime, string goldTime, string personalBest,
 		string authorDelta, string crashes, string wheelsLost)
 	{
 		Index = index;
@@ -20,7 +20,7 @@ public class LevelRow
 		StatusColour = statusColour;
 		Attempts = attempts;
 		Duration = duration;
-		AuthorTime = authorTime;
+		TargetTime = targetTime;
 		GoldTime = goldTime;
 		Crashes = crashes;
 		WheelsLost = wheelsLost;
@@ -50,7 +50,7 @@ public class LevelRow
 	public string Attempts { get; }
 	public string Duration { get; }
 
-	public string AuthorTime { get; }
+	public string TargetTime { get; }
 	public string GoldTime { get; }
 
 	public string Crashes { get; }

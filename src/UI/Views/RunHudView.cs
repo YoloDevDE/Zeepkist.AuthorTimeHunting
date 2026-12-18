@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
@@ -51,6 +52,9 @@ public class RunHudView
 	/// <summary>How long has been spent on this level so far.</summary>
 	public string LevelDuration { get; private set; }
 
+	/// <summary>Whether the run has a clock. Without one, <see cref="TimeLeft" /> is the time played.</summary>
+	public bool Timed { get; private set; }
+
 	public string TimeLeft { get; private set; }
 
 	public Color32 TimeColour { get; private set; }
@@ -69,16 +73,27 @@ public class RunHudView
 	/// <summary>The name on its own. The bar writes the "by" itself, in a colour of its own.</summary>
 	public string Author { get; private set; }
 
-	public string AuthorTime { get; private set; }
-	public string GoldTime { get; private set; }
+	/// <summary>The time the hunt is after, and its name: "Author Time", "World Record".</summary>
+	public string TargetTime { get; private set; }
+
+	public string TargetName { get; private set; }
+
+	/// <summary>The medal one below the target, which earns the free skip: gold in an author hunt.</summary>
+	public string SkipTime { get; private set; }
+
+	public string SkipName { get; private set; }
+
+	public HuntMedal Goal { get; private set; } = HuntMedal.Author;
+
+	public HuntMedal SkipMedal { get; private set; } = HuntMedal.Gold;
 
 	/// <summary>The day the level went up on the workshop, or null when the backend never said.</summary>
 	public string Released { get; private set; }
 
 	/// <summary>Whether the gold time is already in the bag, which is what stops it being a target.</summary>
-	public bool GoldOwned { get; private set; }
+	public bool SkipOwned { get; private set; }
 
-	public bool AuthorOwned { get; private set; }
+	public bool TargetOwned { get; private set; }
 
 
 	public Color32 SkipCostColour { get; private set; }
@@ -123,7 +138,7 @@ public class RunHudView
 		}
 
 		bool paused = ctx.IsPaused;
-		double remaining = ctx.GetRemainingTime().TotalMilliseconds;
+		double clock = ctx.GetClockTime().TotalMilliseconds;
 
 		bool running = !paused && level.IsTiming;
 
@@ -137,7 +152,8 @@ public class RunHudView
 			Overtime = ctx.Overtime,
 			Over = ctx.IsOver,
 			Running = running,
-			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, remaining)),
+			Timed = ctx.Settings.Timed,
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock)),
 			TimeColour = timeColour,
 			Timeline = BuildTimeline(ctx, timeColour),
 			Minute = MinuteOf(ctx),
@@ -152,11 +168,15 @@ public class RunHudView
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
 			Author = level.Author,
-			AuthorTime = TimeFormatter.FormatTime(level.AuthorTime),
-			GoldTime = TimeFormatter.FormatTime(level.GoldTime),
+			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
+			TargetName = ctx.Settings.GoalName,
+			SkipTime = TimeFormatter.FormatTime(level.SkipTime),
+			SkipName = ctx.Settings.SkipName,
+			Goal = ctx.Settings.Goal,
+			SkipMedal = ctx.Settings.SkipMedal,
 			Released = ReleasedOf(run, level),
-			GoldOwned = level.GoldMedalAcquired,
-			AuthorOwned = level.AuthorTimeAcquired
+			SkipOwned = level.SecondAcquired,
+			TargetOwned = level.TargetAcquired
 		};
 	}
 
@@ -172,7 +192,8 @@ public class RunHudView
 	{
 		return new RunHudView
 		{
-			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, ctx.GetRemainingTime().TotalMilliseconds)),
+			Timed = ctx.Settings.Timed,
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, ctx.GetClockTime().TotalMilliseconds)),
 			TimeColour = Color.Style.Text.Muted,
 			Minute = MinuteOf(ctx),
 			NextSkip = _placeholder,
@@ -180,8 +201,12 @@ public class RunHudView
 			LevelDuration = _placeholder,
 			LevelName = _placeholder,
 			Author = _placeholder,
-			AuthorTime = _placeholder,
-			GoldTime = _placeholder
+			TargetTime = _placeholder,
+			TargetName = ctx.Settings.GoalName,
+			SkipTime = _placeholder,
+			SkipName = ctx.Settings.SkipName,
+			Goal = ctx.Settings.Goal,
+			SkipMedal = ctx.Settings.SkipMedal
 		};
 	}
 
@@ -237,8 +262,8 @@ public class RunHudView
 
 		return level.Status switch
 		{
-			LevelStatus.Author => Color.Zeepkist.Medal.Author,
-			LevelStatus.Gold => Color.Zeepkist.Medal.Gold,
+			LevelStatus.Target => Color.Zeepkist.Medal.Author,
+			LevelStatus.Second => Color.Zeepkist.Medal.Gold,
 			LevelStatus.Free => Color.Style.Status.FreeSkip,
 			LevelStatus.Failed => Color.Style.Status.Penalty,
 			_ => Color.Style.Text.Muted
@@ -299,17 +324,17 @@ public class RunHudView
 			return SkipKind.EndsRun;
 		}
 
-		if (ctx.CurrentLevel.AuthorTimeAcquired)
+		if (ctx.CurrentLevel.TargetAcquired)
 		{
 			return SkipKind.Author;
 		}
 
-		if (ctx.CurrentLevel.GoldMedalAcquired)
+		if (ctx.CurrentLevel.SecondAcquired)
 		{
 			return SkipKind.Gold;
 		}
 
-		if (ctx.AvaiableFreeSkips > 0)
+		if (!ctx.Settings.Timed || ctx.AvaiableFreeSkips > 0)
 		{
 			return SkipKind.FreeSkip;
 		}

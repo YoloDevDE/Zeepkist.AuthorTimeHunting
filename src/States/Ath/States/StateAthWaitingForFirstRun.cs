@@ -15,7 +15,8 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 	{
 		try
 		{
-			AthController.Ctx.InitializingNewLevel(LevelApi.CurrentLevel);
+			LevelScriptableObject level = LevelApi.CurrentLevel;
+			AthController.Ctx.InitializingNewLevel(level, AthController.RandomLevels.Drawn(level.UID));
 		}
 		catch (Exception e)
 		{

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
 
@@ -16,13 +17,18 @@ public class RandomLevelService
 {
 	private const int _levelBatchSize = 100;
 
+	/// <summary>A narrow pool keeps only some of each batch, so an empty one is worth asking again.</summary>
+	private const int _narrowPoolAttempts = 3;
+
 	private readonly GraphQLService _graphQL;
 	private readonly LocalLevelCacheService _localLevelCache;
+	private readonly LevelPool _pool;
 
-	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache)
+	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, LevelPool pool)
 	{
 		_graphQL = graphQL;
 		_localLevelCache = localLevelCache;
+		_pool = pool;
 	}
 
 	public int CachedCount => CachedLevels.Count;
@@ -103,8 +109,14 @@ public class RandomLevelService
 
 	public async Task<List<LevelItem>> GetRandomLevelsAsync()
 	{
-		List<LevelItem> newLevels = await TryFetchFromGraphQlAsync();
+		List<LevelItem> newLevels = await FetchFromGraphQlAsync();
 		LastSource = "GraphQL";
+
+		if (newLevels.Count == 0 && _pool != LevelPool.Any)
+		{
+			throw new InvalidOperationException(
+				$"RandomLevelService: GraphQL gave no levels for the pool {_pool}, and local playlists cannot tell which fit.");
+		}
 
 		if (newLevels.Count == 0)
 		{
@@ -123,11 +135,24 @@ public class RandomLevelService
 		return newLevels;
 	}
 
+	private async Task<List<LevelItem>> FetchFromGraphQlAsync()
+	{
+		int attempts = _pool == LevelPool.Any ? 1 : _narrowPoolAttempts;
+		List<LevelItem> levels = [];
+
+		for (int attempt = 0; attempt < attempts && levels.Count == 0; attempt++)
+		{
+			levels = await TryFetchFromGraphQlAsync();
+		}
+
+		return levels;
+	}
+
 	private async Task<List<LevelItem>> TryFetchFromGraphQlAsync()
 	{
 		try
 		{
-			List<LevelItem> levels = await _graphQL.GetRandomLevelAsync();
+			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_pool);
 
 			if (levels == null || levels.Count == 0)
 			{

@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.Util;
 using TMPro;
@@ -149,16 +150,29 @@ public class FinishVerdict
 
 		switch (ctx.LastRunMedalStatus)
 		{
-			case LevelStatus.Author:
+			case LevelStatus.Target:
 				return $"<br><br><color={_aheadColor}>{_completed}</color>{Tick(medals)}{_lineGap}"
-				       + Medal(medals, MedalSpriteAsset.Author, _authorWord, _authorColor, _acquired);
+				       + Medal(medals, MedalSpriteAsset.Of(ctx.Settings.Goal), MedalWord(ctx.Settings.Goal), _authorColor,
+					       _acquired);
 
-			case LevelStatus.Gold when ctx.LastRunMedalWasNew:
-				return Medal(medals, MedalSpriteAsset.Gold, _goldWord, _gap, _acquired);
+			case LevelStatus.Second when ctx.LastRunMedalWasNew:
+				return Medal(medals, MedalSpriteAsset.Of(ctx.Settings.SkipMedal), MedalWord(ctx.Settings.SkipMedal), _gap,
+					_acquired);
 
 			default:
 				return Medal(medals, MedalSpriteAsset.OhNo, _missWord, _missColor, _keepGoing);
 		}
+	}
+
+	/// <summary>The medal as the headline shouts it: "AUTHOR MEDAL", "GOLD MEDAL", "APEX", "WORLD RECORD".</summary>
+	private static string MedalWord(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.Author => _authorWord,
+			HuntMedal.Gold => _goldWord,
+			_ => RunSettings.NameOf(medal).ToUpperInvariant()
+		};
 	}
 
 	/// <summary>A green tick behind "Level Completed". The headline reads fine without it.</summary>
@@ -188,36 +202,37 @@ public class FinishVerdict
 		return $"<size=70%>{MedalSpriteAsset.Tag(medal, _white)} {named}</size>";
 	}
 
-	/// <summary>Your time with the gap to the author time beside it, and the author time under it.</summary>
+	/// <summary>Your time with the gap to the hunt's target beside it, and the target under it.</summary>
 	private static string Times(AthCtx ctx)
 	{
 		double yours = ctx.LastRunTime;
-		double author = ctx.CurrentLevel?.AuthorTime ?? 0d;
+		double target = ctx.CurrentLevel?.TargetTime ?? 0d;
+		string label = ctx.Settings.GoalLabel;
 
-		if (author <= 0d)
+		if (target <= 0d)
 		{
 			return Sized(Mono(Yours(yours) + _blankValue));
 		}
 
-		if (ctx.LastRunMedalStatus == LevelStatus.Gold && ctx.LastRunMedalWasNew)
+		if (ctx.LastRunMedalStatus == LevelStatus.Second && ctx.LastRunMedalWasNew)
 		{
-			return Sized(GoldTimes(ctx, yours, author));
+			return Sized(GoldTimes(ctx, yours, target, label));
 		}
 
-		return Sized(Mono($"{Yours(yours)}{Gap(yours - author)}<br>{Labelled("AT", author)}{_blankValue}"));
+		return Sized(Mono($"{Yours(yours)}{Gap(yours - target)}<br>{Labelled(label, target)}{_blankValue}"));
 	}
 
 	/// <summary>
-	///     A new gold sits between the two medals: the author time on top with how far off it is, your time in the
-	///     middle, the gold time under it with how far under it you came, and what the gold changes.
+	///     A new gold sits between the two: the target on top with how far off it is, your time in the middle, the
+	///     gold time under it with how far under it you came, and what the gold changes.
 	/// </summary>
-	private static string GoldTimes(AthCtx ctx, double yours, double author)
+	private static string GoldTimes(AthCtx ctx, double yours, double target, string label)
 	{
-		double gold = ctx.CurrentLevel?.GoldTime ?? 0d;
-		string authorRow = Labelled("AT", author) + Gap(yours - author);
-		string goldRow = Labelled("Gold", gold) + Gap(yours - gold);
+		double gold = ctx.CurrentLevel?.SkipTime ?? 0d;
+		string targetRow = Labelled(label, target) + Gap(yours - target);
+		string goldRow = Labelled(ctx.Settings.SkipLabel, gold) + Gap(yours - gold);
 
-		return Mono($"{authorRow}<br>{Yours(yours)}{_blankValue}<br>{goldRow}")
+		return Mono($"{targetRow}<br>{Yours(yours)}{_blankValue}<br>{goldRow}")
 		       + $"<br><color={_aheadColor}>{_goldNote}</color>";
 	}
 
@@ -263,7 +278,7 @@ public class FinishVerdict
 	/// </summary>
 	private static string Prompt(AthCtx ctx, string key)
 	{
-		if (ctx.LastRunMedalStatus != LevelStatus.Author || ctx.IsOver || ctx.Overtime ||
+		if (ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime ||
 		    Plugin.Instance.MyConfig.QuickReset.Value)
 		{
 			return $"<color={_white}>{_press} </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
@@ -279,7 +294,7 @@ public class FinishVerdict
 			return _seeRecap;
 		}
 
-		return ctx.LastRunMedalStatus == LevelStatus.Author ? _nextLevel : _tryAgain;
+		return ctx.LastRunMedalStatus == LevelStatus.Target ? _nextLevel : _tryAgain;
 	}
 
 	/// <summary>The key the player has bound to respawn, named the way the game's own prompt names it.</summary>

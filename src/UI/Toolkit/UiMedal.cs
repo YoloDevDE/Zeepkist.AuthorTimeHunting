@@ -5,5 +5,9 @@ public enum UiMedal
 {
 	Author,
 	Gold,
+	Expert,
+	Apex,
+	HostStar,
+	RedApex,
 	Supercoin
 }

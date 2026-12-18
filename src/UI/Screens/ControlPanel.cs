@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -55,7 +56,7 @@ public static class ControlPanel
 		ImRect skip = rect.TakeTop(rect.H * _skipShare, gui.Style.Layout.InnerSpacing, out ImRect broken);
 
 		if (UiWidgets.ValueButton(gui, skip, UiIcon.Skip, "Skip", view.NextSkip, view.SkipCostColour,
-			    badge => SkipBadge(gui, badge, view.NextSkipKind, medals), racing))
+			    badge => SkipBadge(gui, badge, view.NextSkipKind, medals, view.Goal, view.SkipMedal), racing))
 		{
 			Skip();
 		}
@@ -151,16 +152,17 @@ public static class ControlPanel
 	///     Why the skip costs what it does: the medal that made it free, the coin of a free skip, a red skull for the
 	///     penalty, a white one when it ends the run.
 	/// </summary>
-	public static void SkipBadge(ImGui gui, ImRect rect, SkipKind kind, MedalArt medals)
+	public static void SkipBadge(ImGui gui, ImRect rect, SkipKind kind, MedalArt medals, HuntMedal goal,
+		HuntMedal skipMedal)
 	{
 		switch (kind)
 		{
 			case SkipKind.Author:
-				UiWidgets.Medal(gui, rect, medals.Author, Color.Zeepkist.Medal.AuthorText);
+				UiWidgets.Medal(gui, rect, medals.Of(goal), Color.Zeepkist.Medal.AuthorText);
 				break;
 
 			case SkipKind.Gold:
-				UiWidgets.Medal(gui, rect, medals.Gold, Color.Zeepkist.Medal.Gold);
+				UiWidgets.Medal(gui, rect, medals.Of(skipMedal), Color.Zeepkist.Medal.Gold);
 				break;
 
 			case SkipKind.FreeSkip:

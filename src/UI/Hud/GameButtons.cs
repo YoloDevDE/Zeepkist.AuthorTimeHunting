@@ -42,6 +42,21 @@ public static class GameButtons
 		image.enabled = image.sprite != null;
 	}
 
+	/// <summary>
+	///     Keeps the label off the icon: as much room on both sides as the icon takes on the left, so the label stays
+	///     centered. Needs the button laid out, because the icon's width follows the button's height.
+	/// </summary>
+	public static void ClearLabel(GenericButton button)
+	{
+		float height = ((RectTransform)button.transform).rect.height;
+		float room = _iconInset * 2f + height * _iconHeight;
+
+		foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
+		{
+			label.margin = new Vector4(room, label.margin.y, room, label.margin.w);
+		}
+	}
+
 	/// <summary>The button's own color, in every state the game paints a button in.</summary>
 	public static void Paint(GenericButton button, Color hunt)
 	{

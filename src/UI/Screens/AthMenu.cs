@@ -34,7 +34,20 @@ public class AthMenu : IZeepGUIDrawer
 
 	private const string _endRunLabel = "End Run";
 
-	private const string _classicId = "classic";
+	/// <summary>The mode Quickstart, /ath start and the top bar start without asking.</summary>
+	private const string _quickstartId = "normal";
+
+	/// <summary>Normal and Classic, side by side in the first row of gamemode cards.</summary>
+	private const int _mainModes = 2;
+
+	/// <summary>The gamemode cards in the grid under the main ones, side by side.</summary>
+	private const int _modeColumns = 4;
+
+	/// <summary>How tall a gamemode card is, in button heights. Tall enough for its name and a tagline.</summary>
+	private const float _modeCardRows = 2.2f;
+
+	/// <summary>How much taller the row of main modes is than the grid under it.</summary>
+	private const float _mainModeScale = 1.25f;
 
 	private const float _titleSize = 2f;
 
@@ -142,11 +155,11 @@ public class AthMenu : IZeepGUIDrawer
 	public void Quickstart()
 	{
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
-		IGamemode classic = registry.Resolve(_classicId);
+		IGamemode main = registry.Resolve(_quickstartId);
 
-		if (classic != null)
+		if (main != null)
 		{
-			registry.Selected = classic;
+			registry.Selected = main;
 		}
 
 		Start();
@@ -330,8 +343,9 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The title band, and the Back button parked in it. Back lives up here rather than as a
-	///     row of its own because a full-width button above a page reads as part of the page.
+	///     The title band, and the Back button parked beside the subtitle, where the wide title cannot run under it.
+	///     Back lives up here rather than as a row of its own because a full-width button above a page reads as part
+	///     of the page.
 	/// </summary>
 	/// <returns>True when Back was pressed, which leaves nothing under the band worth drawing.</returns>
 	private bool DrawHeadline(ImGui gui)
@@ -340,12 +354,14 @@ public class AthMenu : IZeepGUIDrawer
 		ImRect band = UiMetrics.Row(gui, _titleSize * 1.6f);
 
 		UiText.Centre(gui, UiScreen.Spaced(_title), Color.Zeepkist.Medal.AuthorText, band, text * _titleSize);
-		UiText.Centre(gui, Subtitle(), Color.Style.Text.Muted, UiMetrics.Row(gui, 1.5f), text * 1.05f);
+		ImRect subtitle = UiMetrics.Row(gui, 1.5f);
+
+		UiText.Centre(gui, Subtitle(), Color.Style.Text.Muted, subtitle, text * 1.05f);
 		UiScreen.Rule(gui, UiMetrics.Row(gui, 1f), Color.Zeepkist.Medal.Author);
 
 		gui.AddSpacing();
 
-		return Back(gui, band);
+		return Back(gui, subtitle);
 	}
 
 	private string Subtitle()
@@ -413,7 +429,7 @@ public class AthMenu : IZeepGUIDrawer
 		ImRect first = TileRow(gui);
 
 		if (UiWidgets.Card(gui, Tile(gui, first, 0), "Quickstart",
-			    "Classic ATH, on the settings it has always had.", Color.Style.Action.Resume, true))
+			    "An hour of random levels, straight away.", Color.Style.Action.Resume, true))
 		{
 			Quickstart();
 		}
@@ -488,32 +504,77 @@ public class AthMenu : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>
+	///     The main mode on its own card in the middle, the others in a grid under it, then what the chosen one is
+	///     and its settings.
+	/// </summary>
 	private static void DrawGamemode(ImGui gui)
 	{
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
 
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GAMEMODE");
 
-		int selected = SelectedIndex(registry);
-		uint id = gui.GetNextControlId();
+		ImRect main = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), ModeCardHeight(gui) * _mainModeScale);
 
-		if (gui.Dropdown(ref selected, registry.DisplayNames, (gui.GetLayoutWidth(), UiMetrics.ButtonHeight(gui))))
-		{
-			registry.Selected = registry.All[selected];
-		}
-
-		UiFocus.Register(id, gui.LastControlRect);
-		Cycle(registry, selected, UiFocus.Nudge(id));
+		DrawModeRow(gui, registry, main, registry.All.Take(_mainModes).ToList(), _mainModes);
+		DrawModeGrid(gui, registry, registry.All.Skip(_mainModes).ToList());
 
 		UiText.Paragraph(gui, registry.Selected.Description, Color.Style.Text.Muted);
 		gui.AddSpacing();
 
-		if (registry.Selected is not CustomGamemode custom)
+		switch (registry.Selected)
+		{
+			case CustomGamemode custom:
+				DrawCustom(gui, custom);
+				break;
+			case CasualGamemode casual:
+				DrawCasual(gui, casual);
+				break;
+		}
+	}
+
+	private static void DrawModeGrid(ImGui gui, GamemodeRegistry registry, List<IGamemode> modes)
+	{
+		for (int first = 0; first < modes.Count; first += _modeColumns)
+		{
+			ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), ModeCardHeight(gui));
+
+			DrawModeRow(gui, registry, row, modes.Skip(first).Take(_modeColumns).ToList(), _modeColumns);
+		}
+	}
+
+	private static void DrawModeRow(ImGui gui, GamemodeRegistry registry, ImRect row, List<IGamemode> modes,
+		int columns)
+	{
+		for (int column = 0; column < modes.Count; column++)
+		{
+			DrawModeCard(gui, registry, UiWidgets.Column(gui, row, column, columns), modes[column]);
+		}
+	}
+
+	private static void DrawModeCard(ImGui gui, GamemodeRegistry registry, ImRect rect, IGamemode mode)
+	{
+		bool chosen = ReferenceEquals(mode, registry.Selected);
+
+		if (!UiWidgets.ModeCard(gui, rect, (square, colour) => DrawModeSymbol(gui, square, colour, mode),
+			    mode.DisplayName, mode.Tagline, Color.Style.Action.Skip, chosen))
 		{
 			return;
 		}
 
-		DrawCustom(gui, custom);
+		registry.Selected = mode;
+	}
+
+	/// <summary>The mode's icon, or for a mode without one, the medal it hunts.</summary>
+	private static void DrawModeSymbol(ImGui gui, ImRect square, Color32 colour, IGamemode mode)
+	{
+		if (mode.Icon != UiIcon.None)
+		{
+			UiIcons.Draw(gui, square, mode.Icon, colour);
+			return;
+		}
+
+		UiWidgets.Medal(gui, square, Plugin.Instance.Services.Medals.Of(mode.CreateSettings().Goal), colour);
 	}
 
 	private static void DrawCustom(ImGui gui, CustomGamemode custom)
@@ -522,6 +583,25 @@ public class AthMenu : IZeepGUIDrawer
 		custom.DurationMinutes = Number(gui, "Duration (minutes)", custom.DurationMinutes, 5, 5, 240);
 		custom.PenaltySeconds = Number(gui, "Penalty per Skip (seconds)", custom.PenaltySeconds, 15, 0, 1800);
 		custom.FreeSkips = Number(gui, "Free Skips", custom.FreeSkips, 1, 0, 10);
+		gui.AddSpacing();
+	}
+
+	/// <summary>The clock is off by default; turned on, it brings the same rules Custom has.</summary>
+	private static void DrawCasual(ImGui gui, CasualGamemode casual)
+	{
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "CASUAL RULES");
+		UiText.Paragraph(gui, "Set the lobby's playlist before you start.", Color.Style.Text.Muted);
+		casual.Clock = Toggle(gui, "Clock", casual.Clock);
+
+		if (!casual.Clock)
+		{
+			gui.AddSpacing();
+			return;
+		}
+
+		casual.DurationMinutes = Number(gui, "Duration (minutes)", casual.DurationMinutes, 5, 5, 240);
+		casual.PenaltySeconds = Number(gui, "Penalty per Skip (seconds)", casual.PenaltySeconds, 15, 0, 1800);
+		casual.FreeSkips = Number(gui, "Free Skips", casual.FreeSkips, 1, 0, 10);
 		gui.AddSpacing();
 	}
 
@@ -681,38 +761,28 @@ public class AthMenu : IZeepGUIDrawer
 		return true;
 	}
 
-	/// <summary>Left or right on the gamemode row steps through the gamemodes, round the end.</summary>
-	private static void Cycle(GamemodeRegistry registry, int selected, int nudge)
+	private static void Toggle(ImGui gui, string label, ConfigEntry<bool> entry)
 	{
-		if (nudge == 0)
+		bool value = Toggle(gui, label, entry.Value);
+
+		if (value == entry.Value)
 		{
 			return;
 		}
 
-		int count = registry.All.Count;
-
-		registry.Selected = registry.All[(selected + nudge + count) % count];
+		entry.Value = value;
 	}
 
-	private static void Toggle(ImGui gui, string label, ConfigEntry<bool> entry)
+	/// <summary>A checkbox. With the controller, A flips it.</summary>
+	private static bool Toggle(ImGui gui, string label, bool value)
 	{
 		ImRect row = UiMetrics.Row(gui, 1.1f);
 		uint id = gui.GetNextControlId();
-		bool value = entry.Value;
 
 		UiFocus.Register(id, row);
+		gui.Checkbox(ref value, label.AsSpan(), row);
 
-		if (gui.Checkbox(ref value, label.AsSpan(), row))
-		{
-			entry.Value = value;
-		}
-
-		if (!UiFocus.Accepted(id))
-		{
-			return;
-		}
-
-		entry.Value = !entry.Value;
+		return UiFocus.Accepted(id) ? !value : value;
 	}
 
 	private static void Url(ImGui gui, string label, ConfigEntry<string> entry)
@@ -756,14 +826,14 @@ public class AthMenu : IZeepGUIDrawer
 		return Mathf.Clamp(value + UiFocus.Nudge(id) * step, min, max);
 	}
 
-	private static int SelectedIndex(GamemodeRegistry registry)
-	{
-		return Math.Max(0, registry.All.ToList().IndexOf(registry.Selected));
-	}
-
 	private static ImRect Tile(ImGui gui, ImRect row, int column)
 	{
 		return UiWidgets.Column(gui, row, column, _tileColumns);
+	}
+
+	private static float ModeCardHeight(ImGui gui)
+	{
+		return UiMetrics.ButtonHeight(gui) * _modeCardRows;
 	}
 
 	private static ImRect TileRow(ImGui gui)

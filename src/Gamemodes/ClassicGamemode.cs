@@ -1,10 +1,11 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.UI.Toolkit;
 
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
-///     ATH as it has always been: an hour, random levels and five minutes off for every skip that did not earn
-///     a medal.
+///     ATH as it has always been: an hour, random levels, five minutes off for every skip that did not earn a
+///     medal, and the hunt ends the moment the clock does.
 /// </summary>
 public class ClassicGamemode : IGamemode
 {
@@ -14,15 +15,18 @@ public class ClassicGamemode : IGamemode
 
 	public string Id => "classic";
 
-	public string DisplayName => "ATH Solo Hunt (Classic)";
+	public string DisplayName => "Classic";
 
-	public string Description => "Collect as many author medals as you can before the clock runs out.";
+	public string Description => "The hunt as it always was: when the clock hits zero, it is over.";
+
+	public string Tagline => "An hour. Zero is zero.";
+
+	public UiIcon Icon => UiIcon.Hourglass;
 
 	public IReadOnlyList<string> Rules =>
 	[
 		$"You get {_durationSeconds / 60} minutes.",
-		"When the clock hits zero mid-run, you are in overtime: finish under the author time to still take it. " +
-		"Once the author time is out of reach, or on a respawn, the hunt ends.",
+		"When the clock hits zero, the hunt is over - even in the middle of a run.",
 		"Random workshop levels, drops included, none of them longer than a three minute author time.",
 		"Beat the author time and the next level is drawn. That is the whole loop.",
 		"Beat only gold and you may skip on for free. So may the first skip of the run.",
@@ -32,6 +36,9 @@ public class ClassicGamemode : IGamemode
 
 	public RunSettings CreateSettings()
 	{
-		return new RunSettings { DurationMs = _durationSeconds * 1000, PenaltyTimeMs = _penaltySeconds * 1000 };
+		return new RunSettings
+		{
+			DurationMs = _durationSeconds * 1000, PenaltyTimeMs = _penaltySeconds * 1000, Overtime = false
+		};
 	}
 }

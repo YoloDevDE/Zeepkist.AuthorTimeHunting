@@ -293,7 +293,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Left(gui, view.ByAuthor, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
 		Left(gui, view.StatusUpper, view.StatusColour, side.Row(_statusSize), size * _statusSize);
 
-		Stat(gui, side.Row(1f), "Author Time", view.AuthorTime, Color.Zeepkist.Medal.AuthorText, size);
+		Stat(gui, side.Row(1f), view.TargetName, view.TargetTime, Color.Zeepkist.Medal.AuthorText, size);
 		Stat(gui, side.Row(1f), "Your Time", view.Best ?? "never finished", Color.Style.Text.Default, size);
 		DrawDelta(gui, side.Row(1f), view, size);
 		Stat(gui, side.Row(1f), "Attempts / Crashes", view.Attempts + " / " + view.Crashes, Color.Style.Text.Muted,
@@ -442,12 +442,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private static void DrawDelta(ImGui gui, ImRect row, LevelSummaryView view, float size)
 	{
-		if (view.AuthorDelta == null)
+		if (view.TargetDelta == null)
 		{
 			return;
 		}
 
-		Stat(gui, row, view.AuthorDeltaLabel, view.AuthorDelta, view.AuthorDeltaColour, size);
+		Stat(gui, row, view.TargetDeltaLabel, view.TargetDelta, view.TargetDeltaColour, size);
 	}
 
 	/// <summary>
@@ -464,9 +464,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect medals = new(row.X + row.W * (1f - _medalsWidth) * 0.5f, row.Y, row.W * _medalsWidth, row.H);
 		float roll = Mathf.Clamp01((Time.unscaledTime - _shownAt - _rollAt) / _rollSeconds);
 
-		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, 3), _medals.Author, view.AuthorMedalsBefore,
+		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, 3), _medals.Of(view.Goal), view.AuthorMedalsBefore,
 			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText, roll);
-		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, 3), _medals.Gold, view.GoldMedalsBefore,
+		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, 3), _medals.Of(view.SkipMedal), view.GoldMedalsBefore,
 			view.GoldMedals, Color.Zeepkist.Medal.Gold, roll);
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view, roll);
 
