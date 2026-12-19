@@ -211,7 +211,7 @@ public class RunHudView
 	}
 
 	/// <summary>
-	///     The hour so far, one segment per level in play order, with the penalties on the end.
+	///     The hour so far, one segment per level in play order, each penalty right behind the level that cost it.
 	///     Broken levels get nothing, because their time is refunded.
 	/// </summary>
 	private static IReadOnlyList<TimelineSegment> BuildTimeline(AthCtx ctx, Color32 liveColour)
@@ -225,13 +225,24 @@ public class RunHudView
 
 		foreach (Level level in ctx.Levels)
 		{
-			Add(segments, ctx.Duration, level.LevelBroken ? 0d : level.GetPlayDuration().TotalMilliseconds,
-				SegmentColour(level, ctx.CurrentLevel, liveColour));
+			AddLevel(segments, ctx, level, liveColour);
 		}
 
-		Add(segments, ctx.Duration, ctx.GetAccumulatedPenaltyTime(), Color.Style.Status.Danger);
-
 		return segments;
+	}
+
+	/// <summary>A penalty sits where it was taken, so the levels after it never slide over it.</summary>
+	private static void AddLevel(List<TimelineSegment> segments, AthCtx ctx, Level level, Color32 liveColour)
+	{
+		Add(segments, ctx.Duration, level.LevelBroken ? 0d : level.GetPlayDuration().TotalMilliseconds,
+			SegmentColour(level, ctx.CurrentLevel, liveColour));
+
+		if (level.Status != LevelStatus.Failed)
+		{
+			return;
+		}
+
+		Add(segments, ctx.Duration, ctx.PenaltyTimeInMilliseconds, Color.Style.Status.Danger);
 	}
 
 	private static float MinuteOf(AthCtx ctx)

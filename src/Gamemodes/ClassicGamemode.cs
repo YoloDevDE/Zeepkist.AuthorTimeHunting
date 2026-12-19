@@ -36,9 +36,6 @@ public class ClassicGamemode : IGamemode
 
 	public RunSettings CreateSettings()
 	{
-		return new RunSettings
-		{
-			DurationMs = _durationSeconds * 1000, PenaltyTimeMs = _penaltySeconds * 1000, Overtime = false
-		};
+		return new RunSettings { DurationMs = _durationSeconds * 1000, PenaltyTimeMs = _penaltySeconds * 1000, Overtime = false };
 	}
 }

@@ -6,5 +6,6 @@ public enum AthMenuPage
 	Root,
 	Play,
 	History,
-	Settings
+	Settings,
+	Playlist
 }

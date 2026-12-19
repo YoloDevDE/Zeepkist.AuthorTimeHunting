@@ -25,11 +25,9 @@ public class StateAthRunOver(AthController controller, bool holdRecap) : AthStat
 
 		if (holdRecap)
 		{
-			FrogNotification.Info("<b>Run over!</b><br>Respawn for your recap.", 12f);
 			return;
 		}
 
-		FrogNotification.Info("<b>Run over!</b><br>Restart or end the hunt from the Run Bar.", 6f);
 		AthController.ShowRecap();
 	}
 

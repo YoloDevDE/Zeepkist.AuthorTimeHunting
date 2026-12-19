@@ -22,7 +22,7 @@ public class RunBarRow
 		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
 	/// <summary>How wide Skip's section is, in rows.</summary>
-	private const float _skipRows = 3f;
+	private const float _skipRows = 4f;
 
 	private readonly MedalArt _medals;
 

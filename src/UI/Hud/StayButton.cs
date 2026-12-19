@@ -12,13 +12,13 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
-///     "Stay on this map for a while" in the game's race results, left of Retry and in the hunt's color: after an
-///     author time with Quick Reset on, it keeps the level to drive on. Retry is called "Next Level" then and keeps
-///     the focus, so respawn twice or respawn and A both play the next level.
+///     "Grind This Level" in the game's race results, left of Retry and in the hunt's color: after an author time
+///     with Quick Reset on, it keeps the level to drive on. Retry is called "Next Level" then and keeps the focus,
+///     so respawn twice or respawn and A both play the next level.
 /// </summary>
 public class StayButton
 {
-	private const string _label = "Stay on this map for a while";
+	private const string _label = "Grind This Level";
 
 	private const string _nextLabel = "Next Level";
 
@@ -26,6 +26,8 @@ public class StayButton
 
 	/// <summary>The results window the button was added to. A new scene brings a new one.</summary>
 	private RaceResultsUI _results;
+
+	private GenericButton _retry;
 
 	/// <summary>What the game called Retry before it became "Next Level", to give the word back.</summary>
 	private string _retryText;
@@ -38,16 +40,29 @@ public class StayButton
 		try
 		{
 			Add(results, retry, quit);
-
-			bool stayable = Stayable() != null;
-
-			_copy.SetActive(stayable);
-			NameRetry(retry.buttonText, stayable);
+			Refresh();
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"StayButton: Could not show the button: {e.Message}\n{e.StackTrace}");
 		}
+	}
+
+	/// <summary>
+	///     Shows the button only when staying is a choice. The results can open a moment before the run knows the
+	///     author time is taken, so the run asks again once it does.
+	/// </summary>
+	public void Refresh()
+	{
+		if (_copy == null || _retry == null)
+		{
+			return;
+		}
+
+		bool stayable = Stayable() != null;
+
+		_copy.SetActive(stayable);
+		NameRetry(_retry.buttonText, stayable);
 	}
 
 	/// <summary>Takes the button out of the results window, when ATH is turned off.</summary>
@@ -60,6 +75,7 @@ public class StayButton
 
 		_copy = null;
 		_results = null;
+		_retry = null;
 	}
 
 	private void Add(RaceResultsUI results, GenericButton retry, GenericButton quit)
@@ -71,6 +87,7 @@ public class StayButton
 
 		Dispose();
 		_results = results;
+		_retry = retry;
 
 		Transform slot = Slot(retry.transform);
 

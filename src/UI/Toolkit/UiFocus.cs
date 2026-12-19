@@ -28,6 +28,12 @@ public static class UiFocus
 	/// <summary>A sideways step counts double, so the focus prefers the next widget in line.</summary>
 	private const float _sidewaysWeight = 2f;
 
+	/// <summary>What being out of line costs: a widget level with the current one always wins over one that is not.</summary>
+	private const float _outOfLine = 1000000f;
+
+	/// <summary>How much the distance between centers counts. Only enough to settle a tie between two edges.</summary>
+	private const float _centerWeight = 0.01f;
+
 	private const float _ringThickness = 3f;
 
 	private static readonly Dictionary<uint, ImRect> _rects = new();
@@ -277,20 +283,38 @@ public static class UiFocus
 		return nearest;
 	}
 
-	/// <summary>How far the push has to travel to reach <paramref name="to" />, or MaxValue if it lies behind.</summary>
+	/// <summary>
+	///     How far the push has to travel to reach <paramref name="to" />, edge to edge, or MaxValue if it lies
+	///     behind. Edges rather than centers, so a wide card next door beats a narrow one diagonally below.
+	/// </summary>
 	private static float Score(ImRect from, ImRect to, Vector2 push)
 	{
 		Vector2 delta = to.Center - from.Center;
-		float along = Vector2.Dot(delta, push);
 
-		if (along <= 1f)
+		if (Vector2.Dot(delta, push) <= 1f)
 		{
 			return float.MaxValue;
 		}
 
-		float sideways = Mathf.Abs(push.x * delta.y - push.y * delta.x);
+		bool horizontal = Mathf.Abs(push.x) > Mathf.Abs(push.y);
+		float along = Gap(Span(from, horizontal), Span(to, horizontal));
+		float sideways = Gap(Span(from, !horizontal), Span(to, !horizontal));
+		float offCenter = Mathf.Abs(push.x * delta.y - push.y * delta.x);
+		float line = sideways > 0f ? _outOfLine : 0f;
 
-		return along + sideways * _sidewaysWeight;
+		return line + along + sideways * _sidewaysWeight + offCenter * _centerWeight;
+	}
+
+	/// <summary>Where the rect starts and ends on one axis, as x and y of the vector.</summary>
+	private static Vector2 Span(ImRect rect, bool horizontal)
+	{
+		return horizontal ? new Vector2(rect.X, rect.X + rect.W) : new Vector2(rect.Y, rect.Y + rect.H);
+	}
+
+	/// <summary>The empty room between two spans, 0 when they overlap.</summary>
+	private static float Gap(Vector2 first, Vector2 second)
+	{
+		return Mathf.Max(0f, Mathf.Max(second.x - first.y, first.x - second.y));
 	}
 
 	/// <summary>The widget at the top left, where a page starts.</summary>

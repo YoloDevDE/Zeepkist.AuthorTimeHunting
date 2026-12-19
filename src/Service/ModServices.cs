@@ -95,8 +95,11 @@ public class ModServices
 	/// <summary>The run's actions in the game's own pause menu.</summary>
 	public PauseMenuButtons PauseMenu { get; } = new();
 
-	/// <summary>"Stay on this map for a while" in the game's race results.</summary>
+	/// <summary>"Grind This Level" in the game's race results.</summary>
 	public StayButton Stay { get; } = new();
+
+	/// <summary>Holds the game's replay save back while a level is being hunted.</summary>
+	public ReplaySaveDeferral ReplaySaves { get; } = new();
 
 	/// <summary>
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's

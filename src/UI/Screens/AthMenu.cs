@@ -87,6 +87,8 @@ public class AthMenu : IZeepGUIDrawer
 
 	private readonly AthImage _background;
 
+	private readonly PlaylistPicker _playlists = new();
+
 	private IReadOnlyList<HistoryRow> _history = [];
 
 	private bool _mouseOverWindow;
@@ -249,7 +251,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		if (_page != AthMenuPage.Root)
 		{
-			_page = AthMenuPage.Root;
+			_page = Parent();
 
 			return;
 		}
@@ -371,6 +373,7 @@ public class AthMenu : IZeepGUIDrawer
 			AthMenuPage.Play => "Pre-Game Setup",
 			AthMenuPage.History => "Challenge History",
 			AthMenuPage.Settings => "Settings",
+			AthMenuPage.Playlist => "Casual Playlist",
 			_ => RootSubtitle()
 		};
 	}
@@ -397,6 +400,9 @@ public class AthMenu : IZeepGUIDrawer
 				return;
 			case AthMenuPage.Settings:
 				DrawSettings(gui);
+				return;
+			case AthMenuPage.Playlist:
+				DrawPlaylists(gui);
 				return;
 			default:
 				DrawRoot(gui);
@@ -497,18 +503,39 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		DrawGamemode(gui);
 
+		bool startable = Plugin.Instance.Services.RunOverlay.ActiveRun == null
+		                 && Startable(Plugin.Instance.Services.Gamemodes.Selected);
+
 		if (UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Start Hunt", Color.Style.Action.Resume,
-			    Plugin.Instance.Services.RunOverlay.ActiveRun == null))
+			    startable))
 		{
 			Start();
 		}
+	}
+
+	/// <summary>Casual needs a playlist to drive. Every other mode draws its own levels.</summary>
+	private static bool Startable(IGamemode mode)
+	{
+		CasualGamemode casual = mode as CasualGamemode;
+
+		return casual == null || casual.Playlist != null;
+	}
+
+	private void DrawPlaylists(ImGui gui)
+	{
+		if (!_playlists.Draw(gui))
+		{
+			return;
+		}
+
+		_page = AthMenuPage.Play;
 	}
 
 	/// <summary>
 	///     The main mode on its own card in the middle, the others in a grid under it, then what the chosen one is
 	///     and its settings.
 	/// </summary>
-	private static void DrawGamemode(ImGui gui)
+	private void DrawGamemode(ImGui gui)
 	{
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
 
@@ -586,11 +613,15 @@ public class AthMenu : IZeepGUIDrawer
 		gui.AddSpacing();
 	}
 
-	/// <summary>The clock is off by default; turned on, it brings the same rules Custom has.</summary>
-	private static void DrawCasual(ImGui gui, CasualGamemode casual)
+	/// <summary>
+	///     The playlist first, which the hunt cannot start without. The clock is off by default; turned on, it brings
+	///     the same rules Custom has.
+	/// </summary>
+	private void DrawCasual(ImGui gui, CasualGamemode casual)
 	{
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "CASUAL RULES");
-		UiText.Paragraph(gui, "Set the lobby's playlist before you start.", Color.Style.Text.Muted);
+		casual.Playlist = _playlists.Picked();
+		DrawPlaylistButton(gui, casual.Playlist);
 		casual.Clock = Toggle(gui, "Clock", casual.Clock);
 
 		if (!casual.Clock)
@@ -603,6 +634,29 @@ public class AthMenu : IZeepGUIDrawer
 		casual.PenaltySeconds = Number(gui, "Penalty per Skip (seconds)", casual.PenaltySeconds, 15, 0, 1800);
 		casual.FreeSkips = Number(gui, "Free Skips", casual.FreeSkips, 1, 0, 10);
 		gui.AddSpacing();
+	}
+
+	/// <summary>Which playlist the hunt drives, as a button that opens the page to pick another.</summary>
+	private void DrawPlaylistButton(ImGui gui, PlaylistSaveJSON playlist)
+	{
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Playlist, PlaylistLabel(playlist),
+			    Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		_playlists.Open();
+		_page = AthMenuPage.Playlist;
+	}
+
+	private static string PlaylistLabel(PlaylistSaveJSON playlist)
+	{
+		if (playlist == null)
+		{
+			return "Pick a playlist";
+		}
+
+		return $"Playlist: {playlist.name} ({playlist.levels.Count} levels)";
 	}
 
 	private void DrawHistory(ImGui gui)
@@ -641,7 +695,7 @@ public class AthMenu : IZeepGUIDrawer
 		UiText.Paragraph(gui, "Turned off, ATH is gone until you turn it on again in File > Settings.",
 			Color.Style.Text.Muted);
 		Toggle(gui, "Quick Reset", config.QuickReset);
-		UiText.Paragraph(gui, "After an author time, respawn for the next level. Stay on this map keeps it.",
+		UiText.Paragraph(gui, "After an author time, respawn for the next level. Grind This Level keeps it.",
 			Color.Style.Text.Muted);
 
 		gui.AddSpacing();
@@ -756,9 +810,15 @@ public class AthMenu : IZeepGUIDrawer
 			return false;
 		}
 
-		_page = AthMenuPage.Root;
+		_page = Parent();
 
 		return true;
+	}
+
+	/// <summary>Where Back leads: the playlist page belongs to Play, every other page to the start.</summary>
+	private AthMenuPage Parent()
+	{
+		return _page == AthMenuPage.Playlist ? AthMenuPage.Play : AthMenuPage.Root;
 	}
 
 	private static void Toggle(ImGui gui, string label, ConfigEntry<bool> entry)

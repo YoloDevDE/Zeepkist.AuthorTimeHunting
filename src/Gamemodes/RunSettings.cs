@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using ZeepkistNetworking;
+
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
@@ -10,6 +13,9 @@ public class RunSettings
 	public int PenaltyTimeMs { get; set; }
 
 	public bool RandomPlaylist { get; set; } = true;
+
+	/// <summary>The levels a run without a random playlist drives, in order.</summary>
+	public List<OnlineZeeplevel> Playlist { get; set; } = [];
 
 	public int FreeSkips { get; set; } = 1;
 

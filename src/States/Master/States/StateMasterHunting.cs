@@ -63,6 +63,7 @@ public class StateMasterHunting : MasterState
 	public override void Exit()
 	{
 		IsActive = false;
+		AthMaster.Services.ReplaySaves.Flush();
 		AthMaster.Services.LoadingBackdrop.Uncover();
 		RestoreGameHud();
 		FrogNotification.Info("Hunt stopped");

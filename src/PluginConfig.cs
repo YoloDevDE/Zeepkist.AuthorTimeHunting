@@ -12,7 +12,7 @@ public class PluginConfig
 			"Turned off, ATH leaves the game alone: no button, no menu, no hooks, until it is turned on again.");
 
 		QuickReset = config.Bind("General", "Quick Reset", true,
-			"After an author time, respawning plays the next level - unless you pick Stay on this map in the race "
+			"After an author time, respawning plays the next level - unless you pick Grind This Level in the race "
 			+ "results. Turned off, a respawn only respawns and ATH Skip in the pause menu moves on.");
 
 		Sounds = config.Bind("Sound", "Sounds", true, "Plays the start lights and the medal sounds.");
@@ -20,6 +20,9 @@ public class PluginConfig
 		SoundVolume = config.Bind("Sound", "Volume", 100,
 			new ConfigDescription("How loud ATH's sounds are, in percent of the game's own gameplay volume.",
 				new AcceptableValueRange<int>(0, 100)));
+
+		CasualPlaylist = config.Bind("Casual", "Playlist", "",
+			"The saved playlist a Casual hunt drives, by its file name. Picked on the ATH Menu's Play page.");
 
 		SavePlaylistOnRunEnd = config.Bind("Misc", "Save Playlist on Run End", false,
 			"Literally what it says. what did you expect");
@@ -86,6 +89,8 @@ public class PluginConfig
 	public ConfigEntry<bool> Sounds { get; }
 
 	public ConfigEntry<int> SoundVolume { get; }
+
+	public ConfigEntry<string> CasualPlaylist { get; }
 
 	public ConfigEntry<bool> SavePlaylistOnRunEnd { get; }
 

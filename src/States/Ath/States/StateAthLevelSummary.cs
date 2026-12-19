@@ -7,6 +7,7 @@ public class StateAthLevelSummary(AthController controller) : AthState(controlle
 	public override void Enter()
 	{
 		AthController.Services.LevelSummary.Show(AthController);
+		AthController.Services.ReplaySaves.Flush();
 
 		Controller.TransitionTo(new StateAthPreparingLevel(AthController));
 	}

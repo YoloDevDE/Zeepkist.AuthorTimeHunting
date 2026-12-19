@@ -1,14 +1,19 @@
 using System.Collections.Generic;
 using AuthorTimeHunting.UI.Toolkit;
+using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
-///     ATH on the lobby's own playlist, at your own pace: no clock and free skips unless the player turns the clock on.
+///     ATH on one of the player's saved playlists, at their own pace: no clock and free skips unless they turn the
+///     clock on.
 /// </summary>
 public class CasualGamemode : IGamemode
 {
 	public bool Clock { get; set; }
+
+	/// <summary>The saved playlist the hunt drives, picked in the ATH Menu. Without one the hunt cannot start.</summary>
+	public PlaylistSaveJSON Playlist { get; set; }
 
 	public int DurationMinutes { get; set; } = 60;
 
@@ -32,7 +37,7 @@ public class CasualGamemode : IGamemode
 	{
 		if (!Clock)
 		{
-			return new RunSettings { RandomPlaylist = false, RejectDuplicateLevels = false };
+			return new RunSettings { RandomPlaylist = false, Playlist = Levels(), RejectDuplicateLevels = false };
 		}
 
 		return new RunSettings
@@ -41,15 +46,26 @@ public class CasualGamemode : IGamemode
 			PenaltyTimeMs = PenaltySeconds * 1000,
 			FreeSkips = FreeSkips,
 			RandomPlaylist = false,
+			Playlist = Levels(),
 			RejectDuplicateLevels = false
 		};
 	}
 
-	private static IReadOnlyList<string> UntimedRules()
+	private List<OnlineZeeplevel> Levels()
+	{
+		return Playlist == null ? [] : [.. Playlist.levels];
+	}
+
+	private string Source()
+	{
+		return Playlist == null ? "the playlist you pick" : $"'{Playlist.name}'";
+	}
+
+	private IReadOnlyList<string> UntimedRules()
 	{
 		return
 		[
-			"The levels come from the lobby's playlist, in its order. Set it before you start.",
+			$"The levels come from {Source()}, in its order.",
 			"There is no clock. The hunt ends with the last level of the playlist, or when you end it.",
 			"Beat the author time and the next level loads.",
 			"Every skip is free."
@@ -60,7 +76,7 @@ public class CasualGamemode : IGamemode
 	{
 		return
 		[
-			"The levels come from the lobby's playlist, in its order. Set it before you start.",
+			$"The levels come from {Source()}, in its order.",
 			$"You get {DurationMinutes} minutes. The hunt also ends with the last level of the playlist.",
 			"Beat the author time and the next level loads.",
 			$"Beat only gold and you may skip on for free. So may {FreeSkips} skips of your choice.",

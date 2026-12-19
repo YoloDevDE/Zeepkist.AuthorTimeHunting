@@ -67,13 +67,7 @@ public class PlaylistService
 			$"PlaylistService: Starting a new playlist from index {CurrentPlaylistIndex} of {CurrentLobbyPlaylist.Count} entries with {Describe(initialLevel)}.");
 		WarnIfUnplayable(initialLevel);
 
-		_intended = [initialLevel];
-		WriteIntendedToLobby();
-		ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex = 0;
-
-		_workshopDownloads.EnsureDownloaded(initialLevel);
-
-		return QueueServerPlaylistUpdate();
+		return StartPlaylist([initialLevel]);
 	}
 
 	/// <summary>The returned task carries the same promise as <see cref="StartNewPlaylist" />'s.</summary>
@@ -114,11 +108,19 @@ public class PlaylistService
 		return QueueServerPlaylistUpdate();
 	}
 
-	/// <summary>Takes the lobby's playlist as it stands as the one ATH wants, and pushes it.</summary>
-	public Task PushLobbyPlaylist()
+	/// <summary>
+	///     A whole playlist at once, starting from its first level. The returned task carries the same promise as
+	///     <see cref="StartNewPlaylist" />'s.
+	/// </summary>
+	public Task StartPlaylist(List<OnlineZeeplevel> levels)
 	{
-		_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
-		Logger.LogInfo($"PlaylistService: Pushing the lobby's own playlist of {_intended.Count} entries.");
+		Logger.LogInfo($"PlaylistService: Starting a playlist of {levels.Count} levels with {Describe(levels[0])}.");
+
+		_intended = new List<OnlineZeeplevel>(levels);
+		WriteIntendedToLobby();
+		ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex = 0;
+
+		_workshopDownloads.EnsureDownloaded(levels[0]);
 
 		return QueueServerPlaylistUpdate();
 	}

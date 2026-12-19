@@ -17,9 +17,9 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
-///     The run's actions as buttons in the game's own pause menu, under Photo Mode, each in its Run Controls color
-///     and icon: Skip, Broken, then Pause, Restart and End Hunt side by side, then Quick Reset. The clock keeps
-///     running while the menu is open; Skip and Pause hand that time back.
+///     The run's actions as buttons in the game's own pause menu, above Continue and all in the hunt's color: Quick
+///     Reset, then Pause, Restart and End Hunt as icons side by side, then Skip and Broken side by side. The clock
+///     keeps running while the menu is open; Skip and Pause hand that time back.
 /// </summary>
 public class PauseMenuButtons
 {
@@ -28,7 +28,10 @@ public class PauseMenuButtons
 	/// <summary>What stays empty between the buttons in the row, in the menu's own units.</summary>
 	private const float _gap = 8f;
 
-	/// <summary>The rows added under Photo Mode, top to bottom.</summary>
+	/// <summary>How far Quick Reset darkens toward black while it is off.</summary>
+	private const float _offShade = 0.5f;
+
+	/// <summary>The rows added above Continue, top to bottom.</summary>
 	private readonly List<GameObject> _rows = [];
 
 	private GenericButton _broken;
@@ -95,22 +98,27 @@ public class PauseMenuButtons
 		_menu = menu;
 
 		Transform holder = menu.PhotoModeHolder.transform;
+		Transform anchor = menu.ContinueHolder.transform;
 
-		_skip = Below(holder, "ATH Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
-		_broken = Below(holder, "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
+		_quickReset = Above(holder, anchor, QuickResetLabel(), QuickResetIcon(), FlipQuickReset);
 
-		Transform row = Row(holder);
+		Transform controls = Row(holder, anchor);
 
-		_pause = InRow(holder, row, "Pause", UiIcon.Pause, Color.Style.Action.Pause, Pause);
-		GenericButton restart = InRow(holder, row, "Restart", UiIcon.Restart, Color.Style.Action.Restart, Restart);
-		GenericButton end = InRow(holder, row, "End Hunt", UiIcon.Stop, Color.Style.Action.Stop, End);
+		_pause = IconInRow(holder, controls, "ATH Pause", UiIcon.Pause, Pause);
+		GenericButton restart = IconInRow(holder, controls, "ATH Restart", UiIcon.Restart, Restart);
+		GenericButton end = IconInRow(holder, controls, "ATH End Hunt", UiIcon.Stop, End);
 
-		_quickReset = Below(holder, QuickResetLabel(), QuickResetIcon(), QuickResetColor(), FlipQuickReset);
+		Transform skips = Row(holder, anchor);
 
-		Link(menu.PhotoModeButton, [_skip, _broken, _pause, _quickReset]);
-		LinkRow([_pause, restart, end], _broken, _quickReset);
-		ClearLabels([_skip, _broken, _pause, restart, end, _quickReset]);
-		Report(holder);
+		_skip = InRow(holder, skips, "ATH Skip", UiIcon.Skip, Skip);
+		_broken = InRow(holder, skips, "ATH Broken", UiIcon.Warning, Broken);
+
+		ShowQuickReset();
+		Link(menu.ContinueButton, [_quickReset, _pause, _skip]);
+		LinkRow([_pause, restart, end], _quickReset, _skip);
+		LinkRow([_skip, _broken], _pause, menu.ContinueButton);
+		ClearLabels([_skip, _broken, _quickReset]);
+		Report(anchor);
 	}
 
 	/// <summary>Shown only during a run, and each one only clickable when its action makes sense right now.</summary>
@@ -137,29 +145,29 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>
-	///     A copy of Photo Mode's holder under the rows added before it. Being a copy, the menu's layout gives it the
-	///     same height as every other row.
+	///     A copy of Photo Mode's holder right above Continue, under the rows added before it. Being a copy, the
+	///     menu's layout gives it the same height as every other row.
 	/// </summary>
-	private GenericButton Below(Transform holder, string label, UiIcon icon, Color color, UnityAction click)
+	private GenericButton Above(Transform holder, Transform anchor, string label, UiIcon icon, UnityAction click)
 	{
 		GameObject copy = Object.Instantiate(holder.gameObject, holder.parent);
 
-		Place(copy.transform, holder);
+		Place(copy.transform, anchor);
 
-		return Dress(copy, label, icon, color, click);
+		return Dress(copy, label, icon, click);
 	}
 
 	/// <summary>
-	///     An emptied copy of Photo Mode's holder under the rows added before it, so it is as tall as the others, laying
-	///     its buttons side by side with equal widths.
+	///     An emptied copy of Photo Mode's holder right above Continue, so it is as tall as the others, laying its
+	///     buttons side by side with equal widths.
 	/// </summary>
-	private Transform Row(Transform holder)
+	private Transform Row(Transform holder, Transform anchor)
 	{
 		GameObject row = Object.Instantiate(holder.gameObject, holder.parent);
 
 		row.name = _rowName;
 		Empty(row.transform);
-		Place(row.transform, holder);
+		Place(row.transform, anchor);
 
 		HorizontalLayoutGroup layout = row.GetComponent<HorizontalLayoutGroup>();
 
@@ -178,19 +186,30 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>A copy of Photo Mode's holder in the row, taking one equal share of its width.</summary>
-	private static GenericButton InRow(Transform holder, Transform row, string label, UiIcon icon, Color color,
-		UnityAction click)
+	private static GenericButton InRow(Transform holder, Transform row, string label, UiIcon icon, UnityAction click)
 	{
 		GameObject copy = Object.Instantiate(holder.gameObject, row);
 
 		Share(copy);
 
-		return Dress(copy, label, icon, color, click);
+		return Dress(copy, label, icon, click);
 	}
 
-	private void Place(Transform row, Transform holder)
+	/// <summary>Like <see cref="InRow" />, with the icon alone: three words side by side do not fit.</summary>
+	private static GenericButton IconInRow(Transform holder, Transform row, string label, UiIcon icon,
+		UnityAction click)
 	{
-		row.SetSiblingIndex(holder.GetSiblingIndex() + _rows.Count + 1);
+		GenericButton button = InRow(holder, row, label, icon, click);
+
+		GameButtons.IconOnly(button, icon);
+
+		return button;
+	}
+
+	/// <summary>Right above Continue, which every row before it pushed down, so the rows keep their order.</summary>
+	private void Place(Transform row, Transform anchor)
+	{
+		row.SetSiblingIndex(anchor.GetSiblingIndex());
 		_rows.Add(row.gameObject);
 	}
 
@@ -203,10 +222,10 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>
-	///     Turns a copy of Photo Mode's holder into an ATH button. The copy starts with Photo Mode's clicks, links and
-	///     disabled state, so all three are replaced.
+	///     Turns a copy of Photo Mode's holder into an ATH button in the hunt's color. The copy starts with Photo
+	///     Mode's clicks, links and disabled state, so all three are replaced.
 	/// </summary>
-	private static GenericButton Dress(GameObject copy, string label, UiIcon icon, Color color, UnityAction click)
+	private static GenericButton Dress(GameObject copy, string label, UiIcon icon, UnityAction click)
 	{
 		copy.name = label;
 
@@ -214,7 +233,7 @@ public class PauseMenuButtons
 
 		GameButtons.Label(button, label);
 		GameButtons.Icon(button, icon);
-		GameButtons.Paint(button, color);
+		GameButtons.Paint(button, Color.HudZeepkist.Medal.Author);
 		button.disabled = false;
 		button.onClick = new UnityEvent();
 		button.onClick.AddListener(click);
@@ -249,33 +268,38 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>
-	///     Down from Photo Mode runs through the new rows to whatever came after it before; the row of three is
-	///     entered through its first button. The game's navigator steps over hidden buttons along the same direction,
-	///     so the chain also holds outside a run.
+	///     Up from Continue runs through the new rows to whatever came before it; each row is entered through its
+	///     first button. The game's navigator steps over hidden buttons along the same direction, so the chain also
+	///     holds outside a run.
 	/// </summary>
-	private static void Link(GenericButton photoMode, List<GenericButton> column)
+	private static void Link(GenericButton continueButton, List<GenericButton> column)
 	{
-		GenericButton below = photoMode.down;
-		GenericButton above = photoMode;
+		GenericButton above = continueButton.up;
+		GenericButton last = column[column.Count - 1];
 
-		foreach (GenericButton button in column)
-		{
-			above.down = button;
-			button.up = above;
-			above = button;
-		}
+		Chain(column);
+		column[0].up = above;
+		last.down = continueButton;
+		continueButton.up = last;
 
-		above.down = below;
-
-		if (below == null || below.up != photoMode)
+		if (above == null || above.down != continueButton)
 		{
 			return;
 		}
 
-		below.up = above;
+		above.down = column[0];
 	}
 
-	/// <summary>Left and right within the row of three, and up and down out of it from every one of them.</summary>
+	private static void Chain(List<GenericButton> column)
+	{
+		for (int i = 1; i < column.Count; i++)
+		{
+			column[i - 1].down = column[i];
+			column[i].up = column[i - 1];
+		}
+	}
+
+	/// <summary>Left and right within a row, and up and down out of it from every one of its buttons.</summary>
 	private static void LinkRow(List<GenericButton> row, GenericButton above, GenericButton below)
 	{
 		for (int i = 0; i < row.Count; i++)
@@ -293,7 +317,7 @@ public class PauseMenuButtons
 		Transform panel = holder.parent;
 		LayoutGroup layout = panel.GetComponent<LayoutGroup>();
 
-		Logger.LogInfo($"PauseMenuButtons: Photo Mode's holder '{holder.name}' is row {holder.GetSiblingIndex()} "
+		Logger.LogInfo($"PauseMenuButtons: Continue's holder '{holder.name}' is row {holder.GetSiblingIndex()} "
 		               + $"of {panel.childCount} in '{panel.name}', "
 		               + $"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, "
 		               + $"with {holder.childCount} children.");
@@ -313,7 +337,9 @@ public class PauseMenuButtons
 
 	private static Color QuickResetColor()
 	{
-		return Plugin.Instance.MyConfig.QuickReset.Value ? Color.Style.Action.Resume : Color.Style.Action.Stop;
+		Color hunt = Color.HudZeepkist.Medal.Author;
+
+		return Plugin.Instance.MyConfig.QuickReset.Value ? hunt : Color.Lerp(hunt, Color.black, _offShade);
 	}
 
 	private static string QuickResetLabel()

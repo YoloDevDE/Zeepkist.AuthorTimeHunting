@@ -125,7 +125,7 @@ public static class UiWidgets
 	{
 		if (!enabled)
 		{
-			gui.Canvas.Rect(rect, Color.Style.Surface.Track, rect.H * 0.2f);
+			DisabledFace(gui, rect);
 			UiIcons.Draw(gui, Glyph(rect), icon, Color.Style.Text.Muted);
 
 			return false;
@@ -134,6 +134,19 @@ public static class UiWidgets
 		uint id = gui.GetNextControlId();
 		bool focused = UiFocus.Register(id, rect);
 		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		ImRect drawn = ButtonFace(gui, rect, id, focused);
+
+		UiIcons.Draw(gui, Glyph(drawn), icon, accent);
+
+		return clicked;
+	}
+
+	/// <summary>
+	///     The outlined face a plain button stands on, lifted under the pointer and sunk while held. Returns where
+	///     the face ended up, which is where the button's content goes.
+	/// </summary>
+	public static ImRect ButtonFace(ImGui gui, ImRect rect, uint id, bool focused)
+	{
 		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
 		float press = UiMotion.Press(id, gui.IsControlActive(id));
 
@@ -141,9 +154,14 @@ public static class UiWidgets
 
 		Outline(gui, drawn, drawn.H * 0.2f);
 		gui.Canvas.Rect(drawn, Face(hover, press), drawn.H * 0.2f);
-		UiIcons.Draw(gui, Glyph(drawn), icon, accent);
 
-		return clicked;
+		return drawn;
+	}
+
+	/// <summary>The flat face of a plain button that cannot be pressed right now.</summary>
+	public static void DisabledFace(ImGui gui, ImRect rect)
+	{
+		gui.Canvas.Rect(rect, Color.Style.Surface.Track, rect.H * 0.2f);
 	}
 
 	/// <summary>

@@ -41,6 +41,9 @@ public static class RunBarBand
 	/// <summary>How big the skip's cost is, as a multiple of the theme's text.</summary>
 	private const float _costSize = 0.85f;
 
+	/// <summary>The room inside the skip button on either side of what is on it, in rows.</summary>
+	private const float _skipPadRows = 0.3f;
+
 	/// <summary>The room inside the tab around the controls, in rows.</summary>
 	private const float _tabPadRows = 0.25f;
 
@@ -222,28 +225,74 @@ public static class RunBarBand
 		return count == 0 ? UiText.Muted(gui) : colour;
 	}
 
-	/// <summary>The skip as a button: what it costs, and beside it the badge that says why.</summary>
-	private static bool SkipButton(ImGui gui, ImRect rect, RunHudView view, bool racing, MedalArt medals)
+	/// <summary>
+	///     The skip as a plain button, as wide as what is on it: what it costs, and beside it the badge that says
+	///     why.
+	/// </summary>
+	private static bool SkipButton(ImGui gui, ImRect section, RunHudView view, bool racing, MedalArt medals)
 	{
-		uint id = gui.GetNextControlId();
-		bool clicked = gui.InvisibleButton(id, rect);
-		float size = gui.Style.Layout.TextSize * _costSize;
-		float badge = gui.GetRowHeight() * _iconRows;
-		float gap = gui.Style.Layout.InnerSpacing;
-		float text = Mathf.Min(UiText.Width(gui, view.NextSkip, size), rect.W - badge - gap);
-		float x = rect.Center.x - (text + gap + badge) * 0.5f;
-		float line = UiText.LineHeight(gui, size);
+		float row = gui.GetRowHeight();
+		float width = CostWidth(gui, view) + gui.Style.Layout.InnerSpacing + row * (_iconRows + _skipPadRows * 2f);
+		ImRect rect = Centered(section, Mathf.Min(width, section.W), Mathf.Min(row * ButtonRows, section.H));
 
-		if (racing && gui.IsControlHovered(id))
+		if (!racing)
 		{
-			gui.Canvas.Rect(rect, Color.Style.Surface.TileHovered, Radius(gui));
+			UiWidgets.DisabledFace(gui, rect);
+			SkipContent(gui, rect, view, UiText.Muted(gui), medals);
+
+			return false;
 		}
 
-		UiText.Draw(gui, view.NextSkip, racing ? view.SkipCostColour : UiText.Muted(gui),
-			new ImRect(x, rect.Center.y - line * 0.5f, text, line), size, 0f);
-		ControlPanel.SkipBadge(gui, new ImRect(x + text + gap, rect.Center.y - badge * 0.5f, badge, badge),
-			view.NextSkipKind, medals, view.Goal, view.SkipMedal);
+		uint id = gui.GetNextControlId();
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		ImRect drawn = UiWidgets.ButtonFace(gui, rect, id, focused);
 
-		return clicked && racing;
+		SkipContent(gui, drawn, view, view.SkipCostColour, medals);
+
+		return clicked;
+	}
+
+	private static void SkipContent(ImGui gui, ImRect rect, RunHudView view, Color32 colour, MedalArt medals)
+	{
+		float row = gui.GetRowHeight();
+		float badge = row * _iconRows;
+		float gap = gui.Style.Layout.InnerSpacing;
+		float cost = Mathf.Min(CostWidth(gui, view), rect.W - row * _skipPadRows * 2f - badge - gap);
+		float x = rect.Center.x - (cost + gap + badge) * 0.5f;
+
+		Cost(gui, new ImRect(x, rect.Y, cost, rect.H), view, colour);
+		ControlPanel.SkipBadge(gui, new ImRect(x + cost + gap, rect.Center.y - badge * 0.5f, badge, badge),
+			view.NextSkipKind, medals, view.Goal, view.SkipMedal);
+	}
+
+	/// <summary>A penalty is a time, so it reads like the clock. Every other cost is a word.</summary>
+	private static void Cost(ImGui gui, ImRect cell, RunHudView view, Color32 colour)
+	{
+		if (view.NextSkipKind == SkipKind.Penalty)
+		{
+			float height = gui.GetRowHeight() * DigitRows;
+
+			UiSegments.Draw(gui, new ImRect(cell.X, cell.Center.y - height * 0.5f, cell.W, height), view.NextSkip,
+				colour, Color.Style.Surface.Track);
+
+			return;
+		}
+
+		float size = gui.Style.Layout.TextSize * _costSize;
+		float line = UiText.LineHeight(gui, size);
+
+		UiText.Draw(gui, view.NextSkip, colour, new ImRect(cell.X, cell.Center.y - line * 0.5f, cell.W, line), size,
+			0f);
+	}
+
+	private static float CostWidth(ImGui gui, RunHudView view)
+	{
+		if (view.NextSkipKind == SkipKind.Penalty)
+		{
+			return UiSegments.Width(view.NextSkip, gui.GetRowHeight() * DigitRows);
+		}
+
+		return UiText.Width(gui, view.NextSkip, gui.Style.Layout.TextSize * _costSize);
 	}
 }

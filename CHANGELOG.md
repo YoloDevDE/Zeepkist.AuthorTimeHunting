@@ -43,17 +43,18 @@ This one stops trying. ATH now draws its own game.
 - **Nine gamemodes, on cards.** A hunt is now a mode you pick rather than the only thing the mod does. Play shows
   them as cards, each with its symbol and a line saying what it is: **Normal** and **Classic** side by side on top,
   the other seven in a grid under them. The medal hunts wear their medal. Click one, read its rules, start.
-  - **Normal** - the main hunt. An hour, random levels, and when the clock runs out mid-run you are in overtime:
-    finish under the author time to still take it. Quickstart and `/ath start` start this one.
-  - **Classic** - the hunt as it always was. When the clock hits zero, it is over, even in the middle of a run.
-  - **Custom** - Normal on your own terms: how long the hunt runs, what a skip costs, how many free skips you get.
-  - **Casual** - for grinding the author times of a playlist you picked yourself. Set the lobby's playlist and drive
-    it in order. No clock and every skip is free - the Run Bar counts the time you have played instead, and the hunt
-    ends with the playlist's last level. Want the pressure back? Turn the clock on and set it up like Custom.
-  - **Unbeaten AT** - levels whose author time nobody has beaten yet. Be the first.
-  - **Uncharted** - levels nobody has a single record on. No ghosts, no replays, just you and the author.
-  - **Expert** and **Apex** - beat the game's expert or apex medal on levels GTR has them for.
-  - **World Record** - beat the world record. The hardest hunt there is.
+    - **Normal** - the main hunt. An hour, random levels, and when the clock runs out mid-run you are in overtime:
+      finish under the author time to still take it. Quickstart and `/ath start` start this one.
+    - **Classic** - the hunt as it always was. When the clock hits zero, it is over, even in the middle of a run.
+    - **Custom** - Normal on your own terms: how long the hunt runs, what a skip costs, how many free skips you get.
+    - **Casual** - for grinding the author times of a playlist you picked yourself. Pick one of your saved playlists on
+      the Play page - the hunt cannot start without one, and remembers it for next time - and drive it in order. No
+      clock and every skip is free - the Run Bar counts the time you have played instead, and the hunt
+      ends with the playlist's last level. Want the pressure back? Turn the clock on and set it up like Custom.
+    - **Unbeaten AT** - levels whose author time nobody has beaten yet. Be the first.
+    - **Uncharted** - levels nobody has a single record on. No ghosts, no replays, just you and the author.
+    - **Expert** and **Apex** - beat the game's expert or apex medal on levels GTR has them for.
+    - **World Record** - beat the world record. The hardest hunt there is.
 - **The medal you hunt is the medal you see.** In an Apex hunt the race timer, the finish, the Level Card, the Run Bar
   and the results show the apex medal where the author medal used to be, and the medal one below it takes gold's
   place: beat the expert medal and you skip on for free. Expert hunts skip free on the author time, world record hunts
@@ -75,7 +76,8 @@ This one stops trying. ATH now draws its own game.
   beat the author time, next level. Then your items as cards, each with its symbol, what it does and what it costs:
   Free Skip, Gold Skip, Penalty Skip, Broken, Pause and Overtime. Then what every color on the HUD means. At the bottom,
   the first level with its picture, its author and the times to beat. Your first hunt of a session counts down from
-  fifteen, so you can read it all - or press Start to go now; after that it counts down from seven. It closes when the game's
+  fifteen, so you can read it all - or press Start to go now; after that it counts down from seven. It closes when the
+  game's
   loading screen takes over.
 - **The first level is ready before you are.** As soon as the game is up, ATH picks the first level of your next hunt
   and downloads it, so its picture is in the Start Window from the first second. The next one is prepared as soon as a
@@ -159,15 +161,16 @@ This one stops trying. ATH now draws its own game.
   when time gets short, red once a penalty skip would end the run, blinking red through the last ten seconds, and
   orange in overtime. No glow while there is time to spare.
 - **ATH in the pause menu.** Press Escape or Start during a run and the game's own pause menu has ATH's buttons
-  under Photo Mode, each in its Run Controls color and with its icon: Skip, Broken, then Pause, Restart and End Hunt
-  side by side, then Quick Reset. Each one is greyed out when it makes no sense right now, like Skip in overtime.
+  right above Continue, all in the hunt's purple: Quick Reset, then Pause, Restart and End Hunt as icons side by
+  side, then Skip and Broken side by side. Each one is greyed out when it makes no sense right now, like Skip in
+  overtime.
   Quick Reset says On or Off and flips right there. The clock runs on while the menu is open, but Skip and Pause
   hand that time back - looking for the button costs you nothing.
 - **Quick Reset.** On by default: after the author time, respawn and the next level comes. Switch it in the Start
   Window, in the pause menu or in the ATH Menu. Turned off, a respawn only respawns and ATH Skip in the pause menu
   moves on.
-- **Keep driving after the author time.** The race results after an author time read **Stay on this map for a
-  while**, **Next Level** and Quit. Pick Stay and the level stays yours to drive, with the clock stopped and nothing
+- **Keep driving after the author time.** The race results after an author time read **Grind This Level**, **Next
+  Level** and Quit. Pick Grind and the level stays yours to drive, with the clock stopped and nothing
   counted - no attempts, no crashes. Next Level has the focus, so respawning twice or respawn then A both move on. The
   finish panel
   goes once you respawn, the running time comes back, and the start lights count you in without an attempt number.
@@ -180,7 +183,8 @@ This one stops trying. ATH now draws its own game.
   grows and shrinks with them, no scrollbar, and can be dragged anywhere and stays where you put it. Once the author
   time is in, the card says "taken" for it, just like for gold.
 - **The Skip button shows why.** Instead of "Free (AT)" it shows the medal that made the skip free, a blue Supercoin
-  for a free skip, a red skull for a penalty skip and a white one when the skip would end the run.
+  for a free skip, a red skull for a penalty skip and a white one when the skip would end the run. It looks like a
+  button now, rises under the pointer and takes the controller, and a penalty reads in the clock's digital digits.
 - **A cleaner finish.** "Level Completed" sits a little lower, with a green tick, and more room before the medal line.
   The medal is centered on its words, the rows are labelled just AT, You and Gold, and the times are in the game's
   own monospaced font.
@@ -314,6 +318,18 @@ This one stops trying. ATH now draws its own game.
   open the recap again and everything is already there, without a sound.
 
 ### Fixed
+
+- **No more stall on the finish line.** The game rewrites its whole replay file on every personal best, right as you
+  cross the line - on a big file that is a second of frozen screen. During a hunt that write now waits until the
+  level is over.
+
+- **Penalties stay where you took them.** A penalty skip puts its red block right behind the level it was taken on,
+  instead of at the end of the timeline, where the next level slid over it.
+
+- **The controller goes where you point.** Right on Normal in the gamemode cards goes to Classic, not down to Casual.
+
+- **Fewer frog messages in the way.** Run over, overtime, time running low and a missed checkpoint no longer pop up
+  over the Level Card - the Run Bar, the finish panel and the sounds already say so.
 
 - **Overtime author times end the run.** An author time taken in overtime ends the run on the next respawn, with
   Quick Reset on or off - no more skipping to the next level first.

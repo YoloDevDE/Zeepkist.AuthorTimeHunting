@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -11,7 +12,7 @@ namespace AuthorTimeHunting.States.Ath.States;
 /// <summary>
 ///     Waits until the server has the playlist the run is supposed to play. A fixed playlist
 ///     only has to be pushed; a random one has to be drawn first and is retried a few times
-///     before the phase gives up.
+///     before the phase gives up. Either way the first level comes next.
 /// </summary>
 public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(phase, phase.Ath)
 {
@@ -51,18 +52,9 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 	{
 		ZeepkistNetwork.CurrentLobby.RoundTime = _roundTimeSeconds;
 
-		if (!AthController.Ctx.Settings.RandomPlaylist && ZeepkistNetwork.CurrentLobby.Playlist.Count == 0)
-		{
-			FrogNotification.Error("The lobby's playlist is empty - set one before you start");
-			phase.Fail();
-			return;
-		}
-
 		if (!AthController.Ctx.Settings.RandomPlaylist)
 		{
-			await PlaylistService.PushLobbyPlaylist();
-			stopped.ThrowIfCancellationRequested();
-			Controller.InvokeFinish();
+			await PushFixedPlaylist(stopped);
 			return;
 		}
 
@@ -76,6 +68,22 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		}
 
 		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, firstLevel));
+	}
+
+	private async Task PushFixedPlaylist(CancellationToken stopped)
+	{
+		List<OnlineZeeplevel> levels = AthController.Ctx.Settings.Playlist;
+
+		if (levels.Count == 0)
+		{
+			FrogNotification.Error("The playlist has no level the server can play - pick another one");
+			phase.Fail();
+			return;
+		}
+
+		await PlaylistService.StartPlaylist(levels);
+		stopped.ThrowIfCancellationRequested();
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, levels[0]));
 	}
 
 	private async Task<OnlineZeeplevel> DrawFirstLevel(CancellationToken stopped)

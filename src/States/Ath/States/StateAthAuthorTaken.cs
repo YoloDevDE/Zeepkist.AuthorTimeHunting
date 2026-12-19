@@ -18,6 +18,7 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 	public override void Enter()
 	{
 		AthController.Ctx.CurrentLevel.Stop();
+		AthController.Services.Stay.Refresh();
 	}
 
 	/// <summary>Keeps the level to drive on: from here a respawn only respawns.</summary>

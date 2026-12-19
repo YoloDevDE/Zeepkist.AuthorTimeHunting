@@ -1,7 +1,6 @@
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
-using AuthorTimeHunting.Util;
 using UnityEngine;
 using ZeepkistClient;
 using ZeepkistNetworking;
@@ -49,11 +48,12 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 	public override void OnCrossedFinishLine(float time)
 	{
+		LogFinishFrame();
+
 		if (!GameStateObserver.AllCheckpointsPassed)
 		{
 			Logger.LogInfo(
 				"StateAthWaitingForFinish: Finish crossed without every checkpoint, the level keeps running.");
-			FrogNotification.Warn("Checkpoint missed - that run does not count");
 
 			return;
 		}
@@ -138,7 +138,6 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		if (AthController.Ctx.CheckAndNotifyTimeRunningLow())
 		{
-			FrogNotification.Info("<b>Time is running low!</b><br>A 'Penalty-Skip' will end the run!", 10f);
 			AthController.Services.Sounds.LastSkip();
 		}
 	}
@@ -161,9 +160,6 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		AthController.Ctx.Overtime = true;
 		AthController.Services.Sounds.Go();
-		FrogNotification.Warn(
-			"<b>OVERTIME!</b><br>Finish under the author time to still take it - once it is out of reach or on a respawn the run ends.",
-			10f);
 		Logger.LogInfo("StateAthWaitingForFinish: The clock ran out mid-attempt, overtime.");
 	}
 
@@ -218,6 +214,17 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		               + $"real {real:F3} s, game {game:F3} s, behind {real - game:F3} s, "
 		               + $"worst frame {_worstFrame * 1000f:F0} ms, cap {Time.maximumDeltaTime * 1000f:F0} ms.");
 		_realStart = -1d;
+	}
+
+	/// <summary>
+	///     How long the game and other mods spent in this frame before ATH heard of the finish. A big number here is
+	///     a hitch on the finish line that is not ATH's own.
+	/// </summary>
+	private static void LogFinishFrame()
+	{
+		double spent = Time.realtimeSinceStartupAsDouble - Time.unscaledTimeAsDouble;
+
+		Logger.LogInfo($"StateAthWaitingForFinish: The finish frame was {spent * 1000d:F0} ms old when ATH got it.");
 	}
 
 	private static int GetMedalRank(LevelStatus status)

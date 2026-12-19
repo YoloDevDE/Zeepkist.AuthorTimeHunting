@@ -43,8 +43,25 @@ public static class GameButtons
 	}
 
 	/// <summary>
-	///     Keeps the label off the icon: as much room on both sides as the icon takes on the left, so the label stays
-	///     centered. Needs the button laid out, because the icon's width follows the button's height.
+	///     Only the icon, centered, for a button too narrow for words. Called again, it only swaps the icon.
+	/// </summary>
+	public static void IconOnly(GenericButton button, UiIcon icon)
+	{
+		Label(button, string.Empty);
+		Icon(button, icon);
+
+		RectTransform rect = (RectTransform)button.transform.Find(_iconName);
+
+		rect.anchorMin = new Vector2(0.5f, rect.anchorMin.y);
+		rect.anchorMax = new Vector2(0.5f, rect.anchorMax.y);
+		rect.pivot = new Vector2(0.5f, 0.5f);
+		rect.anchoredPosition = Vector2.zero;
+	}
+
+	/// <summary>
+	///     Keeps the label off the icon: it is centered in what is left right of the icon, and stays on one line so a
+	///     narrow button never breaks it letter by letter. Needs the button laid out, because the icon's width
+	///     follows the button's height.
 	/// </summary>
 	public static void ClearLabel(GenericButton button)
 	{
@@ -53,7 +70,8 @@ public static class GameButtons
 
 		foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
 		{
-			label.margin = new Vector4(room, label.margin.y, room, label.margin.w);
+			label.margin = new Vector4(room, label.margin.y, _iconInset, label.margin.w);
+			label.enableWordWrapping = false;
 		}
 	}
 

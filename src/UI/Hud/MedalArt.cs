@@ -37,6 +37,16 @@ public class MedalArt : IDisposable
 	/// <summary>In the free skip's blue rather than its own gold, so it does not read as a gold medal.</summary>
 	public Texture2D Supercoin => Copy(UiMedal.Supercoin, () => EmojiSprites.Supercoin);
 
+	public void Dispose()
+	{
+		foreach (Texture2D copy in _copies.Values)
+		{
+			Object.Destroy(copy);
+		}
+
+		_copies.Clear();
+	}
+
 	public Texture2D Of(HuntMedal medal)
 	{
 		return medal switch
@@ -47,16 +57,6 @@ public class MedalArt : IDisposable
 			HuntMedal.Author => Author,
 			_ => Gold
 		};
-	}
-
-	public void Dispose()
-	{
-		foreach (Texture2D copy in _copies.Values)
-		{
-			Object.Destroy(copy);
-		}
-
-		_copies.Clear();
 	}
 
 	/// <summary>The copy made earlier, or a new one. The sprite is only asked for when there is no copy yet.</summary>

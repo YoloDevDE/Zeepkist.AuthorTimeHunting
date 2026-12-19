@@ -2,7 +2,7 @@ using HarmonyLib;
 
 namespace AuthorTimeHunting.Patches;
 
-/// <summary>Puts "Stay on this map for a while" into the game's race results, after the game has focused Retry.</summary>
+/// <summary>Puts "Grind This Level" into the game's race results, after the game has focused Retry.</summary>
 [HarmonyPatch(typeof(RaceResultsUI), nameof(RaceResultsUI.OnOpen))]
 public class RaceResultsUiOpenPatch
 {
