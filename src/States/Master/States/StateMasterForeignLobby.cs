@@ -38,6 +38,21 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode, null));
 	}
 
+	/// <summary>A Community Medal Hunt runs in the lobby the player hosts, whoever else is in it.</summary>
+	public override void OnCommunityStartRequested()
+	{
+		if (!GameStateObserver.IsLobbyHost)
+		{
+			base.OnCommunityStartRequested();
+
+			return;
+		}
+
+		Logger.LogInfo("StateMasterForeignLobby: The player hosts this lobby, the Community Medal Hunt starts in it.");
+		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
+		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Community));
+	}
+
 	/// <summary>Hosted by the player, with nobody else in it - the same as the lobby a start would open.</summary>
 	private static bool IsOwnEmptyLobby()
 	{

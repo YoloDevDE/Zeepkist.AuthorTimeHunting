@@ -47,10 +47,12 @@ public class ModServices
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground);
+		Watch = new CommunityWatch(GameState);
+		CommunityOverlay = new CommunityOverlay(Watch, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, LevelSummary, Break, Help, Welcome, Menu, MiniMenu, Status, Debug, Loading, Recovery,
-			ResumePrompt
+			RunOverlay, LevelCard, CommunityOverlay, LevelSummary, Break, Help, Welcome, Menu, MiniMenu, Status, Debug,
+			Loading, Recovery, ResumePrompt
 		]);
 		Debug.Cost = FrameCost;
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
@@ -62,6 +64,14 @@ public class ModServices
 	public AthDebugToolbar DebugToolbar { get; }
 
 	public GamemodeRegistry Gamemodes { get; } = new();
+
+	/// <summary>The rules the next Community Medal Hunt starts with, set on the Play page.</summary>
+	public CommunitySettings Community { get; } = new();
+
+	/// <summary>What the lobby's Community Medal Hunt says on its server message, read for the HUD.</summary>
+	public CommunityWatch Watch { get; }
+
+	public CommunityOverlay CommunityOverlay { get; }
 
 	public LocalLevelCacheService LocalLevelCache { get; } = new();
 	public GraphQLService GraphQL { get; } = new();

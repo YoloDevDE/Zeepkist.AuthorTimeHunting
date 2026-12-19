@@ -5,6 +5,8 @@ public enum UiMedal
 {
 	Author,
 	Gold,
+	Silver,
+	Bronze,
 	Expert,
 	Apex,
 	WorldRecord,

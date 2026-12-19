@@ -10,6 +10,9 @@ public static class AthRequests
 {
 	public static event Action StartRequested;
 
+	/// <summary>Start a Community Medal Hunt in the lobby the player hosts.</summary>
+	public static event Action CommunityStartRequested;
+
 	/// <summary>Carry on with the run a quit or a lost connection left behind.</summary>
 	public static event Action ResumeRequested;
 
@@ -22,6 +25,11 @@ public static class AthRequests
 	public static void Start()
 	{
 		StartRequested?.Invoke();
+	}
+
+	public static void StartCommunity()
+	{
+		CommunityStartRequested?.Invoke();
 	}
 
 	public static void Resume()

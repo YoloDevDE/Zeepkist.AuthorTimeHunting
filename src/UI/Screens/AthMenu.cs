@@ -534,7 +534,8 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		Start();
+		Visible = false;
+		_play.Start();
 	}
 
 	private void DrawSettings(ImGui gui)

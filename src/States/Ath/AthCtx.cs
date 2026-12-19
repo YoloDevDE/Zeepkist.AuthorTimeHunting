@@ -182,22 +182,6 @@ public class AthCtx
 	}
 
 	/// <summary>
-	///     What a medal takes on this level. Only the level pool knows the world record and the medals past the author;
-	///     a medal it does not know is 0.
-	/// </summary>
-	private static double TimeOf(HuntMedal medal, LevelScriptableObject level, LevelItem drawn)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => drawn?.WorldRecordTime ?? 0f,
-			HuntMedal.Apex => drawn?.ApexTime ?? 0f,
-			HuntMedal.Expert => drawn?.ExpertTime ?? 0f,
-			HuntMedal.Author => level.TimeAuthor,
-			_ => level.TimeGold
-		};
-	}
-
-	/// <summary>
 	///     The level a resumed run was left on, if it is the one that loaded. Either way the resume is used up; a
 	///     level that did not come back stays in the run as broken, so its attempts and its time on the clock stay.
 	/// </summary>
@@ -235,8 +219,8 @@ public class AthCtx
 	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>
 	private Level NewLevel(LevelScriptableObject level, LevelItem drawn)
 	{
-		double target = TimeOf(Settings.Goal, level, drawn);
-		double skip = TimeOf(Settings.SkipMedal, level, drawn);
+		double target = RunSettings.TimeOf(Settings.Goal, level, drawn);
+		double skip = RunSettings.TimeOf(Settings.SkipMedal, level, drawn);
 		ulong workshopId = WorkshopIdOf(level, drawn);
 
 		if (target > 0d && skip > 0d)

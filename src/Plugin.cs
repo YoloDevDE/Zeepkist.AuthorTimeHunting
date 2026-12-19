@@ -124,6 +124,7 @@ public class Plugin : BaseUnityPlugin
 		Services.WorldRecordMedal.Dispose();
 		Services.Medals.Dispose();
 		UiIconAtlas.Release();
+		Services.Watch.Dispose();
 		Services.GameState.Dispose();
 		Services.Trace.Dispose();
 		Services.Health.Dispose();

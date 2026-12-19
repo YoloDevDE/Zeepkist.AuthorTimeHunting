@@ -1,5 +1,4 @@
 using System;
-using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -314,7 +313,7 @@ public class MiniMenu : IZeepGUIDrawer
 		}
 
 		Visible = false;
-		AthRequests.Start();
+		_play.Start();
 	}
 
 	private void DrawSettings(ImGui gui)

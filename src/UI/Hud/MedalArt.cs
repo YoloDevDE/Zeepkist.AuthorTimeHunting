@@ -31,6 +31,10 @@ public class MedalArt : IDisposable
 
 	public Texture2D Gold => Copy(UiMedal.Gold, () => GameSprites.GoldMedal);
 
+	public Texture2D Silver => Copy(UiMedal.Silver, () => GameSprites.SilverMedal);
+
+	public Texture2D Bronze => Copy(UiMedal.Bronze, () => GameSprites.BronzeMedal);
+
 	public Texture2D Expert => Copy(UiMedal.Expert, () => EmojiSprites.ExpertMedal);
 
 	public Texture2D Apex => Copy(UiMedal.Apex, () => EmojiSprites.ApexMedal);
@@ -61,6 +65,8 @@ public class MedalArt : IDisposable
 			HuntMedal.Apex => Apex,
 			HuntMedal.Expert => Expert,
 			HuntMedal.Author => Author,
+			HuntMedal.Silver => Silver,
+			HuntMedal.Bronze => Bronze,
 			_ => Gold
 		};
 	}

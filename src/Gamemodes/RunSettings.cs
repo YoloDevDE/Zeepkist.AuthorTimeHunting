@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.Entities;
 using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Gamemodes;
@@ -57,6 +58,8 @@ public class RunSettings
 			HuntMedal.Apex => "Apex",
 			HuntMedal.Expert => "Expert",
 			HuntMedal.Author => "Author Time",
+			HuntMedal.Silver => "Silver",
+			HuntMedal.Bronze => "Bronze",
 			_ => "Gold"
 		};
 	}
@@ -70,7 +73,27 @@ public class RunSettings
 			HuntMedal.Apex => "APEX",
 			HuntMedal.Expert => "EXP",
 			HuntMedal.Author => "AT",
+			HuntMedal.Silver => "S",
+			HuntMedal.Bronze => "B",
 			_ => "G"
+		};
+	}
+
+	/// <summary>
+	///     What a medal takes on this level. Only the level pool knows the world record and the medals past the author;
+	///     a medal it does not know is 0.
+	/// </summary>
+	public static double TimeOf(HuntMedal medal, LevelScriptableObject level, LevelItem drawn)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => drawn?.WorldRecordTime ?? 0f,
+			HuntMedal.Apex => drawn?.ApexTime ?? 0f,
+			HuntMedal.Expert => drawn?.ExpertTime ?? 0f,
+			HuntMedal.Author => level.TimeAuthor,
+			HuntMedal.Silver => level.TimeSilver,
+			HuntMedal.Bronze => level.TimeBronze,
+			_ => level.TimeGold
 		};
 	}
 }

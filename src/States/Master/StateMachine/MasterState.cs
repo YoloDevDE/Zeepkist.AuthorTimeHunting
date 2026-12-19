@@ -56,6 +56,12 @@ public abstract class MasterState : StateBase
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, saved));
 	}
 
+	/// <summary>A Community Medal Hunt only starts in a lobby the player hosts.</summary>
+	public virtual void OnCommunityStartRequested()
+	{
+		FrogNotification.Warn("Host a lobby to start a Community Medal Hunt");
+	}
+
 	public virtual void OnRestartRequested()
 	{
 		OnStartRequested();

@@ -38,6 +38,8 @@ public class LevelItem
 			HuntMedal.Apex => ApexTime,
 			HuntMedal.Expert => ExpertTime,
 			HuntMedal.Author => ValidationTimeAuthor,
+			HuntMedal.Silver => 0f,
+			HuntMedal.Bronze => 0f,
 			_ => ValidationTimeGold
 		};
 	}
