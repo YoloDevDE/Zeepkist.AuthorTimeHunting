@@ -1,12 +1,13 @@
 namespace AuthorTimeHunting.UI.Toolkit;
 
-/// <summary>Which of the game's medals, or its Supercoin, a panel wants to draw.</summary>
+/// <summary>Which of the game's medals, or one of its coins, a panel wants to draw.</summary>
 public enum UiMedal
 {
 	Author,
 	Gold,
 	Expert,
 	Apex,
-	RedApex,
-	Supercoin
+	WorldRecord,
+	Supercoin,
+	Coin
 }

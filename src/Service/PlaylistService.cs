@@ -57,20 +57,7 @@ public class PlaylistService
 	private static List<OnlineZeeplevel> CurrentLobbyPlaylist => ZeepkistNetwork.CurrentLobby.Playlist;
 	private static int CurrentPlaylistIndex => ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
 
-	/// <summary>
-	///     The returned task completes once the server has taken the playlist, up to the rate limit later,
-	///     and fails when the server keeps rejecting it.
-	/// </summary>
-	public Task StartNewPlaylist(OnlineZeeplevel initialLevel)
-	{
-		Logger.LogInfo(
-			$"PlaylistService: Starting a new playlist from index {CurrentPlaylistIndex} of {CurrentLobbyPlaylist.Count} entries with {Describe(initialLevel)}.");
-		WarnIfUnplayable(initialLevel);
-
-		return StartPlaylist([initialLevel]);
-	}
-
-	/// <summary>The returned task carries the same promise as <see cref="StartNewPlaylist" />'s.</summary>
+	/// <summary>The returned task carries the same promise as <see cref="StartPlaylist" />'s.</summary>
 	public Task AddLevelToCurrentPlaylist(OnlineZeeplevel level)
 	{
 		WarnIfUnplayable(level);
@@ -86,7 +73,7 @@ public class PlaylistService
 		return QueueServerPlaylistUpdate();
 	}
 
-	/// <summary>The returned task carries the same promise as <see cref="StartNewPlaylist" />'s.</summary>
+	/// <summary>The returned task carries the same promise as <see cref="StartPlaylist" />'s.</summary>
 	public Task ReplaceLevelInCurrentPlaylist(OnlineZeeplevel oldLevel, OnlineZeeplevel newLevel)
 	{
 		int index = Intent().FindIndex(old => old.UID == oldLevel.UID);
@@ -109,12 +96,13 @@ public class PlaylistService
 	}
 
 	/// <summary>
-	///     A whole playlist at once, starting from its first level. The returned task carries the same promise as
-	///     <see cref="StartNewPlaylist" />'s.
+	///     A whole playlist at once, starting from its first level. The returned task completes once the server has
+	///     taken the playlist, up to the rate limit later, and fails when the server keeps rejecting it.
 	/// </summary>
 	public Task StartPlaylist(List<OnlineZeeplevel> levels)
 	{
 		Logger.LogInfo($"PlaylistService: Starting a playlist of {levels.Count} levels with {Describe(levels[0])}.");
+		levels.ForEach(WarnIfUnplayable);
 
 		_intended = new List<OnlineZeeplevel>(levels);
 		WriteIntendedToLobby();

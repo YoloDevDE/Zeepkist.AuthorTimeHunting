@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
@@ -31,7 +32,13 @@ public class AthController : StateMachineBase
 		Services = services;
 		Gamemode = gamemode;
 		Ctx = resume == null ? new AthCtx(gamemode.CreateSettings()) : new AthCtx(resume);
-		RandomLevels = services.CreateRandomLevelService(Ctx.Settings.Pool);
+		RandomLevels = services.CreateRandomLevelService(Ctx.Settings);
+
+		if (resume != null)
+		{
+			PickUp(resume);
+		}
+
 		InitialState = new StateAthStarting(this);
 		FinalState = new StateAthStopping(this);
 
@@ -156,6 +163,24 @@ public class AthController : StateMachineBase
 
 		Object.Destroy(_behaviour.gameObject);
 		_behaviour = null;
+	}
+
+	/// <summary>A resumed run draws none of the levels it has already had, and says where it picks up.</summary>
+	private void PickUp(RunSnapshot saved)
+	{
+		RandomLevels.Exclude(saved.Levels.Select(level => level.Uid));
+
+		LevelSnapshot unfinished = saved.Unfinished;
+
+		if (unfinished == null)
+		{
+			Logger.LogInfo($"AthController: Resuming after {saved.Levels.Count} levels, on a new one.");
+			return;
+		}
+
+		RandomLevels.Exclude([unfinished.Uid]);
+		Logger.LogInfo($"AthController: Resuming after {saved.Levels.Count} levels, on '{unfinished.Name}' "
+		               + $"(UID {unfinished.Uid}, workshop {unfinished.WorkshopId}).");
 	}
 
 	private void TickWhileRunning()

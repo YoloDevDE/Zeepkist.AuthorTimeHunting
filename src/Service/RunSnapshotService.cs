@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.Util;
 using ZeepSDK.Storage;
 
 namespace AuthorTimeHunting.Service;
@@ -17,9 +19,6 @@ public class RunSnapshotService
 	private const string _name = "resume";
 
 	private readonly IModStorage _storage;
-
-	/// <summary>The snapshot the menu last put in front of the player, so each run left behind is offered once.</summary>
-	private DateTime _offeredAt;
 
 	public RunSnapshotService(IModStorage storage)
 	{
@@ -56,17 +55,21 @@ public class RunSnapshotService
 		_storage.DeleteJsonFile(_name);
 	}
 
-	/// <summary>Whether the run left behind has not been offered yet. Asking counts as offering it.</summary>
-	public bool TakeOffer()
+	/// <summary>What the run left behind is: "Normal - 7 levels, 4 AT, 41:12 left - 2026-12-19 14:03".</summary>
+	public string Summary(GamemodeRegistry gamemodes)
 	{
-		if (Saved == null || Saved.SavedAt == _offeredAt)
+		if (Saved == null)
 		{
-			return false;
+			return "";
 		}
 
-		_offeredAt = Saved.SavedAt;
+		string gamemode = gamemodes.Resolve(Saved.GamemodeId)?.DisplayName ?? Saved.GamemodeId;
+		int levels = Saved.Levels.Count + (Saved.Unfinished == null ? 0 : 1);
+		string clock = TimeFormatter.FormatDuration((int)Saved.ClockMs);
+		string clockText = Saved.Settings.Timed ? $"{clock} left" : $"{clock} played";
 
-		return true;
+		return $"{gamemode} - {levels} levels, {Saved.TargetMedals} {Saved.Settings.GoalLabel}, {clockText} - "
+		       + Saved.SavedAt.ToString("yyyy-MM-dd HH:mm");
 	}
 
 	private RunSnapshot Load()

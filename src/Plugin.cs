@@ -121,6 +121,7 @@ public class Plugin : BaseUnityPlugin
 		Services.Loading.Dispose();
 		Services.Thumbnail.Dispose();
 		Services.MenuBackground.Dispose();
+		Services.WorldRecordMedal.Dispose();
 		Services.Medals.Dispose();
 		UiIconAtlas.Release();
 		Services.GameState.Dispose();

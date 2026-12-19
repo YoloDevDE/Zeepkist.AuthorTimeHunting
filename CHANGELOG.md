@@ -26,6 +26,12 @@ This one stops trying. ATH now draws its own game.
   out what the mod just told you. Escape closes it again, the buttons are solid rather than a wash over the picture
   behind them, and they light up and sink under the pointer like buttons in a game should. The heading sits on a dark
   panel, so no part of the picture behind it can swallow it; the buttons stand on the picture itself.
+- **Menu tiles that feel like a game.** Every tile has its own symbol, a colored stripe down its edge and its name in
+  capitals. Under the pointer or the controller it grows a little, its edge lights up and an arrow points the way.
+  Quickstart is filled in green, so the button to just start is the first thing you see. At the bottom, key caps show
+  what A, B and Escape do. The gamemode cards on the Play page look the same way: the chosen one is filled, keeps its
+  edge lit and wears a check. Start Hunt is a big green tile that names the mode it starts, and when it is gray it says
+  why. Uncharted shows the game's coin.
 - **The menu takes a controller.** The d-pad or stick moves a white frame from button to button, A presses, B goes
   back a page or closes the menu. Left and right change a number or the gamemode. While the menu is open the stick
   no longer steers your soapbox, and the game's own menu behind it stays still. A long page like Settings scrolls
@@ -66,7 +72,7 @@ This one stops trying. ATH now draws its own game.
   medal counts, the loading screen, the next level's preview, the leaderboard and the results show the apex medal where
   the author medal used to be, and the medal one below it takes gold's place: beat the expert medal and you skip on for
   free. Expert hunts skip free on the author time, world record hunts on the apex medal. The world record has no medal
-  of its own, so it wears the apex medal in red.
+  of its own, so it wears the game's secret medal, given to ATH by the game's developer.
 - **A run has a shape.** Briefing, hunt, level summary, results. You are told what the run is worth before it starts,
   you are shown where you stand between levels, and you get a full report at the end instead of a line in the chat.
 - **The mod runs the lobby.** ATH hosts the hunt itself now, so nothing outside the run can move the playlist out from
@@ -94,11 +100,16 @@ This one stops trying. ATH now draws its own game.
 ### The hunt, while you are driving it
 
 - **Resume a run.** Quitting to the menu, losing the connection or even a crash no longer throws an hour away. ATH
-  keeps the run as you drive it, and the next time you are on the main menu it asks: **ATH run detected - Resume or
-  Stop?** The same question waits on the Play page until you answer it. Resume opens a fresh lobby and puts you back
-  on the level you left, with your medals, skips, attempts and the clock exactly where they were - the time you were
-  away does not count. Stop puts the run in your history, marked as aborted. A new hunt only starts once the old one
-  is resumed or stopped.
+  keeps the run as you drive it, and every time you come to the main menu or into a lobby - your own or someone
+  else's - a popup asks: **Unfinished run - Resume, Stop or Later?** The same question waits on the Play page until
+  you answer it. Resume opens a fresh lobby with a start window of its own: the level you left, big, with your
+  attempts, crashes, best time and time spent on it, then the run so far - levels, medals, skips, free skips left - and
+  the time you have left. Then it puts you back on that level, with your medals, skips, attempts
+  and the clock exactly where they were - the time you were away does not count. The lobby's playlist holds the levels
+  you had already driven too, so a saved playlist still has the whole run. From someone else's lobby it leaves
+  first and gives the game a moment before opening the new one. Should the level you left not come back, it stays in
+  the run as broken, its time still on the clock, and the hunt goes on. Stop puts the run in your history, marked as
+  aborted. A new hunt only starts once the old one is resumed or stopped.
 - **Overtime.** This one is new, and it changes how a hunt ends: when the clock hits zero in the middle of a run,
   the hunt is no longer over on the spot. You are in **overtime**, like a tied game in Rocket League - the clock says
   OVERTIME, the Run Bar and the Level Card glow orange, and the run you are on still counts. Finish it under the author
@@ -186,7 +197,7 @@ This one stops trying. ATH now draws its own game.
   Window, in the pause menu or in the ATH Menu. Turned off, a respawn only respawns and ATH Skip in the pause menu
   moves on.
 - **Keep driving after the author time.** The race results after an author time read **Grind This Level**, **Next
-  Level** and Quit. Pick Grind and the level stays yours to drive, with the clock stopped and nothing
+  Level** and Quit, side by side. Pick Grind and the level stays yours to drive, with the clock stopped and nothing
   counted - no attempts, no crashes. Next Level has the focus, so respawning twice or respawn then A both move on. The
   finish panel
   goes once you respawn, the running time comes back, and the start lights count you in without an attempt number.

@@ -51,6 +51,12 @@ public class RandomLevelService
 	private List<LevelItem> CachedLevels { get; } = new();
 	private List<LevelItem> PlayedLevels { get; } = new();
 
+	/// <summary>Levels this pool must never hand out, such as the ones a resumed run has already had.</summary>
+	public void Exclude(IEnumerable<string> levelUids)
+	{
+		FetchedLevelUids.UnionWith(levelUids);
+	}
+
 	/// <summary>Where the level with this uid came from, or null if this pool never handed it out.</summary>
 	public string SourceOf(string levelUid)
 	{

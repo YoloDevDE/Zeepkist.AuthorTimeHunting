@@ -14,6 +14,9 @@ public static class EmojiSprites
 	/// <summary>The coin a free skip is paid with.</summary>
 	public static Sprite Supercoin => _zeepkist2.Glyph("Supercoin");
 
+	/// <summary>The coin Uncharted, the hunt on levels without a record, is shown with.</summary>
+	public static Sprite Coin => _zeepkist2.Glyph("Coin2");
+
 	public static Sprite ExpertMedal => _zeepkist2.Glyph("ExpertMedal");
 
 	public static Sprite ApexMedal => _zeepkist2.Glyph("ApexMedal");

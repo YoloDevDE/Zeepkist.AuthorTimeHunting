@@ -18,5 +18,8 @@ public enum UiIcon
 	Hourglass,
 	Sliders,
 	Playlist,
-	Back
+	Back,
+	Gear,
+	Exit,
+	People
 }

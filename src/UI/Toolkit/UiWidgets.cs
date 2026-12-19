@@ -238,37 +238,33 @@ public static class UiWidgets
 	}
 
 	/// <summary>
-	///     One choice on a fullscreen menu: what it does, and a line saying what that means, on a tile the whole of
-	///     which is the button.
+	///     One choice on a fullscreen menu: its symbol, what it does, and a line saying what that means, on a tile the
+	///     whole of which is the button. Under the pointer it grows, lights its edge in the accent and points onward.
 	/// </summary>
-	public static bool Card(ImGui gui, ImRect rect, string title, string caption, Color32 accent, bool enabled)
+	public static bool Card(ImGui gui, ImRect rect, UiIcon icon, string title, string caption, Color32 accent,
+		bool enabled)
 	{
 		if (!enabled)
 		{
-			DrawCard(gui, rect, title, caption, Color.Style.Text.Muted, Color.Style.Surface.Track,
-				Color.Style.Text.Muted);
+			DrawCard(gui, rect, icon, title, caption, Color.Style.Surface.Track, Color.Style.Text.Muted,
+				Color.Style.Text.Muted, 0f);
 
 			return false;
 		}
 
-		uint id = gui.GetNextControlId();
-		bool focused = UiFocus.Register(id, rect);
-		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
-		float press = UiMotion.Press(id, gui.IsControlActive(id));
+		return CardButton(gui, rect, icon, title, caption, accent, false);
+	}
 
-		ImRect drawn = Lift(rect, hover, press);
-
-		Outline(gui, drawn, drawn.H * 0.1f);
-		DrawCard(gui, drawn, title, caption, accent, Face(hover, press), Color.Style.Text.Strong);
-
-		return clicked;
+	/// <summary>The same tile filled with its accent: the one choice on a menu that says "start here".</summary>
+	public static bool PrimaryCard(ImGui gui, ImRect rect, UiIcon icon, string title, string caption, Color32 accent)
+	{
+		return CardButton(gui, rect, icon, title, caption, accent, true);
 	}
 
 	/// <summary>
-	///     One gamemode on the Play page: its symbol, its name and a line under it, on a tile the whole of which is the
-	///     button. The chosen one is filled with the accent. <paramref name="symbol" /> draws into the square it is
-	///     given, in the color it is given.
+	///     One gamemode on the Play page, in the same raised block as <see cref="Card" />. The chosen one is filled
+	///     with the accent, keeps its edge lit and wears a check. <paramref name="symbol" /> draws into the square it
+	///     is given, in the color it is given.
 	/// </summary>
 	public static bool ModeCard(ImGui gui, ImRect rect, Action<ImRect, Color32> symbol, string title, string tagline,
 		Color32 accent, bool chosen)
@@ -278,20 +274,22 @@ public static class UiWidgets
 		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
 		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
 		float press = UiMotion.Press(id, gui.IsControlActive(id));
+		float lit = chosen ? 1f : hover;
 
-		ImRect drawn = Lift(rect, hover, press);
+		ImRect drawn = Grow(rect, hover, press);
 
-		Outline(gui, drawn, drawn.H * 0.12f);
+		gui.Canvas.RectOutline(new ImRect(drawn.X - 2f, drawn.Y - 2f, drawn.W + 4f, drawn.H + 4f),
+			Color32.Lerp(Color.Style.Surface.Outline, accent, lit), 1f + 2f * lit, drawn.H * 0.1f);
 
 		if (chosen)
 		{
 			DrawModeCard(gui, drawn, symbol, title, tagline, Shade(accent, hover, press), Color.Style.Surface.White,
-				Color.Style.Surface.White);
+				Color.Style.Surface.White, true);
 
 			return clicked;
 		}
 
-		DrawModeCard(gui, drawn, symbol, title, tagline, Face(hover, press), accent, Color.Style.Text.Strong);
+		DrawModeCard(gui, drawn, symbol, title, tagline, Face(hover, press), accent, Color.Style.Text.Strong, false);
 
 		return clicked;
 	}
@@ -561,47 +559,142 @@ public static class UiWidgets
 		return Color32.Lerp(lit, Lighten(accent, 0.75f), press);
 	}
 
-	/// <summary>The symbol on the left, the name beside it and the tagline under the name.</summary>
+	/// <summary>
+	///     The stripe and band of <see cref="DrawCard" />, the symbol beside the stripe, the name in capitals with the
+	///     tagline under it, and a check in the top right corner of the chosen one.
+	/// </summary>
 	private static void DrawModeCard(ImGui gui, ImRect rect, Action<ImRect, Color32> symbol, string title,
-		string tagline, Color32 back, Color32 symbolColour, Color32 titleColour)
+		string tagline, Color32 back, Color32 accent, Color32 front, bool chosen)
 	{
-		float pad = rect.H * 0.2f;
+		float radius = rect.H * 0.1f;
+		float stripe = Mathf.Max(4f, rect.H * 0.06f);
+		float pad = rect.H * 0.16f;
 		float side = rect.H - pad * 2f;
-		float text = gui.Style.Layout.TextSize;
-		float titleSize = Mathf.Min(text * 1.2f, rect.H * 0.3f);
-		float taglineSize = Mathf.Min(text * 0.8f, rect.H * 0.2f);
+		float check = rect.H * 0.2f;
 
-		gui.Canvas.Rect(rect, back, rect.H * 0.12f);
+		gui.Canvas.Rect(rect, back, radius);
+		DrawCardEdges(gui, rect, accent, stripe, radius);
 
-		ImRect inner = new(rect.X + pad, rect.Y + pad, rect.W - pad * 2f, side);
+		ImRect inner = new(rect.X + stripe + pad, rect.Y + pad, rect.W - stripe - pad * 2f - check, side);
 		ImRect glyph = inner.TakeLeft(side, pad, out ImRect words);
-		ImRect name = words.TakeTop(words.H * 0.55f, 0f, out ImRect line);
 
-		symbol(glyph, symbolColour);
-		UiText.Draw(gui, title, titleColour, name, titleSize, 0f);
-		UiText.Draw(gui, tagline, Color32.Lerp(titleColour, back, 0.35f), line, taglineSize, 0f);
+		symbol(glyph, accent);
+		DrawCardWords(gui, words, title, tagline, front, Color32.Lerp(front, back, 0.35f));
+
+		if (!chosen)
+		{
+			return;
+		}
+
+		UiIcons.Draw(gui, new ImRect(rect.Right - pad * 0.6f - check, rect.Top - pad * 0.6f - check, check, check),
+			UiIcon.Check, front);
 	}
 
-	/// <summary>Top down: title, rule, caption.</summary>
-	private static void DrawCard(ImGui gui, ImRect rect, string title, string caption, Color32 accent,
-		Color32 back, Color32 titleColour)
+	private static bool CardButton(ImGui gui, ImRect rect, UiIcon icon, string title, string caption, Color32 accent,
+		bool filled)
 	{
-		float text = gui.Style.Layout.TextSize;
-		float titleSize = text * 1.2f;
-		float pad = rect.H * 0.1f;
-		float bar = Mathf.Max(2f, rect.H * 0.03f);
+		uint id = gui.GetNextControlId();
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
+		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
+		float press = UiMotion.Press(id, gui.IsControlActive(id));
+
+		ImRect drawn = Grow(rect, hover, press);
+
+		gui.Canvas.RectOutline(new ImRect(drawn.X - 2f, drawn.Y - 2f, drawn.W + 4f, drawn.H + 4f),
+			Color32.Lerp(Color.Style.Surface.Outline, accent, hover), 1f + 2f * hover, drawn.H * 0.1f);
+
+		if (filled)
+		{
+			DrawCard(gui, drawn, icon, title, caption, Shade(accent, hover, press), Color.Style.Surface.White,
+				Color.Style.Surface.White, hover);
+
+			return clicked;
+		}
+
+		DrawCard(gui, drawn, icon, title, caption, Face(hover, press), accent, Color.Style.Text.Strong, hover);
+
+		return clicked;
+	}
+
+	/// <summary>The tile under the pointer grows a little around its middle, and the one being held shrinks back.</summary>
+	private static ImRect Grow(ImRect rect, float hover, float press)
+	{
+		float scale = 1f + 0.03f * hover - 0.02f * press;
+		float width = rect.W * scale;
+		float height = rect.H * scale;
+
+		return new ImRect(rect.Center.x - width * 0.5f, rect.Center.y - height * 0.5f, width, height);
+	}
+
+	/// <summary>
+	///     A raised block: the accent as a stripe down the left edge, the symbol beside it, the title in capitals with
+	///     the caption under it, and a pointer at the right edge that shows as <paramref name="hover" /> rises.
+	/// </summary>
+	private static void DrawCard(ImGui gui, ImRect rect, UiIcon icon, string title, string caption, Color32 back,
+		Color32 accent, Color32 front, float hover)
+	{
+		float radius = rect.H * 0.1f;
+		float stripe = Mathf.Max(4f, rect.H * 0.06f);
+		float pad = rect.H * 0.12f;
+		float glyph = Mathf.Min(rect.H * 0.4f, rect.W * 0.15f);
+		float pointer = rect.H * 0.16f;
+		float left = rect.X + stripe + pad;
+		float wordsLeft = left + glyph + pad;
+
+		gui.Canvas.Rect(rect, back, radius);
+		DrawCardEdges(gui, rect, accent, stripe, radius);
+		UiIcons.Draw(gui, new ImRect(left, rect.Center.y - glyph * 0.5f, glyph, glyph), icon, accent);
+		DrawCardWords(gui, new ImRect(wordsLeft, rect.Y + pad, rect.Right - pad * 1.5f - pointer - wordsLeft,
+			rect.H - pad * 2f), title, caption, front, Color32.Lerp(front, back, 0.35f));
+
+		if (hover <= 0f)
+		{
+			return;
+		}
+
+		Color32 lit = new(accent.r, accent.g, accent.b, (byte)(accent.a * hover));
+		float reach = pad * 0.5f * (1f - hover);
+
+		UiIcons.Draw(gui, new ImRect(rect.Right - pad - pointer - reach, rect.Center.y - pointer * 0.5f, pointer, pointer),
+			UiIcon.Play, lit);
+	}
+
+	/// <summary>The stripe down the left and a darker band along the bottom, both clipped to the tile's rounded corners.</summary>
+	private static void DrawCardEdges(ImGui gui, ImRect rect, Color32 accent, float stripe, float radius)
+	{
+		gui.Canvas.PushRectMask(rect, radius);
+
+		try
+		{
+			gui.Canvas.Rect(new ImRect(rect.X, rect.Y, rect.W, rect.H * 0.3f), new Color32(0, 0, 0, 48));
+			gui.Canvas.Rect(new ImRect(rect.X, rect.Y, stripe, rect.H), accent);
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+		}
+	}
+
+	/// <summary>
+	///     Title and up to two lines of caption as one block, centered in the height they are given. A title too wide
+	///     for the tile shrinks to fit.
+	/// </summary>
+	private static void DrawCardWords(ImGui gui, ImRect words, string title, string caption, Color32 titleColour,
+		Color32 captionColour)
+	{
+		string upper = title.ToUpperInvariant();
+		float titleSize = UiText.Fit(gui, upper, gui.Style.Layout.TextSize * 1.25f, words.W);
+		float captionSize = gui.Style.Layout.TextSize * 0.9f;
 		float gap = gui.Style.Layout.InnerSpacing;
+		float head = UiText.LineHeight(gui, titleSize);
+		float body = Mathf.Min(UiText.LineHeight(gui, captionSize) * 2f, Mathf.Max(0f, words.H - head - gap));
+		float top = words.Center.y + (head + gap + body) * 0.5f;
 
-		gui.Canvas.Rect(rect, back, rect.H * 0.1f);
-
-		ImRect inner = new(rect.X + pad, rect.Y + pad, rect.W - pad * 2f, rect.H - pad * 2f);
-		ImRect head = inner.TakeTop(UiText.LineHeight(gui, titleSize), gap, out ImRect body);
-
-		UiText.Draw(gui, title, titleColour, head, titleSize, 0f);
-
-		gui.Canvas.Rect(new ImRect(body.X, body.Top - bar, body.W * 0.25f, bar), accent);
-		UiText.Wrapped(gui, caption, Color.Style.Text.Muted,
-			new ImRect(body.X, body.Y, body.W, Mathf.Max(0f, body.H - bar - gap)), text * 0.9f);
+		UiText.Draw(gui, upper, titleColour, new ImRect(words.X, top - head, words.W, head), titleSize,
+			0f);
+		UiText.Wrapped(gui, caption, captionColour, new ImRect(words.X, top - head - gap - body, words.W, body),
+			captionSize);
 	}
 
 	private static void DrawDisabled(ImGui gui, ImRect rect, UiIcon icon, string label)

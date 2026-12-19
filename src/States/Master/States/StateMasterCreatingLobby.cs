@@ -62,7 +62,7 @@ public class StateMasterCreatingLobby : MasterState
 
 		AthMaster.Services.Silence.Silence();
 		AthMaster.Services.Loading.Show("Opening a private lobby");
-		AthMaster.Services.Loading.ShowWelcome(_gamemode);
+		AthMaster.Services.Loading.ShowWelcome(_gamemode, _resume);
 		AthMaster.Services.Loading.Step("Creating lobby");
 
 		try

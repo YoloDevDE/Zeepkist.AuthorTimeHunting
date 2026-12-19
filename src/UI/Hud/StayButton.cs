@@ -22,7 +22,12 @@ public class StayButton
 
 	private const string _nextLabel = "Next Level";
 
+	/// <summary>The game's "press respawn to continue" line, which sits where the button goes.</summary>
+	private const string _hintName = "PressToContinue";
+
 	private GameObject _copy;
+
+	private GameObject _hint;
 
 	/// <summary>The results window the button was added to. A new scene brings a new one.</summary>
 	private RaceResultsUI _results;
@@ -63,6 +68,11 @@ public class StayButton
 
 		_copy.SetActive(stayable);
 		NameRetry(_retry.buttonText, stayable);
+
+		if (_hint != null)
+		{
+			_hint.SetActive(!stayable);
+		}
 	}
 
 	/// <summary>Takes the button out of the results window, when ATH is turned off.</summary>
@@ -73,7 +83,13 @@ public class StayButton
 			Object.Destroy(_copy);
 		}
 
+		if (_hint != null)
+		{
+			_hint.SetActive(true);
+		}
+
 		_copy = null;
+		_hint = null;
 		_results = null;
 		_retry = null;
 	}
@@ -94,6 +110,9 @@ public class StayButton
 		_copy = Object.Instantiate(slot.gameObject, slot.parent);
 		_copy.name = _label;
 		_copy.transform.SetSiblingIndex(slot.GetSiblingIndex());
+		_hint = slot.parent.Find(_hintName)?.gameObject;
+
+		MoveLeft((RectTransform)_copy.transform, (RectTransform)slot, (RectTransform)Slot(quit.transform));
 
 		GenericButton button = _copy.GetComponentInChildren<GenericButton>(true);
 
@@ -148,6 +167,18 @@ public class StayButton
 	{
 		Stayable()?.Stay();
 		_results.OnRetry();
+	}
+
+	/// <summary>
+	///     The game places its buttons by anchors, not by a layout group, so the copy would lie under Retry. It moves
+	///     one slot left: as far from Retry as Retry is from Quit.
+	/// </summary>
+	private static void MoveLeft(RectTransform copy, RectTransform retry, RectTransform quit)
+	{
+		Vector2 step = new(quit.anchorMin.x - retry.anchorMin.x, 0f);
+
+		copy.anchorMin = retry.anchorMin - step;
+		copy.anchorMax = retry.anchorMax - step;
 	}
 
 	/// <summary>The holder the game hangs the button in by itself, or the button when it shares its parent.</summary>

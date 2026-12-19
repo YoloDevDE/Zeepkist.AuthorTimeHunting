@@ -9,7 +9,7 @@ using Object = UnityEngine.Object;
 
 namespace AuthorTimeHunting.UI.Hud;
 
-/// <summary>The game's medals and its Supercoin, cut out once into textures of the mod's own.</summary>
+/// <summary>The game's medals and coins, cut out once into textures of the mod's own.</summary>
 public class MedalArt : IDisposable
 {
 	/// <summary>The side of one copy.</summary>
@@ -17,8 +17,15 @@ public class MedalArt : IDisposable
 
 	private readonly Dictionary<UiMedal, Texture2D> _copies = new();
 
+	private readonly AthImage _worldRecord;
+
 	/// <summary>Set once a copy has been attempted and thrown.</summary>
 	private bool _failed;
+
+	public MedalArt(AthImage worldRecord)
+	{
+		_worldRecord = worldRecord;
+	}
 
 	public Texture2D Author => Copy(UiMedal.Author, () => GameSprites.AuthorMedal);
 
@@ -28,11 +35,13 @@ public class MedalArt : IDisposable
 
 	public Texture2D Apex => Copy(UiMedal.Apex, () => EmojiSprites.ApexMedal);
 
-	/// <summary>The game has no medal for the world record, so ATH shows the apex medal in red.</summary>
-	public Texture2D WorldRecord => Copy(UiMedal.RedApex, () => EmojiSprites.ApexMedal);
+	/// <summary>The game's secret medal: the game hands out none for the world record.</summary>
+	public Texture2D WorldRecord => Copy(UiMedal.WorldRecord, () => _worldRecord.Sprite);
 
 	/// <summary>In the free skip's blue rather than its own gold, so it does not read as a gold medal.</summary>
 	public Texture2D Supercoin => Copy(UiMedal.Supercoin, () => EmojiSprites.Supercoin);
+
+	public Texture2D Coin => Copy(UiMedal.Coin, () => EmojiSprites.Coin);
 
 	public void Dispose()
 	{
@@ -92,15 +101,12 @@ public class MedalArt : IDisposable
 
 	private static void Recolor(UiMedal medal, Texture2D copy)
 	{
-		switch (medal)
+		if (medal != UiMedal.Supercoin)
 		{
-			case UiMedal.Supercoin:
-				Paint(copy, Color.HudStyle.Status.FreeSkip);
-				break;
-			case UiMedal.RedApex:
-				Paint(copy, Color.HudStyle.Status.Danger);
-				break;
+			return;
 		}
+
+		Paint(copy, Color.HudStyle.Status.FreeSkip);
 	}
 
 	private Texture2D Cut(Sprite sprite)

@@ -55,8 +55,8 @@ public class NextLevelView
 	}
 
 	/// <summary>
-	///     The hunt's first level from its own pool, known before the lobby has queued anything. A resumed run starts
-	///     on the level it was left on.
+	///     The hunt's first level, known before the lobby has queued anything: the next one on a fixed playlist, or
+	///     the first one of its own pool. A resumed run starts on the level it was left on.
 	/// </summary>
 	public static NextLevelView FirstOf(AthController run)
 	{
@@ -77,6 +77,11 @@ public class NextLevelView
 			};
 		}
 
+		if (run != null && !settings.RandomPlaylist)
+		{
+			return FromPlaylist(run.Ctx.Levels.Count, settings);
+		}
+
 		LevelItem first = run?.RandomLevels.First;
 
 		if (first == null || string.IsNullOrEmpty(first.FileUid))
@@ -91,6 +96,28 @@ public class NextLevelView
 			Author = first.FileAuthor,
 			TargetTime = Formatted(first.TimeOf(settings.Goal)),
 			SkipTime = Formatted(first.TimeOf(settings.SkipMedal)),
+			Goal = settings.Goal,
+			SkipMedal = settings.SkipMedal
+		};
+	}
+
+	/// <summary>A level of a fixed playlist. Its times are only known once it loads.</summary>
+	private static NextLevelView FromPlaylist(int index, RunSettings settings)
+	{
+		if (index >= settings.Playlist.Count)
+		{
+			return null;
+		}
+
+		OnlineZeeplevel level = settings.Playlist[index];
+
+		return new NextLevelView
+		{
+			LevelUid = level.UID,
+			Name = level.Name,
+			Author = level.Author,
+			TargetTime = _unknown,
+			SkipTime = _unknown,
 			Goal = settings.Goal,
 			SkipMedal = settings.SkipMedal
 		};

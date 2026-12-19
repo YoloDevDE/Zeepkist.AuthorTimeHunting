@@ -98,6 +98,9 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 
 		if (expected.Name != level.Name)
 		{
+			Logger.LogWarning($"StateAthWaitingForLevelData: The playlist asked for '{expected.Name}' (UID {expected.UID}, "
+			                  + $"workshop {expected.WorkshopID}), but '{level.Name}' (UID {level.LevelUid}) loaded.");
+
 			return true;
 		}
 

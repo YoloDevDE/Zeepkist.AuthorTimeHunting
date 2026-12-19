@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -12,8 +13,8 @@ namespace AuthorTimeHunting.States.Ath.States;
 /// <summary>
 ///     Waits until the server has the playlist the run is supposed to play. A fixed playlist
 ///     only has to be pushed; a random one has to be drawn first and is retried a few times
-///     before the phase gives up. A resumed run starts on the level it was left on. Either way the first level
-///     comes next.
+///     before the phase gives up. A resumed run starts on the level it was left on, after the levels it is done
+///     with, so the lobby's playlist reads as the whole run. Either way the first level comes next.
 /// </summary>
 public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(phase, phase.Ath)
 {
@@ -74,16 +75,29 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 			return;
 		}
 
-		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, firstLevel, 0));
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, firstLevel, Played().Count));
 	}
 
 	private async Task PushResumedLevel(CancellationToken stopped)
 	{
 		OnlineZeeplevel level = AthController.Ctx.ResumedLevel.ToOnlineZeepLevel();
+		List<OnlineZeeplevel> levels = Played();
+		int index = levels.Count;
 
-		await PlaylistService.StartNewPlaylist(level);
+		levels.Add(level);
+		await PlaylistService.StartPlaylist(levels);
 		stopped.ThrowIfCancellationRequested();
-		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, level, 0));
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, level, index));
+	}
+
+	/// <summary>
+	///     The levels a resumed run is done with, empty for a new one. A level without a workshop id is left out:
+	///     the server cannot serve it.
+	/// </summary>
+	private List<OnlineZeeplevel> Played()
+	{
+		return AthController.Ctx.Levels.Where(level => level.WorkshopId != 0).Select(level => level.ToOnlineZeepLevel())
+			.ToList();
 	}
 
 	/// <summary>A resumed run goes on where it stopped: one playlist entry for each level it is done with.</summary>
@@ -124,7 +138,10 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		try
 		{
 			OnlineZeeplevel level = await RandomLevels.DrawRandomLevelAsync();
-			await PlaylistService.StartNewPlaylist(level);
+			List<OnlineZeeplevel> levels = Played();
+
+			levels.Add(level);
+			await PlaylistService.StartPlaylist(levels);
 			return level;
 		}
 		catch (Exception ex)

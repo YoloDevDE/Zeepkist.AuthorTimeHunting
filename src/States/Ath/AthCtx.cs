@@ -5,6 +5,8 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Util;
+using ZeepkistClient;
+using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.States.Ath;
 
@@ -195,7 +197,10 @@ public class AthCtx
 		};
 	}
 
-	/// <summary>The level a resumed run was left on, if it is the one that loaded. Either way the resume is used up.</summary>
+	/// <summary>
+	///     The level a resumed run was left on, if it is the one that loaded. Either way the resume is used up; a
+	///     level that did not come back stays in the run as broken, so its attempts and its time on the clock stay.
+	/// </summary>
 	private Level TakeResumedLevel(string levelUid)
 	{
 		Level resumed = ResumedLevel;
@@ -208,7 +213,11 @@ public class AthCtx
 
 		if (resumed.LevelUid != levelUid)
 		{
-			Logger.LogWarning($"AthCtx: The run was left on '{resumed.Name}', but another level loaded. It starts fresh.");
+			Logger.LogWarning($"AthCtx: The run was left on '{resumed.Name}' (UID {resumed.LevelUid}, workshop "
+			                  + $"{resumed.WorkshopId}), but UID {levelUid} loaded. It stays in the run as broken.");
+			resumed.LevelBroken = true;
+			Levels.Add(resumed);
+
 			return null;
 		}
 
@@ -228,15 +237,43 @@ public class AthCtx
 	{
 		double target = TimeOf(Settings.Goal, level, drawn);
 		double skip = TimeOf(Settings.SkipMedal, level, drawn);
+		ulong workshopId = WorkshopIdOf(level, drawn);
 
 		if (target > 0d && skip > 0d)
 		{
-			return new Level(level, target, skip);
+			return new Level(level, target, skip, workshopId);
 		}
 
 		Logger.LogWarning($"AthCtx: No {Settings.GoalName} known for '{level.Name}', hunting its author time.");
 
-		return new Level(level);
+		return new Level(level, level.TimeAuthor, level.TimeGold, workshopId);
+	}
+
+	/// <summary>
+	///     The game leaves the workshop id of a level loaded in a lobby at 0, and a resume cannot bring such a level
+	///     back. The level pool knows it for a level it drew, the lobby's playlist, which served the level, for any.
+	/// </summary>
+	private static ulong WorkshopIdOf(LevelScriptableObject level, LevelItem drawn)
+	{
+		if (level.WorkshopID != 0)
+		{
+			return level.WorkshopID;
+		}
+
+		if (drawn != null && drawn.WorkshopId != 0)
+		{
+			return drawn.WorkshopId;
+		}
+
+		OnlineZeeplevel entry = ZeepkistNetwork.CurrentLobby?.Playlist?.FirstOrDefault(listed => listed.UID == level.UID);
+
+		if (entry == null)
+		{
+			Logger.LogWarning($"AthCtx: '{level.Name}' has no workshop id, a resume cannot bring it back.");
+			return 0;
+		}
+
+		return entry.WorkshopID;
 	}
 
 	/// <summary>

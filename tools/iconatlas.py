@@ -46,6 +46,9 @@ ICONS = [
     ("Sliders", "sliders"),
     ("Playlist", "collection-play-fill"),
     ("Back", "skip-forward-fill"),  # mirrored, see MIRRORED
+    ("Gear", "gear-fill"),
+    ("Exit", "box-arrow-right"),
+    ("People", "people-fill"),
 ]
 
 # Icons drawn as their source flipped left to right, so Back is Skip pointing the other way.

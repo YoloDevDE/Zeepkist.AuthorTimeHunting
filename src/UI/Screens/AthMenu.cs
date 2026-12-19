@@ -26,8 +26,6 @@ public class AthMenu : IZeepGUIDrawer
 
 	private const string _title = "AUTHOR TIME HUNTING";
 
-	private const string _footer = "Escape closes this screen. /ath, or the ATH button in the top bar, reopens it.";
-
 	private const string _endRunLabel = "End Run";
 
 	/// <summary>The mode Quickstart, /ath start and the top bar start without asking.</summary>
@@ -425,13 +423,13 @@ public class AthMenu : IZeepGUIDrawer
 
 		ImRect first = TileRow(gui);
 
-		if (UiWidgets.Card(gui, Tile(gui, first, 0), "Quickstart",
-			    "An hour of random levels, straight away.", Color.Style.Action.Resume, true))
+		if (UiWidgets.PrimaryCard(gui, Tile(gui, first, 0), UiIcon.Play, "Quickstart",
+			    "An hour of random levels, straight away.", Color.Style.Action.Resume))
 		{
 			Quickstart();
 		}
 
-		if (UiWidgets.Card(gui, Tile(gui, first, 1), "Play",
+		if (UiWidgets.Card(gui, Tile(gui, first, 1), UiIcon.Flag, "Play",
 			    "Pick the gamemode and what the run is worth first.", Color.Style.Action.Skip, true))
 		{
 			_page = AthMenuPage.Play;
@@ -464,30 +462,69 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		ImRect row = TileRow(gui);
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 0, _sharedColumns), "History",
-			    "Every hunt this machine has recorded.", Color.Style.Action.Restart, true))
+		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 0, _sharedColumns), UiIcon.Hourglass,
+			    "History", "Every hunt this machine has recorded.", Color.Style.Action.Restart, true))
 		{
 			OpenHistory();
 		}
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 1, _sharedColumns), "Settings",
-			    "What the mod draws and how loud it is.", Color.Style.Action.Restart, true))
+		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 1, _sharedColumns), UiIcon.Gear,
+			    "Settings", "What the mod draws and how loud it is.", Color.Style.Action.Restart, true))
 		{
 			_page = AthMenuPage.Settings;
 		}
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 2, _sharedColumns), "Quit",
-			    "Closes this menu. A running hunt keeps going.", Color.Style.Action.Stop, true))
+		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 2, _sharedColumns), UiIcon.Exit,
+			    "Quit", "Closes this menu. A running hunt keeps going.", Color.Style.Action.Stop, true))
 		{
 			Visible = false;
 		}
 	}
 
+	/// <summary>What the buttons do, as a game shows it at the bottom of a menu: a key on a cap, and its word.</summary>
 	private static void DrawFooter(ImGui gui)
 	{
 		Spacer(gui, gui.GetLayoutHeight() - FooterHeight(gui));
 
-		UiText.Centre(gui, _footer, Color.Style.Text.Muted, UiMetrics.Row(gui, 1.4f), gui.Style.Layout.TextSize * 0.9f);
+		ImRect row = UiMetrics.Row(gui, 1.4f);
+		float size = gui.Style.Layout.TextSize * 0.9f;
+		float gap = row.H;
+		float width = PromptWidth(gui, row, "A", "Select", size) + PromptWidth(gui, row, "B", "Back", size)
+		                                                         + PromptWidth(gui, row, "Esc", "Close", size) + gap * 2f;
+		float x = row.X + (row.W - width) * 0.5f;
+
+		x = Prompt(gui, row, x, "A", "Select", size) + gap;
+		x = Prompt(gui, row, x, "B", "Back", size) + gap;
+		Prompt(gui, row, x, "Esc", "Close", size);
+	}
+
+	/// <returns>Where the prompt ends on the right.</returns>
+	private static float Prompt(ImGui gui, ImRect row, float x, string key, string word, float size)
+	{
+		float cap = KeyCapWidth(gui, row, key, size);
+		float height = row.H * 0.8f;
+		ImRect keyCap = new(x, row.Y + (row.H - height) * 0.5f, cap, height);
+		float wordLeft = x + cap + gui.Style.Layout.InnerSpacing;
+		float wordWidth = UiText.Width(gui, word, size);
+
+		gui.Canvas.Rect(keyCap, Color.Style.Surface.Button, height * 0.3f);
+		UiText.Centre(gui, key, Color.Style.Text.Strong, keyCap, size);
+		UiText.Draw(gui, word, Color.Style.Text.Muted, new ImRect(wordLeft, row.Y, wordWidth, row.H), size, 0f);
+
+		return wordLeft + wordWidth;
+	}
+
+	private static float PromptWidth(ImGui gui, ImRect row, string key, string word, float size)
+	{
+		return KeyCapWidth(gui, row, key, size) + gui.Style.Layout.InnerSpacing + UiText.Width(gui, word, size);
+	}
+
+	/// <summary>Square for a single letter, wider for a word like Esc.</summary>
+	private static float KeyCapWidth(ImGui gui, ImRect row, string key, float size)
+	{
+		float height = row.H * 0.8f;
+
+		return Mathf.Max(height, UiText.Width(gui, key, size) + height * 0.5f);
 	}
 
 	private void DrawPlay(ImGui gui)

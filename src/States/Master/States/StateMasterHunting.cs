@@ -119,7 +119,7 @@ public class StateMasterHunting : MasterState
 		}
 
 		AthMaster.Services.Loading.Show("Restarting the hunt");
-		AthMaster.Services.Loading.ShowWelcome(Gamemode);
+		AthMaster.Services.Loading.ShowWelcome(Gamemode, null);
 		AthMaster.Services.Loading.Reveal();
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, Gamemode, null));
 	}

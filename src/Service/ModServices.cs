@@ -35,7 +35,8 @@ public class ModServices
 	public ModServices()
 	{
 		Playlist = new PlaylistService(WorkshopDownloads);
-		RaceTime = new RaceTimeDisplay(Sounds);
+		Medals = new MedalArt(WorldRecordMedal);
+		RaceTime = new RaceTimeDisplay(Sounds, WorldRecordMedal);
 		Toolbar = new AthToolbar(this);
 		DebugToolbar = new AthDebugToolbar(this);
 		Health = new HealthService(GraphQL);
@@ -48,7 +49,8 @@ public class ModServices
 		Menu = new AthMenu(MenuBackground);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, LevelSummary, Break, Help, Welcome, Menu, MiniMenu, Status, Debug, Loading, Recovery
+			RunOverlay, LevelCard, LevelSummary, Break, Help, Welcome, Menu, MiniMenu, Status, Debug, Loading, Recovery,
+			ResumePrompt
 		]);
 		Debug.Cost = FrameCost;
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
@@ -75,6 +77,9 @@ public class ModServices
 	public TraceService Trace { get; } = new();
 
 	public AthMenu Menu { get; }
+
+	/// <summary>The popup that offers the run left behind.</summary>
+	public ResumePrompt ResumePrompt { get; } = new();
 
 	/// <summary>The menu's pages in a small window, for use in a level.</summary>
 	public MiniMenu MiniMenu { get; } = new();
@@ -108,7 +113,7 @@ public class ModServices
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
 	///     own menus and pause stay out of the way.
 	/// </summary>
-	public bool ControllerOwned => Menu.Visible || Break.Visible;
+	public bool ControllerOwned => Menu.Visible || Break.Visible || ResumePrompt.Visible;
 
 	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
 	public PhotoModeLock PhotoLock { get; } = new();
@@ -138,8 +143,11 @@ public class ModServices
 	/// <summary>What the menu, the start of a hunt and the loading screen put behind themselves.</summary>
 	public AthImage MenuBackground { get; } = new("AuthorTimeHunting.MenuBackground.jpg");
 
+	/// <summary>The game's secret medal, which the world record wears.</summary>
+	public AthImage WorldRecordMedal { get; } = new("AuthorTimeHunting.WorldRecordMedal.png");
+
 	/// <summary>The game's medals, copied once and shared by everything that draws one.</summary>
-	public MedalArt Medals { get; } = new();
+	public MedalArt Medals { get; }
 
 	public LobbySilence Silence { get; } = new();
 
@@ -184,16 +192,20 @@ public class ModServices
 		Welcome.Visible = false;
 		Help.Visible = false;
 		Debug.Visible = false;
+		ResumePrompt.Hide();
 		Results.Close();
 	}
 
 	/// <summary>
-	///     The level pool for a new hunt: for any level, the one prepared ahead, whose first level is already
-	///     downloaded, and a fresh one is prepared for the hunt after it. Other pools start cold.
+	///     The level pool for a new hunt: for a random hunt on any level, the one prepared ahead, whose first level is
+	///     already downloaded, and a fresh one is prepared for the hunt after it. Other pools, and a hunt on a fixed
+	///     playlist, start cold.
 	/// </summary>
-	public RandomLevelService CreateRandomLevelService(LevelPool pool)
+	public RandomLevelService CreateRandomLevelService(RunSettings settings)
 	{
-		if (pool != LevelPool.Any)
+		LevelPool pool = settings.Pool;
+
+		if (pool != LevelPool.Any || !settings.RandomPlaylist)
 		{
 			return new RandomLevelService(GraphQL, LocalLevelCache, pool);
 		}

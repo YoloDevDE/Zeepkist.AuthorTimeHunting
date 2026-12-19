@@ -107,7 +107,7 @@ public class RaceTimeDisplay : IDisposable
 
 	private readonly Dictionary<TMP_Text, LabelState> _borrowed = new();
 
-	private readonly MedalSpriteAsset _medals = new();
+	private readonly MedalSpriteAsset _medals;
 
 	private readonly HudSounds _sounds;
 
@@ -147,9 +147,10 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Where the clock stood when the run ended, or -1 while it is not over. The clock holds it.</summary>
 	private double _stoppedAt = -1d;
 
-	public RaceTimeDisplay(HudSounds sounds)
+	public RaceTimeDisplay(HudSounds sounds, AthImage worldRecord)
 	{
 		_sounds = sounds;
+		_medals = new MedalSpriteAsset(worldRecord);
 
 		GameObject host = new(nameof(RaceTimeDisplay)) { hideFlags = HideFlags.HideAndDontSave };
 

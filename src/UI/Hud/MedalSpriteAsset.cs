@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
-using AuthorTimeHunting.Util;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TextCore;
@@ -26,15 +25,22 @@ public class MedalSpriteAsset : IDisposable
 
 	public const int Apex = 5;
 
-	/// <summary>The apex medal in red: the game has no medal for the world record.</summary>
+	/// <summary>The game's secret medal: the game hands out none for the world record.</summary>
 	public const int WorldRecord = 6;
 
 	/// <summary>The side of one cell in the strip.</summary>
 	private const int _cell = 128;
 
+	private readonly AthImage _worldRecord;
+
 	private TMP_SpriteAsset _asset;
 
 	private bool _built;
+
+	public MedalSpriteAsset(AthImage worldRecord)
+	{
+		_worldRecord = worldRecord;
+	}
 
 	public void Dispose()
 	{
@@ -116,7 +122,7 @@ public class MedalSpriteAsset : IDisposable
 		}
 
 		_built = true;
-		_asset = Build(Sprites(author, gold));
+		_asset = Build(Sprites(author, gold, _worldRecord.Sprite));
 
 		return _asset;
 	}
@@ -124,12 +130,12 @@ public class MedalSpriteAsset : IDisposable
 	/// <summary>
 	///     The sprites in the order their indices name them, cut short at the first one the game has not got.
 	/// </summary>
-	private static Sprite[] Sprites(Sprite author, Sprite gold)
+	private static Sprite[] Sprites(Sprite author, Sprite gold, Sprite worldRecord)
 	{
 		Sprite[] all =
 		[
 			author, gold, IconSprite(UiIcon.Check), EmojiSprites.OhNo, EmojiSprites.ExpertMedal,
-			EmojiSprites.ApexMedal, EmojiSprites.ApexMedal
+			EmojiSprites.ApexMedal, worldRecord
 		];
 		int missing = Array.FindIndex(all, sprite => sprite == null);
 
@@ -223,36 +229,9 @@ public class MedalSpriteAsset : IDisposable
 			Paint(strip, sprites[index], index);
 		}
 
-		if (sprites.Length > WorldRecord)
-		{
-			Redden(strip);
-		}
-
 		strip.Apply();
 
 		return strip;
-	}
-
-	/// <summary>The world record's cell in red, as bright as each pixel's brightest channel was.</summary>
-	private static void Redden(Texture2D strip)
-	{
-		Color32 red = Color.HudStyle.Status.Danger;
-		Color32[] pixels = strip.GetPixels32();
-
-		for (int i = 0; i < pixels.Length; i++)
-		{
-			if (i % strip.width / _cell != WorldRecord)
-			{
-				continue;
-			}
-
-			Color32 pixel = pixels[i];
-			float value = Mathf.Max(pixel.r, Mathf.Max(pixel.g, pixel.b)) / 255f;
-
-			pixels[i] = new Color32((byte)(red.r * value), (byte)(red.g * value), (byte)(red.b * value), pixel.a);
-		}
-
-		strip.SetPixels32(pixels);
 	}
 
 	/// <summary>One medal into its cell.</summary>

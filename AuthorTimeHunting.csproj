@@ -20,6 +20,11 @@
                           LogicalName="AuthorTimeHunting.MenuBackground.jpg"/>
     </ItemGroup>
 
+    <!-- The game's secret medal, given by its developer. ATH shows it for the world record. -->
+    <ItemGroup>
+        <EmbeddedResource Include="assets\medals\WorldRecordMedal.png" LogicalName="AuthorTimeHunting.WorldRecordMedal.png"/>
+    </ItemGroup>
+
     <!-- The button icons, baked from Bootstrap Icons by tools/iconatlas.py. -->
     <ItemGroup>
         <EmbeddedResource Include="assets\icons\icons.png" LogicalName="AuthorTimeHunting.Icons.png"/>

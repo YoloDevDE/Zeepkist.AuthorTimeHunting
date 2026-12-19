@@ -5,6 +5,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -27,6 +28,9 @@ public class PlayPage
 
 	/// <summary>How much taller the row of main modes is than the grid under it.</summary>
 	private const float _mainModeScale = 1.25f;
+
+	/// <summary>How tall Start Hunt is, in button heights. Tall enough for its word and why it is gray.</summary>
+	private const float _startRows = 1.8f;
 
 	/// <summary>The gamemode cards in the grid under the main ones, side by side.</summary>
 	private readonly int _modeColumns;
@@ -55,12 +59,19 @@ public class PlayPage
 		DrawGamemode(gui);
 		DrawMultiplayer(gui);
 
-		bool startable = Plugin.Instance.Services.RunOverlay.ActiveRun == null
-		                 && Plugin.Instance.Services.Snapshots.Saved == null
-		                 && Startable(Plugin.Instance.Services.Gamemodes.Selected);
+		IGamemode mode = Plugin.Instance.Services.Gamemodes.Selected;
+		ImRect start = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), UiMetrics.ButtonHeight(gui) * _startRows);
+		string blocker = Blocker(mode);
 
-		return UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Start Hunt", Color.Style.Action.Resume,
-			startable);
+		if (blocker != null)
+		{
+			UiWidgets.Card(gui, start, UiIcon.Play, "Start Hunt", blocker, Color.Style.Action.Resume, false);
+
+			return false;
+		}
+
+		return UiWidgets.PrimaryCard(gui, start, UiIcon.Play, "Start Hunt", $"{mode.DisplayName}: {mode.Tagline}",
+			Color.Style.Action.Resume);
 	}
 
 	/// <summary>Back from the playlists to the gamemodes.</summary>
@@ -69,12 +80,32 @@ public class PlayPage
 		PickingPlaylist = false;
 	}
 
-	/// <summary>Casual needs a playlist to drive. Every other mode draws its own levels.</summary>
-	private static bool Startable(IGamemode mode)
+	/// <summary>
+	///     Why no hunt can start right now, or null when one can. Casual needs a playlist to drive; every other mode
+	///     draws its own levels.
+	/// </summary>
+	private static string Blocker(IGamemode mode)
 	{
+		ModServices services = Plugin.Instance.Services;
+
+		if (services.RunOverlay.ActiveRun != null)
+		{
+			return "A hunt is already running.";
+		}
+
+		if (services.Snapshots.Saved != null)
+		{
+			return "Resume or stop the run above first.";
+		}
+
 		CasualGamemode casual = mode as CasualGamemode;
 
-		return casual == null || casual.Playlist != null;
+		if (casual != null && casual.Playlist == null)
+		{
+			return "Pick a playlist first.";
+		}
+
+		return null;
 	}
 
 	/// <summary>A run a quit or a lost connection left behind. No new hunt starts until it is resumed or stopped.</summary>
@@ -89,7 +120,7 @@ public class PlayPage
 		}
 
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "ATH RUN DETECTED");
-		UiText.Paragraph(gui, Summary(services, saved), Color.Style.Text.Muted);
+		UiText.Paragraph(gui, services.Snapshots.Summary(services.Gamemodes), Color.Style.Text.Muted);
 
 		ImRect row = UiMetrics.ButtonRow(gui);
 
@@ -105,18 +136,6 @@ public class PlayPage
 		}
 
 		gui.AddSpacing();
-	}
-
-	/// <summary>What the run left behind is: "Normal - 7 levels, 4 AT, 41:12 left - 2026-12-19 14:03".</summary>
-	private static string Summary(ModServices services, RunSnapshot saved)
-	{
-		string gamemode = services.Gamemodes.Resolve(saved.GamemodeId)?.DisplayName ?? saved.GamemodeId;
-		int levels = saved.Levels.Count + (saved.Unfinished == null ? 0 : 1);
-		string clock = TimeFormatter.FormatDuration((int)saved.ClockMs);
-		string clockText = saved.Settings.Timed ? $"{clock} left" : $"{clock} played";
-
-		return $"{gamemode} - {levels} levels, {saved.TargetMedals} {saved.Settings.GoalLabel}, {clockText} - "
-		       + saved.SavedAt.ToString("yyyy-MM-dd HH:mm");
 	}
 
 	private void DrawPlaylists(ImGui gui)
@@ -160,14 +179,15 @@ public class PlayPage
 		}
 	}
 
-	/// <summary>Hunts for a whole lobby at once. None exists yet, so the card is grey.</summary>
+	/// <summary>Hunts for a whole lobby at once. None exists yet, so the card is gray.</summary>
 	private static void DrawMultiplayer(ImGui gui)
 	{
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "MULTIPLAYER");
 
 		ImRect card = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), ModeCardHeight(gui));
 
-		UiWidgets.Card(gui, card, "Coming soon", "Hunts for a whole lobby at once.", Color.Style.Action.Skip, false);
+		UiWidgets.Card(gui, card, UiIcon.People, "Coming soon", "Hunts for a whole lobby at once.", Color.Style.Action.Skip,
+			false);
 		gui.AddSpacing();
 	}
 
@@ -203,7 +223,10 @@ public class PlayPage
 		registry.Selected = mode;
 	}
 
-	/// <summary>The mode's icon, or for a mode without one, the medal it hunts.</summary>
+	/// <summary>
+	///     The mode's icon. A mode without one shows the game's coin when its levels have no record yet, and the
+	///     medal it hunts otherwise.
+	/// </summary>
 	private static void DrawModeSymbol(ImGui gui, ImRect square, Color32 colour, IGamemode mode)
 	{
 		if (mode.Icon != UiIcon.None)
@@ -212,7 +235,16 @@ public class PlayPage
 			return;
 		}
 
-		UiWidgets.Medal(gui, square, Plugin.Instance.Services.Medals.Of(mode.CreateSettings().Goal), colour);
+		MedalArt medals = Plugin.Instance.Services.Medals;
+		RunSettings settings = mode.CreateSettings();
+
+		if (settings.Pool == LevelPool.NoRecords)
+		{
+			UiWidgets.Medal(gui, square, medals.Coin, colour);
+			return;
+		}
+
+		UiWidgets.Medal(gui, square, medals.Of(settings.Goal), colour);
 	}
 
 	private static void DrawCustom(ImGui gui, CustomGamemode custom)

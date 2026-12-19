@@ -24,6 +24,12 @@ public class StateMasterConnectingToServer : MasterState
 
 	private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
 
+	/// <summary>
+	///     How long the game gets to settle after leaving a lobby. A new lobby asked for right away can come up
+	///     before the game has let go of the old one.
+	/// </summary>
+	private static readonly TimeSpan _settleTime = TimeSpan.FromSeconds(3);
+
 	private readonly CancellationTokenSource _cts = new();
 	private readonly IGamemode _gamemode;
 	private readonly RunSnapshot _resume;
@@ -106,6 +112,8 @@ public class StateMasterConnectingToServer : MasterState
 
 	private async Task<bool> Connect()
 	{
+		bool leftLobby = GameStateObserver.IsInOnlineLobby;
+
 		ZeepkistNetwork.Disconnect(_reason);
 
 		if (!await Wait.UntilAsync(() => !ZeepkistNetwork.IsConnected, _timeout, _cts.Token))
@@ -116,7 +124,19 @@ public class StateMasterConnectingToServer : MasterState
 		AthMaster.Services.Loading.Show("Connecting to the lobby server");
 		StartConnecting();
 
-		return await Wait.UntilAsync(() => GameStateObserver.IsOnLobbyServer, _timeout, _cts.Token);
+		if (!await Wait.UntilAsync(() => GameStateObserver.IsOnLobbyServer, _timeout, _cts.Token))
+		{
+			return false;
+		}
+
+		if (!leftLobby)
+		{
+			return true;
+		}
+
+		await Task.Delay(_settleTime, _cts.Token);
+
+		return true;
 	}
 
 	private void Finish(bool connected)

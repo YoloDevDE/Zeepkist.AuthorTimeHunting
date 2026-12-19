@@ -7,14 +7,15 @@ namespace AuthorTimeHunting.Entities;
 public class Level
 {
 	public Level(LevelScriptableObject level)
-		: this(level, level.TimeAuthor, level.TimeGold)
+		: this(level, level.TimeAuthor, level.TimeGold, level.WorkshopID)
 	{
 	}
 
-	public Level(LevelScriptableObject level, double targetTime, double skipTime)
+	/// <summary><paramref name="workshopId" /> separately, because a level loaded in a lobby can come without one.</summary>
+	public Level(LevelScriptableObject level, double targetTime, double skipTime, ulong workshopId)
 	{
 		LevelUid = level.UID;
-		WorkshopId = level.WorkshopID;
+		WorkshopId = workshopId;
 		Name = level.Name;
 		Author = level.Author;
 		AuthorTime = level.TimeAuthor;

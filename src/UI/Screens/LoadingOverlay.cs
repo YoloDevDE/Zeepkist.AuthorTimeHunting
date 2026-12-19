@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
@@ -21,9 +22,10 @@ namespace AuthorTimeHunting.UI.Screens;
 /// <summary>
 ///     The start of a hunt. Until the hunt's lobby loads, the mod's picture with what the mod is doing, so the
 ///     menu behind it never looks stuck. Then the Start Window in the middle of the screen, over the lobby: the
-///     gamemode first, then its <see cref="StartGuide" />, then the hunt's first level and the Start button. The
-///     first hunt of a session waits for Start; later ones count down and go on their own. The window goes when the
-///     game's own loading screen takes over.
+///     gamemode first, then its <see cref="StartGuide" />, then the hunt's first level and the Start button. A
+///     resumed run shows its <see cref="ResumeBrief" /> instead of the guide and the first level. The first hunt of a
+///     session waits longer before it goes on its own, and so does every resume. The window goes when the game's own
+///     loading screen takes over.
 /// </summary>
 public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 {
@@ -36,6 +38,10 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private const string _gamemodeLabel = "GAMEMODE";
 
+	private const string _resumeLabel = "RESUME";
+
+	private const string _resumeDescription = "Pick up where you left off. The time you were away did not count.";
+
 	private const string _firstLevel = "FIRST LEVEL";
 
 	private const string _pickingLevel = "Picking the level";
@@ -45,6 +51,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	private const string _whenReady = "Start when you are ready";
 
 	private const string _startNow = "Start";
+
+	private const string _resumeNow = "Resume";
 
 	/// <summary>The scene the hunt's lobby plays in. Its first load ends the picture shown over the menu.</summary>
 	private const string _gameScene = "GameScene";
@@ -153,6 +161,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	/// <summary>Set when the podium starts. From here the countdown runs.</summary>
 	private bool _podium;
+
+	/// <summary>The run picked back up, in place of the guide. Null for a new run.</summary>
+	private ResumeBrief _resume;
 
 	/// <summary>
 	///     Finished once the hunt may go to its first level. See <see cref="WaitForStartAsync" />. The waiting state
@@ -271,15 +282,29 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		Logger.LogInfo($"LoadingOverlay: {label}");
 	}
 
-	/// <summary>The gamemode and the guide to it.</summary>
-	public void ShowWelcome(IGamemode gamemode)
+	/// <summary>
+	///     The gamemode and the guide to it. A run to <paramref name="resume" /> shows where it was left and the
+	///     time it has left instead.
+	/// </summary>
+	public void ShowWelcome(IGamemode gamemode, RunSnapshot resume)
 	{
-		RunSettings settings = gamemode.CreateSettings();
-
 		_gamemode = gamemode.DisplayName;
-		_description = gamemode.Description;
-		_duration = settings.Timed ? TimeFormatter.FormatDuration(settings.DurationMs) : "No clock";
-		_guide = new StartGuide(settings, _medals);
+
+		if (resume == null)
+		{
+			RunSettings settings = gamemode.CreateSettings();
+
+			_description = gamemode.Description;
+			_duration = settings.Timed ? TimeFormatter.FormatDuration(settings.DurationMs) : "No clock";
+			_guide = new StartGuide(settings, _medals);
+			_resume = null;
+			return;
+		}
+
+		_description = _resumeDescription;
+		_duration = TimeFormatter.FormatDuration((int)resume.ClockMs);
+		_guide = null;
+		_resume = new ResumeBrief(resume, _medals);
 	}
 
 	/// <summary>The hunt's lobby stands, so the window opens over it.</summary>
@@ -312,6 +337,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_armed = false;
 		_transition = false;
 		_guide = null;
+		_resume = null;
 		_gamemode = "";
 		_status = "";
 		_next = null;
@@ -345,9 +371,10 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		return true;
 	}
 
+	/// <summary>The first hunt of a session and every resume wait to be read.</summary>
 	private bool WaitsForPlayer()
 	{
-		return !_explained && !_podium && !_start.Task.IsCompleted;
+		return (!_explained || _resume != null) && !_podium && !_start.Task.IsCompleted;
 	}
 
 	/// <summary>
@@ -501,12 +528,25 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	private float Lines()
 	{
 		float head = _labelLines + _nameLines + 1f;
-		float guide = _guide == null ? 0f : _guide.Lines;
 
-		return head + _gapLines * 2f + guide + _dividerLines + _bottomLines + _quickResetLines;
+		return head + _gapLines * 2f + MiddleLines() + _dividerLines + _bottomLines + _quickResetLines;
 	}
 
-	/// <summary>The gamemode, its guide, then the first level and the start at the bottom, each after the one before.</summary>
+	/// <summary>The guide, or for a resume its brief, in lines.</summary>
+	private float MiddleLines()
+	{
+		if (_resume != null)
+		{
+			return _resume.Lines;
+		}
+
+		return _guide == null ? 0f : _guide.Lines;
+	}
+
+	/// <summary>
+	///     The gamemode, its guide or the resume's brief, then the first level and the start at the bottom, each
+	///     after the one before. A resume has shown its level already, so the start takes the whole bottom row.
+	/// </summary>
 	private void DrawContent(ImGui gui, UiColumn body)
 	{
 		_fade.Begin(gui);
@@ -517,12 +557,26 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		_rulesFade.Begin(gui);
 		_guide?.Draw(gui, body);
+		_resume?.Draw(gui, body);
 		_rulesFade.End(gui);
 
 		body.Space(_gapLines);
 
 		UiScreen.Rule(gui, body.Row(_dividerLines), Color.Zeepkist.Medal.Author);
 		ImRect bottom = body.Row(_bottomLines);
+		ImRect start = _resume == null ? DrawFirstLevel(gui, bottom) : bottom;
+
+		_statusFade.Begin(gui);
+		DrawStart(gui, start);
+		DrawQuickReset(gui, body.Row(_quickResetLines));
+		_statusFade.End(gui);
+
+		CountDownToStart();
+	}
+
+	/// <summary>The first level's picture, name and times along the bottom row. Returns the room left for the start.</summary>
+	private ImRect DrawFirstLevel(ImGui gui, ImRect bottom)
+	{
 		float picture = bottom.H * _thumbnailAspect;
 		float gap = gui.Style.Layout.Spacing * 4f;
 		float rest = bottom.W - picture - gap * 3f;
@@ -535,12 +589,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		DrawTimes(gui, new ImRect(bottom.X + picture + info + gap * 2f, bottom.Y, times, bottom.H));
 		_levelFade.End(gui);
 
-		_statusFade.Begin(gui);
-		DrawStart(gui, new ImRect(bottom.Right - (rest - info - times), bottom.Y, rest - info - times, bottom.H));
-		DrawQuickReset(gui, body.Row(_quickResetLines));
-		_statusFade.End(gui);
-
-		CountDownToStart();
+		return new ImRect(bottom.Right - (rest - info - times), bottom.Y, rest - info - times, bottom.H);
 	}
 
 	/// <summary>The mode's name big, the clock it gives at its right, and what the mode is about under both.</summary>
@@ -550,7 +599,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		ImRect name = body.Row(_nameLines + _labelLines);
 		float clock = name.W * _clockShare;
 
-		UiText.Draw(gui, _title + "  -  " + _gamemodeLabel, UiText.Muted(gui),
+		string label = _resume == null ? _gamemodeLabel : _resumeLabel;
+
+		UiText.Draw(gui, _title + "  -  " + label, UiText.Muted(gui),
 			new ImRect(name.X, name.Top - name.H * 0.3f, name.W - clock, name.H * 0.3f), text * _labelLines, 0f);
 		UiText.Draw(gui, _gamemode, Color.Style.Text.Strong, new ImRect(name.X, name.Y, name.W - clock, name.H * 0.7f),
 			text * _nameLines, 0f);
@@ -589,7 +640,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return;
 		}
 
-		if (UiWidgets.Button(gui, row, _startNow))
+		if (UiWidgets.Button(gui, row, _resume == null ? _startNow : _resumeNow))
 		{
 			Start("Start was pressed");
 		}
@@ -619,7 +670,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	{
 		if (_startAt <= 0f && _statusFade.Shown)
 		{
-			_startAt = Time.unscaledTime + (_explained ? _startSeconds : _firstStartSeconds);
+			_startAt = Time.unscaledTime + (WaitsForPlayer() ? _firstStartSeconds : _startSeconds);
 		}
 
 		if (_startAt > 0f && Time.unscaledTime >= _startAt)
