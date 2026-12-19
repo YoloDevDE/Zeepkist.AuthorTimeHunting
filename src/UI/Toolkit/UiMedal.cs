@@ -7,7 +7,6 @@ public enum UiMedal
 	Gold,
 	Expert,
 	Apex,
-	HostStar,
 	RedApex,
 	Supercoin
 }

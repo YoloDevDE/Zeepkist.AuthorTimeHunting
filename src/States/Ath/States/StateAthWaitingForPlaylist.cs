@@ -12,7 +12,8 @@ namespace AuthorTimeHunting.States.Ath.States;
 /// <summary>
 ///     Waits until the server has the playlist the run is supposed to play. A fixed playlist
 ///     only has to be pushed; a random one has to be drawn first and is retried a few times
-///     before the phase gives up. Either way the first level comes next.
+///     before the phase gives up. A resumed run starts on the level it was left on. Either way the first level
+///     comes next.
 /// </summary>
 public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(phase, phase.Ath)
 {
@@ -58,6 +59,12 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 			return;
 		}
 
+		if (AthController.Ctx.ResumedLevel != null)
+		{
+			await PushResumedLevel(stopped);
+			return;
+		}
+
 		OnlineZeeplevel firstLevel = await DrawFirstLevel(stopped);
 
 		if (firstLevel == null)
@@ -67,14 +74,25 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 			return;
 		}
 
-		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, firstLevel));
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, firstLevel, 0));
 	}
 
+	private async Task PushResumedLevel(CancellationToken stopped)
+	{
+		OnlineZeeplevel level = AthController.Ctx.ResumedLevel.ToOnlineZeepLevel();
+
+		await PlaylistService.StartNewPlaylist(level);
+		stopped.ThrowIfCancellationRequested();
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, level, 0));
+	}
+
+	/// <summary>A resumed run goes on where it stopped: one playlist entry for each level it is done with.</summary>
 	private async Task PushFixedPlaylist(CancellationToken stopped)
 	{
 		List<OnlineZeeplevel> levels = AthController.Ctx.Settings.Playlist;
+		int first = AthController.Ctx.Levels.Count;
 
-		if (levels.Count == 0)
+		if (first >= levels.Count)
 		{
 			FrogNotification.Error("The playlist has no level the server can play - pick another one");
 			phase.Fail();
@@ -83,7 +101,7 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 
 		await PlaylistService.StartPlaylist(levels);
 		stopped.ThrowIfCancellationRequested();
-		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, levels[0]));
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, levels[first], first));
 	}
 
 	private async Task<OnlineZeeplevel> DrawFirstLevel(CancellationToken stopped)

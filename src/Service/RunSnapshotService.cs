@@ -1,0 +1,139 @@
+using System;
+using System.Linq;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.States.Ath.StateMachine;
+using ZeepSDK.Storage;
+
+namespace AuthorTimeHunting.Service;
+
+/// <summary>
+///     The run that is still going, kept on disk while it is played so a quit, a lost connection or a crash leaves it
+///     there to resume. A run that ends, or is stopped, takes it away.
+/// </summary>
+public class RunSnapshotService
+{
+	/// <summary>The file's name in the mod's storage, without its extension.</summary>
+	private const string _name = "resume";
+
+	private readonly IModStorage _storage;
+
+	/// <summary>The snapshot the menu last put in front of the player, so each run left behind is offered once.</summary>
+	private DateTime _offeredAt;
+
+	public RunSnapshotService(IModStorage storage)
+	{
+		_storage = storage;
+		Saved = Load();
+	}
+
+	/// <summary>The run left behind, or null when there is none.</summary>
+	public RunSnapshot Saved { get; private set; }
+
+	/// <summary>Writes the run as it stands. A run with nothing played yet is not worth a resume.</summary>
+	public void Keep(AthController run)
+	{
+		RunSnapshot snapshot = Build(run);
+
+		if (snapshot.Levels.Count == 0 && snapshot.Unfinished == null)
+		{
+			return;
+		}
+
+		Saved = snapshot;
+		_storage.SaveToJson(_name, snapshot);
+	}
+
+	public void Clear()
+	{
+		Saved = null;
+
+		if (!_storage.JsonFileExists(_name))
+		{
+			return;
+		}
+
+		_storage.DeleteJsonFile(_name);
+	}
+
+	/// <summary>Whether the run left behind has not been offered yet. Asking counts as offering it.</summary>
+	public bool TakeOffer()
+	{
+		if (Saved == null || Saved.SavedAt == _offeredAt)
+		{
+			return false;
+		}
+
+		_offeredAt = Saved.SavedAt;
+
+		return true;
+	}
+
+	private RunSnapshot Load()
+	{
+		if (!_storage.JsonFileExists(_name))
+		{
+			return null;
+		}
+
+		return _storage.LoadFromJson<RunSnapshot>(_name);
+	}
+
+	/// <summary>
+	///     The level being played is the unfinished one; one already done with counts as finished. While a resume
+	///     is still starting, the level it waits for is the unfinished one.
+	/// </summary>
+	private static RunSnapshot Build(AthController run)
+	{
+		AthCtx ctx = run.Ctx;
+		Level unfinished = ctx.ResumedLevel ?? Unfinished(ctx.CurrentLevel);
+
+		return new RunSnapshot
+		{
+			SavedAt = DateTime.Now,
+			PlayerName = RunArchive.PlayerName(),
+			GamemodeId = run.Gamemode.Id,
+			Settings = ctx.Settings,
+			TimeAdjustment = ctx.TimeAdjustment,
+			FreeSkips = ctx.AvaiableFreeSkips,
+			Levels = ctx.Levels.Where(level => level != unfinished).Select(ToSnapshot).ToList(),
+			Unfinished = unfinished == null ? null : ToSnapshot(unfinished),
+			ClockMs = ctx.GetClockTime().TotalMilliseconds,
+			TargetMedals = ctx.AuthorMedals
+		};
+	}
+
+	private static Level Unfinished(Level level)
+	{
+		if (level == null || level.IsStopped || level.LevelBroken)
+		{
+			return null;
+		}
+
+		return level;
+	}
+
+	private static LevelSnapshot ToSnapshot(Level level)
+	{
+		return new LevelSnapshot
+		{
+			Uid = level.LevelUid,
+			WorkshopId = level.WorkshopId,
+			Name = level.Name,
+			Author = level.Author,
+			AuthorTime = level.AuthorTime,
+			GoldTime = level.GoldTime,
+			TargetTime = level.TargetTime,
+			SkipTime = level.SkipTime,
+			Attempts = level.Attempt,
+			Crashes = level.Crashes,
+			WheelsLost = level.WheelsLost,
+			Skipped = level.Skipped,
+			FreeSkipped = level.FreeSkipped,
+			Broken = level.LevelBroken,
+			Stopped = level.IsStopped,
+			PersonalBest = level.PersonalBestTime,
+			PlayedMs = level.GetPlayDuration().TotalMilliseconds
+		};
+	}
+}

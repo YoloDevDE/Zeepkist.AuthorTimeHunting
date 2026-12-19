@@ -83,17 +83,17 @@ public static class RunBarBand
 		gui.Canvas.Rect(line, Color.Style.Surface.Track);
 	}
 
-	/// <summary>One medal count: its icon, and its digits beside it. Author medals, gold medals and penalties.</summary>
+	/// <summary>One medal count: its icon, and its digits beside it. Target medals, skip medals and penalties.</summary>
 	public static void DrawMedals(ImGui gui, ImRect author, ImRect gold, ImRect penalties, RunHudView view,
 		Color32 authorColour, MedalArt medals)
 	{
 		Color32 goldColour = Tint(gui, view.GoldMedals, Color.Zeepkist.Medal.Gold);
 		Color32 penaltyColour = Tint(gui, view.Penalties, Color.Style.Status.Penalty);
 
-		UiWidgets.Medal(gui, Icon(gui, author), medals.Author, Color.Zeepkist.Medal.Author);
+		UiWidgets.Medal(gui, Icon(gui, author), medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
 		Count(gui, author, view.AuthorMedals, authorColour);
 
-		UiWidgets.Medal(gui, Icon(gui, gold), medals.Gold, Color.Zeepkist.Medal.Gold);
+		UiWidgets.Medal(gui, Icon(gui, gold), medals.Of(view.SkipMedal), Color.Zeepkist.Medal.Gold);
 		Count(gui, gold, view.GoldMedals, goldColour);
 
 		UiIcons.Draw(gui, Icon(gui, penalties), UiIcon.Skull, penaltyColour);

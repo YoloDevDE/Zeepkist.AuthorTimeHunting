@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
+using Steamworks;
 using Steamworks.Data;
 using Steamworks.Ugc;
 using ZeepkistClient;
@@ -140,6 +141,14 @@ public class WorkshopDownloadService
 	{
 		ulong workshopId = level.WorkshopID;
 		string levelName = level.Name;
+
+		if (!SteamClient.IsValid)
+		{
+			_downloads.Remove(workshopId);
+			Logger.LogInfo($"WorkshopDownloadService: Steam is not up yet, '{levelName}' ({workshopId}) waits.");
+
+			return false;
+		}
 
 		try
 		{

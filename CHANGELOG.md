@@ -36,6 +36,13 @@ This one stops trying. ATH now draws its own game.
   is running - are replaced by the five things you can: Skip, Broken, Pause, Restart and End Run, without going through
   the drawer on the run bar. Quit and Escape only close the menu itself - the run bar and splits stay where
   they were; End Run is the one that ends the hour.
+- **A Mini Menu for the middle of a level.** ATH > Mini Menu in the top bar, or ATH Mini Menu in the pause menu,
+  opens the whole menu in a window over the level instead of over the whole screen: Home, Play, History and Settings
+  as tabs, the run's five buttons on Home while a hunt is on, and one click to the full menu. It is the same window
+  the Run Recap opens in: ⏪ Back on a recap lands in the Mini Menu, and a run picked in the Challenge History opens
+  its recap right there, with ⏪ Back leading to the History again.
+- **Singleplayer and Multiplayer.** Play lists the gamemodes under Singleplayer - every hunt runs online, but in a
+  lobby of your own. Multiplayer has its own place under it, coming soon.
 - **Three commands, for when your hands are on the wheel.** `/ath start` opens a Normal hunt without opening a menu
   first, `/ath stop` ends it, and `/ath broken` writes off a level that cannot be finished and moves on. The last two
   only exist while a hunt is on, and `/ath broken` only while you are actually on a level - so there is no command in
@@ -55,10 +62,11 @@ This one stops trying. ATH now draws its own game.
     - **Uncharted** - levels nobody has a single record on. No ghosts, no replays, just you and the author.
     - **Expert** and **Apex** - beat the game's expert or apex medal on levels GTR has them for.
     - **World Record** - beat the world record. The hardest hunt there is.
-- **The medal you hunt is the medal you see.** In an Apex hunt the race timer, the finish, the Level Card, the Run Bar
-  and the results show the apex medal where the author medal used to be, and the medal one below it takes gold's
-  place: beat the expert medal and you skip on for free. Expert hunts skip free on the author time, world record hunts
-  on the apex medal. The world record has no medal of its own, so it wears the host's star, the way GTR shows it.
+- **The medal you hunt is the medal you see.** In an Apex hunt the race timer, the finish, the Level Card, the Run Bar's
+  medal counts, the loading screen, the next level's preview, the leaderboard and the results show the apex medal where
+  the author medal used to be, and the medal one below it takes gold's place: beat the expert medal and you skip on for
+  free. Expert hunts skip free on the author time, world record hunts on the apex medal. The world record has no medal
+  of its own, so it wears the apex medal in red.
 - **A run has a shape.** Briefing, hunt, level summary, results. You are told what the run is worth before it starts,
   you are shown where you stand between levels, and you get a full report at the end instead of a line in the chat.
 - **The mod runs the lobby.** ATH hosts the hunt itself now, so nothing outside the run can move the playlist out from
@@ -85,6 +93,12 @@ This one stops trying. ATH now draws its own game.
 
 ### The hunt, while you are driving it
 
+- **Resume a run.** Quitting to the menu, losing the connection or even a crash no longer throws an hour away. ATH
+  keeps the run as you drive it, and the next time you are on the main menu it asks: **ATH run detected - Resume or
+  Stop?** The same question waits on the Play page until you answer it. Resume opens a fresh lobby and puts you back
+  on the level you left, with your medals, skips, attempts and the clock exactly where they were - the time you were
+  away does not count. Stop puts the run in your history, marked as aborted. A new hunt only starts once the old one
+  is resumed or stopped.
 - **Overtime.** This one is new, and it changes how a hunt ends: when the clock hits zero in the middle of a run,
   the hunt is no longer over on the spot. You are in **overtime**, like a tied game in Rocket League - the clock says
   OVERTIME, the Run Bar and the Level Card glow orange, and the run you are on still counts. Finish it under the author
@@ -161,8 +175,10 @@ This one stops trying. ATH now draws its own game.
   when time gets short, red once a penalty skip would end the run, blinking red through the last ten seconds, and
   orange in overtime. No glow while there is time to spare.
 - **ATH in the pause menu.** Press Escape or Start during a run and the game's own pause menu has ATH's buttons
-  right above Continue, all in the hunt's purple: Quick Reset, then Pause, Restart and End Hunt as icons side by
-  side, then Skip and Broken side by side. Each one is greyed out when it makes no sense right now, like Skip in
+  right above Continue, each in its own color: ATH Mini Menu, Quick Reset, then Pause, Restart and End Hunt as icons
+  side by side, then Skip and Broken side by side. Skip says what it costs right now - "Skip: Free" in the color of
+  the medal that made it free, "Skip: -5:00" with a skull, or "Skip: Ends run". Each one is greyed out when it makes no
+  sense right now, like Skip in
   overtime.
   Quick Reset says On or Off and flips right there. The clock runs on while the menu is open, but Skip and Pause
   hand that time back - looking for the button costs you nothing.
@@ -315,9 +331,13 @@ This one stops trying. ATH now draws its own game.
   Club for what went well - and Time Sink, Stubborn, Crash Test Dummy and Wheel Collector for the rest. Only what
   actually happened gets a card. A card earned on a level shows its thumbnail; click it for the level's page, with
   attempts, crashes, time spent and a **Play Level** button once the run is over. The show plays once per run -
-  open the recap again and everything is already there, without a sound.
+  open the recap again and everything is already there, without a sound. Highlights are saved with the run now, so
+  a recap opened from the Challenge History has them too, along with its records and the medals it was hunting.
 
 ### Fixed
+
+- **No error right after the game starts.** Downloading the next hunt's first level ahead now waits until Steam is up,
+  instead of failing once in the log before it.
 
 - **No more stall on the finish line.** The game rewrites its whole replay file on every personal best, right as you
   cross the line - on a big file that is a second of frozen screen. During a hunt that write now waits until the

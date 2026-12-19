@@ -37,23 +37,23 @@ public class RunReportView
 
 	public IReadOnlyList<LevelRow> Levels { get; private set; }
 
-	/// <summary>The run's highlights. Only a run just ended has them - a past one kept too little to tell.</summary>
+	/// <summary>The run's highlights. A run saved before they were kept has none.</summary>
 	public IReadOnlyList<RunAward> Awards { get; private set; } = [];
 
-	/// <summary>What the levels' target column holds: "Author Time" for a saved run, the goal for a live one.</summary>
+	/// <summary>What the levels' target column holds: the hunt's goal, "Author Time" for a run saved before it was kept.</summary>
 	public string TargetName { get; private set; } = "Author Time";
 
-	/// <summary>The medals the counts stand for. A saved run does not know its own, so it shows author and gold.</summary>
+	/// <summary>The medals the counts stand for. A run saved before they were kept shows author and gold.</summary>
 	public HuntMedal Goal { get; private set; } = HuntMedal.Author;
 
 	public HuntMedal SkipMedal { get; private set; } = HuntMedal.Gold;
 
 	public static RunReportView From(AthCtx ctx)
 	{
-		return From(ctx, null, null);
+		return From(ctx, null);
 	}
 
-	public static RunReportView From(AthCtx ctx, string playerName, IReadOnlyList<RunRecord> history)
+	public static RunReportView From(AthCtx ctx, string playerName)
 	{
 		if (ctx == null)
 		{
@@ -71,7 +71,7 @@ public class RunReportView
 			SkipMedal = ctx.Settings.SkipMedal,
 			Headline = Headlines(ctx),
 			PlayerName = Name(playerName),
-			History = BuildHistory(history),
+			History = [],
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
@@ -120,6 +120,9 @@ public class RunReportView
 		return new RunReportView
 		{
 			Kicker = record.EndedAt.ToString("yyyy-MM-dd HH:mm"),
+			TargetName = string.IsNullOrWhiteSpace(record.TargetName) ? "Author Time" : record.TargetName,
+			Goal = Medal(record.Goal, HuntMedal.Author),
+			SkipMedal = Medal(record.SkipMedal, HuntMedal.Gold),
 			Headline = record.AuthorMedals == 1 ? "1 author time" : $"{record.AuthorMedals} author times",
 			PlayerName = Name(record.PlayerName),
 			History = [],
@@ -139,11 +142,40 @@ public class RunReportView
 				[
 					new ReportRow("Levels Played", record.LevelsPlayed.ToString()),
 					new ReportRow("Attempts", record.TotalAttempts.ToString()),
-					new ReportRow("Gamemode", string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode)
-				])
+					new ReportRow("Gamemode", ModeText(record))
+				]),
+				.. RecordsSection(record.Records)
 			],
-			Levels = BuildLevels(levels)
+			Levels = BuildLevels(levels),
+			Awards = (record.Awards ?? []).Select(ToAward).ToList()
 		};
+	}
+
+	/// <summary>The RECORDS card as it was saved, or none for a run saved before it was kept.</summary>
+	private static ReportSection[] RecordsSection(List<ReportRowRecord> rows)
+	{
+		if (rows == null || rows.Count == 0)
+		{
+			return [];
+		}
+
+		return [new ReportSection("RECORDS", rows.Select(ToRow).ToList())];
+	}
+
+	private static ReportRow ToRow(ReportRowRecord row)
+	{
+		return new ReportRow(row.Label, row.Value, RecordColours.FromHex(row.Colour, Color.Style.Text.Default));
+	}
+
+	private static RunAward ToAward(RunAwardRecord award)
+	{
+		return new RunAward(award.Title, award.Value, award.Caption, award.Detail, award.LevelUid ?? "",
+			RecordColours.FromHex(award.Colour, Color.Style.Text.Default));
+	}
+
+	private static HuntMedal Medal(string name, HuntMedal fallback)
+	{
+		return Enum.TryParse(name, out HuntMedal medal) ? medal : fallback;
 	}
 
 	public static LevelRow[] BuildLevels(IReadOnlyList<Level> levels)
@@ -189,6 +221,8 @@ public class RunReportView
 		{
 			RunLevelRecord level = levels[i];
 			bool finished = level.PersonalBest >= 0;
+			double target = level.TargetTime > 0 ? level.TargetTime : level.AuthorTime;
+			double skip = level.SkipTime > 0 ? level.SkipTime : level.GoldTime;
 
 			rows[i] = new LevelRow(i + 1,
 				level.Uid,
@@ -198,10 +232,10 @@ public class RunReportView
 				StatusColour(level.Status),
 				level.Attempts.ToString(),
 				TimeSpan.FromMilliseconds(level.DurationMs).ToFormattedString(),
-				TimeFormatter.FormatTime(level.AuthorTime),
-				TimeFormatter.FormatTime(level.GoldTime),
+				TimeFormatter.FormatTime(target),
+				TimeFormatter.FormatTime(skip),
 				finished ? TimeFormatter.FormatTime(level.PersonalBest) : null,
-				finished ? TimeFormatter.FormatDelta(level.PersonalBest - level.AuthorTime) : null,
+				finished ? TimeFormatter.FormatDelta(level.PersonalBest - target) : null,
 				level.Crashes.ToString(),
 				level.WheelsLost.ToString());
 		}
@@ -245,6 +279,14 @@ public class RunReportView
 		return ctx.AuthorMedals == 1 ? "1 author time" : $"{ctx.AuthorMedals} author times";
 	}
 
+	/// <summary>The run's gamemode, marked when the run was left behind and stopped instead of resumed.</summary>
+	private static string ModeText(RunRecord record)
+	{
+		string gamemode = string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode;
+
+		return record.Aborted ? $"{gamemode} (aborted)" : gamemode;
+	}
+
 	private static HistoryRow[] BuildHistory(IReadOnlyList<RunRecord> history)
 	{
 		if (history == null || history.Count == 0)
@@ -260,7 +302,7 @@ public class RunReportView
 
 			rows[i] = new HistoryRow(record,
 				record.EndedAt.ToString("yyyy-MM-dd HH:mm"),
-				string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode,
+				ModeText(record),
 				record.AuthorMedals,
 				record.GoldMedals,
 				record.Penalties,
@@ -272,7 +314,7 @@ public class RunReportView
 		return rows;
 	}
 
-	private static ReportRow[] BuildRecords(RunStatistics stats)
+	public static ReportRow[] BuildRecords(RunStatistics stats)
 	{
 		List<ReportRow> rows =
 		[
@@ -320,7 +362,7 @@ public class RunReportView
 			UiNumbers.Text(level.Attempt),
 			level.GetPlayDuration().ToFormattedString(),
 			TimeFormatter.FormatTime(level.TargetTime),
-			TimeFormatter.FormatTime(level.GoldTime),
+			TimeFormatter.FormatTime(level.SkipTime),
 			finished ? TimeFormatter.FormatTime(level.PersonalBestTime) : null,
 			finished ? TimeFormatter.FormatDelta(delta) : null,
 			UiNumbers.Text(level.Crashes),

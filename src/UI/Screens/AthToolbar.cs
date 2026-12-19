@@ -8,7 +8,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.UI.Screens;
 
-/// <summary>ATH's dropdown in the game's top bar: checkboxes for every window and on/off setting.</summary>
+/// <summary>ATH's dropdown in the game's top bar: the Mini Menu, and checkboxes for every window and on/off setting.</summary>
 public class AthToolbar : IZeepToolbarDrawer
 {
 	private readonly ModServices _services;
@@ -34,6 +34,7 @@ public class AthToolbar : IZeepToolbarDrawer
 
 	private void DrawItems(ImGui gui)
 	{
+		_services.MiniMenu.Visible = Item(gui, "Mini Menu", _services.MiniMenu.Visible);
 		DrawQuickstart(gui);
 		DrawHistory(gui);
 		DrawUi(gui);

@@ -670,8 +670,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		UiColumn column = new(block, block.H / _bottomLines);
 
 		column.Space(0.3f);
-		Target(gui, column.Row(1f), _medals.Author, _next.AuthorTime, Color.Zeepkist.Medal.AuthorText);
-		Target(gui, column.Row(1f), _medals.Gold, _next.GoldTime, Color.Zeepkist.Medal.Gold);
+		Target(gui, column.Row(1f), _medals.Of(_next.Goal), _next.TargetTime, Color.Zeepkist.Medal.AuthorText);
+		Target(gui, column.Row(1f), _medals.Of(_next.SkipMedal), _next.SkipTime, Color.Zeepkist.Medal.Gold);
 	}
 
 	/// <summary>A medal and the time it stands for, beside it.</summary>

@@ -6,7 +6,8 @@ namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
 ///     The hunt is being torn down. A run that ended on its own was saved and recapped in
-///     <see cref="StateAthRunOver" /> already; one that is stopped early is saved and recapped here.
+///     <see cref="StateAthRunOver" /> already; one that is stopped early is saved and recapped here, and one the
+///     player walked away from is kept for a resume.
 /// </summary>
 public class StateAthStopping(AthController controller) : AthState(controller)
 {
@@ -14,8 +15,6 @@ public class StateAthStopping(AthController controller) : AthState(controller)
 	{
 		try
 		{
-			AthController.Ctx.CurrentLevel?.Stop();
-
 			AthController.Services.LevelSummary.Hide();
 			AthController.Services.Recovery.Hide();
 
@@ -45,6 +44,13 @@ public class StateAthStopping(AthController controller) : AthState(controller)
 			return;
 		}
 
+		if (AthController.Abandoned)
+		{
+			AthController.Services.Snapshots.Keep(AthController);
+			return;
+		}
+
+		AthController.Ctx.CurrentLevel?.Stop();
 		RunArchive.Save(AthController);
 		AthController.ShowRecap();
 	}

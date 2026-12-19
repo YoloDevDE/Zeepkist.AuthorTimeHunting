@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -12,7 +13,7 @@ namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
 ///     A hunt is running in the lobby ATH opened for it. The run's machine is the sub-state machine; leaving the
-///     lobby ends the hunt.
+///     lobby ends the hunt, and keeps the run for a resume.
 /// </summary>
 public class StateMasterHunting : MasterState
 {
@@ -22,10 +23,12 @@ public class StateMasterHunting : MasterState
 
 	private bool _shuttingDown;
 
-	public StateMasterHunting(AthMasterController controller, IGamemode gamemode) : base(controller)
+	/// <summary><paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.</summary>
+	public StateMasterHunting(AthMasterController controller, IGamemode gamemode, RunSnapshot resume)
+		: base(controller)
 	{
 		Gamemode = gamemode;
-		AthController = new AthController(controller.Services, gamemode);
+		AthController = new AthController(controller.Services, gamemode, resume);
 	}
 
 	public static bool IsActive { get; private set; }
@@ -66,7 +69,7 @@ public class StateMasterHunting : MasterState
 		AthMaster.Services.ReplaySaves.Flush();
 		AthMaster.Services.LoadingBackdrop.Uncover();
 		RestoreGameHud();
-		FrogNotification.Info("Hunt stopped");
+		FrogNotification.Info(AthController.Abandoned ? "Run kept - resume it in the ATH menu" : "Hunt stopped");
 		AthMaster.Services.PublishRun(null);
 		AthController.StopTimer();
 		AthController.Dispose();
@@ -85,13 +88,19 @@ public class StateMasterHunting : MasterState
 			return;
 		}
 
-		Logger.LogInfo("StateMasterHunting: The player left the hunt's lobby, stopping the hunt.");
+		Logger.LogInfo("StateMasterHunting: The player left the hunt's lobby, keeping the run for a resume.");
+		AthController.Abandoned = true;
 		Stop();
 	}
 
 	public override void OnStartRequested()
 	{
 		FrogNotification.Warn("ATH is already running");
+	}
+
+	public override void OnResumeRequested()
+	{
+		OnStartRequested();
 	}
 
 	/// <summary>
@@ -104,7 +113,7 @@ public class StateMasterHunting : MasterState
 
 		if (GameStateObserver.LobbyId != AthMaster.OwnLobbyId)
 		{
-			Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode));
+			Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode, null));
 
 			return;
 		}
@@ -112,12 +121,18 @@ public class StateMasterHunting : MasterState
 		AthMaster.Services.Loading.Show("Restarting the hunt");
 		AthMaster.Services.Loading.ShowWelcome(Gamemode);
 		AthMaster.Services.Loading.Reveal();
-		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, Gamemode));
+		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, Gamemode, null));
 	}
 
 	public override void OnStopRequested()
 	{
 		Stop();
+	}
+
+	/// <summary>The game closing ends the hunt the way leaving its lobby does: the run is kept for a resume.</summary>
+	public override void OnShutdown()
+	{
+		AthController.Abandoned = true;
 	}
 
 	public override void OnSkipBrokenRequested()

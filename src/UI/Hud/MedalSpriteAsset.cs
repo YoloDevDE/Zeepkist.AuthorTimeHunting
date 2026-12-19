@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.Util;
 using TMPro;
 using UnityEngine;
 using UnityEngine.TextCore;
@@ -25,7 +26,7 @@ public class MedalSpriteAsset : IDisposable
 
 	public const int Apex = 5;
 
-	/// <summary>The host's star: the game has no medal for the world record, and GTR marks it with the star.</summary>
+	/// <summary>The apex medal in red: the game has no medal for the world record.</summary>
 	public const int WorldRecord = 6;
 
 	/// <summary>The side of one cell in the strip.</summary>
@@ -128,7 +129,7 @@ public class MedalSpriteAsset : IDisposable
 		Sprite[] all =
 		[
 			author, gold, IconSprite(UiIcon.Check), EmojiSprites.OhNo, EmojiSprites.ExpertMedal,
-			EmojiSprites.ApexMedal, EmojiSprites.HostStar
+			EmojiSprites.ApexMedal, EmojiSprites.ApexMedal
 		];
 		int missing = Array.FindIndex(all, sprite => sprite == null);
 
@@ -222,9 +223,36 @@ public class MedalSpriteAsset : IDisposable
 			Paint(strip, sprites[index], index);
 		}
 
+		if (sprites.Length > WorldRecord)
+		{
+			Redden(strip);
+		}
+
 		strip.Apply();
 
 		return strip;
+	}
+
+	/// <summary>The world record's cell in red, as bright as each pixel's brightest channel was.</summary>
+	private static void Redden(Texture2D strip)
+	{
+		Color32 red = Color.HudStyle.Status.Danger;
+		Color32[] pixels = strip.GetPixels32();
+
+		for (int i = 0; i < pixels.Length; i++)
+		{
+			if (i % strip.width / _cell != WorldRecord)
+			{
+				continue;
+			}
+
+			Color32 pixel = pixels[i];
+			float value = Mathf.Max(pixel.r, Mathf.Max(pixel.g, pixel.b)) / 255f;
+
+			pixels[i] = new Color32((byte)(red.r * value), (byte)(red.g * value), (byte)(red.b * value), pixel.a);
+		}
+
+		strip.SetPixels32(pixels);
 	}
 
 	/// <summary>One medal into its cell.</summary>

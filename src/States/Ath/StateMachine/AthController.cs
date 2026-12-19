@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.States;
@@ -17,14 +18,19 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 /// </summary>
 public class AthController : StateMachineBase
 {
+	/// <summary>How often the run is written to disk for a resume.</summary>
+	private static readonly TimeSpan _keepInterval = TimeSpan.FromSeconds(5);
+
 	private TickBehaviour _behaviour;
 	private bool _eventsSubscribed;
+	private DateTime _keptAt;
 
-	public AthController(ModServices services, IGamemode gamemode)
+	/// <summary><paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.</summary>
+	public AthController(ModServices services, IGamemode gamemode, RunSnapshot resume)
 	{
 		Services = services;
 		Gamemode = gamemode;
-		Ctx = new AthCtx(gamemode.CreateSettings());
+		Ctx = resume == null ? new AthCtx(gamemode.CreateSettings()) : new AthCtx(resume);
 		RandomLevels = services.CreateRandomLevelService(Ctx.Settings.Pool);
 		InitialState = new StateAthStarting(this);
 		FinalState = new StateAthStopping(this);
@@ -35,6 +41,9 @@ public class AthController : StateMachineBase
 	public AthCtx Ctx { get; }
 
 	public bool IsTimerRunning { get; private set; }
+
+	/// <summary>The player left the run without ending it: it is kept for a resume instead of being saved.</summary>
+	public bool Abandoned { get; set; }
 
 	public IGamemode Gamemode { get; }
 
@@ -106,11 +115,10 @@ public class AthController : StateMachineBase
 		}
 	}
 
-	/// <summary>Puts the end-of-run report up, with this run at the top of the history. Only the first time animates.</summary>
+	/// <summary>Puts the end-of-run report up. Only the first time animates.</summary>
 	public void ShowRecap()
 	{
-		Services.Results.Show(RunReportView.From(Ctx, RunArchive.PlayerName(), Services.History.Records),
-			!Ctx.RecapShown);
+		Services.Results.Show(RunReportView.From(Ctx, RunArchive.PlayerName()), !Ctx.RecapShown);
 		Ctx.RecapShown = true;
 	}
 
@@ -158,6 +166,19 @@ public class AthController : StateMachineBase
 		}
 
 		Update();
+		KeepForResume();
+	}
+
+	/// <summary>Writes the run to disk every few seconds, so even a crash leaves little of it behind.</summary>
+	private void KeepForResume()
+	{
+		if (Ctx.IsOver || DateTime.Now - _keptAt < _keepInterval)
+		{
+			return;
+		}
+
+		_keptAt = DateTime.Now;
+		Services.Snapshots.Keep(this);
 	}
 
 	private void OnRoundStarted()

@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
 
@@ -12,8 +14,29 @@ public static class RunArchive
 {
 	public static void Save(AthController ath)
 	{
-		ath.Services.History.Add(BuildRecord(ath));
+		ath.Services.History.Add(BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, PlayerName(), DateTime.Now));
+		ath.Services.Snapshots.Clear();
 		SavePlaylistIfConfigured(ath.Ctx);
+	}
+
+	/// <summary>The run left behind goes into the history as aborted, instead of being resumed.</summary>
+	public static void SaveAbandoned(ModServices services)
+	{
+		RunSnapshot saved = services.Snapshots.Saved;
+
+		if (saved == null)
+		{
+			return;
+		}
+
+		AthCtx ctx = Restored(saved);
+		string gamemode = services.Gamemodes.Resolve(saved.GamemodeId)?.DisplayName;
+		RunRecord record = BuildRecord(ctx, gamemode, saved.PlayerName, saved.SavedAt);
+
+		record.Aborted = true;
+		services.History.Add(record);
+		services.Snapshots.Clear();
+		SavePlaylistIfConfigured(ctx);
 	}
 
 	public static string PlayerName()
@@ -21,25 +44,63 @@ public static class RunArchive
 		return ZeepkistNetwork.LocalPlayer?.Username;
 	}
 
-	private static RunRecord BuildRecord(AthController ath)
+	/// <summary>The run as it was left, the level it was left on included.</summary>
+	private static AthCtx Restored(RunSnapshot saved)
 	{
-		AthCtx ctx = ath.Ctx;
+		AthCtx ctx = new(saved);
+
+		if (ctx.ResumedLevel == null)
+		{
+			return ctx;
+		}
+
+		ctx.Levels.Add(ctx.ResumedLevel);
+
+		return ctx;
+	}
+
+	private static RunRecord BuildRecord(AthCtx ctx, string gamemode, string playerName, DateTime endedAt)
+	{
+		RunStatistics stats = new(ctx.Levels);
 
 		return new RunRecord
 		{
-			EndedAt = DateTime.Now,
-			PlayerName = PlayerName(),
-			Gamemode = ath.Gamemode?.DisplayName,
+			EndedAt = endedAt,
+			PlayerName = playerName,
+			Gamemode = gamemode,
 			LevelsPlayed = ctx.Levels.Count,
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
-			TotalAttempts = new RunStatistics(ctx.Levels).TotalAttempts,
+			TotalAttempts = stats.TotalAttempts,
 			DurationMs = ctx.Duration,
 			DrivenMs = ctx.GetTotalLevelPlayDuration().TotalMilliseconds,
 			RanOutOfTime = ctx.IsTimeOver(),
-			Levels = ctx.Levels.Select(ToRecord).ToList()
+			Levels = ctx.Levels.Select(ToRecord).ToList(),
+			Awards = RunAwards.Build(ctx).Select(ToRecord).ToList(),
+			Records = RunReportView.BuildRecords(stats).Select(ToRecord).ToList(),
+			TargetName = ctx.Settings.GoalName,
+			Goal = ctx.Settings.Goal.ToString(),
+			SkipMedal = ctx.Settings.SkipMedal.ToString()
 		};
+	}
+
+	private static RunAwardRecord ToRecord(RunAward award)
+	{
+		return new RunAwardRecord
+		{
+			Title = award.Title,
+			Value = award.Value,
+			Caption = award.Caption,
+			Detail = award.Detail,
+			LevelUid = award.LevelUid,
+			Colour = RecordColours.ToHex(award.Colour)
+		};
+	}
+
+	private static ReportRowRecord ToRecord(ReportRow row)
+	{
+		return new ReportRowRecord { Label = row.Label, Value = row.Value, Colour = RecordColours.ToHex(row.ValueColour) };
 	}
 
 	private static RunLevelRecord ToRecord(Level level)
@@ -56,6 +117,8 @@ public static class RunArchive
 			DurationMs = level.GetPlayDuration().TotalMilliseconds,
 			AuthorTime = level.AuthorTime,
 			GoldTime = level.GoldTime,
+			TargetTime = level.TargetTime,
+			SkipTime = level.SkipTime,
 			PersonalBest = level.PersonalBestTime
 		};
 	}
@@ -67,9 +130,7 @@ public static class RunArchive
 			return;
 		}
 
-		int playedCount = Math.Max(0, ZeepkistNetwork.CurrentLobby.Playlist.Count - 2);
-
-		if (playedCount == 0)
+		if (ctx.Levels.Count == 0)
 		{
 			Logger.LogInfo("RunArchive: Run too short to save a playlist, skipping.");
 			return;
@@ -79,9 +140,9 @@ public static class RunArchive
 			$"ATH-RUN-{DateTime.Now.ToString($"yyyy-MM-dd_HH-mm-ss_{ctx.AuthorMedals}_{ctx.GoldMedals}_{ctx.Penalties}")}";
 		PlaylistSaveJSON playlistSaveFile = new();
 		playlistSaveFile.name = playlistName;
-		playlistSaveFile.levels = ZeepkistNetwork.CurrentLobby.Playlist.GetRange(0, playedCount);
+		playlistSaveFile.levels = ctx.Levels.Select(level => level.ToOnlineZeepLevel()).ToList();
 		playlistSaveFile.roundLength = 420;
-		playlistSaveFile.amountOfLevels = playedCount;
+		playlistSaveFile.amountOfLevels = ctx.Levels.Count;
 		playlistSaveFile.CreateEditor().Save();
 	}
 }

@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
@@ -9,12 +7,10 @@ using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
-using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
 using Imui.Style;
 using UnityEngine;
-using ZeepkistClient;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
 
@@ -37,17 +33,8 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>The mode Quickstart, /ath start and the top bar start without asking.</summary>
 	private const string _quickstartId = "normal";
 
-	/// <summary>Normal and Classic, side by side in the first row of gamemode cards.</summary>
-	private const int _mainModes = 2;
-
 	/// <summary>The gamemode cards in the grid under the main ones, side by side.</summary>
 	private const int _modeColumns = 4;
-
-	/// <summary>How tall a gamemode card is, in button heights. Tall enough for its name and a tagline.</summary>
-	private const float _modeCardRows = 2.2f;
-
-	/// <summary>How much taller the row of main modes is than the grid under it.</summary>
-	private const float _mainModeScale = 1.25f;
 
 	private const float _titleSize = 2f;
 
@@ -79,24 +66,20 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>The strip of run buttons, and the card row under it.</summary>
 	private const int _sharedRowCount = 1;
 
-	/// <summary>How long the reset button waits for the second click that makes it delete.</summary>
-	private const float _resetConfirmSeconds = 4f;
-
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing | ImWindowFlag.NoMoving |
 	                                          ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton;
 
 	private readonly AthImage _background;
 
-	private readonly PlaylistPicker _playlists = new();
+	private readonly HistoryPage _history = new();
 
-	private IReadOnlyList<HistoryRow> _history = [];
+	private readonly PlayPage _play = new(_modeColumns);
+
+	private readonly SettingsPage _settings = new();
 
 	private bool _mouseOverWindow;
 
 	private AthMenuPage _page;
-
-	/// <summary>Until when a second click on the reset button deletes everything.</summary>
-	private float _resetArmedUntil;
 
 	public AthMenu(AthImage background)
 	{
@@ -114,6 +97,7 @@ public class AthMenu : IZeepGUIDrawer
 			if (value && !wasVisible)
 			{
 				_page = AthMenuPage.Root;
+				_play.ClosePlaylists();
 				UiFocus.Reset();
 				Plugin.Instance.Services.LevelSummary.Hide();
 				Plugin.Instance.Services.Health.Refresh();
@@ -153,7 +137,6 @@ public class AthMenu : IZeepGUIDrawer
 		Visible = !Visible;
 	}
 
-
 	public void Quickstart()
 	{
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
@@ -165,6 +148,13 @@ public class AthMenu : IZeepGUIDrawer
 		}
 
 		Start();
+	}
+
+	/// <summary>Opens the menu straight on its Play page.</summary>
+	public void ShowPlay()
+	{
+		Visible = true;
+		_page = AthMenuPage.Play;
 	}
 
 	/// <summary>Opens the menu straight on its History page.</summary>
@@ -251,7 +241,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		if (_page != AthMenuPage.Root)
 		{
-			_page = Parent();
+			GoBack();
 
 			return;
 		}
@@ -370,12 +360,16 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		return _page switch
 		{
-			AthMenuPage.Play => "Pre-Game Setup",
+			AthMenuPage.Play => PlaySubtitle(),
 			AthMenuPage.History => "Challenge History",
 			AthMenuPage.Settings => "Settings",
-			AthMenuPage.Playlist => "Casual Playlist",
 			_ => RootSubtitle()
 		};
+	}
+
+	private string PlaySubtitle()
+	{
+		return _play.PickingPlaylist ? "Casual Playlist" : "Pre-Game Setup";
 	}
 
 	private static string RootSubtitle()
@@ -396,13 +390,10 @@ public class AthMenu : IZeepGUIDrawer
 				DrawPlay(gui);
 				return;
 			case AthMenuPage.History:
-				DrawHistory(gui);
+				_history.Draw(gui);
 				return;
 			case AthMenuPage.Settings:
 				DrawSettings(gui);
-				return;
-			case AthMenuPage.Playlist:
-				DrawPlaylists(gui);
 				return;
 			default:
 				DrawRoot(gui);
@@ -501,291 +492,27 @@ public class AthMenu : IZeepGUIDrawer
 
 	private void DrawPlay(ImGui gui)
 	{
-		DrawGamemode(gui);
-
-		bool startable = Plugin.Instance.Services.RunOverlay.ActiveRun == null
-		                 && Startable(Plugin.Instance.Services.Gamemodes.Selected);
-
-		if (UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Start Hunt", Color.Style.Action.Resume,
-			    startable))
-		{
-			Start();
-		}
-	}
-
-	/// <summary>Casual needs a playlist to drive. Every other mode draws its own levels.</summary>
-	private static bool Startable(IGamemode mode)
-	{
-		CasualGamemode casual = mode as CasualGamemode;
-
-		return casual == null || casual.Playlist != null;
-	}
-
-	private void DrawPlaylists(ImGui gui)
-	{
-		if (!_playlists.Draw(gui))
+		if (!_play.Draw(gui))
 		{
 			return;
 		}
 
-		_page = AthMenuPage.Play;
+		Start();
 	}
 
-	/// <summary>
-	///     The main mode on its own card in the middle, the others in a grid under it, then what the chosen one is
-	///     and its settings.
-	/// </summary>
-	private void DrawGamemode(ImGui gui)
-	{
-		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
-
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GAMEMODE");
-
-		ImRect main = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), ModeCardHeight(gui) * _mainModeScale);
-
-		DrawModeRow(gui, registry, main, registry.All.Take(_mainModes).ToList(), _mainModes);
-		DrawModeGrid(gui, registry, registry.All.Skip(_mainModes).ToList());
-
-		UiText.Paragraph(gui, registry.Selected.Description, Color.Style.Text.Muted);
-		gui.AddSpacing();
-
-		switch (registry.Selected)
-		{
-			case CustomGamemode custom:
-				DrawCustom(gui, custom);
-				break;
-			case CasualGamemode casual:
-				DrawCasual(gui, casual);
-				break;
-		}
-	}
-
-	private static void DrawModeGrid(ImGui gui, GamemodeRegistry registry, List<IGamemode> modes)
-	{
-		for (int first = 0; first < modes.Count; first += _modeColumns)
-		{
-			ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), ModeCardHeight(gui));
-
-			DrawModeRow(gui, registry, row, modes.Skip(first).Take(_modeColumns).ToList(), _modeColumns);
-		}
-	}
-
-	private static void DrawModeRow(ImGui gui, GamemodeRegistry registry, ImRect row, List<IGamemode> modes,
-		int columns)
-	{
-		for (int column = 0; column < modes.Count; column++)
-		{
-			DrawModeCard(gui, registry, UiWidgets.Column(gui, row, column, columns), modes[column]);
-		}
-	}
-
-	private static void DrawModeCard(ImGui gui, GamemodeRegistry registry, ImRect rect, IGamemode mode)
-	{
-		bool chosen = ReferenceEquals(mode, registry.Selected);
-
-		if (!UiWidgets.ModeCard(gui, rect, (square, colour) => DrawModeSymbol(gui, square, colour, mode),
-			    mode.DisplayName, mode.Tagline, Color.Style.Action.Skip, chosen))
-		{
-			return;
-		}
-
-		registry.Selected = mode;
-	}
-
-	/// <summary>The mode's icon, or for a mode without one, the medal it hunts.</summary>
-	private static void DrawModeSymbol(ImGui gui, ImRect square, Color32 colour, IGamemode mode)
-	{
-		if (mode.Icon != UiIcon.None)
-		{
-			UiIcons.Draw(gui, square, mode.Icon, colour);
-			return;
-		}
-
-		UiWidgets.Medal(gui, square, Plugin.Instance.Services.Medals.Of(mode.CreateSettings().Goal), colour);
-	}
-
-	private static void DrawCustom(ImGui gui, CustomGamemode custom)
-	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "CUSTOM RULES");
-		custom.DurationMinutes = Number(gui, "Duration (minutes)", custom.DurationMinutes, 5, 5, 240);
-		custom.PenaltySeconds = Number(gui, "Penalty per Skip (seconds)", custom.PenaltySeconds, 15, 0, 1800);
-		custom.FreeSkips = Number(gui, "Free Skips", custom.FreeSkips, 1, 0, 10);
-		gui.AddSpacing();
-	}
-
-	/// <summary>
-	///     The playlist first, which the hunt cannot start without. The clock is off by default; turned on, it brings
-	///     the same rules Custom has.
-	/// </summary>
-	private void DrawCasual(ImGui gui, CasualGamemode casual)
-	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "CASUAL RULES");
-		casual.Playlist = _playlists.Picked();
-		DrawPlaylistButton(gui, casual.Playlist);
-		casual.Clock = Toggle(gui, "Clock", casual.Clock);
-
-		if (!casual.Clock)
-		{
-			gui.AddSpacing();
-			return;
-		}
-
-		casual.DurationMinutes = Number(gui, "Duration (minutes)", casual.DurationMinutes, 5, 5, 240);
-		casual.PenaltySeconds = Number(gui, "Penalty per Skip (seconds)", casual.PenaltySeconds, 15, 0, 1800);
-		casual.FreeSkips = Number(gui, "Free Skips", casual.FreeSkips, 1, 0, 10);
-		gui.AddSpacing();
-	}
-
-	/// <summary>Which playlist the hunt drives, as a button that opens the page to pick another.</summary>
-	private void DrawPlaylistButton(ImGui gui, PlaylistSaveJSON playlist)
-	{
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Playlist, PlaylistLabel(playlist),
-			    Color.Style.Action.Skip))
-		{
-			return;
-		}
-
-		_playlists.Open();
-		_page = AthMenuPage.Playlist;
-	}
-
-	private static string PlaylistLabel(PlaylistSaveJSON playlist)
-	{
-		if (playlist == null)
-		{
-			return "Pick a playlist";
-		}
-
-		return $"Playlist: {playlist.name} ({playlist.levels.Count} levels)";
-	}
-
-	private void DrawHistory(ImGui gui)
-	{
-		if (_history.Count == 0)
-		{
-			UiText.Left(gui, "No runs recorded yet.", Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
-
-			return;
-		}
-
-		HistoryTable.Header(gui);
-		DrawHistoryRows(gui);
-	}
-
-	private void DrawHistoryRows(ImGui gui)
-	{
-		foreach (HistoryRow record in _history)
-		{
-			if (!HistoryTable.Row(gui, record, Plugin.Instance.Services.Medals))
-			{
-				continue;
-			}
-
-			Plugin.Instance.Services.Results.Show(RunReportView.FromRecord(record.Record), true);
-		}
-	}
-
-	/// <summary>Every entry of the plugin's config, grouped and named the way the game's mod settings show them.</summary>
 	private void DrawSettings(ImGui gui)
 	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GENERAL");
-		Toggle(gui, "ATH enabled", config.Enabled);
-		UiText.Paragraph(gui, "Turned off, ATH is gone until you turn it on again in File > Settings.",
-			Color.Style.Text.Muted);
-		Toggle(gui, "Quick Reset", config.QuickReset);
-		UiText.Paragraph(gui, "After an author time, respawn for the next level. Grind This Level keeps it.",
-			Color.Style.Text.Muted);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "START LIGHTS");
-		Toggle(gui, "Start Lights", config.StartLights);
-		Number(gui, "Pitch (semitones)", config.StartLightPitch, 1, -12, 12);
-		Number(gui, "Go Step (semitones)", config.StartLightGoStep, 1, 0, 24);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "SOUND");
-		Toggle(gui, "Sounds", config.Sounds);
-		Number(gui, "Volume (%)", config.SoundVolume, 5, 0, 100);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "RACE TIMER");
-		Toggle(gui, "Checkpoint Splits", config.Splits);
-		Toggle(gui, "Medals in the Leaderboard", config.LeaderboardMedals);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "HUD");
-		RunBarPicker.Draw(gui, config);
-		Number(gui, "Run Bar Offset X", config.RunBarOffsetX, 5, -500, 500);
-		Number(gui, "Run Bar Offset Y", config.RunBarOffsetY, 5, -500, 500);
-		Number(gui, "Run Bar Opacity (%)", config.RunBarOpacity, 5, 0, 100);
-		Number(gui, "Level Card Opacity (%)", config.LevelCardOpacity, 5, 0, 100);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "MISC");
-		Toggle(gui, "Save Playlist on Run End", config.SavePlaylistOnRunEnd);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "BACKEND");
-		Url(gui, "GraphQL URL", config.GraphQlUrl);
-		Url(gui, "GTR URL", config.GtrUrl);
-
-		gui.AddSpacing();
-		DrawReset(gui);
-
-		gui.AddSpacing();
-		DrawHelpButtons(gui);
-	}
-
-	/// <summary>Deletes every recorded run. The first click only arms it; the second, within a few seconds, deletes.</summary>
-	private void DrawReset(ImGui gui)
-	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "PROGRESS");
-
-		bool armed = Time.unscaledTime < _resetArmedUntil;
-		string label = armed ? "Click again to delete every run" : "Reset All Progress";
-
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Warning, label, Color.Style.Action.Stop))
+		if (!_settings.Draw(gui))
 		{
 			return;
 		}
 
-		if (!armed)
-		{
-			_resetArmedUntil = Time.unscaledTime + _resetConfirmSeconds;
-
-			return;
-		}
-
-		_resetArmedUntil = 0f;
-		Plugin.Instance.Services.History.Clear();
 		OpenHistory();
-		FrogNotification.Info("Every run deleted - a fresh start");
-	}
-
-	private static void DrawHelpButtons(ImGui gui)
-	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Info, "What is ATH?",
-			    Color.Style.Action.Restart))
-		{
-			Plugin.Instance.Services.Welcome.Visible = true;
-		}
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Info, "How do I use it?",
-			    Color.Style.Action.Restart))
-		{
-			Plugin.Instance.Services.Help.Visible = true;
-		}
 	}
 
 	private void OpenHistory()
 	{
-		_history = RunReportView.HistoryOnly(ZeepkistNetwork.LocalPlayer?.Username,
-			Plugin.Instance.Services.History.Records).History;
-
+		_history.Refresh();
 		_page = AthMenuPage.History;
 	}
 
@@ -805,95 +532,32 @@ public class AthMenu : IZeepGUIDrawer
 		float height = UiMetrics.ButtonHeight(gui);
 		ImRect rect = new(band.X, band.Y + (band.H - height) * 0.5f, height * 3.6f, height);
 
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Restart, "Back", Color.Style.Action.Restart))
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Back, "Back", Color.Style.Action.Restart))
 		{
 			return false;
 		}
 
-		_page = Parent();
+		GoBack();
 
 		return true;
 	}
 
-	/// <summary>Where Back leads: the playlist page belongs to Play, every other page to the start.</summary>
-	private AthMenuPage Parent()
+	/// <summary>Where Back leads: from the playlists to the gamemodes, from every other page to the start.</summary>
+	private void GoBack()
 	{
-		return _page == AthMenuPage.Playlist ? AthMenuPage.Play : AthMenuPage.Root;
-	}
-
-	private static void Toggle(ImGui gui, string label, ConfigEntry<bool> entry)
-	{
-		bool value = Toggle(gui, label, entry.Value);
-
-		if (value == entry.Value)
+		if (_page == AthMenuPage.Play && _play.PickingPlaylist)
 		{
+			_play.ClosePlaylists();
+
 			return;
 		}
 
-		entry.Value = value;
-	}
-
-	/// <summary>A checkbox. With the controller, A flips it.</summary>
-	private static bool Toggle(ImGui gui, string label, bool value)
-	{
-		ImRect row = UiMetrics.Row(gui, 1.1f);
-		uint id = gui.GetNextControlId();
-
-		UiFocus.Register(id, row);
-		gui.Checkbox(ref value, label.AsSpan(), row);
-
-		return UiFocus.Accepted(id) ? !value : value;
-	}
-
-	private static void Url(ImGui gui, string label, ConfigEntry<string> entry)
-	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
-
-		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
-
-		string value = entry.Value;
-
-		if (gui.TextEdit(ref value, valueRect, false))
-		{
-			entry.Value = value;
-		}
-	}
-
-	private static void Number(ImGui gui, string label, ConfigEntry<int> entry, int step, int min, int max)
-	{
-		int value = Number(gui, label, entry.Value, step, min, max);
-
-		if (value == entry.Value)
-		{
-			return;
-		}
-
-		entry.Value = value;
-	}
-
-	/// <summary>A label and a number field. With the controller, left and right step the number.</summary>
-	private static int Number(ImGui gui, string label, int value, int step, int min, int max)
-	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
-		uint id = gui.GetNextControlId();
-
-		UiFocus.Register(id, row);
-		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
-		ImNumericEdit.NumericEdit(gui, ref value, valueRect, "0".AsSpan(), step, min, max);
-
-		return Mathf.Clamp(value + UiFocus.Nudge(id) * step, min, max);
+		_page = AthMenuPage.Root;
 	}
 
 	private static ImRect Tile(ImGui gui, ImRect row, int column)
 	{
 		return UiWidgets.Column(gui, row, column, _tileColumns);
-	}
-
-	private static float ModeCardHeight(ImGui gui)
-	{
-		return UiMetrics.ButtonHeight(gui) * _modeCardRows;
 	}
 
 	private static ImRect TileRow(ImGui gui)

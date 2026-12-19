@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -14,12 +15,15 @@ namespace AuthorTimeHunting.States.Master.States;
 public class StateMasterWaitingForRace : MasterState
 {
 	private readonly IGamemode _gamemode;
+	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
-	public StateMasterWaitingForRace(AthMasterController controller, IGamemode gamemode) : base(controller)
+	public StateMasterWaitingForRace(AthMasterController controller, IGamemode gamemode, RunSnapshot resume)
+		: base(controller)
 	{
 		_gamemode = gamemode;
+		_resume = resume;
 	}
 
 	public override void Enter()
@@ -48,6 +52,11 @@ public class StateMasterWaitingForRace : MasterState
 	public override void OnStartRequested()
 	{
 		FrogNotification.Warn("ATH is already starting");
+	}
+
+	public override void OnResumeRequested()
+	{
+		OnStartRequested();
 	}
 
 	public override void OnStopRequested()
@@ -89,7 +98,7 @@ public class StateMasterWaitingForRace : MasterState
 		}
 
 		Logger.LogInfo($"StateMasterWaitingForRace: Race is running, starting the {_gamemode.Id} run.");
-		Controller.TransitionTo(new StateMasterHunting(AthMaster, _gamemode));
+		Controller.TransitionTo(new StateMasterHunting(AthMaster, _gamemode, _resume));
 	}
 
 	private static bool IsHudReady()

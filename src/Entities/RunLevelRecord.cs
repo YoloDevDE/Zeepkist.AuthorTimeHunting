@@ -21,5 +21,11 @@ public class RunLevelRecord
 	public double AuthorTime { get; set; }
 	public double GoldTime { get; set; }
 
+	/// <summary>The time the hunt asked for on this level. 0 for a run saved before it was kept.</summary>
+	public double TargetTime { get; set; }
+
+	/// <summary>The time that earned the free skip on this level. 0 for a run saved before it was kept.</summary>
+	public double SkipTime { get; set; }
+
 	public double PersonalBest { get; set; }
 }

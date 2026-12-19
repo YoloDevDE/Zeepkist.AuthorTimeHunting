@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
@@ -359,8 +360,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Left(gui, "by " + _next.Author, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
 		side.Space(_statusSize);
 
-		Stat(gui, side.Row(1f), "Author Time", _next.AuthorTime, Color.Zeepkist.Medal.AuthorText, size);
-		Stat(gui, side.Row(1f), "Gold Time", _next.GoldTime, Color.Zeepkist.Medal.Gold, size);
+		Stat(gui, side.Row(1f), RunSettings.NameOf(_next.Goal), _next.TargetTime, Color.Zeepkist.Medal.AuthorText,
+			size);
+		Stat(gui, side.Row(1f), RunSettings.NameOf(_next.SkipMedal), _next.SkipTime, Color.Zeepkist.Medal.Gold, size);
 		side.Space(1f);
 		Left(gui, _prepare, Color.Style.Status.Positive, side.Row(_statusSize), size * _statusSize);
 	}

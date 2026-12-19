@@ -32,6 +32,15 @@ public class AthCtx
 		AvaiableFreeSkips = settings.FreeSkips;
 	}
 
+	/// <summary>A run picked back up from its snapshot. The level it was left on waits in <see cref="ResumedLevel" />.</summary>
+	public AthCtx(RunSnapshot saved) : this(saved.Settings)
+	{
+		TimeAdjustment = saved.TimeAdjustment;
+		AvaiableFreeSkips = saved.FreeSkips;
+		Levels.AddRange(saved.Levels.Select(level => new Level(level)));
+		ResumedLevel = saved.Unfinished == null ? null : new Level(saved.Unfinished);
+	}
+
 	public RunSettings Settings { get; }
 
 	public int Duration { get; }
@@ -42,6 +51,9 @@ public class AthCtx
 	public int TimeAdjustment { get; set; }
 
 	public Level CurrentLevel { get; set; }
+
+	/// <summary>The level a resumed run was left on, until the first level loads and carries it on.</summary>
+	public Level ResumedLevel { get; private set; }
 
 	public List<Level> Levels { get; } = [];
 
@@ -151,15 +163,13 @@ public class AthCtx
 	/// <summary><paramref name="drawn" /> is what the level pool knew of it, or null.</summary>
 	public void InitializingNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn)
 	{
-		Level level = NewLevel(levelScriptableObject, drawn);
+		Level level = TakeResumedLevel(levelScriptableObject.UID) ?? StartNewLevel(levelScriptableObject, drawn);
 		CurrentLevel = level;
 		Levels.Add(level);
 
 		LastRunTime = -1;
 		LastRunMedalStatus = LevelStatus.Unknown;
 		LastRunMedalWasNew = false;
-
-		CurrentLevel.Start();
 
 		SeedSplits(level);
 	}
@@ -183,6 +193,34 @@ public class AthCtx
 			HuntMedal.Author => level.TimeAuthor,
 			_ => level.TimeGold
 		};
+	}
+
+	/// <summary>The level a resumed run was left on, if it is the one that loaded. Either way the resume is used up.</summary>
+	private Level TakeResumedLevel(string levelUid)
+	{
+		Level resumed = ResumedLevel;
+		ResumedLevel = null;
+
+		if (resumed == null)
+		{
+			return null;
+		}
+
+		if (resumed.LevelUid != levelUid)
+		{
+			Logger.LogWarning($"AthCtx: The run was left on '{resumed.Name}', but another level loaded. It starts fresh.");
+			return null;
+		}
+
+		return resumed;
+	}
+
+	private Level StartNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn)
+	{
+		Level level = NewLevel(levelScriptableObject, drawn);
+		level.Start();
+
+		return level;
 	}
 
 	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>

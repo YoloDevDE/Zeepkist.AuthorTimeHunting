@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
@@ -8,9 +9,7 @@ using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
-using Imui.Style;
 using UnityEngine;
-using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.UI.Screens;
@@ -20,16 +19,10 @@ namespace AuthorTimeHunting.UI.Screens;
 ///     puts up when the round is over. The medals count up, then the highlights are turned over one by one, each
 ///     with a chord a step higher - only the first time in a run. Its numbers come in cards rather than one long table.
 ///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
+///     Drawn inside the <see cref="MiniMenu" /> window, whose Back leads to the menu.
 /// </summary>
-public class ResultsScreen : IZeepGUIDrawer
+public class ResultsScreen
 {
-	private const string _windowTitle = "Run Report";
-
-	private const float _widthFraction = 0.62f;
-	private const float _heightFraction = 0.7f;
-	private const float _minWidth = 560f;
-	private const float _minHeight = 420f;
-
 	private const float _headlineSize = 1.9f;
 
 	/// <summary>How tall a medal tile under the headline is, in rows.</summary>
@@ -44,8 +37,6 @@ public class ResultsScreen : IZeepGUIDrawer
 	private const float _headerSize = 0.8f;
 
 	private const float _thumbnailMaxWidth = 360f;
-
-	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing;
 
 	/// <summary>How long the medal counts take to count up from zero.</summary>
 	private const float _countSeconds = 1f;
@@ -66,10 +57,7 @@ public class ResultsScreen : IZeepGUIDrawer
 
 	private LevelRow _level;
 
-	private bool _mouseOverWindow;
 	private RunReportView _report;
-
-	private RunReportView _run;
 
 	/// <summary>When the report was put up, which everything that counts up or turns over starts from.</summary>
 	private float _shownAt;
@@ -84,34 +72,11 @@ public class ResultsScreen : IZeepGUIDrawer
 
 	public bool Visible => _report != null;
 
-	public void OnZeepGUI(ImGui gui)
-	{
-		UiTheme.Read(gui);
-
-		RunReportView report = _report;
-
-		if (report == null)
-		{
-			return;
-		}
-
-		try
-		{
-			Draw(gui, report);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"ResultsScreen: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
-			Close();
-		}
-	}
-
 	/// <summary>Without <paramref name="animate" />, everything is already counted up and turned over, without a sound.</summary>
 	public void Show(RunReportView report, bool animate)
 	{
 		_report = report;
 		_level = null;
-		_run = null;
 		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
 		_announced = animate ? 0 : report.Awards.Count;
 	}
@@ -121,43 +86,11 @@ public class ResultsScreen : IZeepGUIDrawer
 		_report = null;
 	}
 
-	private void Draw(ImGui gui, RunReportView report)
+	/// <summary>The report into the window being drawn: the headline, then the tabs.</summary>
+	public void Draw(ImGui gui)
 	{
-		ImRect screen = gui.Canvas.SafeScreenRect;
-		float width = Mathf.Min(Mathf.Max(screen.W * _widthFraction, _minWidth), screen.W);
-		float height = Mathf.Min(Mathf.Max(screen.H * _heightFraction, _minHeight), screen.H);
-
-		ImRect rect = new(screen.Left + (screen.W - width) * 0.5f,
-			screen.Bottom + (screen.H - height) * 0.5f,
-			width,
-			height);
-
-		bool open = true;
-
-		ImStyleWindow style = UiWindow.Translucent(gui);
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
-
-		gui.Style.Window = style;
-
-		if (!began)
-		{
-			return;
-		}
-
-		try
-		{
-			DrawHeadline(gui, report);
-			DrawTabs(gui, report);
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
-
-		if (!open)
-		{
-			Close();
-		}
+		DrawHeadline(gui, _report);
+		DrawTabs(gui, _report);
 	}
 
 	/// <summary>Who drove, what it came to, and the three counts on tiles in the middle.</summary>
@@ -228,10 +161,7 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>
-	///     Highlights only for a run just ended, History only where there is one: a past run opened from it has
-	///     neither of its own.
-	/// </summary>
+	/// <summary>Highlights only where there are some: a run saved before they were kept has none.</summary>
 	private void DrawTabPages(ImGui gui, RunReportView report)
 	{
 		if (report.Awards.Count > 0 && gui.BeginTab("Highlights".AsSpan()))
@@ -246,22 +176,13 @@ public class ResultsScreen : IZeepGUIDrawer
 			gui.EndTab();
 		}
 
-		if (gui.BeginTab("Levels".AsSpan()))
-		{
-			DrawLevels(gui, report);
-			gui.EndTab();
-		}
-
-		if (report.History.Count == 0)
+		if (!gui.BeginTab("Levels".AsSpan()))
 		{
 			return;
 		}
 
-		if (gui.BeginTab("History".AsSpan()))
-		{
-			DrawHistory(gui, report);
-			gui.EndTab();
-		}
+		DrawLevels(gui, report);
+		gui.EndTab();
 	}
 
 	/// <summary>The highlights turning over, and a chord for each one the moment it does. A level's card opens it.</summary>
@@ -364,14 +285,14 @@ public class ResultsScreen : IZeepGUIDrawer
 	/// <summary>The level's picture beside its name, then its times and the effort it took as two cards.</summary>
 	private void DrawLevelDetail(ImGui gui, LevelRow level)
 	{
-		if (Back(gui))
+		if (UiWidgets.Back(gui))
 		{
 			_level = null;
 			return;
 		}
 
 		DrawLevelTitle(gui, level);
-		DrawSections(gui, LevelSections(gui, level, _report.TargetName));
+		DrawSections(gui, LevelSections(gui, level, _report.TargetName, RunSettings.NameOf(_report.SkipMedal)));
 		DrawPlay(gui, level);
 	}
 
@@ -421,7 +342,8 @@ public class ResultsScreen : IZeepGUIDrawer
 		UiText.Draw(gui, level.StatusUpper, level.StatusColour, side.Row(1.5f), text * 1.5f, 0f);
 	}
 
-	private static IReadOnlyList<ReportSection> LevelSections(ImGui gui, LevelRow level, string targetName)
+	private static IReadOnlyList<ReportSection> LevelSections(ImGui gui, LevelRow level, string targetName,
+		string skipName)
 	{
 		Color32 best = level.BestWithDelta == null ? UiText.Muted(gui) : level.StatusColour;
 
@@ -430,7 +352,7 @@ public class ResultsScreen : IZeepGUIDrawer
 			new ReportSection("TIMES",
 			[
 				new ReportRow(targetName, level.TargetTime, Color.Zeepkist.Medal.AuthorText),
-				new ReportRow("Gold Time", level.GoldTime, Color.Zeepkist.Medal.Gold),
+				new ReportRow(skipName, level.SkipTime, Color.Zeepkist.Medal.Gold),
 				new ReportRow("Your Best", level.BestWithDelta ?? "never finished", best)
 			]),
 			new ReportSection("EFFORT",
@@ -455,66 +377,6 @@ public class ResultsScreen : IZeepGUIDrawer
 		}
 
 		gui.Image(thumbnail, box);
-	}
-
-	private void DrawHistory(ImGui gui, RunReportView report)
-	{
-		if (_run != null)
-		{
-			DrawRunDetail(gui, _run);
-			return;
-		}
-
-		HistoryTable.Header(gui);
-
-		foreach (HistoryRow record in report.History)
-		{
-			if (!HistoryTable.Row(gui, record, _medals))
-			{
-				continue;
-			}
-
-			_run = RunReportView.FromRecord(record.Record);
-			_level = null;
-		}
-	}
-
-	private void DrawRunDetail(ImGui gui, RunReportView run)
-	{
-		if (_level != null)
-		{
-			DrawLevelDetail(gui, _level);
-			return;
-		}
-
-		if (Back(gui))
-		{
-			_run = null;
-			return;
-		}
-
-		DrawHeadline(gui, run);
-		DrawSections(gui, run.Sections);
-
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), "LEVELS");
-
-		if (run.Levels.Count == 0)
-		{
-			UiText.Left(gui, "This run was recorded before levels were kept.", UiText.Muted(gui),
-				UiMetrics.Row(gui, 1f));
-			return;
-		}
-
-		DrawLevelList(gui, run.Levels);
-	}
-
-	/// <summary>A small Back button on the left, rather than one across the whole tab.</summary>
-	private static bool Back(ImGui gui)
-	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-		float width = UiText.Width(gui, "Back", gui.Style.Layout.TextSize) + row.H * 2f;
-
-		return UiWidgets.Button(gui, new ImRect(row.X, row.Y, width, row.H), "Back");
 	}
 
 	private void DrawLevelList(ImGui gui, IReadOnlyList<LevelRow> levels)

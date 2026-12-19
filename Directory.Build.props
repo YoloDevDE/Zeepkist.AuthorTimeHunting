@@ -28,7 +28,7 @@
         <MinVerTagPrefix>v</MinVerTagPrefix>
 
         <!-- Beta build for the mod.io test project. Remove before the next v* tag. -->
-        <MinVerVersionOverride>2.18.6</MinVerVersionOverride>
+        <MinVerVersionOverride>2.18.7</MinVerVersionOverride>
 
         <!-- Required for file:line stack traces -->
         <DebugSymbols>true</DebugSymbols>
@@ -88,16 +88,37 @@
     </Target>
 
     <!--
-        Copy into the game on build. Every task continues on error so a running game, which
-        holds the DLL open, produces a warning instead of a failed build.
+        Copy into the game on build, as <Name>-<Version>\ and beside it the same as
+        <Name>-<Version>.zip. Every task continues on error so a running game, which holds the
+        DLL open, produces a warning instead of a failed build.
     -->
     <PropertyGroup>
         <ZeepkistDir Condition="'$(ZeepkistDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Zeepkist</ZeepkistDir>
-        <PluginDir>$(ZeepkistDir)\BepInEx\plugins\Sideloaded\Plugins\$(MSBuildProjectName)\</PluginDir>
+        <PluginsDir>$(ZeepkistDir)\BepInEx\plugins\Sideloaded\Plugins\</PluginsDir>
     </PropertyGroup>
 
     <Target Name="DeployToZeepkist" AfterTargets="PostBuildEvent"
             Condition="Exists('$(ZeepkistDir)') And '$(SkipZeepkistDeploy)' != 'true'">
+        <!-- $(Version) is only known once MinVer has run, so the names are worked out in here. -->
+        <PropertyGroup>
+            <PluginDir>$(PluginsDir)$(MSBuildProjectName)-$(Version)\</PluginDir>
+            <PluginZip>$(PluginsDir)$(MSBuildProjectName)-$(Version).zip</PluginZip>
+        </PropertyGroup>
+
+        <MakeDir Directories="$(PluginsDir)" ContinueOnError="WarnAndContinue"/>
+
+        <!--
+            Every earlier deploy goes first, the unversioned folder included. BepInEx loads every
+            DLL under Plugins, so an old version left beside the new one would load twice.
+        -->
+        <ItemGroup>
+            <OldPluginDir Include="$(PluginsDir)$(MSBuildProjectName)"/>
+            <OldPluginDir Include="$([System.IO.Directory]::GetDirectories('$(PluginsDir)', '$(MSBuildProjectName)-*'))"/>
+            <OldPluginZip Include="$(PluginsDir)$(MSBuildProjectName)-*.zip"/>
+        </ItemGroup>
+        <RemoveDir Directories="@(OldPluginDir)" ContinueOnError="WarnAndContinue"/>
+        <Delete Files="@(OldPluginZip)" ContinueOnError="WarnAndContinue"/>
+
         <MakeDir Directories="$(PluginDir)" ContinueOnError="WarnAndContinue"/>
         <Copy SourceFiles="$(TargetDir)$(MSBuildProjectName).dll" DestinationFolder="$(PluginDir)"
               ContinueOnError="WarnAndContinue"/>
@@ -112,5 +133,8 @@
         <Copy SourceFiles="@(ZeepkistDeployExtra)"
               DestinationFiles="@(ZeepkistDeployExtra->'$(PluginDir)%(RelativeDir)%(Filename)%(Extension)')"
               Condition="'@(ZeepkistDeployExtra)' != ''" ContinueOnError="WarnAndContinue"/>
+
+        <ZipDirectory SourceDirectory="$(PluginDir)" DestinationFile="$(PluginZip)" Overwrite="true"
+                      ContinueOnError="WarnAndContinue"/>
     </Target>
 </Project>

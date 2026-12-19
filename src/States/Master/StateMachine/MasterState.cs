@@ -1,3 +1,5 @@
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Master.States;
 using AuthorTimeHunting.Util;
 
@@ -23,11 +25,35 @@ public abstract class MasterState : StateBase
 
 	/// <summary>
 	///     Every start builds the hunt its own lobby, even for a player already hosting one - a lobby ATH opened
-	///     itself is the only one it knows the state of.
+	///     itself is the only one it knows the state of. A run left behind is resumed or stopped first.
 	/// </summary>
 	public virtual void OnStartRequested()
 	{
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, AthMaster.Services.Gamemodes.Selected));
+		if (AthMaster.Services.Snapshots.Saved != null)
+		{
+			FrogNotification.Warn("Resume or stop the unfinished run first");
+			AthMaster.Services.Menu.ShowPlay();
+			return;
+		}
+
+		IGamemode gamemode = AthMaster.Services.Gamemodes.Selected;
+
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null));
+	}
+
+	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
+	public virtual void OnResumeRequested()
+	{
+		RunSnapshot saved = AthMaster.Services.Snapshots.Saved;
+		IGamemode gamemode = AthMaster.Services.Gamemodes.Resolve(saved?.GamemodeId);
+
+		if (gamemode == null)
+		{
+			FrogNotification.Error("This run cannot be resumed - stop it instead");
+			return;
+		}
+
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, saved));
 	}
 
 	public virtual void OnRestartRequested()
@@ -41,6 +67,11 @@ public abstract class MasterState : StateBase
 	}
 
 	public virtual void OnSkipBrokenRequested()
+	{
+	}
+
+	/// <summary>ATH is turned off or the game closes, with whatever runs still running.</summary>
+	public virtual void OnShutdown()
 	{
 	}
 }

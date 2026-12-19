@@ -48,7 +48,7 @@ public class ModServices
 		Menu = new AthMenu(MenuBackground);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, LevelSummary, Break, Results, Help, Welcome, Menu, Status, Debug, Loading, Recovery
+			RunOverlay, LevelCard, LevelSummary, Break, Help, Welcome, Menu, MiniMenu, Status, Debug, Loading, Recovery
 		]);
 		Debug.Cost = FrameCost;
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
@@ -75,6 +75,9 @@ public class ModServices
 	public TraceService Trace { get; } = new();
 
 	public AthMenu Menu { get; }
+
+	/// <summary>The menu's pages in a small window, for use in a level.</summary>
+	public MiniMenu MiniMenu { get; } = new();
 
 	public StatusWindow Status { get; } = new();
 
@@ -144,6 +147,9 @@ public class ModServices
 
 	public MatchHistoryService History { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
+	/// <summary>The run left behind by a quit or a lost connection, kept for a resume.</summary>
+	public RunSnapshotService Snapshots { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
+
 	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
 	public void ReleaseController()
 	{
@@ -173,6 +179,7 @@ public class ModServices
 	public void CloseMenus()
 	{
 		Menu.Visible = false;
+		MiniMenu.Visible = false;
 		Status.Visible = false;
 		Welcome.Visible = false;
 		Help.Visible = false;

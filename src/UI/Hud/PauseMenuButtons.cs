@@ -17,9 +17,10 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
-///     The run's actions as buttons in the game's own pause menu, above Continue and all in the hunt's color: Quick
-///     Reset, then Pause, Restart and End Hunt as icons side by side, then Skip and Broken side by side. The clock
-///     keeps running while the menu is open; Skip and Pause hand that time back.
+///     The run's actions as buttons in the game's own pause menu, above Continue, each in its action's color: the
+///     Mini Menu, Quick Reset, then Pause, Restart and End Hunt as icons side by side, then Skip and Broken side by
+///     side. Skip shows what it would cost right now. The clock keeps running while the menu is open; Skip and Pause
+///     hand that time back.
 /// </summary>
 public class PauseMenuButtons
 {
@@ -41,6 +42,8 @@ public class PauseMenuButtons
 
 	/// <summary>The pause menu the buttons were added to. A new scene brings a new one.</summary>
 	private PauseMenuUI _menu;
+
+	private GenericButton _miniMenu;
 
 	/// <summary>When the menu opened, in the clock's own terms.</summary>
 	private DateTime _openedAt;
@@ -100,24 +103,25 @@ public class PauseMenuButtons
 		Transform holder = menu.PhotoModeHolder.transform;
 		Transform anchor = menu.ContinueHolder.transform;
 
-		_quickReset = Above(holder, anchor, QuickResetLabel(), QuickResetIcon(), FlipQuickReset);
+		_miniMenu = Above(holder, anchor, "ATH Mini Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenMiniMenu);
+		_quickReset = Above(holder, anchor, QuickResetLabel(), QuickResetIcon(), QuickResetColor(), FlipQuickReset);
 
 		Transform controls = Row(holder, anchor);
 
-		_pause = IconInRow(holder, controls, "ATH Pause", UiIcon.Pause, Pause);
-		GenericButton restart = IconInRow(holder, controls, "ATH Restart", UiIcon.Restart, Restart);
-		GenericButton end = IconInRow(holder, controls, "ATH End Hunt", UiIcon.Stop, End);
+		_pause = IconInRow(holder, controls, "ATH Pause", UiIcon.Pause, Color.Style.Action.Pause, Pause);
+		GenericButton restart = IconInRow(holder, controls, "ATH Restart", UiIcon.Restart, Color.Style.Action.Restart,
+			Restart);
+		GenericButton end = IconInRow(holder, controls, "ATH End Hunt", UiIcon.Stop, Color.Style.Action.Stop, End);
 
 		Transform skips = Row(holder, anchor);
 
-		_skip = InRow(holder, skips, "ATH Skip", UiIcon.Skip, Skip);
-		_broken = InRow(holder, skips, "ATH Broken", UiIcon.Warning, Broken);
+		_skip = InRow(holder, skips, "ATH Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
+		_broken = InRow(holder, skips, "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
 
-		ShowQuickReset();
-		Link(menu.ContinueButton, [_quickReset, _pause, _skip]);
+		Link(menu.ContinueButton, [_miniMenu, _quickReset, _pause, _skip]);
 		LinkRow([_pause, restart, end], _quickReset, _skip);
 		LinkRow([_skip, _broken], _pause, menu.ContinueButton);
-		ClearLabels([_skip, _broken, _quickReset]);
+		ClearLabels([_skip, _broken, _quickReset, _miniMenu]);
 		Report(anchor);
 	}
 
@@ -142,19 +146,21 @@ public class PauseMenuButtons
 		_broken.disabled = !ControlPanel.Counting(view);
 		_pause.disabled = !ControlPanel.Counting(view);
 		ShowQuickReset();
+		ShowSkip(view);
 	}
 
 	/// <summary>
 	///     A copy of Photo Mode's holder right above Continue, under the rows added before it. Being a copy, the
 	///     menu's layout gives it the same height as every other row.
 	/// </summary>
-	private GenericButton Above(Transform holder, Transform anchor, string label, UiIcon icon, UnityAction click)
+	private GenericButton Above(Transform holder, Transform anchor, string label, UiIcon icon, Color colour,
+		UnityAction click)
 	{
 		GameObject copy = Object.Instantiate(holder.gameObject, holder.parent);
 
 		Place(copy.transform, anchor);
 
-		return Dress(copy, label, icon, click);
+		return Dress(copy, label, icon, colour, click);
 	}
 
 	/// <summary>
@@ -186,20 +192,21 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>A copy of Photo Mode's holder in the row, taking one equal share of its width.</summary>
-	private static GenericButton InRow(Transform holder, Transform row, string label, UiIcon icon, UnityAction click)
+	private static GenericButton InRow(Transform holder, Transform row, string label, UiIcon icon, Color colour,
+		UnityAction click)
 	{
 		GameObject copy = Object.Instantiate(holder.gameObject, row);
 
 		Share(copy);
 
-		return Dress(copy, label, icon, click);
+		return Dress(copy, label, icon, colour, click);
 	}
 
 	/// <summary>Like <see cref="InRow" />, with the icon alone: three words side by side do not fit.</summary>
-	private static GenericButton IconInRow(Transform holder, Transform row, string label, UiIcon icon,
+	private static GenericButton IconInRow(Transform holder, Transform row, string label, UiIcon icon, Color colour,
 		UnityAction click)
 	{
-		GenericButton button = InRow(holder, row, label, icon, click);
+		GenericButton button = InRow(holder, row, label, icon, colour, click);
 
 		GameButtons.IconOnly(button, icon);
 
@@ -222,10 +229,10 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>
-	///     Turns a copy of Photo Mode's holder into an ATH button in the hunt's color. The copy starts with Photo
+	///     Turns a copy of Photo Mode's holder into an ATH button in the given color. The copy starts with Photo
 	///     Mode's clicks, links and disabled state, so all three are replaced.
 	/// </summary>
-	private static GenericButton Dress(GameObject copy, string label, UiIcon icon, UnityAction click)
+	private static GenericButton Dress(GameObject copy, string label, UiIcon icon, Color colour, UnityAction click)
 	{
 		copy.name = label;
 
@@ -233,7 +240,7 @@ public class PauseMenuButtons
 
 		GameButtons.Label(button, label);
 		GameButtons.Icon(button, icon);
-		GameButtons.Paint(button, Color.HudZeepkist.Medal.Author);
+		GameButtons.Paint(button, colour);
 		button.disabled = false;
 		button.onClick = new UnityEvent();
 		button.onClick.AddListener(click);
@@ -337,9 +344,23 @@ public class PauseMenuButtons
 
 	private static Color QuickResetColor()
 	{
-		Color hunt = Color.HudZeepkist.Medal.Author;
+		Color on = Color.Style.Action.Resume;
 
-		return Plugin.Instance.MyConfig.QuickReset.Value ? hunt : Color.Lerp(hunt, Color.black, _offShade);
+		return Plugin.Instance.MyConfig.QuickReset.Value ? on : Color.Lerp(on, Color.black, _offShade);
+	}
+
+	/// <summary>What the skip costs right now, in the color the Run Bar gives that price.</summary>
+	private void ShowSkip(RunHudView view)
+	{
+		GameButtons.Label(_skip, $"Skip: {view.NextSkip}");
+		GameButtons.Icon(_skip, SkipIcon(view.NextSkipKind));
+		GameButtons.Paint(_skip, view.SkipCostColour);
+	}
+
+	/// <summary>A skull when the skip costs time or ends the run, the skip arrow when it is free.</summary>
+	private static UiIcon SkipIcon(SkipKind kind)
+	{
+		return kind == SkipKind.Penalty || kind == SkipKind.EndsRun ? UiIcon.Skull : UiIcon.Skip;
 	}
 
 	private static string QuickResetLabel()
@@ -369,6 +390,13 @@ public class PauseMenuButtons
 		level.Refund(DateTime.Now - _openedAt);
 
 		return run;
+	}
+
+	/// <summary>Closes the pause menu and opens the Mini Menu in its place.</summary>
+	private void OpenMiniMenu()
+	{
+		Leave();
+		Plugin.Instance.Services.MiniMenu.Visible = true;
 	}
 
 	private void Skip()

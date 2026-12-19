@@ -22,7 +22,7 @@ import math
 import re
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageOps
 
 ROOT = Path(__file__).resolve().parent.parent
 SVG_DIR = ROOT / "assets" / "icons" / "svg"
@@ -45,7 +45,11 @@ ICONS = [
     ("Hourglass", "hourglass-split"),
     ("Sliders", "sliders"),
     ("Playlist", "collection-play-fill"),
+    ("Back", "skip-forward-fill"),  # mirrored, see MIRRORED
 ]
+
+# Icons drawn as their source flipped left to right, so Back is Skip pointing the other way.
+MIRRORED = {"Back"}
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and
 # this is the next power of two up from that.
@@ -349,6 +353,9 @@ def main() -> None:
     for index, (name, source) in enumerate(ICONS):
         svg = (SVG_DIR / f"{source}.svg").read_text(encoding="utf-8")
         alpha = render(svg)
+
+        if name in MIRRORED:
+            alpha = ImageOps.mirror(alpha)
 
         cell = Image.new("RGBA", (CELL, CELL), (255, 255, 255, 0))
         cell.putalpha(alpha)

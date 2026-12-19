@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Entities;
 
@@ -13,6 +14,7 @@ public class Level
 	public Level(LevelScriptableObject level, double targetTime, double skipTime)
 	{
 		LevelUid = level.UID;
+		WorkshopId = level.WorkshopID;
 		Name = level.Name;
 		Author = level.Author;
 		AuthorTime = level.TimeAuthor;
@@ -21,7 +23,31 @@ public class Level
 		SkipTime = skipTime;
 	}
 
+	/// <summary>A level picked back up by a resume: its counts and the time it has taken carry on from the snapshot.</summary>
+	public Level(LevelSnapshot saved)
+	{
+		LevelUid = saved.Uid;
+		WorkshopId = saved.WorkshopId;
+		Name = saved.Name;
+		Author = saved.Author;
+		AuthorTime = saved.AuthorTime;
+		GoldTime = saved.GoldTime;
+		TargetTime = saved.TargetTime;
+		SkipTime = saved.SkipTime;
+		Attempt = saved.Attempts;
+		Crashes = saved.Crashes;
+		WheelsLost = saved.WheelsLost;
+		Skipped = saved.Skipped;
+		FreeSkipped = saved.FreeSkipped;
+		LevelBroken = saved.Broken;
+		IsStopped = saved.Stopped;
+		PersonalBestTime = saved.PersonalBest;
+		Carried = TimeSpan.FromMilliseconds(saved.PlayedMs);
+	}
+
 	public string LevelUid { get; }
+
+	public ulong WorkshopId { get; }
 
 	public string Name { get; }
 	public string Author { get; }
@@ -168,6 +194,9 @@ public class Level
 	/// <summary>Time handed back after it was on the clock, such as the moments spent in the pause menu before a skip.</summary>
 	private TimeSpan Refunded { get; set; }
 
+	/// <summary>The time the level had taken before the run was left and resumed.</summary>
+	private TimeSpan Carried { get; }
+
 	public bool IsTiming => TimeStamps.Count % 2 == 1;
 
 	/// <summary>The medal a run of <paramref name="time" /> earns on this level.</summary>
@@ -290,7 +319,7 @@ public class Level
 
 	public TimeSpan GetPlayDuration()
 	{
-		TimeSpan played = TimedDuration() - Refunded;
+		TimeSpan played = Carried + TimedDuration() - Refunded;
 
 		return played > TimeSpan.Zero ? played : TimeSpan.Zero;
 	}
@@ -298,6 +327,11 @@ public class Level
 	public void Refund(TimeSpan time)
 	{
 		Refunded += time;
+	}
+
+	public OnlineZeeplevel ToOnlineZeepLevel()
+	{
+		return new OnlineZeeplevel { UID = LevelUid, WorkshopID = WorkshopId, Name = Name, Author = Author };
 	}
 
 	public override bool Equals(object obj)

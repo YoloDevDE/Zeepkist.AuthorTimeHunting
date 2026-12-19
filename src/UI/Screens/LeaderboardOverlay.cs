@@ -16,15 +16,12 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     ATH's own leaderboard, with the author and gold times standing in it as if they were two
+///     ATH's own leaderboard, with the target and skip times standing in it as if they were two
 ///     more players in the lobby.
 /// </summary>
 public class LeaderboardOverlay : IZeepGUIDrawer
 {
 	private const string _windowTitle = "Leaderboard";
-
-	private const string _authorLabel = "AT";
-	private const string _goldLabel = "GOLD";
 
 	private const float _widthFraction = 0.25f;
 	private const float _minWidth = 330f;
@@ -172,8 +169,8 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 		Level level = ctx.CurrentLevel;
 
 		_entries.Clear();
-		_entries.Add(Medal(_authorLabel, (float)level.AuthorTime, Color.Zeepkist.Medal.AuthorText, yourTime));
-		_entries.Add(Medal(_goldLabel, (float)level.GoldTime, Color.Zeepkist.Medal.Gold, yourTime));
+		_entries.Add(Medal(ctx.Settings.GoalLabel, (float)level.TargetTime, Color.Zeepkist.Medal.AuthorText, yourTime));
+		_entries.Add(Medal(ctx.Settings.SkipLabel, (float)level.SkipTime, Color.Zeepkist.Medal.Gold, yourTime));
 
 		AddPlayers(yourTime);
 

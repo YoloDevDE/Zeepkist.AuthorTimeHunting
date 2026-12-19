@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -25,12 +26,16 @@ public class StateMasterConnectingToServer : MasterState
 
 	private readonly CancellationTokenSource _cts = new();
 	private readonly IGamemode _gamemode;
+	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
-	public StateMasterConnectingToServer(AthMasterController controller, IGamemode gamemode) : base(controller)
+	/// <summary><paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.</summary>
+	public StateMasterConnectingToServer(AthMasterController controller, IGamemode gamemode, RunSnapshot resume)
+		: base(controller)
 	{
 		_gamemode = gamemode;
+		_resume = resume;
 	}
 
 	public override async void Enter()
@@ -68,6 +73,11 @@ public class StateMasterConnectingToServer : MasterState
 	public override void OnStartRequested()
 	{
 		FrogNotification.Warn("ATH is already starting");
+	}
+
+	public override void OnResumeRequested()
+	{
+		OnStartRequested();
 	}
 
 	public override void OnStopRequested()
@@ -126,6 +136,6 @@ public class StateMasterConnectingToServer : MasterState
 			return;
 		}
 
-		Controller.TransitionTo(new StateMasterCreatingLobby(AthMaster, _gamemode));
+		Controller.TransitionTo(new StateMasterCreatingLobby(AthMaster, _gamemode, _resume));
 	}
 }

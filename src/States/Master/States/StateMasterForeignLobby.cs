@@ -8,13 +8,14 @@ namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
 ///     The player is in a lobby no hunt belongs to. ATH leaves it alone and only waits for a start - and a lobby
-///     the player hosts all alone is taken over on a start instead of left for a new one.
+///     the player hosts all alone is taken over on a start instead of left for a new one. A run left behind
+///     still has to be resumed or stopped first.
 /// </summary>
 public class StateMasterForeignLobby(AthMasterController controller) : MasterState(controller)
 {
 	public override void OnStartRequested()
 	{
-		if (!IsOwnEmptyLobby())
+		if (!IsOwnEmptyLobby() || AthMaster.Services.Snapshots.Saved != null)
 		{
 			base.OnStartRequested();
 
@@ -29,7 +30,7 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		AthMaster.Services.Loading.Show("Taking over your lobby");
 		AthMaster.Services.Loading.ShowWelcome(gamemode);
 		AthMaster.Services.Loading.Reveal();
-		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode));
+		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode, null));
 	}
 
 	/// <summary>Hosted by the player, with nobody else in it - the same as the lobby a start would open.</summary>

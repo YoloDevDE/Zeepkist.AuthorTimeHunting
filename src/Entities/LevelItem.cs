@@ -1,4 +1,5 @@
 ﻿using System;
+using AuthorTimeHunting.Gamemodes;
 using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Entities;
@@ -27,6 +28,19 @@ public class LevelItem
 
 	/// <summary>The backend's expert medal, 0 when it was not looked up or there is none.</summary>
 	public float ExpertTime { get; set; }
+
+	/// <summary>What <paramref name="medal" /> takes on this level, 0 when nobody knows.</summary>
+	public float TimeOf(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => WorldRecordTime,
+			HuntMedal.Apex => ApexTime,
+			HuntMedal.Expert => ExpertTime,
+			HuntMedal.Author => ValidationTimeAuthor,
+			_ => ValidationTimeGold
+		};
+	}
 
 	public OnlineZeeplevel ToOnlineZeepLevel()
 	{

@@ -116,7 +116,7 @@ public class PlaylistPicker
 
 		ImRect row = UiMetrics.ButtonRow(gui);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, _pagerColumns), UiIcon.Restart, "Previous",
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, _pagerColumns), UiIcon.Back, "Previous",
 			    Color.Style.Action.Restart, _page > 0))
 		{
 			_page--;

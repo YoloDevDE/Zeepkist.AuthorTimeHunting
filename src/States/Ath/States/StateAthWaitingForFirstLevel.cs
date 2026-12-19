@@ -9,8 +9,9 @@ namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
 ///     Waits for the first level to be on disk and for the Start Window to let the hunt go, then skips to it.
+///     <paramref name="index" /> is where it sits in the playlist.
 /// </summary>
-public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZeeplevel level)
+public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZeeplevel level, int index)
 	: AthState(phase, phase.Ath)
 {
 	private CancellationTokenSource _cts;
@@ -64,7 +65,7 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 	{
 		try
 		{
-			await PlaylistService.SkipToFirstLevel();
+			await PlaylistService.SkipToLevel(index);
 		}
 		catch (Exception ex)
 		{

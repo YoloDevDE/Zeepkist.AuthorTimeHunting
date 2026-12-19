@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
@@ -20,9 +21,14 @@ public class NextLevelView
 
 	public string Author { get; private set; }
 
-	public string AuthorTime { get; private set; }
+	/// <summary>The time the hunt is after on this level, and the one below it that earns the free skip.</summary>
+	public string TargetTime { get; private set; }
 
-	public string GoldTime { get; private set; }
+	public string SkipTime { get; private set; }
+
+	public HuntMedal Goal { get; private set; }
+
+	public HuntMedal SkipMedal { get; private set; }
 
 	public static NextLevelView From(AthController run)
 	{
@@ -34,20 +40,43 @@ public class NextLevelView
 		}
 
 		LevelItem known = run?.RandomLevels.Drawn(queued.UID);
+		RunSettings settings = SettingsOf(run);
 
 		return new NextLevelView
 		{
 			LevelUid = queued.UID,
 			Name = queued.Name,
 			Author = queued.Author,
-			AuthorTime = Formatted(known?.ValidationTimeAuthor),
-			GoldTime = Formatted(known?.ValidationTimeGold)
+			TargetTime = Formatted(known?.TimeOf(settings.Goal)),
+			SkipTime = Formatted(known?.TimeOf(settings.SkipMedal)),
+			Goal = settings.Goal,
+			SkipMedal = settings.SkipMedal
 		};
 	}
 
-	/// <summary>The hunt's first level from its own pool, known before the lobby has queued anything.</summary>
+	/// <summary>
+	///     The hunt's first level from its own pool, known before the lobby has queued anything. A resumed run starts
+	///     on the level it was left on.
+	/// </summary>
 	public static NextLevelView FirstOf(AthController run)
 	{
+		Level resumed = run?.Ctx.ResumedLevel;
+		RunSettings settings = SettingsOf(run);
+
+		if (resumed != null)
+		{
+			return new NextLevelView
+			{
+				LevelUid = resumed.LevelUid,
+				Name = resumed.Name,
+				Author = resumed.Author,
+				TargetTime = Formatted((float)resumed.TargetTime),
+				SkipTime = Formatted((float)resumed.SkipTime),
+				Goal = settings.Goal,
+				SkipMedal = settings.SkipMedal
+			};
+		}
+
 		LevelItem first = run?.RandomLevels.First;
 
 		if (first == null || string.IsNullOrEmpty(first.FileUid))
@@ -60,9 +89,17 @@ public class NextLevelView
 			LevelUid = first.FileUid,
 			Name = first.Name,
 			Author = first.FileAuthor,
-			AuthorTime = Formatted(first.ValidationTimeAuthor),
-			GoldTime = Formatted(first.ValidationTimeGold)
+			TargetTime = Formatted(first.TimeOf(settings.Goal)),
+			SkipTime = Formatted(first.TimeOf(settings.SkipMedal)),
+			Goal = settings.Goal,
+			SkipMedal = settings.SkipMedal
 		};
+	}
+
+	/// <summary>Without a run, the view names the author and gold medals.</summary>
+	private static RunSettings SettingsOf(AthController run)
+	{
+		return run?.Ctx.Settings ?? new RunSettings();
 	}
 
 	private static OnlineZeeplevel Queued()

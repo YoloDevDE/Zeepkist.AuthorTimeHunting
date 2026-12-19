@@ -17,6 +17,7 @@ public class AthMasterController : StateMachineBase
 		Services = services;
 
 		AthRequests.StartRequested += OnStartRequested;
+		AthRequests.ResumeRequested += OnResumeRequested;
 		AthRequests.RestartRequested += OnRestartRequested;
 		AthRequests.StopRequested += OnStopRequested;
 		AthRequests.SkipBrokenRequested += OnSkipBrokenRequested;
@@ -51,7 +52,9 @@ public class AthMasterController : StateMachineBase
 	/// <summary>Lets go of every request and ends whatever is running, a hunt included, the way leaving it would.</summary>
 	public void Dispose()
 	{
+		Current?.OnShutdown();
 		AthRequests.StartRequested -= OnStartRequested;
+		AthRequests.ResumeRequested -= OnResumeRequested;
 		AthRequests.RestartRequested -= OnRestartRequested;
 		AthRequests.StopRequested -= OnStopRequested;
 		AthRequests.SkipBrokenRequested -= OnSkipBrokenRequested;
@@ -62,6 +65,11 @@ public class AthMasterController : StateMachineBase
 	private void OnStartRequested()
 	{
 		Current?.OnStartRequested();
+	}
+
+	private void OnResumeRequested()
+	{
+		Current?.OnResumeRequested();
 	}
 
 	private void OnRestartRequested()

@@ -348,6 +348,15 @@ public static class UiWidgets
 		return gui.Button(label.AsSpan(), rect);
 	}
 
+	/// <summary>A small Back button on the left of its own row, rather than one across the whole width.</summary>
+	public static bool Back(ImGui gui)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		float width = UiText.Width(gui, "Back", gui.Style.Layout.TextSize) + row.H * 3f;
+
+		return IconButton(gui, new ImRect(row.X, row.Y, width, row.H), UiIcon.Back, "Back", Color.Style.Action.Restart);
+	}
+
 	public static bool IconButton(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 accent)
 	{
 		return IconButton(gui, rect, icon, label, accent, true);

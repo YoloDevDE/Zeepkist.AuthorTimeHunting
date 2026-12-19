@@ -28,11 +28,8 @@ public class MedalArt : IDisposable
 
 	public Texture2D Apex => Copy(UiMedal.Apex, () => EmojiSprites.ApexMedal);
 
-	/// <summary>
-	///     The game has no medal for the world record. GTR marks it with the host's star, so ATH does too; a game
-	///     without the star gets the apex medal in red.
-	/// </summary>
-	public Texture2D WorldRecord => StarOrRedApex();
+	/// <summary>The game has no medal for the world record, so ATH shows the apex medal in red.</summary>
+	public Texture2D WorldRecord => Copy(UiMedal.RedApex, () => EmojiSprites.ApexMedal);
 
 	/// <summary>In the free skip's blue rather than its own gold, so it does not read as a gold medal.</summary>
 	public Texture2D Supercoin => Copy(UiMedal.Supercoin, () => EmojiSprites.Supercoin);
@@ -91,18 +88,6 @@ public class MedalArt : IDisposable
 		_copies[medal] = copy;
 
 		return copy;
-	}
-
-	private Texture2D StarOrRedApex()
-	{
-		Texture2D star = Copy(UiMedal.HostStar, () => EmojiSprites.HostStar);
-
-		if (star != null)
-		{
-			return star;
-		}
-
-		return Copy(UiMedal.RedApex, () => EmojiSprites.ApexMedal);
 	}
 
 	private static void Recolor(UiMedal medal, Texture2D copy)

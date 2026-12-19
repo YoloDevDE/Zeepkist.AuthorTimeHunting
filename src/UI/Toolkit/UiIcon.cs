@@ -17,5 +17,6 @@ public enum UiIcon
 	Flag,
 	Hourglass,
 	Sliders,
-	Playlist
+	Playlist,
+	Back
 }
