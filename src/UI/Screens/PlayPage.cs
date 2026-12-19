@@ -307,30 +307,18 @@ public class PlayPage
 	}
 
 	/// <summary>
-	///     The Community Medal Hunt, for the whole lobby at once. A running one can be stopped here; the chosen one
-	///     shows its rules.
+	///     Hunts for a whole lobby at once. The Community Medal Hunt is held back for this beta, so the card is gray;
+	///     reverting the commit that grayed it brings it back.
 	/// </summary>
 	private void DrawMultiplayer(ImGui gui)
 	{
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "MULTIPLAYER");
-		UiText.Paragraph(gui, "In the lobby you host, open to anyone. Only you need the mod.", Color.Style.Text.Muted);
-		DrawCommunityStop(gui);
 
 		ImRect card = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), ModeCardHeight(gui));
 
-		if (UiWidgets.ModeCard(gui, card, (square, colour) => UiIcons.Draw(gui, square, UiIcon.People, colour),
-			    "Community Medal Hunt", "The whole lobby hunts together.", Color.Style.Action.Skip, _multiplayer))
-		{
-			_multiplayer = true;
-		}
-
-		if (!_multiplayer)
-		{
-			gui.AddSpacing();
-			return;
-		}
-
-		DrawCommunity(gui, Plugin.Instance.Services.Community);
+		UiWidgets.Card(gui, card, UiIcon.People, "Coming soon", "Hunts for a whole lobby at once.", Color.Style.Action.Skip,
+			false);
+		gui.AddSpacing();
 	}
 
 	private static void DrawCommunityStop(ImGui gui)
