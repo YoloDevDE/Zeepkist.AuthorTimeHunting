@@ -24,7 +24,7 @@ public class StateMasterHunting : MasterState
 	private bool _shuttingDown;
 
 	/// <summary><paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.</summary>
-	public StateMasterHunting(AthMasterController controller, IGamemode gamemode, RunSnapshot resume)
+	public StateMasterHunting(AthMasterController controller, Gamemode gamemode, RunSnapshot resume)
 		: base(controller)
 	{
 		Gamemode = gamemode;
@@ -33,7 +33,7 @@ public class StateMasterHunting : MasterState
 
 	public static bool IsActive { get; private set; }
 
-	public IGamemode Gamemode { get; }
+	public Gamemode Gamemode { get; }
 
 	public AthController AthController { get; }
 
@@ -58,6 +58,7 @@ public class StateMasterHunting : MasterState
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled = false;
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.ChatUI.ClearChat();
 		AthMaster.Services.Results.Close();
+		AthMaster.Services.Recap.Hide();
 		AthMaster.Services.PublishRun(AthController);
 		AthController.StartTimer();
 		FrogNotification.Success($"{Gamemode.DisplayName} started");

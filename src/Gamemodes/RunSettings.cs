@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Gamemodes;
@@ -9,23 +11,53 @@ namespace AuthorTimeHunting.Gamemodes;
 /// </summary>
 public class RunSettings
 {
+	/// <summary>Every medal a hunt can be after, fastest first. A free skip medal is one further down.</summary>
+	public static readonly HuntMedal[] Ladder =
+	[
+		HuntMedal.WorldRecord, HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver,
+		HuntMedal.Bronze, HuntMedal.AnyTime
+	];
+
 	public int DurationMs { get; set; }
 
 	public int PenaltyTimeMs { get; set; }
 
-	/// <summary>What a taken target puts back on the clock. The clock never holds more than it started with.</summary>
+	/// <summary>What taking <see cref="BonusMedal" /> on a level puts back on the clock, once a level.</summary>
 	public int TargetBonusMs { get; set; }
+
+	/// <summary>The medal that earns the time gain. One above the target pays only on the run that takes the target.</summary>
+	public HuntMedal BonusMedal { get; set; } = HuntMedal.Author;
+
+	/// <summary>The most the clock can hold after a time gain. 0 is no cap.</summary>
+	public int ClockCapMs { get; set; }
 
 	public bool RandomPlaylist { get; set; } = true;
 
 	/// <summary>The levels a run without a random playlist drives, in order.</summary>
 	public List<OnlineZeeplevel> Playlist { get; set; } = [];
 
+	/// <summary>The saved playlist's name, for the rules. Null with a random playlist.</summary>
+	public string PlaylistName { get; set; }
+
 	public int FreeSkips { get; set; } = 1;
 
 	public bool RejectDuplicateLevels { get; set; } = true;
 
 	public HuntMedal Goal { get; set; } = HuntMedal.Author;
+
+	/// <summary>How far down the <see cref="Ladder" /> from the goal the free skip medal sits. 0 is no free skip medal.</summary>
+	public int SkipStep { get; set; } = 1;
+
+	/// <summary>Whether a time equal to the medal takes it, or only a faster one.</summary>
+	public bool TiesCount { get; set; } = true;
+
+	/// <summary>How many targets end the hunt. 0 leaves it to the clock and the levels.</summary>
+	public int EndTargets { get; set; }
+
+	/// <summary>How many levels end the hunt. 0 leaves it to the clock and the targets.</summary>
+	public int EndLevels { get; set; }
+
+	public PlaylistEnd PlaylistEnd { get; set; } = PlaylistEnd.EndHunt;
 
 	public LevelPool Pool { get; set; } = LevelPool.Any;
 
@@ -35,14 +67,14 @@ public class RunSettings
 	/// <summary>Whether the run has a clock at all. Without one it only ends when the playlist does, or by hand.</summary>
 	public bool Timed => DurationMs > 0;
 
-	/// <summary>The medal one below the goal. Taking it lets the level be skipped for free, like gold does.</summary>
-	public HuntMedal SkipMedal => Goal switch
-	{
-		HuntMedal.WorldRecord => HuntMedal.Apex,
-		HuntMedal.Apex => HuntMedal.Expert,
-		HuntMedal.Expert => HuntMedal.Author,
-		_ => HuntMedal.Gold
-	};
+	/// <summary>
+	///     The medal <see cref="SkipStep" /> below the goal. Taking it lets the level be skipped for free, like gold
+	///     does. With no free skip medal, or nothing below the goal, it is the goal itself.
+	/// </summary>
+	public HuntMedal SkipMedal => Ladder[Math.Min(LadderIndex(Goal) + SkipStep, Ladder.Length - 1)];
+
+	/// <summary>Whether a medal under the goal lets a level be skipped for free.</summary>
+	public bool HasSkipMedal => SkipMedal != Goal;
 
 	public string GoalName => NameOf(Goal);
 
@@ -51,6 +83,25 @@ public class RunSettings
 	public string SkipName => NameOf(SkipMedal);
 
 	public string SkipLabel => LabelOf(SkipMedal);
+
+	public RunSettings Copy()
+	{
+		RunSettings copy = (RunSettings)MemberwiseClone();
+		copy.Playlist = [.. Playlist];
+
+		return copy;
+	}
+
+	/// <summary>Whether a run on these settings plays by the same rules as one on <paramref name="other" />.</summary>
+	public bool SameRules(RunSettings other)
+	{
+		return RuleCode.Of(this) == RuleCode.Of(other);
+	}
+
+	public static int LadderIndex(HuntMedal medal)
+	{
+		return Array.IndexOf(Ladder, medal);
+	}
 
 	/// <summary>A medal in a word or two, for headings and rows: "Author Time", "World Record".</summary>
 	public static string NameOf(HuntMedal medal)
@@ -63,6 +114,7 @@ public class RunSettings
 			HuntMedal.Author => "Author Time",
 			HuntMedal.Silver => "Silver",
 			HuntMedal.Bronze => "Bronze",
+			HuntMedal.AnyTime => "Any Time",
 			_ => "Gold"
 		};
 	}
@@ -78,6 +130,7 @@ public class RunSettings
 			HuntMedal.Author => "AT",
 			HuntMedal.Silver => "S",
 			HuntMedal.Bronze => "B",
+			HuntMedal.AnyTime => "ANY",
 			_ => "G"
 		};
 	}
@@ -96,6 +149,7 @@ public class RunSettings
 			HuntMedal.Author => level.TimeAuthor,
 			HuntMedal.Silver => level.TimeSilver,
 			HuntMedal.Bronze => level.TimeBronze,
+			HuntMedal.AnyTime => TimeFormatter.NoLimit,
 			_ => level.TimeGold
 		};
 	}

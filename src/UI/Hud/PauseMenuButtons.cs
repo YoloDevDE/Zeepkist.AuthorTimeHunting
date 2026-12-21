@@ -18,8 +18,9 @@ namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
 ///     The run's actions as buttons in the game's own pause menu, above Continue, each in its action's color: the
-///     Mini Menu, Quick Reset, then Pause, Restart and End Hunt as icons side by side, then Skip and Broken side by
-///     side. Skip shows what it would cost right now. The clock keeps running while the menu is open; Skip and Pause
+///     Mini Menu, Quick Reset, then Pause, Restart and End Hunt as icons side by side - the last two act only once
+///     held - then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running while the menu is
+///     open; Skip and Pause
 ///     hand that time back.
 /// </summary>
 public class PauseMenuButtons
@@ -112,6 +113,9 @@ public class PauseMenuButtons
 		GenericButton restart = IconInRow(holder, controls, "ATH Restart", UiIcon.Restart, Color.Style.Action.Restart,
 			Restart);
 		GenericButton end = IconInRow(holder, controls, "ATH End Hunt", UiIcon.Stop, Color.Style.Action.Stop, End);
+
+		HoldButton.Add(restart, "Hold Restart to restart the hunt", Restart);
+		HoldButton.Add(end, "Hold End to end the hunt", End);
 
 		Transform skips = Row(holder, anchor);
 

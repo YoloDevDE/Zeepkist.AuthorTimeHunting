@@ -17,9 +17,9 @@ namespace AuthorTimeHunting.UI.Screens;
 /// <summary>
 ///     The end-of-run report: a large results screen with tabs, in the shape a party game
 ///     puts up when the round is over. The medals count up, then the highlights are turned over one by one, each
-///     with a chord a step higher - only the first time in a run. Its numbers come in cards rather than one long table.
+///     with a cling a step higher - only the first time in a run. Its numbers come in cards rather than one long table.
 ///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
-///     Drawn inside the <see cref="MiniMenu" /> window, whose Back leads to the menu.
+///     Drawn inside the <see cref="MiniMenu" /> window, whose Back leads to the menu, and on the ATH Menu's Recap page.
 /// </summary>
 public class ResultsScreen
 {
@@ -52,7 +52,7 @@ public class ResultsScreen
 
 	private readonly HudSounds _sounds;
 
-	/// <summary>How many highlights have had their chord.</summary>
+	/// <summary>How many highlights have had their cling.</summary>
 	private int _announced;
 
 	private LevelRow _level;
@@ -101,8 +101,23 @@ public class ResultsScreen
 		Centered(gui, report.Kicker, UiText.Muted(gui), text * 0.9f);
 		Centered(gui, report.PlayerName, UiText.Default(gui), text * _headlineSize);
 		Centered(gui, report.Headline, Color.Zeepkist.Medal.AuthorText, text * 1.2f);
+		DrawMode(gui, report);
 
 		DrawMedalTiles(gui, report);
+	}
+
+	/// <summary>What the hunt was and its code: a preset's name in color, a custom setup's gray.</summary>
+	private static void DrawMode(ImGui gui, RunReportView report)
+	{
+		if (report.Mode == null)
+		{
+			return;
+		}
+
+		Color32 colour = report.IsPreset ? Color.Zeepkist.Medal.AuthorText : UiText.Muted(gui);
+		string line = report.RuleCode == null ? report.Mode : $"{report.Mode}  -  {report.RuleCode}";
+
+		Centered(gui, line, colour, gui.Style.Layout.TextSize * 0.9f);
 	}
 
 	private void DrawMedalTiles(ImGui gui, RunReportView report)
@@ -185,7 +200,7 @@ public class ResultsScreen
 		gui.EndTab();
 	}
 
-	/// <summary>The highlights turning over, and a chord for each one the moment it does. A level's card opens it.</summary>
+	/// <summary>The highlights turning over, and a cling for each one the moment it does. A level's card opens it.</summary>
 	private void DrawAwards(ImGui gui, RunReportView report)
 	{
 		if (_level != null)

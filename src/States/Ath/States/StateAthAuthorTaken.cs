@@ -15,6 +15,9 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 	/// <summary>A respawn only respawns: the player stays on this level, or the next one is already on its way.</summary>
 	public bool Staying { get; private set; }
 
+	/// <summary>Quick Reset asked for the next level: the run is leaving this one, nothing on it is driven any more.</summary>
+	public bool MovingOn { get; private set; }
+
 	public override void Enter()
 	{
 		AthController.Ctx.CurrentLevel.Stop();
@@ -27,10 +30,13 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		Staying = true;
 	}
 
-	/// <summary>An author time taken in overtime is the run's last one: leaving the level ends the run.</summary>
+	/// <summary>
+	///     An author time taken in overtime, or the one that brings in the targets or levels the hunt ends after, is
+	///     the run's last: leaving the level ends the run.
+	/// </summary>
 	public override void OnRoundEnded()
 	{
-		if (AthController.Ctx.Overtime)
+		if (IsLastLevel())
 		{
 			phase.RunOut();
 			return;
@@ -39,21 +45,21 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		Controller.InvokeFinish();
 	}
 
-	/// <summary>In overtime a respawn ends the run. Otherwise, with Quick Reset, it plays the next level.</summary>
+	/// <summary>On the run's last level a respawn ends the run. Otherwise, with Quick Reset, it plays the next level.</summary>
 	public override async void OnPlayerSpawned()
 	{
-		if (AthController.Ctx.Overtime)
+		if (IsLastLevel())
 		{
 			phase.RunOut();
 			return;
 		}
 
-		if (Staying || !Plugin.Instance.MyConfig.QuickReset.Value)
+		if (Staying || MovingOn || !Plugin.Instance.MyConfig.QuickReset.Value)
 		{
 			return;
 		}
 
-		Staying = true;
+		MovingOn = true;
 
 		try
 		{
@@ -65,5 +71,10 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 			FrogNotification.Error("The server did not take the playlist - the hunt was stopped");
 			phase.Fail();
 		}
+	}
+
+	private bool IsLastLevel()
+	{
+		return AthController.Ctx.Overtime || AthController.Ctx.HasReachedEnd;
 	}
 }

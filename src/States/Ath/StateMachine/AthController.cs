@@ -27,7 +27,7 @@ public class AthController : StateMachineBase
 	private DateTime _keptAt;
 
 	/// <summary><paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.</summary>
-	public AthController(ModServices services, IGamemode gamemode, RunSnapshot resume)
+	public AthController(ModServices services, Gamemode gamemode, RunSnapshot resume)
 	{
 		Services = services;
 		Gamemode = gamemode;
@@ -52,7 +52,7 @@ public class AthController : StateMachineBase
 	/// <summary>The player left the run without ending it: it is kept for a resume instead of being saved.</summary>
 	public bool Abandoned { get; set; }
 
-	public IGamemode Gamemode { get; }
+	public Gamemode Gamemode { get; }
 
 	public ModServices Services { get; }
 
@@ -63,6 +63,17 @@ public class AthController : StateMachineBase
 
 	public bool IsBetweenAttempts =>
 		Ctx.CurrentLevel != null && CurrentLeafState is StateAthWaitingForNextRun or StateAthAuthorTaken;
+
+	/// <summary>
+	///     Whether the run drives the level on screen: an attempt counts, or a taken level is driven on by choice.
+	///     Between levels, and on a level Quick Reset is already leaving, nothing is.
+	/// </summary>
+	public bool IsDriving => CurrentLeafState switch
+	{
+		StateAthWaitingForFirstRun or StateAthWaitingForFinish or StateAthWaitingForNextRun => true,
+		StateAthAuthorTaken taken => !taken.MovingOn,
+		_ => false
+	};
 
 	private AthState Current => CurrentState as AthState;
 
@@ -122,11 +133,35 @@ public class AthController : StateMachineBase
 		}
 	}
 
-	/// <summary>Puts the end-of-run report up. Only the first time animates.</summary>
+	/// <summary>
+	///     Puts the recap up over the race. Only the first time animates; while it is up, this leaves it as it is,
+	///     so a respawn does not start it over.
+	/// </summary>
 	public void ShowRecap()
 	{
-		Services.Results.Show(RunReportView.From(Ctx, RunArchive.PlayerName()), !Ctx.RecapShown);
+		if (Services.Recap.Visible)
+		{
+			return;
+		}
+
+		Services.Recap.Show(this, Report(), !Ctx.RecapShown);
 		Ctx.RecapShown = true;
+	}
+
+	/// <summary>The full report in the menu, with its tabs, in place of the recap over the race.</summary>
+	public void ShowReport()
+	{
+		Services.Recap.Hide();
+		Services.Results.Show(Report(), false);
+		Ctx.RecapShown = true;
+	}
+
+	private RunReportView Report()
+	{
+		GamemodeRegistry registry = Services.Gamemodes;
+
+		return RunReportView.From(Ctx, RunArchive.PlayerName()).WithRules(Gamemode?.DisplayName,
+			registry.CodeOf(Ctx.Settings), registry.Recognize(Ctx.Settings) != null, Ctx.Settings);
 	}
 
 	public void StartTimer()

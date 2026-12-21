@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
@@ -121,8 +122,11 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 		return true;
 	}
 
+	/// <summary>Only random levels are rejected as duplicates: a playlist decides itself what comes again.</summary>
 	private bool IsDuplicateLevel(Level level)
 	{
-		return AthController.Ctx.Settings.RejectDuplicateLevels && AthController.Ctx.Levels.Contains(level);
+		RunSettings settings = AthController.Ctx.Settings;
+
+		return settings.RandomPlaylist && settings.RejectDuplicateLevels && AthController.Ctx.Levels.Contains(level);
 	}
 }

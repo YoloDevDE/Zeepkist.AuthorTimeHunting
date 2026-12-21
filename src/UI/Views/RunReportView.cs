@@ -48,6 +48,18 @@ public class RunReportView
 
 	public HuntMedal SkipMedal { get; private set; } = HuntMedal.Gold;
 
+	/// <summary>The run's rules as their code. Null for the match history and runs saved before codes.</summary>
+	public string RuleCode { get; private set; }
+
+	/// <summary>What the hunt was: a preset's name, or "Custom (from X)". Null for the match history.</summary>
+	public string Mode { get; private set; }
+
+	/// <summary>Whether <see cref="Mode" /> is a preset's, shown in color, or a custom setup, shown gray.</summary>
+	public bool IsPreset { get; private set; }
+
+	/// <summary>The run's rules, row by row. Empty for the match history and runs saved before codes.</summary>
+	public IReadOnlyList<ReportRow> Rules { get; private set; } = [];
+
 	public static RunReportView From(AthCtx ctx)
 	{
 		return From(ctx, null);
@@ -149,6 +161,27 @@ public class RunReportView
 			Levels = BuildLevels(levels),
 			Awards = (record.Awards ?? []).Select(ToAward).ToList()
 		};
+	}
+
+	/// <summary>
+	///     Puts the hunt's mode, its code and its rules on the report, the rules as a RULES card too. Without settings,
+	///     as for a run saved before codes, only the mode.
+	/// </summary>
+	public RunReportView WithRules(string mode, string ruleCode, bool preset, RunSettings settings)
+	{
+		Mode = mode;
+		RuleCode = ruleCode;
+		IsPreset = preset;
+
+		if (settings == null)
+		{
+			return this;
+		}
+
+		Rules = RuleRows.Of(settings);
+		Sections = [.. Sections, new ReportSection("RULES", Rules)];
+
+		return this;
 	}
 
 	/// <summary>The RECORDS card as it was saved, or none for a run saved before it was kept.</summary>

@@ -64,11 +64,17 @@ public static class UiFocus
 
 	private static float _nextRepeat;
 
+	/// <summary>The game's own menu directions: stick, d-pad and arrow keys, as its menus read them.</summary>
+	private static GetMenuInput _menuInput;
+
 	/// <summary>Whether the controller drives the menu right now. Only then is the focus shown and pressed.</summary>
 	public static bool Active { get; private set; }
 
 	/// <summary>B was pressed this frame.</summary>
 	public static bool Cancelled { get; private set; }
+
+	/// <summary>The focus sits on a value row this frame, so left and right change it.</summary>
+	public static bool OnValue { get; private set; }
 
 	/// <summary>The menu just opened: start from its first widget and wait for A to be let go.</summary>
 	public static void Reset()
@@ -77,7 +83,10 @@ public static class UiFocus
 		_armed = false;
 	}
 
-	/// <summary>Reads the controller for this frame. <paramref name="listening" /> false leaves it all unpressed.</summary>
+	/// <summary>
+	///     Reads the controller for this frame. <paramref name="listening" /> false leaves it all unpressed, and so
+	///     does typing in a text field, so Backspace and the arrow keys stay with the text.
+	/// </summary>
 	public static void Begin(ImGui gui, bool listening)
 	{
 		_rects.Clear();
@@ -87,10 +96,11 @@ public static class UiFocus
 		_accept = false;
 		_lean = Vector2.zero;
 		Cancelled = false;
+		OnValue = false;
 
 		ReadMouse(gui);
 
-		if (!listening || !ReInput.isReady)
+		if (!listening || !ReInput.isReady || Typing(gui))
 		{
 			return;
 		}
@@ -98,7 +108,7 @@ public static class UiFocus
 		Player player = ReInput.players.GetPlayer(RewiredConsts.Player.Singleplayer);
 
 		_lean = new Vector2(player.GetAxis(Action.Menu_MenuHorizontal),
-			player.GetAxis(Action.Menu_MenuVertical));
+			player.GetAxis(Action.Menu_MenuVertical)) + GameLean();
 
 		ReadButtons(player);
 		ReadDirection();
@@ -115,6 +125,7 @@ public static class UiFocus
 		}
 
 		Move();
+		UiSounds.Play(gui, Active ? _focused : 0, _accept);
 		ScrollToFocus(gui);
 		DrawRing(gui);
 	}
@@ -129,6 +140,7 @@ public static class UiFocus
 
 		_rects[id] = rect;
 		_last = id;
+		UiSounds.Add(id);
 
 		return Active && id == _focused;
 	}
@@ -151,7 +163,14 @@ public static class UiFocus
 	/// </summary>
 	public static int Nudge(uint id)
 	{
-		if (!_drawing || !Active || id != _focused || _push.x == 0)
+		if (!_drawing || !Active || id != _focused)
+		{
+			return 0;
+		}
+
+		OnValue = true;
+
+		if (_push.x == 0)
 		{
 			return 0;
 		}
@@ -159,6 +178,45 @@ public static class UiFocus
 		_nudged = true;
 
 		return _push.x;
+	}
+
+	/// <summary>A text field holds the keyboard while it is being typed in.</summary>
+	private static bool Typing(ImGui gui)
+	{
+		return gui.GetActiveControl() != 0 && gui.ActiveControlIs(ImControlFlag.Draggable);
+	}
+
+	/// <summary>Where the game's menu directions lean: the stick counts here even where the menu axes leave it out.</summary>
+	private static Vector2 GameLean()
+	{
+		GetMenuInput input = MenuInput();
+
+		if (input == null)
+		{
+			return Vector2.zero;
+		}
+
+		return new Vector2(Held(input.GoRightInputAction) - Held(input.GoLeftInputAction),
+			Held(input.GoUpInputAction) - Held(input.GoDownInputAction));
+	}
+
+	private static GetMenuInput MenuInput()
+	{
+		if (_menuInput != null)
+		{
+			return _menuInput;
+		}
+
+		GameObject manager = GameObject.Find("Rewired Input Manager");
+
+		_menuInput = manager != null ? manager.GetComponent<GetMenuInput>() : null;
+
+		return _menuInput;
+	}
+
+	private static float Held(InputActionGroupScriptableObject group)
+	{
+		return group != null && group.IsAny() ? 1f : 0f;
 	}
 
 	private static void ReadMouse(ImGui gui)

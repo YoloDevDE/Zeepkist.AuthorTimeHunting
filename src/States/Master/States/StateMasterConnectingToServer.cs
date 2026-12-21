@@ -31,13 +31,13 @@ public class StateMasterConnectingToServer : MasterState
 	private static readonly TimeSpan _settleTime = TimeSpan.FromSeconds(3);
 
 	private readonly CancellationTokenSource _cts = new();
-	private readonly IGamemode _gamemode;
+	private readonly Gamemode _gamemode;
 	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
 	/// <summary><paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.</summary>
-	public StateMasterConnectingToServer(AthMasterController controller, IGamemode gamemode, RunSnapshot resume)
+	public StateMasterConnectingToServer(AthMasterController controller, Gamemode gamemode, RunSnapshot resume)
 		: base(controller)
 	{
 		_gamemode = gamemode;

@@ -36,7 +36,7 @@ public abstract class MasterState : StateBase
 			return;
 		}
 
-		IGamemode gamemode = AthMaster.Services.Gamemodes.Selected;
+		Gamemode gamemode = AthMaster.Services.Gamemodes.Current();
 
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null));
 	}
@@ -45,7 +45,13 @@ public abstract class MasterState : StateBase
 	public virtual void OnResumeRequested()
 	{
 		RunSnapshot saved = AthMaster.Services.Snapshots.Saved;
-		IGamemode gamemode = AthMaster.Services.Gamemodes.Resolve(saved?.GamemodeId);
+
+		if (saved == null)
+		{
+			return;
+		}
+
+		Gamemode gamemode = AthMaster.Services.Gamemodes.Resolve(saved.GamemodeId, saved.Settings);
 
 		if (gamemode == null)
 		{

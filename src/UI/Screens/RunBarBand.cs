@@ -153,14 +153,17 @@ public static class RunBarBand
 
 		DrawFirstGlyph(gui, new ImRect(x, y, size, size), run, view);
 
-		if (UiWidgets.GlyphButton(gui, new ImRect(x + step, y, size, size), UiIcon.Restart,
-			    Color.Style.Action.Restart, true))
+		ImRect restart = new(x + step, y, size, size);
+		ImRect stop = new(x + step * 2f, y, size, size);
+
+		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
+			    () => UiWidgets.GlyphButton(gui, restart, UiIcon.Restart, Color.Style.Action.Restart, true)))
 		{
 			AthRequests.Restart();
 		}
 
-		if (UiWidgets.GlyphButton(gui, new ImRect(x + step * 2f, y, size, size), UiIcon.Stop,
-			    Color.Style.Action.Stop, true))
+		if (UiHold.Button(gui, stop, "Hold Stop to stop the hunt",
+			    () => UiWidgets.GlyphButton(gui, stop, UiIcon.Stop, Color.Style.Action.Stop, true)))
 		{
 			AthRequests.Stop();
 		}
@@ -195,7 +198,7 @@ public static class RunBarBand
 			return;
 		}
 
-		run.ShowRecap();
+		run.ShowReport();
 	}
 
 	/// <summary>The square a medal's icon sits in: at the left of its count, the digits right after it.</summary>

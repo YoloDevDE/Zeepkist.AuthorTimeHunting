@@ -264,7 +264,7 @@ public class RaceTimeDisplay : IDisposable
 
 		Borrow(label);
 
-		int stage = Stage(master.currentLevelPhysicsTime, level.TimeAuthor);
+		int stage = ActiveRun.IsDriving ? Stage(master.currentLevelPhysicsTime, level.TimeAuthor) : _noLights;
 		double elapsed = Hold(Elapsed(player));
 
 		Announce(stage);
@@ -298,11 +298,12 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>
 	///     The attempt and the lights, full through the countdown and fading out over the release. The new attempt
-	///     rolls in when the light turns amber.
+	///     rolls in when the light turns amber. Only while the run drives the level: a respawn that leaves it, or
+	///     one between levels, counts no attempt.
 	/// </summary>
 	private void Signal(int stage, float physicsTime)
 	{
-		if (ActiveRun.Ctx.IsOver)
+		if (ActiveRun.Ctx.IsOver || !ActiveRun.IsDriving)
 		{
 			_banner.Hide();
 			return;

@@ -1,44 +1,281 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.UI.Toolkit;
 
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
-///     Every mode the mod knows, the main one first, and which one the next run will use. Deliberately not persisted.
+///     Every preset the mod knows in the groups of its cards, the main one first, the one picked on the Play page and
+///     the setup the player made from it. Deliberately not persisted.
 /// </summary>
 public class GamemodeRegistry
 {
-	private readonly List<IGamemode> _modes =
-	[
-		new NormalGamemode(),
-		new ClassicGamemode(),
-		new SurvivalGamemode(),
-		new CustomGamemode(),
-		new CasualGamemode(),
-		new UnbeatenGamemode(),
-		new UnchartedGamemode(),
-		new ExpertGamemode(),
-		new ApexGamemode(),
-		new WorldRecordGamemode()
-	];
+	private const string _customId = "custom";
+
+	private const int _hourMs = 3600000;
+
+	private const int _fiveMinutesMs = 300000;
+
+	private readonly List<GamemodeGroup> _groups = BuildGroups();
+
+	/// <summary>Every preset of every group, in the order of the cards.</summary>
+	private readonly List<Gamemode> _presets;
 
 	public GamemodeRegistry()
 	{
-		Selected = _modes[0];
+		_presets = _groups.SelectMany(group => group.Variants).ToList();
+		Pick(_presets[0]);
 	}
 
-	public IReadOnlyList<IGamemode> All => _modes;
+	public IReadOnlyList<Gamemode> All => _presets;
 
-	public IGamemode Selected { get; set; }
+	/// <summary>The sections of the Play page: Author Time Hunting first, the main one.</summary>
+	public IReadOnlyList<GamemodeGroup> Groups => _groups;
 
-	public IGamemode Resolve(string id)
+	/// <summary>The preset picked last. The <see cref="Setup" /> started from it, and may since have moved away.</summary>
+	public Gamemode Selected { get; private set; }
+
+	/// <summary>The rules the next run starts with, as the Play page has set them.</summary>
+	public RunSettings Setup { get; private set; }
+
+	/// <summary>Picks a preset and puts its rules into the setup. The playlist picked for the setup stays.</summary>
+	public void Pick(Gamemode preset)
+	{
+		RunSettings settings = preset.CreateSettings();
+
+		if (Setup != null)
+		{
+			settings.Playlist = Setup.Playlist;
+			settings.PlaylistName = Setup.PlaylistName;
+		}
+
+		Selected = preset;
+		Setup = settings;
+	}
+
+	/// <summary>The mode the next run starts as: the preset it plays like, or a custom one from the picked preset.</summary>
+	public Gamemode Current()
+	{
+		return Named(Selected, Setup);
+	}
+
+	public GamemodeGroup GroupOf(Gamemode preset)
+	{
+		return _groups.First(group => group.Variants.Contains(preset));
+	}
+
+	/// <summary>
+	///     The code of these rules. A preset's spells its name, like "AuthorTimeHuntClassic" or "Unbeaten"; any other
+	///     setup gets five random words.
+	/// </summary>
+	public string CodeOf(RunSettings settings)
+	{
+		Gamemode preset = Recognize(settings);
+
+		return preset == null ? RuleCode.Of(settings) : PresetCode(preset);
+	}
+
+	/// <summary>The rules a code stands for, a preset's name or five words, or null when it is neither.</summary>
+	public RunSettings ParseCode(string code)
+	{
+		Gamemode preset = _presets.FirstOrDefault(mode => SameLetters(PresetCode(mode), code));
+
+		return preset == null ? RuleCode.Parse(code) : preset.CreateSettings();
+	}
+
+	/// <summary>The preset codes that start with what was typed, up to <paramref name="limit" />.</summary>
+	public List<string> PresetCompletions(string typed, int limit)
+	{
+		string letters = Letters(typed);
+
+		if (letters.Length == 0)
+		{
+			return [];
+		}
+
+		return _presets.Select(PresetCode).Where(code => Letters(code).StartsWith(letters, StringComparison.Ordinal))
+			.Where(code => Letters(code) != letters).Take(limit).ToList();
+	}
+
+	/// <summary>The preset that plays by these rules, or null when none does.</summary>
+	public Gamemode Recognize(RunSettings settings)
+	{
+		string code = RuleCode.Of(settings);
+
+		return _presets.FirstOrDefault(preset => RuleCode.Of(preset.CreateSettings()) == code);
+	}
+
+	/// <summary>
+	///     Puts rules read from a code into the setup. The playlist picked for the setup stays, and a preset with the
+	///     same rules becomes the picked one.
+	/// </summary>
+	public void Use(RunSettings rules)
+	{
+		rules.Playlist = Setup.Playlist;
+		rules.PlaylistName = Setup.PlaylistName;
+		Setup = rules;
+		Selected = Recognize(rules) ?? Selected;
+	}
+
+	/// <summary>
+	///     The mode a run with <paramref name="settings" /> was started as, from the id it was saved under. A custom
+	///     run keeps the name of the preset it came from. Null for an id no preset has.
+	/// </summary>
+	public Gamemode Resolve(string id, RunSettings settings)
+	{
+		Gamemode preset = Resolve(id);
+
+		return preset == null ? null : Named(preset, settings);
+	}
+
+	/// <summary>
+	///     The preset with this id, or null. A custom id gives the preset it came from; the bare "custom" of runs
+	///     saved before the presets came from Normal.
+	/// </summary>
+	public Gamemode Resolve(string id)
 	{
 		if (string.IsNullOrWhiteSpace(id))
 		{
 			return null;
 		}
 
-		return _modes.FirstOrDefault(mode => string.Equals(mode.Id, id.Trim(), StringComparison.OrdinalIgnoreCase));
+		string trimmed = id.Trim();
+
+		if (string.Equals(trimmed, _customId, StringComparison.OrdinalIgnoreCase))
+		{
+			return _presets[0];
+		}
+
+		return _presets.FirstOrDefault(mode => IdMatches(mode, trimmed) || CustomIdMatches(mode, trimmed));
+	}
+
+	/// <summary>The preset itself while its rules hold, so AT stays AT although the default plays the same.</summary>
+	private Gamemode Named(Gamemode preset, RunSettings settings)
+	{
+		if (preset.CreateSettings().SameRules(settings))
+		{
+			return preset;
+		}
+
+		Gamemode recognized = Recognize(settings);
+
+		if (recognized != null)
+		{
+			return recognized;
+		}
+
+		return new Gamemode($"{_customId}-{preset.Id}", $"Custom (from {preset.DisplayName})", "Custom",
+			$"Your own rules, starting from {preset.DisplayName}.", "Your rules.", UiIcon.Sliders, settings);
+	}
+
+	private string PresetCode(Gamemode preset)
+	{
+		return GroupOf(preset).CodePrefix + preset.Variant;
+	}
+
+	private static bool SameLetters(string code, string typed)
+	{
+		return Letters(code) == Letters(typed ?? "");
+	}
+
+	private static string Letters(string code)
+	{
+		return new string(code.Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
+	}
+
+	private static bool IdMatches(Gamemode mode, string id)
+	{
+		return string.Equals(mode.Id, id, StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static bool CustomIdMatches(Gamemode mode, string id)
+	{
+		return string.Equals($"{_customId}-{mode.Id}", id, StringComparison.OrdinalIgnoreCase);
+	}
+
+	private static List<GamemodeGroup> BuildGroups()
+	{
+		return [AuthorTimeHunting(), MedalHunts(), Special(), Other()];
+	}
+
+	private static GamemodeGroup AuthorTimeHunting()
+	{
+		Gamemode normal = new("normal", "Author Time Hunt", "Default",
+			"Collect as many author medals as you can before the clock runs out.",
+			"Overtime when the clock runs out.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Any));
+		Gamemode classic = new("classic", "Classic", "Classic",
+			"The hunt as it always was: when the clock hits zero, it is over.", "Zero is zero.", UiIcon.None,
+			new RunSettings { DurationMs = _hourMs, PenaltyTimeMs = _fiveMinutesMs, Overtime = false });
+		Gamemode survival = new("survival", "Survival", "Survival",
+			"Every author time buys you more time. Keep the clock alive as long as you can.",
+			"15 minutes. Every AT buys more.", UiIcon.None,
+			new RunSettings
+			{
+				DurationMs = 900000,
+				PenaltyTimeMs = 120000,
+				TargetBonusMs = 180000,
+				ClockCapMs = 900000,
+				FreeSkips = 0,
+				Overtime = false
+			});
+
+		return new GamemodeGroup("author-time-hunt", "Author Time Hunting", "AuthorTimeHunt", [normal, classic, survival]);
+	}
+
+	/// <summary>The Author Time Hunt after another medal. AT is here too, although it plays like the default.</summary>
+	private static GamemodeGroup MedalHunts()
+	{
+		return new GamemodeGroup("medal-hunt", "Other Medal Hunts", "MedalHunt",
+		[
+			new Gamemode("world-record", "World Record", "WorldRecord",
+				"Beat the world record on random levels. The hardest hunt there is.", "Beat the world record.",
+				UiIcon.None, Hunt(HuntMedal.WorldRecord, LevelPool.WithMedals)),
+			new Gamemode("apex", "Apex", "Apex",
+				"Beat the apex medal on random levels - the top medal, past the author time.", "Beat the apex medal.",
+				UiIcon.None, Hunt(HuntMedal.Apex, LevelPool.WithMedals)),
+			new Gamemode("expert", "Expert", "Expert",
+				"Beat the expert medal on random levels - a step past the author time.", "Beat the expert medal.",
+				UiIcon.None, Hunt(HuntMedal.Expert, LevelPool.WithMedals)),
+			new Gamemode("author", "Author Time", "AuthorTime",
+				"Beat the author time on random levels - the Author Time Hunt as its default plays it.",
+				"Beat the author time.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Any)),
+			new Gamemode("gold", "Gold", "Gold", "Take gold on random levels. Silver makes a skip free.", "Take gold.",
+				UiIcon.None, Hunt(HuntMedal.Gold, LevelPool.Any)),
+			new Gamemode("silver", "Silver", "Silver", "Take silver on random levels. Bronze makes a skip free.",
+				"Take silver.", UiIcon.None, Hunt(HuntMedal.Silver, LevelPool.Any)),
+			new Gamemode("bronze", "Bronze", "Bronze", "Take bronze on random levels. A warm-up, or a level tour.",
+				"Take bronze.", UiIcon.None, Hunt(HuntMedal.Bronze, LevelPool.Any))
+		]);
+	}
+
+	private static GamemodeGroup Special()
+	{
+		return new GamemodeGroup("special", "Special", "",
+		[
+			new Gamemode("unbeaten", "Unbeaten ATs", "Unbeaten", "Author times nobody has beaten yet. Be the first.",
+				"Author times nobody has beaten.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.UnbeatenAuthor)),
+			new Gamemode("uncharted", "Uncharted Territory", "Uncharted",
+				"Levels with no records at all. No replays, no ghosts, just you and the author time. Warning: some "
+				+ "are challenge levels, some are simply impossible.",
+				"Levels with no records at all.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.NoRecords))
+		]);
+	}
+
+	private static GamemodeGroup Other()
+	{
+		return new GamemodeGroup("other", "Other", "",
+		[
+			new Gamemode("casual", "Playlist Run", "PlaylistRun",
+				"Grind the author times of a playlist you picked. No clock unless you want one.",
+				"Your playlist, no clock.", UiIcon.None,
+				new RunSettings { RandomPlaylist = false, RejectDuplicateLevels = false })
+		]);
+	}
+
+	/// <summary>The hour every hunt but Classic, Survival and Playlist Run plays: overtime, one free skip, five minutes a skip.</summary>
+	private static RunSettings Hunt(HuntMedal goal, LevelPool pool)
+	{
+		return new RunSettings { DurationMs = _hourMs, PenaltyTimeMs = _fiveMinutesMs, Goal = goal, Pool = pool };
 	}
 }

@@ -15,20 +15,20 @@ namespace AuthorTimeHunting.States.Community;
 /// </summary>
 public class CommunityCtx
 {
-	/// <summary>Every player's score, by Steam id.</summary>
-	private readonly Dictionary<ulong, CommunityScore> _scores = new();
-
 	/// <summary>Who took the medal on the level being raced.</summary>
 	private readonly HashSet<ulong> _medalists = [];
 
-	/// <summary>The leaderboard as the level started: a time already on it belongs to the level before.</summary>
-	private Dictionary<ulong, float> _staleTimes = new();
+	/// <summary>Every player's score, by Steam id.</summary>
+	private readonly Dictionary<ulong, CommunityScore> _scores = new();
 
 	private TimeSpan _banked;
 
+	private TimeSpan _levelStartedAt;
+
 	private DateTime? _runningSince;
 
-	private TimeSpan _levelStartedAt;
+	/// <summary>The leaderboard as the level started: a time already on it belongs to the level before.</summary>
+	private Dictionary<ulong, float> _staleTimes = new();
 
 	public CommunityCtx(CommunitySettings settings)
 	{

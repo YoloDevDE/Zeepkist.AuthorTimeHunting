@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
@@ -8,7 +10,7 @@ using ZeepkistClient;
 
 namespace AuthorTimeHunting.UI.Screens;
 
-/// <summary>The History page both ATH menus share: every hunt this machine has recorded, each opening its recap in the Mini Menu.</summary>
+/// <summary>The History page both ATH menus share: every hunt this machine has recorded, each opening its recap.</summary>
 public class HistoryPage
 {
 	private IReadOnlyList<HistoryRow> _history = [];
@@ -20,21 +22,25 @@ public class HistoryPage
 			Plugin.Instance.Services.History.Records).History;
 	}
 
-	public void Draw(ImGui gui)
+	/// <returns>The report of the run clicked this frame, else null. The menu drawing the page shows it.</returns>
+	public RunReportView Draw(ImGui gui)
 	{
 		if (_history.Count == 0)
 		{
 			UiText.Left(gui, "No runs recorded yet.", Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
 
-			return;
+			return null;
 		}
 
 		HistoryTable.Header(gui);
-		DrawRows(gui);
+
+		return DrawRows(gui);
 	}
 
-	private void DrawRows(ImGui gui)
+	private RunReportView DrawRows(ImGui gui)
 	{
+		RunReportView picked = null;
+
 		foreach (HistoryRow record in _history)
 		{
 			if (!HistoryTable.Row(gui, record, Plugin.Instance.Services.Medals))
@@ -42,8 +48,19 @@ public class HistoryPage
 				continue;
 			}
 
-			Plugin.Instance.Services.Menu.Visible = false;
-			Plugin.Instance.Services.MiniMenu.ShowFromHistory(RunReportView.FromRecord(record.Record));
+			picked = Report(record.Record);
 		}
+
+		return picked;
+	}
+
+	/// <summary>A past run's report. Its code gives its rules back, so they need not be stored with it.</summary>
+	private static RunReportView Report(RunRecord record)
+	{
+		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
+		RunSettings settings = registry.ParseCode(record.RuleCode);
+		bool preset = settings != null && registry.Recognize(settings) != null;
+
+		return RunReportView.FromRecord(record).WithRules(record.Gamemode, record.RuleCode, preset, settings);
 	}
 }

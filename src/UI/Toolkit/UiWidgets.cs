@@ -14,6 +14,9 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// </summary>
 public static class UiWidgets
 {
+	/// <summary>How far a card's outline reaches past the card: its 2 px offset and its widest stroke.</summary>
+	private const float _outlineRoom = 4f;
+
 	public static void MedalCount(ImGui gui, ImRect rect, Texture2D medal, int count, Color32 colour)
 	{
 		float iconSize = Mathf.Min(rect.H, rect.W * 0.5f);
@@ -328,6 +331,15 @@ public static class UiWidgets
 		return new ImRect(row.X + index * (width + gap), row.Y, width, row.H);
 	}
 
+	/// <summary>One of <paramref name="count" /> cards side by side, a <see cref="UiMetrics.Gap" /> apart.</summary>
+	public static ImRect CardColumn(ImGui gui, ImRect row, int index, int count)
+	{
+		float gap = UiMetrics.Gap(gui);
+		float width = (row.W - gap * (count - 1)) / count;
+
+		return new ImRect(row.X + index * (width + gap), row.Y, width, row.H);
+	}
+
 	public static void Heading(ImGui gui, ImRect rect, string text)
 	{
 		UiText.Draw(gui, text, Color.Style.Text.Section, rect, gui.Style.Layout.TextSize * 0.85f, 0f);
@@ -343,7 +355,11 @@ public static class UiWidgets
 
 	public static bool Button(ImGui gui, ImRect rect, string label)
 	{
-		return gui.Button(label.AsSpan(), rect);
+		uint id = gui.GetNextControlId();
+
+		UiSounds.Add(id);
+
+		return gui.Button(id, label.AsSpan(), rect);
 	}
 
 	/// <summary>A small Back button on the left of its own row, rather than one across the whole width.</summary>
@@ -385,7 +401,7 @@ public static class UiWidgets
 
 		try
 		{
-			pressed = gui.Button(label.AsSpan(), rect) || UiFocus.Accepted(id);
+			pressed = gui.Button(id, label.AsSpan(), rect) || UiFocus.Accepted(id);
 		}
 		finally
 		{
@@ -617,14 +633,15 @@ public static class UiWidgets
 		return clicked;
 	}
 
-	/// <summary>The tile under the pointer grows a little around its middle, and the one being held shrinks back.</summary>
+	/// <summary>
+	///     The tile under the pointer grows a little around its middle, and the one being held shrinks back. It grows
+	///     the same amount on every side, and never past its rect with its outline, so a wide card stays in its column.
+	/// </summary>
 	private static ImRect Grow(ImRect rect, float hover, float press)
 	{
-		float scale = 1f + 0.03f * hover - 0.02f * press;
-		float width = rect.W * scale;
-		float height = rect.H * scale;
+		float inset = _outlineRoom + rect.H * (0.05f * (1f - hover) + 0.04f * press);
 
-		return new ImRect(rect.Center.x - width * 0.5f, rect.Center.y - height * 0.5f, width, height);
+		return rect.WithPadding(inset);
 	}
 
 	/// <summary>

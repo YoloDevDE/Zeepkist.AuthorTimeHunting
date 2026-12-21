@@ -49,10 +49,10 @@ public class AthMenu : IZeepGUIDrawer
 	private const int _sharedColumns = 3;
 
 	/// <summary>How far the dark panel behind the column reaches past it, so the words never sit on its edge.</summary>
-	private const float _panelBleed = 1.5f;
+	private const float _panelBleed = 3f;
 
-	/// <summary>How wide the status corner is at most, and how far it keeps from the screen's edge.</summary>
-	private const float _statusWidth = 300f;
+	/// <summary>How wide the status corner is at most. It keeps a margin from the screen's edge and from the panel.</summary>
+	private const float _statusWidth = 380f;
 
 	/// <summary>
 	///     Taller than the same five tiles in the run bar's drawer, which are sized to keep the
@@ -73,15 +73,19 @@ public class AthMenu : IZeepGUIDrawer
 
 	private readonly PlayPage _play = new(_modeColumns);
 
+	/// <summary>The menu's own recap, apart from the one the Mini Menu draws over the race.</summary>
+	private readonly ResultsScreen _recap;
+
 	private readonly SettingsPage _settings = new();
 
 	private bool _mouseOverWindow;
 
 	private AthMenuPage _page;
 
-	public AthMenu(AthImage background)
+	public AthMenu(AthImage background, ResultsScreen recap)
 	{
 		_background = background;
+		_recap = recap;
 	}
 
 	public bool Visible
@@ -95,7 +99,7 @@ public class AthMenu : IZeepGUIDrawer
 			if (value && !wasVisible)
 			{
 				_page = AthMenuPage.Root;
-				_play.ClosePlaylists();
+				_play.Reset();
 				UiFocus.Reset();
 				Plugin.Instance.Services.LevelSummary.Hide();
 				Plugin.Instance.Services.Health.Refresh();
@@ -138,11 +142,11 @@ public class AthMenu : IZeepGUIDrawer
 	public void Quickstart()
 	{
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
-		IGamemode main = registry.Resolve(_quickstartId);
+		Gamemode main = registry.Resolve(_quickstartId);
 
 		if (main != null)
 		{
-			registry.Selected = main;
+			registry.Pick(main);
 		}
 
 		Start();
@@ -194,7 +198,7 @@ public class AthMenu : IZeepGUIDrawer
 		gui.Style.Window.ContentPadding.Left = side;
 		gui.Style.Window.ContentPadding.Right = side;
 		gui.Style.Window.ContentPadding.Top = top;
-		gui.Style.Window.ContentPadding.Bottom = top;
+		gui.Style.Window.ContentPadding.Bottom = top + ButtonHints.Height(gui);
 	}
 
 	private void DrawWindow(ImGui gui, ImRect screen)
@@ -214,6 +218,8 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			Cancel(results);
 			DrawContent(gui, screen);
+			UiScroll.Wheel(gui, screen);
+			ButtonHints.Draw(gui, screen, results.Visible, _page == AthMenuPage.Root);
 		}
 		finally
 		{
@@ -262,35 +268,26 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A dark panel behind the title, subtitle and rule only, so the heading reads on any part of the picture
-	///     and the buttons under it stand on the picture itself.
+	///     A dark panel behind the whole column, top to bottom, so every word on it reads on any part of the picture.
+	///     The picture still shows at both sides.
 	/// </summary>
 	private static void DrawPanel(ImGui gui, ImRect screen)
 	{
 		float width = UiScreen.Width(screen);
-		float margin = UiMetrics.Margin(gui);
-		float bleed = margin * _panelBleed;
-		float height = margin * 1.5f + HeadlineHeight(gui);
+		float bleed = UiMetrics.Gap(gui) * _panelBleed;
 
-		ImRect panel = new(screen.X + (screen.W - width) * 0.5f - bleed, screen.Top - margin - height,
-			width + bleed * 2f, height);
+		ImRect panel = new(screen.X + (screen.W - width) * 0.5f - bleed, screen.Y, width + bleed * 2f, screen.H);
 
-		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, gui.Style.Window.Box.BorderRadius);
-	}
-
-	/// <summary>How tall <see cref="DrawHeadline" /> comes out: its three rows and the spacing after each.</summary>
-	private static float HeadlineHeight(ImGui gui)
-	{
-		return gui.GetRowHeight() * (_titleSize * 1.6f + 1.5f + 1f) + gui.Style.Layout.Spacing * 4f;
+		gui.Canvas.Rect(panel, Color.Style.Surface.Backdrop);
 	}
 
 	/// <summary>Whether the backends are up, as a small panel in the bottom left corner beside the column.</summary>
 	private static void DrawStatus(ImGui gui, ImRect screen)
 	{
 		HealthService health = Plugin.Instance.Services.Health;
-		float margin = UiMetrics.Margin(gui);
+		float margin = UiMetrics.Gap(gui);
 		float row = gui.GetRowHeight();
-		float width = Mathf.Min(_statusWidth, (screen.W - UiScreen.Width(screen)) * 0.5f - margin * 3f);
+		float width = Mathf.Min(_statusWidth, (screen.W - UiScreen.Width(screen)) * 0.5f - margin * (2f + _panelBleed));
 
 		if (width <= 0f)
 		{
@@ -348,8 +345,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		UiText.Centre(gui, Subtitle(), Color.Style.Text.Muted, subtitle, text * 1.05f);
 		UiScreen.Rule(gui, UiMetrics.Row(gui, 1f), Color.Zeepkist.Medal.Author);
-
-		gui.AddSpacing();
+		gui.AddSpacing(UiMetrics.Gap(gui));
 
 		return Back(gui, subtitle);
 	}
@@ -360,6 +356,7 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			AthMenuPage.Play => PlaySubtitle(),
 			AthMenuPage.History => "Challenge History",
+			AthMenuPage.Recap => "Run Recap",
 			AthMenuPage.Settings => "Settings",
 			_ => RootSubtitle()
 		};
@@ -367,7 +364,12 @@ public class AthMenu : IZeepGUIDrawer
 
 	private string PlaySubtitle()
 	{
-		return _play.PickingPlaylist ? "Casual Playlist" : "Pre-Game Setup";
+		if (_play.PickingPlaylist)
+		{
+			return "Pick a Playlist";
+		}
+
+		return _play.Customizing ? "Pre-Game Setup" : "Play Games";
 	}
 
 	private static string RootSubtitle()
@@ -388,7 +390,10 @@ public class AthMenu : IZeepGUIDrawer
 				DrawPlay(gui);
 				return;
 			case AthMenuPage.History:
-				_history.Draw(gui);
+				DrawHistory(gui);
+				return;
+			case AthMenuPage.Recap:
+				DrawRecap(gui);
 				return;
 			case AthMenuPage.Settings:
 				DrawSettings(gui);
@@ -419,40 +424,38 @@ public class AthMenu : IZeepGUIDrawer
 	/// </summary>
 	private void DrawIdleRoot(ImGui gui)
 	{
-		Spacer(gui, (gui.GetLayoutHeight() - GridHeight(gui) - FooterHeight(gui)) * 0.5f);
+		Spacer(gui, (gui.GetLayoutHeight() - GridHeight(gui)) * 0.5f);
 
-		ImRect first = TileRow(gui);
+		ImRect first = UiMetrics.CardRow(gui, TileHeight(gui));
 
-		if (UiWidgets.PrimaryCard(gui, Tile(gui, first, 0), UiIcon.Play, "Quickstart",
+		if (UiWidgets.PrimaryCard(gui, UiWidgets.CardColumn(gui, first, 0, _tileColumns), UiIcon.Play, "Quickstart",
 			    "An hour of random levels, straight away.", Color.Style.Action.Resume))
 		{
 			Quickstart();
 		}
 
-		if (UiWidgets.Card(gui, Tile(gui, first, 1), UiIcon.Flag, "Play",
+		if (UiWidgets.Card(gui, UiWidgets.CardColumn(gui, first, 1, _tileColumns), UiIcon.Flag, "Play",
 			    "Pick the gamemode and what the run is worth first.", Color.Style.Action.Skip, true))
 		{
 			_page = AthMenuPage.Play;
 		}
 
 		DrawSharedTiles(gui);
-		DrawFooter(gui);
 	}
 
 	/// <summary>The root page once a hunt is on: the run's own five buttons in place of Quickstart and Play.</summary>
 	private void DrawRunRoot(ImGui gui, AthController run)
 	{
-		Spacer(gui, (gui.GetLayoutHeight() - RunGridHeight(gui) - FooterHeight(gui)) * 0.5f);
+		Spacer(gui, (gui.GetLayoutHeight() - RunGridHeight(gui)) * 0.5f);
 
 		DrawRunControls(gui, run);
 		DrawSharedTiles(gui);
-		DrawFooter(gui);
 	}
 
 	private static void DrawRunControls(ImGui gui, AthController run)
 	{
 		float height = RunStripHeight(gui);
-		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), height);
+		ImRect row = UiMetrics.CardRow(gui, height);
 
 		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, RunHudView.ForFrame(run), _endRunLabel);
 	}
@@ -460,71 +463,25 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>The three tiles that mean the same thing whether a hunt is on or not.</summary>
 	private void DrawSharedTiles(ImGui gui)
 	{
-		ImRect row = TileRow(gui);
+		ImRect row = UiMetrics.CardRow(gui, TileHeight(gui));
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 0, _sharedColumns), UiIcon.Hourglass,
+		if (UiWidgets.Card(gui, UiWidgets.CardColumn(gui, row, 0, _sharedColumns), UiIcon.Hourglass,
 			    "History", "Every hunt this machine has recorded.", Color.Style.Action.Restart, true))
 		{
 			OpenHistory();
 		}
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 1, _sharedColumns), UiIcon.Gear,
+		if (UiWidgets.Card(gui, UiWidgets.CardColumn(gui, row, 1, _sharedColumns), UiIcon.Gear,
 			    "Settings", "What the mod draws and how loud it is.", Color.Style.Action.Restart, true))
 		{
 			_page = AthMenuPage.Settings;
 		}
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 2, _sharedColumns), UiIcon.Exit,
+		if (UiWidgets.Card(gui, UiWidgets.CardColumn(gui, row, 2, _sharedColumns), UiIcon.Exit,
 			    "Quit", "Closes this menu. A running hunt keeps going.", Color.Style.Action.Stop, true))
 		{
 			Visible = false;
 		}
-	}
-
-	/// <summary>What the buttons do, as a game shows it at the bottom of a menu: a key on a cap, and its word.</summary>
-	private static void DrawFooter(ImGui gui)
-	{
-		Spacer(gui, gui.GetLayoutHeight() - FooterHeight(gui));
-
-		ImRect row = UiMetrics.Row(gui, 1.4f);
-		float size = gui.Style.Layout.TextSize * 0.9f;
-		float gap = row.H;
-		float width = PromptWidth(gui, row, "A", "Select", size) + PromptWidth(gui, row, "B", "Back", size)
-		                                                         + PromptWidth(gui, row, "Esc", "Close", size) + gap * 2f;
-		float x = row.X + (row.W - width) * 0.5f;
-
-		x = Prompt(gui, row, x, "A", "Select", size) + gap;
-		x = Prompt(gui, row, x, "B", "Back", size) + gap;
-		Prompt(gui, row, x, "Esc", "Close", size);
-	}
-
-	/// <returns>Where the prompt ends on the right.</returns>
-	private static float Prompt(ImGui gui, ImRect row, float x, string key, string word, float size)
-	{
-		float cap = KeyCapWidth(gui, row, key, size);
-		float height = row.H * 0.8f;
-		ImRect keyCap = new(x, row.Y + (row.H - height) * 0.5f, cap, height);
-		float wordLeft = x + cap + gui.Style.Layout.InnerSpacing;
-		float wordWidth = UiText.Width(gui, word, size);
-
-		gui.Canvas.Rect(keyCap, Color.Style.Surface.Button, height * 0.3f);
-		UiText.Centre(gui, key, Color.Style.Text.Strong, keyCap, size);
-		UiText.Draw(gui, word, Color.Style.Text.Muted, new ImRect(wordLeft, row.Y, wordWidth, row.H), size, 0f);
-
-		return wordLeft + wordWidth;
-	}
-
-	private static float PromptWidth(ImGui gui, ImRect row, string key, string word, float size)
-	{
-		return KeyCapWidth(gui, row, key, size) + gui.Style.Layout.InnerSpacing + UiText.Width(gui, word, size);
-	}
-
-	/// <summary>Square for a single letter, wider for a word like Esc.</summary>
-	private static float KeyCapWidth(ImGui gui, ImRect row, string key, float size)
-	{
-		float height = row.H * 0.8f;
-
-		return Mathf.Max(height, UiText.Width(gui, key, size) + height * 0.5f);
 	}
 
 	private void DrawPlay(ImGui gui)
@@ -536,6 +493,33 @@ public class AthMenu : IZeepGUIDrawer
 
 		Visible = false;
 		_play.Start();
+	}
+
+	private void DrawHistory(ImGui gui)
+	{
+		RunReportView picked = _history.Draw(gui);
+
+		if (picked == null)
+		{
+			return;
+		}
+
+		_recap.ActiveRun = Plugin.Instance.Services.RunOverlay.ActiveRun;
+		_recap.Show(picked, false);
+		_page = AthMenuPage.Recap;
+	}
+
+	/// <summary>A past run's recap. Its Play Level closes the recap to load the level, and the menu with it.</summary>
+	private void DrawRecap(ImGui gui)
+	{
+		_recap.Draw(gui);
+
+		if (_recap.Visible)
+		{
+			return;
+		}
+
+		Visible = false;
 	}
 
 	private void DrawSettings(ImGui gui)
@@ -580,12 +564,23 @@ public class AthMenu : IZeepGUIDrawer
 		return true;
 	}
 
-	/// <summary>Where Back leads: from the playlists to the gamemodes, from every other page to the start.</summary>
+	/// <summary>
+	///     Where Back leads: on the Play page from the playlists or the setup a step back, from a recap to History,
+	///     from every other page to the start.
+	/// </summary>
 	private void GoBack()
 	{
-		if (_page == AthMenuPage.Play && _play.PickingPlaylist)
+		if (_page == AthMenuPage.Play && _play.CanGoBack)
 		{
-			_play.ClosePlaylists();
+			_play.GoBack();
+
+			return;
+		}
+
+		if (_page == AthMenuPage.Recap)
+		{
+			_recap.Close();
+			_page = AthMenuPage.History;
 
 			return;
 		}
@@ -593,15 +588,6 @@ public class AthMenu : IZeepGUIDrawer
 		_page = AthMenuPage.Root;
 	}
 
-	private static ImRect Tile(ImGui gui, ImRect row, int column)
-	{
-		return UiWidgets.Column(gui, row, column, _tileColumns);
-	}
-
-	private static ImRect TileRow(ImGui gui)
-	{
-		return gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), TileHeight(gui));
-	}
 
 	private static float TileHeight(ImGui gui)
 	{
@@ -610,7 +596,7 @@ public class AthMenu : IZeepGUIDrawer
 
 	private static float GridHeight(ImGui gui)
 	{
-		return (TileHeight(gui) + gui.Style.Layout.Spacing) * _tileRowCount;
+		return (TileHeight(gui) + UiMetrics.Gap(gui)) * _tileRowCount;
 	}
 
 	private static float RunStripHeight(ImGui gui)
@@ -620,14 +606,9 @@ public class AthMenu : IZeepGUIDrawer
 
 	private static float RunGridHeight(ImGui gui)
 	{
-		float spacing = gui.Style.Layout.Spacing;
+		float gap = UiMetrics.Gap(gui);
 
-		return RunStripHeight(gui) + spacing + (TileHeight(gui) + spacing) * _sharedRowCount;
-	}
-
-	private static float FooterHeight(ImGui gui)
-	{
-		return gui.GetRowHeight() * 2.4f;
+		return RunStripHeight(gui) + gap + (TileHeight(gui) + gap) * _sharedRowCount;
 	}
 
 	private static void Spacer(ImGui gui, float height)

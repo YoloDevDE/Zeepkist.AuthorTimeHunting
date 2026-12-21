@@ -145,26 +145,26 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private readonly MedalArt _medals;
 
-	private readonly HudSounds _sounds;
-
-	/// <summary>Whether the medal's chime and the clock's ticks have sounded, so each does once per summary.</summary>
-	private bool _chimed;
-
-	private bool _ticked;
-
 	private readonly UiFadeIn _nextFade = new(0.9f);
 
 	private readonly UiFadeIn _runFade = new(1.3f);
 
 	private readonly UiFadeIn _scoreFade = new(0.3f);
 
+	private readonly HudSounds _sounds;
+
 	private readonly UiFadeIn _summaryFade = new(0f);
+
+	/// <summary>Whether the medal's chime and the clock's ticks have sounded, so each does once per summary.</summary>
+	private bool _chimed;
 
 	private NextLevelView _next;
 
 	private AthController _run;
 
 	private float _shownAt;
+
+	private bool _ticked;
 
 	private LevelSummaryView _view;
 

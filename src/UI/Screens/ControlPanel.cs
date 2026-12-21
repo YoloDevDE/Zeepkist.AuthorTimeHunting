@@ -94,12 +94,17 @@ public static class ControlPanel
 			TogglePause(run, view);
 		}
 
-		if (UiWidgets.IconTile(gui, Tile(gui, strip, 3), UiIcon.Restart, "Restart", Color.Style.Action.Restart, true))
+		ImRect restart = Tile(gui, strip, 3);
+		ImRect stop = Tile(gui, strip, 4);
+
+		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
+			    () => UiWidgets.IconTile(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, true)))
 		{
 			AthRequests.Restart();
 		}
 
-		if (UiWidgets.IconTile(gui, Tile(gui, strip, 4), UiIcon.Stop, stopLabel, Color.Style.Action.Stop, true))
+		if (UiHold.Button(gui, stop, $"Hold {stopLabel} to stop the hunt",
+			    () => UiWidgets.IconTile(gui, stop, UiIcon.Stop, stopLabel, Color.Style.Action.Stop, true)))
 		{
 			AthRequests.Stop();
 		}
@@ -196,14 +201,18 @@ public static class ControlPanel
 	{
 		DrawFirstButton(gui, Part(gui, group, _runWeights, 0), run, view);
 
-		if (UiWidgets.ActionButton(gui, Part(gui, group, _runWeights, 1), UiIcon.Restart, "Restart",
-			    Color.Style.Action.Restart, true))
+		ImRect restart = Part(gui, group, _runWeights, 1);
+		ImRect stop = Part(gui, group, _runWeights, 2);
+		string stopLabel = view.Over ? "End" : "Stop";
+
+		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
+			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, true)))
 		{
 			AthRequests.Restart();
 		}
 
-		if (UiWidgets.ActionButton(gui, Part(gui, group, _runWeights, 2), UiIcon.Stop,
-			    view.Over ? "End" : "Stop", Color.Style.Action.Stop, true))
+		if (UiHold.Button(gui, stop, $"Hold {stopLabel} to stop the hunt",
+			    () => UiWidgets.ActionButton(gui, stop, UiIcon.Stop, stopLabel, Color.Style.Action.Stop, true)))
 		{
 			AthRequests.Stop();
 		}
@@ -232,7 +241,7 @@ public static class ControlPanel
 			return;
 		}
 
-		run.ShowRecap();
+		run.ShowReport();
 	}
 
 	/// <summary>One button's share of its group, with a gap on every side that has a neighbor.</summary>
@@ -249,5 +258,4 @@ public static class ControlPanel
 
 		return new ImRect(x, group.Y, width * weights[index], group.H);
 	}
-
 }

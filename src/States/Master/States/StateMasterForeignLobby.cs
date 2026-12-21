@@ -27,7 +27,7 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 			return;
 		}
 
-		IGamemode gamemode = AthMaster.Services.Gamemodes.Selected;
+		Gamemode gamemode = AthMaster.Services.Gamemodes.Current();
 
 		Logger.LogInfo("StateMasterForeignLobby: The player hosts this lobby alone, the hunt starts in it.");
 		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;

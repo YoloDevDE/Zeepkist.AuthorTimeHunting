@@ -13,6 +13,9 @@ public class LevelSnapshot
 	public double TargetTime { get; set; }
 	public double SkipTime { get; set; }
 
+	/// <summary>What earns the time gain. 0 in a snapshot written before it was kept: the target then.</summary>
+	public double BonusTime { get; set; }
+
 	public int Attempts { get; set; }
 	public int Crashes { get; set; }
 	public int WheelsLost { get; set; }

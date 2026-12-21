@@ -135,7 +135,7 @@ public class WelcomeWindow : IZeepGUIDrawer
 
 		try
 		{
-			DrawScrollable(gui);
+			DrawScrollable(gui, body);
 		}
 		finally
 		{
@@ -143,7 +143,7 @@ public class WelcomeWindow : IZeepGUIDrawer
 		}
 	}
 
-	private void DrawScrollable(ImGui gui)
+	private void DrawScrollable(ImGui gui, ImRect body)
 	{
 		gui.BeginScrollable();
 
@@ -151,6 +151,7 @@ public class WelcomeWindow : IZeepGUIDrawer
 		{
 			DrawGamemodes(gui);
 			DrawBrokenLevels(gui);
+			UiScroll.Wheel(gui, body);
 		}
 		finally
 		{

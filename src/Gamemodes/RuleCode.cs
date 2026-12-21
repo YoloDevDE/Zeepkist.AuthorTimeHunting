@@ -1,0 +1,431 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace AuthorTimeHunting.Gamemodes;
+
+/// <summary>
+///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints". The same rules always give the same code,
+///     and a code gives the rules back without a server. The playlist is not part of it.
+/// </summary>
+public static class RuleCode
+{
+	/// <summary>The first digit of every code. Raise it when the digits change; a code of another version is not read.</summary>
+	private const int _version = 0;
+
+	private const int _versions = 2;
+
+	private const int _medals = 8;
+
+	/// <summary>Random levels take the first 8 choices: 4 pools, each with or without repeats.</summary>
+	private const int _randomChoices = 8;
+
+	/// <summary>The random choices, then the 3 ends of a playlist.</summary>
+	private const int _levelChoices = 11;
+
+	/// <summary>Never, then each count of targets, then each count of levels: a hunt ends after one of the two.</summary>
+	private const int _endChoices = 21;
+
+	private const int _msPerMinute = 60000;
+
+	private const int _msPerSecond = 1000;
+
+	/// <summary>The five word lists hold 2^40 codes: 256 of each word.</summary>
+	private const long _codeMask = (1L << 40) - 1;
+
+	/// <summary>Half the code's bits, so a shift by it undoes itself.</summary>
+	private const int _mixShift = 20;
+
+	/// <summary>
+	///     An odd number and its inverse modulo 2^40: they scatter rules that differ a little over unlike codes. A
+	///     product may run past a long, which only drops bits above the 40 the mask keeps.
+	/// </summary>
+	private const long _mixFactor = 6017513;
+
+	private const long _unmixFactor = 702151267929;
+
+	public static readonly int[] ClockMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+
+	public static readonly int[] BonusSeconds = [0, 30, 60, 90, 120, 180, 240, 300];
+
+	public static readonly int[] PenaltySeconds = [0, 15, 30, 60, 90, 120, 180, 240, 300, 600];
+
+	public static readonly int[] FreeSkipCounts = [0, 1, 2, 3, 4, 5, 10];
+
+	/// <summary>The targets or levels a hunt can end after. 0 is never.</summary>
+	public static readonly int[] EndCounts = [0, 1, 3, 5, 10, 15, 20, 25, 30, 50, 100];
+
+	private static readonly string[][] _words =
+		[RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Nouns, RuleWords.Verbs];
+
+	public static string Of(RunSettings settings)
+	{
+		List<int> radices = Radices();
+		List<int> digits = Digits(settings);
+		long number = 0;
+
+		for (int i = 0; i < radices.Count; i++)
+		{
+			number = number * radices[i] + digits[i];
+		}
+
+		return Spell(Mix(number));
+	}
+
+	/// <summary>
+	///     The rules a code stands for, or null when it is no code of this version. Case, spaces and dashes do not
+	///     matter.
+	/// </summary>
+	public static RunSettings Parse(string code)
+	{
+		if (string.IsNullOrWhiteSpace(code))
+		{
+			return null;
+		}
+
+		List<int> positions = Split(Letters(code), 0);
+
+		if (positions == null)
+		{
+			return null;
+		}
+
+		return Read(Unmix(Number(positions)));
+	}
+
+	/// <summary>
+	///     The codes the typed one can grow into: its whole words, then each word that starts with the letters after
+	///     them. Empty when nothing is typed past the last whole word, or no word fits.
+	/// </summary>
+	public static List<string> Completions(string typed, int limit)
+	{
+		string letters = Letters(typed ?? "");
+		string whole = "";
+		int word = 0;
+
+		while (word < _words.Length)
+		{
+			string next = _words[word].FirstOrDefault(candidate => letters.StartsWith(candidate, StringComparison.Ordinal));
+
+			if (next == null)
+			{
+				break;
+			}
+
+			whole += Capitalized(next);
+			letters = letters.Substring(next.Length);
+			word++;
+		}
+
+		if (word == _words.Length || letters.Length == 0)
+		{
+			return [];
+		}
+
+		return _words[word].Where(candidate => candidate.StartsWith(letters, StringComparison.Ordinal)).Take(limit)
+			.Select(candidate => whole + Capitalized(candidate)).ToList();
+	}
+
+	/// <summary>How many values each digit has, the version first.</summary>
+	private static List<int> Radices()
+	{
+		return [_versions, _medals, _medals, 2, _endChoices, _levelChoices, ClockStates()];
+	}
+
+	/// <summary>
+	///     The settings as one digit per rule. What only a clock uses lives in the clock's digit, and what only random
+	///     levels use is left out with a playlist, so rules that play the same give the same code.
+	/// </summary>
+	private static List<int> Digits(RunSettings settings)
+	{
+		return
+		[
+			_version,
+			(int)settings.Goal,
+			RunSettings.LadderIndex(settings.SkipMedal) - RunSettings.LadderIndex(settings.Goal),
+			settings.TiesCount ? 1 : 0,
+			EndChoice(settings),
+			LevelChoice(settings),
+			ClockDigit(settings)
+		];
+	}
+
+	/// <summary>No clock, or one of every clock: overtime, penalty, free skips and how it starts and gains.</summary>
+	private static int ClockStates()
+	{
+		return 1 + 2 * PenaltySeconds.Length * FreeSkipCounts.Length * StartStates();
+	}
+
+	/// <summary>A start without a time gain, or a start, a gain, the medal that earns it and the cap.</summary>
+	private static int StartStates()
+	{
+		return ClockMinutes.Length + (BonusSeconds.Length - 1) * _medals * CapStates();
+	}
+
+	/// <summary>Every start with each cap it allows.</summary>
+	private static int CapStates()
+	{
+		return Enumerable.Range(0, ClockMinutes.Length).Sum(CapChoices);
+	}
+
+	/// <summary>The caps a start allows: the start itself and every step above it, then no cap.</summary>
+	private static int CapChoices(int start)
+	{
+		return ClockMinutes.Length - start + 1;
+	}
+
+	private static int EndChoice(RunSettings settings)
+	{
+		if (settings.EndTargets > 0)
+		{
+			return Index(EndCounts, settings.EndTargets);
+		}
+
+		return settings.EndLevels > 0 ? EndCounts.Length - 1 + Index(EndCounts, settings.EndLevels) : 0;
+	}
+
+	private static int ClockDigit(RunSettings settings)
+	{
+		if (!settings.Timed)
+		{
+			return 0;
+		}
+
+		int rest = (settings.Overtime ? 1 : 0) * PenaltySeconds.Length +
+		           Index(PenaltySeconds, settings.PenaltyTimeMs / _msPerSecond);
+
+		rest = rest * FreeSkipCounts.Length + Index(FreeSkipCounts, settings.FreeSkips);
+
+		return 1 + rest * StartStates() + StartState(settings);
+	}
+
+	private static int StartState(RunSettings settings)
+	{
+		int start = Index(ClockMinutes, settings.DurationMs / _msPerMinute);
+		int bonus = Index(BonusSeconds, settings.TargetBonusMs / _msPerSecond);
+
+		if (bonus == 0)
+		{
+			return start;
+		}
+
+		return ClockMinutes.Length + ((bonus - 1) * _medals + (int)settings.BonusMedal) * CapStates() +
+		       CapState(start, settings.ClockCapMs);
+	}
+
+	/// <summary>A cap below the start counts as the start.</summary>
+	private static int CapState(int start, int capMs)
+	{
+		int offset = Enumerable.Range(0, start).Sum(CapChoices);
+
+		if (capMs <= 0)
+		{
+			return offset + CapChoices(start) - 1;
+		}
+
+		return offset + Math.Max(0, Index(ClockMinutes, capMs / _msPerMinute) - start);
+	}
+
+	private static int LevelChoice(RunSettings settings)
+	{
+		if (!settings.RandomPlaylist)
+		{
+			return _randomChoices + (int)settings.PlaylistEnd;
+		}
+
+		return (int)settings.Pool * 2 + (settings.RejectDuplicateLevels ? 1 : 0);
+	}
+
+	/// <summary>Where the value sits among the steps, or the nearest step when it sits between them.</summary>
+	private static int Index(int[] steps, int value)
+	{
+		int nearest = steps.OrderBy(step => Math.Abs(step - value)).First();
+
+		return Array.IndexOf(steps, nearest);
+	}
+
+	private static RunSettings Read(long number)
+	{
+		List<int> radices = Radices();
+		int[] digits = new int[radices.Count];
+
+		for (int i = radices.Count - 1; i >= 0; i--)
+		{
+			digits[i] = (int)(number % radices[i]);
+			number /= radices[i];
+		}
+
+		if (number != 0 || digits[0] != _version)
+		{
+			return null;
+		}
+
+		return Settings(digits);
+	}
+
+	private static RunSettings Settings(int[] digits)
+	{
+		RunSettings settings = new() { Goal = (HuntMedal)digits[1], SkipStep = digits[2], TiesCount = digits[3] == 1 };
+
+		ReadEnd(settings, digits[4]);
+		ReadLevels(settings, digits[5]);
+		ReadClock(settings, digits[6]);
+
+		return settings;
+	}
+
+	private static void ReadEnd(RunSettings settings, int choice)
+	{
+		if (choice >= EndCounts.Length)
+		{
+			settings.EndLevels = EndCounts[choice - EndCounts.Length + 1];
+			return;
+		}
+
+		settings.EndTargets = EndCounts[choice];
+	}
+
+	/// <summary>Without a clock, everything a clock uses is off.</summary>
+	private static void ReadClock(RunSettings settings, int digit)
+	{
+		settings.Overtime = false;
+		settings.FreeSkips = 0;
+
+		if (digit == 0)
+		{
+			return;
+		}
+
+		int rest = (digit - 1) / StartStates();
+
+		ReadStart(settings, (digit - 1) % StartStates());
+		settings.FreeSkips = FreeSkipCounts[rest % FreeSkipCounts.Length];
+		rest /= FreeSkipCounts.Length;
+		settings.PenaltyTimeMs = PenaltySeconds[rest % PenaltySeconds.Length] * _msPerSecond;
+		settings.Overtime = rest / PenaltySeconds.Length == 1;
+	}
+
+	private static void ReadStart(RunSettings settings, int state)
+	{
+		if (state < ClockMinutes.Length)
+		{
+			settings.DurationMs = ClockMinutes[state] * _msPerMinute;
+			return;
+		}
+
+		int gain = (state - ClockMinutes.Length) / CapStates();
+
+		settings.BonusMedal = (HuntMedal)(gain % _medals);
+		settings.TargetBonusMs = BonusSeconds[gain / _medals + 1] * _msPerSecond;
+		ReadCap(settings, (state - ClockMinutes.Length) % CapStates());
+	}
+
+	private static void ReadCap(RunSettings settings, int cap)
+	{
+		int start = 0;
+
+		while (cap >= CapChoices(start))
+		{
+			cap -= CapChoices(start);
+			start++;
+		}
+
+		settings.DurationMs = ClockMinutes[start] * _msPerMinute;
+		settings.ClockCapMs = cap == CapChoices(start) - 1 ? 0 : ClockMinutes[start + cap] * _msPerMinute;
+	}
+
+	private static void ReadLevels(RunSettings settings, int choice)
+	{
+		if (choice >= _randomChoices)
+		{
+			settings.RandomPlaylist = false;
+			settings.RejectDuplicateLevels = false;
+			settings.PlaylistEnd = (PlaylistEnd)(choice - _randomChoices);
+			return;
+		}
+
+		settings.Pool = (LevelPool)(choice / 2);
+		settings.RejectDuplicateLevels = choice % 2 == 1;
+	}
+
+	/// <summary>Scatters the number over all codes, so the Default and Classic hunts do not share four of five words.</summary>
+	private static long Mix(long number)
+	{
+		number ^= number >> _mixShift;
+		number = (number * _mixFactor) & _codeMask;
+		number ^= number >> _mixShift;
+		number = (number * _mixFactor) & _codeMask;
+
+		return number ^ (number >> _mixShift);
+	}
+
+	private static long Unmix(long number)
+	{
+		number ^= number >> _mixShift;
+		number = (number * _unmixFactor) & _codeMask;
+		number ^= number >> _mixShift;
+		number = (number * _unmixFactor) & _codeMask;
+
+		return number ^ (number >> _mixShift);
+	}
+
+	private static string Spell(long number)
+	{
+		List<string> words = [];
+
+		for (int i = _words.Length - 1; i >= 0; i--)
+		{
+			words.Insert(0, Capitalized(_words[i][number % _words[i].Length]));
+			number /= _words[i].Length;
+		}
+
+		return string.Concat(words);
+	}
+
+	private static long Number(List<int> positions)
+	{
+		long number = 0;
+
+		for (int i = 0; i < _words.Length; i++)
+		{
+			number = number * _words[i].Length + positions[i];
+		}
+
+		return number;
+	}
+
+	/// <summary>
+	///     The position of each word in <paramref name="letters" />, from the word at <paramref name="word" /> on, or
+	///     null when they are not words of a code. No word starts another of its list, so at most one fits.
+	/// </summary>
+	private static List<int> Split(string letters, int word)
+	{
+		if (word == _words.Length)
+		{
+			return letters.Length == 0 ? [] : null;
+		}
+
+		int position = Array.FindIndex(_words[word], candidate => letters.StartsWith(candidate, StringComparison.Ordinal));
+
+		if (position < 0)
+		{
+			return null;
+		}
+
+		List<int> rest = Split(letters.Substring(_words[word][position].Length), word + 1);
+
+		rest?.Insert(0, position);
+
+		return rest;
+	}
+
+	private static string Letters(string code)
+	{
+		return new string(code.Where(char.IsLetter).Select(char.ToLowerInvariant).ToArray());
+	}
+
+	private static string Capitalized(string word)
+	{
+		return char.ToUpperInvariant(word[0]) + word.Substring(1);
+	}
+}

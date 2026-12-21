@@ -117,7 +117,8 @@ public class StartGuide
 			Color.Zeepkist.Medal.Gold);
 		GuideEntry penaltySkip = new(SkipKind.Penalty, UiIcon.None, "Penalty Skip", "Skip without a medal.",
 			"-" + TimeFormatter.FormatDuration(settings.PenaltyTimeMs), Color.Style.Status.Penalty);
-		GuideEntry timeBonus = new(SkipKind.None, UiIcon.Hourglass, "Time Bonus", settings.GoalName + " taken? Time back.",
+		GuideEntry timeBonus = new(SkipKind.None, UiIcon.Hourglass, "Time Gain",
+			RunSettings.NameOf(settings.BonusMedal) + " taken? Time back.",
 			"+" + TimeFormatter.FormatDuration(settings.TargetBonusMs), Color.Style.Status.Positive);
 		GuideEntry broken = new(SkipKind.None, UiIcon.Warning, "Broken", "Level can't be finished?", "TIME BACK",
 			Color.Style.Action.Broken);

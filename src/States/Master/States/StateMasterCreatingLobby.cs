@@ -41,14 +41,14 @@ public class StateMasterCreatingLobby : MasterState
 	private static readonly TimeSpan _roundTimeout = TimeSpan.FromSeconds(60);
 
 	private readonly CancellationTokenSource _cts = new();
-	private readonly IGamemode _gamemode;
+	private readonly Gamemode _gamemode;
 	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
 	private bool _roundStarted;
 
-	public StateMasterCreatingLobby(AthMasterController controller, IGamemode gamemode, RunSnapshot resume)
+	public StateMasterCreatingLobby(AthMasterController controller, Gamemode gamemode, RunSnapshot resume)
 		: base(controller)
 	{
 		_gamemode = gamemode;

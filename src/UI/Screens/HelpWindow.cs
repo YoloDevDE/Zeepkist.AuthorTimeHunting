@@ -90,7 +90,7 @@ public class HelpWindow : IZeepGUIDrawer
 
 	private static void DrawMode(ImGui gui)
 	{
-		IGamemode mode = Plugin.Instance.Services.Gamemodes.Selected;
+		Gamemode mode = Plugin.Instance.Services.Gamemodes.Current();
 
 		gui.Separator("GAMEMODE".AsSpan());
 		gui.Text(mode.DisplayName.AsSpan(), Color.Zeepkist.Medal.AuthorText);

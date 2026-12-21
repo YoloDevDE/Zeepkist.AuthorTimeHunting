@@ -71,13 +71,6 @@ public class MiniMenu : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>A past run's recap, whose Back leads to the History tab.</summary>
-	public void ShowFromHistory(RunReportView report)
-	{
-		Open(AthMenuPage.History);
-		Plugin.Instance.Services.Results.Show(report, true);
-	}
-
 	private void Close()
 	{
 		Visible = false;
@@ -197,7 +190,7 @@ public class MiniMenu : IZeepGUIDrawer
 	/// <summary>A tab always opens its page fresh: History reads the records again, Play shows the gamemodes.</summary>
 	private void Open(AthMenuPage page)
 	{
-		_play.ClosePlaylists();
+		_play.Reset();
 		_history.Refresh();
 		_page = page;
 	}
@@ -211,7 +204,7 @@ public class MiniMenu : IZeepGUIDrawer
 
 		try
 		{
-			DrawScrollable(gui);
+			DrawScrollable(gui, body);
 		}
 		finally
 		{
@@ -219,13 +212,14 @@ public class MiniMenu : IZeepGUIDrawer
 		}
 	}
 
-	private void DrawScrollable(ImGui gui)
+	private void DrawScrollable(ImGui gui, ImRect body)
 	{
 		gui.BeginScrollable();
 
 		try
 		{
 			DrawPage(gui);
+			UiScroll.Wheel(gui, body);
 		}
 		finally
 		{
@@ -241,7 +235,7 @@ public class MiniMenu : IZeepGUIDrawer
 				DrawPlay(gui);
 				return;
 			case AthMenuPage.History:
-				_history.Draw(gui);
+				DrawHistory(gui);
 				return;
 			case AthMenuPage.Settings:
 				DrawSettings(gui);
@@ -314,6 +308,19 @@ public class MiniMenu : IZeepGUIDrawer
 
 		Visible = false;
 		_play.Start();
+	}
+
+	/// <summary>A past run's recap opens in this window, and its Back leads to the History tab.</summary>
+	private void DrawHistory(ImGui gui)
+	{
+		RunReportView picked = _history.Draw(gui);
+
+		if (picked == null)
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.Results.Show(picked, false);
 	}
 
 	private void DrawSettings(ImGui gui)

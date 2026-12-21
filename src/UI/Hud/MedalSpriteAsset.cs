@@ -90,6 +90,7 @@ public class MedalSpriteAsset : IDisposable
 			HuntMedal.Apex => Apex,
 			HuntMedal.Expert => Expert,
 			HuntMedal.Author => Author,
+			HuntMedal.AnyTime => Check,
 			_ => Gold
 		};
 	}

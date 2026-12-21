@@ -25,9 +25,25 @@
         <EmbeddedResource Include="assets\medals\WorldRecordMedal.png" LogicalName="AuthorTimeHunting.WorldRecordMedal.png"/>
     </ItemGroup>
 
+    <!-- Akane's medal in cherry red. The Survival card wears it. -->
+    <ItemGroup>
+        <EmbeddedResource Include="assets\medals\SurvivalMedal.png" LogicalName="AuthorTimeHunting.SurvivalMedal.png"/>
+    </ItemGroup>
+
     <!-- The button icons, baked from Bootstrap Icons by tools/iconatlas.py. -->
     <ItemGroup>
         <EmbeddedResource Include="assets\icons\icons.png" LogicalName="AuthorTimeHunting.Icons.png"/>
+    </ItemGroup>
+
+    <!-- The controller buttons and keys of the menu's hint bar: Kenney's Input Prompts, CC0. -->
+    <ItemGroup>
+        <EmbeddedResource Include="assets\prompts\xbox_button_color_a.png" LogicalName="AuthorTimeHunting.Prompts.XboxA.png"/>
+        <EmbeddedResource Include="assets\prompts\xbox_button_color_b.png" LogicalName="AuthorTimeHunting.Prompts.XboxB.png"/>
+        <EmbeddedResource Include="assets\prompts\xbox_dpad_horizontal.png" LogicalName="AuthorTimeHunting.Prompts.XboxDpad.png"/>
+        <EmbeddedResource Include="assets\prompts\keyboard_escape.png" LogicalName="AuthorTimeHunting.Prompts.Escape.png"/>
+        <EmbeddedResource Include="assets\prompts\keyboard_backspace.png" LogicalName="AuthorTimeHunting.Prompts.Backspace.png"/>
+        <EmbeddedResource Include="assets\prompts\keyboard_arrows_horizontal.png" LogicalName="AuthorTimeHunting.Prompts.Arrows.png"/>
+        <EmbeddedResource Include="assets\prompts\mouse_left.png" LogicalName="AuthorTimeHunting.Prompts.Click.png"/>
     </ItemGroup>
 
     <!-- The start countdown's beep. -->

@@ -55,7 +55,7 @@ public class RunSnapshotService
 		_storage.DeleteJsonFile(_name);
 	}
 
-	/// <summary>What the run left behind is: "Normal - 7 levels, 4 AT, 41:12 left - 2026-12-19 14:03".</summary>
+	/// <summary>What the run left behind is: "Author Time Hunt - 7 levels, 4 AT, 41:12 left - 2026-12-19 14:03".</summary>
 	public string Summary(GamemodeRegistry gamemodes)
 	{
 		if (Saved == null)
@@ -63,7 +63,7 @@ public class RunSnapshotService
 			return "";
 		}
 
-		string gamemode = gamemodes.Resolve(Saved.GamemodeId)?.DisplayName ?? Saved.GamemodeId;
+		string gamemode = gamemodes.Resolve(Saved.GamemodeId, Saved.Settings)?.DisplayName ?? Saved.GamemodeId;
 		int levels = Saved.Levels.Count + (Saved.Unfinished == null ? 0 : 1);
 		string clock = TimeFormatter.FormatDuration((int)Saved.ClockMs);
 		string clockText = Saved.Settings.Timed ? $"{clock} left" : $"{clock} played";
@@ -128,6 +128,7 @@ public class RunSnapshotService
 			GoldTime = level.GoldTime,
 			TargetTime = level.TargetTime,
 			SkipTime = level.SkipTime,
+			BonusTime = level.BonusTime,
 			Attempts = level.Attempt,
 			Crashes = level.Crashes,
 			WheelsLost = level.WheelsLost,

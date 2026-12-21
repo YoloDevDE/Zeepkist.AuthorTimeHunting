@@ -47,7 +47,7 @@ public class MedalArt : IDisposable
 
 	public Texture2D Coin => Copy(UiMedal.Coin, () => EmojiSprites.Coin);
 
-	public Texture2D Supercoin2 => Copy(UiMedal.Supercoin2, () => EmojiSprites.Supercoin2);
+	public Texture2D Coin1 => Copy(UiMedal.Coin1, () => EmojiSprites.Coin1);
 
 	public void Dispose()
 	{
@@ -69,6 +69,7 @@ public class MedalArt : IDisposable
 			HuntMedal.Author => Author,
 			HuntMedal.Silver => Silver,
 			HuntMedal.Bronze => Bronze,
+			HuntMedal.AnyTime => Coin,
 			_ => Gold
 		};
 	}

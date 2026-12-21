@@ -39,8 +39,8 @@ public class AthCtx
 	{
 		TimeAdjustment = saved.TimeAdjustment;
 		AvaiableFreeSkips = saved.FreeSkips;
-		Levels.AddRange(saved.Levels.Select(level => new Level(level)));
-		ResumedLevel = saved.Unfinished == null ? null : new Level(saved.Unfinished);
+		Levels.AddRange(saved.Levels.Select(level => new Level(level, Settings.TiesCount)));
+		ResumedLevel = saved.Unfinished == null ? null : new Level(saved.Unfinished, Settings.TiesCount);
 	}
 
 	public RunSettings Settings { get; }
@@ -87,6 +87,11 @@ public class AthCtx
 	public int GoldMedals => Levels.Count(level => level.Status == LevelStatus.Second);
 
 	public int Penalties => Levels.Count(level => level.Status == LevelStatus.Failed);
+
+	/// <summary>Whether the targets or the levels the hunt was set to end after are in. The level being played counts.</summary>
+	public bool HasReachedEnd =>
+		(Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets)
+		|| (Settings.EndLevels > 0 && Levels.Count(level => !level.LevelBroken) >= Settings.EndLevels);
 
 	public bool IsTimeRunningLow =>
 		Settings.Timed && GetRemainingTime().TotalMilliseconds <= PenaltyTimeInMilliseconds;
@@ -153,10 +158,16 @@ public class AthCtx
 		return level.PenaltySkipped ? -PenaltyTimeInMilliseconds : level.TimeBonusMs;
 	}
 
-	/// <summary>Puts the mode's bonus for a taken target back on the clock, as far as the clock's start allows.</summary>
+	/// <summary>Puts the time gain back on the clock, as far as its cap allows.</summary>
 	public void AddTimeBonus(Level level)
 	{
-		int room = Duration - (int)GetRemainingTime().TotalMilliseconds;
+		if (Settings.ClockCapMs <= 0)
+		{
+			level.TimeBonusMs = Settings.TargetBonusMs;
+			return;
+		}
+
+		int room = Settings.ClockCapMs - (int)GetRemainingTime().TotalMilliseconds;
 		level.TimeBonusMs = Math.Max(0, Math.Min(Settings.TargetBonusMs, room));
 	}
 
@@ -256,16 +267,17 @@ public class AthCtx
 	{
 		double target = RunSettings.TimeOf(Settings.Goal, level, drawn);
 		double skip = RunSettings.TimeOf(Settings.SkipMedal, level, drawn);
+		double bonus = RunSettings.TimeOf(Settings.BonusMedal, level, drawn);
 		ulong workshopId = WorkshopIdOf(level, drawn);
 
 		if (target > 0d && skip > 0d)
 		{
-			return new Level(level, target, skip, workshopId);
+			return new Level(level, target, skip, bonus, workshopId, Settings.TiesCount);
 		}
 
 		Logger.LogWarning($"AthCtx: No {Settings.GoalName} known for '{level.Name}', hunting its author time.");
 
-		return new Level(level, level.TimeAuthor, level.TimeGold, workshopId);
+		return new Level(level, level.TimeAuthor, level.TimeGold, bonus, workshopId, Settings.TiesCount);
 	}
 
 	/// <summary>

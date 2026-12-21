@@ -1,0 +1,62 @@
+using System;
+using System.Collections.Generic;
+using AuthorTimeHunting.Entities;
+using ZeepSDK.Storage;
+
+namespace AuthorTimeHunting.Service;
+
+/// <summary>
+///     The setups the player saved under a name, in one JSON file in the mod's storage. Loaded once and held in
+///     memory, so no disk IO happens inside a GUI pass.
+/// </summary>
+public class GamemodeLibrary
+{
+	/// <summary>The file's name in the mod's storage, without its extension.</summary>
+	private const string _name = "gamemodes";
+
+	private readonly IModStorage _storage;
+
+	private readonly List<SavedGamemode> _saved;
+
+	public GamemodeLibrary(IModStorage storage)
+	{
+		_storage = storage;
+		_saved = Load();
+	}
+
+	/// <summary>The saved setups, in the order they were first saved.</summary>
+	public IReadOnlyList<SavedGamemode> All => _saved;
+
+	/// <summary>Saves a code under a name. One saved under the same name before is replaced, in its place.</summary>
+	public void Save(string name, string code)
+	{
+		SavedGamemode gamemode = new() { Name = name, Code = code };
+		int index = _saved.FindIndex(saved => string.Equals(saved.Name, name, StringComparison.OrdinalIgnoreCase));
+
+		if (index < 0)
+		{
+			_saved.Add(gamemode);
+			_storage.SaveToJson(_name, _saved);
+			return;
+		}
+
+		_saved[index] = gamemode;
+		_storage.SaveToJson(_name, _saved);
+	}
+
+	public void Delete(SavedGamemode gamemode)
+	{
+		_saved.Remove(gamemode);
+		_storage.SaveToJson(_name, _saved);
+	}
+
+	private List<SavedGamemode> Load()
+	{
+		if (!_storage.JsonFileExists(_name))
+		{
+			return [];
+		}
+
+		return _storage.LoadFromJson<List<SavedGamemode>>(_name) ?? [];
+	}
+}

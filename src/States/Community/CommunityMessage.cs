@@ -131,10 +131,7 @@ public class CommunityMessage
 	{
 		if (parts[0].StartsWith(_overPrefix))
 		{
-			return new CommunityMessage
-			{
-				Result = parts[0].Substring(_overPrefix.Length), TeamScore = Team(parts.Last())
-			};
+			return new CommunityMessage { Result = parts[0].Substring(_overPrefix.Length), TeamScore = Team(parts.Last()) };
 		}
 
 		if (parts.Length < 3)

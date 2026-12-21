@@ -14,7 +14,8 @@ public static class RunArchive
 {
 	public static void Save(AthController ath)
 	{
-		ath.Services.History.Add(BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, PlayerName(), DateTime.Now));
+		ath.Services.History.Add(BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName,
+			ath.Services.Gamemodes.CodeOf(ath.Ctx.Settings), PlayerName(), DateTime.Now));
 		ath.Services.Snapshots.Clear();
 		SavePlaylistIfConfigured(ath.Ctx);
 	}
@@ -30,8 +31,9 @@ public static class RunArchive
 		}
 
 		AthCtx ctx = Restored(saved);
-		string gamemode = services.Gamemodes.Resolve(saved.GamemodeId)?.DisplayName;
-		RunRecord record = BuildRecord(ctx, gamemode, saved.PlayerName, saved.SavedAt);
+		string gamemode = services.Gamemodes.Resolve(saved.GamemodeId, saved.Settings)?.DisplayName;
+		RunRecord record = BuildRecord(ctx, gamemode, services.Gamemodes.CodeOf(saved.Settings), saved.PlayerName,
+			saved.SavedAt);
 
 		record.Aborted = true;
 		services.History.Add(record);
@@ -59,7 +61,8 @@ public static class RunArchive
 		return ctx;
 	}
 
-	private static RunRecord BuildRecord(AthCtx ctx, string gamemode, string playerName, DateTime endedAt)
+	private static RunRecord BuildRecord(AthCtx ctx, string gamemode, string ruleCode, string playerName,
+		DateTime endedAt)
 	{
 		RunStatistics stats = new(ctx.Levels);
 
@@ -81,7 +84,8 @@ public static class RunArchive
 			Records = RunReportView.BuildRecords(stats).Select(ToRecord).ToList(),
 			TargetName = ctx.Settings.GoalName,
 			Goal = ctx.Settings.Goal.ToString(),
-			SkipMedal = ctx.Settings.SkipMedal.ToString()
+			SkipMedal = ctx.Settings.SkipMedal.ToString(),
+			RuleCode = ruleCode
 		};
 	}
 

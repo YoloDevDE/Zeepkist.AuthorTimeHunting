@@ -66,8 +66,8 @@ public class HudSounds : IDisposable
 
 	private const int _missedStep = 3;
 
-	/// <summary>Where the recap's first highlight sits above the lamps; every one after it climbs a semitone.</summary>
-	private const int _awardBase = 2;
+	/// <summary>How many semitones the highlights' cling climbs at most, so a long recap does not end up shrill.</summary>
+	private const int _awardTopStep = 7;
 
 	/// <summary>The gap between the two hits of the alert, and between the two chords of a missed medal falling.</summary>
 	private const float _hitGap = 0.15f;
@@ -105,12 +105,10 @@ public class HudSounds : IDisposable
 
 	private Sound _author;
 
-	private Sound _chime;
-
-	private Sound _tick;
-
 	/// <summary>The recorded countdown beep every lamp is played from.</summary>
 	private Sound _beep;
+
+	private Sound _chime;
 
 	private Sound _clockLow;
 
@@ -126,6 +124,8 @@ public class HudSounds : IDisposable
 
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
+
+	private Sound _tick;
 
 	public void Dispose()
 	{
@@ -244,11 +244,11 @@ public class HudSounds : IDisposable
 		}
 	}
 
-	/// <summary>One more highlight of the recap: the start's beep as a major chord, a step higher every time.</summary>
+	/// <summary>One more highlight of the recap: the medal chime's cling, a semitone higher every time.</summary>
 	public void Award(int step)
 	{
 		Make();
-		Chord(Root() * Semitones(_awardBase + step), _majorChord, _now);
+		Play(_chime, default, Semitones(Mathf.Min(step, _awardTopStep)), _medalVolume, _now);
 	}
 
 	private void Make()

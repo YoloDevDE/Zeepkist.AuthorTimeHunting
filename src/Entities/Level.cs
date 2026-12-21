@@ -7,13 +7,15 @@ namespace AuthorTimeHunting.Entities;
 public class Level
 {
 	public Level(LevelScriptableObject level)
-		: this(level, level.TimeAuthor, level.TimeGold, level.WorkshopID)
+		: this(level, level.TimeAuthor, level.TimeGold, level.TimeAuthor, level.WorkshopID, true)
 	{
 	}
 
 	/// <summary><paramref name="workshopId" /> separately, because a level loaded in a lobby can come without one.</summary>
-	public Level(LevelScriptableObject level, double targetTime, double skipTime, ulong workshopId)
+	public Level(LevelScriptableObject level, double targetTime, double skipTime, double bonusTime, ulong workshopId,
+		bool tiesCount)
 	{
+		TiesCount = tiesCount;
 		LevelUid = level.UID;
 		WorkshopId = workshopId;
 		Name = level.Name;
@@ -22,11 +24,13 @@ public class Level
 		GoldTime = level.TimeGold;
 		TargetTime = targetTime;
 		SkipTime = skipTime;
+		BonusTime = bonusTime;
 	}
 
 	/// <summary>A level picked back up by a resume: its counts and the time it has taken carry on from the snapshot.</summary>
-	public Level(LevelSnapshot saved)
+	public Level(LevelSnapshot saved, bool tiesCount)
 	{
+		TiesCount = tiesCount;
 		LevelUid = saved.Uid;
 		WorkshopId = saved.WorkshopId;
 		Name = saved.Name;
@@ -35,6 +39,7 @@ public class Level
 		GoldTime = saved.GoldTime;
 		TargetTime = saved.TargetTime;
 		SkipTime = saved.SkipTime;
+		BonusTime = saved.BonusTime > 0d ? saved.BonusTime : saved.TargetTime;
 		Attempt = saved.Attempts;
 		Crashes = saved.Crashes;
 		WheelsLost = saved.WheelsLost;
@@ -61,6 +66,15 @@ public class Level
 
 	/// <summary>The medal one below the target: gold in an author hunt. It is what earns a free skip.</summary>
 	public double SkipTime { get; }
+
+	/// <summary>What earns the time gain on this level. 0 when the level pool does not know that medal here.</summary>
+	public double BonusTime { get; }
+
+	/// <summary>Whether a time equal to a medal takes it, or only a faster one.</summary>
+	public bool TiesCount { get; }
+
+	/// <summary>Whether the best run so far earns the time gain.</summary>
+	public bool HasBonus => BonusTime > 0d && PersonalBestTime >= 0 && Reaches(PersonalBestTime, BonusTime);
 
 	public int Attempt { get; set; }
 
@@ -358,11 +372,14 @@ public class Level
 
 	/// <summary>
 	///     Times are compared in the milliseconds the clock shows, rounded the way <see cref="TimeSpan.FromSeconds" />
-	///     rounds them: a run that ties the medal on screen earns it.
+	///     rounds them: a run that ties the medal on screen earns it, unless ties do not count.
 	/// </summary>
-	private static bool Reaches(double time, double medal)
+	private bool Reaches(double time, double medal)
 	{
-		return Milliseconds(time) <= Milliseconds(medal);
+		long run = Milliseconds(time);
+		long needed = Milliseconds(medal);
+
+		return TiesCount ? run <= needed : run < needed;
 	}
 
 	private static long Milliseconds(double seconds)

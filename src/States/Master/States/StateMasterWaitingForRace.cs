@@ -14,12 +14,12 @@ namespace AuthorTimeHunting.States.Master.States;
 /// </summary>
 public class StateMasterWaitingForRace : MasterState
 {
-	private readonly IGamemode _gamemode;
+	private readonly Gamemode _gamemode;
 	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
-	public StateMasterWaitingForRace(AthMasterController controller, IGamemode gamemode, RunSnapshot resume)
+	public StateMasterWaitingForRace(AthMasterController controller, Gamemode gamemode, RunSnapshot resume)
 		: base(controller)
 	{
 		_gamemode = gamemode;

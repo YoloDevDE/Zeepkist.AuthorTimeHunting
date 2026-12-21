@@ -286,7 +286,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	///     The gamemode and the guide to it. A run to <paramref name="resume" /> shows where it was left and the
 	///     time it has left instead.
 	/// </summary>
-	public void ShowWelcome(IGamemode gamemode, RunSnapshot resume)
+	public void ShowWelcome(Gamemode gamemode, RunSnapshot resume)
 	{
 		_gamemode = gamemode.DisplayName;
 

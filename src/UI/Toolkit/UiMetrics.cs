@@ -7,9 +7,17 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// <summary>Screen-relative sizing for ATH's windows and overlays.</summary>
 public static class UiMetrics
 {
+	private const float _gap = 0.45f;
+
 	public static float Margin(ImGui gui)
 	{
 		return gui.Style.Layout.Spacing * 2f;
+	}
+
+	/// <summary>The room between cards and around sections on the menus: a share of a row, so it grows with the text.</summary>
+	public static float Gap(ImGui gui)
+	{
+		return gui.GetRowHeight() * _gap;
 	}
 
 	public static float Width(ImGui gui, float fraction, float min, float max)
@@ -60,6 +68,16 @@ public static class UiMetrics
 	public static ImRect Row(ImGui gui, float scale)
 	{
 		return gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight() * scale);
+	}
+
+	/// <summary>A full-width row of cards, with a <see cref="Gap" /> under it as wide as the one between the cards.</summary>
+	public static ImRect CardRow(ImGui gui, float height)
+	{
+		ImRect row = gui.AddLayoutRect(gui.GetLayoutWidth(), height);
+
+		gui.AddSpacing(Gap(gui));
+
+		return row;
 	}
 
 	/// <summary>The same, tall enough for a button.</summary>

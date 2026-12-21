@@ -20,14 +20,14 @@ public class CommunityWatch : IDisposable
 
 	private TimeSpan _banked;
 
-	private DateTime? _runningSince;
-
 	/// <summary>When each countdown was last read, on <see cref="Raced" />.</summary>
 	private TimeSpan _clockReadAt;
 
-	private TimeSpan _snipeReadAt;
-
 	private TimeSpan _nextReadAt;
+
+	private DateTime? _runningSince;
+
+	private TimeSpan _snipeReadAt;
 
 	public CommunityWatch(GameStateObserver gameState)
 	{

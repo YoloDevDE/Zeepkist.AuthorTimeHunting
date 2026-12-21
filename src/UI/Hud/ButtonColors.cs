@@ -5,27 +5,26 @@ namespace AuthorTimeHunting.UI.Hud;
 /// <summary>The colors one of the game's buttons came with, to give them back after ATH painted it.</summary>
 public class ButtonColors
 {
-	private readonly Color _normal;
-
-	private readonly Color _hover;
-
 	private readonly Color _click;
-
-	private readonly Color _selected;
-
-	private readonly Color _selectedHover;
-
-	private readonly Color _normalDisabled;
-
-	private readonly Color _hoverDisabled;
 
 	private readonly Color _clickDisabled;
 
-	private readonly Color _selectedDisabled;
+	private readonly Color _hover;
 
-	private readonly Color _selectedHoverDisabled;
+	private readonly Color _hoverDisabled;
 
 	private readonly Color _image;
+	private readonly Color _normal;
+
+	private readonly Color _normalDisabled;
+
+	private readonly Color _selected;
+
+	private readonly Color _selectedDisabled;
+
+	private readonly Color _selectedHover;
+
+	private readonly Color _selectedHoverDisabled;
 
 	public ButtonColors(GenericButton button)
 	{

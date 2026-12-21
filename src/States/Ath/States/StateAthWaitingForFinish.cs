@@ -69,6 +69,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		LevelStatus previousStatus = currentLevel.Status;
+		bool hadBonus = currentLevel.HasBonus;
 
 		currentLevel.RecordRun(currentResult.Time);
 		LevelStatus runMedalStatus = currentLevel.MedalFor(currentResult.Time);
@@ -77,7 +78,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		AthController.Ctx.LastRunMedalStatus = runMedalStatus;
 		AthController.Ctx.LastRunMedalWasNew = GetMedalRank(runMedalStatus) > GetMedalRank(previousStatus);
 
-		if (previousStatus != LevelStatus.Target && currentLevel.Status == LevelStatus.Target)
+		if (!hadBonus && currentLevel.HasBonus)
 		{
 			AthController.Ctx.AddTimeBonus(currentLevel);
 		}

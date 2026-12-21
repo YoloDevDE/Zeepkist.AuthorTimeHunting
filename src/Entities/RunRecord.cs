@@ -46,4 +46,7 @@ public class RunRecord
 
 	/// <summary>The <c>HuntMedal</c> that made a skip free, by name.</summary>
 	public string SkipMedal { get; set; }
+
+	/// <summary>The rules as their word code. Null for runs saved before codes.</summary>
+	public string RuleCode { get; set; }
 }

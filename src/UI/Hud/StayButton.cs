@@ -179,7 +179,7 @@ public class StayButton
 
 		StateAthAuthorTaken taken = ActiveRun.CurrentLeafState as StateAthAuthorTaken;
 
-		if (taken == null || taken.Staying)
+		if (taken == null || taken.Staying || taken.MovingOn)
 		{
 			return null;
 		}

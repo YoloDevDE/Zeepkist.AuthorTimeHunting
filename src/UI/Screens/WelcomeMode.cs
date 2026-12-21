@@ -9,7 +9,7 @@ namespace AuthorTimeHunting.UI.Screens;
 /// </summary>
 public readonly struct WelcomeMode
 {
-	public WelcomeMode(IGamemode mode)
+	public WelcomeMode(Gamemode mode)
 	{
 		Name = mode.DisplayName;
 		Description = mode.Description;

@@ -5,6 +5,9 @@ namespace AuthorTimeHunting.Util;
 /// <summary>Clock-style text for durations and times.</summary>
 public abstract class TimeFormatter
 {
+	/// <summary>A time no finish reaches, so any finish beats it. Shown as "any", never as a clock.</summary>
+	public const double NoLimit = 1000000d;
+
 	public static string FormatDuration(int durationInMilliseconds)
 	{
 		if (durationInMilliseconds < 0)
@@ -34,6 +37,11 @@ public abstract class TimeFormatter
 			return "none";
 		}
 
+		if (seconds >= NoLimit)
+		{
+			return "any";
+		}
+
 		TimeSpan span = TimeSpan.FromSeconds(seconds);
 
 		if (span.TotalHours >= 1)
@@ -46,10 +54,15 @@ public abstract class TimeFormatter
 
 	/// <summary>
 	///     How far apart two times are, signed and without the leading zeros a clock would carry: <c>-1.749</c>,
-	///     <c>+1:02.345</c>.
+	///     <c>+1:02.345</c>. A gap to <see cref="NoLimit" /> is no gap anyone drove, so it is left empty.
 	/// </summary>
 	public static string FormatDelta(double seconds)
 	{
+		if (Math.Abs(seconds) >= NoLimit / 2d)
+		{
+			return "";
+		}
+
 		string sign = seconds <= 0 ? "-" : "+";
 		TimeSpan span = TimeSpan.FromSeconds(Math.Abs(seconds));
 

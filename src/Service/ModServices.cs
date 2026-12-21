@@ -44,14 +44,15 @@ public class ModServices
 		LevelCard = new LevelCard(Medals);
 		Results = new ResultsScreen(Medals, Sounds);
 		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
+		Recap = new RecapOverlay(Medals, Sounds);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Recovery = new RecoveryOverlay(MenuBackground);
-		Menu = new AthMenu(MenuBackground);
+		Menu = new AthMenu(MenuBackground, new ResultsScreen(Medals, Sounds));
 		Watch = new CommunityWatch(GameState);
 		CommunityOverlay = new CommunityOverlay(Watch, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, CommunityOverlay, LevelSummary, Break, Help, Welcome, Menu, MiniMenu, Status, Debug,
+			RunOverlay, LevelCard, CommunityOverlay, LevelSummary, Recap, Break, Help, Welcome, Menu, MiniMenu, Status, Debug,
 			Loading, Recovery, ResumePrompt
 		]);
 		Debug.Cost = FrameCost;
@@ -107,6 +108,9 @@ public class ModServices
 
 	public LevelSummaryOverlay LevelSummary { get; }
 
+	/// <summary>The recap over the race once a run is over. <see cref="Results" /> is its full version in the menu.</summary>
+	public RecapOverlay Recap { get; }
+
 	/// <summary>What a paused run shows instead of the race.</summary>
 	public BreakScreen Break { get; } = new();
 
@@ -156,8 +160,14 @@ public class ModServices
 	/// <summary>The game's secret medal, which the world record wears.</summary>
 	public AthImage WorldRecordMedal { get; } = new("AuthorTimeHunting.WorldRecordMedal.png");
 
+	/// <summary>Akane's medal in cherry red, which the Survival card wears.</summary>
+	public AthImage SurvivalMedal { get; } = new("AuthorTimeHunting.SurvivalMedal.png");
+
 	/// <summary>The game's medals, copied once and shared by everything that draws one.</summary>
 	public MedalArt Medals { get; }
+
+	/// <summary>The controller buttons and keys the menu's hint bar shows.</summary>
+	public PromptArt Prompts { get; } = new();
 
 	public LobbySilence Silence { get; } = new();
 
@@ -167,6 +177,8 @@ public class ModServices
 
 	/// <summary>The run left behind by a quit or a lost connection, kept for a resume.</summary>
 	public RunSnapshotService Snapshots { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
+
+	public GamemodeLibrary SavedGamemodes { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
 	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
 	public void ReleaseController()

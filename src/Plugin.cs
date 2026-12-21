@@ -122,7 +122,9 @@ public class Plugin : BaseUnityPlugin
 		Services.Thumbnail.Dispose();
 		Services.MenuBackground.Dispose();
 		Services.WorldRecordMedal.Dispose();
+		Services.SurvivalMedal.Dispose();
 		Services.Medals.Dispose();
+		Services.Prompts.Dispose();
 		UiIconAtlas.Release();
 		Services.Watch.Dispose();
 		Services.GameState.Dispose();

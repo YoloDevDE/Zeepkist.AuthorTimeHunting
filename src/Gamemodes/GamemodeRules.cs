@@ -1,0 +1,218 @@
+using System.Collections.Generic;
+
+namespace AuthorTimeHunting.Gamemodes;
+
+/// <summary>The rules of a run in plain sentences, written from its settings, as the Start Window lists them.</summary>
+public static class GamemodeRules
+{
+	public static IReadOnlyList<string> Of(RunSettings settings)
+	{
+		List<string> rules = [Clock(settings)];
+
+		AddIfAny(rules, Bonus(settings));
+		AddIfAny(rules, ClockEnd(settings));
+		AddIfAny(rules, EndAfter(settings));
+		rules.Add(Levels(settings));
+		AddIfAny(rules, PlaylistThrough(settings));
+		rules.Add($"Beat {Target(settings.Goal)} and the next level {(settings.RandomPlaylist ? "is drawn" : "loads")}.");
+		AddIfAny(rules, Ties(settings));
+		rules.AddRange(Skips(settings));
+
+		if (settings.RandomPlaylist && settings.RejectDuplicateLevels)
+		{
+			rules.Add("No level is played twice in the same run.");
+		}
+
+		return rules;
+	}
+
+	/// <summary>A medal as the object of "beat": "the author time", "gold", "the apex medal".</summary>
+	public static string Target(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "the world record",
+			HuntMedal.Apex => "the apex medal",
+			HuntMedal.Expert => "the expert medal",
+			HuntMedal.Author => "the author time",
+			HuntMedal.Silver => "silver",
+			HuntMedal.Bronze => "bronze",
+			HuntMedal.AnyTime => "any time",
+			_ => "gold"
+		};
+	}
+
+	/// <summary>What the target asks of a level, in a sentence or two.</summary>
+	public static string Goal(RunSettings settings)
+	{
+		return settings.Goal switch
+		{
+			HuntMedal.WorldRecord => "Beat the fastest time anyone has driven on the level, as GTR knows it. Where GTR "
+			                         + "has no record, the author time stands in.",
+			HuntMedal.Apex => "Beat the apex medal GTR sets above the expert medal. Where GTR has none, the author time "
+			                  + "stands in.",
+			HuntMedal.Expert => "Beat the expert medal GTR sets above the author time. Where GTR has none, the author "
+			                    + "time stands in.",
+			HuntMedal.Author => "Beat the time the level's builder drove to publish it.",
+			HuntMedal.AnyTime => "Finish the level, however slow. For levels nobody has driven yet, like uncharted ones.",
+			_ => $"Beat the level's {Target(settings.Goal)} medal."
+		};
+	}
+
+	public static string Clock(RunSettings settings)
+	{
+		if (!settings.Timed)
+		{
+			return "There is no clock. The hunt runs until it is through, or you end it.";
+		}
+
+		if (settings.TargetBonusMs > 0)
+		{
+			return $"You start with {Span(settings.DurationMs)}.";
+		}
+
+		return $"You get {Span(settings.DurationMs)}.";
+	}
+
+	public static string Bonus(RunSettings settings)
+	{
+		if (!settings.Timed || settings.TargetBonusMs <= 0)
+		{
+			return null;
+		}
+
+		string gain = $"Beat {Target(settings.BonusMedal)} and {Span(settings.TargetBonusMs)} go back on the clock, "
+		              + "once a level";
+
+		if (settings.ClockCapMs <= 0)
+		{
+			return gain + ".";
+		}
+
+		return $"{gain} - but it never holds more than {Span(settings.ClockCapMs)}.";
+	}
+
+	public static string ClockEnd(RunSettings settings)
+	{
+		if (!settings.Timed)
+		{
+			return null;
+		}
+
+		if (!settings.Overtime)
+		{
+			return "When the clock hits zero, the hunt is over - even in the middle of a run.";
+		}
+
+		return $"When the clock hits zero mid-run, you are in overtime: finish under {Target(settings.Goal)} to still "
+		       + "take it. Once it is out of reach, or on a respawn, the hunt ends.";
+	}
+
+	public static string EndAfter(RunSettings settings)
+	{
+		string targets = settings.EndTargets == 1 ? "the first target" : $"{settings.EndTargets} targets";
+		string levels = settings.EndLevels == 1 ? "the first level" : $"{settings.EndLevels} levels";
+
+		if (settings.EndTargets > 0)
+		{
+			return $"The hunt ends after {targets}.";
+		}
+
+		return settings.EndLevels > 0 ? $"The hunt ends after {levels}." : null;
+	}
+
+	public static string PlaylistThrough(RunSettings settings)
+	{
+		if (settings.RandomPlaylist)
+		{
+			return null;
+		}
+
+		return settings.PlaylistEnd switch
+		{
+			PlaylistEnd.StartOver => "After its last level the playlist starts over.",
+			PlaylistEnd.Missed => "After its last level the playlist starts over with only the levels you missed, until "
+			                      + "every one is taken.",
+			_ => "Its last level ends the hunt."
+		};
+	}
+
+	public static string Ties(RunSettings settings)
+	{
+		return settings.TiesCount ? null : $"A tie with {Target(settings.Goal)} is not enough: beat it.";
+	}
+
+	public static string Levels(RunSettings settings)
+	{
+		if (!settings.RandomPlaylist)
+		{
+			return $"The levels come from {Playlist(settings)}, in its order.";
+		}
+
+		return settings.Pool switch
+		{
+			LevelPool.NoRecords => "Random workshop levels without a single record on GTR.",
+			LevelPool.UnbeatenAuthor =>
+				"Random workshop levels whose world record on GTR is still slower than the author time.",
+			LevelPool.WithMedals when settings.Goal == HuntMedal.WorldRecord =>
+				"Random workshop levels that GTR has a world record and medals for.",
+			LevelPool.WithMedals => $"Random workshop levels that GTR has {RunSettings.NameOf(settings.Goal).ToLower()} "
+			                        + "medals for.",
+			_ => "Random workshop levels, drops included, none of them longer than a three minute author time."
+		};
+	}
+
+	public static IEnumerable<string> Skips(RunSettings settings)
+	{
+		if (!settings.Timed || settings.PenaltyTimeMs <= 0)
+		{
+			return ["Every skip is free."];
+		}
+
+		string penalty = Span(settings.PenaltyTimeMs);
+		string freeMedal = settings.HasSkipMedal ?
+			$"Beat only {Target(settings.SkipMedal)} and you may skip on for free." :
+			"No medal under the target skips for free.";
+
+		return settings.FreeSkips switch
+		{
+			0 => [freeMedal, $"Any other skip costs {penalty} off the clock."],
+			1 => [$"{freeMedal} So may the first skip of the run.", $"Any skip after that costs {penalty} off the clock."],
+			_ =>
+			[
+				$"{freeMedal} So may {settings.FreeSkips} skips of your choice.",
+				$"Any skip after that costs {penalty} off the clock."
+			]
+		};
+	}
+
+	private static void AddIfAny(List<string> rules, string rule)
+	{
+		if (rule == null)
+		{
+			return;
+		}
+
+		rules.Add(rule);
+	}
+
+	private static string Playlist(RunSettings settings)
+	{
+		return settings.PlaylistName == null ? "the playlist you pick" : $"'{settings.PlaylistName}'";
+	}
+
+	/// <summary>A span of time in the largest whole unit: "15 minutes", "1 minute", "90 seconds".</summary>
+	private static string Span(int milliseconds)
+	{
+		int seconds = milliseconds / 1000;
+
+		if (seconds % 60 != 0)
+		{
+			return seconds == 1 ? "1 second" : $"{seconds} seconds";
+		}
+
+		int minutes = seconds / 60;
+
+		return minutes == 1 ? "1 minute" : $"{minutes} minutes";
+	}
+}

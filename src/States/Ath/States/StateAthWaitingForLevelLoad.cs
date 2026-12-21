@@ -1,11 +1,19 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.Util;
 using ZeepkistClient;
+using ZeepkistNetworking;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
 public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthState(phase, phase.Ath)
 {
-	public override void OnLevelLoaded()
+	public override async void OnLevelLoaded()
 	{
 		if (IsRunOut())
 		{
@@ -13,26 +21,75 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 			return;
 		}
 
-		Controller.TransitionTo(new StateAthWaitingForLevelData(phase));
+		if (!IsTakenAlready())
+		{
+			Controller.TransitionTo(new StateAthWaitingForLevelData(phase));
+			return;
+		}
+
+		try
+		{
+			await PlaylistService.SkipLevel();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"StateAthWaitingForLevelLoad: Could not skip a level already taken: {ex.Message}");
+			FrogNotification.Error("The server did not take the playlist - the hunt was stopped");
+			phase.Fail();
+		}
 	}
 
 	/// <summary>
-	///     Whether the run has nothing left to play: either the clock is up, or the playlist is
-	///     a fixed one and every entry in it has been played. A random playlist never runs out,
-	///     it just draws another level.
+	///     Whether the run has nothing left to play: the clock is up, the targets or levels it ends after are in, or
+	///     the playlist is through. A random playlist never runs out, it just draws another level.
 	/// </summary>
 	private bool IsRunOut()
 	{
-		if (AthController.Ctx.IsTimeOver())
+		AthCtx ctx = AthController.Ctx;
+
+		if (ctx.IsTimeOver() || ctx.HasReachedEnd)
 		{
 			return true;
 		}
 
-		if (AthController.Ctx.Settings.RandomPlaylist)
+		if (ctx.Settings.RandomPlaylist)
 		{
 			return false;
 		}
 
-		return AthController.Ctx.Levels.Count >= ZeepkistNetwork.CurrentLobby.Playlist.Count;
+		List<OnlineZeeplevel> playlist = ZeepkistNetwork.CurrentLobby.Playlist;
+
+		return ctx.Settings.PlaylistEnd switch
+		{
+			PlaylistEnd.StartOver => false,
+			PlaylistEnd.Missed => playlist.All(level => ctx.Levels.Any(played => IsTaken(played, level))),
+			_ => ctx.Levels.Count >= playlist.Count
+		};
+	}
+
+	/// <summary>On a second pass of a playlist that only plays what was missed, a level taken already is skipped.</summary>
+	private bool IsTakenAlready()
+	{
+		AthCtx ctx = AthController.Ctx;
+
+		if (ctx.Settings.RandomPlaylist || ctx.Settings.PlaylistEnd != PlaylistEnd.Missed)
+		{
+			return false;
+		}
+
+		List<OnlineZeeplevel> playlist = ZeepkistNetwork.CurrentLobby.Playlist;
+		int index = ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
+
+		if (index < 0 || index >= playlist.Count)
+		{
+			return false;
+		}
+
+		return ctx.Levels.Any(played => IsTaken(played, playlist[index]));
+	}
+
+	private static bool IsTaken(Level played, OnlineZeeplevel level)
+	{
+		return played.TargetAcquired && played.LevelUid == level.UID;
 	}
 }

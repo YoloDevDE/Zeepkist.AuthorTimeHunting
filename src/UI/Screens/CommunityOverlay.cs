@@ -48,9 +48,9 @@ public class CommunityOverlay : IZeepGUIDrawer
 	/// <summary>How tall the host's control tiles are, as a multiple of a normal button.</summary>
 	private const float _controlsSize = 1.3f;
 
-	private readonly CommunityWatch _watch;
-
 	private readonly MedalArt _medals;
+
+	private readonly CommunityWatch _watch;
 
 	private float _contentHeight;
 

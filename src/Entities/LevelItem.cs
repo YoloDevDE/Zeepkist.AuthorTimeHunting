@@ -1,5 +1,6 @@
 ﻿using System;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Entities;
@@ -40,6 +41,7 @@ public class LevelItem
 			HuntMedal.Author => ValidationTimeAuthor,
 			HuntMedal.Silver => 0f,
 			HuntMedal.Bronze => 0f,
+			HuntMedal.AnyTime => (float)TimeFormatter.NoLimit,
 			_ => ValidationTimeGold
 		};
 	}
