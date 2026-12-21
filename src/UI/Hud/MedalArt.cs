@@ -47,6 +47,8 @@ public class MedalArt : IDisposable
 
 	public Texture2D Coin => Copy(UiMedal.Coin, () => EmojiSprites.Coin);
 
+	public Texture2D Supercoin2 => Copy(UiMedal.Supercoin2, () => EmojiSprites.Supercoin2);
+
 	public void Dispose()
 	{
 		foreach (Texture2D copy in _copies.Values)

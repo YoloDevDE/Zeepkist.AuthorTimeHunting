@@ -17,6 +17,9 @@ public static class EmojiSprites
 	/// <summary>The coin Uncharted, the hunt on levels without a record, is shown with.</summary>
 	public static Sprite Coin => _zeepkist2.Glyph("Coin2");
 
+	/// <summary>The coin Survival, the hunt where every target buys time, is shown with.</summary>
+	public static Sprite Supercoin2 => _zeepkist2.Glyph("Supercoin2");
+
 	public static Sprite ExpertMedal => _zeepkist2.Glyph("ExpertMedal");
 
 	public static Sprite ApexMedal => _zeepkist2.Glyph("ApexMedal");

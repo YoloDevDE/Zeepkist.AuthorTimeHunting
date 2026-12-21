@@ -27,6 +27,8 @@ public class CommunityMessage
 
 	private const string _overPrefix = "Hunt over - ";
 
+	private const string _paused = "Paused";
+
 	private const string _minutes = " min";
 
 	private const string _seconds = " s";
@@ -48,6 +50,9 @@ public class CommunityMessage
 
 	/// <summary>The time left until the next level on a fixed timer or a quota, or null.</summary>
 	public TimeSpan? NextLevel { get; set; }
+
+	/// <summary>The host stopped the clock: every countdown stands still.</summary>
+	public bool Paused { get; set; }
 
 	/// <summary>Who won, once the hunt is over; null while it runs.</summary>
 	public string Result { get; set; }
@@ -104,6 +109,11 @@ public class CommunityMessage
 		string message = $"{Tag} {RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}{_separator}{team}"
 		                 + $"{_separator}{Short(Clock)}{_leftSuffix}";
 
+		if (Paused)
+		{
+			return message + _separator + _paused;
+		}
+
 		if (Snipe != null)
 		{
 			return message + _separator + _snipePrefix + Short(Snipe.Value);
@@ -138,6 +148,12 @@ public class CommunityMessage
 
 		if (parts.Length < 4)
 		{
+			return message;
+		}
+
+		if (parts[3] == _paused)
+		{
+			message.Paused = true;
 			return message;
 		}
 

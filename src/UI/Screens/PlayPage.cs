@@ -434,8 +434,8 @@ public class PlayPage
 	}
 
 	/// <summary>
-	///     The mode's icon. A mode without one shows the game's coin when its levels have no record yet, and the
-	///     medal it hunts otherwise.
+	///     The mode's icon. A mode without one shows the game's coin when its levels have no record yet, its super
+	///     coin when every target buys time, and the medal it hunts otherwise.
 	/// </summary>
 	private static void DrawModeSymbol(ImGui gui, ImRect square, Color32 colour, IGamemode mode)
 	{
@@ -451,6 +451,12 @@ public class PlayPage
 		if (settings.Pool == LevelPool.NoRecords)
 		{
 			UiWidgets.Medal(gui, square, medals.Coin, colour);
+			return;
+		}
+
+		if (settings.TargetBonusMs > 0)
+		{
+			UiWidgets.Medal(gui, square, medals.Supercoin2, colour);
 			return;
 		}
 

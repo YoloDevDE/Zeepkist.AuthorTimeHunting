@@ -31,7 +31,7 @@ This one stops trying. ATH now draws its own game.
   Quickstart is filled in green, so the button to just start is the first thing you see. At the bottom, key caps show
   what A, B and Escape do. The gamemode cards on the Play page look the same way: the chosen one is filled, keeps its
   edge lit and wears a check. Start Hunt is a big green tile that names the mode it starts, and when it is gray it says
-  why. Uncharted shows the game's coin.
+  why. Uncharted shows the game's coin, Survival its super coin.
 - **The menu takes a controller.** The d-pad or stick moves a white frame from button to button, A presses, B goes
   back a page or closes the menu. Left and right change a number or the gamemode. While the menu is open the stick
   no longer steers your soapbox, and the game's own menu behind it stays still. A long page like Settings scrolls
@@ -53,12 +53,14 @@ This one stops trying. ATH now draws its own game.
   first, `/ath stop` ends it, and `/ath broken` writes off a level that cannot be finished and moves on. The last two
   only exist while a hunt is on, and `/ath broken` only while you are actually on a level - so there is no command in
   the list that would do nothing if you typed it.
-- **Nine gamemodes, on cards.** A hunt is now a mode you pick rather than the only thing the mod does. Play shows
+- **Ten gamemodes, on cards.** A hunt is now a mode you pick rather than the only thing the mod does. Play shows
   them as cards, each with its symbol and a line saying what it is: **Normal** and **Classic** side by side on top,
-  the other seven in a grid under them. The medal hunts wear their medal. Click one, read its rules, start.
+  the other eight in a grid under them. The medal hunts wear their medal. Click one, read its rules, start.
     - **Normal** - the main hunt. An hour, random levels, and when the clock runs out mid-run you are in overtime:
       finish under the author time to still take it. Quickstart and `/ath start` start this one.
     - **Classic** - the hunt as it always was. When the clock hits zero, it is over, even in the middle of a run.
+    - **Survival** - 15 minutes, and every author time puts 3 minutes back on the clock - never more than 15. Every
+      skip without gold costs 2 minutes. When the clock hits zero, it is over. How long can you keep it alive?
     - **Custom** - Normal on your own terms: how long the hunt runs, what a skip costs, how many free skips you get.
     - **Casual** - for grinding the author times of a playlist you picked yourself. Pick one of your saved playlists on
       the Play page - the hunt cannot start without one, and remembers it for next time - and drive it in order. No
@@ -157,8 +159,8 @@ This one stops trying. ATH now draws its own game.
 - **The level name steps aside.** The game's own "level by author" line is hidden while a hunt runs and comes back
   when it ends.
 - **Start lights that sound like Trackmania.** Red and amber play the countdown beep on its own, on the same note, and
-  the release plays it as a major chord one step higher. The beep's harsh top end is filtered off, so it no longer
-  rasps in the ear. Two settings move the beep up or down and set how far above it the green chord is.
+  the release plays it alone one step higher. The beep's harsh top end is filtered off, so it no longer rasps in the
+  ear. Two settings move the beep up or down and set how far above it the green beep is.
 - **A clean start.** A new hunt empties the chat and closes the last run's report.
 - **Turn ATH off.** A new setting switches the whole mod off in game: the purple button leaves the play menu, the
   menu, the toolbar and every hook go with it, and turning it back on brings it all back without a restart.
@@ -168,12 +170,12 @@ This one stops trying. ATH now draws its own game.
   start.
 - **Level Summary with Up Next.** Between levels, the level you just played and the one up next stand side by side
   as two cards with an arrow between them - the next one with its author and gold times and a "Prepare yourself!".
-  Under them the medal counts, then the run so far. Everything comes in one after the other, and a count that this
-  level changed rolls over like the attempt number does at the start. The medals sit in the middle, the time left
-  under them. Both cards are rounded on every corner, and the level's picture shows through the text panel more.
-- **A sound for every medal.** Taking the author time plays a bright chord rolled up an octave, a new gold a shorter
-  one - once per finish, however often you respawn after it.
-- **The Run Bar cheers along.** A new author medal turns its count green for a moment and lets it settle back.
+  Under them the medal counts, then the run so far. Everything comes in one after the other. The medals sit in the
+  middle, the time left under them. Both cards are rounded on every corner, and the level's picture shows through the text panel more.
+- **A sound for every medal.** Taking the author time plays a soft chord rolled up an octave, a new gold a shorter
+  one - once per finish, however often you respawn after it. Quiet and dry, so the hundredth one does not grate.
+- **The Run Bar cheers along.** A new author medal turns its count green for a moment and lets it settle back - once
+  the level summary has counted it in, so the bar never gives the summary away.
 - **Skip where you look.** The bar's right column is the Skip button itself, with what the next skip costs on it,
   and Broken under it. The controls that slide out are only the run's now - Pause, Restart, Stop - and every button
   is a plain one with only its symbol in color.
@@ -197,10 +199,9 @@ This one stops trying. ATH now draws its own game.
   Window, in the pause menu or in the ATH Menu. Turned off, a respawn only respawns and ATH Skip in the pause menu
   moves on.
 - **Keep driving after the author time.** The race results after an author time read **Grind This Level**, **Next
-  Level** and Quit, side by side. Pick Grind and the level stays yours to drive, with the clock stopped and nothing
-  counted - no attempts, no crashes. Next Level has the focus, so respawning twice or respawn then A both move on. The
-  finish panel
-  goes once you respawn, the running time comes back, and the start lights count you in without an attempt number.
+  Level** and Quit, side by side - Grind in a calm blue, Next Level in the author color. Pick Grind and the level stays
+  yours to drive, with the clock stopped and nothing counted - no attempts, no crashes. Next Level has the focus, so
+  respawning twice or respawn then A both move on. The finish panel goes once you respawn, the running time comes back, and the start lights count you in without an attempt number.
   ATH Skip in the pause menu when you are done with it.
 - **A break you can end with a controller.** A on the Break Screen presses Resume.
 - **When the level came out.** The Level Card shows the day a level went up on the workshop, at the end of the
@@ -234,8 +235,8 @@ This one stops trying. ATH now draws its own game.
   or "try again", with your own respawn key in orange.
 - **The Start Banner holds still.** While the attempt number rolls over, the word "Attempt" and the lamps under it
   stay exactly where they are.
-- **Fuller sounds.** Every tone is built from a stack of harmonics with a short room reverb behind it, instead of the
-  bare sine it used to be - it sits in the game rather than on top of it.
+- **Fuller sounds.** Every tone is built from a stack of harmonics instead of the bare sine it used to be - it sits in
+  the game rather than on top of it.
 - **Medals instead of initials.** The rows are labelled with the game's own author and gold medal art.
 - **The finish tells you what happened.** Where the game printed your time again, it now shows the medal you took and
   the one thing it changes: *gold acquired - you can now skip without a penalty*, *author acquired - respawn to
@@ -274,7 +275,7 @@ This one stops trying. ATH now draws its own game.
 - **Minutes you can count.** The timeline under the Run Bar has a notch for every minute of the run.
 - **The bar shows where the hour went.** Not a fill any more but a run of blocks along the bottom edge, one per level,
   as wide as the level took and coloured by what you got out of it - author, gold, free skip, penalty. Skips you paid
-  for sit on the end in red. What is left over is what you have left.
+  for sit on the end in red. What is left over is what you have left. In Survival the bar grows with every time bonus.
 - **Splits you can read.** Every column has a header, the list says what it compares against, the checkpoint you are
   driving at is highlighted, and the window is always wide enough that nothing overlaps.
 - **The buttons are in a drawer.** Move the mouse and the Run Controls slide out under the Run Bar; leave it alone and
@@ -321,9 +322,11 @@ This one stops trying. ATH now draws its own game.
 - **Broken levels say so.** A level written off as broken - by the Broken button or because its medals are
   impossible - gets its picture dimmed on the level summary and an orange "BROKEN" stamp pressed onto it, with
   "time refunded" under it.
-- **The time left, counted.** The clock on the level summary is the run bar's digital display now, in a calm neutral
-  color. A penalty skip shows "-5:00" next to it, a broken level the time it gives back, like "+12:32" - which then
-  slides into the clock while it counts to the new time, lighting up red or green for just that moment.
+- **The score, counted.** The medal counts and the clock on the level summary are the run bar's digital display now.
+  First the level's medal: a "+1" stands beside its count, slides into it and lights it up, with a soft chime. Then
+  the clock: a penalty skip shows "-5:00" next to it, a broken level the time it gives back, like "+12:32", a Survival
+  time bonus "+3:00" - which slides into the clock while it ticks to the new time, lighting up red or green for just
+  that moment. The Run Bar keeps the old medals and time until then, so it never gives the summary away.
 - **The run so far as a stack.** Under them, the run is a stack of small level cards - picture, name, author, result,
   tries and time - newest on top. The level you just played is set apart at the top and drops onto the stack a moment
   after the rest has come in.
@@ -335,7 +338,8 @@ This one stops trying. ATH now draws its own game.
   middle, and the Overview groups the rest into cards - Time, Effort and the run's records - with every value right
   next to its label instead of across the window. Levels and past runs are tiles you click anywhere on, a level opens
   with its thumbnail beside its name, and a past run shows its medals as pictures instead of "0 / 0 / 0" - in the
-  report and in the menu's History alike.
+  report and in the menu's History alike. The records name the mapper who haunted you: whose levels came up most
+  often, beaten or not.
 - **Highlights.** The report now opens the way a party game ends a round: the medals count up from zero, then the
   run's highlights are turned over one card at a time, each with a chord a step higher than the last. First Try,
   Photo Finish (your closest author time), Crushed It, Speedrunner, Hot Streak, Top Speed, Overtime Hero and Fan
@@ -346,6 +350,9 @@ This one stops trying. ATH now draws its own game.
   a recap opened from the Challenge History has them too, along with its records and the medals it was hunting.
 
 ### Fixed
+
+- **A tie is enough.** A run that matches the author time to the millisecond now takes the medal. A fraction of a
+  millisecond the clock does not show could cost it before.
 
 - **No error right after the game starts.** Downloading the next hunt's first level ahead now waits until Steam is up,
   instead of failing once in the log before it.

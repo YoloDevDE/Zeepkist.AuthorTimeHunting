@@ -108,6 +108,22 @@ public class CommunityWatch : IDisposable
 		}
 
 		Message = read;
+		Hold(read.Paused);
+	}
+
+	/// <summary>A paused hunt's countdowns stand still, as the host's do, and run on with it.</summary>
+	private void Hold(bool paused)
+	{
+		if (paused)
+		{
+			OnStoppedRacing();
+			return;
+		}
+
+		if (GameStateObserver.IsRacing)
+		{
+			OnBecameRacing();
+		}
 	}
 
 	private TimeSpan Left(TimeSpan read, TimeSpan readAt)
@@ -124,7 +140,7 @@ public class CommunityWatch : IDisposable
 
 	private void OnBecameRacing()
 	{
-		if (_runningSince != null)
+		if (_runningSince != null || (Message != null && Message.Paused))
 		{
 			return;
 		}

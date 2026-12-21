@@ -77,6 +77,11 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		AthController.Ctx.LastRunMedalStatus = runMedalStatus;
 		AthController.Ctx.LastRunMedalWasNew = GetMedalRank(runMedalStatus) > GetMedalRank(previousStatus);
 
+		if (previousStatus != LevelStatus.Target && currentLevel.Status == LevelStatus.Target)
+		{
+			AthController.Ctx.AddTimeBonus(currentLevel);
+		}
+
 		if (currentLevel.Status == LevelStatus.Target)
 		{
 			Controller.TransitionTo(new StateAthAuthorTaken(phase));
@@ -177,7 +182,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 	private bool TargetGone()
 	{
-		return GameStateObserver.RunTime >= AthController.Ctx.CurrentLevel.TargetTime;
+		return AthController.Ctx.CurrentLevel.MedalFor(GameStateObserver.RunTime) != LevelStatus.Target;
 	}
 
 	/// <summary>

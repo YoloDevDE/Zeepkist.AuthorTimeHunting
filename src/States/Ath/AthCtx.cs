@@ -108,9 +108,14 @@ public class AthCtx
 			.Sum(level => level.GetPlayDuration().TotalMilliseconds));
 	}
 
+	public int GetAccumulatedTimeBonus()
+	{
+		return Levels.Sum(level => level.TimeBonusMs);
+	}
+
 	public TimeSpan GetRemainingTime()
 	{
-		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment -
+		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment + GetAccumulatedTimeBonus() -
 		                                 (GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime()));
 	}
 
@@ -122,7 +127,37 @@ public class AthCtx
 
 	public TimeSpan GetRemainingTimeWithoutPunishments()
 	{
-		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment - GetTotalLevelPlayDuration().TotalMilliseconds);
+		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment + GetAccumulatedTimeBonus() -
+		                                 GetTotalLevelPlayDuration().TotalMilliseconds);
+	}
+
+	/// <summary>The clock's whole budget: the start time plus every time bonus. Spent and left add up to it.</summary>
+	public int GetBudget()
+	{
+		return Duration + GetAccumulatedTimeBonus();
+	}
+
+	/// <summary>What a level did to the clock: a broken level's time back, a bonus, a penalty skip's cost.</summary>
+	public double GetTimeChange(Level level)
+	{
+		if (!Settings.Timed)
+		{
+			return 0d;
+		}
+
+		if (level.LevelBroken)
+		{
+			return level.GetPlayDuration().TotalMilliseconds;
+		}
+
+		return level.PenaltySkipped ? -PenaltyTimeInMilliseconds : level.TimeBonusMs;
+	}
+
+	/// <summary>Puts the mode's bonus for a taken target back on the clock, as far as the clock's start allows.</summary>
+	public void AddTimeBonus(Level level)
+	{
+		int room = Duration - (int)GetRemainingTime().TotalMilliseconds;
+		level.TimeBonusMs = Math.Max(0, Math.Min(Settings.TargetBonusMs, room));
 	}
 
 	public bool IsTimeOver()

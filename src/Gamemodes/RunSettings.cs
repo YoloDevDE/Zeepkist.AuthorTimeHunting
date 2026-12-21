@@ -13,6 +13,9 @@ public class RunSettings
 
 	public int PenaltyTimeMs { get; set; }
 
+	/// <summary>What a taken target puts back on the clock. The clock never holds more than it started with.</summary>
+	public int TargetBonusMs { get; set; }
+
 	public bool RandomPlaylist { get; set; } = true;
 
 	/// <summary>The levels a run without a random playlist drives, in order.</summary>

@@ -1,8 +1,8 @@
 using System;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.States.Ath.States;
-using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
+using I2.Loc;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Events;
@@ -12,8 +12,8 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
-///     "Grind This Level" in the game's race results, left of Retry and in the hunt's color: after an author time
-///     with Quick Reset on, it keeps the level to drive on. Retry is called "Next Level" then and keeps the focus,
+///     "Grind This Level" in the game's race results, left of Retry: after an author time with Quick Reset on, it
+///     keeps the level to drive on. Retry is called "Next Level" then, in the author color, and keeps the focus,
 ///     so respawn twice or respawn and A both play the next level.
 /// </summary>
 public class StayButton
@@ -33,6 +33,9 @@ public class StayButton
 	private RaceResultsUI _results;
 
 	private GenericButton _retry;
+
+	/// <summary>Retry's own colors, for when it is Retry again.</summary>
+	private ButtonColors _retryColors;
 
 	/// <summary>What the game called Retry before it became "Next Level", to give the word back.</summary>
 	private string _retryText;
@@ -64,15 +67,7 @@ public class StayButton
 			return;
 		}
 
-		bool stayable = Stayable() != null;
-
-		_copy.SetActive(stayable);
-		NameRetry(_retry.buttonText, stayable);
-
-		if (_hint != null)
-		{
-			_hint.SetActive(!stayable);
-		}
+		Show(Stayable() != null);
 	}
 
 	/// <summary>Takes the button out of the results window, when ATH is turned off.</summary>
@@ -80,12 +75,8 @@ public class StayButton
 	{
 		if (_copy != null)
 		{
+			Show(false);
 			Object.Destroy(_copy);
-		}
-
-		if (_hint != null)
-		{
-			_hint.SetActive(true);
 		}
 
 		_copy = null;
@@ -104,6 +95,7 @@ public class StayButton
 		Dispose();
 		_results = results;
 		_retry = retry;
+		_retryColors = new ButtonColors(retry);
 
 		Transform slot = Slot(retry.transform);
 
@@ -117,8 +109,7 @@ public class StayButton
 		GenericButton button = _copy.GetComponentInChildren<GenericButton>(true);
 
 		GameButtons.Label(button, _label);
-		GameButtons.Icon(button, UiIcon.Play);
-		GameButtons.Paint(button, Color.HudZeepkist.Medal.Author);
+		GameButtons.Paint(button, Color.HudStyle.Action.Skip);
 		button.disabled = false;
 		button.onClick = new UnityEvent();
 		button.onClick.AddListener(Stay);
@@ -128,12 +119,35 @@ public class StayButton
 		               + $"the button sits at {_copy.transform.GetSiblingIndex()} in '{slot.parent.name}'.");
 	}
 
-	/// <summary>Retry is "Next Level" while staying is the other choice, and the game's own word otherwise.</summary>
-	private void NameRetry(TMP_Text label, bool stayable)
+	private void Show(bool stayable)
 	{
-		if (label == null)
+		_copy.SetActive(stayable);
+		NameRetry(stayable);
+		PaintRetry(stayable);
+
+		if (_hint != null)
 		{
-			return;
+			_hint.SetActive(!stayable);
+		}
+	}
+
+	/// <summary>Retry is "Next Level" while staying is the other choice, and the game's own word otherwise.</summary>
+	private void NameRetry(bool stayable)
+	{
+		foreach (TMP_Text label in _retry.GetComponentsInChildren<TMP_Text>(true))
+		{
+			Rename(label, stayable);
+		}
+	}
+
+	/// <summary>The game's localizer would write its own word back over "Next Level", so it rests meanwhile.</summary>
+	private void Rename(TMP_Text label, bool stayable)
+	{
+		Localize localize = label.GetComponent<Localize>();
+
+		if (localize != null)
+		{
+			localize.enabled = !stayable;
 		}
 
 		if (label.text != _nextLabel)
@@ -142,6 +156,17 @@ public class StayButton
 		}
 
 		label.text = stayable ? _nextLabel : _retryText;
+	}
+
+	private void PaintRetry(bool stayable)
+	{
+		if (!stayable)
+		{
+			_retryColors.Apply(_retry);
+			return;
+		}
+
+		GameButtons.Paint(_retry, Color.HudZeepkist.Medal.Author);
 	}
 
 	/// <summary>The level the run is on, if the player may still choose to stay on it.</summary>

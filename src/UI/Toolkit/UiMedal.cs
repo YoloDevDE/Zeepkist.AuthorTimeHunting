@@ -11,5 +11,6 @@ public enum UiMedal
 	Apex,
 	WorldRecord,
 	Supercoin,
-	Coin
+	Coin,
+	Supercoin2
 }

@@ -338,11 +338,11 @@ public class RunReportView
 				Color.Style.Status.Positive));
 		}
 
-		(string author, List<Level> levels) = stats.MostBeatenAuthor;
+		(string author, List<Level> levels) = stats.HauntingAuthor;
 
 		if (levels != null && levels.Count > 0)
 		{
-			rows.Add(new ReportRow("Most Beaten Author", $"{author} ({levels.Count}x)", Color.Style.Text.AuthorName));
+			rows.Add(new ReportRow("This Author Haunted You", $"{author} ({levels.Count}x)", Color.Style.Text.AuthorName));
 		}
 
 		return rows.ToArray();

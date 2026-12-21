@@ -13,6 +13,7 @@ public class GamemodeRegistry
 	[
 		new NormalGamemode(),
 		new ClassicGamemode(),
+		new SurvivalGamemode(),
 		new CustomGamemode(),
 		new CasualGamemode(),
 		new UnbeatenGamemode(),

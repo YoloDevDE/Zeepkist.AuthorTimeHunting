@@ -44,6 +44,7 @@ public class Level
 		IsStopped = saved.Stopped;
 		PersonalBestTime = saved.PersonalBest;
 		Carried = TimeSpan.FromMilliseconds(saved.PlayedMs);
+		TimeBonusMs = saved.TimeBonusMs;
 	}
 
 	public string LevelUid { get; }
@@ -70,6 +71,9 @@ public class Level
 	public bool Skipped { get; set; }
 	public bool FreeSkipped { get; set; }
 	public bool LevelBroken { get; set; }
+
+	/// <summary>What taking the target on this level put back on the run's clock.</summary>
+	public int TimeBonusMs { get; set; }
 
 	public LevelStatus Status
 	{
@@ -201,14 +205,14 @@ public class Level
 	public bool IsTiming => TimeStamps.Count % 2 == 1;
 
 	/// <summary>The medal a run of <paramref name="time" /> earns on this level.</summary>
-	public LevelStatus MedalFor(float time)
+	public LevelStatus MedalFor(double time)
 	{
-		if (time <= TargetTime)
+		if (Reaches(time, TargetTime))
 		{
 			return LevelStatus.Target;
 		}
 
-		return time <= SkipTime ? LevelStatus.Second : LevelStatus.Unknown;
+		return Reaches(time, SkipTime) ? LevelStatus.Second : LevelStatus.Unknown;
 	}
 
 	public void PauseTiming()
@@ -350,6 +354,20 @@ public class Level
 	public override int GetHashCode()
 	{
 		return LevelUid.GetHashCode();
+	}
+
+	/// <summary>
+	///     Times are compared in the milliseconds the clock shows, rounded the way <see cref="TimeSpan.FromSeconds" />
+	///     rounds them: a run that ties the medal on screen earns it.
+	/// </summary>
+	private static bool Reaches(double time, double medal)
+	{
+		return Milliseconds(time) <= Milliseconds(medal);
+	}
+
+	private static long Milliseconds(double seconds)
+	{
+		return (long)Math.Round(seconds * 1000d, MidpointRounding.AwayFromZero);
 	}
 
 	private TimeSpan TimedDuration()

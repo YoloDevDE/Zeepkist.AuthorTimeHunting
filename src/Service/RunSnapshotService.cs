@@ -136,7 +136,8 @@ public class RunSnapshotService
 			Broken = level.LevelBroken,
 			Stopped = level.IsStopped,
 			PersonalBest = level.PersonalBestTime,
-			PlayedMs = level.GetPlayDuration().TotalMilliseconds
+			PlayedMs = level.GetPlayDuration().TotalMilliseconds,
+			TimeBonusMs = level.TimeBonusMs
 		};
 	}
 }

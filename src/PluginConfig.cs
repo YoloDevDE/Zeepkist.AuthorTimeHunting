@@ -35,7 +35,7 @@ public class PluginConfig
 				new AcceptableValueRange<int>(-12, 12)));
 
 		StartLightGoStep = config.Bind("Race Timer", "Start Light Go Step", 7,
-			new ConfigDescription("How far above the red and amber beep the green chord is, in semitones. "
+			new ConfigDescription("How far above the red and amber beep the green beep is, in semitones. "
 			                      + "7 is a fifth, 12 an octave.", new AcceptableValueRange<int>(0, 24)));
 
 		Splits = config.Bind("Race Timer", "Checkpoint Splits", true,

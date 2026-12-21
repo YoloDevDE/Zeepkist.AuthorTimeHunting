@@ -115,6 +115,15 @@ public static class ControlPanel
 		return new ImRect(row.X + (row.W - width) * 0.5f, row.Y, width, height);
 	}
 
+	/// <summary>The tile at <paramref name="index" /> of a strip laid out by <see cref="Centred" />.</summary>
+	public static ImRect Tile(ImGui gui, ImRect strip, int index)
+	{
+		float side = strip.H * _tileAspect;
+		float gap = gui.Style.Layout.InnerSpacing;
+
+		return new ImRect(strip.X + index * (side + gap), strip.Y, side, strip.H);
+	}
+
 	/// <summary>Whether the lobby is racing one of the hunt's levels - the only time Skip, Broken and Pause work.</summary>
 	public static bool Racing(RunHudView view)
 	{
@@ -241,11 +250,4 @@ public static class ControlPanel
 		return new ImRect(x, group.Y, width * weights[index], group.H);
 	}
 
-	private static ImRect Tile(ImGui gui, ImRect strip, int index)
-	{
-		float side = strip.H * _tileAspect;
-		float gap = gui.Style.Layout.InnerSpacing;
-
-		return new ImRect(strip.X + index * (side + gap), strip.Y, side, strip.H);
-	}
 }

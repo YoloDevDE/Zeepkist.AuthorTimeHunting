@@ -42,6 +42,9 @@ public class CommunityController : StateMachineBase
 
 	public override StateBase FinalState { get; }
 
+	/// <summary>Whether the lobby races one of the hunt's levels, the only time Skip, Broken and Pause work.</summary>
+	public bool Racing => CurrentState is StateCommunityRacing;
+
 	private CommunityState Current => CurrentState as CommunityState;
 
 	public void Dispose()
@@ -56,6 +59,36 @@ public class CommunityController : StateMachineBase
 
 		Object.Destroy(_behaviour.gameObject);
 		_behaviour = null;
+	}
+
+	/// <summary>The host moves the lobby on to the next level.</summary>
+	public void SkipLevel()
+	{
+		if (!Racing)
+		{
+			return;
+		}
+
+		TransitionTo(new StateCommunityNextLevel(this));
+	}
+
+	/// <summary>The level cannot be finished: its time goes back on the clock and the next level comes.</summary>
+	public void SkipBroken()
+	{
+		if (!Racing)
+		{
+			return;
+		}
+
+		Ctx.RefundLevel();
+		Broadcast.Broken();
+		TransitionTo(new StateCommunityNextLevel(this));
+	}
+
+	public void TogglePause()
+	{
+		Ctx.Paused = !Ctx.Paused;
+		Broadcast.PauseChanged();
 	}
 
 	private void OnRoundStarted()

@@ -73,12 +73,12 @@ public class LevelSummaryView
 	public int PenaltiesBefore { get; private set; }
 
 	/// <summary>
-	///     The run's time left in milliseconds, this level's penalty or refund already counted. Without a clock, the
+	///     The run's time left in milliseconds, this level's change to it already counted. Without a clock, the
 	///     time played.
 	/// </summary>
 	public double TimeLeftMs { get; private set; }
 
-	/// <summary>What this level did to the time left: a refund for a broken level, minus a penalty skip, else 0.</summary>
+	/// <summary>What this level did to the time left: a refund, a time bonus, minus a penalty skip, else 0.</summary>
 	public double TimeChangeMs { get; private set; }
 
 	public static LevelSummaryView From(AthCtx ctx)
@@ -115,7 +115,7 @@ public class LevelSummaryView
 			GoldMedalsBefore = ctx.GoldMedals - (status == LevelStatus.Second ? 1 : 0),
 			PenaltiesBefore = ctx.Penalties - (status == LevelStatus.Failed ? 1 : 0),
 			TimeLeftMs = ctx.GetClockTime().TotalMilliseconds,
-			TimeChangeMs = TimeChange(ctx, level)
+			TimeChangeMs = ctx.GetTimeChange(level)
 		};
 
 		if (level.PersonalBestTime < 0)
@@ -132,22 +132,6 @@ public class LevelSummaryView
 		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
 
 		return view;
-	}
-
-	/// <summary>A broken level gives back the time spent on it; a penalty skip takes the penalty. Nothing else does.</summary>
-	private static double TimeChange(AthCtx ctx, Level level)
-	{
-		if (!ctx.Settings.Timed)
-		{
-			return 0d;
-		}
-
-		if (level.LevelBroken)
-		{
-			return level.GetPlayDuration().TotalMilliseconds;
-		}
-
-		return level.PenaltySkipped ? -ctx.PenaltyTimeInMilliseconds : 0d;
 	}
 
 	private static LevelRow[] Tail(IReadOnlyList<Level> levels)

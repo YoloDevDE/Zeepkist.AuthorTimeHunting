@@ -20,17 +20,6 @@ public class HudSounds : IDisposable
 
 	private const int _channels = 1;
 
-	/// <summary>How long the room takes to fall 60 dB.</summary>
-	private const float _reverbSeconds = 0.45f;
-
-	/// <summary>How much of the room is heard against the clip itself.</summary>
-	private const float _wetMix = 0.45f;
-
-	private const float _minus60Db = 0.001f;
-
-	/// <summary>Room at the end of every clip for the reverb to die away in.</summary>
-	private const float _tailSeconds = 0.25f;
-
 	/// <summary>What every clip is scaled to once it is mixed.</summary>
 	private const float _headroom = 0.95f;
 
@@ -50,6 +39,21 @@ public class HudSounds : IDisposable
 	private const float _chordVolume = 0.45f;
 
 	private const float _fullVolume = 1f;
+
+	/// <summary>The medals are heard often, so they sit well under the rest.</summary>
+	private const float _medalVolume = 0.45f;
+
+	/// <summary>The clock's ticks only accompany the count, so they sit under the medals.</summary>
+	private const float _tickVolume = 0.3f;
+
+	/// <summary>The clock's ticks: how many, how far apart, and how high. Together as long as the summary's count.</summary>
+	private const int _ticks = 12;
+
+	private const float _tickGap = 0.065f;
+
+	private const float _tickHz = 1760f;
+
+	private const float _tickSeconds = 0.03f;
 
 	private const float _ownPitch = 1f;
 
@@ -73,9 +77,6 @@ public class HudSounds : IDisposable
 	/// <summary>The partials every clip is built from, as a share of the fundamental.</summary>
 	private static readonly float[] _partials = [1f, 0.34f, 0.16f, 0.07f];
 
-	/// <summary>The reverb, in samples of delay: 25, 38 and 59 milliseconds.</summary>
-	private static readonly int[] _echoes = [1103, 1697, 2593];
-
 	/// <summary>A major chord as pitch ratios: the root, the major third, the fifth.</summary>
 	private static readonly float[] _majorChord = [1f, 1.2599f, 1.4983f];
 
@@ -92,6 +93,9 @@ public class HudSounds : IDisposable
 	private static readonly Tone[] _goldNotes =
 		[new(392f, 0f, 0.5f), new(493.88f, 0.08f, 0.45f), new(587.33f, 0.16f, 0.5f)];
 
+	/// <summary>A medal counted in on the level summary: two high bell notes, a ring rather than a fanfare.</summary>
+	private static readonly Tone[] _chimeNotes = [new(1567.98f, 0f, 0.7f), new(2093f, 0.04f, 0.9f)];
+
 	/// <summary>The run clock turning yellow: two soft notes down.</summary>
 	private static readonly Tone[] _clockLowNotes = [new(784f, 0f, 0.18f), new(659.25f, 0.16f, 0.3f)];
 
@@ -100,6 +104,10 @@ public class HudSounds : IDisposable
 		[new(880f, 0f, 0.14f), new(698.46f, 0.15f, 0.14f), new(587.33f, 0.3f, 0.4f)];
 
 	private Sound _author;
+
+	private Sound _chime;
+
+	private Sound _tick;
 
 	/// <summary>The recorded countdown beep every lamp is played from.</summary>
 	private Sound _beep;
@@ -126,6 +134,8 @@ public class HudSounds : IDisposable
 		Release(_gold);
 		Release(_clockLow);
 		Release(_lastSkip);
+		Release(_chime);
+		Release(_tick);
 		ReleaseCountdown();
 
 		_beep = default;
@@ -133,6 +143,8 @@ public class HudSounds : IDisposable
 		_gold = default;
 		_clockLow = default;
 		_lastSkip = default;
+		_chime = default;
+		_tick = default;
 	}
 
 	/// <summary>A red or amber lamp: the beep on its own, one note.</summary>
@@ -142,11 +154,12 @@ public class HudSounds : IDisposable
 		Play(_beep, _countdown, Root(), _fullVolume, _now);
 	}
 
-	/// <summary>The release: the beep as a major chord one step higher, the way Trackmania counts.</summary>
+	/// <summary>The release: the beep on its own, one step higher, the way Trackmania counts.</summary>
 	public void Go()
 	{
 		Make();
-		Chord(Root() * Semitones(Plugin.Instance.MyConfig.StartLightGoStep.Value), _majorChord, _now);
+		Play(_beep, _countdown, Root() * Semitones(Plugin.Instance.MyConfig.StartLightGoStep.Value), _fullVolume,
+			_now);
 	}
 
 	/// <summary>The medal getting tight: the start's beep, one major chord a fourth above the lamps.</summary>
@@ -175,13 +188,27 @@ public class HudSounds : IDisposable
 	public void Author()
 	{
 		Make();
-		Play(_author, default, _ownPitch, _fullVolume, _now);
+		Play(_author, default, _ownPitch, _medalVolume, _now);
 	}
 
 	public void Gold()
 	{
 		Make();
-		Play(_gold, default, _ownPitch, _fullVolume, _now);
+		Play(_gold, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>A medal counted in on the level summary.</summary>
+	public void Chime()
+	{
+		Make();
+		Play(_chime, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>The clock counting on the level summary.</summary>
+	public void Tick()
+	{
+		Make();
+		Play(_tick, default, _ownPitch, _tickVolume, _now);
 	}
 
 	public void ClockLow()
@@ -238,6 +265,21 @@ public class HudSounds : IDisposable
 		_gold = Clip(_goldNotes);
 		_clockLow = Clip(_clockLowNotes);
 		_lastSkip = Clip(_lastSkipNotes);
+		_chime = Clip(_chimeNotes);
+		_tick = Clip(TickNotes());
+	}
+
+	/// <summary>Quick soft ticks, evenly spaced.</summary>
+	private static Tone[] TickNotes()
+	{
+		Tone[] notes = new Tone[_ticks];
+
+		for (int i = 0; i < _ticks; i++)
+		{
+			notes[i] = new Tone(_tickHz, i * _tickGap, _tickSeconds);
+		}
+
+		return notes;
 	}
 
 	/// <summary>A pitch ratio: 0 is the recording itself, 12 an octave up.</summary>
@@ -433,7 +475,6 @@ public class HudSounds : IDisposable
 		float[] wave = new float[Samples(notes)];
 
 		Mix(wave, notes);
-		Reverb(wave);
 		Normalize(wave);
 
 		byte[] pcm = new byte[wave.Length * sizeof(float)];
@@ -443,7 +484,7 @@ public class HudSounds : IDisposable
 		return pcm;
 	}
 
-	/// <summary>As long as its last note plays, plus the room the reverb needs to fall silent in.</summary>
+	/// <summary>As long as its last note plays.</summary>
 	private static int Samples(Tone[] notes)
 	{
 		float end = 0f;
@@ -453,7 +494,7 @@ public class HudSounds : IDisposable
 			end = Mathf.Max(end, note.Start + note.Seconds);
 		}
 
-		return Mathf.CeilToInt(_sampleRate * (end + _tailSeconds));
+		return Mathf.CeilToInt(_sampleRate * end);
 	}
 
 	private static void Mix(float[] wave, Tone[] notes)
@@ -467,7 +508,7 @@ public class HudSounds : IDisposable
 	private static void Add(float[] wave, Tone note)
 	{
 		int start = Mathf.RoundToInt(note.Start * _sampleRate);
-		int samples = Mathf.CeilToInt(note.Seconds * _sampleRate);
+		int samples = Mathf.Min(Mathf.CeilToInt(note.Seconds * _sampleRate), wave.Length - start);
 
 		for (int i = 0; i < samples; i++)
 		{
@@ -502,57 +543,6 @@ public class HudSounds : IDisposable
 		}
 
 		return Mathf.Exp(-_decayRate * (t - _attackSeconds) / seconds);
-	}
-
-	private static void Reverb(float[] wave)
-	{
-		float[] wet = new float[wave.Length];
-
-		foreach (int delay in _echoes)
-		{
-			Comb(wave, wet, delay);
-		}
-
-		Blend(wave, wet);
-	}
-
-	/// <summary>
-	///     A feedback comb: every sample picks up an attenuated copy of one a delay earlier, which then feeds the
-	///     one after it.
-	/// </summary>
-	private static void Comb(float[] dry, float[] wet, int delay)
-	{
-		float[] line = (float[])dry.Clone();
-		float feedback = Feedback(delay);
-
-		for (int i = delay; i < line.Length; i++)
-		{
-			line[i] += line[i - delay] * feedback;
-		}
-
-		Accumulate(wet, line);
-	}
-
-	/// <summary>What one echo has to be worth for the comb to lose 60 dB in <see cref="_reverbSeconds" />.</summary>
-	private static float Feedback(int delay)
-	{
-		return Mathf.Pow(_minus60Db, delay / (float)_sampleRate / _reverbSeconds);
-	}
-
-	private static void Accumulate(float[] wet, float[] line)
-	{
-		for (int i = 0; i < wet.Length; i++)
-		{
-			wet[i] += line[i];
-		}
-	}
-
-	private static void Blend(float[] wave, float[] wet)
-	{
-		for (int i = 0; i < wave.Length; i++)
-		{
-			wave[i] += wet[i] * _wetMix;
-		}
 	}
 
 	private static void Normalize(float[] wave)

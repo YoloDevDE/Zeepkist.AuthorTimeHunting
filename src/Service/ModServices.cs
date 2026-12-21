@@ -43,7 +43,7 @@ public class ModServices
 		RunOverlay = new RunOverlay(Medals);
 		LevelCard = new LevelCard(Medals);
 		Results = new ResultsScreen(Medals, Sounds);
-		LevelSummary = new LevelSummaryOverlay(Medals);
+		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground);

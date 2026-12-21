@@ -26,4 +26,6 @@ public class LevelSnapshot
 
 	/// <summary>What the level had taken off the clock when the snapshot was written.</summary>
 	public double PlayedMs { get; set; }
+
+	public int TimeBonusMs { get; set; }
 }

@@ -61,7 +61,8 @@ public class CommunityBroadcast
 			TeamScore = _ctx.TeamScore,
 			Clock = _ctx.Remaining,
 			Snipe = _ctx.SnipeRemaining,
-			NextLevel = TimeToNextLevel()
+			NextLevel = TimeToNextLevel(),
+			Paused = _ctx.Paused
 		};
 
 		ShowMessage(message.Write());
@@ -92,6 +93,16 @@ public class CommunityBroadcast
 	public void NextLevel()
 	{
 		Chat("Next level");
+	}
+
+	public void Broken()
+	{
+		Chat("The host wrote this level off as broken - its time goes back on the clock");
+	}
+
+	public void PauseChanged()
+	{
+		Chat(_ctx.Paused ? "The host paused the clock" : "The clock runs again");
 	}
 
 	public void Over()

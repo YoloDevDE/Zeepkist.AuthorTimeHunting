@@ -32,6 +32,7 @@ public class StateMasterCommunityHunt : MasterState
 	public override void Enter()
 	{
 		IsActive = true;
+		AthMaster.Services.CommunityOverlay.Hunt = Community;
 		SubStateMachine.StateMachineFinished += Stop;
 		ChatCommandApi.RegisterLocalChatCommand(_stopCommand);
 		FrogNotification.Success("Community Medal Hunt started");
@@ -40,6 +41,7 @@ public class StateMasterCommunityHunt : MasterState
 	public override void Exit()
 	{
 		IsActive = false;
+		AthMaster.Services.CommunityOverlay.Hunt = null;
 		SubStateMachine.StateMachineFinished -= Stop;
 		ChatCommandApi.UnregisterLocalChatCommand(_stopCommand);
 		Community.Dispose();
@@ -75,6 +77,18 @@ public class StateMasterCommunityHunt : MasterState
 	public override void OnStopRequested()
 	{
 		Stop();
+	}
+
+	/// <summary>A restart is a new hunt in the same lobby, with the rules on the Play page.</summary>
+	public override void OnRestartRequested()
+	{
+		_shuttingDown = true;
+		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Community));
+	}
+
+	public override void OnSkipBrokenRequested()
+	{
+		Community.SkipBroken();
 	}
 
 	private void Stop()

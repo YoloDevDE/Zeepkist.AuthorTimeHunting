@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -35,7 +36,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const float _scoreSize = 2.2f;
 
-	private const float _countSize = 1.5f;
+	/// <summary>How tall a medal count's digits are, as a share of its row.</summary>
+	private const float _countHeight = 0.6f;
 
 	/// <summary>The room above the title, the title's size, and the room between it and the cards, in lines.</summary>
 	private const float _topSpace = 1.2f;
@@ -91,13 +93,13 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const float _cardRadius = 0.04f;
 
-	/// <summary>When the medal counts roll over to include this level, and how long that takes.</summary>
-	private const float _rollAt = 0.6f;
+	/// <summary>When this level's medal is counted in, and how long that takes.</summary>
+	private const float _medalAt = 0.6f;
 
-	private const float _rollSeconds = 0.35f;
+	private const float _medalSeconds = 0.8f;
 
-	/// <summary>When a penalty or a refund is counted into the clock, and how long that takes.</summary>
-	private const float _changeAt = 1.1f;
+	/// <summary>When this level's change to the clock is counted in, once the medal is done, and how long that takes.</summary>
+	private const float _changeAt = 1.6f;
 
 	private const float _changeSeconds = 0.8f;
 
@@ -143,6 +145,13 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private readonly MedalArt _medals;
 
+	private readonly HudSounds _sounds;
+
+	/// <summary>Whether the medal's chime and the clock's ticks have sounded, so each does once per summary.</summary>
+	private bool _chimed;
+
+	private bool _ticked;
+
 	private readonly UiFadeIn _nextFade = new(0.9f);
 
 	private readonly UiFadeIn _runFade = new(1.3f);
@@ -159,9 +168,10 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private LevelSummaryView _view;
 
-	public LevelSummaryOverlay(MedalArt medals)
+	public LevelSummaryOverlay(MedalArt medals, HudSounds sounds)
 	{
 		_medals = medals;
+		_sounds = sounds;
 	}
 
 	public bool Visible => _view != null;
@@ -194,6 +204,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_view = LevelSummaryView.From(run.Ctx);
 		_next = null;
 		_shownAt = Time.unscaledTime;
+		_chimed = false;
+		_ticked = false;
 	}
 
 	public void Hide()
@@ -235,6 +247,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect cards = body.Row(CardHeight(gui, text) / (text * _lineHeight));
 
 		DrawCards(gui, cards, view, text);
+		Chime(view);
+		Tick(view);
 		body.Space(0.3f);
 		DrawScore(gui, body, view);
 		body.Space(0.3f);
@@ -453,8 +467,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The run so far, big and centered: the medals, and the time left under them. The counts roll over to
-	///     include this level the way the attempt number does at the start.
+	///     The run so far, big and centered: the medals, and the time left under them, all digital. First this
+	///     level's medal is counted in, then its change to the clock.
 	/// </summary>
 	private void DrawScore(ImGui gui, UiColumn body, LevelSummaryView view)
 	{
@@ -464,13 +478,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		ImRect row = body.Row(_medalRows);
 		ImRect medals = new(row.X + row.W * (1f - _medalsWidth) * 0.5f, row.Y, row.W * _medalsWidth, row.H);
-		float roll = Mathf.Clamp01((Time.unscaledTime - _shownAt - _rollAt) / _rollSeconds);
 
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, 3), _medals.Of(view.Goal), view.AuthorMedalsBefore,
-			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText, roll);
+			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, 3), _medals.Of(view.SkipMedal), view.GoldMedalsBefore,
-			view.GoldMedals, Color.Zeepkist.Medal.Gold, roll);
-		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view, roll);
+			view.GoldMedals, Color.Zeepkist.Medal.Gold);
+		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view);
 
 		DrawClock(gui, body.Row(_scoreSize), view);
 
@@ -484,7 +497,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	/// </summary>
 	private void DrawClock(ImGui gui, ImRect row, LevelSummaryView view)
 	{
-		float counted = Mathf.Clamp01((Time.unscaledTime - _shownAt - _changeAt) / _changeSeconds);
+		float counted = Progress(_changeAt, _changeSeconds);
 		float eased = UiMotion.Ease(counted);
 		float glow = view.TimeChangeMs == 0d ? 0f : Mathf.Sin(counted * Mathf.PI);
 		Color32 colour = view.TimeChangeMs < 0d ? Color.Style.Status.Penalty : Color.Style.Status.Positive;
@@ -496,18 +509,28 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		UiSegments.Draw(gui, face, clock, Color32.Lerp(Color.Style.Text.Default, colour, glow),
 			Color.Style.Surface.Track);
-		DrawChange(gui, face, view.TimeChangeMs, colour, eased);
+		DrawChange(gui, face, ChangeText(view.TimeChangeMs), colour, eased);
 	}
 
-	/// <summary>The penalty or the refund to the right of the clock, sliding into it and fading as it is counted in.</summary>
-	private static void DrawChange(ImGui gui, ImRect face, double change, Color32 colour, float eased)
+	/// <summary>"-5:00" or "+3:00"; null when the level did nothing to the clock.</summary>
+	private static string ChangeText(double change)
 	{
-		if (change == 0d || eased >= 1f)
+		if (change == 0d)
+		{
+			return null;
+		}
+
+		return (change < 0d ? "-" : "+") + Clock(Math.Abs(change));
+	}
+
+	/// <summary>A change to the right of a count, sliding into it and fading as it is counted in.</summary>
+	private static void DrawChange(ImGui gui, ImRect face, string text, Color32 colour, float eased)
+	{
+		if (text == null || eased >= 1f)
 		{
 			return;
 		}
 
-		string text = (change < 0d ? "-" : "+") + Clock(Math.Abs(change));
 		float height = face.H * _changeHeight;
 		float width = UiSegments.Width(text, height);
 		float x = Mathf.Lerp(face.Right + face.H * 0.4f, face.Center.x - width * 0.5f, eased);
@@ -521,25 +544,80 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		return TimeFormatter.FormatDuration((int)Math.Max(0d, milliseconds));
 	}
 
-	private static void DrawMedalCount(ImGui gui, ImRect rect, Texture2D medal, int before, int count,
-		Color32 colour, float roll)
+	private void DrawMedalCount(ImGui gui, ImRect rect, Texture2D medal, int before, int count, Color32 colour)
 	{
 		ImRect icon = Group(gui, rect, before, count)
 			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
 
 		UiWidgets.Medal(gui, icon, medal, Tint(count, colour));
-		UiRoll.Draw(gui, number, before, count, roll, Tint(count, colour), gui.Style.Layout.TextSize * _countSize);
+		DrawCount(gui, number, before, count, colour);
 	}
 
-	private static void DrawPenaltyCount(ImGui gui, ImRect rect, LevelSummaryView view, float roll)
+	private void DrawPenaltyCount(ImGui gui, ImRect rect, LevelSummaryView view)
 	{
 		ImRect icon = Group(gui, rect, view.PenaltiesBefore, view.Penalties)
 			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
 		Color32 colour = Color.Style.Status.Penalty;
 
 		UiIcons.Draw(gui, icon, UiIcon.Skull, Tint(view.Penalties, colour));
-		UiRoll.Draw(gui, number, view.PenaltiesBefore, view.Penalties, roll, Tint(view.Penalties, colour),
-			gui.Style.Layout.TextSize * _countSize);
+		DrawCount(gui, number, view.PenaltiesBefore, view.Penalties, colour);
+	}
+
+	/// <summary>
+	///     A count as digital digits, counted in the way the clock is: a "+1" beside it slides into it, and the
+	///     digits light up white for just that moment.
+	/// </summary>
+	private void DrawCount(ImGui gui, ImRect rect, int before, int count, Color32 colour)
+	{
+		float counted = Progress(_medalAt, _medalSeconds);
+		float eased = UiMotion.Ease(counted);
+		float glow = count == before ? 0f : Mathf.Sin(counted * Mathf.PI);
+		string digits = Digits(Mathf.RoundToInt(Mathf.Lerp(before, count, eased)));
+		string change = count == before ? null : "+" + Digits(count - before);
+
+		float height = rect.H * _countHeight;
+		ImRect face = new(rect.X, rect.Y + (rect.H - height) * 0.5f, UiSegments.Width(digits, height), height);
+
+		UiSegments.Draw(gui, face, digits, Color32.Lerp(Tint(count, colour), Color.Style.Surface.White, glow),
+			Color.Style.Surface.Track);
+		DrawChange(gui, face, change, colour, eased);
+	}
+
+	/// <summary>The chime, once, as this level's medal is counted in. A penalty is no medal and does not ring.</summary>
+	private void Chime(LevelSummaryView view)
+	{
+		bool medal = view.AuthorMedals != view.AuthorMedalsBefore || view.GoldMedals != view.GoldMedalsBefore;
+
+		if (_chimed || !medal || Progress(_medalAt, _medalSeconds) <= 0f)
+		{
+			return;
+		}
+
+		_chimed = true;
+		_sounds.Chime();
+	}
+
+	/// <summary>The ticks, once, as this level's change is counted into the clock.</summary>
+	private void Tick(LevelSummaryView view)
+	{
+		if (_ticked || view.TimeChangeMs == 0d || Progress(_changeAt, _changeSeconds) <= 0f)
+		{
+			return;
+		}
+
+		_ticked = true;
+		_sounds.Tick();
+	}
+
+	/// <summary>How far a step that starts <paramref name="at" /> seconds into the summary is, from 0 to 1.</summary>
+	private float Progress(float at, float seconds)
+	{
+		return Mathf.Clamp01((Time.unscaledTime - _shownAt - at) / seconds);
+	}
+
+	private static string Digits(int count)
+	{
+		return count.ToString(CultureInfo.InvariantCulture);
 	}
 
 	/// <summary>
@@ -548,8 +626,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	/// </summary>
 	private static ImRect Group(ImGui gui, ImRect rect, int before, int count)
 	{
-		float number = UiText.Width(gui, UiNumbers.Text(Mathf.Max(before, count)),
-			gui.Style.Layout.TextSize * _countSize);
+		float number = UiSegments.Width(Digits(Mathf.Max(before, count)), rect.H * _countHeight);
 		float width = Mathf.Min(rect.W, IconSize(rect) + gui.Style.Layout.InnerSpacing + number + 2f);
 
 		return new ImRect(rect.X + (rect.W - width) * 0.5f, rect.Y, width, rect.H);

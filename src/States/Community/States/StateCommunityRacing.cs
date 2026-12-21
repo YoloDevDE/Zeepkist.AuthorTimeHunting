@@ -30,7 +30,7 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 
 	public override void Update()
 	{
-		Ctx.FollowRace(GameStateObserver.IsRacing);
+		Ctx.FollowRace(GameStateObserver.IsRacing && !Ctx.Paused);
 
 		if (Ctx.IsTimeOver)
 		{

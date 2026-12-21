@@ -138,7 +138,8 @@ public class RunHudView
 		}
 
 		bool paused = ctx.IsPaused;
-		double clock = ctx.GetClockTime().TotalMilliseconds;
+		double clock = ctx.GetClockTime().TotalMilliseconds - Unsettled(ctx, level);
+		double budget = ctx.GetBudget() - level.TimeBonusMs;
 
 		bool running = !paused && level.IsTiming;
 
@@ -155,11 +156,11 @@ public class RunHudView
 			Timed = ctx.Settings.Timed,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock)),
 			TimeColour = timeColour,
-			Timeline = BuildTimeline(ctx, timeColour),
-			Minute = MinuteOf(ctx),
-			AuthorMedals = ctx.AuthorMedals,
-			GoldMedals = ctx.GoldMedals,
-			Penalties = ctx.Penalties,
+			Timeline = BuildTimeline(ctx, budget, timeColour),
+			Minute = MinuteOf(budget),
+			AuthorMedals = ctx.AuthorMedals - UnsettledCount(ctx, level, LevelStatus.Target),
+			GoldMedals = ctx.GoldMedals - UnsettledCount(ctx, level, LevelStatus.Second),
+			Penalties = ctx.Penalties - UnsettledCount(ctx, level, LevelStatus.Failed),
 			NextSkip = NextSkipLabel(ctx, skip),
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
@@ -195,7 +196,7 @@ public class RunHudView
 			Timed = ctx.Settings.Timed,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, ctx.GetClockTime().TotalMilliseconds)),
 			TimeColour = Color.Style.Text.Muted,
-			Minute = MinuteOf(ctx),
+			Minute = MinuteOf(ctx.GetBudget()),
 			NextSkip = _placeholder,
 			SkipCostColour = Color.Style.Text.Muted,
 			LevelDuration = _placeholder,
@@ -211,10 +212,28 @@ public class RunHudView
 	}
 
 	/// <summary>
-	///     The hour so far, one segment per level in play order, each penalty right behind the level that cost it.
-	///     Broken levels get nothing, because their time is refunded.
+	///     What the level being driven did to the clock, which the HUD holds back until the Level Summary has counted
+	///     it in. Once the run is over, nothing is held back.
 	/// </summary>
-	private static IReadOnlyList<TimelineSegment> BuildTimeline(AthCtx ctx, Color32 liveColour)
+	private static double Unsettled(AthCtx ctx, Level level)
+	{
+		return ctx.IsOver ? 0d : ctx.GetTimeChange(level);
+	}
+
+	/// <summary>
+	///     1 when the level being driven counts as <paramref name="status" />, which the HUD holds back until the Level
+	///     Summary has counted it in.
+	/// </summary>
+	private static int UnsettledCount(AthCtx ctx, Level level, LevelStatus status)
+	{
+		return !ctx.IsOver && level.Status == status ? 1 : 0;
+	}
+
+	/// <summary>
+	///     The clock so far, one segment per level in play order, each penalty right behind the level that cost it.
+	///     Broken levels get nothing, because their time is refunded. The whole bar is the budget, time bonuses included.
+	/// </summary>
+	private static IReadOnlyList<TimelineSegment> BuildTimeline(AthCtx ctx, double budget, Color32 liveColour)
 	{
 		if (ctx.Duration <= 0)
 		{
@@ -225,39 +244,45 @@ public class RunHudView
 
 		foreach (Level level in ctx.Levels)
 		{
-			AddLevel(segments, ctx, level, liveColour);
+			AddLevel(segments, ctx, budget, level, liveColour);
 		}
 
 		return segments;
 	}
 
-	/// <summary>A penalty sits where it was taken, so the levels after it never slide over it.</summary>
-	private static void AddLevel(List<TimelineSegment> segments, AthCtx ctx, Level level, Color32 liveColour)
+	/// <summary>
+	///     A penalty sits where it was taken, so the levels after it never slide over it. The level being driven keeps
+	///     its time and shows no penalty until the Level Summary has counted it in.
+	/// </summary>
+	private static void AddLevel(List<TimelineSegment> segments, AthCtx ctx, double budget, Level level,
+		Color32 liveColour)
 	{
-		Add(segments, ctx.Duration, level.LevelBroken ? 0d : level.GetPlayDuration().TotalMilliseconds,
-			SegmentColour(level, ctx.CurrentLevel, liveColour));
+		bool current = ReferenceEquals(level, ctx.CurrentLevel) && !ctx.IsOver;
+		double played = level.LevelBroken && !current ? 0d : level.GetPlayDuration().TotalMilliseconds;
 
-		if (level.Status != LevelStatus.Failed)
+		Add(segments, budget, played, SegmentColour(level, ctx.CurrentLevel, liveColour));
+
+		if (level.Status != LevelStatus.Failed || current)
 		{
 			return;
 		}
 
-		Add(segments, ctx.Duration, ctx.PenaltyTimeInMilliseconds, Color.Style.Status.Danger);
+		Add(segments, budget, ctx.PenaltyTimeInMilliseconds, Color.Style.Status.Danger);
 	}
 
-	private static float MinuteOf(AthCtx ctx)
+	private static float MinuteOf(double budget)
 	{
-		return ctx.Duration <= 0 ? 0f : 60000f / ctx.Duration;
+		return budget <= 0d ? 0f : (float)(60000d / budget);
 	}
 
-	private static void Add(List<TimelineSegment> segments, int duration, double milliseconds, Color32 colour)
+	private static void Add(List<TimelineSegment> segments, double budget, double milliseconds, Color32 colour)
 	{
 		if (milliseconds <= 0d)
 		{
 			return;
 		}
 
-		segments.Add(new TimelineSegment(Mathf.Clamp01((float)(milliseconds / duration)), colour));
+		segments.Add(new TimelineSegment(Mathf.Clamp01((float)(milliseconds / budget)), colour));
 	}
 
 	/// <summary>

@@ -102,7 +102,7 @@ public class StartGuide
 		];
 	}
 
-	/// <summary>Every item the mode hands out. The free skip only when it has any, overtime only when it has it.</summary>
+	/// <summary>Every item the mode hands out. Free skips, time bonus and overtime only when the mode has them.</summary>
 	private static GuideEntry[] Items(RunSettings settings)
 	{
 		if (!settings.Timed)
@@ -117,6 +117,8 @@ public class StartGuide
 			Color.Zeepkist.Medal.Gold);
 		GuideEntry penaltySkip = new(SkipKind.Penalty, UiIcon.None, "Penalty Skip", "Skip without a medal.",
 			"-" + TimeFormatter.FormatDuration(settings.PenaltyTimeMs), Color.Style.Status.Penalty);
+		GuideEntry timeBonus = new(SkipKind.None, UiIcon.Hourglass, "Time Bonus", settings.GoalName + " taken? Time back.",
+			"+" + TimeFormatter.FormatDuration(settings.TargetBonusMs), Color.Style.Status.Positive);
 		GuideEntry broken = new(SkipKind.None, UiIcon.Warning, "Broken", "Level can't be finished?", "TIME BACK",
 			Color.Style.Action.Broken);
 		GuideEntry pause = new(SkipKind.None, UiIcon.Pause, "Pause", "Take a break.", "CLOCK STOPS",
@@ -124,11 +126,16 @@ public class StartGuide
 		GuideEntry overtime = new(SkipKind.None, UiIcon.Stopwatch, "Overtime", "Clock hits 0? Finish this run.",
 			"SUDDEN DEATH", Color.Style.Status.Warning);
 
-		List<GuideEntry> items = [freeSkip, goldSkip, penaltySkip, broken, pause, overtime];
+		List<GuideEntry> items = [freeSkip, goldSkip, penaltySkip, timeBonus, broken, pause, overtime];
 
 		if (settings.FreeSkips <= 0)
 		{
 			items.Remove(freeSkip);
+		}
+
+		if (settings.TargetBonusMs <= 0)
+		{
+			items.Remove(timeBonus);
 		}
 
 		if (!settings.Overtime)

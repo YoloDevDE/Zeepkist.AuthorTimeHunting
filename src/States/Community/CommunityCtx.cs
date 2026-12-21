@@ -54,6 +54,9 @@ public class CommunityCtx
 	/// <summary>When the snipe window closes, on the hunt's clock. Null while nobody has the medal yet.</summary>
 	public TimeSpan? SnipeEndsAt { get; set; }
 
+	/// <summary>The host stopped the clock. The lobby races on, but no time passes and no level runs out.</summary>
+	public bool Paused { get; set; }
+
 	public int TeamScore => _scores.Values.Sum(score => score.Medals);
 
 	public int LevelMedalists => _medalists.Count;
@@ -90,6 +93,13 @@ public class CommunityCtx
 
 		_banked += DateTime.UtcNow - _runningSince.Value;
 		_runningSince = null;
+	}
+
+	/// <summary>Gives back the time the level being raced took, as if it had never run.</summary>
+	public void RefundLevel()
+	{
+		FollowRace(false);
+		_banked = _levelStartedAt;
 	}
 
 	/// <summary><paramref name="drawn" /> is what the level pool knew of the level, or null.</summary>

@@ -87,6 +87,12 @@ public class RunStatistics
 			.Where(group => group.Count() >= _hauntingAuthorMinimumLevels)
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
+	/// <summary>The mapper whose levels came up most often, beaten, broken or skipped.</summary>
+	public (string Author, List<Level> Levels) HauntingAuthor =>
+		_levels.GroupBy(level => level.Author).Where(group => group.Count() >= _hauntingAuthorMinimumLevels)
+			.OrderByDescending(group => group.Count())
+			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
+
 	public int TotalCrashes => _levels.Sum(level => level.Crashes);
 
 	public int TotalWheelsLost => _levels.Sum(level => level.WheelsLost);

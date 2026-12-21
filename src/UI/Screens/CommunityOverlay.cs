@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Community;
@@ -19,7 +20,8 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The Community Medal Hunt's HUD, for every player with the mod, the host included: the medal and its time, the
-///     team score, the clock and the countdown to the next level, and the lobby's medals under it.
+///     team score, the clock and the countdown to the next level, and the lobby's medals under it. The host also gets
+///     the singleplayer controls at the bottom.
 /// </summary>
 public class CommunityOverlay : IZeepGUIDrawer
 {
@@ -43,6 +45,9 @@ public class CommunityOverlay : IZeepGUIDrawer
 	/// <summary>What the overlay is taken to need before it has been drawn once.</summary>
 	private const float _fallbackRows = 9f;
 
+	/// <summary>How tall the host's control tiles are, as a multiple of a normal button.</summary>
+	private const float _controlsSize = 1.3f;
+
 	private readonly CommunityWatch _watch;
 
 	private readonly MedalArt _medals;
@@ -58,6 +63,9 @@ public class CommunityOverlay : IZeepGUIDrawer
 	}
 
 	public bool Visible { get; set; } = true;
+
+	/// <summary>The hunt this player hosts, or null when they only race in it.</summary>
+	public CommunityController Hunt { get; set; }
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -99,6 +107,12 @@ public class CommunityOverlay : IZeepGUIDrawer
 		float size = gui.Style.Layout.TextSize;
 
 		UiText.Left(gui, $"Team {message.TeamScore}", Color.Style.Text.Default, row);
+
+		if (message.Paused)
+		{
+			UiText.Right(gui, "Paused", Color.Style.Status.Warning, row, size);
+			return;
+		}
 
 		if (_watch.Snipe != null)
 		{
@@ -176,12 +190,62 @@ public class CommunityOverlay : IZeepGUIDrawer
 		{
 			DrawHunt(gui, message);
 			DrawScoreboard(gui);
+			DrawControls(gui);
 
 			_contentHeight = UiMetrics.ContentHeight(gui);
 		}
 		finally
 		{
 			gui.EndWindow();
+		}
+	}
+
+	/// <summary>Skip, Broken, Pause, Restart and Stop, for the host only, working on the whole lobby's hunt.</summary>
+	private void DrawControls(ImGui gui)
+	{
+		CommunityController hunt = Hunt;
+
+		if (hunt == null)
+		{
+			return;
+		}
+
+		bool racing = hunt.Racing;
+		bool paused = hunt.Ctx.Paused;
+		float height = UiMetrics.ButtonHeight(gui) * _controlsSize;
+
+		UiWidgets.Rule(gui);
+		ImRect strip = ControlPanel.Centred(gui, gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), height), height);
+
+		if (UiWidgets.IconTile(gui, ControlPanel.Tile(gui, strip, 0), UiIcon.Skip, "Skip", Color.Style.Action.Skip,
+			    racing))
+		{
+			hunt.SkipLevel();
+		}
+
+		if (UiWidgets.IconTile(gui, ControlPanel.Tile(gui, strip, 1), UiIcon.Warning, "Broken",
+			    Color.Style.Action.Broken, racing))
+		{
+			hunt.SkipBroken();
+		}
+
+		if (UiWidgets.IconTile(gui, ControlPanel.Tile(gui, strip, 2), paused ? UiIcon.Play : UiIcon.Pause,
+			    paused ? "Resume" : "Pause", paused ? Color.Style.Action.Resume : Color.Style.Action.Pause,
+			    racing || paused))
+		{
+			hunt.TogglePause();
+		}
+
+		if (UiWidgets.IconTile(gui, ControlPanel.Tile(gui, strip, 3), UiIcon.Restart, "Restart",
+			    Color.Style.Action.Restart, true))
+		{
+			AthRequests.Restart();
+		}
+
+		if (UiWidgets.IconTile(gui, ControlPanel.Tile(gui, strip, 4), UiIcon.Stop, "Stop", Color.Style.Action.Stop,
+			    true))
+		{
+			AthRequests.Stop();
 		}
 	}
 
