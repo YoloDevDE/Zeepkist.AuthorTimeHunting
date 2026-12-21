@@ -50,6 +50,9 @@ public class PlayPage
 	/// <summary>The two answers of a yes or no row, yes first.</summary>
 	private static readonly bool[] _yesNo = [true, false];
 
+	/// <summary>Whether the hunt is for the whole lobby: Singleplayer first, then Multiplayer.</summary>
+	private static readonly bool[] _players = [false, true];
+
 	private static readonly HuntEnd[] _huntEnds = [HuntEnd.Never, HuntEnd.Medals, HuntEnd.Levels];
 
 	/// <summary>The counts that can end a hunt, without the 0 that means never.</summary>
@@ -352,6 +355,9 @@ public class PlayPage
 		DrawSavedCards(gui, registry);
 		Section(gui, "OR");
 		DrawCustomCard(gui, registry, current);
+		Section(gui, "MULTIPLAYER");
+		DrawCommunityStop(gui);
+		DrawCommunityCard(gui);
 
 		if (_multiplayer)
 		{
@@ -384,26 +390,38 @@ public class PlayPage
 		AthRequests.Stop();
 	}
 
-	/// <summary>The Community Hunt's rules: the medal, the clock, the levels and when the next one comes.</summary>
+	/// <summary>The card that opens the setup on the Community Medal Hunt. It is lit while that hunt is chosen.</summary>
+	private void DrawCommunityCard(ImGui gui)
+	{
+		ImRect rect = UiMetrics.CardRow(gui, ModeCardHeight(gui));
+
+		if (!UiWidgets.ModeCard(gui, rect, (square, colour) => UiIcons.Draw(gui, square, UiIcon.People, colour),
+			    "Community Medal Hunt", "The whole lobby hunts together.", Color.Style.Action.Skip, _multiplayer))
+		{
+			return;
+		}
+
+		_multiplayer = true;
+		Customizing = true;
+	}
+
+	/// <summary>Steps 2 to 5 of the Community Hunt: the levels, the medal, the clock and when the next level comes.</summary>
 	private void DrawCommunity(ImGui gui, CommunitySettings settings)
 	{
-		UiText.Paragraph(gui, "Every medal anyone takes counts for the team; the player with the most wins. Players "
-		                      + "without the mod follow it on the server message, the leaderboard and the chat.",
-			Color.Style.Text.Muted);
-
-		Section(gui, "TARGET MEDAL");
-		DrawGoals(gui, settings);
-
-		Section(gui, "COMMUNITY RULES");
-		settings.DurationMinutes = UiFields.Number(gui, "Duration (minutes)", settings.DurationMinutes, 5, 5, 240);
+		Step(gui, 2, "LEVELS");
 		settings.RandomPlaylist = UiFields.Choice(gui, "Levels", settings.RandomPlaylist, _yesNo,
 			random => random ? "Random" : "Playlist");
 		DrawCommunityPlaylist(gui, settings);
 
-		Section(gui, "NEXT LEVEL");
+		Step(gui, 3, "MEDAL");
+		DrawGoals(gui, settings);
+
+		Step(gui, 4, "TIME LIMIT");
+		settings.DurationMinutes = UiFields.Number(gui, "Duration (minutes)", settings.DurationMinutes, 5, 5, 240);
+
+		Step(gui, 5, "NEXT LEVEL");
 		DrawAdvances(gui, settings);
 		DrawAdvanceValue(gui, settings);
-		gui.AddSpacing();
 	}
 
 	private void DrawCommunityPlaylist(ImGui gui, CommunitySettings settings)
@@ -553,14 +571,23 @@ public class PlayPage
 
 	/// <summary>
 	///     The setup: the preset it starts from, its name and code on top, then one numbered step under the other, each
-	///     behind a line. Any change makes it custom, unless it lands on the rules of another preset.
+	///     behind a line. Any change makes it custom, unless it lands on the rules of another preset. Multiplayer has
+	///     steps of its own and no code.
 	/// </summary>
 	private void DrawSetup(ImGui gui, GamemodeRegistry registry)
 	{
-		RunSettings setup = registry.Setup;
-
 		DrawBackToPresets(gui);
 		Section(gui, "SETUP");
+
+		if (_multiplayer)
+		{
+			DrawPlayers(gui);
+			DrawCommunity(gui, Plugin.Instance.Services.Community);
+			return;
+		}
+
+		RunSettings setup = registry.Setup;
+
 		DrawPresetList(gui, registry);
 		DrawCode(gui, registry);
 		DrawCodeInput(gui, registry);
@@ -835,17 +862,26 @@ public class PlayPage
 		FrogNotification.Success($"Rules in use: {registry.Current().DisplayName}");
 	}
 
-	/// <summary>Step 1. Hunts for a whole lobby are held back for this beta.</summary>
-	private static void DrawPlayers(ImGui gui)
+	/// <summary>Step 1: a hunt of your own, or the Community Medal Hunt for the lobby you host.</summary>
+	private void DrawPlayers(ImGui gui)
 	{
 		Step(gui, 1, "PLAYERS");
+		_multiplayer = UiFields.Choice(gui, "Players", _multiplayer, _players,
+			multiplayer => multiplayer ? "Multiplayer" : "Singleplayer");
+		Note(gui, PlayersNote());
+		DrawCommunityStop(gui);
+	}
 
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect label = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect value);
+	private string PlayersNote()
+	{
+		if (!_multiplayer)
+		{
+			return "A hunt of your own, in a private lobby.";
+		}
 
-		UiText.Left(gui, "Players", Color.Style.Text.Muted, label);
-		UiText.Left(gui, "Singleplayer, in a lobby of your own. Multiplayer is coming soon.", Color.Style.Text.Default,
-			value);
+		return "The lobby you host hunts together, open to anyone. Every medal anyone takes counts for the team; the "
+		       + "player with the most wins. Only you need the mod: everyone else follows it on the server message, the "
+		       + "leaderboard and the chat.";
 	}
 
 	/// <summary>Step 2: random levels from a pool, or a playlist in its order and what it does once it is through.</summary>

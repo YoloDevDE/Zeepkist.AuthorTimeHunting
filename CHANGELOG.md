@@ -55,7 +55,14 @@ This one stops trying. ATH now draws its own game.
   the Run Recap opens in: ⏪ Back on a recap lands in the Mini Menu, and a run picked in its History tab opens its
   recap right there, with ⏪ Back leading to the History again.
 - **Singleplayer and Multiplayer.** Play lists the gamemodes under Singleplayer - every hunt runs online, but in a
-  lobby of your own. Multiplayer has its own place under it, coming soon.
+  lobby of your own. Multiplayer has its own place under it.
+- **Community Medal Hunt.** Host a lobby, pick the Community Medal Hunt under Multiplayer - or Multiplayer in the first
+  step of the setup - and the whole lobby hunts together: every medal anyone takes counts for the team, and the player
+  with the most wins. Only the host needs the mod - everyone else follows it on the server message, the leaderboard and
+  the chat. The host picks random levels or a playlist, the medal, from World Record down to Bronze, the clock, and
+  when the next level comes: a snipe window after the first medal, a fixed timer per level, or once enough of the
+  lobby has it. Everyone with the mod gets the hunt's own HUD at the top of the screen: the medal and its time, the
+  team score, the clock to the second, the snipe countdown, and who has the most medals.
 - **Three commands, for when your hands are on the wheel.** `/ath start` opens an Author Time Hunt without opening a
   menu
   first, `/ath stop` ends it, and `/ath broken` writes off a level that cannot be finished and moves on. The last two
