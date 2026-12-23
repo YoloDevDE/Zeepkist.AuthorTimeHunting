@@ -64,6 +64,25 @@ public class RunSettings
 	/// <summary>Whether the attempt the clock runs out on may still be finished, or the hunt ends on the spot.</summary>
 	public bool Overtime { get; set; } = true;
 
+	/// <summary>A Community Medal Hunt for the whole lobby, not a hunt of the player's own.</summary>
+	public bool Multiplayer { get; set; }
+
+	/// <summary>Multiplayer only: whether a lobby the hunt opens shows on the room list.</summary>
+	public LobbyKind Lobby { get; set; } = LobbyKind.Public;
+
+	/// <summary>Multiplayer only: when the lobby moves on to the next level.</summary>
+	public LevelAdvance Advance { get; set; } = LevelAdvance.SnipeWindow;
+
+	public int SnipeSeconds { get; set; } = 30;
+
+	/// <summary>Multiplayer only: how long a level runs on a fixed timer, and at most on a quota, where 0 is no limit.</summary>
+	public int LevelMinutes { get; set; } = 5;
+
+	public int QuotaPercent { get; set; } = 50;
+
+	/// <summary>Multiplayer only: how many players with the medal make the quota. 0 counts <see cref="QuotaPercent" /> instead.</summary>
+	public int QuotaPlayers { get; set; }
+
 	/// <summary>Whether the run has a clock at all. Without one it only ends when the playlist does, or by hand.</summary>
 	public bool Timed => DurationMs > 0;
 

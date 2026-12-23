@@ -86,6 +86,9 @@ public class Level
 	public bool FreeSkipped { get; set; }
 	public bool LevelBroken { get; set; }
 
+	/// <summary>In a Community Medal Hunt, someone in the lobby took the target: it counts as taken for the player too.</summary>
+	public bool TakenByTeam { get; set; }
+
 	/// <summary>What taking the target on this level put back on the run's clock.</summary>
 	public int TimeBonusMs { get; set; }
 
@@ -96,6 +99,11 @@ public class Level
 			if (LevelBroken)
 			{
 				return LevelStatus.Broken;
+			}
+
+			if (TakenByTeam)
+			{
+				return LevelStatus.Target;
 			}
 
 			LevelStatus medal = PersonalBestTime >= 0 ? MedalFor(PersonalBestTime) : LevelStatus.Unknown;
@@ -218,6 +226,12 @@ public class Level
 
 	public bool IsTiming => TimeStamps.Count % 2 == 1;
 
+	/// <summary>
+	///     A level of a hunt the whole lobby plays: its time is how long the lobby was on it, finishes and respawns
+	///     included, not only the time spent driving.
+	/// </summary>
+	public bool Shared { get; set; }
+
 	/// <summary>The medal a run of <paramref name="time" /> earns on this level.</summary>
 	public LevelStatus MedalFor(double time)
 	{
@@ -338,6 +352,11 @@ public class Level
 
 	public TimeSpan GetPlayDuration()
 	{
+		if (Shared)
+		{
+			return EndTime - StartTime;
+		}
+
 		TimeSpan played = Carried + TimedDuration() - Refunded;
 
 		return played > TimeSpan.Zero ? played : TimeSpan.Zero;

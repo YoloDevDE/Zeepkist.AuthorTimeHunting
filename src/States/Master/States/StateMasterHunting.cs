@@ -104,6 +104,11 @@ public class StateMasterHunting : MasterState
 		OnStartRequested();
 	}
 
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
 	/// <summary>
 	///     A restart is a new run in the lobby the hunt already has. Only when that lobby is gone does it open a
 	///     new one, the same way a start does.
@@ -114,7 +119,7 @@ public class StateMasterHunting : MasterState
 
 		if (GameStateObserver.LobbyId != AthMaster.OwnLobbyId)
 		{
-			Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode, null));
+			Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode, null, false));
 
 			return;
 		}

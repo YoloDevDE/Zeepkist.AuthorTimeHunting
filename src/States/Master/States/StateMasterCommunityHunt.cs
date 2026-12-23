@@ -18,7 +18,7 @@ public class StateMasterCommunityHunt : MasterState
 
 	private bool _shuttingDown;
 
-	public StateMasterCommunityHunt(AthMasterController controller, CommunitySettings settings) : base(controller)
+	public StateMasterCommunityHunt(AthMasterController controller, RunSettings settings) : base(controller)
 	{
 		Community = new CommunityController(controller.Services, settings);
 	}
@@ -32,7 +32,7 @@ public class StateMasterCommunityHunt : MasterState
 	public override void Enter()
 	{
 		IsActive = true;
-		AthMaster.Services.CommunityOverlay.Hunt = Community;
+		AthMaster.Services.CommunityRun.Hunt = Community;
 		SubStateMachine.StateMachineFinished += Stop;
 		ChatCommandApi.RegisterLocalChatCommand(_stopCommand);
 		FrogNotification.Success("Community Medal Hunt started");
@@ -41,7 +41,7 @@ public class StateMasterCommunityHunt : MasterState
 	public override void Exit()
 	{
 		IsActive = false;
-		AthMaster.Services.CommunityOverlay.Hunt = null;
+		AthMaster.Services.CommunityRun.Hunt = null;
 		SubStateMachine.StateMachineFinished -= Stop;
 		ChatCommandApi.UnregisterLocalChatCommand(_stopCommand);
 		Community.Dispose();
@@ -83,7 +83,7 @@ public class StateMasterCommunityHunt : MasterState
 	public override void OnRestartRequested()
 	{
 		_shuttingDown = true;
-		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Community));
+		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup));
 	}
 
 	public override void OnSkipBrokenRequested()

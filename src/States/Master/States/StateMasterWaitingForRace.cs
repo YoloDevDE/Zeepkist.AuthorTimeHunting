@@ -59,6 +59,11 @@ public class StateMasterWaitingForRace : MasterState
 		OnStartRequested();
 	}
 
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
 	public override void OnStopRequested()
 	{
 		AthMaster.Services.LoadingBackdrop.Uncover();

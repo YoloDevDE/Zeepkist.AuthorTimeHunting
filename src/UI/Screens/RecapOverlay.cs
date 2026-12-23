@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -97,7 +97,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private RunReportView _report;
 
-	private AthController _run;
+	private IHuntRun _run;
 
 	/// <summary>Where the share card was drawn last, in screen pixels from the bottom left.</summary>
 	private RectInt _shareCard;
@@ -137,7 +137,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>Without <paramref name="animate" />, everything is already counted up and turned over, without a sound.</summary>
-	public void Show(AthController run, RunReportView report, bool animate)
+	public void Show(IHuntRun run, RunReportView report, bool animate)
 	{
 		_run = run;
 		_report = report;

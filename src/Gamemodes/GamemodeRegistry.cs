@@ -39,15 +39,14 @@ public class GamemodeRegistry
 	/// <summary>The rules the next run starts with, as the Play page has set them.</summary>
 	public RunSettings Setup { get; private set; }
 
-	/// <summary>Picks a preset and puts its rules into the setup. The playlist picked for the setup stays.</summary>
+	/// <summary>Picks a preset and puts its rules into the setup. The playlist and the multiplayer rules stay.</summary>
 	public void Pick(Gamemode preset)
 	{
 		RunSettings settings = preset.CreateSettings();
 
 		if (Setup != null)
 		{
-			settings.Playlist = Setup.Playlist;
-			settings.PlaylistName = Setup.PlaylistName;
+			KeepSetupChoices(settings);
 		}
 
 		Selected = preset;
@@ -107,13 +106,12 @@ public class GamemodeRegistry
 	}
 
 	/// <summary>
-	///     Puts rules read from a code into the setup. The playlist picked for the setup stays, and a preset with the
-	///     same rules becomes the picked one.
+	///     Puts rules read from a code into the setup. The playlist stays, and a preset with the same rules becomes the
+	///     picked one.
 	/// </summary>
 	public void Use(RunSettings rules)
 	{
-		rules.Playlist = Setup.Playlist;
-		rules.PlaylistName = Setup.PlaylistName;
+		KeepSetupChoices(rules);
 		Setup = rules;
 		Selected = Recognize(rules) ?? Selected;
 	}
@@ -196,7 +194,7 @@ public class GamemodeRegistry
 
 	private static List<GamemodeGroup> BuildGroups()
 	{
-		return [AuthorTimeHunting(), MedalHunts(), Special(), Other()];
+		return [AuthorTimeHunting(), MedalHunts(), Special(), Other(), Multiplayer()];
 	}
 
 	private static GamemodeGroup AuthorTimeHunting()
@@ -220,51 +218,57 @@ public class GamemodeRegistry
 				Overtime = false
 			});
 
-		return new GamemodeGroup("author-time-hunt", "Author Time Hunting", "AuthorTimeHunt", [normal, classic, survival]);
+		return new GamemodeGroup("author-time-hunt", "Author Time Hunting",
+			"The hunt the mod is named for: random workshop levels against the clock, and every author time you beat "
+			+ "counts. Three ways to play it.", "AuthorTimeHunt", [normal, classic, survival]);
 	}
 
 	/// <summary>The Author Time Hunt after another medal. AT is here too, although it plays like the default.</summary>
 	private static GamemodeGroup MedalHunts()
 	{
-		return new GamemodeGroup("medal-hunt", "Other Medal Hunts", "MedalHunt",
-		[
-			new Gamemode("world-record", "World Record", "WorldRecord",
-				"Beat the world record on random levels. The hardest hunt there is.", "Beat the world record.",
-				UiIcon.None, Hunt(HuntMedal.WorldRecord, LevelPool.WithMedals)),
-			new Gamemode("apex", "Apex", "Apex",
-				"Beat the apex medal on random levels - the top medal, past the author time.", "Beat the apex medal.",
-				UiIcon.None, Hunt(HuntMedal.Apex, LevelPool.WithMedals)),
-			new Gamemode("expert", "Expert", "Expert",
-				"Beat the expert medal on random levels - a step past the author time.", "Beat the expert medal.",
-				UiIcon.None, Hunt(HuntMedal.Expert, LevelPool.WithMedals)),
-			new Gamemode("author", "Author Time", "AuthorTime",
-				"Beat the author time on random levels - the Author Time Hunt as its default plays it.",
-				"Beat the author time.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Any)),
-			new Gamemode("gold", "Gold", "Gold", "Take gold on random levels. Silver makes a skip free.", "Take gold.",
-				UiIcon.None, Hunt(HuntMedal.Gold, LevelPool.Any)),
-			new Gamemode("silver", "Silver", "Silver", "Take silver on random levels. Bronze makes a skip free.",
-				"Take silver.", UiIcon.None, Hunt(HuntMedal.Silver, LevelPool.Any)),
-			new Gamemode("bronze", "Bronze", "Bronze", "Take bronze on random levels. A warm-up, or a level tour.",
-				"Take bronze.", UiIcon.None, Hunt(HuntMedal.Bronze, LevelPool.Any))
-		]);
+		return new GamemodeGroup("medal-hunt", "Other Medal Hunts",
+			"The same hunt after another medal, from the world record down to bronze. Pick how hard you want it.",
+			"MedalHunt",
+			[
+				new Gamemode("world-record", "World Record", "WorldRecord",
+					"Beat the world record on random levels. The hardest hunt there is.", "Beat the world record.",
+					UiIcon.None, Hunt(HuntMedal.WorldRecord, LevelPool.WithMedals)),
+				new Gamemode("apex", "Apex", "Apex",
+					"Beat the apex medal on random levels - the top medal, past the author time.", "Beat the apex medal.",
+					UiIcon.None, Hunt(HuntMedal.Apex, LevelPool.WithMedals)),
+				new Gamemode("expert", "Expert", "Expert",
+					"Beat the expert medal on random levels - a step past the author time.", "Beat the expert medal.",
+					UiIcon.None, Hunt(HuntMedal.Expert, LevelPool.WithMedals)),
+				new Gamemode("author", "Author Time", "AuthorTime",
+					"Beat the author time on random levels - the Author Time Hunt as its default plays it.",
+					"Beat the author time.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Any)),
+				new Gamemode("gold", "Gold", "Gold", "Take gold on random levels. Silver makes a skip free.", "Take gold.",
+					UiIcon.None, Hunt(HuntMedal.Gold, LevelPool.Any)),
+				new Gamemode("silver", "Silver", "Silver", "Take silver on random levels. Bronze makes a skip free.",
+					"Take silver.", UiIcon.None, Hunt(HuntMedal.Silver, LevelPool.Any)),
+				new Gamemode("bronze", "Bronze", "Bronze", "Take bronze on random levels. A warm-up, or a level tour.",
+					"Take bronze.", UiIcon.None, Hunt(HuntMedal.Bronze, LevelPool.Any))
+			]);
 	}
 
 	private static GamemodeGroup Special()
 	{
-		return new GamemodeGroup("special", "Special", "",
-		[
-			new Gamemode("unbeaten", "Unbeaten ATs", "Unbeaten", "Author times nobody has beaten yet. Be the first.",
-				"Author times nobody has beaten.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.UnbeatenAuthor)),
-			new Gamemode("uncharted", "Uncharted Territory", "Uncharted",
-				"Levels with no records at all. No replays, no ghosts, just you and the author time. Warning: some "
-				+ "are challenge levels, some are simply impossible.",
-				"Levels with no records at all.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.NoRecords))
-		]);
+		return new GamemodeGroup("special", "Special",
+			"Hunts on levels picked another way: author times nobody has beaten yet, or levels nobody has a record "
+			+ "on at all.", "",
+			[
+				new Gamemode("unbeaten", "Unbeaten ATs", "Unbeaten", "Author times nobody has beaten yet. Be the first.",
+					"Author times nobody has beaten.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.UnbeatenAuthor)),
+				new Gamemode("uncharted", "Uncharted Territory", "Uncharted",
+					"Levels with no records at all. No replays, no ghosts, just you and the author time. Warning: some "
+					+ "are challenge levels, some are simply impossible.",
+					"Levels with no records at all.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.NoRecords))
+			]);
 	}
 
 	private static GamemodeGroup Other()
 	{
-		return new GamemodeGroup("other", "Other", "",
+		return new GamemodeGroup("other", "Other", "Hunts on a playlist of your own instead of random levels.", "",
 		[
 			new Gamemode("casual", "Playlist Run", "PlaylistRun",
 				"Grind the author times of a playlist you picked. No clock unless you want one.",
@@ -273,9 +277,39 @@ public class GamemodeRegistry
 		]);
 	}
 
+	/// <summary>The Community Medal Hunt on the default's rules: the way into multiplayer, so the Play page shows it.</summary>
+	private static GamemodeGroup Multiplayer()
+	{
+		return new GamemodeGroup(GamemodeGroup.MultiplayerId, "Multiplayer",
+			"Hunt with the whole lobby as one team, in the lobby you host or one the hunt opens. Only you need the "
+			+ "mod.", "",
+			[
+				new Gamemode("community", "Community Medal Hunt", "CommunityMedalHunt",
+					"The whole lobby hunts as one team: one author medal takes the level for everyone, and the end hands "
+					+ "out titles. It runs in the lobby you host, or opens a public one. Only you need the mod.",
+					"The whole lobby as one team.", UiIcon.People, CommunityHunt())
+			]);
+	}
+
+	/// <summary>The default's rules for the whole lobby.</summary>
+	private static RunSettings CommunityHunt()
+	{
+		RunSettings settings = Hunt(HuntMedal.Author, LevelPool.Any);
+		settings.Multiplayer = true;
+
+		return settings;
+	}
+
 	/// <summary>The hour every hunt but Classic, Survival and Playlist Run plays: overtime, one free skip, five minutes a skip.</summary>
 	private static RunSettings Hunt(HuntMedal goal, LevelPool pool)
 	{
 		return new RunSettings { DurationMs = _hourMs, PenaltyTimeMs = _fiveMinutesMs, Goal = goal, Pool = pool };
+	}
+
+	/// <summary>What the setup keeps when new rules come in: the playlist, which no code holds.</summary>
+	private void KeepSetupChoices(RunSettings settings)
+	{
+		settings.Playlist = Setup.Playlist;
+		settings.PlaylistName = Setup.PlaylistName;
 	}
 }

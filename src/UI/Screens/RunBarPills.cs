@@ -1,5 +1,5 @@
 using AuthorTimeHunting.Commands;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -107,26 +107,26 @@ public static class RunBarPills
 	}
 
 	/// <summary>Pause or Resume, Restart and Stop in a row, starting at <paramref name="x" /> on <paramref name="y" />.</summary>
-	public static void DrawControls(ImGui gui, float x, float y, AthController run, RunHudView view)
+	public static void DrawControls(ImGui gui, float x, float y, IHuntRun run, RunHudView view)
 	{
 		float size = gui.GetRowHeight() * ButtonRows;
 		float step = size + gui.Style.Layout.InnerSpacing;
 
 		if (UiWidgets.GlyphButton(gui, new ImRect(x, y, size, size), view.Paused ? UiIcon.Play : UiIcon.Pause,
 			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause,
-			    ControlPanel.Racing(view) || view.Paused))
+			    ControlPanel.CanPause(view)))
 		{
-			ControlPanel.TogglePause(run, view);
+			run.TogglePause();
 		}
 
 		if (UiWidgets.GlyphButton(gui, new ImRect(x + step, y, size, size), UiIcon.Restart,
-			    Color.Style.Action.Restart, true))
+			    Color.Style.Action.Restart, view.Controls))
 		{
 			AthRequests.Restart();
 		}
 
 		if (UiWidgets.GlyphButton(gui, new ImRect(x + step * 2f, y, size, size), UiIcon.Stop,
-			    Color.Style.Action.Stop, true))
+			    Color.Style.Action.Stop, view.Controls))
 		{
 			AthRequests.Stop();
 		}

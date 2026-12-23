@@ -1,5 +1,5 @@
 using System;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
@@ -60,6 +60,8 @@ public class MiniMenu : IZeepGUIDrawer
 			return;
 		}
 
+		UiFont.Push(gui);
+
 		try
 		{
 			Draw(gui);
@@ -68,6 +70,10 @@ public class MiniMenu : IZeepGUIDrawer
 		{
 			Logger.LogError($"MiniMenu: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			Close();
+		}
+		finally
+		{
+			UiFont.Pop(gui);
 		}
 	}
 
@@ -255,11 +261,12 @@ public class MiniMenu : IZeepGUIDrawer
 
 	private void DrawRunOrQuickstart(ImGui gui)
 	{
-		AthController run = Plugin.Instance.Services.RunOverlay.ActiveRun;
+		IHuntRun run = Plugin.Instance.Services.RunOverlay.ActiveRun;
+		RunHudView view = RunHudView.ForFrame(run);
 
-		if (run != null)
+		if (view != null)
 		{
-			DrawRunControls(gui, run);
+			DrawRunControls(gui, run, view);
 
 			return;
 		}
@@ -267,12 +274,12 @@ public class MiniMenu : IZeepGUIDrawer
 		DrawQuickstart(gui);
 	}
 
-	private static void DrawRunControls(ImGui gui, AthController run)
+	private static void DrawRunControls(ImGui gui, IHuntRun run, RunHudView view)
 	{
 		float height = gui.GetRowHeight() * _runTileRows;
 		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), height);
 
-		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, RunHudView.ForFrame(run), _endRunLabel);
+		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, view, _endRunLabel);
 	}
 
 	private void DrawQuickstart(ImGui gui)

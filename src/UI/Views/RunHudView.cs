@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Service;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States.Community;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 
@@ -18,9 +21,15 @@ public class RunHudView
 	/// <summary>What the level fields say while the hunt has no level yet.</summary>
 	private const string _placeholder = "-";
 
+	/// <summary>The last seconds of a Community Hunt's clock, which warn like a singleplayer run's.</summary>
+	private const double _finalSeconds = 10d;
+
+	/// <summary>The last minute of a Community Hunt's clock, which turns it red.</summary>
+	private const double _lowSeconds = 60d;
+
 	private static int _frame = -1;
 
-	private static AthController _run;
+	private static IHuntRun _run;
 	private static RunHudView _view;
 
 	private RunHudView()
@@ -31,6 +40,9 @@ public class RunHudView
 	public bool HasLevel { get; private set; }
 
 	public bool Paused { get; private set; }
+
+	/// <summary>Whether this player may act on the hunt: always in singleplayer, only the host in a Community Hunt.</summary>
+	public bool Controls { get; private set; }
 
 	/// <summary>The clock ran out mid-attempt: the attempt still counts, a respawn ends the run.</summary>
 	public bool Overtime { get; private set; }
@@ -100,14 +112,14 @@ public class RunHudView
 
 	public RunWarning Warning { get; private set; }
 
-	public static RunHudView ForFrame(AthController run)
+	public static RunHudView ForFrame(IHuntRun run)
 	{
 		if (_frame == Time.frameCount && ReferenceEquals(_run, run))
 		{
 			return _view;
 		}
 
-		_view = From(run);
+		_view = run?.Hud();
 		_frame = Time.frameCount;
 		_run = run;
 
@@ -121,20 +133,14 @@ public class RunHudView
 		_view = null;
 	}
 
-	private static RunHudView From(AthController run)
+	public static RunHudView From(AthController run)
 	{
-		AthCtx ctx = run?.Ctx;
-
-		if (ctx == null)
-		{
-			return null;
-		}
-
+		AthCtx ctx = run.Ctx;
 		Level level = ctx.CurrentLevel;
 
 		if (level == null)
 		{
-			return Waiting(ctx);
+			return Waiting(ctx, ctx.GetClockTime(), ctx.GetBudget(), ctx.Settings.Timed, true);
 		}
 
 		bool paused = ctx.IsPaused;
@@ -149,6 +155,7 @@ public class RunHudView
 		return new RunHudView
 		{
 			HasLevel = true,
+			Controls = true,
 			Paused = paused,
 			Overtime = ctx.Overtime,
 			Over = ctx.IsOver,
@@ -161,7 +168,7 @@ public class RunHudView
 			AuthorMedals = ctx.AuthorMedals - UnsettledCount(ctx, level, LevelStatus.Target),
 			GoldMedals = ctx.GoldMedals - UnsettledCount(ctx, level, LevelStatus.Second),
 			Penalties = ctx.Penalties - UnsettledCount(ctx, level, LevelStatus.Failed),
-			NextSkip = NextSkipLabel(ctx, skip),
+			NextSkip = NextSkipLabel(skip, ctx.PenaltyTimeInMilliseconds, ctx.IsOver),
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
 			Warning = WarningOf(ctx),
@@ -181,22 +188,80 @@ public class RunHudView
 		};
 	}
 
+	/// <summary>
+	///     A player's part in a Community Medal Hunt: the team's clock, score and skip from the server message, the
+	///     level, its attempts and times from the player's own run. Only the host gets the controls.
+	/// </summary>
+	public static RunHudView FromCommunity(AthCtx ctx, CommunityWatch watch, bool controls)
+	{
+		CommunityMessage message = watch.Message;
+
+		if (message == null)
+		{
+			return null;
+		}
+
+		Level level = ctx.CurrentLevel;
+		TimeSpan clock = watch.Clock;
+
+		if (level == null)
+		{
+			return Waiting(ctx, clock, 0d, !message.CountsUp, controls);
+		}
+
+		bool running = GameStateObserver.IsRacing && !message.Paused && !message.IsOver;
+		SkipKind skip = CommunitySkip(message, clock);
+
+		return new RunHudView
+		{
+			HasLevel = true,
+			Controls = controls,
+			Paused = message.Paused,
+			Overtime = message.Overtime,
+			Over = message.IsOver,
+			Running = running,
+			Timed = !message.CountsUp,
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
+			TimeColour = CommunityTimeColour(message, clock, running),
+			AuthorMedals = message.TeamScore,
+			GoldMedals = message.Golds,
+			Penalties = message.Penalties,
+			NextSkip = NextSkipLabel(skip, message.PenaltyMs, message.IsOver),
+			NextSkipKind = skip,
+			SkipCostColour = SkipTypeColour(skip),
+			Warning = CommunityWarning(message, clock),
+			Attempts = level.Attempt,
+			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
+			LevelName = level.Name,
+			Author = level.Author,
+			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
+			TargetName = ctx.Settings.GoalName,
+			SkipTime = TimeFormatter.FormatTime(level.SkipTime),
+			SkipName = ctx.Settings.SkipName,
+			Goal = ctx.Settings.Goal,
+			SkipMedal = ctx.Settings.SkipMedal,
+			SkipOwned = level.SecondAcquired,
+			TargetOwned = level.TargetAcquired || level.TakenByTeam
+		};
+	}
+
 	private static string ReleasedOf(AthController run, Level level)
 	{
-		DateTime? created = run.RandomLevels.Drawn(level.LevelUid)?.CreatedAt;
+		DateTime? created = run.Drawn(level.LevelUid)?.CreatedAt;
 
 		return created?.ToString("yyyy-MM-dd");
 	}
 
-	/// <summary>The run before its first level: the whole hour left, nothing won, nothing to skip.</summary>
-	private static RunHudView Waiting(AthCtx ctx)
+	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
+	private static RunHudView Waiting(AthCtx ctx, TimeSpan clock, double budget, bool timed, bool controls)
 	{
 		return new RunHudView
 		{
-			Timed = ctx.Settings.Timed,
-			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, ctx.GetClockTime().TotalMilliseconds)),
+			Controls = controls,
+			Timed = timed,
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
 			TimeColour = Color.Style.Text.Muted,
-			Minute = MinuteOf(ctx.GetBudget()),
+			Minute = MinuteOf(budget),
 			NextSkip = _placeholder,
 			SkipCostColour = Color.Style.Text.Muted,
 			LevelDuration = _placeholder,
@@ -379,14 +444,62 @@ public class RunHudView
 	}
 
 	/// <summary>What skipping this level right now would do. Why it is free, the button shows as a picture.</summary>
-	private static string NextSkipLabel(AthCtx ctx, SkipKind skip)
+	private static string NextSkipLabel(SkipKind skip, int penaltyMs, bool over)
 	{
 		return skip switch
 		{
-			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(ctx.PenaltyTimeInMilliseconds),
-			SkipKind.EndsRun => ctx.IsOver ? "Run over" : "Ends run",
+			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(penaltyMs),
+			SkipKind.EndsRun => over ? "Run over" : "Ends run",
 			_ => "Free"
 		};
+	}
+
+	/// <summary>The host's price for a skip, which ends the hunt once the penalty would empty the clock.</summary>
+	private static SkipKind CommunitySkip(CommunityMessage message, TimeSpan clock)
+	{
+		if (message.Overtime || message.IsOver)
+		{
+			return SkipKind.EndsRun;
+		}
+
+		bool emptiesClock = !message.CountsUp && clock.TotalMilliseconds <= message.PenaltyMs;
+
+		return message.NextSkip == SkipKind.Penalty && emptiesClock ? SkipKind.EndsRun : message.NextSkip;
+	}
+
+	/// <summary>Red once the hunt is over, in overtime or in its last minute; dim while nobody races.</summary>
+	private static Color32 CommunityTimeColour(CommunityMessage message, TimeSpan clock, bool running)
+	{
+		if (message.IsOver || message.Overtime)
+		{
+			return Color.Style.Status.Danger;
+		}
+
+		if (!running)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		bool low = !message.CountsUp && clock.TotalSeconds < _lowSeconds;
+
+		return low ? Color.Style.Status.Danger : Color.Style.Status.Good;
+	}
+
+	private static RunWarning CommunityWarning(CommunityMessage message, TimeSpan clock)
+	{
+		if (message.IsOver)
+		{
+			return RunWarning.None;
+		}
+
+		if (message.Overtime)
+		{
+			return RunWarning.Overtime;
+		}
+
+		bool final = !message.CountsUp && clock.TotalSeconds <= _finalSeconds;
+
+		return final ? RunWarning.FinalSeconds : RunWarning.None;
 	}
 
 	private static Color32 SkipTypeColour(SkipKind skip)

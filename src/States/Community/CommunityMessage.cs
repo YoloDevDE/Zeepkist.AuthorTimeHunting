@@ -1,49 +1,144 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
+using UnityEngine;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.States.Community;
 
 /// <summary>
-///     One server message of a Community Medal Hunt. The host writes it for everyone to read; a client's mod reads
-///     it back to draw the hunt's HUD. Example: <c>[ATH] AT 00:42.310 | Team 7 | 23 min left | Snipe 18 s</c>.
+///     One server message of a Community Medal Hunt. The host writes it for everyone to read: the medal and the clock
+///     big, what the team has and what a skip costs, who took the level. A client's mod reads it back from the hidden block in
+///     front, which opens with <c>[ATH] AT 00:42.310 | 7 ATs collected | 23:05 left | Snipe 0:18 || ...</c>. Times
+///     left are whole seconds, never milliseconds.
 /// </summary>
 public class CommunityMessage
 {
-	/// <summary>Opens every message, so a client's mod can tell a Community Hunt lobby.</summary>
+	/// <summary>Opens every message, at size 0, so a client's mod can tell a Community Hunt lobby.</summary>
 	public const string Tag = "[ATH]";
+
+	/// <summary>
+	///     The block at size 0 every message opens with: the tag, the hunt as plain text, then what only a client's mod
+	///     needs - the free skip medal and its time, every player's medals by Steam id, what a skip costs with the
+	///     golds and penalties so far, and who took the level:
+	///     <c>[ATH] ... || G 00:40.123 | 7656119...:3 | Penalty 300000 2 1 | 7656119...</c>.
+	/// </summary>
+	private const string _hiddenOpen = "<size=0%>" + Tag;
+
+	private const string _hiddenClose = "</size>";
+
+	/// <summary>Ends the hunt's plain text in the hidden block, before what only a client's mod needs.</summary>
+	private const string _dataEnd = " || ";
+
+	private const string _lineBreak = "<br>";
+
+	/// <summary>The server message centers by default, which leaves lines of different lengths all over the place.</summary>
+	private const string _alignLeft = "<align=left>";
+
+	private const string _alignEnd = "</align>";
 
 	private const string _separator = " | ";
 
-	private const string _teamPrefix = "Team ";
+
+	/// <summary>The game's own sprite sheet with its medals, which every player has. It goes up to Apex.</summary>
+	private const string _medalSheet = "zeepkist2";
+
+	/// <summary>World Record has no sprite of its own: the Apex medal, tinted red.</summary>
+	private const string _worldRecordTint = "#FF3B3B";
+
+	private const string _collectedSuffix = " collected";
+
+	/// <summary>The medal and the clock, the line everyone looks for.</summary>
+	private const string _bigSize = "<size=125%>";
+
+	private const string _smallSize = "<size=90%>";
+
+	private const string _sizeEnd = "</size>";
+
+	/// <summary>Where the clock starts on the big line, so it stays put while the medal's time changes.</summary>
+	private const string _clockColumn = "<pos=58%>";
 
 	private const string _leftSuffix = " left";
+
+	private const string _playedSuffix = " played";
+
+	private const string _overtime = "Overtime";
 
 	private const string _snipePrefix = "Snipe ";
 
 	private const string _nextPrefix = "Next level in ";
 
-	private const string _overPrefix = "Hunt over - ";
+	private const string _over = "Hunt over";
+
+	private const string _overPrefix = _over + " - ";
 
 	private const string _paused = "Paused";
 
-	private const string _minutes = " min";
-
-	private const string _seconds = " s";
-
 	private static readonly string[] _timeFormats = [@"mm\:ss\.fff", @"hh\:mm\:ss\.fff"];
+
+	/// <summary>The colors of ATH's HUD, which stays dark over the race whatever the theme.</summary>
+	private static readonly Color32 _text = Color.HudStyle.Text.Default;
+
+	private static readonly Color32 _dim = Color.HudStyle.Text.Muted;
+
+	private static readonly Color32 _alert = Color.HudStyle.Status.Bad;
+
+	private static readonly Color32 _calm = Color.HudStyle.Status.Close;
+
+	private static readonly string _header =
+		$"<size=80%><b>{Tinted(Color.HudZeepkist.Medal.AuthorText, "ATH")}</b> {Tinted(_dim, "COMMUNITY MEDAL HUNT")}</size>";
+
+	private static readonly string _dot = Tinted(_dim, " · ");
+
+	/// <summary>Opens the first line in place of the header, which would cost the small message box a line.</summary>
+	private static readonly string _brand = $"<b>{Tinted(Color.HudZeepkist.Medal.AuthorText, "ATH")}</b>  ";
 
 	public HuntMedal Goal { get; set; }
 
 	/// <summary>What the goal takes on the level being raced, in seconds.</summary>
 	public double TargetTime { get; set; }
 
+	/// <summary>The free skip medal and what it takes on the level, in seconds; 0 when the hunt has none.</summary>
+	public HuntMedal SkipMedal { get; set; }
+
+	public double SkipTime { get; set; }
+
+	/// <summary>The levels the team took, shown as the goal medals it collected.</summary>
 	public int TeamScore { get; set; }
 
-	/// <summary>The hunt's time left, in whole minutes - or whole seconds in the last minute.</summary>
+	/// <summary>The lines under the hunt: who took the level, or the titles once it is over. Only drawn, never read back.</summary>
+	public IReadOnlyList<string> Leaders { get; set; } = [];
+
+	/// <summary>How many levels the hunt has started. Only drawn.</summary>
+	public int LevelNumber { get; set; }
+
+	/// <summary>Whether the hunt has a free skip medal, so the levels left with it are counted. Only drawn.</summary>
+	public bool HasSkipMedal { get; set; }
+
+	/// <summary>Whether the hunt starts with free skips, so the ones left are counted. Only drawn.</summary>
+	public bool HasFreeSkips { get; set; }
+
+	/// <summary>The free skips the team has left. Only drawn.</summary>
+	public int FreeSkips { get; set; }
+
+	/// <summary>How many players a quota needs with the medal before the next level; 0 without a quota. Only drawn.</summary>
+	public int QuotaNeed { get; set; }
+
+	/// <summary>Every player with medals, by Steam id. The game's championship points drift from them.</summary>
+	public Dictionary<ulong, int> Medals { get; set; } = new();
+
+	/// <summary>The hunt's time left in whole seconds - or on a hunt without a clock the time played.</summary>
 	public TimeSpan Clock { get; set; }
+
+	/// <summary>The hunt has no clock: <see cref="Clock" /> is the time played and counts up.</summary>
+	public bool CountsUp { get; set; }
+
+	/// <summary>The clock is out, but a racer can still beat the target.</summary>
+	public bool Overtime { get; set; }
 
 	/// <summary>The snipe window's time left, or null while it is not open.</summary>
 	public TimeSpan? Snipe { get; set; }
@@ -54,24 +149,62 @@ public class CommunityMessage
 	/// <summary>The host stopped the clock: every countdown stands still.</summary>
 	public bool Paused { get; set; }
 
-	/// <summary>Who won, once the hunt is over; null while it runs.</summary>
+	/// <summary>What leaving the level would cost right now, and the penalty a skip without a free one pays.</summary>
+	public SkipKind NextSkip { get; set; }
+
+	public int PenaltyMs { get; set; }
+
+	/// <summary>The levels the team left for free with the free skip medal, and the skips that cost the penalty.</summary>
+	public int Golds { get; set; }
+
+	public int Penalties { get; set; }
+
+	/// <summary>Who took the level being raced, by Steam id, first one first.</summary>
+	public IReadOnlyList<ulong> LevelMedalists { get; set; } = [];
+
+	/// <summary>How the hunt ended, once it is over; null while it runs.</summary>
 	public string Result { get; set; }
 
 	public bool IsOver => Result != null;
 
+	/// <summary>
+	///     Whether <paramref name="text" /> is a Community Hunt's message, without reading it: the game runs every
+	///     server message through its word filter before it shows it, which may change what a read needs.
+	/// </summary>
+	public static bool IsHunt(string text)
+	{
+		return text != null && text.StartsWith(_hiddenOpen);
+	}
+
 	/// <summary>The message <paramref name="text" /> carries, or null when it is no Community Hunt message.</summary>
 	public static CommunityMessage Read(string text)
 	{
-		if (text == null || !text.StartsWith(Tag + " "))
+		if (text == null || !text.StartsWith(_hiddenOpen))
 		{
 			return null;
 		}
 
-		string[] parts = text.Substring(Tag.Length + 1).Split([_separator], StringSplitOptions.None);
+		int hiddenEnd = text.IndexOf(_hiddenClose, StringComparison.Ordinal);
+
+		if (hiddenEnd < 0)
+		{
+			return null;
+		}
+
+		string hidden = text.Substring(_hiddenOpen.Length, hiddenEnd - _hiddenOpen.Length);
+		string[] sections = hidden.Split([_dataEnd], StringSplitOptions.None);
+
+		if (sections.Length < 2)
+		{
+			return null;
+		}
+
+		string[] parts = Split(sections[0]);
+		string[] hiddenParts = Split(sections[1]);
 
 		try
 		{
-			return Parse(parts);
+			return WithHidden(WithSkip(Parse(parts), hiddenParts[0]), hiddenParts);
 		}
 		catch (FormatException e)
 		{
@@ -81,48 +214,318 @@ public class CommunityMessage
 		}
 	}
 
-	/// <summary>A time left as the message carries it: minutes, and seconds once less than a minute is left.</summary>
+	/// <summary>The message while the host's lobby gathers, before the hunt. It carries no hunt to read back.</summary>
+	public static string Waiting()
+	{
+		string waiting = $"<b>Starting soon</b> {Tinted(_dim, "- join and get ready")}";
+
+		return $"{_alignLeft}{_header}{_lineBreak}{Tinted(_text, waiting)}{_alignEnd}";
+	}
+
+	/// <summary>A medal as a sprite every player's game can draw. Any Time has none.</summary>
+	public static string MedalSprite(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => $"<sprite=\"{_medalSheet}\" name=\"ApexMedal\" tint=1 color={_worldRecordTint}>",
+			HuntMedal.AnyTime => "",
+			_ => $"<sprite=\"{_medalSheet}\" name=\"{medal}Medal\">"
+		};
+	}
+
+	/// <summary>A time as the message carries it: "23:05", "1:02:00", whole seconds rounded down like the race clock.</summary>
 	public static string Short(TimeSpan time)
 	{
 		if (time <= TimeSpan.Zero)
 		{
-			return "0" + _seconds;
+			return "0:00";
 		}
 
-		if (time.TotalSeconds < 60)
-		{
-			return (int)Math.Ceiling(time.TotalSeconds) + _seconds;
-		}
+		TimeSpan whole = TimeSpan.FromSeconds(Math.Floor(time.TotalSeconds));
 
-		return (int)Math.Ceiling(time.TotalMinutes) + _minutes;
+		return whole.TotalHours >= 1 ? whole.ToString(@"h\:mm\:ss") : whole.ToString(@"m\:ss");
 	}
 
 	public string Write()
 	{
-		string team = _teamPrefix + TeamScore;
+		string hidden = $"{_hiddenOpen} {string.Join(_separator, DataParts())}{_dataEnd}{SkipPart()}{_separator}"
+		                + $"{MedalsPart()}{_separator}{CostPart()}{_separator}{string.Join(" ", LevelMedalists)}{_hiddenClose}";
+		List<string> lines = IsOver ? OverLines() : RunningLines();
+
+		return $"{hidden}{_alignLeft}{_brand}{string.Join(_lineBreak, lines)}{_alignEnd}";
+	}
+
+	/// <summary><paramref name="text" /> in <paramref name="color" />, as a TextMeshPro tag.</summary>
+	public static string Tinted(Color32 color, string text)
+	{
+		return $"<{Color.ToHex(color)}>{text}</color>";
+	}
+
+	/// <summary>Many of a medal, the way the hunt counts them: "ATs", "WRs", "Golds".</summary>
+	public static string Plural(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.Gold => "Golds",
+			HuntMedal.Silver => "Silvers",
+			HuntMedal.Bronze => "Bronzes",
+			HuntMedal.AnyTime => "levels",
+			_ => RunSettings.LabelOf(medal) + "s"
+		};
+	}
+
+	/// <summary>The hunt as plain text for a client's mod: target, team, clock and the countdown - or the result.</summary>
+	private string[] DataParts()
+	{
+		string team = $"{TeamScore} {Plural(Goal)}{_collectedSuffix}";
 
 		if (IsOver)
 		{
-			return $"{Tag} {_overPrefix}{Result}{_separator}{team}";
+			return [_overPrefix + Result, team];
 		}
 
-		string message = $"{Tag} {RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}{_separator}{team}"
-		                 + $"{_separator}{Short(Clock)}{_leftSuffix}";
+		string target = $"{RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}";
+		string countdown = CountdownData();
 
+		return countdown == null ? [target, team, ClockData()] : [target, team, ClockData(), countdown];
+	}
+
+	/// <summary>Paused, the snipe window, or the time to the next level; null when there is none.</summary>
+	private string CountdownData()
+	{
 		if (Paused)
 		{
-			return message + _separator + _paused;
+			return _paused;
 		}
 
 		if (Snipe != null)
 		{
-			return message + _separator + _snipePrefix + Short(Snipe.Value);
+			return _snipePrefix + Short(Snipe.Value);
 		}
 
-		if (NextLevel != null)
+		return NextLevel == null ? null : _nextPrefix + Short(NextLevel.Value);
+	}
+
+	private string ClockData()
+	{
+		if (Overtime)
 		{
-			return message + _separator + _nextPrefix + Short(NextLevel.Value);
+			return _overtime;
 		}
+
+		return CountsUp ? Short(Clock) + _playedSuffix : Short(Clock) + _leftSuffix;
+	}
+
+	/// <summary>
+	///     The running hunt for everyone, in as few lines as the small message box allows: the medal, the clock and
+	///     the countdown big, then what the team has and what a skip costs, then who took the level.
+	/// </summary>
+	private List<string> RunningLines()
+	{
+		string target = $"{MedalSprite(Goal)} <b>{RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}</b>";
+		List<string> clock = [ClockShown()];
+		string countdown = CountdownShown();
+
+		if (countdown != null)
+		{
+			clock.Add(countdown);
+		}
+
+		if (QuotaNeed > 0)
+		{
+			clock.Add($"{Strong(LevelMedalists.Count)}{Tinted(_dim, $"/{QuotaNeed} have it")}");
+		}
+
+		List<string> lines =
+		[
+			$"{_bigSize}{Tinted(_text, target)}{_clockColumn}{string.Join(_dot, clock)}{_sizeEnd}", TeamLine()
+		];
+
+		lines.AddRange(Leaders.Select(leader => $"{_smallSize}{leader}{_sizeEnd}"));
+
+		return lines;
+	}
+
+	/// <summary>The end for everyone: the result big, what the team collected, then the titles.</summary>
+	private List<string> OverLines()
+	{
+		List<string> lines =
+		[
+			$"{_bigSize}{Tinted(_text, $"<b>{_over}</b>")}{_sizeEnd}",
+			$"{Tinted(_text, $"<b>{TeamScore}</b>")} {Tinted(_dim, Plural(Goal) + _collectedSuffix)}{_dot}"
+			+ Tinted(_text, Result)
+		];
+
+		lines.AddRange(Leaders);
+
+		return lines;
+	}
+
+	/// <summary>
+	///     "Team 8 ATs · Level 16 · Gold 2 · Penalties 1 · Skip -5:00": what the team has, the free skip medal's and the
+	///     penalties' counts where the rules have them, and what leaving the level would cost.
+	/// </summary>
+	private string TeamLine()
+	{
+		List<string> parts =
+		[
+			$"{Tinted(_dim, "Team")} {Strong(TeamScore)} {Tinted(_dim, Plural(Goal))}",
+			$"{Tinted(_dim, "Level")} {Strong(LevelNumber)}"
+		];
+
+		if (HasSkipMedal)
+		{
+			parts.Add($"{MedalSprite(SkipMedal)} {Strong(Golds)}");
+		}
+
+		if (HasFreeSkips)
+		{
+			parts.Add($"{Tinted(_dim, "Free skips")} {Strong(FreeSkips)}");
+		}
+
+		if (!CountsUp && PenaltyMs > 0)
+		{
+			parts.Add($"{Tinted(_dim, "Penalties")} {Strong(Penalties)}");
+		}
+
+		string skip = SkipShown();
+
+		if (skip != null)
+		{
+			parts.Add(skip);
+		}
+
+		return string.Join(_dot, parts);
+	}
+
+	private static string Strong(int count)
+	{
+		return Tinted(_text, $"<b>{count.ToString(CultureInfo.InvariantCulture)}</b>");
+	}
+
+	/// <summary>What leaving the level would cost the team right now; null once the team has it.</summary>
+	private string SkipShown()
+	{
+		string price = NextSkip switch
+		{
+			SkipKind.Gold => Tinted(_calm, $"<b>free</b> ({RunSettings.LabelOf(SkipMedal)})"),
+			SkipKind.FreeSkip => Tinted(_calm, $"<b>free</b> ({FreeSkips} left)"),
+			SkipKind.Penalty => Tinted(_alert, $"<b>-{Short(TimeSpan.FromMilliseconds(PenaltyMs))}</b>"),
+			SkipKind.None => Tinted(_calm, "<b>free</b>"),
+			_ => null
+		};
+
+		return price == null ? null : $"{Tinted(_dim, "Skip")} {price}";
+	}
+
+	/// <summary>Paused, the snipe window in red, or the time to the next level; null when there is none.</summary>
+	private string CountdownShown()
+	{
+		if (Paused)
+		{
+			return Tinted(_calm, $"<b>{_paused}</b>");
+		}
+
+		if (Snipe != null)
+		{
+			return Tinted(_alert, $"{_snipePrefix}<b>{Short(Snipe.Value)}</b>");
+		}
+
+		if (NextLevel == null)
+		{
+			return null;
+		}
+
+		return $"{Tinted(_dim, _nextPrefix.Trim())} {Tinted(_text, $"<b>{Short(NextLevel.Value)}</b>")}";
+	}
+
+	/// <summary>The clock, red in its last minute: time left, time played, or overtime.</summary>
+	private string ClockShown()
+	{
+		if (Overtime)
+		{
+			return Tinted(_alert, $"<b>{_overtime}</b>");
+		}
+
+		if (CountsUp)
+		{
+			return $"{Tinted(_text, $"<b>{Short(Clock)}</b>")} {Tinted(_dim, _playedSuffix.Trim())}";
+		}
+
+		string time = Tinted(Clock.TotalSeconds < 60 ? _alert : _text, $"<b>{Short(Clock)}</b>");
+
+		return $"{time} {Tinted(_dim, _leftSuffix.Trim())}";
+	}
+
+	/// <summary>"G 00:40.123", or nothing when the hunt has no free skip medal.</summary>
+	private string SkipPart()
+	{
+		return SkipTime > 0d ? $"{RunSettings.LabelOf(SkipMedal)} {TimeFormatter.FormatTime(SkipTime)}" : "";
+	}
+
+	/// <summary>"7656119...:3 7656119...:1": each player's Steam id and medals.</summary>
+	private string MedalsPart()
+	{
+		return string.Join(" ", Medals.Select(pair => $"{pair.Key.ToString(CultureInfo.InvariantCulture)}:"
+		                                              + pair.Value.ToString(CultureInfo.InvariantCulture)));
+	}
+
+	/// <summary>"Penalty 300000 2 1": the next skip, the penalty, the golds and the penalties so far.</summary>
+	private string CostPart()
+	{
+		return $"{NextSkip} {PenaltyMs.ToString(CultureInfo.InvariantCulture)} "
+		       + $"{Golds.ToString(CultureInfo.InvariantCulture)} {Penalties.ToString(CultureInfo.InvariantCulture)}";
+	}
+
+	private static string[] Split(string part)
+	{
+		return part.Split([_separator], StringSplitOptions.None).Select(piece => piece.Trim()).ToArray();
+	}
+
+	private static Dictionary<ulong, int> ReadMedals(string part)
+	{
+		return part.Split([' '], StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split(':'))
+			.ToDictionary(pair => ulong.Parse(pair[0], CultureInfo.InvariantCulture),
+				pair => int.Parse(pair[1], CultureInfo.InvariantCulture));
+	}
+
+	/// <summary>The hidden parts after the free skip medal: the medals, the skip's cost and who took the level.</summary>
+	private static CommunityMessage WithHidden(CommunityMessage message, string[] hiddenParts)
+	{
+		message.Medals = hiddenParts.Length < 2 ? new Dictionary<ulong, int>() : ReadMedals(hiddenParts[1]);
+
+		if (hiddenParts.Length < 4)
+		{
+			return message;
+		}
+
+		string[] cost = hiddenParts[2].Split(' ');
+
+		if (cost.Length < 4 || !Enum.IsDefined(typeof(SkipKind), cost[0]))
+		{
+			throw new FormatException($"'{hiddenParts[2]}' is no skip cost.");
+		}
+
+		message.NextSkip = (SkipKind)Enum.Parse(typeof(SkipKind), cost[0]);
+		message.PenaltyMs = int.Parse(cost[1], CultureInfo.InvariantCulture);
+		message.Golds = int.Parse(cost[2], CultureInfo.InvariantCulture);
+		message.Penalties = int.Parse(cost[3], CultureInfo.InvariantCulture);
+		message.LevelMedalists = hiddenParts[3].Split([' '], StringSplitOptions.RemoveEmptyEntries)
+			.Select(id => ulong.Parse(id, CultureInfo.InvariantCulture)).ToList();
+
+		return message;
+	}
+
+	private static CommunityMessage WithSkip(CommunityMessage message, string hidden)
+	{
+		if (hidden == "")
+		{
+			return message;
+		}
+
+		CommunityMessage skip = Target(hidden);
+		message.SkipMedal = skip.Goal;
+		message.SkipTime = skip.TargetTime;
 
 		return message;
 	}
@@ -141,7 +544,7 @@ public class CommunityMessage
 
 		CommunityMessage message = Target(parts[0]);
 		message.TeamScore = Team(parts[1]);
-		message.Clock = Time(Without(parts[2], "", _leftSuffix));
+		ReadClock(message, parts[2]);
 
 		if (parts.Length < 4)
 		{
@@ -188,20 +591,44 @@ public class CommunityMessage
 		return new CommunityMessage { Goal = goal, TargetTime = target.TotalSeconds };
 	}
 
+	/// <summary>"7 ATs collected": the count in front.</summary>
 	private static int Team(string part)
 	{
-		return int.Parse(Without(part, _teamPrefix, ""), CultureInfo.InvariantCulture);
+		return int.Parse(part.Split(' ')[0], CultureInfo.InvariantCulture);
 	}
 
-	/// <summary>"23 min" or "18 s".</summary>
+	/// <summary>"23:05" or "1:02:00".</summary>
 	private static TimeSpan Time(string part)
 	{
-		if (part.EndsWith(_minutes))
+		int[] fields = part.Split(':').Select(field => int.Parse(field, CultureInfo.InvariantCulture)).ToArray();
+
+		if (fields.Length < 2 || fields.Length > 3)
 		{
-			return TimeSpan.FromMinutes(int.Parse(Without(part, "", _minutes), CultureInfo.InvariantCulture));
+			throw new FormatException($"'{part}' is no time.");
 		}
 
-		return TimeSpan.FromSeconds(int.Parse(Without(part, "", _seconds), CultureInfo.InvariantCulture));
+		int hours = fields.Length == 3 ? fields[0] : 0;
+
+		return new TimeSpan(hours, fields[fields.Length - 2], fields[fields.Length - 1]);
+	}
+
+	/// <summary>"23:05 left", "12:40 played" or "Overtime".</summary>
+	private static void ReadClock(CommunityMessage message, string part)
+	{
+		if (part == _overtime)
+		{
+			message.Overtime = true;
+			return;
+		}
+
+		if (part.EndsWith(_playedSuffix))
+		{
+			message.CountsUp = true;
+			message.Clock = Time(Without(part, "", _playedSuffix));
+			return;
+		}
+
+		message.Clock = Time(Without(part, "", _leftSuffix));
 	}
 
 	private static string Without(string part, string prefix, string suffix)

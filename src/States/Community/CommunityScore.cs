@@ -17,11 +17,22 @@ public class CommunityScore
 
 	public int Medals { get; private set; }
 
+	/// <summary>The medals that were the first on their level.</summary>
+	public int Firsts { get; private set; }
+
+	/// <summary>The medals that came after someone else already had the level.</summary>
+	public int Snipes => Medals - Firsts;
+
 	public DateTime LastMedalAt { get; private set; }
 
-	public void AddMedal()
+	public void AddMedal(bool first)
 	{
 		Medals++;
 		LastMedalAt = DateTime.UtcNow;
+
+		if (first)
+		{
+			Firsts++;
+		}
 	}
 }

@@ -1,0 +1,185 @@
+using System.Collections.Generic;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.UI.Views;
+using AuthorTimeHunting.Util;
+using Imui.Controls;
+using Imui.Core;
+using UnityEngine;
+using ZeepkistClient;
+
+namespace AuthorTimeHunting.UI.Screens;
+
+/// <summary>
+///     The ATH Menu's History page, as a console game lists past matches: every recorded hunt as a row, and beside
+///     them the card of the one under the pointer or the focus. A press opens its recap.
+/// </summary>
+public class HistoryColumns
+{
+	/// <summary>How much of the page's width the runs take. The card has the rest.</summary>
+	private const float _listShare = 0.42f;
+
+	/// <summary>How tall a run's row is, in rows.</summary>
+	private const float _rowRows = 1.6f;
+
+	/// <summary>The card of <see cref="_selected" />, made once when it is picked.</summary>
+	private ModeDetail _detail;
+
+	/// <summary>B came back from a recap: the next frame puts the focus back on its run.</summary>
+	private bool _refocusRun;
+
+	private IReadOnlyList<HistoryRow> _runs = [];
+
+	/// <summary>The run the card describes, or null for the newest.</summary>
+	private RunRecord _selected;
+
+	/// <summary>Reads the records again, so a hunt finished since the last look shows up.</summary>
+	public void Refresh()
+	{
+		_runs = RunReportView.HistoryOnly(ZeepkistNetwork.LocalPlayer?.Username,
+			Plugin.Instance.Services.History.Records).History;
+		_selected = null;
+		_detail = null;
+	}
+
+	/// <summary>Puts the focus back on the run whose recap was open.</summary>
+	public void Refocus()
+	{
+		_refocusRun = true;
+	}
+
+	/// <returns>The report of the run pressed this frame, else null. The menu shows its recap.</returns>
+	public RunReportView Draw(ImGui gui)
+	{
+		if (_runs.Count == 0)
+		{
+			UiText.Left(gui, "No runs recorded yet.", Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
+
+			return null;
+		}
+
+		ImRect view = gui.Layout.GetBoundsRect();
+		float gap = UiMetrics.Gap(gui) * 2f;
+		float width = view.W * _listShare;
+		RunRecord selected = _selected ?? _runs[0].Record;
+		RunReportView picked = DrawRows(gui, width, selected);
+		ImRect island = new(view.X + width + gap, view.Y, view.W - width - gap, view.H);
+
+		ModeDetailCard.Draw(gui, island, Detail(gui), null);
+
+		return picked;
+	}
+
+	/// <summary>The card of a run: its mode, what it came to, and the rules it ran by.</summary>
+	private static ModeDetail RunDetail(ImGui gui, HistoryRow run)
+	{
+		RunReportView report = HistoryPage.Report(run.Record);
+		RunSettings settings = Plugin.Instance.Services.Gamemodes.ParseCode(run.Record.RuleCode);
+		Texture2D medal = Plugin.Instance.Services.Medals.Of(report.Goal);
+		string description = $"{run.When}. {report.Headline}, {run.GoldMedals} {RunSettings.NameOf(report.SkipMedal)}, "
+		                     + $"{run.Penalties} penalties. {run.Levels} levels, {run.Driven} driven.";
+
+		return new ModeDetail(run.Record.RuleCode, report.Mode ?? run.Gamemode, description, settings,
+			Color.Zeepkist.Medal.Author, (square, colour) => UiWidgets.Medal(gui, square, medal, colour));
+	}
+
+	private RunReportView DrawRows(ImGui gui, float width, RunRecord selected)
+	{
+		RunReportView picked = null;
+
+		foreach (HistoryRow run in _runs)
+		{
+			picked = DrawRow(gui, gui.AddLayoutRect(width, gui.GetRowHeight() * _rowRows), run,
+				ReferenceEquals(run.Record, selected)) ?? picked;
+		}
+
+		return picked;
+	}
+
+	/// <summary>A run: when and what, its author medals at the right. Under the pointer or the focus the card shows it.</summary>
+	private RunReportView DrawRow(ImGui gui, ImRect rect, HistoryRow run, bool selected)
+	{
+		Color32 accent = run.IsCurrent ? Color.Style.Status.Positive : Color.Zeepkist.Medal.Author;
+		CardState state = UiWidgets.MenuRow(gui, rect, $"{run.When}   {run.Gamemode}", accent, selected, true);
+
+		DrawMedals(gui, rect, run);
+		RefocusRun(selected);
+
+		if (state == CardState.Idle)
+		{
+			return null;
+		}
+
+		Select(run);
+
+		if (state != CardState.Pressed)
+		{
+			return null;
+		}
+
+		return HistoryPage.Report(run.Record);
+	}
+
+	/// <summary>The author medal and how many the run took, at the right end of its row.</summary>
+	private static void DrawMedals(ImGui gui, ImRect rect, HistoryRow run)
+	{
+		float pad = UiMetrics.Gap(gui);
+		float icon = rect.H * 0.6f;
+		float text = gui.Style.Layout.TextSize;
+		string count = UiNumbers.Text(run.AuthorMedals);
+		float countWidth = UiText.Width(gui, count, text);
+		Color32 colour = run.AuthorMedals == 0 ? Color.Style.Text.Muted : Color.Zeepkist.Medal.AuthorText;
+		ImRect number = new(rect.Right - pad - countWidth, rect.Y, countWidth, rect.H);
+		ImRect medal = new(number.X - gui.Style.Layout.InnerSpacing - icon, rect.Y + (rect.H - icon) * 0.5f, icon,
+			icon);
+
+		UiWidgets.Medal(gui, medal, Plugin.Instance.Services.Medals.Author, colour);
+		UiText.Right(gui, count, colour, number, text);
+	}
+
+	private void RefocusRun(bool selected)
+	{
+		if (!_refocusRun || !selected)
+		{
+			return;
+		}
+
+		_refocusRun = false;
+		UiFocus.FocusLast();
+	}
+
+	private void Select(HistoryRow run)
+	{
+		if (ReferenceEquals(run.Record, _selected))
+		{
+			return;
+		}
+
+		_selected = run.Record;
+		_detail = null;
+	}
+
+	/// <summary>The card of the selected run, made the first time it is shown.</summary>
+	private ModeDetail Detail(ImGui gui)
+	{
+		if (_detail != null)
+		{
+			return _detail;
+		}
+
+		RunRecord selected = _selected ?? _runs[0].Record;
+
+		foreach (HistoryRow run in _runs)
+		{
+			if (!ReferenceEquals(run.Record, selected))
+			{
+				continue;
+			}
+
+			_detail = RunDetail(gui, run);
+		}
+
+		return _detail;
+	}
+}

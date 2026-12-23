@@ -74,6 +74,19 @@ public class PluginConfig
 			new ConfigDescription("How solid the Level Card's background is, in percent. The text stays as it is.",
 				new AcceptableValueRange<int>(0, 100)));
 
+		CountManualLevels = config.Bind("Community", "Count Manual Levels", true,
+			"A level the host adds to the playlist and skips to by hand joins the Community Medal Hunt like a random "
+			+ "level. Off: the hunt moves the lobby on to its own next level.");
+
+		HideServerMessage = config.Bind("Community", "Hide Server Message", true,
+			"Hides a Community Medal Hunt's server message while ATH draws the hunt itself.");
+
+		LiveTimes = config.Bind("Community", "Live Times", false,
+			"The Team Panel shows the running time of every player driving right now.");
+
+		DebugWhispers = config.Bind("Community", "Debug Whispers", false,
+			"The host gets a copy of every private message the hunt sends to a player, marked [Debug].");
+
 		GraphQlUrl = config.Bind("Backend", "GraphQL URL", "https://graphql.zeepki.st/",
 			"GraphQL endpoint used for level queries.");
 
@@ -121,4 +134,12 @@ public class PluginConfig
 	public ConfigEntry<int> RunBarOpacity { get; }
 
 	public ConfigEntry<int> LevelCardOpacity { get; }
+
+	public ConfigEntry<bool> CountManualLevels { get; }
+
+	public ConfigEntry<bool> HideServerMessage { get; }
+
+	public ConfigEntry<bool> LiveTimes { get; }
+
+	public ConfigEntry<bool> DebugWhispers { get; }
 }

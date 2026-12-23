@@ -194,6 +194,8 @@ public static class ColorExtensions
 			Backdrop = light ? new Color32(236, 238, 242, 242) : new Color32(8, 9, 12, 242);
 			Veil = light ? new Color32(236, 238, 242, 176) : new Color32(8, 9, 12, 176);
 			Shade = light ? new Color32(236, 238, 242, 208) : new Color32(8, 9, 12, 208);
+			Dim = light ? new Color32(236, 238, 242, 130) : new Color32(8, 9, 12, 130);
+			Pattern = light ? new Color32(0, 0, 0, 18) : new Color32(255, 255, 255, 14);
 			Tile = light ? new Color32(0, 0, 0, 20) : new Color32(255, 255, 255, 20);
 			TileHovered = light ? new Color32(0, 0, 0, 44) : new Color32(255, 255, 255, 48);
 			Button = light ? new Color32(226, 229, 235, 255) : new Color32(30, 33, 40, 255);
@@ -221,6 +223,12 @@ public static class ColorExtensions
 		///     The backdrop for a screen the player still has to see past, like the podium's "press Y".
 		/// </summary>
 		public Color32 Shade { get; }
+
+		/// <summary>Laid over the veil, the menu's backdrop: about 85 % dark, the picture still faintly behind it.</summary>
+		public Color32 Dim { get; }
+
+		/// <summary>The tint of the hex grid over the menu's backdrop: a line you notice only when you look for it.</summary>
+		public Color32 Pattern { get; }
 
 		/// <summary>A tile lifted off that backdrop, and the same tile under the pointer.</summary>
 		public Color32 Tile { get; }

@@ -2,7 +2,9 @@ using System;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States.Community;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Screens;
 using AuthorTimeHunting.UI.Toolkit;
@@ -34,7 +36,7 @@ public class ModServices
 
 	public ModServices()
 	{
-		Playlist = new PlaylistService(WorkshopDownloads);
+		Playlist = new PlaylistService(WorkshopDownloads, ServerReplies);
 		Medals = new MedalArt(WorldRecordMedal);
 		RaceTime = new RaceTimeDisplay(Sounds, WorldRecordMedal);
 		Toolbar = new AthToolbar(this);
@@ -47,15 +49,16 @@ public class ModServices
 		Recap = new RecapOverlay(Medals, Sounds);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Recovery = new RecoveryOverlay(MenuBackground);
-		Menu = new AthMenu(MenuBackground, new ResultsScreen(Medals, Sounds));
+		Menu = new AthMenu(MenuBackground, MenuPattern, new ResultsScreen(Medals, Sounds));
 		Watch = new CommunityWatch(GameState);
-		CommunityOverlay = new CommunityOverlay(Watch, Medals);
+		CommunityOverlay = new CommunityOverlay(Watch, Medals, FakePlayers);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
 			RunOverlay, LevelCard, CommunityOverlay, LevelSummary, Recap, Break, Help, Welcome, Menu, MiniMenu, Status, Debug,
-			Loading, Recovery, ResumePrompt
+			Loading, Recovery, ResumePrompt, LobbySetup, LobbyMonitor
 		]);
 		Debug.Cost = FrameCost;
+		CommunityRun = new CommunityRun(this);
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
 		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => ControllerOwned);
 	}
@@ -66,13 +69,16 @@ public class ModServices
 
 	public GamemodeRegistry Gamemodes { get; } = new();
 
-	/// <summary>The rules the next Community Medal Hunt starts with, set on the Play page.</summary>
-	public CommunitySettings Community { get; } = new();
-
 	/// <summary>What the lobby's Community Medal Hunt says on its server message, read for the HUD.</summary>
 	public CommunityWatch Watch { get; }
 
 	public CommunityOverlay CommunityOverlay { get; }
+
+	/// <summary>Made-up players from the Debug Panel, for testing a Community Medal Hunt alone.</summary>
+	public FakePlayers FakePlayers { get; } = new();
+
+	/// <summary>The local player's part in a Community Medal Hunt, for the race timer, the summaries and their sounds.</summary>
+	public CommunityRun CommunityRun { get; }
 
 	public LocalLevelCacheService LocalLevelCache { get; } = new();
 	public GraphQLService GraphQL { get; } = new();
@@ -83,6 +89,8 @@ public class ModServices
 
 	public PlaylistService Playlist { get; }
 
+	public ServerReplyFilter ServerReplies { get; } = new();
+
 	public GameStateObserver GameState { get; } = new();
 
 	public TraceService Trace { get; } = new();
@@ -92,10 +100,19 @@ public class ModServices
 	/// <summary>The popup that offers the run left behind.</summary>
 	public ResumePrompt ResumePrompt { get; } = new();
 
+	/// <summary>The host's window while a Community Medal Hunt's lobby is set up.</summary>
+	public LobbySetupPanel LobbySetup { get; } = new();
+
+	/// <summary>The lobby's name, player count and visibility, live, in a small window.</summary>
+	public LobbyMonitor LobbyMonitor { get; } = new();
+
 	/// <summary>The menu's pages in a small window, for use in a level.</summary>
 	public MiniMenu MiniMenu { get; } = new();
 
 	public StatusWindow Status { get; } = new();
+
+	/// <summary>The singleplayer run being hunted, or null. A Community Hunt is never one.</summary>
+	public AthController SoloRun { get; private set; }
 
 	public RunOverlay RunOverlay { get; }
 
@@ -157,6 +174,9 @@ public class ModServices
 	/// <summary>What the menu, the start of a hunt and the loading screen put behind themselves.</summary>
 	public AthImage MenuBackground { get; } = new("AuthorTimeHunting.MenuBackground.jpg");
 
+	/// <summary>The hex grid tile the menu repeats over its backdrop.</summary>
+	public AthImage MenuPattern { get; } = new("AuthorTimeHunting.MenuPattern.png");
+
 	/// <summary>The game's secret medal, which the world record wears.</summary>
 	public AthImage WorldRecordMedal { get; } = new("AuthorTimeHunting.WorldRecordMedal.png");
 
@@ -189,17 +209,24 @@ public class ModServices
 
 	public void PublishRun(AthController run)
 	{
+		SoloRun = run;
+		ShowHunt(run);
+		Stay.ActiveRun = run;
+		Results.ActiveRun = run;
+		Debug.ActiveRun = run;
+		Status.ActiveRun = run;
+		Loading.ActiveRun = run;
+	}
+
+	/// <summary>Puts a hunt on the Run Bar, the Level Card, the pause menu and the race timer, or takes it off.</summary>
+	public void ShowHunt(IHuntRun run)
+	{
 		RunHudView.Clear();
 
 		RunOverlay.ActiveRun = run;
 		LevelCard.ActiveRun = run;
 		PauseMenu.ActiveRun = run;
-		Stay.ActiveRun = run;
-		Results.ActiveRun = run;
-		Debug.ActiveRun = run;
-		Status.ActiveRun = run;
 		RaceTime.ActiveRun = run;
-		Loading.ActiveRun = run;
 	}
 
 	/// <summary>

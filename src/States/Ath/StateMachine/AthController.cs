@@ -17,7 +17,7 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 ///     The run's state machine. Its frame loop lives in a <see cref="TickBehaviour" />; it subscribes
 ///     to the game's events once and forwards them, so states can never leak a handler.
 /// </summary>
-public class AthController : StateMachineBase
+public class AthController : StateMachineBase, IHuntRun
 {
 	/// <summary>How often the run is written to disk for a resume.</summary>
 	private static readonly TimeSpan _keepInterval = TimeSpan.FromSeconds(5);
@@ -45,8 +45,6 @@ public class AthController : StateMachineBase
 		_behaviour = TickBehaviour.Create(nameof(AthController), TickWhileRunning);
 	}
 
-	public AthCtx Ctx { get; }
-
 	public bool IsTimerRunning { get; private set; }
 
 	/// <summary>The player left the run without ending it: it is kept for a resume instead of being saved.</summary>
@@ -64,6 +62,10 @@ public class AthController : StateMachineBase
 	public bool IsBetweenAttempts =>
 		Ctx.CurrentLevel != null && CurrentLeafState is StateAthWaitingForNextRun or StateAthAuthorTaken;
 
+	private AthState Current => CurrentState as AthState;
+
+	public AthCtx Ctx { get; }
+
 	/// <summary>
 	///     Whether the run drives the level on screen: an attempt counts, or a taken level is driven on by choice.
 	///     Between levels, and on a level Quick Reset is already leaving, nothing is.
@@ -75,7 +77,53 @@ public class AthController : StateMachineBase
 		_ => false
 	};
 
-	private AthState Current => CurrentState as AthState;
+	public LevelItem Drawn(string levelUid)
+	{
+		return RandomLevels.Drawn(levelUid);
+	}
+
+	/// <summary>The full report in the menu, with its tabs, in place of the recap over the race.</summary>
+	public void ShowReport()
+	{
+		Services.Recap.Hide();
+		Services.Results.Show(Report(), false);
+		Ctx.RecapShown = true;
+	}
+
+	public RunHudView Hud()
+	{
+		return RunHudView.From(this);
+	}
+
+	public LevelSummaryView Summary()
+	{
+		return LevelSummaryView.From(Ctx);
+	}
+
+	/// <summary>The Break Screen while the run is on, back to the run during a break.</summary>
+	public void TogglePause()
+	{
+		if (Ctx.IsPaused)
+		{
+			ResumeRun();
+			return;
+		}
+
+		PauseRun();
+	}
+
+	public async void SkipLevel()
+	{
+		try
+		{
+			await Services.Playlist.SkipLevel();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
+			FrogNotification.Error("The skip did not go through");
+		}
+	}
 
 	/// <summary>
 	///     Stops the clock and puts the Break Screen up, with the game held in photo mode behind it so the level
@@ -119,20 +167,6 @@ public class AthController : StateMachineBase
 		Logger.LogInfo("AthStateMachine: Run resumed.");
 	}
 
-	/// <summary>Moves on to the next level, at the Skip button's price.</summary>
-	public async void SkipLevel()
-	{
-		try
-		{
-			await Services.Playlist.SkipLevel();
-		}
-		catch (Exception ex)
-		{
-			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
-			FrogNotification.Error("The skip did not go through");
-		}
-	}
-
 	/// <summary>
 	///     Puts the recap up over the race. Only the first time animates; while it is up, this leaves it as it is,
 	///     so a respawn does not start it over.
@@ -145,14 +179,6 @@ public class AthController : StateMachineBase
 		}
 
 		Services.Recap.Show(this, Report(), !Ctx.RecapShown);
-		Ctx.RecapShown = true;
-	}
-
-	/// <summary>The full report in the menu, with its tabs, in place of the recap over the race.</summary>
-	public void ShowReport()
-	{
-		Services.Recap.Hide();
-		Services.Results.Show(Report(), false);
 		Ctx.RecapShown = true;
 	}
 

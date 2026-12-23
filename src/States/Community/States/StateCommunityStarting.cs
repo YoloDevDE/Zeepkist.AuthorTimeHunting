@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
 using ZeepkistNetworking;
@@ -10,12 +11,10 @@ namespace AuthorTimeHunting.States.Community.States;
 
 /// <summary>
 ///     The hunt's first state: turns the lobby's round timer off, opens the leaderboard for medals and puts the
-///     first level on the playlist - the host's playlist, or a random workshop level.
+///     first level on the playlist - the host's playlist, or a random workshop level with the next one behind it.
 /// </summary>
 public class StateCommunityStarting(CommunityController controller) : CommunityState(controller)
 {
-	private const int _roundTimeSeconds = 86400;
-
 	private CancellationTokenSource _cts;
 
 	public override async void Enter()
@@ -46,7 +45,7 @@ public class StateCommunityStarting(CommunityController controller) : CommunityS
 
 	private async Task Start(CancellationToken stopped)
 	{
-		ZeepkistNetwork.CurrentLobby.RoundTime = _roundTimeSeconds;
+		ZeepkistNetwork.CurrentLobby.RoundTime = PlaylistService.DayLongRoundSeconds;
 		Community.Broadcast.Open();
 
 		OnlineZeeplevel first = await PushFirstLevel();
@@ -62,15 +61,17 @@ public class StateCommunityStarting(CommunityController controller) : CommunityS
 			return await PushPlaylist();
 		}
 
-		OnlineZeeplevel level = await Community.RandomLevels.DrawRandomLevelAsync();
-		await Community.Services.Playlist.StartPlaylist([level]);
+		OnlineZeeplevel first = await Community.Lineup.Draw();
+		OnlineZeeplevel next = await Community.Lineup.Draw();
+		await Community.Services.Playlist.StartPlaylist([first, next]);
+		Community.Lineup.Hold(next, 1);
 
-		return level;
+		return first;
 	}
 
 	private async Task<OnlineZeeplevel> PushPlaylist()
 	{
-		List<OnlineZeeplevel> levels = Community.Ctx.Settings.Levels();
+		List<OnlineZeeplevel> levels = Community.Ctx.Settings.Playlist;
 
 		if (levels.Count == 0)
 		{

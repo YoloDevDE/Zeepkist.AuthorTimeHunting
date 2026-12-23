@@ -9,6 +9,12 @@ public enum LevelAdvance
 	/// <summary>Every level runs the same number of minutes.</summary>
 	FixedTimer,
 
-	/// <summary>The next level comes once enough of the lobby has the medal, or when the level's minutes run out.</summary>
-	Quota
+	/// <summary>
+	///     The next level comes once enough of the lobby has the medal - a share of it or a number of players - or when
+	///     the level's minutes run out, if it has any.
+	/// </summary>
+	Quota,
+
+	/// <summary>Only a skip moves the lobby on, the host's or a vote.</summary>
+	Manual
 }

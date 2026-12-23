@@ -44,7 +44,7 @@ public class AthToolbar : IZeepToolbarDrawer
 	/// <summary>Classic ATH straight away, the same as the menu's Quickstart tile. Gone while a hunt is running.</summary>
 	private void DrawQuickstart(ImGui gui)
 	{
-		if (_services.RunOverlay.ActiveRun != null)
+		if (_services.SoloRun != null)
 		{
 			return;
 		}
@@ -78,6 +78,7 @@ public class AthToolbar : IZeepToolbarDrawer
 		_services.RunOverlay.Visible = Item(gui, "Run Bar", _services.RunOverlay.Visible);
 		_services.LevelCard.Visible = Item(gui, "Level Card", _services.LevelCard.Visible);
 		_services.Status.Visible = Item(gui, "Status", _services.Status.Visible);
+		_services.LobbyMonitor.Visible = Item(gui, "Lobby Monitor", _services.LobbyMonitor.Visible);
 		_services.Welcome.Visible = Item(gui, "Welcome", _services.Welcome.Visible);
 		_services.Help.Visible = Item(gui, "Help", _services.Help.Visible);
 

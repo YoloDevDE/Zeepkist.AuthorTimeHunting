@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
@@ -18,7 +19,6 @@ namespace AuthorTimeHunting.States.Ath.States;
 /// </summary>
 public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(phase, phase.Ath)
 {
-	private const int _roundTimeSeconds = 86400;
 	private const int _retryDelay = 500;
 	private const int _playlistAttempts = 3;
 
@@ -52,7 +52,7 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 
 	private async Task PushPlaylist(CancellationToken stopped)
 	{
-		ZeepkistNetwork.CurrentLobby.RoundTime = _roundTimeSeconds;
+		ZeepkistNetwork.CurrentLobby.RoundTime = PlaylistService.DayLongRoundSeconds;
 
 		if (!AthController.Ctx.Settings.RandomPlaylist)
 		{

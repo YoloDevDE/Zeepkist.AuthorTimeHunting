@@ -278,7 +278,7 @@ public class FinishVerdict
 	/// </summary>
 	private static string Prompt(AthCtx ctx, string key)
 	{
-		if (ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime ||
+		if (ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime || ctx.LobbyMovesOn ||
 		    Plugin.Instance.MyConfig.QuickReset.Value)
 		{
 			return $"<color={_white}>{_press} </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
@@ -287,8 +287,14 @@ public class FinishVerdict
 		return $"<color={_white}>{_pauseThenSkip} {Action(ctx)}</color>";
 	}
 
+	/// <summary>In a Community Medal Hunt the lobby moves on, so a respawn is always another go - until the hunt is over.</summary>
 	private static string Action(AthCtx ctx)
 	{
+		if (ctx.LobbyMovesOn && !ctx.IsOver)
+		{
+			return _tryAgain;
+		}
+
 		if (ctx.Overtime || ctx.IsOver)
 		{
 			return _seeRecap;

@@ -30,4 +30,20 @@ public static class GameFonts
 			return _mono;
 		}
 	}
+
+	/// <summary>
+	///     <paramref name="text" /> without the characters <see cref="Mono" /> cannot draw. The server message is drawn
+	///     in it, and the game logs every character it misses, on every refresh.
+	/// </summary>
+	public static string Printable(string text)
+	{
+		TMP_FontAsset font = Mono;
+
+		if (font == null || text == null)
+		{
+			return text;
+		}
+
+		return new string(text.Where(character => font.HasCharacter(character, true, true)).ToArray());
+	}
 }

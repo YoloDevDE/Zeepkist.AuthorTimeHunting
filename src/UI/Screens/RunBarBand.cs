@@ -1,5 +1,5 @@
 using AuthorTimeHunting.Commands;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -140,7 +140,7 @@ public static class RunBarBand
 	///     The tab and the controls on it, at their place once all the way out. The window around the band is only
 	///     as big as the tab is out, so it shows as much of them as that.
 	/// </summary>
-	public static void DrawTab(ImGui gui, ImRect tab, ImRectRadius radius, Color32 back, AthController run,
+	public static void DrawTab(ImGui gui, ImRect tab, ImRectRadius radius, Color32 back, IHuntRun run,
 		RunHudView view)
 	{
 		float row = gui.GetRowHeight();
@@ -157,13 +157,15 @@ public static class RunBarBand
 		ImRect stop = new(x + step * 2f, y, size, size);
 
 		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
-			    () => UiWidgets.GlyphButton(gui, restart, UiIcon.Restart, Color.Style.Action.Restart, true)))
+			    () => UiWidgets.GlyphButton(gui, restart, UiIcon.Restart, Color.Style.Action.Restart, view.Controls))
+		    && view.Controls)
 		{
 			AthRequests.Restart();
 		}
 
 		if (UiHold.Button(gui, stop, "Hold Stop to stop the hunt",
-			    () => UiWidgets.GlyphButton(gui, stop, UiIcon.Stop, Color.Style.Action.Stop, true)))
+			    () => UiWidgets.GlyphButton(gui, stop, UiIcon.Stop, Color.Style.Action.Stop, view.Controls))
+		    && view.Controls)
 		{
 			AthRequests.Stop();
 		}
@@ -175,7 +177,7 @@ public static class RunBarBand
 	}
 
 	/// <summary>Pause, or once the run is over, the recap.</summary>
-	private static void DrawFirstGlyph(ImGui gui, ImRect rect, AthController run, RunHudView view)
+	private static void DrawFirstGlyph(ImGui gui, ImRect rect, IHuntRun run, RunHudView view)
 	{
 		if (view.Over)
 		{
@@ -185,13 +187,13 @@ public static class RunBarBand
 
 		if (UiWidgets.GlyphButton(gui, rect, view.Paused ? UiIcon.Play : UiIcon.Pause,
 			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause,
-			    ControlPanel.Counting(view) || view.Paused))
+			    ControlPanel.CanPause(view)))
 		{
-			ControlPanel.TogglePause(run, view);
+			run.TogglePause();
 		}
 	}
 
-	private static void DrawRecapGlyph(ImGui gui, ImRect rect, AthController run)
+	private static void DrawRecapGlyph(ImGui gui, ImRect rect, IHuntRun run)
 	{
 		if (!UiWidgets.GlyphButton(gui, rect, UiIcon.Info, Color.Style.Action.Resume, true))
 		{

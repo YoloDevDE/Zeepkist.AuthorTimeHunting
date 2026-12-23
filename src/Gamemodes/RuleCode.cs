@@ -5,8 +5,9 @@ using System.Linq;
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
-///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints". The same rules always give the same code,
-///     and a code gives the rules back without a server. The playlist is not part of it.
+///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints"; a multiplayer hunt adds a sixth for its
+///     lobby and level advance. The same rules always give the same code, and a code gives the rules back without a
+///     server. The playlist is not part of it.
 /// </summary>
 public static class RuleCode
 {
@@ -29,6 +30,9 @@ public static class RuleCode
 	private const int _msPerMinute = 60000;
 
 	private const int _msPerSecond = 1000;
+
+	/// <summary>The words every code has. A multiplayer code has one more.</summary>
+	private const int _singleplayerWords = 5;
 
 	/// <summary>The five word lists hold 2^40 codes: 256 of each word.</summary>
 	private const long _codeMask = (1L << 40) - 1;
@@ -55,8 +59,23 @@ public static class RuleCode
 	/// <summary>The targets or levels a hunt can end after. 0 is never.</summary>
 	public static readonly int[] EndCounts = [0, 1, 3, 5, 10, 15, 20, 25, 30, 50, 100];
 
+	public static readonly int[] SnipeSeconds = [0, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300];
+
+	/// <summary>How long every level runs on a fixed timer.</summary>
+	public static readonly int[] LevelMinutes = [1, 2, 3, 4, 5, 7, 10, 15, 20, 30];
+
+	/// <summary>The most a level runs on a quota. 0 is no limit.</summary>
+	public static readonly int[] QuotaMinutes = [0, 3, 5, 10, 15, 20, 30];
+
+	public static readonly int[] QuotaPercents = [25, 50, 75, 100];
+
+	public static readonly int[] QuotaPlayers = [1, 2, 3, 4, 5];
+
 	private static readonly string[][] _words =
-		[RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Nouns, RuleWords.Verbs];
+	[
+		RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Nouns, RuleWords.Verbs,
+		RuleWords.Nouns
+	];
 
 	public static string Of(RunSettings settings)
 	{
@@ -69,7 +88,9 @@ public static class RuleCode
 			number = number * radices[i] + digits[i];
 		}
 
-		return Spell(Mix(number));
+		string code = Spell(Mix(number));
+
+		return settings.Multiplayer ? code + Capitalized(_words[_singleplayerWords][MultiplayerState(settings)]) : code;
 	}
 
 	/// <summary>
@@ -90,7 +111,14 @@ public static class RuleCode
 			return null;
 		}
 
-		return Read(Unmix(Number(positions)));
+		RunSettings settings = Read(Unmix(Number(positions)));
+
+		if (settings == null || positions.Count == _singleplayerWords)
+		{
+			return settings;
+		}
+
+		return ReadMultiplayer(settings, positions[_singleplayerWords]);
 	}
 
 	/// <summary>
@@ -172,6 +200,53 @@ public static class RuleCode
 	private static int CapChoices(int start)
 	{
 		return ClockMinutes.Length - start + 1;
+	}
+
+	/// <summary>
+	///     The sixth word: the lobby kind, then when the lobby moves on. 85 advances for each of 3 kinds fill 255 of
+	///     the 256 words - public, private, and a third kept free for the separate lobbies of a duel.
+	/// </summary>
+	private static int MultiplayerState(RunSettings settings)
+	{
+		return (int)settings.Lobby * AdvanceStates() + AdvanceState(settings);
+	}
+
+	/// <summary>Manual, each snipe window, each fixed timer, then each quota with each limit.</summary>
+	private static int AdvanceStates()
+	{
+		return 1 + SnipeSeconds.Length + LevelMinutes.Length + QuotaMinutes.Length * QuotaTargets();
+	}
+
+	/// <summary>A quota counts a share of the lobby or a number of players.</summary>
+	private static int QuotaTargets()
+	{
+		return QuotaPercents.Length + QuotaPlayers.Length;
+	}
+
+	private static int AdvanceState(RunSettings settings)
+	{
+		switch (settings.Advance)
+		{
+			case LevelAdvance.SnipeWindow:
+				return 1 + Index(SnipeSeconds, settings.SnipeSeconds);
+			case LevelAdvance.FixedTimer:
+				return 1 + SnipeSeconds.Length + Index(LevelMinutes, settings.LevelMinutes);
+			case LevelAdvance.Quota:
+				return 1 + SnipeSeconds.Length + LevelMinutes.Length
+				       + Index(QuotaMinutes, settings.LevelMinutes) * QuotaTargets() + QuotaTarget(settings);
+			default:
+				return 0;
+		}
+	}
+
+	private static int QuotaTarget(RunSettings settings)
+	{
+		if (settings.QuotaPlayers > 0)
+		{
+			return QuotaPercents.Length + Index(QuotaPlayers, settings.QuotaPlayers);
+		}
+
+		return Index(QuotaPercents, settings.QuotaPercent);
 	}
 
 	private static int EndChoice(RunSettings settings)
@@ -274,6 +349,68 @@ public static class RuleCode
 		return settings;
 	}
 
+	/// <summary>The rules with the sixth word's lobby and level advance, or null for a lobby kind there is none of yet.</summary>
+	private static RunSettings ReadMultiplayer(RunSettings settings, int state)
+	{
+		int lobby = state / AdvanceStates();
+
+		if (!Enum.IsDefined(typeof(LobbyKind), lobby))
+		{
+			return null;
+		}
+
+		settings.Multiplayer = true;
+		settings.Lobby = (LobbyKind)lobby;
+		ReadAdvance(settings, state % AdvanceStates());
+
+		return settings;
+	}
+
+	private static void ReadAdvance(RunSettings settings, int state)
+	{
+		settings.Advance = LevelAdvance.Manual;
+
+		if (state == 0)
+		{
+			return;
+		}
+
+		int rest = state - 1;
+
+		if (rest < SnipeSeconds.Length)
+		{
+			settings.Advance = LevelAdvance.SnipeWindow;
+			settings.SnipeSeconds = SnipeSeconds[rest];
+			return;
+		}
+
+		rest -= SnipeSeconds.Length;
+
+		if (rest < LevelMinutes.Length)
+		{
+			settings.Advance = LevelAdvance.FixedTimer;
+			settings.LevelMinutes = LevelMinutes[rest];
+			return;
+		}
+
+		rest -= LevelMinutes.Length;
+		settings.Advance = LevelAdvance.Quota;
+		settings.LevelMinutes = QuotaMinutes[rest / QuotaTargets()];
+		ReadQuotaTarget(settings, rest % QuotaTargets());
+	}
+
+	private static void ReadQuotaTarget(RunSettings settings, int target)
+	{
+		if (target < QuotaPercents.Length)
+		{
+			settings.QuotaPlayers = 0;
+			settings.QuotaPercent = QuotaPercents[target];
+			return;
+		}
+
+		settings.QuotaPlayers = QuotaPlayers[target - QuotaPercents.Length];
+	}
+
 	private static void ReadEnd(RunSettings settings, int choice)
 	{
 		if (choice >= EndCounts.Length)
@@ -373,7 +510,7 @@ public static class RuleCode
 	{
 		List<string> words = [];
 
-		for (int i = _words.Length - 1; i >= 0; i--)
+		for (int i = _singleplayerWords - 1; i >= 0; i--)
 		{
 			words.Insert(0, Capitalized(_words[i][number % _words[i].Length]));
 			number /= _words[i].Length;
@@ -386,7 +523,7 @@ public static class RuleCode
 	{
 		long number = 0;
 
-		for (int i = 0; i < _words.Length; i++)
+		for (int i = 0; i < _singleplayerWords; i++)
 		{
 			number = number * _words[i].Length + positions[i];
 		}
@@ -396,11 +533,12 @@ public static class RuleCode
 
 	/// <summary>
 	///     The position of each word in <paramref name="letters" />, from the word at <paramref name="word" /> on, or
-	///     null when they are not words of a code. No word starts another of its list, so at most one fits.
+	///     null when they are not words of a code. No word starts another of its list, so at most one fits. A code
+	///     may end after its fifth word.
 	/// </summary>
 	private static List<int> Split(string letters, int word)
 	{
-		if (word == _words.Length)
+		if (word == _words.Length || (word == _singleplayerWords && letters.Length == 0))
 		{
 			return letters.Length == 0 ? [] : null;
 		}

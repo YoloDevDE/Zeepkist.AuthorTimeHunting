@@ -1,5 +1,5 @@
 using System;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -109,7 +109,7 @@ public class RunOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>Starting a hunt arms the bar; the first level is what puts it on screen.</summary>
-	public AthController ActiveRun
+	public IHuntRun ActiveRun
 	{
 		get;
 		set
@@ -171,7 +171,7 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>Fades the bar in whenever a level puts it back on screen.</summary>
 	private void Draw(ImGui gui)
 	{
-		AthController run = ActiveRun;
+		IHuntRun run = ActiveRun;
 		RunHudView view = RunHudView.ForFrame(run);
 
 		if (view == null)
@@ -195,7 +195,7 @@ public class RunOverlay : IZeepGUIDrawer
 	///     The bar in the shape the settings pick. The controls sit next to it inside its window, so growing the
 	///     window while the mouse is in use is what slides them into view.
 	/// </summary>
-	private void DrawWindow(ImGui gui, AthController run, RunHudView view)
+	private void DrawWindow(ImGui gui, IHuntRun run, RunHudView view)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 		RunBarLayout layout = config.RunBarLayout.Value;
@@ -229,7 +229,7 @@ public class RunOverlay : IZeepGUIDrawer
 	///     The L around a corner, in two windows: score and clock along the edge, the skips down the side under the
 	///     clock, and the controls sliding out of the side.
 	/// </summary>
-	private void DrawCorner(ImGui gui, AthController run, RunHudView view, HudVertical vertical,
+	private void DrawCorner(ImGui gui, IHuntRun run, RunHudView view, HudVertical vertical,
 		HudHorizontal horizontal)
 	{
 		float bar = BarHeight(gui);
@@ -263,7 +263,7 @@ public class RunOverlay : IZeepGUIDrawer
 		}
 	}
 
-	private void DrawSideArm(ImGui gui, AthController run, RunHudView view, ImRect rect, bool bottom, float drawer,
+	private void DrawSideArm(ImGui gui, IHuntRun run, RunHudView view, ImRect rect, bool bottom, float drawer,
 		float skips)
 	{
 		if (!BeginArm(gui, rect))
@@ -344,7 +344,7 @@ public class RunOverlay : IZeepGUIDrawer
 	///     at the top of the screen, over it at the bottom. Not drawn at all while fully hidden, so a button cannot be
 	///     clicked through the bar's edge.
 	/// </summary>
-	private void DrawControls(ImGui gui, AthController run, RunHudView view, ImRect bar, bool bottom)
+	private void DrawControls(ImGui gui, IHuntRun run, RunHudView view, ImRect bar, bool bottom)
 	{
 		if (_reveal <= 0f)
 		{

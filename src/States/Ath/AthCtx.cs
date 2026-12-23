@@ -72,6 +72,9 @@ public class AthCtx
 	/// <summary>The clock ran out mid-attempt. The attempt still counts; a respawn ends the run.</summary>
 	public bool Overtime { get; set; }
 
+	/// <summary>The run is a player's part in a Community Medal Hunt: the lobby moves on to the next level, not the player.</summary>
+	public bool LobbyMovesOn { get; set; }
+
 	/// <summary>The run is over and saved. The hunt stays open for the recap until it is ended or restarted.</summary>
 	public bool IsOver { get; set; }
 
@@ -222,6 +225,47 @@ public class AthCtx
 		SeedSplits(level);
 	}
 
+	/// <summary>
+	///     A level of a Community Medal Hunt, hunted for the times the host decided. 0 for <paramref name="skip" /> is
+	///     no free skip medal.
+	/// </summary>
+	public void StartSharedLevel(LevelScriptableObject levelScriptableObject, double target, double skip)
+	{
+		Level level =
+			new(levelScriptableObject, target, skip, 0d, levelScriptableObject.WorkshopID, Settings.TiesCount) { Shared = true };
+
+		level.Start();
+		CurrentLevel = level;
+		Levels.Add(level);
+		LastRunTime = -1;
+		LastRunMedalStatus = LevelStatus.Unknown;
+		LastRunMedalWasNew = false;
+	}
+
+	/// <summary>
+	///     Books a finish on the current level: its time, the medal it took and whether that medal is new, and the
+	///     time gain the first run under the gain's medal earns.
+	/// </summary>
+	public void RecordFinish(float time)
+	{
+		LevelStatus previousStatus = CurrentLevel.Status;
+		bool hadBonus = CurrentLevel.HasBonus;
+
+		CurrentLevel.RecordRun(time);
+		LevelStatus runMedalStatus = CurrentLevel.MedalFor(time);
+
+		LastRunTime = time;
+		LastRunMedalStatus = runMedalStatus;
+		LastRunMedalWasNew = MedalRank(runMedalStatus) > MedalRank(previousStatus);
+
+		if (hadBonus || !CurrentLevel.HasBonus)
+		{
+			return;
+		}
+
+		AddTimeBonus(CurrentLevel);
+	}
+
 	public void ResetRetries()
 	{
 		Retries = _retries;
@@ -284,6 +328,16 @@ public class AthCtx
 	///     The game leaves the workshop id of a level loaded in a lobby at 0, and a resume cannot bring such a level
 	///     back. The level pool knows it for a level it drew, the lobby's playlist, which served the level, for any.
 	/// </summary>
+	private static int MedalRank(LevelStatus status)
+	{
+		return status switch
+		{
+			LevelStatus.Target => 2,
+			LevelStatus.Second => 1,
+			_ => 0
+		};
+	}
+
 	private static ulong WorkshopIdOf(LevelScriptableObject level, LevelItem drawn)
 	{
 		if (level.WorkshopID != 0)

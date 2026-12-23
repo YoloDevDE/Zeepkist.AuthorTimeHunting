@@ -68,20 +68,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 			return;
 		}
 
-		LevelStatus previousStatus = currentLevel.Status;
-		bool hadBonus = currentLevel.HasBonus;
-
-		currentLevel.RecordRun(currentResult.Time);
-		LevelStatus runMedalStatus = currentLevel.MedalFor(currentResult.Time);
-
-		AthController.Ctx.LastRunTime = currentResult.Time;
-		AthController.Ctx.LastRunMedalStatus = runMedalStatus;
-		AthController.Ctx.LastRunMedalWasNew = GetMedalRank(runMedalStatus) > GetMedalRank(previousStatus);
-
-		if (!hadBonus && currentLevel.HasBonus)
-		{
-			AthController.Ctx.AddTimeBonus(currentLevel);
-		}
+		AthController.Ctx.RecordFinish(currentResult.Time);
 
 		if (currentLevel.Status == LevelStatus.Target)
 		{
@@ -231,15 +218,5 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		double spent = Time.realtimeSinceStartupAsDouble - Time.unscaledTimeAsDouble;
 
 		Logger.LogInfo($"StateAthWaitingForFinish: The finish frame was {spent * 1000d:F0} ms old when ATH got it.");
-	}
-
-	private static int GetMedalRank(LevelStatus status)
-	{
-		return status switch
-		{
-			LevelStatus.Target => 2,
-			LevelStatus.Second => 1,
-			_ => 0
-		};
 	}
 }

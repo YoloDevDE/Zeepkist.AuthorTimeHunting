@@ -38,7 +38,16 @@ public static class UiFocus
 
 	private static readonly Dictionary<uint, ImRect> _rects = new();
 
+	/// <summary>Where the focus lands when a move comes into a column from outside: the column's selected row.</summary>
+	private static readonly List<(ImRect Area, uint Id)> _entries = [];
+
 	private static bool _accept;
+
+	/// <summary>
+	///     A widget already took this frame's A. A press that opens a page moves the focus onto the page in the same
+	///     frame, and its first widget must not take the same A again.
+	/// </summary>
+	private static bool _acceptTaken;
 
 	/// <summary>A only counts once it has been let go after the menu opened, or the press that opened it clicks too.</summary>
 	private static bool _armed;
@@ -46,6 +55,15 @@ public static class UiFocus
 	private static bool _drawing;
 
 	private static uint _focused;
+
+	/// <summary>The next widget to register this frame takes the focus: the top of a page just entered.</summary>
+	private static bool _takeNext;
+
+	/// <summary>Where the focused widget sat when the last frame ended.</summary>
+	private static ImRect _focusedRect;
+
+	/// <summary>Where the focus sat before the last frame's push moved it.</summary>
+	private static ImRect _movedFrom;
 
 	private static Vector2Int _held;
 
@@ -76,6 +94,10 @@ public static class UiFocus
 	/// <summary>The focus sits on a value row this frame, so left and right change it.</summary>
 	public static bool OnValue { get; private set; }
 
+	/// <summary>The controller was used last, not the keyboard or the mouse. B is its way back, so no Back button shows.</summary>
+	public static bool PadInUse =>
+		ReInput.isReady && ReInput.controllers.GetLastActiveControllerType() == ControllerType.Joystick;
+
 	/// <summary>The menu just opened: start from its first widget and wait for A to be let go.</summary>
 	public static void Reset()
 	{
@@ -90,10 +112,12 @@ public static class UiFocus
 	public static void Begin(ImGui gui, bool listening)
 	{
 		_rects.Clear();
+		_entries.Clear();
 		_drawing = true;
 		_nudged = false;
 		_push = Vector2Int.zero;
 		_accept = false;
+		_acceptTaken = false;
 		_lean = Vector2.zero;
 		Cancelled = false;
 		OnValue = false;
@@ -118,13 +142,16 @@ public static class UiFocus
 	public static void End(ImGui gui)
 	{
 		_drawing = false;
+		_takeNext = false;
 
 		if (!_rects.ContainsKey(_focused))
 		{
-			_focused = First();
+			_focused = _focused == 0 ? First() : Closest(_focusedRect.Center);
 		}
 
+		_movedFrom = FocusedRect();
 		Move();
+		_focusedRect = FocusedRect();
 		UiSounds.Play(gui, Active ? _focused : 0, _accept);
 		ScrollToFocus(gui);
 		DrawRing(gui);
@@ -141,8 +168,15 @@ public static class UiFocus
 		_rects[id] = rect;
 		_last = id;
 		UiSounds.Add(id);
+		TakeFocus(id);
 
 		return Active && id == _focused;
+	}
+
+	/// <summary>Puts the focus on the next widget registered this frame: the first one of a page or column drawn next.</summary>
+	public static void FocusNext()
+	{
+		_takeNext = true;
 	}
 
 	/// <summary>Puts the focus on the widget just registered, for a screen that does not start at its top left.</summary>
@@ -151,10 +185,57 @@ public static class UiFocus
 		_focused = _last;
 	}
 
+	/// <summary>
+	///     Makes the widget just registered the one the focus lands on when a move comes into
+	///     <paramref name="area" /> from outside, not whichever widget of it is level with the focus.
+	/// </summary>
+	public static void Entry(ImRect area)
+	{
+		_entries.Add((area, _last));
+	}
+
+	/// <summary>
+	///     Right on a row that leads on: the controller's way into the column next to it, like A. True takes the
+	///     push, so the focus does not move as well and the widget it lands on does not see it.
+	/// </summary>
+	public static bool Advanced(uint id)
+	{
+		if (!_drawing || !Active || id != _focused || _push.x <= 0)
+		{
+			return false;
+		}
+
+		_push = Vector2Int.zero;
+
+		return true;
+	}
+
+	/// <summary>Whether the controller's focus sat inside this area when the last frame ended: where B steps back from.</summary>
+	public static bool FocusedIn(ImRect area)
+	{
+		return Active && area.Contains(_focusedRect.Center);
+	}
+
+	/// <summary>
+	///     Whether the last frame's push moved the focus into this area from outside it. A focus that only fell
+	///     back there, because its widget went away, does not count.
+	/// </summary>
+	public static bool MovedInto(ImRect area)
+	{
+		return FocusedIn(area) && !area.Contains(_movedFrom.Center);
+	}
+
 	/// <summary>Whether A pressed this widget this frame.</summary>
 	public static bool Accepted(uint id)
 	{
-		return _drawing && Active && _accept && id == _focused;
+		if (!_drawing || !Active || !_accept || _acceptTaken || id != _focused)
+		{
+			return false;
+		}
+
+		_acceptTaken = true;
+
+		return true;
 	}
 
 	/// <summary>
@@ -178,6 +259,17 @@ public static class UiFocus
 		_nudged = true;
 
 		return _push.x;
+	}
+
+	private static void TakeFocus(uint id)
+	{
+		if (!_takeNext)
+		{
+			return;
+		}
+
+		_takeNext = false;
+		_focused = id;
 	}
 
 	/// <summary>A text field holds the keyboard while it is being typed in.</summary>
@@ -317,7 +409,25 @@ public static class UiFocus
 			return;
 		}
 
-		_focused = next;
+		_focused = Landing(from, next);
+	}
+
+	/// <summary>Where a move onto <paramref name="next" /> lands: the entry of a column it comes into from outside.</summary>
+	private static uint Landing(ImRect from, uint next)
+	{
+		Vector2 to = _rects[next].Center;
+
+		foreach ((ImRect area, uint id) in _entries)
+		{
+			if (!area.Contains(to) || area.Contains(from.Center))
+			{
+				continue;
+			}
+
+			return id;
+		}
+
+		return next;
 	}
 
 	private static uint Nearest(ImRect from, Vector2 push)
@@ -393,6 +503,33 @@ public static class UiFocus
 		}
 
 		return first;
+	}
+
+	/// <summary>The widget nearest to where the focus was: where it goes when its own widget is no longer drawn.</summary>
+	private static uint Closest(Vector2 point)
+	{
+		uint closest = 0;
+		float best = float.MaxValue;
+
+		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
+		{
+			float distance = (candidate.Value.Center - point).sqrMagnitude;
+
+			if (distance >= best)
+			{
+				continue;
+			}
+
+			closest = candidate.Key;
+			best = distance;
+		}
+
+		return closest;
+	}
+
+	private static ImRect FocusedRect()
+	{
+		return _rects.TryGetValue(_focused, out ImRect rect) ? rect : default;
 	}
 
 	private static bool Before(ImRect a, ImRect b)

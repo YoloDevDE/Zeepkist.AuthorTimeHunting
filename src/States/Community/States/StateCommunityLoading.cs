@@ -3,13 +3,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
-using ZeepSDK.Level;
 
 namespace AuthorTimeHunting.States.Community.States;
 
 /// <summary>
 ///     Waits for <paramref name="level" /> to be downloaded, skips the lobby to it at <paramref name="index" /> and
-///     waits for its round. A level whose round never comes is given up for the next one.
+///     waits for it to load. A level that never loads is given up for the next one. A new level the host skipped
+///     to by hand while it waits is taken instead.
 /// </summary>
 public class StateCommunityLoading(CommunityController controller, OnlineZeeplevel level, int index)
 	: CommunityState(controller)
@@ -58,16 +58,28 @@ public class StateCommunityLoading(CommunityController controller, OnlineZeeplev
 		Controller.TransitionTo(new StateCommunityNextLevel(Community));
 	}
 
-	/// <summary>The name is the fallback to the UID: some levels load with another UID than the backend lists.</summary>
-	public override void OnRoundStarted()
+	/// <summary>
+	///     A level the hunt already had, or any level before the hunt's skip went out, is the lobby passing through:
+	///     the skip to the hunt's level follows.
+	/// </summary>
+	public override void OnLevelLoaded(LevelScriptableObject loaded, int loadedIndex)
 	{
-		LevelScriptableObject loaded = LevelApi.CurrentLevel;
-
-		if (loaded == null || (loaded.UID != level.UID && loaded.Name != level.Name))
+		if (CommunityController.IsSame(loaded, level.UID, level.Name))
 		{
+			Controller.TransitionTo(new StateCommunityRacing(Community));
 			return;
 		}
 
+		if (_skippedAt == null || Community.Ctx.WasPlayed(loaded.UID)
+		                       || !Plugin.Instance.MyConfig.CountManualLevels.Value)
+		{
+			Logger.LogInfo($"StateCommunityLoading: Waiting on for '{level.Name}', not '{loaded.Name}'.");
+			return;
+		}
+
+		Logger.LogInfo($"StateCommunityLoading: The host skipped to '{loaded.Name}' by hand, the hunt takes it.");
+		Community.Services.Playlist.AdoptLobbyPlaylist();
+		Community.Ctx.PlaylistIndex = loadedIndex;
 		Controller.TransitionTo(new StateCommunityRacing(Community));
 	}
 

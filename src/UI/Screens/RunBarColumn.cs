@@ -1,4 +1,4 @@
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -41,7 +41,7 @@ public class RunBarColumn
 	///     The band against the side and at the height the settings pick. <paramref name="reveal" /> is how far the
 	///     controls are out; <paramref name="author" /> is the author count's color, green after a new one.
 	/// </summary>
-	public void Draw(ImGui gui, AthController run, RunHudView view, HudVertical vertical, HudHorizontal horizontal,
+	public void Draw(ImGui gui, IHuntRun run, RunHudView view, HudVertical vertical, HudHorizontal horizontal,
 		float reveal, Color32 author)
 	{
 		float height = BodyHeight(gui);
@@ -62,7 +62,7 @@ public class RunBarColumn
 		}
 	}
 
-	private void DrawWindow(ImGui gui, ImRect rect, AthController run, RunHudView view, bool left, float reveal,
+	private void DrawWindow(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool left, float reveal,
 		Color32 author, Color32 back)
 	{
 		bool open = true;
@@ -83,7 +83,7 @@ public class RunBarColumn
 	}
 
 	/// <summary>The band against the edge, the timeline down that edge, the sections beside it, the tab past them.</summary>
-	private void DrawContent(ImGui gui, ImRect rect, AthController run, RunHudView view, bool left, float reveal,
+	private void DrawContent(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool left, float reveal,
 		Color32 author, Color32 back)
 	{
 		float row = gui.GetRowHeight();
@@ -142,7 +142,7 @@ public class RunBarColumn
 	///     The tab beside the clock, on the side away from the edge. Not drawn at all while fully in, so a button
 	///     cannot be clicked through the band's edge.
 	/// </summary>
-	private static void DrawTab(ImGui gui, ImRect body, ImRect clock, AthController run, RunHudView view, bool left,
+	private static void DrawTab(ImGui gui, ImRect body, ImRect clock, IHuntRun run, RunHudView view, bool left,
 		float reveal, Color32 back)
 	{
 		if (reveal <= 0f)

@@ -1,6 +1,6 @@
 using System;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath;
-using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -72,7 +72,7 @@ public class LevelCard : IZeepGUIDrawer
 		_medals = medals;
 	}
 
-	public AthController ActiveRun { get; set; }
+	public IHuntRun ActiveRun { get; set; }
 
 	public bool Visible { get; set; } = true;
 

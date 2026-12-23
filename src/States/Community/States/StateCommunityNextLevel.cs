@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Util;
@@ -8,8 +7,8 @@ using ZeepkistNetworking;
 namespace AuthorTimeHunting.States.Community.States;
 
 /// <summary>
-///     Picks the level after the current one: the next entry of the host's playlist, or a new random level put at
-///     the end. A playlist with nothing left ends the hunt.
+///     Sends the lobby on to the level after the current one, which <see cref="CommunityLineup" /> holds ready. Past
+///     the playlist's last level the hunt is over.
 /// </summary>
 public class StateCommunityNextLevel(CommunityController controller) : CommunityState(controller)
 {
@@ -44,32 +43,19 @@ public class StateCommunityNextLevel(CommunityController controller) : Community
 
 	private async Task PickNext(CancellationToken stopped)
 	{
-		int next = Community.Ctx.PlaylistIndex + 1;
+		CommunityLineup lineup = Community.Lineup;
 
-		if (!Community.Ctx.Settings.RandomPlaylist)
-		{
-			NextOnPlaylist(next);
-			return;
-		}
-
-		OnlineZeeplevel level = await Community.RandomLevels.DrawRandomLevelAsync();
-		await Community.Services.Playlist.AddLevelToCurrentPlaylist(level);
+		await lineup.Buffer();
 		stopped.ThrowIfCancellationRequested();
 
-		int index = Community.Services.Playlist.IndexOf(level.UID);
-		Controller.TransitionTo(new StateCommunityLoading(Community, level, index == -1 ? next : index));
-	}
+		OnlineZeeplevel next = lineup.NextLevel;
 
-	private void NextOnPlaylist(int next)
-	{
-		List<OnlineZeeplevel> levels = Community.Ctx.Settings.Levels();
-
-		if (next >= levels.Count)
+		if (next == null)
 		{
 			Controller.TransitionTo(new StateCommunityOver(Community));
 			return;
 		}
 
-		Controller.TransitionTo(new StateCommunityLoading(Community, levels[next], next));
+		Controller.TransitionTo(new StateCommunityLoading(Community, next, lineup.NextIndex));
 	}
 }

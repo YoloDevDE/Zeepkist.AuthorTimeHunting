@@ -69,6 +69,19 @@ public static class UiText
 		gui.Text(text.AsSpan(), in settings, colour, Fits(gui, rect, size));
 	}
 
+	/// <summary>How tall <see cref="Wrapped" /> comes out when the text breaks at <paramref name="width" />.</summary>
+	public static float WrappedHeight(ImGui gui, string text, float size, float width)
+	{
+		if (string.IsNullOrEmpty(text) || width <= 0f)
+		{
+			return 0f;
+		}
+
+		ImTextSettings settings = new(size, 0f, 0f, true);
+
+		return gui.MeasureTextSize(text.AsSpan(), in settings, new Vector2(width, 0f)).y;
+	}
+
 	public static void Draw(ImGui gui, string text, Color32 colour, ImRect rect, float size, float alignX)
 	{
 		if (string.IsNullOrEmpty(text))

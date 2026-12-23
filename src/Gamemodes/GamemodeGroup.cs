@@ -5,10 +5,14 @@ namespace AuthorTimeHunting.Gamemodes;
 /// <summary>A section of preset cards on the Play page, with a heading and a code prefix the presets share.</summary>
 public class GamemodeGroup
 {
-	public GamemodeGroup(string id, string name, string codePrefix, List<Gamemode> variants)
+	/// <summary>The group whose presets start a Community Medal Hunt rather than a hunt of your own.</summary>
+	public const string MultiplayerId = "multiplayer";
+
+	public GamemodeGroup(string id, string name, string description, string codePrefix, List<Gamemode> variants)
 	{
 		Id = id;
 		Name = name;
+		Description = description;
 		CodePrefix = codePrefix;
 		Variants = variants;
 	}
@@ -17,8 +21,13 @@ public class GamemodeGroup
 
 	public string Name { get; }
 
+	/// <summary>What the group's presets have in common, for the card beside the categories.</summary>
+	public string Description { get; }
+
 	/// <summary>How the code of a preset in this group starts: "AuthorTimeHunt" makes "AuthorTimeHuntClassic".</summary>
 	public string CodePrefix { get; }
 
 	public IReadOnlyList<Gamemode> Variants { get; }
+
+	public bool Multiplayer => Id == MultiplayerId;
 }

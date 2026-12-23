@@ -1,7 +1,7 @@
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -40,7 +40,7 @@ public static class ControlPanel
 	}
 
 	/// <summary>The Run Controls: pause, restart and stop, sized by how often they are pressed.</summary>
-	public static void Drawer(ImGui gui, ImRect rect, AthController run, RunHudView view)
+	public static void Drawer(ImGui gui, ImRect rect, IHuntRun run, RunHudView view)
 	{
 		DrawRunGroup(gui, rect, run, view);
 	}
@@ -71,7 +71,7 @@ public static class ControlPanel
 	///     The five buttons, laid into whatever strip they are handed. Shared with the main menu,
 	///     which names the stop button differently because it also has a Quit.
 	/// </summary>
-	public static void Buttons(ImGui gui, ImRect strip, AthController run, RunHudView view, string stopLabel)
+	public static void Buttons(ImGui gui, ImRect strip, IHuntRun run, RunHudView view, string stopLabel)
 	{
 		bool racing = Racing(view);
 		bool counting = Counting(view);
@@ -89,22 +89,24 @@ public static class ControlPanel
 
 		if (UiWidgets.IconTile(gui, Tile(gui, strip, 2), view.Paused ? UiIcon.Play : UiIcon.Pause,
 			    view.Paused ? "Resume" : "Pause",
-			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, counting || view.Paused))
+			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, CanPause(view)))
 		{
-			TogglePause(run, view);
+			run.TogglePause();
 		}
 
 		ImRect restart = Tile(gui, strip, 3);
 		ImRect stop = Tile(gui, strip, 4);
 
 		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
-			    () => UiWidgets.IconTile(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, true)))
+			    () => UiWidgets.IconTile(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, view.Controls))
+		    && view.Controls)
 		{
 			AthRequests.Restart();
 		}
 
 		if (UiHold.Button(gui, stop, $"Hold {stopLabel} to stop the hunt",
-			    () => UiWidgets.IconTile(gui, stop, UiIcon.Stop, stopLabel, Color.Style.Action.Stop, true)))
+			    () => UiWidgets.IconTile(gui, stop, UiIcon.Stop, stopLabel, Color.Style.Action.Stop, view.Controls))
+		    && view.Controls)
 		{
 			AthRequests.Stop();
 		}
@@ -129,10 +131,13 @@ public static class ControlPanel
 		return new ImRect(strip.X + index * (side + gap), strip.Y, side, strip.H);
 	}
 
-	/// <summary>Whether the lobby is racing one of the hunt's levels - the only time Skip, Broken and Pause work.</summary>
+	/// <summary>
+	///     Whether the lobby is racing one of the hunt's levels - the only time Skip, Broken and Pause work - and the
+	///     player may act on the hunt.
+	/// </summary>
 	public static bool Racing(RunHudView view)
 	{
-		return GameStateObserver.IsRacing && view.HasLevel && !view.Over;
+		return view.Controls && GameStateObserver.IsRacing && view.HasLevel && !view.Over;
 	}
 
 	/// <summary>
@@ -150,16 +155,10 @@ public static class ControlPanel
 		ChatApi.SendMessage("/fs");
 	}
 
-	public static void TogglePause(AthController run, RunHudView view)
+	/// <summary>Pause while the clock counts, Resume while it is paused - for a player who may act on the hunt.</summary>
+	public static bool CanPause(RunHudView view)
 	{
-		if (view.Paused)
-		{
-			run.ResumeRun();
-
-			return;
-		}
-
-		run.PauseRun();
+		return view.Controls && (Counting(view) || view.Paused);
 	}
 
 	/// <summary>
@@ -197,7 +196,7 @@ public static class ControlPanel
 	///     Pause only while a level is being raced - a break needs a level to hold the game in photo mode on. Once
 	///     the run is over there is nothing left to pause, and the first button opens the recap instead.
 	/// </summary>
-	private static void DrawRunGroup(ImGui gui, ImRect group, AthController run, RunHudView view)
+	private static void DrawRunGroup(ImGui gui, ImRect group, IHuntRun run, RunHudView view)
 	{
 		DrawFirstButton(gui, Part(gui, group, _runWeights, 0), run, view);
 
@@ -206,19 +205,21 @@ public static class ControlPanel
 		string stopLabel = view.Over ? "End" : "Stop";
 
 		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
-			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, true)))
+			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, view.Controls))
+		    && view.Controls)
 		{
 			AthRequests.Restart();
 		}
 
 		if (UiHold.Button(gui, stop, $"Hold {stopLabel} to stop the hunt",
-			    () => UiWidgets.ActionButton(gui, stop, UiIcon.Stop, stopLabel, Color.Style.Action.Stop, true)))
+			    () => UiWidgets.ActionButton(gui, stop, UiIcon.Stop, stopLabel, Color.Style.Action.Stop, view.Controls))
+		    && view.Controls)
 		{
 			AthRequests.Stop();
 		}
 	}
 
-	private static void DrawFirstButton(ImGui gui, ImRect rect, AthController run, RunHudView view)
+	private static void DrawFirstButton(ImGui gui, ImRect rect, IHuntRun run, RunHudView view)
 	{
 		if (view.Over)
 		{
@@ -228,13 +229,13 @@ public static class ControlPanel
 
 		if (UiWidgets.ActionButton(gui, rect, view.Paused ? UiIcon.Play : UiIcon.Pause,
 			    view.Paused ? "Resume" : "Pause", view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause,
-			    Counting(view) || view.Paused))
+			    CanPause(view)))
 		{
-			TogglePause(run, view);
+			run.TogglePause();
 		}
 	}
 
-	private static void DrawRecapButton(ImGui gui, ImRect rect, AthController run)
+	private static void DrawRecapButton(ImGui gui, ImRect rect, IHuntRun run)
 	{
 		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Info, "Recap", Color.Style.Action.Resume, true))
 		{

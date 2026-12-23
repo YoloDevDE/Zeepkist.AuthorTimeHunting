@@ -59,6 +59,9 @@ public class ResultsScreen
 
 	private RunReportView _report;
 
+	/// <summary>The level whose detail B just closed: its row takes the focus back when the list shows again.</summary>
+	private LevelRow _returnTo;
+
 	/// <summary>When the report was put up, which everything that counts up or turns over starts from.</summary>
 	private float _shownAt;
 
@@ -72,11 +75,15 @@ public class ResultsScreen
 
 	public bool Visible => _report != null;
 
+	/// <summary>A level's detail is open in place of the highlights or the level list.</summary>
+	public bool LevelOpen => _level != null;
+
 	/// <summary>Without <paramref name="animate" />, everything is already counted up and turned over, without a sound.</summary>
 	public void Show(RunReportView report, bool animate)
 	{
 		_report = report;
 		_level = null;
+		_returnTo = null;
 		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
 		_announced = animate ? 0 : report.Awards.Count;
 	}
@@ -84,6 +91,13 @@ public class ResultsScreen
 	public void Close()
 	{
 		_report = null;
+	}
+
+	/// <summary>Back from a level's detail to the list it was opened from, with the focus on its row.</summary>
+	public void CloseLevel()
+	{
+		_returnTo = _level;
+		_level = null;
 	}
 
 	/// <summary>The report into the window being drawn: the headline, then the tabs.</summary>
@@ -181,13 +195,13 @@ public class ResultsScreen
 	{
 		if (report.Awards.Count > 0 && gui.BeginTab("Highlights".AsSpan()))
 		{
-			DrawAwards(gui, report);
+			DrawAwards(gui);
 			gui.EndTab();
 		}
 
 		if (gui.BeginTab("Overview".AsSpan()))
 		{
-			DrawSections(gui, report.Sections);
+			DrawOverview(gui);
 			gui.EndTab();
 		}
 
@@ -196,12 +210,12 @@ public class ResultsScreen
 			return;
 		}
 
-		DrawLevels(gui, report);
+		DrawLevels(gui);
 		gui.EndTab();
 	}
 
 	/// <summary>The highlights turning over, and a cling for each one the moment it does. A level's card opens it.</summary>
-	private void DrawAwards(ImGui gui, RunReportView report)
+	public void DrawAwards(ImGui gui)
 	{
 		if (_level != null)
 		{
@@ -209,7 +223,9 @@ public class ResultsScreen
 			return;
 		}
 
-		int shown = AwardsPanel.Draw(gui, report.Awards, Time.unscaledTime - _shownAt - _awardsDelay, OpenLevel);
+		_returnTo = null;
+
+		int shown = AwardsPanel.Draw(gui, _report.Awards, Time.unscaledTime - _shownAt - _awardsDelay, OpenLevel);
 
 		if (shown <= _announced)
 		{
@@ -218,6 +234,32 @@ public class ResultsScreen
 
 		_sounds.Award(_announced);
 		_announced = shown;
+	}
+
+	/// <summary>The run's numbers as cards in two columns.</summary>
+	public void DrawOverview(ImGui gui)
+	{
+		DrawSections(gui, _report.Sections);
+	}
+
+	/// <summary>Every level of the run as a row, or the detail of the one opened.</summary>
+	public void DrawLevels(ImGui gui)
+	{
+		if (_level != null)
+		{
+			DrawLevelDetail(gui, _level);
+			return;
+		}
+
+		IReadOnlyList<LevelRow> levels = _report.Levels;
+
+		if (levels.Count == 0)
+		{
+			UiText.Left(gui, "No levels were played.", UiText.Muted(gui), UiMetrics.Row(gui, 1f));
+			return;
+		}
+
+		DrawLevelList(gui, levels);
 	}
 
 	private void OpenLevel(string levelUid)
@@ -278,31 +320,12 @@ public class ResultsScreen
 		return placed;
 	}
 
-	private void DrawLevels(ImGui gui, RunReportView report)
-	{
-		if (_level != null)
-		{
-			DrawLevelDetail(gui, _level);
-			return;
-		}
-
-		IReadOnlyList<LevelRow> levels = report.Levels;
-
-		if (levels.Count == 0)
-		{
-			UiText.Left(gui, "No levels were played.", UiText.Muted(gui), UiMetrics.Row(gui, 1f));
-			return;
-		}
-
-		DrawLevelList(gui, levels);
-	}
-
 	/// <summary>The level's picture beside its name, then its times and the effort it took as two cards.</summary>
 	private void DrawLevelDetail(ImGui gui, LevelRow level)
 	{
 		if (UiWidgets.Back(gui))
 		{
-			_level = null;
+			CloseLevel();
 			return;
 		}
 
@@ -400,13 +423,30 @@ public class ResultsScreen
 
 		foreach (LevelRow level in levels)
 		{
-			if (!DrawLevelRow(gui, level))
+			bool clicked = DrawLevelRow(gui, level);
+
+			ReturnFocus(level);
+
+			if (!clicked)
 			{
 				continue;
 			}
 
 			_level = level;
 		}
+
+		_returnTo = null;
+	}
+
+	/// <summary>Puts the focus on the level row just drawn when it is the one whose detail was just closed.</summary>
+	private void ReturnFocus(LevelRow level)
+	{
+		if (_returnTo == null || !ReferenceEquals(level, _returnTo))
+		{
+			return;
+		}
+
+		UiFocus.FocusLast();
 	}
 
 	private static void DrawLevelHeader(ImGui gui)

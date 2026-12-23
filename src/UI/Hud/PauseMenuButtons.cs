@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Screens;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -41,6 +41,8 @@ public class PauseMenuButtons
 	/// <summary>The level's clock was running when the menu opened, so the time since then was counted.</summary>
 	private bool _clockRan;
 
+	private GenericButton _end;
+
 	/// <summary>The pause menu the buttons were added to. A new scene brings a new one.</summary>
 	private PauseMenuUI _menu;
 
@@ -53,9 +55,11 @@ public class PauseMenuButtons
 
 	private GenericButton _quickReset;
 
+	private GenericButton _restart;
+
 	private GenericButton _skip;
 
-	public AthController ActiveRun { get; set; }
+	public IHuntRun ActiveRun { get; set; }
 
 	/// <summary>Adds the buttons the first time this menu opens, then shows them as the run stands right now.</summary>
 	public void OnOpen(PauseMenuUI menu)
@@ -110,12 +114,11 @@ public class PauseMenuButtons
 		Transform controls = Row(holder, anchor);
 
 		_pause = IconInRow(holder, controls, "ATH Pause", UiIcon.Pause, Color.Style.Action.Pause, Pause);
-		GenericButton restart = IconInRow(holder, controls, "ATH Restart", UiIcon.Restart, Color.Style.Action.Restart,
-			Restart);
-		GenericButton end = IconInRow(holder, controls, "ATH End Hunt", UiIcon.Stop, Color.Style.Action.Stop, End);
+		_restart = IconInRow(holder, controls, "ATH Restart", UiIcon.Restart, Color.Style.Action.Restart, Restart);
+		_end = IconInRow(holder, controls, "ATH End Hunt", UiIcon.Stop, Color.Style.Action.Stop, End);
 
-		HoldButton.Add(restart, "Hold Restart to restart the hunt", Restart);
-		HoldButton.Add(end, "Hold End to end the hunt", End);
+		HoldButton.Add(_restart, "Hold Restart to restart the hunt", Restart);
+		HoldButton.Add(_end, "Hold End to end the hunt", End);
 
 		Transform skips = Row(holder, anchor);
 
@@ -123,7 +126,7 @@ public class PauseMenuButtons
 		_broken = InRow(holder, skips, "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
 
 		Link(menu.ContinueButton, [_miniMenu, _quickReset, _pause, _skip]);
-		LinkRow([_pause, restart, end], _quickReset, _skip);
+		LinkRow([_pause, _restart, _end], _quickReset, _skip);
 		LinkRow([_skip, _broken], _pause, menu.ContinueButton);
 		ClearLabels([_skip, _broken, _quickReset, _miniMenu]);
 		Report(anchor);
@@ -132,7 +135,8 @@ public class PauseMenuButtons
 	/// <summary>Shown only during a run, and each one only clickable when its action makes sense right now.</summary>
 	private void Refresh()
 	{
-		bool visible = ActiveRun != null;
+		RunHudView view = RunHudView.ForFrame(ActiveRun);
+		bool visible = view != null;
 
 		foreach (GameObject row in _rows)
 		{
@@ -144,11 +148,11 @@ public class PauseMenuButtons
 			return;
 		}
 
-		RunHudView view = RunHudView.ForFrame(ActiveRun);
-
 		_skip.disabled = !ControlPanel.Racing(view);
 		_broken.disabled = !ControlPanel.Counting(view);
 		_pause.disabled = !ControlPanel.Counting(view);
+		_restart.disabled = !view.Controls;
+		_end.disabled = !view.Controls;
 		ShowQuickReset();
 		ShowSkip(view);
 	}
@@ -373,7 +377,7 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>Closes the pause menu first, which gives the game its time and its navigator back.</summary>
-	private AthController Leave()
+	private IHuntRun Leave()
 	{
 		_menu.Close(true);
 
@@ -381,9 +385,9 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>Like <see cref="Leave" />, and the time the menu was open goes back on the clock.</summary>
-	private AthController LeaveWithRefund()
+	private IHuntRun LeaveWithRefund()
 	{
-		AthController run = Leave();
+		IHuntRun run = Leave();
 		Level level = run?.Ctx.CurrentLevel;
 
 		if (level == null || !_clockRan)
@@ -416,7 +420,7 @@ public class PauseMenuButtons
 
 	private void Pause()
 	{
-		LeaveWithRefund()?.PauseRun();
+		LeaveWithRefund()?.TogglePause();
 	}
 
 	private void Restart()

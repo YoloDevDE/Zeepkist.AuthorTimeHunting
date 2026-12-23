@@ -20,6 +20,11 @@ public static class UiScreen
 
 	private const float _verticalMargin = 0.06f;
 
+	/// <summary>A menu in columns spreads over most of the screen, like a console menu does.</summary>
+	private const float _wideFraction = 0.9f;
+
+	private const float _maxWide = 1760f;
+
 	public static ImRect Full(ImGui gui)
 	{
 		return gui.Canvas.SafeScreenRect;
@@ -31,6 +36,12 @@ public static class UiScreen
 		float high = Mathf.Min(_maxColumn, screen.W);
 
 		return Mathf.Clamp(screen.W * _columnFraction, low, Mathf.Max(low, high));
+	}
+
+	/// <summary>How wide a menu in columns is: most of the screen, up to where a line of columns stops reading as one.</summary>
+	public static float Wide(ImRect screen)
+	{
+		return Mathf.Min(screen.W * _wideFraction, _maxWide);
 	}
 
 	public static ImRect Column(ImRect screen)
@@ -62,6 +73,30 @@ public static class UiScreen
 			new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + (screen.H - height) * 0.5f, width, height));
 
 		gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+	}
+
+	/// <summary>A small tile repeated over the whole rect, in the faint pattern tint. Nothing until it has loaded.</summary>
+	public static void Pattern(ImGui gui, ImRect rect, Texture2D tile)
+	{
+		if (tile == null)
+		{
+			return;
+		}
+
+		Vector4 previous = gui.Canvas.GetTexScaleOffset();
+
+		gui.Canvas.PushTexture(tile);
+		gui.Canvas.SetTexScaleOffset(new Vector4(rect.W / tile.width, rect.H / tile.height, 0f, 0f));
+
+		try
+		{
+			gui.Canvas.Rect(rect, Color.Style.Surface.Pattern);
+		}
+		finally
+		{
+			gui.Canvas.SetTexScaleOffset(previous);
+			gui.Canvas.PopTexture();
+		}
 	}
 
 	/// <summary>A hairline the width of the content, with a lit stretch in the middle.</summary>

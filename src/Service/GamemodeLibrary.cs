@@ -14,9 +14,9 @@ public class GamemodeLibrary
 	/// <summary>The file's name in the mod's storage, without its extension.</summary>
 	private const string _name = "gamemodes";
 
-	private readonly IModStorage _storage;
-
 	private readonly List<SavedGamemode> _saved;
+
+	private readonly IModStorage _storage;
 
 	public GamemodeLibrary(IModStorage storage)
 	{

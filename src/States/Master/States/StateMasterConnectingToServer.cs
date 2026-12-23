@@ -32,16 +32,21 @@ public class StateMasterConnectingToServer : MasterState
 
 	private readonly CancellationTokenSource _cts = new();
 	private readonly Gamemode _gamemode;
+	private readonly bool _multiplayer;
 	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
-	/// <summary><paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.</summary>
-	public StateMasterConnectingToServer(AthMasterController controller, Gamemode gamemode, RunSnapshot resume)
-		: base(controller)
+	/// <summary>
+	///     <paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.
+	///     <paramref name="multiplayer" /> opens a public lobby for a Community Medal Hunt instead.
+	/// </summary>
+	public StateMasterConnectingToServer(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
+		bool multiplayer) : base(controller)
 	{
 		_gamemode = gamemode;
 		_resume = resume;
+		_multiplayer = multiplayer;
 	}
 
 	public override async void Enter()
@@ -82,6 +87,11 @@ public class StateMasterConnectingToServer : MasterState
 	}
 
 	public override void OnResumeRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnCommunityStartRequested()
 	{
 		OnStartRequested();
 	}
@@ -156,6 +166,6 @@ public class StateMasterConnectingToServer : MasterState
 			return;
 		}
 
-		Controller.TransitionTo(new StateMasterCreatingLobby(AthMaster, _gamemode, _resume));
+		Controller.TransitionTo(new StateMasterCreatingLobby(AthMaster, _gamemode, _resume, _multiplayer));
 	}
 }

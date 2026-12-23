@@ -38,7 +38,7 @@ public abstract class MasterState : StateBase
 
 		Gamemode gamemode = AthMaster.Services.Gamemodes.Current();
 
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null));
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, false));
 	}
 
 	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
@@ -59,13 +59,18 @@ public abstract class MasterState : StateBase
 			return;
 		}
 
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, saved));
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, saved, false));
 	}
 
-	/// <summary>A Community Medal Hunt only starts in a lobby the player hosts.</summary>
+	/// <summary>Outside a lobby, a Community Medal Hunt opens a public lobby of its own.</summary>
 	public virtual void OnCommunityStartRequested()
 	{
-		FrogNotification.Warn("Host a lobby to start a Community Medal Hunt");
+		OpenCommunityLobby();
+	}
+
+	/// <summary>The player chose a new lobby over the one they are in but do not host. Only that lobby asks.</summary>
+	public virtual void OnCommunityLobbyRequested()
+	{
 	}
 
 	public virtual void OnRestartRequested()
@@ -85,5 +90,13 @@ public abstract class MasterState : StateBase
 	/// <summary>ATH is turned off or the game closes, with whatever runs still running.</summary>
 	public virtual void OnShutdown()
 	{
+	}
+
+	/// <summary>Leaves wherever the player is and opens a public lobby for a Community Medal Hunt.</summary>
+	protected void OpenCommunityLobby()
+	{
+		Gamemode gamemode = AthMaster.Services.Gamemodes.Current();
+
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, true));
 	}
 }

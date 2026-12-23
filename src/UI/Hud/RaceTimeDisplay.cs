@@ -2,8 +2,8 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath;
-using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using TMPro;
 using UnityEngine;
@@ -159,7 +159,7 @@ public class RaceTimeDisplay : IDisposable
 		_behaviour.Bind(this);
 	}
 
-	public AthController ActiveRun
+	public IHuntRun ActiveRun
 	{
 		get;
 		set

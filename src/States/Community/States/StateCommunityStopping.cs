@@ -6,5 +6,6 @@ public class StateCommunityStopping(CommunityController controller) : CommunityS
 	public override void Enter()
 	{
 		Community.Broadcast.Close();
+		Community.Leaderboard.Close();
 	}
 }

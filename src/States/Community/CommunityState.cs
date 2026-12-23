@@ -13,7 +13,8 @@ public abstract class CommunityState : StateBase
 
 	public CommunityController Community { get; }
 
-	public virtual void OnRoundStarted()
+	/// <summary>The lobby loaded <paramref name="loaded" />, at <paramref name="index" /> of its playlist.</summary>
+	public virtual void OnLevelLoaded(LevelScriptableObject loaded, int index)
 	{
 	}
 

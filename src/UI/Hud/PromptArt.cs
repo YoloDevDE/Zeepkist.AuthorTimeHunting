@@ -18,6 +18,8 @@ public class PromptArt : IDisposable
 
 	private readonly AthImage _dpad = new("AuthorTimeHunting.Prompts.XboxDpad.png");
 
+	private readonly AthImage _dpadAll = new("AuthorTimeHunting.Prompts.XboxDpadAll.png");
+
 	private readonly AthImage _escape = new("AuthorTimeHunting.Prompts.Escape.png");
 
 	public Texture2D A => _a.Texture;
@@ -26,6 +28,9 @@ public class PromptArt : IDisposable
 
 	/// <summary>The d-pad with left and right lit.</summary>
 	public Texture2D Dpad => _dpad.Texture;
+
+	/// <summary>The d-pad with all four ways lit: moving through the menu.</summary>
+	public Texture2D DpadAll => _dpadAll.Texture;
 
 	public Texture2D Escape => _escape.Texture;
 
@@ -42,6 +47,7 @@ public class PromptArt : IDisposable
 		_a.Dispose();
 		_b.Dispose();
 		_dpad.Dispose();
+		_dpadAll.Dispose();
 		_escape.Dispose();
 		_backspace.Dispose();
 		_arrows.Dispose();

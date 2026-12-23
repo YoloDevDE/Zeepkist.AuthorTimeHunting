@@ -1,5 +1,6 @@
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
@@ -30,7 +31,7 @@ public class NextLevelView
 
 	public HuntMedal SkipMedal { get; private set; }
 
-	public static NextLevelView From(AthController run)
+	public static NextLevelView From(IHuntRun run)
 	{
 		OnlineZeeplevel queued = Queued();
 
@@ -39,7 +40,7 @@ public class NextLevelView
 			return null;
 		}
 
-		LevelItem known = run?.RandomLevels.Drawn(queued.UID);
+		LevelItem known = run?.Drawn(queued.UID);
 		RunSettings settings = SettingsOf(run);
 
 		return new NextLevelView
@@ -124,7 +125,7 @@ public class NextLevelView
 	}
 
 	/// <summary>Without a run, the view names the author and gold medals.</summary>
-	private static RunSettings SettingsOf(AthController run)
+	private static RunSettings SettingsOf(IHuntRun run)
 	{
 		return run?.Ctx.Settings ?? new RunSettings();
 	}

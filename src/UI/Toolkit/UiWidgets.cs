@@ -297,6 +297,30 @@ public static class UiWidgets
 		return clicked;
 	}
 
+	/// <summary>
+	///     An entry of a menu column, as a console menu lists them: the name in capitals, lit by a bar with an accent
+	///     edge while <paramref name="selected" />. A pointer only hovers while the controller is not driving, so a
+	///     mouse left resting on a row does not fight the focus. A row that <paramref name="leadsOn" /> to another
+	///     column takes right as a press too; one that starts a hunt does not.
+	/// </summary>
+	public static CardState MenuRow(ImGui gui, ImRect rect, string label, Color32 accent, bool selected, bool leadsOn)
+	{
+		uint id = gui.GetNextControlId();
+		bool focused = UiFocus.Register(id, rect);
+		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id) || (leadsOn && UiFocus.Advanced(id));
+		bool hovered = focused || (!UiFocus.Active && gui.IsControlHovered(id));
+		float hover = UiMotion.Hover(id, hovered);
+
+		DrawMenuRow(gui, rect, label, accent, selected ? 1f : hover * 0.5f);
+
+		if (clicked)
+		{
+			return CardState.Pressed;
+		}
+
+		return hovered ? CardState.Hovered : CardState.Idle;
+	}
+
 	public static bool Clickable(ImGui gui, ImRect row)
 	{
 		uint id = gui.GetNextControlId();
@@ -362,13 +386,34 @@ public static class UiWidgets
 		return gui.Button(id, label.AsSpan(), rect);
 	}
 
-	/// <summary>A small Back button on the left of its own row, rather than one across the whole width.</summary>
+	/// <summary>A small Back button on the left of its own row. No row at all on a controller, where B goes back.</summary>
 	public static bool Back(ImGui gui)
 	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-		float width = UiText.Width(gui, "Back", gui.Style.Layout.TextSize) + row.H * 3f;
+		if (UiFocus.PadInUse)
+		{
+			return false;
+		}
 
-		return IconButton(gui, new ImRect(row.X, row.Y, width, row.H), UiIcon.Back, "Back", Color.Style.Action.Restart);
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		return BackButton(gui, new ImRect(row.X, row.Y, BackWidth(gui, row.H), row.H));
+	}
+
+	/// <summary>A plain Back button where the caller puts it, for the keyboard and the mouse only.</summary>
+	public static bool BackButton(ImGui gui, ImRect rect)
+	{
+		if (UiFocus.PadInUse)
+		{
+			return false;
+		}
+
+		return ActionButton(gui, rect, UiIcon.Back, "Back", Color.Style.Action.Restart, true);
+	}
+
+	/// <summary>How wide a Back button of this height is: its word and room for its symbol.</summary>
+	public static float BackWidth(ImGui gui, float height)
+	{
+		return UiText.Width(gui, "Back", gui.Style.Layout.TextSize) + height * 2.2f;
 	}
 
 	public static bool IconButton(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 accent)
@@ -606,6 +651,21 @@ public static class UiWidgets
 			UiIcon.Check, front);
 	}
 
+	/// <summary>A menu row lit to <paramref name="light" />: 1 is the selected row, a hovered one gets half of it.</summary>
+	private static void DrawMenuRow(ImGui gui, ImRect rect, string label, Color32 accent, float light)
+	{
+		float edge = Mathf.Max(3f, rect.H * 0.08f);
+		float pad = rect.H * 0.35f;
+		Color32 bar = Color.Style.Surface.TileHovered;
+		ImRect words = new(rect.X + edge + pad, rect.Y, rect.W - edge - pad * 2f, rect.H);
+
+		gui.Canvas.Rect(rect, new Color32(bar.r, bar.g, bar.b, (byte)(bar.a * light)));
+		gui.Canvas.Rect(new ImRect(rect.X, rect.Y, edge, rect.H), new Color32(accent.r, accent.g, accent.b,
+			(byte)(255 * light)));
+		UiText.Draw(gui, label.ToUpperInvariant(), Color32.Lerp(Color.Style.Text.Muted, Color.Style.Text.Strong, light),
+			words, gui.Style.Layout.TextSize * 1.05f, 0f);
+	}
+
 	private static bool CardButton(ImGui gui, ImRect rect, UiIcon icon, string title, string caption, Color32 accent,
 		bool filled)
 	{
@@ -702,6 +762,7 @@ public static class UiWidgets
 	{
 		string upper = title.ToUpperInvariant();
 		float titleSize = UiText.Fit(gui, upper, gui.Style.Layout.TextSize * 1.25f, words.W);
+
 		float captionSize = gui.Style.Layout.TextSize * 0.9f;
 		float gap = gui.Style.Layout.InnerSpacing;
 		float head = UiText.LineHeight(gui, titleSize);

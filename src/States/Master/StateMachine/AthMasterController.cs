@@ -18,6 +18,7 @@ public class AthMasterController : StateMachineBase
 
 		AthRequests.StartRequested += OnStartRequested;
 		AthRequests.CommunityStartRequested += OnCommunityStartRequested;
+		AthRequests.CommunityLobbyRequested += OnCommunityLobbyRequested;
 		AthRequests.ResumeRequested += OnResumeRequested;
 		AthRequests.RestartRequested += OnRestartRequested;
 		AthRequests.StopRequested += OnStopRequested;
@@ -56,6 +57,7 @@ public class AthMasterController : StateMachineBase
 		Current?.OnShutdown();
 		AthRequests.StartRequested -= OnStartRequested;
 		AthRequests.CommunityStartRequested -= OnCommunityStartRequested;
+		AthRequests.CommunityLobbyRequested -= OnCommunityLobbyRequested;
 		AthRequests.ResumeRequested -= OnResumeRequested;
 		AthRequests.RestartRequested -= OnRestartRequested;
 		AthRequests.StopRequested -= OnStopRequested;
@@ -72,6 +74,11 @@ public class AthMasterController : StateMachineBase
 	private void OnCommunityStartRequested()
 	{
 		Current?.OnCommunityStartRequested();
+	}
+
+	private void OnCommunityLobbyRequested()
+	{
+		Current?.OnCommunityLobbyRequested();
 	}
 
 	private void OnResumeRequested()

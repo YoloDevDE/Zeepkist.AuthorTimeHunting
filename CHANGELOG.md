@@ -22,19 +22,43 @@ This one stops trying. ATH now draws its own game.
   button on that screen that is not the game's own says so. One click opens the mod's menu, with every mode, setting and
   past run behind it.
 - **A real menu.** Press the ATH key anywhere and the game steps back for a fullscreen menu: Quickstart, Play, History,
-  Settings, Quit. No commands to remember, nothing to type, and nothing to scroll back through to find
+  Settings, Exit Menu. No commands to remember, nothing to type, and nothing to scroll back through to find
   out what the mod just told you. Escape closes it again, the buttons are solid rather than a wash over the picture
   behind them, and they light up and sink under the pointer like buttons in a game should - and sound like the
-  game's own buttons when you point at one or click it, with the pointer or the controller. The whole column sits on a
-  dark panel, so no part of the picture behind it can swallow a word; the picture still shows at both sides. Cards,
-  sections and the panel's edges have room to breathe, cards keep the same gap side by side as row to row, and a
-  card under the pointer grows inside its own place instead of over its neighbors and the panel's edge.
+  game's own buttons when you point at one or click it, with the pointer or the controller. Cards keep the same gap
+  side by side as row to row, and a card under the pointer grows inside its own place instead of over its neighbors.
+- **A menu in columns, like a console game.** The menu spreads over most of the screen instead of a narrow column in
+  the middle. The pages stand in a rail on the left - Quickstart, Play, History, Settings, Exit Menu - and the one
+  under the pointer or the controller shows a card beside it that says what it is. Click it or press A to go in; the
+  controller then starts at the top of the page. On Play, the categories come next, each with a card of its own, then
+  the modes of the one you point at, then a card with a picture, what the mode is about and all its rules. Click a mode
+  or press A and it starts; a mode that drives a playlist asks for the playlist first and starts once you pick one. B
+  steps back one column at a time, and so does left: from a mode back to its category, from the categories out to the
+  rail. Right goes in the way A does, from the rail into a page and from a category to its modes, but never starts a
+  hunt: that stays with A. The hint bar shows the d-pad for moving. The title and where you are sit at the top left.
+  Normal, Classic and
+  the Author Time Hunting category show the mod's own picture on their card.
+- **History in columns.** The runs stand in a list with a card beside it that shows the one you point at: what it
+  came to and the rules it ran by. Press a run for its recap: Highlights, Overview and Levels on the left, the part
+  you point at on the right. The controller reaches all of it, A on a level opens it, and B steps back one part at a
+  time. Opening a recap no longer throws you back to the start of the menu.
+- **Turning ATH off asks first.** Untick ATH enabled in the settings and a prompt asks whether you are sure, since the
+  menu closes and only the game's General Mod Settings bring ATH back.
+- **A softer look.** The menu has a font of its own, Barlow Semi Condensed, in place of the flat typewriter letters -
+  only in ATH's menus, every other mod keeps its own. Behind it the picture shows faintly through a dark layer with a
+  fine hex grid over it, instead of a black box. The title names its maker: by Hi Im Yolo.
+- **You at the bottom.** A bar at the bottom of the menu shows your name with the author medal as your emblem, your
+  best Author Time Hunt, how many hunts you played and how many author medals they took together, and whether
+  GraphQL and the GTR backend are up.
 - **Menu tiles that feel like a game.** Every tile has its own symbol, a colored stripe down its edge and its name in
   capitals. Under the pointer or the controller it grows a little, its edge lights up and an arrow points the way.
   Quickstart is filled in green, so the button to just start is the first thing you see. At the bottom, key caps show
-  what A, B and Escape do. The gamemode cards on the Play page look the same way: the chosen one is filled, keeps its
-  edge lit and wears a check. Start Hunt is a big green tile that names the mode it starts, and when it is gray it says
-  why. Uncharted shows the game's coin, Survival its super coin.
+  what A, B and Escape do. The gamemodes on the Play page look the same way. Start Hunt under your own setup is a big
+  green tile that names the mode it starts, and when it is gray it says why. Uncharted shows the game's coin, Survival
+  its super coin.
+- **A footer for the hints.** The bar that says what the buttons do sits in a footer of its own, under the player bar.
+- **Back only where it helps.** Back is a plain button now, and only there while you use the keyboard and mouse. On a
+  controller B goes back, so the button goes away.
 - **The menu takes a controller.** The d-pad or stick moves a white frame from button to button, A presses, B goes
   back a page or closes the menu. Left and right change a number or the gamemode. While the menu is open the stick
   no longer steers your soapbox, and the game's own menu behind it stays still. A long page like Settings scrolls
@@ -43,26 +67,66 @@ This one stops trying. ATH now draws its own game.
   says what the buttons do right now, like a console game, with the buttons and keys drawn as they look: A and B
   on the controller, the mouse, Backspace and Esc on the keyboard, and left and right whenever they change the value
   the frame is on. The pictures are Kenney's Input Prompts.
-- **Status in the corner.** Whether GraphQL and the GTR backend are up is a small panel in the bottom left of the menu,
-  checked every time the menu opens - a dot, a name and a verdict each. It used to be a tile you had to open first.
-- **The menu knows a hunt is on.** Open it mid-run and Quickstart and Play - the two things you cannot do while a hunt
-  is running - are replaced by the five things you can: Skip, Broken, Pause, Restart and End Run, without going through
-  the drawer on the run bar. Quit and Escape only close the menu itself - the run bar and splits stay where
+- **The menu knows a hunt is on.** Open it mid-run and Quickstart becomes Current Hunt, with the five things you can
+  do right beside it: Skip, Broken, Pause, Restart and End Run, without going through the drawer on the run bar. Quit
+  and Escape only close the menu itself - the run bar and splits stay where
   they were; End Run is the one that ends the hour.
 - **A Mini Menu for the middle of a level.** ATH > Mini Menu in the top bar, or ATH Mini Menu in the pause menu,
   opens the whole menu in a window over the level instead of over the whole screen: Home, Play, History and Settings
   as tabs, the run's five buttons on Home while a hunt is on, and one click to the full menu. It is the same window
   the Run Recap opens in: ⏪ Back on a recap lands in the Mini Menu, and a run picked in its History tab opens its
   recap right there, with ⏪ Back leading to the History again.
-- **Singleplayer and Multiplayer.** Play lists the gamemodes under Singleplayer - every hunt runs online, but in a
-  lobby of your own. Multiplayer has its own place under it.
-- **Community Medal Hunt.** Host a lobby, pick the Community Medal Hunt under Multiplayer - or Multiplayer in the first
-  step of the setup - and the whole lobby hunts together: every medal anyone takes counts for the team, and the player
-  with the most wins. Only the host needs the mod - everyone else follows it on the server message, the leaderboard and
-  the chat. The host picks random levels or a playlist, the medal, from World Record down to Bronze, the clock, and
-  when the next level comes: a snipe window after the first medal, a fixed timer per level, or once enough of the
-  lobby has it. Everyone with the mod gets the hunt's own HUD at the top of the screen: the medal and its time, the
-  team score, the clock to the second, the snipe countdown, and who has the most medals.
+- **Singleplayer or Multiplayer.** The first step of the setup asks who plays. Every hunt runs online - a
+  singleplayer one in a lobby of your own.
+- **Community Medal Hunt.** Pick it under Multiplayer on the Play page - or switch any setup to Multiplayer - and
+  the whole lobby hunts as one team, on the same rules
+  as a hunt of your own: the medal, the clock, time gains, skips and their price, overtime, how the hunt ends. One
+  medal takes the level for everyone. Nobody wins alone: the hunt ends on what the team took, with titles for the most
+  medals, the most firsts on a level and the most snipes. Once the team has a level, the clock stands still until
+  the next one - a snipe window still runs. Under the switch you pick when the next
+  level comes: a snipe window after the first medal (0 seconds: the first medal ends the level), a fixed timer per
+  level, once enough of the lobby has it - a number of players or a share of the lobby, with or without a time
+  limit - or only when someone skips. Start
+  it in a lobby you host, or it opens a public one for up to 64 players - in a lobby someone else hosts, it asks first.
+  Before the start
+  a small window you can move anywhere shows the players as they join, to kick or ban, and Start hunt; the lobby's
+  rounds are a day long from then on, so nothing runs out while everyone gathers - without restarting the level
+  anyone is on. Only the host needs the mod:
+  everyone else follows the hunt on a short server message in color: the medal with its own icon, the clock and the
+  snipe window or next-level countdown big, then the team's medals, the level's number, the levels left with the free
+  skip medal, the free skips left and the penalty skips where the rules have them, and what a skip would cost right
+  now - on a quota also how many have the medal out of how many it needs - then who took the level, the first one up
+  front. Then the game's own leaderboard with every
+  player's medals - names in their chat colors,
+  every time with the medal it earns, and for a few seconds after a run arrows for the places it won or lost, the time
+  it gained and the medal it climbed to - and the moments in the chat. Everyone with the mod, the host included, gets
+  the hunt as a singleplayer hunt feels: the race timer counting
+  down to the medal with the start lights, the finish verdict and the medal sounds, beeps through the last ten seconds
+  of the clock and of a snipe window, the Level Summary after every level - with the team's medals and the hunt's clock,
+  and a level the team took counts as yours - and
+  the Recap at the end. The Run Bar shows the team's clock, score and what a skip costs, the Level Card the level
+  with its Splits - and the host gets the singleplayer controls on both and in the pause menu: Skip, Broken, Pause,
+  Restart and End Hunt, working on the whole lobby's hunt. Beside it sits the Team Panel: the team's medals and what
+  the next level waits for on top, then a table of every player - names in their chat colors - with their best time on
+  the level, the medal once they took
+  it and their medals in the hunt, your own row lit - with their running times too, if you switch Live Times on.
+- **The Community Hunt follows the lobby.** The next level is always lined up in the playlist, and the server
+  message names it once the team has the level being raced. Skip with the game's own host menu or a vote skip, and the
+  lobby lands on it - counted as a skip
+  like any other. Add a level in the playlist menu and skip to it, and the hunt takes it as its next level.
+- **Public or private hunt lobbies.** Under Multiplayer the setup asks for the lobby: public on the room list, or
+  private - share its room id with the players you want. The Community Hunt's own switches sit in Settings.
+- **The code carries multiplayer.** A Community Hunt's code has a sixth word: the lobby and when the next level
+  comes. Shared or saved, it brings the whole setup back. Snipe windows, timers and quotas step through fixed values
+  to fit it.
+- **A quiet chat for the host.** The hunt skips levels the way the game's own playlist menu does, and the server's
+  answers to the commands ATH sends for you - the round time, a restart - no longer land in your chat.
+- **Welcome and rules in private.** A player who joins a running Community Hunt gets a short private message: what
+  runs, where the team stands, and that `!ath` or `!info` in the chat brings the rules - to them alone, so the lobby
+  is not spammed. Hosts can switch on a `[Debug]` copy of every private message, with who it went to.
+- **Medals, not points.** The Team Panel lists every player's medals - the game's championship points drifted from
+  them at every round's end - and the game's own leaderboard is set back to the medals with each level. With the mod,
+  the panel replaces the server message instead of doubling it; a setting brings the server message back.
 - **Three commands, for when your hands are on the wheel.** `/ath start` opens an Author Time Hunt without opening a
   menu
   first, `/ath stop` ends it, and `/ath broken` writes off a level that cannot be finished and moves on. The last two
@@ -435,7 +499,7 @@ This one stops trying. ATH now draws its own game.
   instead of at the end of the timeline, where the next level slid over it.
 
 - **Restart and Stop want to be held.** A stray click no longer throws a hunt away: Restart, Stop and End act only
-  once held for 3 seconds - in the Run Bar, the Control Panel and the game's pause menu, with the mouse or the
+  once held for a moment - in the Run Bar, the Control Panel and the game's pause menu, with the mouse or the
   controller. The button fills up while you hold it, and a short click tells you to hold it.
 - **The mouse wheel scrolls the menus properly.** One notch used to move half a line, so getting down the Play page
   took a lot of wheel. Now it moves three and a half.
@@ -516,6 +580,8 @@ This one stops trying. ATH now draws its own game.
   opening the menu first - it is there whenever no hunt is running - and "Challenge History" opens the menu right on
   every hunt this machine has recorded.
 - A status screen for when a level will not load and you want to know whose fault it is.
+- A Lobby Monitor under ATH > UI: a small window with the lobby's name, its players out of how many fit, and whether
+  it is public or private - live, so a change shows the moment the server sends it.
 - The button icons are Bootstrap Icons, used under the MIT licence.
 - Every ATH window is slightly see-through, so the race stays visible behind it.
 - ATH's own leaderboard window is gone. The game's leaderboard is the one to read.

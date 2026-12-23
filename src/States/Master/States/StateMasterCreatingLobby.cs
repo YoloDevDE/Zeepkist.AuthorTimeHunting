@@ -15,18 +15,21 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
-///     Opens the private lobby the hunt runs in. Privacy is set at creation and again once the
-///     lobby exists; the game scene is only loaded here when the online menu is not on screen. From the moment
-///     the lobby stands it is the hunt's own, and leaving it cancels the start.
+///     Opens the lobby the hunt runs in: a private one for a singleplayer hunt, a public one for a Community Medal
+///     Hunt. Privacy is set at creation and again once the lobby exists; the game scene is only loaded here when the
+///     online menu is not on screen. From the moment the lobby stands it is the hunt's own, and leaving it cancels
+///     the start.
 /// </summary>
 public class StateMasterCreatingLobby : MasterState
 {
 	private const string _lobbyName = "Author Time Hunting";
 
+	private const string _communityLobbyName = "ATH Community Medal Hunt";
+
 	private const int _maxPlayers = 16;
 
-	/// <summary>A hunt is a lobby of one, so it is never public - at creation and again afterwards.</summary>
-	private const bool _isPublic = false;
+	/// <summary>A Community Medal Hunt takes anyone who comes: the most a lobby holds.</summary>
+	private const int _communityMaxPlayers = 64;
 
 	private const string _gameScene = "GameScene";
 
@@ -42,17 +45,29 @@ public class StateMasterCreatingLobby : MasterState
 
 	private readonly CancellationTokenSource _cts = new();
 	private readonly Gamemode _gamemode;
+
+	/// <summary>
+	///     A Community Medal Hunt's lobby is public, unless its rules make it private. A singleplayer hunt is a lobby of
+	///     one, so it is never public - at creation and again afterwards.
+	/// </summary>
+	private readonly bool _isPublic;
+
+	/// <summary>A Community Medal Hunt: its lobby gets the community name and the Lobby Setup.</summary>
+	private readonly bool _multiplayer;
+
 	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
 	private bool _roundStarted;
 
-	public StateMasterCreatingLobby(AthMasterController controller, Gamemode gamemode, RunSnapshot resume)
-		: base(controller)
+	public StateMasterCreatingLobby(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
+		bool multiplayer) : base(controller)
 	{
 		_gamemode = gamemode;
 		_resume = resume;
+		_multiplayer = multiplayer;
+		_isPublic = multiplayer && controller.Services.Gamemodes.Setup.Lobby == LobbyKind.Public;
 	}
 
 	public override async void Enter()
@@ -61,7 +76,7 @@ public class StateMasterCreatingLobby : MasterState
 		RacingApi.RoundStarted += OnRoundStarted;
 
 		AthMaster.Services.Silence.Silence();
-		AthMaster.Services.Loading.Show("Opening a private lobby");
+		AthMaster.Services.Loading.Show(_isPublic ? "Opening a public lobby" : "Opening a private lobby");
 		AthMaster.Services.Loading.ShowWelcome(_gamemode, _resume);
 		AthMaster.Services.Loading.Step("Creating lobby");
 
@@ -110,6 +125,11 @@ public class StateMasterCreatingLobby : MasterState
 		OnStartRequested();
 	}
 
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
 	public override void OnStopRequested()
 	{
 		AthMaster.Services.LoadingBackdrop.Uncover();
@@ -131,11 +151,11 @@ public class StateMasterCreatingLobby : MasterState
 		AthMaster.Services.Loading.Reveal();
 	}
 
-	private static void HideFromTheRoomList()
+	private void HideFromTheRoomList()
 	{
 		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
 
-		if (lobby == null || !lobby.IsPublic)
+		if (_isPublic || lobby == null || !lobby.IsPublic)
 		{
 			return;
 		}
@@ -177,7 +197,8 @@ public class StateMasterCreatingLobby : MasterState
 
 		// The game keeps the lobby it last left until the new one replaces it, so that id is never ours.
 		string previousLobbyId = ZeepkistNetwork.CurrentLobby?.ID;
-		ZeepkistNetwork.CreateLobby(_lobbyName, _maxPlayers, _isPublic);
+		ZeepkistNetwork.CreateLobby(_multiplayer ? _communityLobbyName : _lobbyName,
+			_multiplayer ? _communityMaxPlayers : _maxPlayers, _isPublic);
 
 		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame && IsNewLobby(previousLobbyId), _timeout,
 			    _cts.Token))
@@ -221,6 +242,12 @@ public class StateMasterCreatingLobby : MasterState
 			FrogNotification.Error("Could not open a lobby, the hunt did not start");
 			AthMaster.FollowGame();
 
+			return;
+		}
+
+		if (_multiplayer)
+		{
+			Controller.TransitionTo(new StateMasterLobbySetup(AthMaster));
 			return;
 		}
 

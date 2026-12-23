@@ -6,6 +6,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States.Community;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -110,6 +111,7 @@ public class DebugPanel : IZeepGUIDrawer
 			DrawLevelPool(gui, run);
 			DrawTweaks(gui, run);
 			DrawActions(gui, run);
+			DrawFakePlayers(gui);
 
 			_contentHeight = UiMetrics.ContentHeight(gui);
 		}
@@ -307,6 +309,51 @@ public class DebugPanel : IZeepGUIDrawer
 		}
 
 		gui.Text("Only improvements stick.".AsSpan(), UiText.Muted(gui));
+	}
+
+	/// <summary>
+	///     Made-up players for the hunt this machine hosts: they drive times, take the medal and show on the server
+	///     message and the Team Panel like real ones.
+	/// </summary>
+	private static void DrawFakePlayers(ImGui gui)
+	{
+		ModServices services = Plugin.Instance.Services;
+		CommunityController hunt = services.CommunityRun.Hunt;
+		FakePlayers fakes = services.FakePlayers;
+
+		gui.AddSpacing();
+		gui.Separator($"FAKE PLAYERS ({fakes.Players.Count})".AsSpan());
+
+		if (hunt == null || !hunt.Racing)
+		{
+			gui.Text("Only while a Community Medal Hunt you host races a level.".AsSpan(), UiText.Muted(gui));
+			return;
+		}
+
+		double target = hunt.Ctx.TargetTime;
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (UiWidgets.Button(gui, UiWidgets.Column(gui, row, 0, 2), "Add"))
+		{
+			fakes.Add();
+		}
+
+		if (UiWidgets.Button(gui, UiWidgets.Column(gui, row, 1, 2), "Remove all"))
+		{
+			fakes.Clear();
+		}
+
+		row = UiMetrics.ButtonRow(gui);
+
+		if (UiWidgets.Button(gui, UiWidgets.Column(gui, row, 0, 2), "Drive a time"))
+		{
+			fakes.Drive(target);
+		}
+
+		if (UiWidgets.Button(gui, UiWidgets.Column(gui, row, 1, 2), "Take the medal"))
+		{
+			fakes.TakeMedal(target);
+		}
 	}
 
 	private static void Grant(AthController run, float time)

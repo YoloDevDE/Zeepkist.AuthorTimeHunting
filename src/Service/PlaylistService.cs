@@ -19,6 +19,9 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class PlaylistService
 {
+	/// <summary>A round a day long: ATH moves the lobby on itself, so the game's round timer never should.</summary>
+	public const int DayLongRoundSeconds = 86400;
+
 	private const int _maxPushAttempts = 3;
 
 	private static readonly TimeSpan _minUpdateInterval = TimeSpan.FromSeconds(5);
@@ -32,6 +35,8 @@ public class PlaylistService
 	private static readonly Regex _rejection = new(@"too fast.*?wait ([\d.]+) seconds", RegexOptions.IgnoreCase);
 
 	private readonly object _queueLock = new();
+
+	private readonly ServerReplyFilter _serverReplies;
 
 	private readonly Queue<Action> _updateQueue = new();
 
@@ -47,9 +52,10 @@ public class PlaylistService
 	/// <summary>Whether the last playlist the server sent equals <see cref="_intended" />; null while none came yet.</summary>
 	private bool? _serverMatches;
 
-	public PlaylistService(WorkshopDownloadService workshopDownloads)
+	public PlaylistService(WorkshopDownloadService workshopDownloads, ServerReplyFilter serverReplies)
 	{
 		_workshopDownloads = workshopDownloads;
+		_serverReplies = serverReplies;
 		ZeepkistNetwork.ChatMessageReceived += OnChatMessage;
 		ZeepkistNetwork.LobbyPlaylistChanged += OnLobbyPlaylistChanged;
 	}
@@ -113,6 +119,27 @@ public class PlaylistService
 		return QueueServerPlaylistUpdate();
 	}
 
+	/// <summary>
+	///     Makes the lobby's rounds a day long. No packet sets the running round's time, so <c>/settime</c> does; the
+	///     coming rounds take the time with every playlist push after this.
+	/// </summary>
+	public void UseDayLongRounds()
+	{
+		Logger.LogInfo($"PlaylistService: Making the rounds a day long, they were {ZeepkistNetwork.CurrentLobby.RoundTime} s.");
+		ZeepkistNetwork.CurrentLobby.RoundTime = DayLongRoundSeconds;
+		ZeepkistNetwork.CurrentLobby.PlaylistTime = DayLongRoundSeconds;
+		_serverReplies.Expect(ServerReplyFilter.SetTimeReply);
+		ChatApi.SendMessage($"/settime {DayLongRoundSeconds}");
+	}
+
+	/// <summary>The host changed the lobby's playlist by hand: it is the one ATH works on from now on.</summary>
+	public void AdoptLobbyPlaylist()
+	{
+		_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
+		_serverMatches = true;
+		Logger.LogInfo($"PlaylistService: Took over the lobby's playlist of {_intended.Count} entries.");
+	}
+
 	/// <summary>A fresh lobby sets its own playlist, and the server counts that against the rate limit.</summary>
 	public void StartRateLimit()
 	{
@@ -137,12 +164,12 @@ public class PlaylistService
 
 	public Task SkipToLastLevel()
 	{
-		return SkipCommand(CurrentLobbyPlaylist.Count - 1);
+		return SkipToLevel(CurrentLobbyPlaylist.Count - 1);
 	}
 
 	public Task SkipToFirstLevel()
 	{
-		return SkipCommand(0);
+		return SkipToLevel(0);
 	}
 
 	/// <summary>Where the level sits in the lobby's playlist, or -1 when it is not in it or there is no lobby.</summary>
@@ -156,13 +183,28 @@ public class PlaylistService
 		return CurrentLobbyPlaylist.FindIndex(level => level.UID == levelUid);
 	}
 
-	public Task SkipToLevel(int index)
+	/// <summary>Skips the way the game's own playlist menu does, by packet, so the server says nothing in the chat.</summary>
+	public async Task SkipToLevel(int index)
 	{
-		return SkipCommand(index);
+		await PendingPush();
+		await PushAgainIfServerDiffers();
+
+		OnlineZeeplevel level = CurrentLobbyPlaylist[index];
+
+		if (IndexOf(level.UID) != index)
+		{
+			Logger.LogWarning($"PlaylistService: {Describe(level)} is in the playlist twice, the skip lands on its first entry.");
+		}
+
+		Logger.LogInfo(
+			$"PlaylistService: Skipping to {Describe(level)} at index {index} of {CurrentLobbyPlaylist.Count} entries.");
+		ZeepkistNetwork.NetworkClient?.SendPacket(new SkipToLevelPacket { UID = level.UID, WorkshopID = level.WorkshopID });
 	}
 
 	public Task RestartCurrentLevel()
 	{
+		_serverReplies.Expect(ServerReplyFilter.RestartReply);
+
 		return SkipCommand("restart");
 	}
 
@@ -356,6 +398,12 @@ public class PlaylistService
 			Logger.LogWarning(
 				$"PlaylistService: Attempt {attempt} of {_maxPushAttempts} did not land, pushing again in {retryWait.Value.TotalSeconds:F1}s.");
 			await Task.Delay(retryWait.Value + _retryMargin);
+
+			if (_serverMatches == true)
+			{
+				Logger.LogInfo($"PlaylistService: Attempt {attempt} landed late, the server has the playlist.");
+				return;
+			}
 		}
 
 		throw new InvalidOperationException($"The server did not take the playlist in {_maxPushAttempts} attempts.");
@@ -363,7 +411,8 @@ public class PlaylistService
 
 	/// <summary>
 	///     Returns how long to wait before pushing again, or null once the server has the playlist. Whether the
-	///     server answers an accepted push at all is not known, so silence counts as taken.
+	///     server answers an accepted push at all is not known, so silence counts as taken. A matching playlist wins
+	///     over a rejection or an older playlist sent around a level load: the server has what ATH wants.
 	/// </summary>
 	private async Task<TimeSpan?> PushAsync(Action update)
 	{
@@ -374,8 +423,14 @@ public class PlaylistService
 		update();
 		_lastUpdate = DateTime.UtcNow;
 
-		await Wait.UntilAsync(() => _rejectedWait != null || _serverMatches != null, _confirmWindow,
+		await Wait.UntilAsync(() => _rejectedWait != null || _serverMatches == true, _confirmWindow,
 			CancellationToken.None);
+
+		if (_serverMatches == true)
+		{
+			Logger.LogInfo("PlaylistService: The server confirmed the playlist.");
+			return null;
+		}
 
 		if (_rejectedWait != null)
 		{
@@ -386,17 +441,11 @@ public class PlaylistService
 		if (_serverMatches == false)
 		{
 			Logger.LogWarning("PlaylistService: The server answered with a different playlist.");
-			return TimeSpan.Zero;
+			return _minUpdateInterval;
 		}
 
-		if (_serverMatches == null)
-		{
-			Logger.LogInfo("PlaylistService: No answer from the server, taking the playlist as accepted.");
-			_serverMatches = true;
-			return null;
-		}
-
-		Logger.LogInfo("PlaylistService: The server confirmed the playlist.");
+		Logger.LogInfo("PlaylistService: No answer from the server, taking the playlist as accepted.");
+		_serverMatches = true;
 		return null;
 	}
 
@@ -414,11 +463,6 @@ public class PlaylistService
 	private void WriteIntendedToLobby()
 	{
 		ZeepkistNetwork.CurrentLobby.Playlist = new List<OnlineZeeplevel>(_intended);
-	}
-
-	private Task SkipCommand(int command)
-	{
-		return Send($"/fs {command}");
 	}
 
 	private Task SkipCommand(string command = null)

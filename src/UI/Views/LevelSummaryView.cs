@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.States.Community;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
@@ -80,6 +81,31 @@ public class LevelSummaryView
 
 	/// <summary>What this level did to the time left: a refund, a time bonus, minus a penalty skip, else 0.</summary>
 	public double TimeChangeMs { get; private set; }
+
+	/// <summary>
+	///     A player's level in a Community Medal Hunt: their own level, under the team's medals, golds and penalties
+	///     and the hunt's clock as its server message has them. Without a message, the player's own run.
+	/// </summary>
+	public static LevelSummaryView FromCommunity(AthCtx ctx, CommunityMessage message, TimeSpan clock)
+	{
+		LevelSummaryView view = From(ctx);
+
+		if (view == null || message == null)
+		{
+			return view;
+		}
+
+		view.AuthorMedals = message.TeamScore;
+		view.AuthorMedalsBefore = message.TeamScore - (ctx.CurrentLevel.TakenByTeam ? 1 : 0);
+		view.GoldMedals = message.Golds;
+		view.GoldMedalsBefore = message.Golds;
+		view.Penalties = message.Penalties;
+		view.PenaltiesBefore = message.Penalties;
+		view.TimeLeftMs = clock.TotalMilliseconds;
+		view.TimeChangeMs = 0d;
+
+		return view;
+	}
 
 	public static LevelSummaryView From(AthCtx ctx)
 	{

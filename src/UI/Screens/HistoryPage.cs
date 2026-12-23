@@ -55,7 +55,7 @@ public class HistoryPage
 	}
 
 	/// <summary>A past run's report. Its code gives its rules back, so they need not be stored with it.</summary>
-	private static RunReportView Report(RunRecord record)
+	public static RunReportView Report(RunRecord record)
 	{
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
 		RunSettings settings = registry.ParseCode(record.RuleCode);

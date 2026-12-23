@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
-using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
@@ -160,7 +160,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private NextLevelView _next;
 
-	private AthController _run;
+	private IHuntRun _run;
 
 	private float _shownAt;
 
@@ -198,10 +198,10 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 	}
 
-	public void Show(AthController run)
+	public void Show(IHuntRun run)
 	{
 		_run = run;
-		_view = LevelSummaryView.From(run.Ctx);
+		_view = run.Summary();
 		_next = null;
 		_shownAt = Time.unscaledTime;
 		_chimed = false;

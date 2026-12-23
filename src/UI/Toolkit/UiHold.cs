@@ -11,7 +11,7 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// </summary>
 public static class UiHold
 {
-	public const float Seconds = 3f;
+	public const float Seconds = 0.6f;
 
 	/// <summary>How much of the white fill shows over the button.</summary>
 	private const byte _fillAlpha = 80;

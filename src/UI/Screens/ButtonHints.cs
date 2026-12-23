@@ -5,7 +5,6 @@ using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
-using Rewired;
 using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Screens;
@@ -34,7 +33,7 @@ public static class ButtonHints
 	public static void Draw(ImGui gui, ImRect screen, bool recap, bool root)
 	{
 		PromptArt art = Plugin.Instance.Services.Prompts;
-		List<(Texture2D Icon, string Word)> hints = Controller() ? Pad(art, recap, root) : Keyboard(art, recap, root);
+		List<(Texture2D Icon, string Word)> hints = UiFocus.PadInUse ? Pad(art, recap, root) : Keyboard(art, recap, root);
 		float size = gui.Style.Layout.TextSize * 0.9f;
 		float margin = UiMetrics.Margin(gui);
 		float height = gui.GetRowHeight() * _rows;
@@ -51,11 +50,6 @@ public static class ButtonHints
 		}
 	}
 
-	private static bool Controller()
-	{
-		return ReInput.isReady && ReInput.controllers.GetLastActiveControllerType() == ControllerType.Joystick;
-	}
-
 	private static List<(Texture2D Icon, string Word)> Pad(PromptArt art, bool recap, bool root)
 	{
 		if (recap)
@@ -63,7 +57,7 @@ public static class ButtonHints
 			return [(art.B, "Close")];
 		}
 
-		List<(Texture2D Icon, string Word)> hints = [(art.A, "Select")];
+		List<(Texture2D Icon, string Word)> hints = [(art.DpadAll, "Move"), (art.A, "Select")];
 
 		if (UiFocus.OnValue)
 		{
