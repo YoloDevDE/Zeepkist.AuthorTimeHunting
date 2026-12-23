@@ -136,6 +136,17 @@ public class CommunityController : StateMachineBase
 		TransitionTo(new StateCommunityNextLevel(this));
 	}
 
+	/// <summary>A Free4All scores the level being raced as it stands. A Lobby Hunt has nothing to score.</summary>
+	public void ScoreLevel()
+	{
+		if (!Ctx.Settings.IsFree4All)
+		{
+			return;
+		}
+
+		Broadcast.LevelScored(Ctx.AwardPoints());
+	}
+
 	public void TogglePause()
 	{
 		Ctx.Paused = !Ctx.Paused;
@@ -144,6 +155,7 @@ public class CommunityController : StateMachineBase
 
 	private void LeaveLevelFor(StateBase next)
 	{
+		ScoreLevel();
 		Broadcast.LevelLeft(Ctx.LeaveLevel());
 
 		if (Ctx.IsTimeOver || Ctx.Overtime || Ctx.HasReachedEnd)

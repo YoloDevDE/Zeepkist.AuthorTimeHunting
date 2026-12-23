@@ -180,7 +180,7 @@ public class CommunityRun : IHuntRun
 	private void Follow(CommunityMessage message)
 	{
 		CorrectTarget(message);
-		FollowTeam(message.TeamScore);
+		FollowTeam(message);
 
 		if (message.Overtime && !Ctx.Overtime)
 		{
@@ -234,14 +234,15 @@ public class CommunityRun : IHuntRun
 		Ctx.CurrentLevel.Attempt = attempt;
 	}
 
-	private void FollowTeam(int teamScore)
+	/// <summary>A level the team took counts as the player's too - not in a Free4All, where nobody plays for a team.</summary>
+	private void FollowTeam(CommunityMessage message)
 	{
-		if (teamScore > _teamScore && Ctx.CurrentLevel != null)
+		if (message.TeamScore > _teamScore && Ctx.CurrentLevel != null && !message.Free4All)
 		{
 			Ctx.CurrentLevel.TakenByTeam = true;
 		}
 
-		_teamScore = teamScore;
+		_teamScore = message.TeamScore;
 	}
 
 	/// <summary>The last ten seconds of the hunt's clock, one beep each, as in singleplayer.</summary>

@@ -24,8 +24,8 @@ public class CommunityMessage
 	/// <summary>
 	///     The block at size 0 every message opens with: the tag, the hunt as plain text, then what only a client's mod
 	///     needs - the free skip medal and its time, every player's medals by Steam id, what a skip costs with the
-	///     golds and penalties so far, and who took the level:
-	///     <c>[ATH] ... || G 00:40.123 | 7656119...:3 | Penalty 300000 2 1 | 7656119...</c>.
+	///     golds and penalties so far, who took the level, and in a Free4All every player's points:
+	///     <c>[ATH] ... || G 00:40.123 | 7656119...:3 | Penalty 300000 2 1 | 7656119... | Free4All 7656119...:18</c>.
 	/// </summary>
 	private const string _hiddenOpen = "<size=0%>" + Tag;
 
@@ -43,6 +43,8 @@ public class CommunityMessage
 
 	private const string _separator = " | ";
 
+	/// <summary>Opens the hidden part with every player's points, which only a Free4All has.</summary>
+	private const string _free4AllMark = "Free4All";
 
 	/// <summary>The game's own sprite sheet with its medals, which every player has. It goes up to Apex.</summary>
 	private const string _medalSheet = "zeepkist2";
@@ -130,6 +132,12 @@ public class CommunityMessage
 
 	/// <summary>Every player with medals, by Steam id. The game's championship points drift from them.</summary>
 	public Dictionary<ulong, int> Medals { get; set; } = new();
+
+	/// <summary>Every player for themselves: the hunt scores <see cref="Points" />, and the lobby is no team.</summary>
+	public bool Free4All { get; set; }
+
+	/// <summary>Free4All only: every player with points, by Steam id.</summary>
+	public Dictionary<ulong, int> Points { get; set; } = new();
 
 	/// <summary>The hunt's time left in whole seconds - or on a hunt without a clock the time played.</summary>
 	public TimeSpan Clock { get; set; }
@@ -249,7 +257,8 @@ public class CommunityMessage
 	public string Write()
 	{
 		string hidden = $"{_hiddenOpen} {string.Join(_separator, DataParts())}{_dataEnd}{SkipPart()}{_separator}"
-		                + $"{MedalsPart()}{_separator}{CostPart()}{_separator}{string.Join(" ", LevelMedalists)}{_hiddenClose}";
+		                + $"{CountsPart(Medals)}{_separator}{CostPart()}{_separator}{string.Join(" ", LevelMedalists)}"
+		                + $"{Free4AllPart()}{_hiddenClose}";
 		List<string> lines = IsOver ? OverLines() : RunningLines();
 
 		return $"{hidden}{_alignLeft}{_brand}{string.Join(_lineBreak, lines)}{_alignEnd}";
@@ -369,7 +378,7 @@ public class CommunityMessage
 	{
 		List<string> parts =
 		[
-			$"{Tinted(_dim, "Team")} {Strong(TeamScore)} {Tinted(_dim, Plural(Goal))}",
+			$"{Tinted(_dim, Free4All ? "Lobby" : "Team")} {Strong(TeamScore)} {Tinted(_dim, Plural(Goal))}",
 			$"{Tinted(_dim, "Level")} {Strong(LevelNumber)}"
 		];
 
@@ -463,11 +472,17 @@ public class CommunityMessage
 		return SkipTime > 0d ? $"{RunSettings.LabelOf(SkipMedal)} {TimeFormatter.FormatTime(SkipTime)}" : "";
 	}
 
-	/// <summary>"7656119...:3 7656119...:1": each player's Steam id and medals.</summary>
-	private string MedalsPart()
+	/// <summary>"7656119...:3 7656119...:1": each player's Steam id and medals or points.</summary>
+	private static string CountsPart(Dictionary<ulong, int> counts)
 	{
-		return string.Join(" ", Medals.Select(pair => $"{pair.Key.ToString(CultureInfo.InvariantCulture)}:"
+		return string.Join(" ", counts.Select(pair => $"{pair.Key.ToString(CultureInfo.InvariantCulture)}:"
 		                                              + pair.Value.ToString(CultureInfo.InvariantCulture)));
+	}
+
+	/// <summary>" | Free4All 7656119...:18", or nothing in a Lobby Hunt.</summary>
+	private string Free4AllPart()
+	{
+		return Free4All ? $"{_separator}{_free4AllMark} {CountsPart(Points)}" : "";
 	}
 
 	/// <summary>"Penalty 300000 2 1": the next skip, the penalty, the golds and the penalties so far.</summary>
@@ -482,7 +497,7 @@ public class CommunityMessage
 		return part.Split([_separator], StringSplitOptions.None).Select(piece => piece.Trim()).ToArray();
 	}
 
-	private static Dictionary<ulong, int> ReadMedals(string part)
+	private static Dictionary<ulong, int> ReadCounts(string part)
 	{
 		return part.Split([' '], StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split(':'))
 			.ToDictionary(pair => ulong.Parse(pair[0], CultureInfo.InvariantCulture),
@@ -492,7 +507,7 @@ public class CommunityMessage
 	/// <summary>The hidden parts after the free skip medal: the medals, the skip's cost and who took the level.</summary>
 	private static CommunityMessage WithHidden(CommunityMessage message, string[] hiddenParts)
 	{
-		message.Medals = hiddenParts.Length < 2 ? new Dictionary<ulong, int>() : ReadMedals(hiddenParts[1]);
+		message.Medals = hiddenParts.Length < 2 ? new Dictionary<ulong, int>() : ReadCounts(hiddenParts[1]);
 
 		if (hiddenParts.Length < 4)
 		{
@@ -512,6 +527,14 @@ public class CommunityMessage
 		message.Penalties = int.Parse(cost[3], CultureInfo.InvariantCulture);
 		message.LevelMedalists = hiddenParts[3].Split([' '], StringSplitOptions.RemoveEmptyEntries)
 			.Select(id => ulong.Parse(id, CultureInfo.InvariantCulture)).ToList();
+
+		if (hiddenParts.Length < 5 || !hiddenParts[4].StartsWith(_free4AllMark))
+		{
+			return message;
+		}
+
+		message.Free4All = true;
+		message.Points = ReadCounts(hiddenParts[4].Substring(_free4AllMark.Length));
 
 		return message;
 	}

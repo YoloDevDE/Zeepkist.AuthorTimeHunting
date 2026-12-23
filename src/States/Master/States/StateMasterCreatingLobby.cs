@@ -6,6 +6,7 @@ using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
+using BepInEx.Configuration;
 using UnityEngine.SceneManagement;
 using ZeepkistClient;
 using ZeepkistNetworking;
@@ -23,8 +24,6 @@ namespace AuthorTimeHunting.States.Master.States;
 public class StateMasterCreatingLobby : MasterState
 {
 	private const string _lobbyName = "Author Time Hunting";
-
-	private const string _communityLobbyName = "ATH Community Medal Hunt";
 
 	private const int _maxPlayers = 16;
 
@@ -165,6 +164,15 @@ public class StateMasterCreatingLobby : MasterState
 		ZeepkistNetwork.NetworkClient?.SendPacket(new ChangeLobbyVisibilityPacket { Visiblity = _isPublic });
 	}
 
+	/// <summary>The name set in the settings, or its default when it was left blank.</summary>
+	private static string CommunityLobbyName()
+	{
+		ConfigEntry<string> entry = Plugin.Instance.MyConfig.LobbyName;
+		string name = entry.Value.Trim();
+
+		return name.Length == 0 ? (string)entry.DefaultValue : name;
+	}
+
 	private static bool IsNewLobby(string previousLobbyId)
 	{
 		return GameStateObserver.LobbyId != null && GameStateObserver.LobbyId != previousLobbyId;
@@ -197,7 +205,7 @@ public class StateMasterCreatingLobby : MasterState
 
 		// The game keeps the lobby it last left until the new one replaces it, so that id is never ours.
 		string previousLobbyId = ZeepkistNetwork.CurrentLobby?.ID;
-		ZeepkistNetwork.CreateLobby(_multiplayer ? _communityLobbyName : _lobbyName,
+		ZeepkistNetwork.CreateLobby(_multiplayer ? CommunityLobbyName() : _lobbyName,
 			_multiplayer ? _communityMaxPlayers : _maxPlayers, _isPublic);
 
 		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame && IsNewLobby(previousLobbyId), _timeout,

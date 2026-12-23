@@ -2,6 +2,7 @@ using System;
 using AuthorTimeHunting.Service;
 using Imui.Controls;
 using Imui.Core;
+using UnityEngine;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
 
@@ -13,6 +14,13 @@ namespace AuthorTimeHunting.UI.Screens;
 /// </summary>
 public class AthDebugToolbar : IZeepToolbarDrawer
 {
+	private const float _minScale = 0.25f;
+	private const float _maxScale = 1f;
+	private const float _scaleStep = 0.05f;
+
+	/// <summary>A menu sizes itself to its items, so the slider brings its own width.</summary>
+	private const float _sliderWidth = 200f;
+
 	private readonly ModServices _services;
 
 	public AthDebugToolbar(ModServices services)
@@ -30,11 +38,22 @@ public class AthDebugToolbar : IZeepToolbarDrawer
 			{
 				_services.Debug.Toggle();
 			}
+
+			DrawScale(gui);
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"AthDebugToolbar: Draw failed: {e.Message}\n{e.StackTrace}");
 		}
+	}
+
+	private void DrawScale(ImGui gui)
+	{
+		DebugPanel panel = _services.Debug;
+
+		gui.Text($"Panel Scale: {Mathf.RoundToInt(panel.Scale * 100f)}%".AsSpan());
+		panel.Scale = gui.Slider(panel.Scale, _minScale, _maxScale, new ImSize(_sliderWidth, gui.GetRowHeight()),
+			_scaleStep);
 	}
 
 	private string Label()

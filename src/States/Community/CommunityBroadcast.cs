@@ -23,6 +23,12 @@ public class CommunityBroadcast
 	/// <summary>How many of the players who took the level the server message names; the rest is a count.</summary>
 	private const int _levelNameCount = 5;
 
+	/// <summary>How many of the players with the most points a Free4All's server message names.</summary>
+	private const int _standingsCount = 5;
+
+	/// <summary>How many of the players with the most points a Free4All's end names after its winner.</summary>
+	private const int _podiumCount = 3;
+
 	/// <summary>The colors of ATH's HUD: the chat would otherwise paint the host's lines in its own yellow.</summary>
 	private static readonly Color32 _text = Color.HudStyle.Text.Default;
 
@@ -43,13 +49,21 @@ public class CommunityBroadcast
 	}
 
 	/// <summary>
-	///     Sets every player's championship points - their medals - to zero. The small leaderboard stays sorted by
+	///     Sets every player's championship points - their medals, or a Free4All's points - to zero. The small leaderboard stays sorted
+	///     by
 	///     time, where <see cref="CommunityLeaderboard" /> can show how a run moved it.
 	/// </summary>
 	public void Open()
 	{
 		ZeepkistNetwork.CustomLeaderBoard_SetSmallLeaderboardSortingMethod(false);
 		SyncPoints();
+
+		if (_ctx.Settings.IsFree4All)
+		{
+			Chat($"<b>Free4All</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
+			     + $"The faster your medal, the more points: {PointsRule()}. The most points win.");
+			return;
+		}
 
 		Chat($"<b>Community Medal Hunt</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
 		     + "One medal takes the level for the whole team.");
@@ -104,7 +118,9 @@ public class CommunityBroadcast
 			HasFreeSkips = _ctx.Settings.Timed && _ctx.Settings.FreeSkips > 0,
 			FreeSkips = _ctx.FreeSkips,
 			QuotaNeed = _ctx.Settings.Advance == LevelAdvance.Quota ? _ctx.QuotaNeed : 0,
-			Medals = Medals()
+			Medals = Medals(),
+			Free4All = _ctx.Settings.IsFree4All,
+			Points = Points()
 		};
 
 		ShowMessage(message.Write());
@@ -118,20 +134,22 @@ public class CommunityBroadcast
 		     + TimeFormatter.FormatTime(_ctx.TargetTime));
 	}
 
-	/// <summary>A player who joins mid-hunt keeps the medals of an earlier visit.</summary>
+	/// <summary>A player who joins mid-hunt keeps the medals or points of an earlier visit.</summary>
 	public void PlayerJoined(ZeepkistNetworkPlayer player)
 	{
-		ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(player.SteamID, _ctx.MedalsOf(player.SteamID), 0,
-			false);
+		ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(player.SteamID, ScoreOf(player.SteamID), 0, false);
 	}
 
 	/// <summary>
-	///     Puts the medal on the leaderboard and says so. The first one of a snipe window opens it; a window of 0
-	///     seconds leaves nothing to snipe.
+	///     Says who took the medal, and in a Lobby Hunt puts it on the leaderboard. The first one of a snipe window
+	///     opens it; a window of 0 seconds leaves nothing to snipe. A Free4All's points come at the level's end.
 	/// </summary>
 	public void MedalTaken(CommunityScore score, bool opensSnipe)
 	{
-		ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(score.SteamId, score.Medals, 1, true);
+		if (!_ctx.Settings.IsFree4All)
+		{
+			ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(score.SteamId, score.Medals, 1, false);
+		}
 
 		string taken = $"{PlayerName(score.SteamId, score.Name)} got the {Medal(_ctx.LevelGoal)}";
 
@@ -141,7 +159,25 @@ public class CommunityBroadcast
 			return;
 		}
 
-		Chat($"{taken} {CommunityMessage.Tinted(_dim, $"({score.Medals} total)")}");
+		Chat($"{taken} {CommunityMessage.Tinted(_dim, TakenNote(score))}");
+	}
+
+	/// <summary>Puts a Free4All level's points on the leaderboard and says who scored what. Nothing for a level nobody took.</summary>
+	public void LevelScored(List<CommunityScore> standings)
+	{
+		if (standings.Count == 0)
+		{
+			return;
+		}
+
+		for (int place = 0; place < standings.Count; place++)
+		{
+			CommunityScore score = standings[place];
+			ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(score.SteamId, score.Points,
+				_ctx.PointsFor(place, standings.Count), false);
+		}
+
+		Chat($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", ScoredNames(standings, standings.Count))}");
 	}
 
 	public void NextLevel()
@@ -189,20 +225,27 @@ public class CommunityBroadcast
 		Chat(_ctx.Paused ? "The host paused the clock" : "The clock runs again");
 	}
 
-	/// <summary>Ends on the team's result and the hunt's titles - nobody wins a team hunt alone.</summary>
+	/// <summary>
+	///     Ends on the team's result and the hunt's titles - nobody wins a team hunt alone. A Free4All names its
+	///     winner and podium first.
+	/// </summary>
 	public void Over()
 	{
 		List<string> titles = TitleLines();
 		string titled = titles.Count == 0 ? "" : $". {string.Join(CommunityMessage.Tinted(_dim, " | "), titles)}";
+		List<string> leaders = _ctx.Settings.IsFree4All ? PodiumLines() : [];
+		leaders.AddRange(titles);
 
-		Chat($"<b>Hunt over</b> - the team took <b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed} levels{titled}");
+		Chat($"<b>Hunt over</b> - {ResultText()}{titled}");
 		ShowMessage(new CommunityMessage
 		{
 			Result = $"{_ctx.LevelsPlayed} levels played",
 			TeamScore = _ctx.TeamScore,
 			Goal = _ctx.Settings.Goal,
-			Leaders = titles,
-			Medals = Medals()
+			Leaders = leaders,
+			Medals = Medals(),
+			Free4All = _ctx.Settings.IsFree4All,
+			Points = Points()
 		}.Write());
 	}
 
@@ -224,6 +267,11 @@ public class CommunityBroadcast
 	/// </summary>
 	private List<string> LevelLines()
 	{
+		if (_ctx.Settings.IsFree4All)
+		{
+			return Free4AllLines();
+		}
+
 		List<CommunityScore> medalists = _ctx.LevelMedalistScores;
 
 		if (medalists.Count == 0)
@@ -237,6 +285,105 @@ public class CommunityBroadcast
 		string more = unnamed > 0 ? $" {CommunityMessage.Tinted(_dim, $"+{unnamed}")}" : "";
 
 		return [$"{CommunityMessage.Tinted(_dim, "Taken by")} {CommunityMessage.MedalSprite(_ctx.LevelGoal)} {names}{more}"];
+	}
+
+	/// <summary>
+	///     A Free4All's lines under the hunt: who has the level, fastest first with the points their place would
+	///     score now, then the players with the most points. No line for what nobody has yet.
+	/// </summary>
+	private List<string> Free4AllLines()
+	{
+		List<string> lines = [];
+		List<CommunityScore> standings = _ctx.LevelStandings();
+		List<CommunityScore> leaders = _ctx.Standings(_standingsCount);
+
+		if (standings.Count > 0)
+		{
+			lines.Add($"{CommunityMessage.Tinted(_dim, "This level")} {CommunityMessage.MedalSprite(_ctx.LevelGoal)} "
+			          + string.Join("  ", ScoredNames(standings.Take(_levelNameCount).ToList(), standings.Count)));
+		}
+
+		if (leaders.Count > 0)
+		{
+			lines.Add($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", leaders.Select(PointName))}");
+		}
+
+		return lines;
+	}
+
+	/// <summary>"Winner Alice 34", then the rest of the podium: a Free4All's end. Nothing while nobody scored.</summary>
+	private List<string> PodiumLines()
+	{
+		List<CommunityScore> podium = _ctx.Standings(_podiumCount);
+
+		if (podium.Count == 0)
+		{
+			return [];
+		}
+
+		List<string> lines = [$"{CommunityMessage.Tinted(_dim, "Winner")} {PointName(podium[0])}"];
+
+		if (podium.Count > 1)
+		{
+			lines.Add($"{CommunityMessage.Tinted(_dim, "Then")} {string.Join("  ", podium.Skip(1).Select(PointName))}");
+		}
+
+		return lines;
+	}
+
+	/// <summary>How the hunt ended for the chat: who won a Free4All, or what the team took.</summary>
+	private string ResultText()
+	{
+		if (!_ctx.Settings.IsFree4All)
+		{
+			return $"the team took <b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed} levels";
+		}
+
+		CommunityScore winner = _ctx.Standings(1).FirstOrDefault();
+
+		if (winner == null)
+		{
+			return $"nobody scored in {_ctx.LevelsPlayed} levels";
+		}
+
+		return $"{PlayerName(winner.SteamId, winner.Name)} wins with <b>{winner.Points}</b> points";
+	}
+
+	/// <summary>"(place 2 so far)" in a Free4All, "(3 total)" in a Lobby Hunt.</summary>
+	private string TakenNote(CommunityScore score)
+	{
+		if (_ctx.Settings.IsFree4All)
+		{
+			return $"(place {_ctx.LevelStandings().IndexOf(score) + 1} so far)";
+		}
+
+		return $"({score.Medals} total)";
+	}
+
+	/// <summary>"Alice +10  Bob +8": each player and what their place scores among <paramref name="medalists" /> medals.</summary>
+	private List<string> ScoredNames(List<CommunityScore> standings, int medalists)
+	{
+		return standings.Select((score, place) => $"{PlayerName(score.SteamId, GameFonts.Printable(score.Name))} "
+		                                          + CommunityMessage.Tinted(_text, $"+{_ctx.PointsFor(place, medalists)}"))
+			.ToList();
+	}
+
+	/// <summary>"Alice 34": a player and their points.</summary>
+	private string PointName(CommunityScore score)
+	{
+		return $"{PlayerName(score.SteamId, GameFonts.Printable(score.Name))} "
+		       + CommunityMessage.Tinted(_text, $"<b>{score.Points}</b>");
+	}
+
+	/// <summary>The point table in words, for the hunt's opening line.</summary>
+	private string PointsRule()
+	{
+		if (_ctx.Settings.Points == PointTable.ByCount)
+		{
+			return "the fastest gets as many as the level has medals, each place after one less";
+		}
+
+		return "10, 8, 6, 5, 4, 3, 2, then 1 each";
 	}
 
 	/// <summary>The hunt's titles, each held by one player: the most medals, the most firsts, the most snipes.</summary>
@@ -273,13 +420,25 @@ public class CommunityBroadcast
 		return _ctx.Leaders(int.MaxValue).ToDictionary(score => score.SteamId, score => score.Medals);
 	}
 
-	/// <summary>Every player's championship points back to their medals: the server hands out its own at a round's end.</summary>
+	/// <summary>Every player's points in a Free4All, for the HUD of the players with the mod.</summary>
+	private Dictionary<ulong, int> Points()
+	{
+		return _ctx.Standings(int.MaxValue).ToDictionary(score => score.SteamId, score => score.Points);
+	}
+
+	/// <summary>What a player's championship points show: a Free4All's points, or a Lobby Hunt's medals.</summary>
+	private int ScoreOf(ulong steamId)
+	{
+		return _ctx.Settings.IsFree4All ? _ctx.PointsOf(steamId) : _ctx.MedalsOf(steamId);
+	}
+
+	/// <summary>Every player's championship points back to the hunt's: the server hands out its own at a round's end.</summary>
 	private void SyncPoints()
 	{
 		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
 		{
-			ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(player.SteamID, _ctx.MedalsOf(player.SteamID),
-				0, false);
+			ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(player.SteamID, ScoreOf(player.SteamID), 0,
+				false);
 		}
 	}
 

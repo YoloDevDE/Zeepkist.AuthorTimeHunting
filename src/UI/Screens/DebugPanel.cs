@@ -46,13 +46,22 @@ public class DebugPanel : IZeepGUIDrawer
 	/// <summary>How many of the drawers the performance section lists, the most expensive first.</summary>
 	private const int _costliest = 5;
 
+	private static readonly DebugTab[] _tabs =
+	[
+		DebugTab.Performance, DebugTab.Game, DebugTab.Run, DebugTab.Pool, DebugTab.Cheats, DebugTab.Fakes
+	];
+
 	private float _contentHeight;
 	private bool _mouseOverWindow;
+	private DebugTab _tab;
 
 	public AthController ActiveRun { get; set; }
 
 	/// <summary>Sampled every frame, shown or not, so the numbers are settled by the time the panel opens.</summary>
 	public FrameCost Cost { get; set; }
+
+	/// <summary>How big the panel is drawn against the theme: its width, text and spacing.</summary>
+	public float Scale { get; set; } = 0.5f;
 
 	public bool Visible { get; set; }
 
@@ -66,6 +75,9 @@ public class DebugPanel : IZeepGUIDrawer
 			return;
 		}
 
+		ImStyleLayout layout = gui.Style.Layout;
+		gui.Style.Layout = Scaled(layout);
+
 		try
 		{
 			Draw(gui);
@@ -75,6 +87,10 @@ public class DebugPanel : IZeepGUIDrawer
 			Logger.LogError($"DebugPanel: Draw failed, hiding the panel: {e.Message}\n{e.StackTrace}");
 			Visible = false;
 		}
+		finally
+		{
+			gui.Style.Layout = layout;
+		}
 	}
 
 	public void Toggle()
@@ -82,9 +98,21 @@ public class DebugPanel : IZeepGUIDrawer
 		Visible = !Visible;
 	}
 
+	private ImStyleLayout Scaled(ImStyleLayout layout)
+	{
+		return new ImStyleLayout
+		{
+			ExtraRowHeight = layout.ExtraRowHeight * Scale,
+			TextSize = layout.TextSize * Scale,
+			Spacing = layout.Spacing * Scale,
+			InnerSpacing = layout.InnerSpacing * Scale,
+			Indent = layout.Indent * Scale
+		};
+	}
+
 	private void Draw(ImGui gui)
 	{
-		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
+		float width = UiMetrics.Width(gui, _widthFraction * Scale, _minWidth * Scale, _maxWidth * Scale);
 
 		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, Height(gui),
 			ImWindowAnchor.MiddleLeft);
@@ -103,21 +131,69 @@ public class DebugPanel : IZeepGUIDrawer
 
 		try
 		{
-			AthController run = ActiveRun;
-
-			DrawPerformance(gui);
-			DrawGameState(gui);
-			DrawRunState(gui, run);
-			DrawLevelPool(gui, run);
-			DrawTweaks(gui, run);
-			DrawActions(gui, run);
-			DrawFakePlayers(gui);
+			DrawTabs(gui);
+			DrawPage(gui, ActiveRun);
 
 			_contentHeight = UiMetrics.ContentHeight(gui);
 		}
 		finally
 		{
 			gui.EndWindow();
+		}
+	}
+
+	private void DrawTabs(ImGui gui)
+	{
+		ImRect row = UiMetrics.Row(gui, 1f);
+
+		for (int i = 0; i < _tabs.Length; i++)
+		{
+			DrawTab(gui, UiWidgets.Column(gui, row, i, _tabs.Length), _tabs[i]);
+		}
+	}
+
+	private void DrawTab(ImGui gui, ImRect rect, DebugTab tab)
+	{
+		if (!ImTabsPane.TabBarButton(gui, gui.GetNextControlId(), tab == _tab, TabLabel(tab).AsSpan(), rect))
+		{
+			return;
+		}
+
+		_tab = tab;
+	}
+
+	private static string TabLabel(DebugTab tab)
+	{
+		return tab switch
+		{
+			DebugTab.Performance => "FPS",
+			_ => tab.ToString()
+		};
+	}
+
+	private void DrawPage(ImGui gui, AthController run)
+	{
+		switch (_tab)
+		{
+			case DebugTab.Game:
+				DrawGameState(gui);
+				return;
+			case DebugTab.Run:
+				DrawRunState(gui, run);
+				return;
+			case DebugTab.Pool:
+				DrawLevelPool(gui, run);
+				return;
+			case DebugTab.Cheats:
+				DrawTweaks(gui, run);
+				DrawActions(gui, run);
+				return;
+			case DebugTab.Fakes:
+				DrawFakePlayers(gui);
+				return;
+			default:
+				DrawPerformance(gui);
+				return;
 		}
 	}
 
@@ -321,7 +397,6 @@ public class DebugPanel : IZeepGUIDrawer
 		CommunityController hunt = services.CommunityRun.Hunt;
 		FakePlayers fakes = services.FakePlayers;
 
-		gui.AddSpacing();
 		gui.Separator($"FAKE PLAYERS ({fakes.Players.Count})".AsSpan());
 
 		if (hunt == null || !hunt.Racing)

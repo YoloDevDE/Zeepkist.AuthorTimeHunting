@@ -35,13 +35,19 @@ public class HudSounds : IDisposable
 	/// <summary>Where the beep's top end is cut off. Above it the recording rasps in the ear.</summary>
 	private const float _softenHz = 2400f;
 
-	/// <summary>Each note of a chord is quieter, so three together are not louder than the single beep was.</summary>
-	private const float _chordVolume = 0.45f;
-
 	private const float _fullVolume = 1f;
 
 	/// <summary>The medals are heard often, so they sit well under the rest.</summary>
 	private const float _medalVolume = 0.45f;
+
+	/// <summary>The medal warnings nag rather than announce, so they sit under the medals.</summary>
+	private const float _warningVolume = 0.35f;
+
+	/// <summary>How long a warning pip fades in and out: just enough that it does not click.</summary>
+	private const float _pipFadeSeconds = 0.004f;
+
+	/// <summary>How much third harmonic a pip has: a plain tone with the slight edge of a piezo beeper.</summary>
+	private const float _pipEdge = 0.15f;
 
 	/// <summary>The clock's ticks only accompany the count, so they sit under the medals.</summary>
 	private const float _tickVolume = 0.3f;
@@ -59,29 +65,24 @@ public class HudSounds : IDisposable
 
 	private const float _now = 0f;
 
-	/// <summary>Where the medal warnings sit above the lamps' beep, in semitones: a fourth, a fifth, a minor third.</summary>
-	private const int _warningStep = 5;
-
-	private const int _alertStep = 7;
-
-	private const int _missedStep = 3;
-
 	/// <summary>How many semitones the highlights' cling climbs at most, so a long recap does not end up shrill.</summary>
 	private const int _awardTopStep = 7;
-
-	/// <summary>The gap between the two hits of the alert, and between the two chords of a missed medal falling.</summary>
-	private const float _hitGap = 0.15f;
-
-	private const float _fallGap = 0.22f;
 
 	/// <summary>The partials every clip is built from, as a share of the fundamental.</summary>
 	private static readonly float[] _partials = [1f, 0.34f, 0.16f, 0.07f];
 
-	/// <summary>A major chord as pitch ratios: the root, the major third, the fifth.</summary>
-	private static readonly float[] _majorChord = [1f, 1.2599f, 1.4983f];
+	/// <summary>The medal getting tight: two short pips, the way a radar detector first speaks up.</summary>
+	private static readonly Tone[] _warningPips = [new(1760f, 0f, 0.06f), new(1760f, 0.11f, 0.06f)];
 
-	/// <summary>A minor chord: the root, the minor third, the fifth.</summary>
-	private static readonly float[] _minorChord = [1f, 1.1892f, 1.4983f];
+	/// <summary>The medal about to be gone: four quicker pips, a step higher.</summary>
+	private static readonly Tone[] _alertPips =
+	[
+		new(1975.5f, 0f, 0.045f), new(1975.5f, 0.08f, 0.045f), new(1975.5f, 0.16f, 0.045f),
+		new(1975.5f, 0.24f, 0.045f)
+	];
+
+	/// <summary>The medal gone: two longer pips stepping down.</summary>
+	private static readonly Tone[] _missedPips = [new(1318.5f, 0f, 0.12f), new(987.8f, 0.17f, 0.22f)];
 
 	/// <summary>The author time taken: C major rolled up an octave and left to ring.</summary>
 	private static readonly Tone[] _authorNotes =
@@ -103,6 +104,8 @@ public class HudSounds : IDisposable
 	private static readonly Tone[] _lastSkipNotes =
 		[new(880f, 0f, 0.14f), new(698.46f, 0.15f, 0.14f), new(587.33f, 0.3f, 0.4f)];
 
+	private Sound _alert;
+
 	private Sound _author;
 
 	/// <summary>The recorded countdown beep every lamp is played from.</summary>
@@ -122,10 +125,14 @@ public class HudSounds : IDisposable
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
 	private bool _made;
 
+	private Sound _missed;
+
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
 
 	private Sound _tick;
+
+	private Sound _warning;
 
 	public void Dispose()
 	{
@@ -136,6 +143,9 @@ public class HudSounds : IDisposable
 		Release(_lastSkip);
 		Release(_chime);
 		Release(_tick);
+		Release(_warning);
+		Release(_alert);
+		Release(_missed);
 		ReleaseCountdown();
 
 		_beep = default;
@@ -145,6 +155,9 @@ public class HudSounds : IDisposable
 		_lastSkip = default;
 		_chime = default;
 		_tick = default;
+		_warning = default;
+		_alert = default;
+		_missed = default;
 	}
 
 	/// <summary>A red or amber lamp: the beep on its own, one note.</summary>
@@ -162,27 +175,22 @@ public class HudSounds : IDisposable
 			_now);
 	}
 
-	/// <summary>The medal getting tight: the start's beep, one major chord a fourth above the lamps.</summary>
 	public void Warning()
 	{
 		Make();
-		Chord(Root() * Semitones(_warningStep), _majorChord, _now);
+		Play(_warning, default, _ownPitch, _warningVolume, _now);
 	}
 
-	/// <summary>The medal about to be gone: two quick minor chords a fifth above the lamps.</summary>
 	public void Alert()
 	{
 		Make();
-		Chord(Root() * Semitones(_alertStep), _minorChord, _now);
-		Chord(Root() * Semitones(_alertStep), _minorChord, _hitGap);
+		Play(_alert, default, _ownPitch, _warningVolume, _now);
 	}
 
-	/// <summary>The medal gone: a minor chord falling from a minor third above the lamps onto them.</summary>
 	public void Missed()
 	{
 		Make();
-		Chord(Root() * Semitones(_missedStep), _minorChord, _now);
-		Chord(Root(), _minorChord, _fallGap);
+		Play(_missed, default, _ownPitch, _warningVolume, _now);
 	}
 
 	public void Author()
@@ -267,6 +275,9 @@ public class HudSounds : IDisposable
 		_lastSkip = Clip(_lastSkipNotes);
 		_chime = Clip(_chimeNotes);
 		_tick = Clip(TickNotes());
+		_warning = Pips(_warningPips);
+		_alert = Pips(_alertPips);
+		_missed = Pips(_missedPips);
 	}
 
 	/// <summary>Quick soft ticks, evenly spaced.</summary>
@@ -292,15 +303,6 @@ public class HudSounds : IDisposable
 	private static float Root()
 	{
 		return Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value);
-	}
-
-	/// <summary>The beep at every note of <paramref name="chord" /> on <paramref name="root" />, all at once.</summary>
-	private void Chord(float root, float[] chord, float delaySeconds)
-	{
-		foreach (float ratio in chord)
-		{
-			Play(_beep, _countdown, root * ratio, _chordVolume, delaySeconds);
-		}
 	}
 
 	/// <summary>
@@ -437,15 +439,38 @@ public class HudSounds : IDisposable
 		return own * Mathf.Clamp01(settings.audio_master / 100f) * Mathf.Clamp01(settings.audio_gameplay / 100f);
 	}
 
+	/// <summary>Notes that ring out like a struck bell.</summary>
+	private static Sound Clip(Tone[] notes)
+	{
+		float[] wave = new float[Samples(notes)];
+
+		Mix(wave, notes);
+
+		return Clip(wave);
+	}
+
+	/// <summary>A warning's pips: plain tones switched on and off, a beeper rather than an instrument.</summary>
+	private static Sound Pips(Tone[] pips)
+	{
+		float[] wave = new float[Samples(pips)];
+
+		foreach (Tone pip in pips)
+		{
+			AddPip(wave, pip);
+		}
+
+		return Clip(wave);
+	}
+
 	/// <summary>
 	///     Raw PCM handed to FMOD as if it were a file in memory: no header, no decoding, and
 	///     <see
 	///         cref="FMOD.CREATESOUNDEXINFO" />
 	///     saying what the bytes are instead.
 	/// </summary>
-	private static Sound Clip(Tone[] notes)
+	private static Sound Clip(float[] wave)
 	{
-		byte[] pcm = Pcm(notes);
+		byte[] pcm = Pcm(wave);
 
 		CREATESOUNDEXINFO info = new()
 		{
@@ -470,11 +495,8 @@ public class HudSounds : IDisposable
 		return default;
 	}
 
-	private static byte[] Pcm(Tone[] notes)
+	private static byte[] Pcm(float[] wave)
 	{
-		float[] wave = new float[Samples(notes)];
-
-		Mix(wave, notes);
 		Normalize(wave);
 
 		byte[] pcm = new byte[wave.Length * sizeof(float)];
@@ -516,6 +538,32 @@ public class HudSounds : IDisposable
 
 			wave[start + i] += Wave(note.Frequency, t) * Envelope(t, note.Seconds);
 		}
+	}
+
+	private static void AddPip(float[] wave, Tone pip)
+	{
+		int start = Mathf.RoundToInt(pip.Start * _sampleRate);
+		int samples = Mathf.Min(Mathf.CeilToInt(pip.Seconds * _sampleRate), wave.Length - start);
+
+		for (int i = 0; i < samples; i++)
+		{
+			float t = (float)i / _sampleRate;
+
+			wave[start + i] += PipWave(pip.Frequency, t) * Gate(t, pip.Seconds);
+		}
+	}
+
+	private static float PipWave(float frequency, float t)
+	{
+		float phase = 2f * Mathf.PI * frequency * t;
+
+		return Mathf.Sin(phase) + _pipEdge * Mathf.Sin(3f * phase);
+	}
+
+	/// <summary>Full volume for the whole pip, with a short fade at each end instead of a bell's decay.</summary>
+	private static float Gate(float t, float seconds)
+	{
+		return Mathf.Clamp01(Mathf.Min(t, seconds - t) / _pipFadeSeconds);
 	}
 
 	/// <summary>

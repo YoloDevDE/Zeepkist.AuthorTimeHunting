@@ -277,25 +277,31 @@ public class GamemodeRegistry
 		]);
 	}
 
-	/// <summary>The Community Medal Hunt on the default's rules: the way into multiplayer, so the Play page shows it.</summary>
+	/// <summary>The multiplayer hunts on the default's rules: the way into multiplayer, so the Play page shows them.</summary>
 	private static GamemodeGroup Multiplayer()
 	{
 		return new GamemodeGroup(GamemodeGroup.MultiplayerId, "Multiplayer",
-			"Hunt with the whole lobby as one team, in the lobby you host or one the hunt opens. Only you need the "
-			+ "mod.", "",
+			"Hunt with the whole lobby, as one team or every player for themselves, in the lobby you host or one the "
+			+ "hunt opens. Only you need the mod.", "",
 			[
 				new Gamemode("community", "Community Medal Hunt", "CommunityMedalHunt",
 					"The whole lobby hunts as one team: one author medal takes the level for everyone, and the end hands "
 					+ "out titles. It runs in the lobby you host, or opens a public one. Only you need the mod.",
-					"The whole lobby as one team.", UiIcon.People, CommunityHunt())
+					"The whole lobby as one team.", UiIcon.People, CommunityHunt(MultiplayerMode.LobbyHunt)),
+				new Gamemode("free4all", "Free4All", "Free4All",
+					"Every player for themselves: the author medals of a level score by their times, 10 points for the "
+					+ "fastest, and the most points win. It runs in the lobby you host, or opens a public one. Only you "
+					+ "need the mod.", "Every player for themselves.", UiIcon.People,
+					CommunityHunt(MultiplayerMode.Free4All))
 			]);
 	}
 
 	/// <summary>The default's rules for the whole lobby.</summary>
-	private static RunSettings CommunityHunt()
+	private static RunSettings CommunityHunt(MultiplayerMode mode)
 	{
 		RunSettings settings = Hunt(HuntMedal.Author, LevelPool.Any);
 		settings.Multiplayer = true;
+		settings.Mode = mode;
 
 		return settings;
 	}

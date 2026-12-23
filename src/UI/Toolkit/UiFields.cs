@@ -38,7 +38,7 @@ public static class UiFields
 		return UiFocus.Accepted(id) ? !value : value;
 	}
 
-	public static void Url(ImGui gui, string label, ConfigEntry<string> entry)
+	public static void Text(ImGui gui, string label, ConfigEntry<string> entry)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);

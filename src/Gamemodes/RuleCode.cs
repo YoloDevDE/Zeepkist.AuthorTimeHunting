@@ -6,7 +6,8 @@ namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
 ///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints"; a multiplayer hunt adds a sixth for its
-///     lobby and level advance. The same rules always give the same code, and a code gives the rules back without a
+///     lobby and level advance, and a Free4All a seventh for its points. The same rules always give the same code, and a code gives
+///     the rules back without a
 ///     server. The playlist is not part of it.
 /// </summary>
 public static class RuleCode
@@ -33,6 +34,9 @@ public static class RuleCode
 
 	/// <summary>The words every code has. A multiplayer code has one more.</summary>
 	private const int _singleplayerWords = 5;
+
+	/// <summary>The words of a Lobby Hunt's code. A Free4All has one more.</summary>
+	private const int _lobbyHuntWords = 6;
 
 	/// <summary>The five word lists hold 2^40 codes: 256 of each word.</summary>
 	private const long _codeMask = (1L << 40) - 1;
@@ -74,7 +78,7 @@ public static class RuleCode
 	private static readonly string[][] _words =
 	[
 		RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Nouns, RuleWords.Verbs,
-		RuleWords.Nouns
+		RuleWords.Nouns, RuleWords.Verbs
 	];
 
 	public static string Of(RunSettings settings)
@@ -90,7 +94,14 @@ public static class RuleCode
 
 		string code = Spell(Mix(number));
 
-		return settings.Multiplayer ? code + Capitalized(_words[_singleplayerWords][MultiplayerState(settings)]) : code;
+		if (!settings.Multiplayer)
+		{
+			return code;
+		}
+
+		code += Capitalized(_words[_singleplayerWords][MultiplayerState(settings)]);
+
+		return settings.IsFree4All ? code + Capitalized(_words[_lobbyHuntWords][(int)settings.Points]) : code;
 	}
 
 	/// <summary>
@@ -118,7 +129,14 @@ public static class RuleCode
 			return settings;
 		}
 
-		return ReadMultiplayer(settings, positions[_singleplayerWords]);
+		settings = ReadMultiplayer(settings, positions[_singleplayerWords]);
+
+		if (settings == null || positions.Count == _lobbyHuntWords)
+		{
+			return settings;
+		}
+
+		return ReadFree4All(settings, positions[_lobbyHuntWords]);
 	}
 
 	/// <summary>
@@ -366,6 +384,20 @@ public static class RuleCode
 		return settings;
 	}
 
+	/// <summary>The rules as a Free4All with the seventh word's points, or null for a point table there is none of.</summary>
+	private static RunSettings ReadFree4All(RunSettings settings, int points)
+	{
+		if (!Enum.IsDefined(typeof(PointTable), points))
+		{
+			return null;
+		}
+
+		settings.Mode = MultiplayerMode.Free4All;
+		settings.Points = (PointTable)points;
+
+		return settings;
+	}
+
 	private static void ReadAdvance(RunSettings settings, int state)
 	{
 		settings.Advance = LevelAdvance.Manual;
@@ -534,11 +566,13 @@ public static class RuleCode
 	/// <summary>
 	///     The position of each word in <paramref name="letters" />, from the word at <paramref name="word" /> on, or
 	///     null when they are not words of a code. No word starts another of its list, so at most one fits. A code
-	///     may end after its fifth word.
+	///     may end after its fifth or sixth word.
 	/// </summary>
 	private static List<int> Split(string letters, int word)
 	{
-		if (word == _words.Length || (word == _singleplayerWords && letters.Length == 0))
+		bool mayEnd = word == _singleplayerWords || word == _lobbyHuntWords;
+
+		if (word == _words.Length || (mayEnd && letters.Length == 0))
 		{
 			return letters.Length == 0 ? [] : null;
 		}

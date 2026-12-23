@@ -43,6 +43,9 @@ public static class UiFocus
 
 	private static bool _accept;
 
+	/// <summary>A is down this frame, pressed after the menu opened: what a held button counts.</summary>
+	private static bool _acceptHeld;
+
 	/// <summary>
 	///     A widget already took this frame's A. A press that opens a page moves the focus onto the page in the same
 	///     frame, and its first widget must not take the same A again.
@@ -117,6 +120,7 @@ public static class UiFocus
 		_nudged = false;
 		_push = Vector2Int.zero;
 		_accept = false;
+		_acceptHeld = false;
 		_acceptTaken = false;
 		_lean = Vector2.zero;
 		Cancelled = false;
@@ -238,6 +242,12 @@ public static class UiFocus
 		return true;
 	}
 
+	/// <summary>Whether A is held down on this widget this frame.</summary>
+	public static bool Holding(uint id)
+	{
+		return _drawing && Active && _acceptHeld && id == _focused;
+	}
+
 	/// <summary>
 	///     Left or right on a value row: -1, 0 or 1. A row that asks takes the push, so it changes the value
 	///     instead of moving the focus.
@@ -332,6 +342,7 @@ public static class UiFocus
 		}
 
 		_accept = _armed && player.GetButtonDown(Action.Menu_MenuAccept);
+		_acceptHeld = _armed && player.GetButton(Action.Menu_MenuAccept);
 		Cancelled = player.GetButtonDown(Action.Menu_MenuCancel);
 
 		if (!_accept && !Cancelled)

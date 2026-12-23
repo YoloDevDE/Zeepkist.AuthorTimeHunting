@@ -25,6 +25,19 @@ public class CommunityScore
 
 	public DateTime LastMedalAt { get; private set; }
 
+	/// <summary>Free4All only: what the player's places on the levels scored.</summary>
+	public int Points { get; private set; }
+
+	/// <summary>When the player reached their points, as a count of awards in the hunt - the tie-break.</summary>
+	public int PointsReachedAt { get; private set; }
+
+	/// <summary><paramref name="award" /> counts the awards in the hunt, this one included.</summary>
+	public void AddPoints(int points, int award)
+	{
+		Points += points;
+		PointsReachedAt = award;
+	}
+
 	public void AddMedal(bool first)
 	{
 		Medals++;

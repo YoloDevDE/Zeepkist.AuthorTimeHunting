@@ -67,6 +67,12 @@ public class RunSettings
 	/// <summary>A Community Medal Hunt for the whole lobby, not a hunt of the player's own.</summary>
 	public bool Multiplayer { get; set; }
 
+	/// <summary>Multiplayer only: whether the lobby hunts as one team or every player for themselves.</summary>
+	public MultiplayerMode Mode { get; set; } = MultiplayerMode.LobbyHunt;
+
+	/// <summary>Free4All only: what each place among a level's medals scores.</summary>
+	public PointTable Points { get; set; } = PointTable.Fixed;
+
 	/// <summary>Multiplayer only: whether a lobby the hunt opens shows on the room list.</summary>
 	public LobbyKind Lobby { get; set; } = LobbyKind.Public;
 
@@ -85,6 +91,9 @@ public class RunSettings
 
 	/// <summary>Whether the run has a clock at all. Without one it only ends when the playlist does, or by hand.</summary>
 	public bool Timed => DurationMs > 0;
+
+	/// <summary>A multiplayer hunt where every player plays for themselves.</summary>
+	public bool IsFree4All => Multiplayer && Mode == MultiplayerMode.Free4All;
 
 	/// <summary>
 	///     The medal <see cref="SkipStep" /> below the goal. Taking it lets the level be skipped for free, like gold

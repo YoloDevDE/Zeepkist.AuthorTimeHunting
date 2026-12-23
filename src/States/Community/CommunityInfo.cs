@@ -37,9 +37,18 @@ public class CommunityInfo : IDisposable
 		ZeepkistNetwork.ChatMessageReceived -= OnChatMessage;
 	}
 
-	/// <summary>What runs, where the team stands, and how to ask for more.</summary>
+	/// <summary>What runs, where the team or the player stands, and how to ask for more.</summary>
 	public void Welcome(ZeepkistNetworkPlayer player)
 	{
+		if (_ctx.Settings.IsFree4All)
+		{
+			Whisper(player, $"<b>Free4All</b> - every player hunts the {Medal(_ctx.Settings.Goal)} for themselves"
+			                + $"{Within()}. The faster your medal on a level, the more points.");
+			Whisper(player, $"You have <b>{_ctx.PointsOf(player.SteamID)}</b> points so far - {Clock()}");
+			Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
+			return;
+		}
+
 		Whisper(player, $"<b>Community Medal Hunt</b> - the whole lobby hunts the {Medal(_ctx.Settings.Goal)} "
 		                + $"on as many levels as it can{Within()}. One medal takes the level for the whole team.");
 		Whisper(player, $"The team has taken <b>{_ctx.TeamScore}</b> levels so far - {Clock()}");
@@ -122,8 +131,7 @@ public class CommunityInfo : IDisposable
 		RunSettings settings = _ctx.Settings;
 		List<string> lines =
 		[
-			$"Drive under the {Medal(settings.Goal)} time. Each player who does gets a medal, and one medal takes the "
-			+ "level for the team. Your medals are your points on the leaderboard.",
+			ScoreRule(),
 			AdvanceRule(),
 			SkipRule()
 		];
@@ -142,6 +150,30 @@ public class CommunityInfo : IDisposable
 		lines.Add(EndRule());
 
 		return lines;
+	}
+
+	private string ScoreRule()
+	{
+		RunSettings settings = _ctx.Settings;
+
+		if (!settings.IsFree4All)
+		{
+			return $"Drive under the {Medal(settings.Goal)} time. Each player who does gets a medal, and one medal "
+			       + "takes the level for the team. Your medals are your points on the leaderboard.";
+		}
+
+		return $"Drive under the {Medal(settings.Goal)} time. When the level ends, every medal scores by its time: "
+		       + $"{TableText()}. The most points win; on a tie, whoever got there first.";
+	}
+
+	private string TableText()
+	{
+		if (_ctx.Settings.Points == PointTable.ByCount)
+		{
+			return "the fastest gets as many as the level has medals, each place after one less";
+		}
+
+		return "10, 8, 6, 5, 4, 3, 2, then 1 each";
 	}
 
 	private string AdvanceRule()

@@ -19,7 +19,8 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The Team Panel of a Community Medal Hunt, for every player with the mod: what the next level waits for, and
-///     the lobby - each player's best time on the level, whether they took it, and their medals in the hunt.
+///     the lobby - each player's best time on the level, whether they took it, and their medals in the hunt, or in a
+///     Free4All their points.
 /// </summary>
 public class CommunityOverlay : IZeepGUIDrawer
 {
@@ -95,9 +96,18 @@ public class CommunityOverlay : IZeepGUIDrawer
 		return $"{(int)time.TotalMinutes}:{time.Seconds:D2}";
 	}
 
-	private static int MedalsOf(CommunityMessage message, TeamRow row)
+	/// <summary>What the hunt counts for the player: their points in a Free4All, their medals otherwise.</summary>
+	private static int ScoreOf(CommunityMessage message, TeamRow row)
 	{
-		return message.Medals.TryGetValue(row.SteamId, out int medals) ? medals : 0;
+		Dictionary<ulong, int> counts = message.Free4All ? message.Points : message.Medals;
+
+		return counts.TryGetValue(row.SteamId, out int count) ? count : 0;
+	}
+
+	/// <summary>The last column's title: "POINTS" in a Free4All, the medals otherwise, like "ATS".</summary>
+	private static string ScoreTitle(CommunityMessage message)
+	{
+		return message.Free4All ? "POINTS" : CommunityMessage.Plural(message.Goal).ToUpperInvariant();
 	}
 
 	private static TeamRow RowOf(ZeepkistNetworkPlayer player)
@@ -150,7 +160,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	/// <summary>
 	///     The panel's columns in <paramref name="row" />: rank, name, the goal medal, best time on the level, the
-	///     running time if shown, and medals in the hunt.
+	///     running time if shown, and medals or points in the hunt.
 	/// </summary>
 	private static ImRect[] Columns(ImGui gui, ImRect row, bool live)
 	{
@@ -198,10 +208,10 @@ public class CommunityOverlay : IZeepGUIDrawer
 			UiText.Right(gui, "LIVE", dim, columns[4], size);
 		}
 
-		UiText.Right(gui, CommunityMessage.Plural(message.Goal).ToUpperInvariant(), dim, columns[columns.Length - 1], size);
+		UiText.Right(gui, ScoreTitle(message), dim, columns[columns.Length - 1], size);
 	}
 
-	/// <summary>The team's score on the left; on the right what the next level waits for. Once it is over, the result.</summary>
+	/// <summary>The levels the lobby took on the left; on the right what the next level waits for. Once it is over, the result.</summary>
 	private void DrawHead(ImGui gui, CommunityMessage message)
 	{
 		ImRect row = Row(gui);
@@ -212,7 +222,9 @@ public class CommunityOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		UiText.Left(gui, $"TEAM  {message.TeamScore} {CommunityMessage.Plural(message.Goal)}", Color.Style.Text.Strong,
+		string lobby = message.Free4All ? "LOBBY" : "TEAM";
+
+		UiText.Left(gui, $"{lobby}  {message.TeamScore} {CommunityMessage.Plural(message.Goal)}", Color.Style.Text.Strong,
 			row);
 		DrawCountdown(gui, message, row);
 	}
@@ -243,12 +255,12 @@ public class CommunityOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The players with the most medals, the faster on a tie, and the player's own row under a rule when it is
+	///     The players with the most medals or points, the faster on a tie, and the player's own row under a rule when it is
 	///     not among them.
 	/// </summary>
 	private void DrawPlayers(ImGui gui, CommunityMessage message, bool live)
 	{
-		List<TeamRow> players = Rows().OrderByDescending(row => MedalsOf(message, row)).ThenBy(BestOrLast).ToList();
+		List<TeamRow> players = Rows().OrderByDescending(row => ScoreOf(message, row)).ThenBy(BestOrLast).ToList();
 		int localRank = players.FindIndex(row => row.IsLocal);
 
 		for (int i = 0; i < Mathf.Min(_maxRows, players.Count); i++)
@@ -299,7 +311,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 			UiText.Right(gui, TimeText(player.Running), Color.Style.Text.Muted, columns[4], size);
 		}
 
-		UiText.Right(gui, UiNumbers.Text(MedalsOf(message, player)), colour, columns[columns.Length - 1], size);
+		UiText.Right(gui, UiNumbers.Text(ScoreOf(message, player)), colour, columns[columns.Length - 1], size);
 	}
 
 	/// <summary>The goal medal, for a player who took the level being raced.</summary>

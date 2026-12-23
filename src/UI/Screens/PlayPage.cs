@@ -65,6 +65,10 @@ public class PlayPage
 
 	private static readonly LobbyKind[] _lobbyKinds = [LobbyKind.Public, LobbyKind.Private];
 
+	private static readonly MultiplayerMode[] _multiplayerModes = [MultiplayerMode.LobbyHunt, MultiplayerMode.Free4All];
+
+	private static readonly PointTable[] _pointTables = [PointTable.Fixed, PointTable.ByCount];
+
 	/// <summary>The modes whose card shows the mod's official picture: the hunt as the picture shows it.</summary>
 	private static readonly string[] _officialPictureModes = ["normal", "classic"];
 
@@ -661,6 +665,56 @@ public class PlayPage
 		AthRequests.Stop();
 	}
 
+	private static string ModeName(MultiplayerMode mode)
+	{
+		return mode switch
+		{
+			MultiplayerMode.Free4All => "Free4All",
+			_ => "Lobby Hunt"
+		};
+	}
+
+	private static string ModeNote(MultiplayerMode mode)
+	{
+		return mode switch
+		{
+			MultiplayerMode.Free4All => "Every player for themselves: the medals of a level score by their times when "
+			                            + "it ends, and the most points win.",
+			_ => "The whole lobby is one team: one medal takes the level for everyone, and the end hands out titles."
+		};
+	}
+
+	/// <summary>A Free4All's point table. A Lobby Hunt scores no points.</summary>
+	private static void DrawPointTable(ImGui gui, RunSettings setup)
+	{
+		if (setup.Mode != MultiplayerMode.Free4All)
+		{
+			return;
+		}
+
+		setup.Points = UiFields.Choice(gui, "Points", setup.Points, _pointTables, PointTableName);
+		Note(gui, PointTableNote(setup.Points));
+	}
+
+	private static string PointTableName(PointTable table)
+	{
+		return table switch
+		{
+			PointTable.ByCount => "By Count",
+			_ => "Fixed"
+		};
+	}
+
+	private static string PointTableNote(PointTable table)
+	{
+		return table switch
+		{
+			PointTable.ByCount => "The fastest medal scores as many points as the level has medals, each place after "
+			                      + "one less: a win in a full lobby is worth more.",
+			_ => "10, 8, 6, 5, 4, 3, 2 for the fastest seven medals, then 1 each: a win is always worth the same."
+		};
+	}
+
 	private static string LobbyNote(LobbyKind kind)
 	{
 		return kind switch
@@ -966,7 +1020,7 @@ public class PlayPage
 		Customizing = false;
 	}
 
-	/// <summary>The preset the setup starts from, as a button that lists every preset under it to pick another.</summary>
+	/// <summary>The preset the setup starts from, as a button that opens every preset under it, by group.</summary>
 	private void DrawPresetList(ImGui gui, GamemodeRegistry registry)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
@@ -976,7 +1030,7 @@ public class PlayPage
 
 		if (UiWidgets.IconButton(gui, value, UiIcon.Sliders, registry.Selected.DisplayName, Color.Style.Action.Skip))
 		{
-			_presetListOpen = !_presetListOpen;
+			TogglePresetList();
 		}
 
 		if (!_presetListOpen)
@@ -984,7 +1038,35 @@ public class PlayPage
 			return;
 		}
 
-		if (!DrawGrid(gui, registry.All, UiMetrics.ButtonHeight(gui), _modeColumns,
+		gui.BeginIndent();
+
+		foreach (GamemodeGroup group in registry.Groups)
+		{
+			DrawPresetGroup(gui, registry, group);
+		}
+
+		gui.EndIndent();
+	}
+
+	/// <summary>An opened list takes the focus, so the controller lands on its first preset.</summary>
+	private void TogglePresetList()
+	{
+		_presetListOpen = !_presetListOpen;
+
+		if (!_presetListOpen)
+		{
+			return;
+		}
+
+		UiFocus.FocusNext();
+	}
+
+	/// <summary>A group's name over its presets. Picking one closes the list.</summary>
+	private void DrawPresetGroup(ImGui gui, GamemodeRegistry registry, GamemodeGroup group)
+	{
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), group.Name);
+
+		if (!DrawGrid(gui, group.Variants, UiMetrics.ButtonHeight(gui), _modeColumns,
 			    (rect, preset) => DrawPresetOption(gui, registry, rect, preset)))
 		{
 			return;
@@ -993,10 +1075,14 @@ public class PlayPage
 		_presetListOpen = false;
 	}
 
+	/// <summary>The preset in use is checked in its group's color, the others are gray.</summary>
 	/// <returns>True when this preset was picked.</returns>
 	private static bool DrawPresetOption(ImGui gui, GamemodeRegistry registry, ImRect rect, Gamemode preset)
 	{
-		if (!UiWidgets.Button(gui, rect, preset.DisplayName))
+		bool selected = preset == registry.Selected;
+		Color32 accent = selected ? GroupAccent(registry, registry.GroupOf(preset)) : Color.Style.Action.Restart;
+
+		if (!UiWidgets.IconButton(gui, rect, selected ? UiIcon.Check : UiIcon.Sliders, preset.DisplayName, accent))
 		{
 			return false;
 		}
@@ -1163,12 +1249,16 @@ public class PlayPage
 			return;
 		}
 
-		Note(gui, "The whole lobby is one team: one medal takes the level for everyone, and the end hands out "
-		          + "titles. It runs in the lobby you host, or opens one of its own. Only you need the mod: everyone "
-		          + "else follows it on the server message, the leaderboard and the chat.");
+		Note(gui, "It runs in the lobby you host, or opens one of its own. Only you need the mod: everyone else "
+		          + "follows it on the server message, the leaderboard and the chat.");
 		gui.BeginIndent();
+		setup.Mode = UiFields.Choice(gui, "Mode", setup.Mode, _multiplayerModes, ModeName);
+		Note(gui, ModeNote(setup.Mode));
+		DrawPointTable(gui, setup);
 		setup.Lobby = UiFields.Choice(gui, "Lobby", setup.Lobby, _lobbyKinds, kind => kind.ToString());
 		Note(gui, LobbyNote(setup.Lobby));
+		UiFields.Text(gui, "Lobby Name", Plugin.Instance.MyConfig.LobbyName);
+		Note(gui, "Only for a lobby the hunt opens. A lobby you already host keeps its name.");
 		DrawAdvances(gui, setup);
 		DrawAdvanceValue(gui, setup);
 		gui.EndIndent();

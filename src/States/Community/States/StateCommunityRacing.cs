@@ -39,6 +39,7 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 
 		if ((Ctx.IsTimeOver || Ctx.Overtime) && !HoldsOvertime())
 		{
+			Community.ScoreLevel();
 			Controller.TransitionTo(new StateCommunityOver(Community));
 			return;
 		}

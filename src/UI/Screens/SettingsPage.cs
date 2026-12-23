@@ -73,6 +73,7 @@ public class SettingsPage
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "COMMUNITY HUNT");
 		UiFields.Toggle(gui, "Hide Server Message", config.HideServerMessage);
 		UiFields.Toggle(gui, "Count Manual Levels", config.CountManualLevels);
+		UiFields.Text(gui, "Lobby Name", config.LobbyName);
 		UiFields.Toggle(gui, "Live Times", config.LiveTimes);
 		UiFields.Toggle(gui, "Debug Whispers", config.DebugWhispers);
 
@@ -82,8 +83,8 @@ public class SettingsPage
 
 		gui.AddSpacing();
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "BACKEND");
-		UiFields.Url(gui, "GraphQL URL", config.GraphQlUrl);
-		UiFields.Url(gui, "GTR URL", config.GtrUrl);
+		UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl);
+		UiFields.Text(gui, "GTR URL", config.GtrUrl);
 
 		gui.AddSpacing();
 		bool reset = DrawReset(gui);

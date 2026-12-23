@@ -656,7 +656,7 @@ public class RaceTimeDisplay : IDisposable
 		}
 	}
 
-	/// <summary>A single beep as the medal gets tight, two as it is about to be gone.</summary>
+	/// <summary>Two pips as the medal gets tight, four quicker ones as it is about to be gone.</summary>
 	private void PlayPace(int pace)
 	{
 		if (pace == _paceClose)

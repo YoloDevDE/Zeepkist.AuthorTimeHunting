@@ -52,7 +52,8 @@ This one stops trying. ATH now draws its own game.
   GraphQL and the GTR backend are up.
 - **Menu tiles that feel like a game.** Every tile has its own symbol, a colored stripe down its edge and its name in
   capitals. Under the pointer or the controller it grows a little, its edge lights up and an arrow points the way.
-  Quickstart is filled in green, so the button to just start is the first thing you see. At the bottom, key caps show
+  Quickstart is filled in green, so the button to just start is the first thing you see - and it starts only once
+  held for a second, filling up meanwhile, so a stray click cannot start a hunt. At the bottom, key caps show
   what A, B and Escape do. The gamemodes on the Play page look the same way. Start Hunt under your own setup is a big
   green tile that names the mode it starts, and when it is gray it says why. Uncharted shows the game's coin, Survival
   its super coin.
@@ -87,7 +88,8 @@ This one stops trying. ATH now draws its own game.
   level comes: a snipe window after the first medal (0 seconds: the first medal ends the level), a fixed timer per
   level, once enough of the lobby has it - a number of players or a share of the lobby, with or without a time
   limit - or only when someone skips. Start
-  it in a lobby you host, or it opens a public one for up to 64 players - in a lobby someone else hosts, it asks first.
+  it in a lobby you host, or it opens a public one for up to 64 players, under a name you set yourself - in a lobby
+  someone else hosts, it asks first.
   Before the start
   a small window you can move anywhere shows the players as they join, to kick or ban, and Start hunt; the lobby's
   rounds are a day long from then on, so nothing runs out while everyone gathers - without restarting the level
@@ -110,6 +112,14 @@ This one stops trying. ATH now draws its own game.
   the next level waits for on top, then a table of every player - names in their chat colors - with their best time on
   the level, the medal once they took
   it and their medals in the hunt, your own row lit - with their running times too, if you switch Live Times on.
+- **Free4All.** A second multiplayer mode, on its own card under Multiplayer or as Mode under the Multiplayer switch:
+  the same lobby, the same levels and one clock for everyone, but every player hunts for themselves. When a level
+  ends, every medal on it scores by its time - 10, 8, 6, 5, 4, 3, 2, then 1 each, or pick By Count, where the fastest
+  scores as many points as the level has medals and each place after one less. The most points win; on a tie, whoever
+  got there first. The server message shows who has the level with the points their place would score right now, and
+  the top five; the game's Tab leaderboard shows everyone's points; the chat names each place and the points at the
+  end of a level, and the winner and podium at the end. With the mod, the Team Panel counts points instead of medals.
+  A Free4All's rule code has a seventh word for its point table.
 - **The Community Hunt follows the lobby.** The next level is always lined up in the playlist, and the server
   message names it once the team has the level being raced. Skip with the game's own host menu or a vote skip, and the
   lobby lands on it - counted as a skip
@@ -125,7 +135,8 @@ This one stops trying. ATH now draws its own game.
   runs, where the team stands, and that `!ath` or `!info` in the chat brings the rules - to them alone, so the lobby
   is not spammed. Hosts can switch on a `[Debug]` copy of every private message, with who it went to.
 - **Medals, not points.** The Team Panel lists every player's medals - the game's championship points drifted from
-  them at every round's end - and the game's own leaderboard is set back to the medals with each level. With the mod,
+  them at every round's end - and the game's own leaderboard is set back to the medals with each level, without a
+  points notification popping up for every medal. With the mod,
   the panel replaces the server message instead of doubling it; a setting brings the server message back.
 - **Three commands, for when your hands are on the wheel.** `/ath start` opens an Author Time Hunt without opening a
   menu
@@ -154,7 +165,8 @@ This one stops trying. ATH now draws its own game.
           it in order. No clock and every skip is free - the Run Bar counts the time you have played instead, and the
           hunt ends with the playlist's last level.
     - **Create Your Own** - the last card opens the Pre-Game Setup.
-- **The Pre-Game Setup, step by step.** On top you pick the preset it starts from, plainly, from a list. Under it sit
+- **The Pre-Game Setup, step by step.** On top you pick the preset it starts from, from a list that opens under it,
+  sorted under the same headings as the cards, the one in use checked - with the mouse or the controller. Under it sit
   the steps, one under the other, each behind a line. Every choice is a row of buttons - no checkboxes:
     - **Players** - singleplayer, for now.
     - **Levels** - random from a pool (any, unbeaten, uncharted, with medals), with repeats allowed or never, or a
@@ -279,9 +291,10 @@ This one stops trying. ATH now draws its own game.
   colours, three beeps, so you can take the start without looking at them at all. They are spaced evenly, which the
   light on the start block is not: that one sits on red for a second and a quarter and then flashes amber for half of
   one, so there is nothing to count along with. These are the same distance apart every time.
-- **Three warnings, not one.** A single beep the moment the countdown turns yellow. A double beep when it starts
-  flashing red. And when the author time slips past, a falling two-tone that tells you the run just changed, while you
-  are still looking at the track. Lose the author medal and start chasing gold, and gold gets its own warnings from the
+- **Three warnings, not one.** Two short pips the moment the countdown turns yellow. Four quicker ones when it starts
+  flashing red. And when the author time slips past, two longer pips stepping down that tell you the run just changed,
+  while you are still looking at the track. Lose the author medal and start chasing gold, and gold gets its own warnings
+  from the
   top.
 - **The level name steps aside.** The game's own "level by author" line is hidden while a hunt runs and comes back
   when it ends.
@@ -346,8 +359,9 @@ This one stops trying. ATH now draws its own game.
   own monospaced font.
 - **Your own lobby is kept.** Starting ATH in a lobby you host with nobody else in it runs the hunt right there
   instead of leaving it for a new one.
-- **Medal warnings in tune.** The medal getting tight, about to be gone and gone are now the start lights' own beep
-  as chords: a major chord, two quick minor ones, and a minor chord falling - in the same key as the start.
+- **Medal warnings that nag, not play.** The medal getting tight, about to be gone and gone sound like a radar
+  detector rather than an instrument: plain electronic pips, more urgent each time, and quieter than the medal sounds,
+  so they warn without taking over.
 - **The clock speaks up.** Two soft notes when the run clock turns yellow, three urgent ones when the next penalty
   skip would end the run, and a countdown beep for each of the last ten seconds.
 - **A penalty hurts.** A penalty skip plays the game's own "Blargh" from a crash.

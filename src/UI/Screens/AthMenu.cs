@@ -385,9 +385,11 @@ public class AthMenu : IZeepGUIDrawer
 	private void DrawRailRow(ImGui gui, ImRect rail, ImRect rect, AthMenuPage page)
 	{
 		bool selected = RailPage() == page;
+		uint id = gui.GetNextControlId();
 		CardState state = UiWidgets.MenuRow(gui, rect, RailLabel(page), RailAccent(page), selected, LeadsOn(page));
 
 		Refocus(selected, rail);
+		HoldToQuickstart(gui, rect, id, page, state);
 
 		if (state == CardState.Idle)
 		{
@@ -465,7 +467,7 @@ public class AthMenu : IZeepGUIDrawer
 			       + "end the run.";
 		}
 
-		return "An hour of random levels, straight away: the Author Time Hunt as it plays by default. Press it to start.";
+		return "An hour of random levels, straight away: the Author Time Hunt as it plays by default. Hold it to start.";
 	}
 
 	/// <summary>The card of the row on the rail, made the first time that row is pointed at.</summary>
@@ -548,7 +550,27 @@ public class AthMenu : IZeepGUIDrawer
 		UiFocus.FocusLast();
 	}
 
-	/// <summary>A click or A on a row of the rail: Quickstart starts, Exit Menu closes, every other row enters its page.</summary>
+	/// <summary>Quickstart starts a hunt only once held, so a stray click on the top row cannot.</summary>
+	private void HoldToQuickstart(ImGui gui, ImRect rect, uint id, AthMenuPage page, CardState state)
+	{
+		if (page != AthMenuPage.Root || RunActive())
+		{
+			return;
+		}
+
+		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, "Hold Quickstart to start a hunt",
+			    UiHold.QuickstartSeconds))
+		{
+			return;
+		}
+
+		Quickstart();
+	}
+
+	/// <summary>
+	///     A click or A on a row of the rail: Exit Menu closes, Quickstart waits for its hold, every other row enters
+	///     its page.
+	/// </summary>
 	private void Press(AthMenuPage page)
 	{
 		Open(page);
@@ -562,8 +584,6 @@ public class AthMenu : IZeepGUIDrawer
 
 		if (page == AthMenuPage.Root && !RunActive())
 		{
-			Quickstart();
-
 			return;
 		}
 

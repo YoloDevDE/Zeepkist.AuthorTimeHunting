@@ -19,10 +19,16 @@ namespace AuthorTimeHunting.States.Community;
 /// </summary>
 public class CommunityCtx
 {
+	/// <summary>What the first places among a level's medals score on the fixed point table. Every place after scores 1.</summary>
+	private static readonly int[] _fixedPoints = [10, 8, 6, 5, 4, 3, 2];
+
 	/// <summary>Every player's chat color as last seen, so it stays on the board and in the messages after they leave.</summary>
 	private readonly Dictionary<ulong, Color> _chatColors = new();
 
 	private readonly FakePlayers _fakes;
+
+	/// <summary>The best time of each player with the medal on the level being raced, by Steam id.</summary>
+	private readonly Dictionary<ulong, float> _levelTimes = new();
 
 	/// <summary>How long the level being raced has run. Unlike the hunt's clock it runs on once the team has it.</summary>
 	private readonly Stopwatch _levelWatch = new();
@@ -38,6 +44,9 @@ public class CommunityCtx
 
 	/// <summary>The levels the team took the goal on, by UID.</summary>
 	private readonly HashSet<string> _taken = [];
+
+	/// <summary>How many times a Free4All handed out points, for when each player reached theirs.</summary>
+	private int _awards;
 
 	private TimeSpan _banked;
 
@@ -210,6 +219,7 @@ public class CommunityCtx
 		_levelStartedAt = Played;
 		_levelWatch.Reset();
 		_medalists.Clear();
+		_levelTimes.Clear();
 		_played.Add(level.UID);
 		_staleTimes = Leaderboard().ToDictionary(entry => entry.SteamID, entry => entry.Time);
 
@@ -241,7 +251,14 @@ public class CommunityCtx
 
 			TrackBest(entry.Time);
 
-			if (!Reaches(entry.Time, TargetTime) || _medalists.Contains(entry.SteamID))
+			if (!Reaches(entry.Time, TargetTime))
+			{
+				continue;
+			}
+
+			_levelTimes[entry.SteamID] = entry.Time;
+
+			if (_medalists.Contains(entry.SteamID))
 			{
 				continue;
 			}
@@ -336,6 +353,50 @@ public class CommunityCtx
 			.ThenBy(score => score.LastMedalAt).Take(count).ToList();
 	}
 
+	/// <summary>
+	///     Free4All: who has the medal on the level being raced, fastest first, the order its points go by. On equal
+	///     times, whoever took the medal first.
+	/// </summary>
+	public List<CommunityScore> LevelStandings()
+	{
+		return _medalists.OrderBy(steamId => _levelTimes[steamId]).Select(steamId => _scores[steamId]).ToList();
+	}
+
+	/// <summary>
+	///     What the place, counted from 0, scores among <paramref name="medalists" /> medals on a level: the fixed
+	///     table, or as many points for the first as there are medals.
+	/// </summary>
+	public int PointsFor(int place, int medalists)
+	{
+		if (Settings.Points == PointTable.ByCount)
+		{
+			return medalists - place;
+		}
+
+		return place < _fixedPoints.Length ? _fixedPoints[place] : 1;
+	}
+
+	/// <summary>Free4All: scores the level being raced as it stands, and returns its standings.</summary>
+	public List<CommunityScore> AwardPoints()
+	{
+		List<CommunityScore> standings = LevelStandings();
+
+		for (int place = 0; place < standings.Count; place++)
+		{
+			_awards++;
+			standings[place].AddPoints(PointsFor(place, standings.Count), _awards);
+		}
+
+		return standings;
+	}
+
+	/// <summary>Free4All: the players with the most points, best first; on a tie, whoever got there first.</summary>
+	public List<CommunityScore> Standings(int count)
+	{
+		return _scores.Values.Where(score => score.Points > 0).OrderByDescending(score => score.Points)
+			.ThenBy(score => score.PointsReachedAt).Take(count).ToList();
+	}
+
 	/// <summary>The player with the highest <paramref name="count" />; on a tie, whoever got there first. Null for none.</summary>
 	public CommunityScore TopBy(Func<CommunityScore, int> count)
 	{
@@ -365,6 +426,12 @@ public class CommunityCtx
 	public int MedalsOf(ulong steamId)
 	{
 		return _scores.TryGetValue(steamId, out CommunityScore score) ? score.Medals : 0;
+	}
+
+	/// <summary>The points a player scored in this hunt, 0 for one who has none or was never here.</summary>
+	public int PointsOf(ulong steamId)
+	{
+		return _scores.TryGetValue(steamId, out CommunityScore score) ? score.Points : 0;
 	}
 
 	public bool IsTaken(string levelUid)

@@ -282,10 +282,13 @@ public class MiniMenu : IZeepGUIDrawer
 		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, view, _endRunLabel);
 	}
 
+	/// <summary>Held, not clicked, like the big menu's Quickstart.</summary>
 	private void DrawQuickstart(ImGui gui)
 	{
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Quickstart",
-			    Color.Style.Action.Resume))
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (!UiHold.Button(gui, row, "Hold Quickstart to start a hunt", UiHold.QuickstartSeconds,
+			    () => UiWidgets.IconButton(gui, row, UiIcon.Play, "Quickstart", Color.Style.Action.Resume)))
 		{
 			return;
 		}

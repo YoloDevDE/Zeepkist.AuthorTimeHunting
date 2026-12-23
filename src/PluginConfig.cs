@@ -84,6 +84,9 @@ public class PluginConfig
 		LiveTimes = config.Bind("Community", "Live Times", false,
 			"The Team Panel shows the running time of every player driving right now.");
 
+		LobbyName = config.Bind("Community", "Lobby Name", "ATH Community Medal Hunt",
+			"The name of the lobby a Community Medal Hunt opens. A hunt in a lobby you already host keeps its name.");
+
 		DebugWhispers = config.Bind("Community", "Debug Whispers", false,
 			"The host gets a copy of every private message the hunt sends to a player, marked [Debug].");
 
@@ -140,6 +143,8 @@ public class PluginConfig
 	public ConfigEntry<bool> HideServerMessage { get; }
 
 	public ConfigEntry<bool> LiveTimes { get; }
+
+	public ConfigEntry<string> LobbyName { get; }
 
 	public ConfigEntry<bool> DebugWhispers { get; }
 }
