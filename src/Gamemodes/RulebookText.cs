@@ -88,7 +88,9 @@ public static class RulebookText
 	{
 		if (!settings.RandomPlaylist)
 		{
-			return $"The levels come from {Playlist(settings)}, one after another **in its order**.";
+			string order = settings.ShufflePlaylist ? "**in a new random order every run**" : "**in its order**";
+
+			return $"The levels come from {Playlist(settings)}, one after another {order}.";
 		}
 
 		return settings.Pool switch

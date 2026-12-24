@@ -146,7 +146,9 @@ public static class GamemodeRules
 	{
 		if (!settings.RandomPlaylist)
 		{
-			return $"The levels come from {Playlist(settings)}, in its order.";
+			string order = settings.ShufflePlaylist ? "in a new random order every run" : "in its order";
+
+			return $"The levels come from {Playlist(settings)}, {order}.";
 		}
 
 		return settings.Pool switch

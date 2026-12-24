@@ -16,7 +16,7 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The end-of-run report: a large results screen with tabs, in the shape a party game
-///     puts up when the round is over. The medals count up, then the highlights are turned over one by one, each
+///     puts up when the round is over. The medals count up, then the trophies are turned over one by one, each
 ///     with a cling a step higher - only the first time in a run. Its numbers come in cards rather than one long table.
 ///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
 ///     Drawn on the ATH Menu's Recap page.
@@ -44,6 +44,9 @@ public class ResultsScreen
 	/// <summary>When the first highlight is turned over: once the medals have counted up.</summary>
 	private const float _awardsDelay = 1.1f;
 
+	/// <summary>The most trophy cards side by side in the menu, beside its left column.</summary>
+	private const int _menuColumns = 3;
+
 	private static readonly float[] _levelWeights = [0.06f, 0.34f, 0.2f, 0.18f, 0.08f, 0.14f];
 
 	private static readonly string[] _levelHeader = ["#", "LEVEL", "BY", "RESULT", "TRIES", "TIME"];
@@ -56,6 +59,12 @@ public class ResultsScreen
 	private int _announced;
 
 	private LevelRow _level;
+
+	/// <summary>The levels a pressed trophy was earned on, listed in place of the trophies. Null when none is open.</summary>
+	private IReadOnlyList<LevelRow> _picked;
+
+	/// <summary>The trophy last opened: its card takes the focus back when the trophies show again.</summary>
+	private RunAward _award;
 
 	private RunReportView _report;
 
@@ -75,14 +84,15 @@ public class ResultsScreen
 
 	public bool Visible => _report != null;
 
-	/// <summary>A level's detail is open in place of the highlights or the level list.</summary>
-	public bool LevelOpen => _level != null;
+	/// <summary>A level's detail or a trophy's levels are open in place of the trophies or the level list.</summary>
+	public bool Drilled => _level != null || _picked != null;
 
 	/// <summary>Without <paramref name="animate" />, everything is already counted up and turned over, without a sound.</summary>
 	public void Show(RunReportView report, bool animate)
 	{
 		_report = report;
 		_level = null;
+		_picked = null;
 		_returnTo = null;
 		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
 		_announced = animate ? 0 : report.Awards.Count;
@@ -98,6 +108,76 @@ public class ResultsScreen
 	{
 		_returnTo = _level;
 		_level = null;
+	}
+
+	/// <summary>
+	///     B one step back: from a level to the list it came from, from a trophy's levels to the trophies. False when
+	///     nothing was open.
+	/// </summary>
+	public bool StepBack()
+	{
+		if (_level != null)
+		{
+			CloseLevel();
+			return true;
+		}
+
+		if (_picked == null)
+		{
+			return false;
+		}
+
+		_picked = null;
+
+		return true;
+	}
+
+	/// <summary>A trophy earned on one level opens its detail, one earned on several lists them first.</summary>
+	public void OpenAward(RunAward award)
+	{
+		_award = award;
+
+		List<LevelRow> levels = award.LevelUids
+			.Select(uid => _report.Levels.FirstOrDefault(level => level.Uid == uid)).Where(level => level != null)
+			.ToList();
+
+		if (levels.Count == 1)
+		{
+			_level = levels[0];
+			return;
+		}
+
+		OpenLevels(levels);
+	}
+
+	/// <summary>Lists these levels in place of the trophies, each opening its detail.</summary>
+	public void OpenLevels(IReadOnlyList<LevelRow> levels)
+	{
+		_picked = levels;
+		_level = null;
+	}
+
+	/// <summary>The level open, or else the levels of the trophy open, with Back for the pointer.</summary>
+	public void DrawPicked(ImGui gui)
+	{
+		if (_level != null)
+		{
+			DrawLevelDetail(gui, _level);
+			return;
+		}
+
+		if (_picked == null)
+		{
+			return;
+		}
+
+		if (UiWidgets.Back(gui))
+		{
+			StepBack();
+			return;
+		}
+
+		DrawLevelList(gui, _picked);
 	}
 
 	/// <summary>The report into the window being drawn: the headline, then the tabs.</summary>
@@ -193,7 +273,7 @@ public class ResultsScreen
 	/// <summary>Highlights only where there are some: a run saved before they were kept has none.</summary>
 	private void DrawTabPages(ImGui gui, RunReportView report)
 	{
-		if (report.Awards.Count > 0 && gui.BeginTab("Highlights".AsSpan()))
+		if (report.Awards.Count > 0 && gui.BeginTab("Trophies".AsSpan()))
 		{
 			DrawAwards(gui);
 			gui.EndTab();
@@ -214,18 +294,21 @@ public class ResultsScreen
 		gui.EndTab();
 	}
 
-	/// <summary>The highlights turning over, and a cling for each one the moment it does. A level's card opens it.</summary>
+	/// <summary>The trophies turning over, and a cling for each one the moment it does. A pressed card opens its levels.</summary>
 	public void DrawAwards(ImGui gui)
 	{
-		if (_level != null)
+		if (Drilled)
 		{
-			DrawLevelDetail(gui, _level);
+			DrawPicked(gui);
 			return;
 		}
 
 		_returnTo = null;
 
-		int shown = AwardsPanel.Draw(gui, _report.Awards, Time.unscaledTime - _shownAt - _awardsDelay, OpenLevel);
+		int shown = AwardsPanel.Draw(gui, _report.Awards, Time.unscaledTime - _shownAt - _awardsDelay, _menuColumns,
+			_award, OpenAward);
+
+		_award = null;
 
 		if (shown <= _announced)
 		{
@@ -260,11 +343,6 @@ public class ResultsScreen
 		}
 
 		DrawLevelList(gui, levels);
-	}
-
-	private void OpenLevel(string levelUid)
-	{
-		_level = _report.Levels.FirstOrDefault(level => level.Uid == levelUid);
 	}
 
 	/// <summary>The cards in two columns, each card going into whichever column is shorter so far.</summary>

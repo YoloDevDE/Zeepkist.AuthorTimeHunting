@@ -24,7 +24,7 @@ public class CommunityController : StateMachineBase
 	public CommunityController(ModServices services, RunSettings settings)
 	{
 		Services = services;
-		Ctx = new CommunityCtx(settings.Copy(), services.FakePlayers);
+		Ctx = new CommunityCtx(settings.ForNewRun(), services.FakePlayers);
 		Broadcast = new CommunityBroadcast(Ctx);
 		Leaderboard = new CommunityLeaderboard(Ctx);
 		Info = new CommunityInfo(Ctx);

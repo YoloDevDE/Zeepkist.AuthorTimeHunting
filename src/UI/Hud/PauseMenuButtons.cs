@@ -17,11 +17,10 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
-///     The run's actions as buttons in the game's own pause menu, above Continue, each in its action's color: the
-///     ATH Menu, Quick Reset, then Pause, Restart and End Hunt as icons side by side - the last two act only once
-///     held - then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running while the menu is
-///     open; Skip and Pause
-///     hand that time back.
+///     ATH's buttons in the game's own pause menu, above Continue, each in its action's color: the ATH Menu always,
+///     then during a run Quick Reset, Pause, Restart and End Hunt as icons side by side - the last two act only once
+///     held - then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running
+///     while the menu is open; Skip and Pause hand that time back.
 /// </summary>
 public class PauseMenuButtons
 {
@@ -37,6 +36,9 @@ public class PauseMenuButtons
 	private readonly List<GameObject> _rows = [];
 
 	private GenericButton _athMenu;
+
+	/// <summary>The row of the ATH Menu button, the one row that stays outside a run.</summary>
+	private GameObject _athMenuRow;
 
 	private GenericButton _broken;
 
@@ -109,6 +111,7 @@ public class PauseMenuButtons
 		Transform anchor = menu.ContinueHolder.transform;
 
 		_athMenu = Above(holder, anchor, "ATH Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenAthMenu);
+		_athMenuRow = _rows[_rows.Count - 1];
 		_quickReset = Above(holder, anchor, QuickResetLabel(), QuickResetIcon(), QuickResetColor(), FlipQuickReset);
 
 		Transform controls = Row(holder, anchor);
@@ -132,7 +135,10 @@ public class PauseMenuButtons
 		Report(anchor);
 	}
 
-	/// <summary>Shown only during a run, and each one only clickable when its action makes sense right now.</summary>
+	/// <summary>
+	///     The ATH Menu always, photo mode too. The run's buttons only during a run, and each one only clickable when
+	///     its action makes sense right now.
+	/// </summary>
 	private void Refresh()
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
@@ -140,7 +146,7 @@ public class PauseMenuButtons
 
 		foreach (GameObject row in _rows)
 		{
-			row.SetActive(visible);
+			row.SetActive(visible || row == _athMenuRow);
 		}
 
 		if (!visible)

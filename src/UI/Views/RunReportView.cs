@@ -202,8 +202,19 @@ public class RunReportView
 
 	private static RunAward ToAward(RunAwardRecord award)
 	{
-		return new RunAward(award.Title, award.Value, award.Caption, award.Detail, award.LevelUid ?? "",
-			RecordColours.FromHex(award.Colour, Color.Style.Text.Default));
+		return new RunAward(award.Title, award.Value, award.Caption, award.Detail, LevelUidsOf(award),
+			RecordColours.FromHex(award.Colour, Color.Style.Text.Default), award.Fun);
+	}
+
+	/// <summary>A trophy saved before a trophy could have several levels kept its one level on its own.</summary>
+	private static List<string> LevelUidsOf(RunAwardRecord award)
+	{
+		if (award.LevelUids != null)
+		{
+			return award.LevelUids;
+		}
+
+		return string.IsNullOrEmpty(award.LevelUid) ? [] : [award.LevelUid];
 	}
 
 	private static HuntMedal Medal(string name, HuntMedal fallback)

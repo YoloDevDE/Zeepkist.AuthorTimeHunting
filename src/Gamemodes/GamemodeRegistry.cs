@@ -59,6 +59,15 @@ public class GamemodeRegistry
 		return Named(Selected, Setup);
 	}
 
+	/// <summary>The mode a run starts with now, on the setup itself: a preset's own rules have no playlist.</summary>
+	public Gamemode ForRun()
+	{
+		Gamemode mode = Current();
+
+		return new Gamemode(mode.Id, mode.DisplayName, mode.Variant, mode.Description, mode.Tagline, mode.Icon,
+			Setup.Copy());
+	}
+
 	public GamemodeGroup GroupOf(Gamemode preset)
 	{
 		return _groups.First(group => group.Variants.Contains(preset));
@@ -312,10 +321,11 @@ public class GamemodeRegistry
 		return new RunSettings { DurationMs = _hourMs, PenaltyTimeMs = _fiveMinutesMs, Goal = goal, Pool = pool };
 	}
 
-	/// <summary>What the setup keeps when new rules come in: the playlist, which no code holds.</summary>
+	/// <summary>What the setup keeps when new rules come in: the playlist and its order, which no code holds.</summary>
 	private void KeepSetupChoices(RunSettings settings)
 	{
 		settings.Playlist = Setup.Playlist;
 		settings.PlaylistName = Setup.PlaylistName;
+		settings.ShufflePlaylist = Setup.ShufflePlaylist;
 	}
 }

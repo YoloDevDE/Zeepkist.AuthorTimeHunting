@@ -31,7 +31,7 @@ public class AthController : StateMachineBase, IHuntRun
 	{
 		Services = services;
 		Gamemode = gamemode;
-		Ctx = resume == null ? new AthCtx(gamemode.CreateSettings()) : new AthCtx(resume);
+		Ctx = resume == null ? new AthCtx(gamemode.CreateSettings().ForNewRun()) : new AthCtx(resume);
 		RandomLevels = services.CreateRandomLevelService(Ctx.Settings);
 
 		if (resume != null)

@@ -193,6 +193,7 @@ public class StateMasterHunting : MasterState
 		}
 
 		_shuttingDown = true;
+		AthMaster.Services.Loading.Hide();
 		AthMaster.FollowGame();
 	}
 

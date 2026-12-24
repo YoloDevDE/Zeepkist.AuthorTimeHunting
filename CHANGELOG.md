@@ -40,7 +40,7 @@ This one stops trying. ATH now draws its own game.
   Normal, Classic and
   the Author Time Hunting category show the mod's own picture on their card.
 - **History in columns.** The runs stand in a list with a card beside it that shows the one you point at: what it
-  came to and the rules it ran by. Press a run for its recap: Highlights, Overview and Levels on the left, the part
+  came to and the rules it ran by. Press a run for its recap: Trophies, Overview and Levels on the left, the part
   you point at on the right. The controller reaches all of it, A on a level opens it, and B steps back one part at a
   time. Opening a recap no longer throws you back to the start of the menu.
 - **Turning ATH off asks first.** Untick ATH enabled in the settings and a prompt asks whether you are sure, since the
@@ -163,7 +163,7 @@ This one stops trying. ATH now draws its own game.
     - **Other**
         - **Playlist Run** - for grinding the author times of a playlist you picked yourself. Pick one of your saved
           playlists under the cards - the hunt cannot start without one, and remembers it for next time - and drive
-          it in order. No clock and every skip is free - the Run Bar counts the time you have played instead, and the
+          it in its own order, or in a new random one every run. No clock and every skip is free - the Run Bar counts the time you have played instead, and the
           hunt ends with the playlist's last level.
     - **Create Your Own** - the last card opens the Pre-Game Setup.
 - **The Pre-Game Setup, step by step.** On top you pick the preset it starts from, from a list that opens under it,
@@ -264,18 +264,22 @@ This one stops trying. ATH now draws its own game.
   stays where it is with the clock on zero. Under it, three buttons stay out for
   good: **Recap** opens the full report, **Restart** starts the next hunt, **End** ends this one. Nothing closes on
   its own.
-- **The recap comes up over the race.** When the run is over, a recap in the look of the level summary comes up over
-  the race: the mode and its rule code on top, then **Result** (the medals counting up), **Time & Effort**, **Rules**
-  (every setting of the run), **Highlights** turning over one by one, **Records**, and every one of your **Levels** -
-  each card coming in after the one before. It holds everything the menu's recap does and scrolls when it runs long.
-  It stays until you press **Close**, a respawn too; respawn after closing and it comes back. **Full Report** opens the
-  report with its tabs in the menu. The report, from the run or from the History, shows
+- **The recap comes up over the race - trophies first.** When the run is over, the recap ends it the way a party game
+  does: your trophies are handed out one at a time in the middle of the screen, each growing in with a cling a step
+  higher than the last, the fun prizes after them. A or a click moves on, Skip or B jumps ahead. Then comes the
+  overview, everything on one page that fits a 1080p screen: **Result** (the medals counting up), **Time & Effort**,
+  **Rules** and **Records** side by side, every trophy as a card under them, and a card with all your **Levels**, a
+  block in each one's color. No scrollbars anywhere; on a small screen the page still scrolls with the wheel or the
+  controller. Every card can be pressed, with the mouse or the controller: a trophy opens the levels it was earned
+  on, the levels card all of them, and a level its page. B steps back one page at a time. It stays until you press
+  **Close**, a respawn too; respawn after closing and it comes back. **Full Report** opens the report with its tabs
+  in the menu. The report, from the run or from the History, shows
   the mode and its code under the headline and the rules as a card of its own - a past run's rules come back from
   its code.
 
 - **Share your run - coming soon.** The recap's Share button is greyed out for now. Once it is ready, it copies a few
   lines for Discord - your name, the mode and its rule code,
-  the medal counts, the time driven and the top highlights - and saves the recap as a picture in
+  the medal counts, the time driven and the top trophies - and saves the overview as a picture in
   `Pictures/Author Time Hunting`, then opens that folder. Paste the text, drop the picture next to it.
 
 - **Your skips are an inventory.** The right of the bar holds a slot for every free skip the run started with - lit
@@ -344,9 +348,8 @@ This one stops trying. ATH now draws its own game.
   right above Continue, each in its own color: ATH Menu, Quick Reset, then Pause, Restart and End Hunt as icons
   side by side, then Skip and Broken side by side. Skip says what it costs right now - "Skip: Free" in the color of
   the medal that made it free, "Skip: -5:00" with a skull, or "Skip: Ends run". Each one is greyed out when it makes no
-  sense right now, like Skip in
-  overtime.
-  Quick Reset says On or Off and flips right there. The clock runs on while the menu is open, but Skip and Pause
+  sense right now, like Skip in overtime. The purple ATH Menu button is there in every level, hunt or not, photo
+  mode included. Quick Reset says On or Off and flips right there. The clock runs on while the menu is open, but Skip and Pause
   hand that time back - looking for the button costs you nothing.
 - **Quick Reset.** On by default: after the author time, respawn and the next level comes. Switch it in the pause
   menu or in the ATH Menu. Turned off, a respawn only respawns and ATH Skip in the pause menu
@@ -496,15 +499,17 @@ This one stops trying. ATH now draws its own game.
   with its thumbnail beside its name, and a past run shows its medals as pictures instead of "0 / 0 / 0" - in the
   report and in the menu's History alike. The records name the mapper who haunted you: whose levels came up most
   often, beaten or not.
-- **Highlights.** The report now opens the way a party game ends a round: the medals count up from zero, then the
-  run's highlights are turned over one card at a time, each with a cash-register cling a step higher than the last.
-  First Try,
-  Photo Finish (your closest author time), Crushed It, Speedrunner, Hot Streak, Top Speed, Overtime Hero and Fan
-  Club for what went well - and Time Sink, Stubborn, Crash Test Dummy and Wheel Collector for the rest. Only what
-  actually happened gets a card. A card earned on a level shows its thumbnail; click it for the level's page, with
-  attempts, crashes, time spent and a **Play Level** button once the run is over. The show plays once per run -
+- **Trophies.** The report now opens the way a party game ends a round: the medals count up from zero, then the
+  run's trophies are turned over one card at a time, each with a cash-register cling a step higher than the last.
+  The trophies for what went well: Overtime Hero, First Try, Hot Streak, Photo Finish (your closest author time),
+  Crushed It, Speedrunner, Top Speed, Spotless (taken without a crash), Never Give Up (taken after ten attempts or
+  more) and Fan Club. Then the fun prizes for the rest: So Close (your nearest miss), Runner-Up (only the skip
+  medal), Time Sink, Stubborn, Skip Happy, Written Off, Haunted (the mapper whose levels got away), Crash Test Dummy
+  and Wheel Collector. Only what actually happened gets a card. A card shows the levels it was earned on - up to four
+  thumbnails sharing its picture, and how many more there are. Press it for those levels, then a level for its page,
+  with attempts, crashes, time spent and a **Play Level** button once the run is over. The show plays once per run -
   open the recap again, or a run from the Challenge History, and everything is already there, without a sound.
-  Highlights are saved with the run now, so a recap opened from the Challenge History has them too, along with its
+  Trophies are saved with the run, so a recap opened from the Challenge History has them too, along with its
   records and the medals it was hunting.
 
 ### Fixed
@@ -576,6 +581,9 @@ This one stops trying. ATH now draws its own game.
   same thing again, and left you watching the same level load forever. It now recognises the level it asked for.
 - **The medals on the clock stay medals.** From the second level of a hunt onwards the author and gold rows lost their
   art. They keep it now, on every level.
+- **Playlist Run plays your playlist.** Starting a Playlist Run forgot the playlist you picked, so the hunt ended at
+  once, put up an empty recap and left you without controls. It now drives the playlist you picked - and a hunt that
+  ends before its first level no longer shows a recap or keeps the controls.
 - **A hunt that cannot find its first level ends instead of hanging.** When the random playlist failed to come together,
   the mod kept waiting for a level it never had. It now tells you and stops the run.
 - **Starting from a lobby works every time.** Leaving a lobby to open the hunt's own could happen faster than the

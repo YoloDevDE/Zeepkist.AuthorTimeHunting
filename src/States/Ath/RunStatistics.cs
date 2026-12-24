@@ -23,7 +23,28 @@ public class RunStatistics
 
 	public int TotalAttempts => _levels.Sum(level => level.Attempt);
 
-	public int OneShotAuthorTimes => _levels.Count(level => level.TargetAcquired && level.Attempt == 1);
+	public int OneShotAuthorTimes => OneShotLevels.Count;
+
+	public List<Level> OneShotLevels => _levels.Where(level => level.TargetAcquired && level.Attempt == 1).ToList();
+
+	/// <summary>The targets taken without a single crash or a wheel lost.</summary>
+	public List<Level> SpotlessLevels =>
+		_levels.Where(level => level.TargetAcquired && level.Crashes == 0 && level.WheelsLost == 0).ToList();
+
+	/// <summary>The levels where the skip medal was the best the run got.</summary>
+	public List<Level> RunnerUpLevels => _levels.Where(level => level.Status == LevelStatus.Second).ToList();
+
+	public List<Level> PenaltySkippedLevels => _levels.Where(level => level.PenaltySkipped).ToList();
+
+	public List<Level> BrokenLevels => _levels.Where(level => level.LevelBroken).ToList();
+
+	/// <summary>The levels with a crash on them, the most crashes first.</summary>
+	public List<Level> CrashedLevels =>
+		_levels.Where(level => level.Crashes > 0).OrderByDescending(level => level.Crashes).ToList();
+
+	/// <summary>The levels a wheel was lost on, the most wheels first.</summary>
+	public List<Level> WheelLostLevels =>
+		_levels.Where(level => level.WheelsLost > 0).OrderByDescending(level => level.WheelsLost).ToList();
 
 	public int PenaltySkipCount => _levels.Count(level => level.PenaltySkipped);
 
@@ -93,6 +114,12 @@ public class RunStatistics
 			.OrderByDescending(group => group.Count())
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
+	/// <summary>The mapper whose levels got away most often, not taken at least twice.</summary>
+	public (string Author, List<Level> Levels) MostMissedAuthor =>
+		_levels.Where(level => !level.TargetAcquired && !level.LevelBroken).GroupBy(level => level.Author)
+			.Where(group => group.Count() >= _hauntingAuthorMinimumLevels).OrderByDescending(group => group.Count())
+			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
+
 	public int TotalCrashes => _levels.Sum(level => level.Crashes);
 
 	public int TotalWheelsLost => _levels.Sum(level => level.WheelsLost);
@@ -107,21 +134,30 @@ public class RunStatistics
 	public Level FastestAuthorTime =>
 		BeatenLevels().OrderBy(level => level.GetPlayDuration()).FirstOrDefault();
 
-	/// <summary>The level that took the most attempts, author time or not.</summary>
-	public Level MostAttempts => _levels.OrderByDescending(level => level.Attempt).FirstOrDefault();
+	/// <summary>The target taken after the most attempts.</summary>
+	public Level HardestTaken => BeatenLevels().OrderByDescending(level => level.Attempt).FirstOrDefault();
 
-	/// <summary>The most author times in a row, in the order the levels were played.</summary>
-	public int LongestAuthorStreak
+	/// <summary>The level that got away after the most attempts.</summary>
+	public Level MostAttemptsMissed => _levels.Where(level => !level.TargetAcquired && !level.LevelBroken)
+		.OrderByDescending(level => level.Attempt).FirstOrDefault();
+
+	/// <summary>The finished level that missed the target by the least.</summary>
+	public Level ClosestMiss => _levels
+		.Where(level => !level.TargetAcquired && !level.LevelBroken && level.PersonalBestTime >= 0)
+		.OrderBy(level => level.PersonalBestTime - level.TargetTime).FirstOrDefault();
+
+	/// <summary>The most targets taken in a row, in the order the levels were played.</summary>
+	public List<Level> LongestAuthorStreak
 	{
 		get
 		{
-			int longest = 0;
-			int current = 0;
+			List<Level> longest = [];
+			List<Level> current = [];
 
 			foreach (Level level in _levels)
 			{
-				current = level.TargetAcquired ? current + 1 : 0;
-				longest = Math.Max(longest, current);
+				current = level.TargetAcquired ? [.. current, level] : [];
+				longest = current.Count > longest.Count ? current : longest;
 			}
 
 			return longest;

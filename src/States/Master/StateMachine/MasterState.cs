@@ -36,7 +36,7 @@ public abstract class MasterState : StateBase
 			return;
 		}
 
-		Gamemode gamemode = AthMaster.Services.Gamemodes.Current();
+		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
 
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, false));
 	}
@@ -95,7 +95,7 @@ public abstract class MasterState : StateBase
 	/// <summary>Leaves wherever the player is and opens a public lobby for a Community Medal Hunt.</summary>
 	protected void OpenCommunityLobby()
 	{
-		Gamemode gamemode = AthMaster.Services.Gamemodes.Current();
+		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
 
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, true));
 	}

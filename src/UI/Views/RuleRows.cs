@@ -64,12 +64,14 @@ public static class RuleRows
 	{
 		if (!settings.RandomPlaylist)
 		{
+			string order = settings.ShufflePlaylist ? ", random order" : "";
+
 			return settings.PlaylistEnd switch
 			{
 				PlaylistEnd.StartOver => "Playlist, starts over",
 				PlaylistEnd.Missed => "Playlist, missed ones again",
 				_ => "Playlist"
-			};
+			} + order;
 		}
 
 		string repeats = settings.RejectDuplicateLevels ? "" : ", repeats";

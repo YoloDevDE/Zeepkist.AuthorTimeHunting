@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
@@ -17,6 +18,8 @@ public class RunSettings
 		HuntMedal.WorldRecord, HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver,
 		HuntMedal.Bronze, HuntMedal.AnyTime
 	];
+
+	private static readonly Random _random = new();
 
 	public int DurationMs { get; set; }
 
@@ -38,6 +41,9 @@ public class RunSettings
 
 	/// <summary>The saved playlist's name, for the rules. Null with a random playlist.</summary>
 	public string PlaylistName { get; set; }
+
+	/// <summary>Whether each run plays the playlist in a new random order instead of its own.</summary>
+	public bool ShufflePlaylist { get; set; }
 
 	public int FreeSkips { get; set; } = 1;
 
@@ -116,6 +122,21 @@ public class RunSettings
 	{
 		RunSettings copy = (RunSettings)MemberwiseClone();
 		copy.Playlist = [.. Playlist];
+
+		return copy;
+	}
+
+	/// <summary>A copy for a run about to start: a shuffled playlist gets its order for this run here.</summary>
+	public RunSettings ForNewRun()
+	{
+		RunSettings copy = Copy();
+
+		if (!ShufflePlaylist)
+		{
+			return copy;
+		}
+
+		copy.Playlist = Playlist.OrderBy(_ => _random.Next()).ToList();
 
 		return copy;
 	}

@@ -97,7 +97,8 @@ public static class RunArchive
 			Value = award.Value,
 			Caption = award.Caption,
 			Detail = award.Detail,
-			LevelUid = award.LevelUid,
+			LevelUids = award.LevelUids.ToList(),
+			Fun = award.Fun,
 			Colour = RecordColours.ToHex(award.Colour)
 		};
 	}

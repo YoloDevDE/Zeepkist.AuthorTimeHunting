@@ -10,9 +10,9 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The highlights of the run as cards in a grid, turned over one after another the way a party game hands out
-///     its prizes: each one fades in and rises into its place a moment after the one before. A card earned on a
-///     level shows its picture and opens it.
+///     The trophies of the run as cards in a grid, turned over one after another the way a party game hands out its
+///     prizes: each one fades in and rises into its place a moment after the one before. Every card can be pressed;
+///     one earned on levels shows their pictures, up to four, and opens them.
 /// </summary>
 public static class AwardsPanel
 {
@@ -30,30 +30,33 @@ public static class AwardsPanel
 
 	private const float _minCardWidth = 230f;
 
-	private const int _maxColumns = 3;
-
 	private const float _titleSize = 0.8f;
 
 	private const float _valueSize = 2f;
 
 	private const float _stripeWidth = 4f;
 
-	/// <summary>How much of a card's width the level's picture takes, on its right.</summary>
+	/// <summary>How much of a card's width the levels' pictures take, on its right.</summary>
 	private const float _pictureShare = 0.38f;
+
+	/// <summary>The most pictures a card shows; past that the last place says how many more there are.</summary>
+	private const int _maxPictures = 4;
 
 	/// <summary>
 	///     Draws every card that has started to appear <paramref name="since" /> seconds after the recap opened, and
-	///     says how many that is, so the caller can sound each one as it comes. A click on a level's card hands its
-	///     uid to <paramref name="openLevel" />.
+	///     says how many that is, so the caller can sound each one as it comes. A pressed card earned on levels goes
+	///     to <paramref name="open" />; the card of <paramref name="refocus" />, the trophy just come back from, takes
+	///     the focus.
 	/// </summary>
-	public static int Draw(ImGui gui, IReadOnlyList<RunAward> awards, float since, Action<string> openLevel)
+	public static int Draw(ImGui gui, IReadOnlyList<RunAward> awards, float since, int maxColumns, RunAward refocus,
+		Action<RunAward> open)
 	{
 		float width = gui.GetLayoutWidth();
 		float gap = gui.Style.Layout.Spacing * 2f;
-		int columns = Columns(width, gap, awards.Count);
+		int columns = Columns(width, gap, awards.Count, maxColumns);
 		int rows = (awards.Count + columns - 1) / columns;
 		float cardWidth = (width - gap * (columns - 1)) / columns;
-		float cardHeight = gui.GetRowHeight() * _cardRows + Padding(gui) * 2f;
+		float cardHeight = CardHeight(gui);
 		ImRect area = gui.AddLayoutRectWithSpacing(width, rows * cardHeight + (rows - 1) * gap);
 		int shown = 0;
 
@@ -70,41 +73,55 @@ public static class AwardsPanel
 
 			float x = area.X + i % columns * (cardWidth + gap);
 			float top = area.Top - i / columns * (cardHeight + gap);
+			ImRect rect = new(x, top - cardHeight, cardWidth, cardHeight);
+			bool pressed = DrawCard(gui, rect, awards[i], UiMotion.Ease(appear));
 
-			if (!DrawCard(gui, new ImRect(x, top - cardHeight, cardWidth, cardHeight), awards[i], UiMotion.Ease(appear)))
+			Refocus(awards[i], refocus);
+
+			if (!pressed || awards[i].LevelUids.Count == 0)
 			{
 				continue;
 			}
 
-			openLevel(awards[i].LevelUid);
+			open(awards[i]);
 		}
 
 		return shown;
 	}
 
-	/// <summary>As many columns as fit, but never more than there are cards.</summary>
-	private static int Columns(float width, float gap, int count)
+	private static void Refocus(RunAward award, RunAward refocus)
 	{
-		int fit = Mathf.FloorToInt((width + gap) / (_minCardWidth + gap));
+		if (!ReferenceEquals(award, refocus))
+		{
+			return;
+		}
 
-		return Mathf.Clamp(Mathf.Min(fit, count), 1, _maxColumns);
+		UiFocus.FocusLast();
+	}
+
+	public static float CardHeight(ImGui gui)
+	{
+		return gui.GetRowHeight() * _cardRows + Padding(gui) * 2f;
 	}
 
 	/// <summary>
-	///     The stripe in the award's color, its title, the number big, what it means, and where it was earned. Says
-	///     whether the card was clicked, which only a level's card can be.
+	///     One card, the way the grid draws it: the stripe in the trophy's color, its title, the number big, what it
+	///     means, where it was earned and the levels' pictures. Says whether it was pressed.
 	/// </summary>
-	private static bool DrawCard(ImGui gui, ImRect rect, RunAward award, float appear)
+	public static bool DrawCard(ImGui gui, ImRect rect, RunAward award, float appear)
 	{
 		float text = gui.Style.Layout.TextSize;
 		float pad = Padding(gui);
 		ImRect card = new(rect.X, rect.Y - gui.GetRowHeight() * _riseRows * (1f - appear), rect.W, rect.H);
 
 		gui.Canvas.Rect(card, Faded(Color.Style.Surface.Tile, appear), pad);
+
+		bool clicked = UiWidgets.Clickable(gui, card);
+
 		gui.Canvas.Rect(new ImRect(card.X, card.Y + pad, _stripeWidth, card.H - pad * 2f),
 			Faded(award.Colour, appear));
+		DrawPictures(gui, Picture(card, award, pad), award.LevelUids, pad);
 
-		bool clicked = DrawLevel(gui, card, award, pad);
 		UiColumn column = new(TextArea(card, award, pad), gui.GetRowHeight());
 
 		UiText.Draw(gui, award.Title, Faded(award.Colour, appear), column.Row(_titleSize), text * _titleSize, 0f);
@@ -116,38 +133,93 @@ public static class AwardsPanel
 		return clicked;
 	}
 
-	/// <summary>The level's picture on the right of the card, and the whole card as its button.</summary>
-	private static bool DrawLevel(ImGui gui, ImRect card, RunAward award, float pad)
+	/// <summary>
+	///     The levels' pictures in their place: one fills it, two or three stand side by side, four share it as a
+	///     square. With more than four, the last square says how many more there are.
+	/// </summary>
+	public static void DrawPictures(ImGui gui, ImRect area, IReadOnlyList<string> levelUids, float radius)
 	{
-		if (string.IsNullOrEmpty(award.LevelUid))
+		int count = levelUids.Count;
+
+		if (count == 0)
 		{
-			return false;
+			return;
 		}
 
-		bool clicked = UiWidgets.Clickable(gui, card);
+		if (count < _maxPictures)
+		{
+			DrawSideBySide(gui, area, levelUids, radius);
+			return;
+		}
 
-		UiThumbnail.Draw(gui, Picture(card, pad), award.LevelUid, pad);
-
-		return clicked;
+		DrawSquare(gui, area, levelUids, radius);
 	}
 
-	/// <summary>The card inside its padding, less the picture where it has one.</summary>
+	private static void DrawSideBySide(ImGui gui, ImRect area, IReadOnlyList<string> levelUids, float radius)
+	{
+		float gap = gui.Style.Layout.Spacing * 0.5f;
+		float width = (area.W - gap * (levelUids.Count - 1)) / levelUids.Count;
+
+		for (int i = 0; i < levelUids.Count; i++)
+		{
+			ImRect slice = new(area.X + i * (width + gap), area.Y, width, area.H);
+
+			UiThumbnail.Draw(gui, slice, levelUids[i], radius);
+		}
+	}
+
+	private static void DrawSquare(ImGui gui, ImRect area, IReadOnlyList<string> levelUids, float radius)
+	{
+		float gap = gui.Style.Layout.Spacing * 0.5f;
+		float width = (area.W - gap) * 0.5f;
+		float height = (area.H - gap) * 0.5f;
+		int more = levelUids.Count - _maxPictures;
+
+		for (int i = 0; i < _maxPictures; i++)
+		{
+			float x = area.X + i % 2 * (width + gap);
+			float top = area.Top - i / 2 * (height + gap);
+			ImRect quarter = new(x, top - height, width, height);
+
+			UiThumbnail.Draw(gui, quarter, levelUids[i], radius);
+		}
+
+		if (more <= 0)
+		{
+			return;
+		}
+
+		ImRect last = new(area.X + width + gap, area.Y, width, height);
+
+		gui.Canvas.Rect(last, Color.Style.Surface.Shade, radius);
+		UiText.Centre(gui, $"+{UiNumbers.Text(more + 1)}", Color.Style.Text.Strong, last, gui.Style.Layout.TextSize);
+	}
+
+	/// <summary>As many columns as fit, but never more than there are cards.</summary>
+	private static int Columns(float width, float gap, int count, int maxColumns)
+	{
+		int fit = Mathf.FloorToInt((width + gap) / (_minCardWidth + gap));
+
+		return Mathf.Clamp(Mathf.Min(fit, count), 1, maxColumns);
+	}
+
+	/// <summary>The card inside its padding, less the pictures where it has some.</summary>
 	private static ImRect TextArea(ImRect card, RunAward award, float pad)
 	{
 		ImRect inner = card.WithPadding(pad);
 
-		if (string.IsNullOrEmpty(award.LevelUid))
+		if (award.LevelUids.Count == 0)
 		{
 			return inner;
 		}
 
-		return new ImRect(inner.X, inner.Y, Picture(card, pad).X - pad - inner.X, inner.H);
+		return new ImRect(inner.X, inner.Y, Picture(card, award, pad).X - pad - inner.X, inner.H);
 	}
 
-	private static ImRect Picture(ImRect card, float pad)
+	private static ImRect Picture(ImRect card, RunAward award, float pad)
 	{
 		ImRect inner = card.WithPadding(pad);
-		float width = inner.W * _pictureShare;
+		float width = award.LevelUids.Count == 0 ? 0f : inner.W * _pictureShare;
 
 		return new ImRect(inner.Right - width, inner.Y, width, inner.H);
 	}

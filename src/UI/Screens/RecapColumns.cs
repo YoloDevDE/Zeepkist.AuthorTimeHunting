@@ -49,7 +49,7 @@ public class RecapColumns
 	public void Open(RunReportView report, AthController activeRun)
 	{
 		_report = report;
-		_section = report.Awards.Count > 0 ? RecapSection.Highlights : RecapSection.Overview;
+		_section = report.Awards.Count > 0 ? RecapSection.Trophies : RecapSection.Overview;
 		_contentHeight = 0f;
 		_results.ActiveRun = activeRun;
 		_results.Show(report, false);
@@ -66,7 +66,7 @@ public class RecapColumns
 	/// </summary>
 	public bool StepBack()
 	{
-		if (_section != RecapSection.Overview && _results.LevelOpen)
+		if (_section != RecapSection.Overview && _results.StepBack())
 		{
 			_results.CloseLevel();
 
@@ -110,7 +110,7 @@ public class RecapColumns
 
 		if (_report.Awards.Count > 0)
 		{
-			DrawSectionRow(gui, side, rows.Row(_rowRows), RecapSection.Highlights, true);
+			DrawSectionRow(gui, side, rows.Row(_rowRows), RecapSection.Trophies, true);
 		}
 
 		DrawSectionRow(gui, side, rows.Row(_rowRows), RecapSection.Overview, false);
@@ -197,7 +197,7 @@ public class RecapColumns
 	{
 		switch (_section)
 		{
-			case RecapSection.Highlights:
+			case RecapSection.Trophies:
 				_results.DrawAwards(gui);
 				return;
 			case RecapSection.Overview:

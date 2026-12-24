@@ -153,7 +153,8 @@ public class ModServices
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
 	///     own menus and pause stay out of the way.
 	/// </summary>
-	public bool ControllerOwned => Menu.Visible || Break.Visible || ResumePrompt.Visible || Loading.Visible;
+	public bool ControllerOwned =>
+		Menu.Visible || Break.Visible || ResumePrompt.Visible || Loading.Visible || Recap.Visible;
 
 	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
 	public PhotoModeLock PhotoLock { get; } = new();

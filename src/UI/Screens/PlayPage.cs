@@ -382,6 +382,8 @@ public class PlayPage
 	/// <returns>True when the playlist was picked for a pressed playlist mode, which then starts.</returns>
 	private bool DrawPlaylists(ImGui gui, RunSettings setup)
 	{
+		DrawOrder(gui, setup);
+
 		if (!_playlists.Draw(gui))
 		{
 			return false;
@@ -1274,6 +1276,7 @@ public class PlayPage
 		if (!setup.RandomPlaylist)
 		{
 			DrawSetupPlaylist(gui, setup);
+			DrawOrder(gui, setup);
 			setup.PlaylistEnd = UiFields.Choice(gui, "When it is through", setup.PlaylistEnd, _playlistEnds,
 				PlaylistEndName);
 			Note(gui, GamemodeRules.PlaylistThrough(setup));
@@ -1507,6 +1510,13 @@ public class PlayPage
 	{
 		ApplyPlaylist(setup);
 		DrawPlaylistButton(gui, _appliedPlaylist);
+	}
+
+	/// <summary>The playlist in its own order, or shuffled anew for every run.</summary>
+	private static void DrawOrder(ImGui gui, RunSettings setup)
+	{
+		setup.ShufflePlaylist = UiFields.Choice(gui, "Order", setup.ShufflePlaylist, _yesNo,
+			shuffled => shuffled ? "Random" : "Playlist order");
 	}
 
 	private void ApplyPlaylist(RunSettings setup)
