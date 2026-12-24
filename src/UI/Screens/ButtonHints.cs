@@ -27,13 +27,13 @@ public static class ButtonHints
 	}
 
 	/// <summary>
-	///     The hints for the menu as it stands: the recap open over it, its first page or a page under it, and
-	///     whether the focus sits on a value that left and right change.
+	///     The hints for the menu as it stands: its first page or a page under it, and whether the focus sits on a
+	///     value that left and right change.
 	/// </summary>
-	public static void Draw(ImGui gui, ImRect screen, bool recap, bool root)
+	public static void Draw(ImGui gui, ImRect screen, bool root)
 	{
 		PromptArt art = Plugin.Instance.Services.Prompts;
-		List<(Texture2D Icon, string Word)> hints = UiFocus.PadInUse ? Pad(art, recap, root) : Keyboard(art, recap, root);
+		List<(Texture2D Icon, string Word)> hints = UiFocus.PadInUse ? Pad(art, root) : Keyboard(art, root);
 		float size = gui.Style.Layout.TextSize * 0.9f;
 		float margin = UiMetrics.Margin(gui);
 		float height = gui.GetRowHeight() * _rows;
@@ -50,13 +50,8 @@ public static class ButtonHints
 		}
 	}
 
-	private static List<(Texture2D Icon, string Word)> Pad(PromptArt art, bool recap, bool root)
+	private static List<(Texture2D Icon, string Word)> Pad(PromptArt art, bool root)
 	{
-		if (recap)
-		{
-			return [(art.B, "Close")];
-		}
-
 		List<(Texture2D Icon, string Word)> hints = [(art.DpadAll, "Move"), (art.A, "Select")];
 
 		if (UiFocus.OnValue)
@@ -69,13 +64,8 @@ public static class ButtonHints
 		return hints;
 	}
 
-	private static List<(Texture2D Icon, string Word)> Keyboard(PromptArt art, bool recap, bool root)
+	private static List<(Texture2D Icon, string Word)> Keyboard(PromptArt art, bool root)
 	{
-		if (recap)
-		{
-			return [(art.Backspace, "Close Recap"), (art.Escape, "Close Menu")];
-		}
-
 		List<(Texture2D Icon, string Word)> hints = [(art.Click, "Select")];
 
 		if (UiFocus.OnValue)

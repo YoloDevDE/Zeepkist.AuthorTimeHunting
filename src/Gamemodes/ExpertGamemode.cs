@@ -16,7 +16,7 @@ public class ExpertGamemode : IGamemode
 
 	public string DisplayName => "Expert";
 
-	public string Description => "Beat the expert medal on random levels - a step past the author time.";
+	public string Description => "Beat as many expert medals as you can - a step past the author time.";
 
 	public string Tagline => "Beat the expert medal.";
 

@@ -16,7 +16,7 @@ public class WorldRecordGamemode : IGamemode
 
 	public string DisplayName => "World Record";
 
-	public string Description => "Beat the world record on random levels. The hardest hunt there is.";
+	public string Description => "Beat as many world records as you can. The hardest hunt there is.";
 
 	public string Tagline => "Beat the world record.";
 

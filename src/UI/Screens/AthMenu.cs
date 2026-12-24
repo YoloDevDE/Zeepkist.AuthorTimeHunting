@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
@@ -71,6 +72,12 @@ public class AthMenu : IZeepGUIDrawer
 
 	private readonly HistoryColumns _history = new();
 
+	/// <summary>The menu fades in as it opens.</summary>
+	private readonly UiFadeIn _opening = new(0f);
+
+	/// <summary>A page or a card slides in as it comes on screen.</summary>
+	private readonly UiSlideIn _paging = new();
+
 	private readonly AthImage _pattern;
 
 	private readonly PlayPage _play = new(_modeColumns);
@@ -78,7 +85,7 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>The cards that describe the rows of the rail, by the row's name, made on first sight.</summary>
 	private readonly Dictionary<string, ModeDetail> _railDetails = new();
 
-	/// <summary>The menu's own recap, apart from the one the Mini Menu draws over the race.</summary>
+	/// <summary>A run's recap: one picked in History, or the one just over.</summary>
 	private readonly RecapColumns _recap;
 
 	private readonly SettingsPage _settings = new();
@@ -95,6 +102,9 @@ public class AthMenu : IZeepGUIDrawer
 
 	/// <summary>B left the page: the next frame puts the focus back on the page's row of the rail.</summary>
 	private bool _refocusRail;
+
+	/// <summary>The page or card on screen last frame, so a new one slides in.</summary>
+	private string _shownPage;
 
 	public AthMenu(AthImage background, AthImage pattern, ResultsScreen recap)
 	{
@@ -193,12 +203,22 @@ public class AthMenu : IZeepGUIDrawer
 		Enter();
 	}
 
+	/// <summary>Opens the menu straight on a run's recap. Its Back leads to History.</summary>
+	public void ShowRecap(RunReportView report)
+	{
+		Visible = true;
+		Open(AthMenuPage.Recap);
+		_recap.Open(report, Plugin.Instance.Services.SoloRun);
+		Enter();
+	}
+
 	private void Draw(ImGui gui)
 	{
 		ImRect screen = UiScreen.Full(gui);
 		ImStyleWindow previous = gui.Style.Window;
 
 		Fullscreen(gui, screen);
+		_opening.Begin(gui);
 
 		try
 		{
@@ -207,6 +227,7 @@ public class AthMenu : IZeepGUIDrawer
 		finally
 		{
 			gui.Style.Window = previous;
+			_opening.End(gui);
 		}
 	}
 
@@ -236,20 +257,18 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		ResultsScreen results = Plugin.Instance.Services.Results;
-
-		UiFocus.Begin(gui, !results.Visible);
+		UiFocus.Begin(gui);
 
 		try
 		{
-			Cancel(gui, screen, results);
+			Cancel(gui, screen);
 			DrawBackdrop(gui, screen);
 			DrawHeader(gui, screen);
 			DrawRail(gui, screen);
 			DrawPageClipped(gui, screen);
 			PlayerBar.Draw(gui, Bar(gui, screen));
 			UiScroll.Wheel(gui, screen);
-			ButtonHints.Draw(gui, screen, results.Visible, !_entered);
+			ButtonHints.Draw(gui, screen, !_entered);
 		}
 		finally
 		{
@@ -259,22 +278,15 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     B: closes the recap opened from History, else steps back a column on the Play page, else out of the page
-	///     to its row on the rail, and from the rail closes the menu.
+	///     B: steps back a column on the Play page or in the recap, else out of the page to its row on the rail, and
+	///     from the rail closes the menu.
 	/// </summary>
-	private void Cancel(ImGui gui, ImRect screen, ResultsScreen results)
+	private void Cancel(ImGui gui, ImRect screen)
 	{
 		LeaveByRail(gui, screen);
 
 		if (!UiFocus.Cancelled)
 		{
-			return;
-		}
-
-		if (results.Visible)
-		{
-			results.Close();
-
 			return;
 		}
 
@@ -303,12 +315,25 @@ public class AthMenu : IZeepGUIDrawer
 		Visible = false;
 	}
 
-	/// <summary>The picture, darkened to about 85 %, with the faint hex grid over it.</summary>
+	/// <summary>The background with the faint hex grid over it.</summary>
 	private void DrawBackdrop(ImGui gui, ImRect screen)
 	{
+		DrawBackground(gui, screen);
+		UiScreen.Pattern(gui, screen, _pattern.Texture);
+	}
+
+	/// <summary>The picture, darkened to about 85 %. In a lobby only a veil, so the race stays in view.</summary>
+	private void DrawBackground(ImGui gui, ImRect screen)
+	{
+		if (GameStateObserver.IsInOnlineLobby)
+		{
+			gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+
+			return;
+		}
+
 		UiScreen.Picture(gui, screen, _background.Texture);
 		gui.Canvas.Rect(screen, Color.Style.Surface.Dim);
-		UiScreen.Pattern(gui, screen, _pattern.Texture);
 	}
 
 	/// <summary>The title at the top left and the way to the page under it, and Back at the right on a deep page.</summary>
@@ -666,6 +691,8 @@ public class AthMenu : IZeepGUIDrawer
 	private void DrawPageClipped(ImGui gui, ImRect screen)
 	{
 		gui.Canvas.PushClipRect(PageClip(gui, screen));
+		SlideInNewPage();
+		_paging.Begin(gui);
 
 		try
 		{
@@ -674,8 +701,23 @@ public class AthMenu : IZeepGUIDrawer
 		}
 		finally
 		{
+			_paging.End(gui);
 			gui.Canvas.PopClipRect();
 		}
+	}
+
+	/// <summary>Another page, another column of the Play page, or another row's card: it slides in.</summary>
+	private void SlideInNewPage()
+	{
+		string shown = $"{Breadcrumb()} {_entered}";
+
+		if (shown == _shownPage)
+		{
+			return;
+		}
+
+		_shownPage = shown;
+		_paging.Restart();
 	}
 
 	/// <summary>Puts the focus on the first widget of a page just entered.</summary>

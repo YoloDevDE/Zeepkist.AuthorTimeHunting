@@ -410,7 +410,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Full Report, Share and Close, side by side in the middle.</summary>
+	/// <summary>Full Report, Share and Close, side by side in the middle. Share is not ready yet, so it is greyed out.</summary>
 	private void DrawButtons(ImGui gui, ImRect row)
 	{
 		float width = row.W * _buttonWidth;
@@ -425,7 +425,7 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, share, UiIcon.People, "Share", Color.Style.Action.Skip))
+		if (UiWidgets.IconButton(gui, share, UiIcon.People, "Share (coming soon)", Color.Style.Action.Skip, false))
 		{
 			Share();
 			return;

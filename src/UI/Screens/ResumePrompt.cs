@@ -129,7 +129,7 @@ public class ResumePrompt : IZeepGUIDrawer
 			return;
 		}
 
-		UiFocus.Begin(gui, true);
+		UiFocus.Begin(gui);
 
 		try
 		{

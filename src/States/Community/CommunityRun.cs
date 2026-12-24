@@ -79,7 +79,7 @@ public class CommunityRun : IHuntRun
 	public void ShowReport()
 	{
 		_services.Recap.Hide();
-		_services.Results.Show(Report(), false);
+		_services.Menu.ShowRecap(Report());
 		Ctx.RecapShown = true;
 	}
 

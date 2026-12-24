@@ -19,7 +19,7 @@ namespace AuthorTimeHunting.UI.Screens;
 ///     puts up when the round is over. The medals count up, then the highlights are turned over one by one, each
 ///     with a cling a step higher - only the first time in a run. Its numbers come in cards rather than one long table.
 ///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
-///     Drawn inside the <see cref="MiniMenu" /> window, whose Back leads to the menu, and on the ATH Menu's Recap page.
+///     Drawn on the ATH Menu's Recap page.
 /// </summary>
 public class ResultsScreen
 {

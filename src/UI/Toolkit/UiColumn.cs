@@ -17,6 +17,8 @@ public class UiColumn
 		_top = rect.Top;
 	}
 
+	public float Width => _rect.W;
+
 	public ImRect Row(float scale)
 	{
 		float height = _line * scale;

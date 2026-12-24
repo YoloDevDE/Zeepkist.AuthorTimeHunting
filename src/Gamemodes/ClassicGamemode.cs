@@ -17,7 +17,8 @@ public class ClassicGamemode : IGamemode
 
 	public string DisplayName => "Classic";
 
-	public string Description => "The hunt as it always was: when the clock hits zero, it is over.";
+	public string Description =>
+		"The original hunt: beat as many author times as you can - zero on the clock ends it on the spot.";
 
 	public string Tagline => "An hour. Zero is zero.";
 

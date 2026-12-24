@@ -157,7 +157,7 @@ public class BreakScreen : IZeepGUIDrawer
 			return;
 		}
 
-		UiFocus.Begin(gui, true);
+		UiFocus.Begin(gui);
 
 		try
 		{

@@ -16,7 +16,7 @@ public class ApexGamemode : IGamemode
 
 	public string DisplayName => "Apex";
 
-	public string Description => "Beat the apex medal on random levels - the top medal, past the author time.";
+	public string Description => "Beat as many apex medals as you can - the top medal, past the expert medal.";
 
 	public string Tagline => "Beat the apex medal.";
 

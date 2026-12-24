@@ -16,7 +16,7 @@ public class UnbeatenGamemode : IGamemode
 
 	public string DisplayName => "Unbeaten AT";
 
-	public string Description => "Author times nobody has beaten yet. Be the first.";
+	public string Description => "Be the first to beat author times nobody has beaten yet - as many as you can.";
 
 	public string Tagline => "Author times nobody has beaten.";
 

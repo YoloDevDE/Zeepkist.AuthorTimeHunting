@@ -1,11 +1,15 @@
 using System.Diagnostics;
+using AuthorTimeHunting.Patches;
 using Imui.Core;
 using UnityEngine;
 using ZeepSDK.UI;
 
 namespace AuthorTimeHunting.UI.Toolkit;
 
-/// <summary>A drawer wrapped so the time its drawing takes can be read: on average, and at its worst lately.</summary>
+/// <summary>
+///     A drawer wrapped so the time its drawing takes can be read: on average, and at its worst lately. While the
+///     game's Tab leaderboard is up, it draws nothing, so the leaderboard is not covered.
+/// </summary>
 public class TimedDrawer : IZeepGUIDrawer
 {
 	/// <summary>How much of each new frame goes into the average. Small, so the number settles instead of flickering.</summary>
@@ -36,6 +40,11 @@ public class TimedDrawer : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
+		if (OnlineTabLeaderboardOpenPatch.Showing)
+		{
+			return;
+		}
+
 		_stopwatch.Restart();
 
 		try

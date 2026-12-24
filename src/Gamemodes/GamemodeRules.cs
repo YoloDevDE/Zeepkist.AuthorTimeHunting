@@ -81,8 +81,8 @@ public static class GamemodeRules
 			return null;
 		}
 
-		string gain = $"Beat {Target(settings.BonusMedal)} and {Span(settings.TargetBonusMs)} go back on the clock, "
-		              + "once a level";
+		string gain = $"Beat {Target(settings.BonusMedal)} and you get {Span(settings.TargetBonusMs)} back on the "
+		              + "clock, once a level";
 
 		if (settings.ClockCapMs <= 0)
 		{

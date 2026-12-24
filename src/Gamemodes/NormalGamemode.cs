@@ -17,7 +17,7 @@ public class NormalGamemode : IGamemode
 
 	public string DisplayName => "Normal";
 
-	public string Description => "Collect as many author medals as you can before the clock runs out.";
+	public string Description => "Beat as many author times as you can before the clock runs out.";
 
 	public string Tagline => "An hour. Overtime when the clock runs out.";
 

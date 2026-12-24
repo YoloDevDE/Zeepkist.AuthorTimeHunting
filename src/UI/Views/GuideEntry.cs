@@ -5,7 +5,7 @@ namespace AuthorTimeHunting.UI.Views;
 
 /// <summary>
 ///     One entry of the Start Window's guide: a symbol, a name, what it does and what it costs. A step of the loop
-///     or a color uses only some of it.
+///     or a rule uses only some of it.
 /// </summary>
 public class GuideEntry
 {

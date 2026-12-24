@@ -109,10 +109,10 @@ public static class UiFocus
 	}
 
 	/// <summary>
-	///     Reads the controller for this frame. <paramref name="listening" /> false leaves it all unpressed, and so
-	///     does typing in a text field, so Backspace and the arrow keys stay with the text.
+	///     Reads the controller for this frame. Typing in a text field leaves it all unpressed, so Backspace and the
+	///     arrow keys stay with the text.
 	/// </summary>
-	public static void Begin(ImGui gui, bool listening)
+	public static void Begin(ImGui gui)
 	{
 		_rects.Clear();
 		_entries.Clear();
@@ -128,7 +128,7 @@ public static class UiFocus
 
 		ReadMouse(gui);
 
-		if (!listening || !ReInput.isReady || Typing(gui))
+		if (!ReInput.isReady || Typing(gui))
 		{
 			return;
 		}
@@ -242,10 +242,10 @@ public static class UiFocus
 		return true;
 	}
 
-	/// <summary>Whether A is held down on this widget this frame.</summary>
-	public static bool Holding(uint id)
+	/// <summary>Whether A is held down this frame on the widget registered last, the one just drawn.</summary>
+	public static bool HoldingLast()
 	{
-		return _drawing && Active && _acceptHeld && id == _focused;
+		return _drawing && Active && _acceptHeld && _last == _focused;
 	}
 
 	/// <summary>

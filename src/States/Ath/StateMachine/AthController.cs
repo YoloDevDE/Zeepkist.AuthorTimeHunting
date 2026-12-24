@@ -86,7 +86,7 @@ public class AthController : StateMachineBase, IHuntRun
 	public void ShowReport()
 	{
 		Services.Recap.Hide();
-		Services.Results.Show(Report(), false);
+		Services.Menu.ShowRecap(Report());
 		Ctx.RecapShown = true;
 	}
 

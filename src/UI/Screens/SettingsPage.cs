@@ -44,6 +44,9 @@ public class SettingsPage
 		UiFields.Toggle(gui, "Quick Reset", config.QuickReset);
 		UiText.Paragraph(gui, "After an author time, respawn for the next level. Grind This Level keeps it.",
 			Color.Style.Text.Muted);
+		UiFields.Toggle(gui, "Skip Tutorial", config.SkipTutorial);
+		UiText.Paragraph(gui, "The start window opens on its overview, not on the tutorial's first page.",
+			Color.Style.Text.Muted);
 
 		gui.AddSpacing();
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "START LIGHTS");

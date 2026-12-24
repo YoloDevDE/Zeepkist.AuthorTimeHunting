@@ -15,6 +15,9 @@ public class PluginConfig
 			"After an author time, respawning plays the next level - unless you pick Grind This Level in the race "
 			+ "results. Turned off, a respawn only respawns and ATH Skip in the pause menu moves on.");
 
+		SkipTutorial = config.Bind("General", "Skip Tutorial", false,
+			"The start window opens on its overview, not on the first page of the tutorial.");
+
 		Sounds = config.Bind("Sound", "Sounds", true, "Plays the start lights and the medal sounds.");
 
 		SoundVolume = config.Bind("Sound", "Volume", 100,
@@ -101,6 +104,8 @@ public class PluginConfig
 	public ConfigEntry<bool> Enabled { get; }
 
 	public ConfigEntry<bool> QuickReset { get; }
+
+	public ConfigEntry<bool> SkipTutorial { get; }
 
 	public ConfigEntry<bool> Sounds { get; }
 

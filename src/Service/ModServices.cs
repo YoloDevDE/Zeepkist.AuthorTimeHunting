@@ -26,11 +26,20 @@ public class ModServices
 
 	private const int _retryMilliseconds = 5000;
 
+	/// <summary>While an ATH screen has the controller, the game's own hotkeys do nothing.</summary>
+	private readonly IDisposable _defaultOff;
+
 	/// <summary>While an ATH screen has the controller, the stick does not steer the soapbox.</summary>
 	private readonly IDisposable _gameplayOff;
 
 	/// <summary>While an ATH screen has the controller, its buttons are read - even mid-race, where the game turns them off.</summary>
 	private readonly IDisposable _menuOn;
+
+	/// <summary>While an ATH screen has the controller, the online buttons - chat and leaderboard - do nothing.</summary>
+	private readonly IDisposable _onlineOff;
+
+	/// <summary>While an ATH screen has the controller, the spectator camera stays where it is.</summary>
+	private readonly IDisposable _spectateOff;
 
 	private RandomLevelService _preparedLevels;
 
@@ -49,18 +58,21 @@ public class ModServices
 		Recap = new RecapOverlay(Medals, Sounds);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Recovery = new RecoveryOverlay(MenuBackground);
-		Menu = new AthMenu(MenuBackground, MenuPattern, new ResultsScreen(Medals, Sounds));
+		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
 		Watch = new CommunityWatch(GameState);
 		CommunityOverlay = new CommunityOverlay(Watch, Medals, FakePlayers);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, CommunityOverlay, LevelSummary, Recap, Break, Help, Welcome, Menu, MiniMenu, Status, Debug,
+			RunOverlay, LevelCard, CommunityOverlay, LevelSummary, Recap, Break, Help, Welcome, Menu, Status, Debug,
 			Loading, Recovery, ResumePrompt, LobbySetup, LobbyMonitor
 		]);
 		Debug.Cost = FrameCost;
 		CommunityRun = new CommunityRun(this);
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
 		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => ControllerOwned);
+		_onlineOff = ControlsApi.OnlineInputOverride.Override(false, () => ControllerOwned);
+		_spectateOff = ControlsApi.SpectateInputOverride.Override(false, () => ControllerOwned);
+		_defaultOff = ControlsApi.DefaultInputOverride.Override(false, () => ControllerOwned);
 	}
 
 	public AthToolbar Toolbar { get; }
@@ -106,9 +118,6 @@ public class ModServices
 	/// <summary>The lobby's name, player count and visibility, live, in a small window.</summary>
 	public LobbyMonitor LobbyMonitor { get; } = new();
 
-	/// <summary>The menu's pages in a small window, for use in a level.</summary>
-	public MiniMenu MiniMenu { get; } = new();
-
 	public StatusWindow Status { get; } = new();
 
 	/// <summary>The singleplayer run being hunted, or null. A Community Hunt is never one.</summary>
@@ -144,7 +153,7 @@ public class ModServices
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
 	///     own menus and pause stay out of the way.
 	/// </summary>
-	public bool ControllerOwned => Menu.Visible || Break.Visible || ResumePrompt.Visible;
+	public bool ControllerOwned => Menu.Visible || Break.Visible || ResumePrompt.Visible || Loading.Visible;
 
 	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
 	public PhotoModeLock PhotoLock { get; } = new();
@@ -205,6 +214,9 @@ public class ModServices
 	{
 		_gameplayOff.Dispose();
 		_menuOn.Dispose();
+		_onlineOff.Dispose();
+		_spectateOff.Dispose();
+		_defaultOff.Dispose();
 	}
 
 	public void PublishRun(AthController run)
@@ -236,7 +248,6 @@ public class ModServices
 	public void CloseMenus()
 	{
 		Menu.Visible = false;
-		MiniMenu.Visible = false;
 		Status.Visible = false;
 		Welcome.Visible = false;
 		Help.Visible = false;

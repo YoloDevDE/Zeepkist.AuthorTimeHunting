@@ -18,7 +18,7 @@ namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
 ///     The run's actions as buttons in the game's own pause menu, above Continue, each in its action's color: the
-///     Mini Menu, Quick Reset, then Pause, Restart and End Hunt as icons side by side - the last two act only once
+///     ATH Menu, Quick Reset, then Pause, Restart and End Hunt as icons side by side - the last two act only once
 ///     held - then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running while the menu is
 ///     open; Skip and Pause
 ///     hand that time back.
@@ -36,6 +36,8 @@ public class PauseMenuButtons
 	/// <summary>The rows added above Continue, top to bottom.</summary>
 	private readonly List<GameObject> _rows = [];
 
+	private GenericButton _athMenu;
+
 	private GenericButton _broken;
 
 	/// <summary>The level's clock was running when the menu opened, so the time since then was counted.</summary>
@@ -45,8 +47,6 @@ public class PauseMenuButtons
 
 	/// <summary>The pause menu the buttons were added to. A new scene brings a new one.</summary>
 	private PauseMenuUI _menu;
-
-	private GenericButton _miniMenu;
 
 	/// <summary>When the menu opened, in the clock's own terms.</summary>
 	private DateTime _openedAt;
@@ -108,7 +108,7 @@ public class PauseMenuButtons
 		Transform holder = menu.PhotoModeHolder.transform;
 		Transform anchor = menu.ContinueHolder.transform;
 
-		_miniMenu = Above(holder, anchor, "ATH Mini Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenMiniMenu);
+		_athMenu = Above(holder, anchor, "ATH Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenAthMenu);
 		_quickReset = Above(holder, anchor, QuickResetLabel(), QuickResetIcon(), QuickResetColor(), FlipQuickReset);
 
 		Transform controls = Row(holder, anchor);
@@ -125,10 +125,10 @@ public class PauseMenuButtons
 		_skip = InRow(holder, skips, "ATH Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
 		_broken = InRow(holder, skips, "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
 
-		Link(menu.ContinueButton, [_miniMenu, _quickReset, _pause, _skip]);
+		Link(menu.ContinueButton, [_athMenu, _quickReset, _pause, _skip]);
 		LinkRow([_pause, _restart, _end], _quickReset, _skip);
 		LinkRow([_skip, _broken], _pause, menu.ContinueButton);
-		ClearLabels([_skip, _broken, _quickReset, _miniMenu]);
+		ClearLabels([_skip, _broken, _quickReset, _athMenu]);
 		Report(anchor);
 	}
 
@@ -400,11 +400,11 @@ public class PauseMenuButtons
 		return run;
 	}
 
-	/// <summary>Closes the pause menu and opens the Mini Menu in its place.</summary>
-	private void OpenMiniMenu()
+	/// <summary>Closes the pause menu and opens the ATH Menu in its place.</summary>
+	private void OpenAthMenu()
 	{
 		Leave();
-		Plugin.Instance.Services.MiniMenu.Visible = true;
+		Plugin.Instance.Services.Menu.Visible = true;
 	}
 
 	private void Skip()

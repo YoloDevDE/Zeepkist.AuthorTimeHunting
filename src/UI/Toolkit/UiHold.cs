@@ -46,13 +46,14 @@ public static class UiHold
 
 	/// <summary>
 	///     The hold of a widget drawn already, by the id taken right before it: held with the mouse, or with A while
-	///     the controller's focus is on it. True the moment it has been held for <paramref name="seconds" />.
+	///     the controller's focus is on it. Imui counts its ids up, so the widget's own id is the one focus saw last. True the moment it
+	///     has been held for <paramref name="seconds" />.
 	/// </summary>
 	public static bool Track(ImGui gui, ImRect rect, uint id, bool clicked, string hint, float seconds)
 	{
 		bool mouse = Input.GetMouseButton(0) && rect.Contains(gui.Input.MousePosition);
 
-		if (!mouse && !UiFocus.Holding(id))
+		if (!mouse && !UiFocus.HoldingLast())
 		{
 			return Release(id, clicked, hint);
 		}

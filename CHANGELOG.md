@@ -27,6 +27,7 @@ This one stops trying. ATH now draws its own game.
   behind them, and they light up and sink under the pointer like buttons in a game should - and sound like the
   game's own buttons when you point at one or click it, with the pointer or the controller. Cards keep the same gap
   side by side as row to row, and a card under the pointer grows inside its own place instead of over its neighbors.
+  The menu fades in as it opens, and every page and card slides in from the right as it comes on screen.
 - **A menu in columns, like a console game.** The menu spreads over most of the screen instead of a narrow column in
   the middle. The pages stand in a rail on the left - Quickstart, Play, History, Settings, Exit Menu - and the one
   under the pointer or the controller shows a card beside it that says what it is. Click it or press A to go in; the
@@ -61,7 +62,8 @@ This one stops trying. ATH now draws its own game.
 - **Back only where it helps.** Back is a plain button now, and only there while you use the keyboard and mouse. On a
   controller B goes back, so the button goes away.
 - **The menu takes a controller.** The d-pad or stick moves a white frame from button to button, A presses, B goes
-  back a page or closes the menu. Left and right change a number or the gamemode. While the menu is open the stick
+  back a page or closes the menu. Quickstart, Restart and End Run go once A is held on them, like with the mouse.
+  Left and right change a number or the gamemode. While the menu is open the stick
   no longer steers your soapbox, and the game's own menu behind it stays still. A long page like Settings scrolls
   along with the frame, so the button you picked is always on screen. The stick reads the way the game's own menus
   read it. While you type in a text field, Backspace and the arrow keys stay with the text. A bar at the bottom
@@ -72,11 +74,10 @@ This one stops trying. ATH now draws its own game.
   do right beside it: Skip, Broken, Pause, Restart and End Run, without going through the drawer on the run bar. Quit
   and Escape only close the menu itself - the run bar and splits stay where
   they were; End Run is the one that ends the hour.
-- **A Mini Menu for the middle of a level.** ATH > Mini Menu in the top bar, or ATH Mini Menu in the pause menu,
-  opens the whole menu in a window over the level instead of over the whole screen: Home, Play, History and Settings
-  as tabs, the run's five buttons on Home while a hunt is on, and one click to the full menu. It is the same window
-  the Run Recap opens in: ⏪ Back on a recap lands in the Mini Menu, and a run picked in its History tab opens its
-  recap right there, with ⏪ Back leading to the History again.
+- **The menu in the middle of a level.** ATH > ATH Menu in the top bar, or ATH Menu in the pause menu, opens the
+  full menu right where you are. In a lobby it lays only a veil over the race instead of the picture, so you still see
+  what is going on, and the soapbox stays put while the controller drives the menu. When a hunt ends, the next one is
+  a few clicks away without leaving the lobby. The Run Recap opens there too, and its Back leads to History.
 - **Singleplayer or Multiplayer.** The first step of the setup asks who plays. Every hunt runs online - a
   singleplayer one in a lobby of your own.
 - **Community Medal Hunt.** Pick it under Multiplayer on the Play page - or switch any setup to Multiplayer - and
@@ -214,14 +215,25 @@ This one stops trying. ATH now draws its own game.
 - **You see your lobby open.** Starting a hunt shows ATH's picture and what the mod is doing only until the lobby
   loads - the loading screen has the picture too, darkened under the spinner. Then you are in the lobby, and the Run
   Bar, the Level Card and the splits fade in one after the other, already showing the hour you are about to get.
-- **A Start Window that teaches the game.** Then a window opens in the middle of the screen, a part at a time, like
-  the tutorial of a game: the gamemode first, big, with the time it gives you. Then the loop in three steps - drive,
-  beat the author time, next level. Then your items as cards, each with its symbol, what it does and what it costs:
-  Free Skip, Gold Skip, Penalty Skip, Broken, Pause and Overtime. Then what every color on the HUD means. At the bottom,
-  the first level with its picture, its author and the times to beat. Your first hunt of a session counts down from
-  fifteen, so you can read it all - or press Start to go now; after that it counts down from seven. It closes when the
-  game's
-  loading screen takes over.
+- **A Start Window that teaches the game.** Then a window opens in the middle of the screen - first the window, with
+  the Run Bar and the Level Card around it, then its parts one after the other - with the gamemode big at the top and
+  the time it gives you. Below it, a tutorial a
+  page at a time, like a board game's rulebook: the Object Of The Hunt, When The Clock Runs - it stops only at the
+  finish, however you got there, during loading and in ATH Pause, but runs in photo mode - How A Level Works, When A
+  Level Is Too Hard,
+  How To Skip and the Special Rules. The rules stand on cards; the order a skip is picked in is a chain of skip badges,
+  Broken in brackets ahead for levels that cannot be finished, have a cheated author time, or are Kacky or ZDL levels,
+  and last the Final Skip: a Penalty Skip the clock cannot pay for ends the hunt.
+  Keywords stand in bold in the color the HUD shows them in, the target with its medal in front, and times as the
+  clock shows them. Next and Back turn the pages - A and B on the controller - and a page slides in from the right.
+  The last page sums the mode up and shows the first level with its picture, its author and the times to beat. There
+  is no countdown: the hunt goes when you press Start. Tick Skip the tutorial next time, there or in the settings, and
+  the window opens on that last page. It closes when the game's loading screen takes over. Between two levels it says
+  "Good luck, have fun - starting the next level": the server decides how long the round end and the podium take.
+- **The game's hotkeys wait while an ATH screen is open.** Moving through the ATH Menu no longer flips anything behind
+  it: no chat, no Tab leaderboard, no spectate invisible, no drawing others on or off, no spectator camera.
+- **Tab shows the whole leaderboard.** While the game's Tab leaderboard is open - GTR's tabs included - ATH steps
+  out of the way, so nothing of it covers your record.
 - **The first level is ready before you are.** As soon as the game is up, ATH picks the first level of your next hunt
   and downloads it, so its picture is in the Start Window from the first second. The next one is prepared as soon as a
   hunt takes it.
@@ -261,7 +273,8 @@ This one stops trying. ATH now draws its own game.
   the mode and its code under the headline and the rules as a card of its own - a past run's rules come back from
   its code.
 
-- **Share your run.** **Share** on the recap copies a few lines for Discord - your name, the mode and its rule code,
+- **Share your run - coming soon.** The recap's Share button is greyed out for now. Once it is ready, it copies a few
+  lines for Discord - your name, the mode and its rule code,
   the medal counts, the time driven and the top highlights - and saves the recap as a picture in
   `Pictures/Author Time Hunting`, then opens that folder. Paste the text, drop the picture next to it.
 
@@ -328,15 +341,15 @@ This one stops trying. ATH now draws its own game.
   when time gets short, red once a penalty skip would end the run, blinking red through the last ten seconds, and
   orange in overtime. No glow while there is time to spare.
 - **ATH in the pause menu.** Press Escape or Start during a run and the game's own pause menu has ATH's buttons
-  right above Continue, each in its own color: ATH Mini Menu, Quick Reset, then Pause, Restart and End Hunt as icons
+  right above Continue, each in its own color: ATH Menu, Quick Reset, then Pause, Restart and End Hunt as icons
   side by side, then Skip and Broken side by side. Skip says what it costs right now - "Skip: Free" in the color of
   the medal that made it free, "Skip: -5:00" with a skull, or "Skip: Ends run". Each one is greyed out when it makes no
   sense right now, like Skip in
   overtime.
   Quick Reset says On or Off and flips right there. The clock runs on while the menu is open, but Skip and Pause
   hand that time back - looking for the button costs you nothing.
-- **Quick Reset.** On by default: after the author time, respawn and the next level comes. Switch it in the Start
-  Window, in the pause menu or in the ATH Menu. Turned off, a respawn only respawns and ATH Skip in the pause menu
+- **Quick Reset.** On by default: after the author time, respawn and the next level comes. Switch it in the pause
+  menu or in the ATH Menu. Turned off, a respawn only respawns and ATH Skip in the pause menu
   moves on.
 - **Keep driving after the author time.** The race results after an author time read **Grind This Level**, **Next
   Level** and Quit, side by side - Grind in a calm blue, Next Level in the author color. Pick Grind and the level stays

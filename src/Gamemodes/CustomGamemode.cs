@@ -17,7 +17,7 @@ public class CustomGamemode : IGamemode
 
 	public string DisplayName => "Custom";
 
-	public string Description => "Classic ATH on your own terms: pick the time, the penalty and the free skips.";
+	public string Description => "Beat as many author times as you can, with the clock, the penalty and the free skips you set.";
 
 	public string Tagline => "Your clock, your penalty, your skips.";
 
