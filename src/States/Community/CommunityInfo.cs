@@ -230,6 +230,12 @@ public class CommunityInfo : IDisposable
 	{
 		RunSettings settings = _ctx.Settings;
 
+		if (settings.EndTargets > 0 && settings.EndLevels > 0)
+		{
+			return $"The hunt ends after {settings.EndTargets} levels taken or {settings.EndLevels} played{ClockEnd()}, "
+			       + "whichever comes first.";
+		}
+
 		if (settings.EndTargets > 0)
 		{
 			return $"The hunt ends after {settings.EndTargets} levels taken{ClockEnd()}.";

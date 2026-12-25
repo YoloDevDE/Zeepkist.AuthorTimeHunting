@@ -94,9 +94,7 @@ public class AthToolbar : IZeepToolbarDrawer
 
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		Setting(gui, "Start Lights", config.StartLights);
 		Setting(gui, "Checkpoint Splits", config.Splits);
-		Setting(gui, "Medals in the Leaderboard", config.LeaderboardMedals);
 		Setting(gui, "Save Playlist on Run End", config.SavePlaylistOnRunEnd);
 
 		gui.EndMenu();

@@ -9,7 +9,8 @@ namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
 ///     Waits for the first level to be on disk and for the Start Window to let the hunt go, then skips to it.
-///     <paramref name="index" /> is where it sits in the playlist.
+///     <paramref name="index" /> is where it sits in the playlist. Reroll sends the level back and the playlist is
+///     drawn anew; the levels a reroll would draw are downloaded meanwhile, so their pictures are there at once.
 /// </summary>
 public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZeeplevel level, int index)
 	: AthState(phase, phase.Ath)
@@ -48,17 +49,43 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 		// level off the workshop is the longest wait in the whole setup and the only one that
 		// arrives without a step of its own, so it says so before it starts.
 		AthController.Services.Loading.Step("Downloading the level");
+		DownloadRerolls();
 
 		await AthController.Services.WorkshopDownloads.WaitUntilReadyAsync(level);
 		stopped.ThrowIfCancellationRequested();
 
-		await AthController.Services.Loading.WaitForStartAsync();
+		bool start = await AthController.Services.Loading.WaitForStartAsync();
 		stopped.ThrowIfCancellationRequested();
+
+		if (!start)
+		{
+			Reroll();
+			return;
+		}
 
 		await SkipToFirstLevel();
 		stopped.ThrowIfCancellationRequested();
 
 		Controller.InvokeFinish();
+	}
+
+	/// <summary>The levels the rerolls left would draw, downloaded with their pictures while the window is read.</summary>
+	private void DownloadRerolls()
+	{
+		if (!AthController.Ctx.Settings.RandomPlaylist || AthController.Ctx.ResumedLevel != null)
+		{
+			return;
+		}
+
+		AthController.Services.DownloadAhead(RandomLevels.Upcoming(AthController.Services.Loading.RerollsLeft));
+	}
+
+	/// <summary>The level rerolled away is never drawn again; another one takes its place in a new playlist.</summary>
+	private void Reroll()
+	{
+		RandomLevels.Reject(level.UID);
+		AthController.Services.Loading.Rerolled();
+		Controller.TransitionTo(new StateAthWaitingForPlaylist(phase));
 	}
 
 	private async Task SkipToFirstLevel()

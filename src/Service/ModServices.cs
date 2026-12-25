@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
@@ -68,6 +69,7 @@ public class ModServices
 		]);
 		Debug.Cost = FrameCost;
 		CommunityRun = new CommunityRun(this);
+		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
 		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => ControllerOwned);
 		_onlineOff = ControlsApi.OnlineInputOverride.Override(false, () => ControllerOwned);
@@ -196,6 +198,9 @@ public class ModServices
 	/// <summary>The game's medals, copied once and shared by everything that draws one.</summary>
 	public MedalArt Medals { get; }
 
+	/// <summary>The player's Steam profile picture, which the menu's player bar wears.</summary>
+	public SteamAvatar Avatar { get; } = new();
+
 	/// <summary>The controller buttons and keys the menu's hint bar shows.</summary>
 	public PromptArt Prompts { get; } = new();
 
@@ -204,6 +209,9 @@ public class ModServices
 	public PlayMenuButton PlayMenu { get; } = new();
 
 	public MatchHistoryService History { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
+
+	/// <summary>Every trophy earned on this machine, counted, for the trophy collection.</summary>
+	public TrophyCabinet Trophies { get; }
 
 	/// <summary>The run left behind by a quit or a lost connection, kept for a resume.</summary>
 	public RunSnapshotService Snapshots { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
@@ -311,6 +319,36 @@ public class ModServices
 		catch (Exception e)
 		{
 			Logger.LogWarning($"ModServices: Could not prepare the next hunt's first level: {e.Message}");
+		}
+	}
+
+	/// <summary>
+	///     Downloads the levels in the background, each with its picture, so a screen that shows one of them later
+	///     has it at once. A level that does not come is only logged.
+	/// </summary>
+	public void DownloadAhead(IEnumerable<LevelItem> levels)
+	{
+		foreach (LevelItem level in levels)
+		{
+			_ = DownloadWithPictureAsync(level);
+		}
+	}
+
+	private async Task DownloadWithPictureAsync(LevelItem level)
+	{
+		try
+		{
+			if (!await DownloadAheadAsync(level))
+			{
+				Logger.LogWarning($"ModServices: '{level.Name}' could not be downloaded ahead.");
+				return;
+			}
+
+			LevelThumbnails.Get(level.FileUid);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"ModServices: Could not download '{level.Name}' ahead: {e.Message}");
 		}
 	}
 

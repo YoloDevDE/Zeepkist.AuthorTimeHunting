@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using FMOD;
+using FMOD.Studio;
 using FMODSyntax;
 using FMODUnity;
 using UnityEngine;
@@ -11,8 +13,8 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Hud;
 
 /// <summary>
-///     Everything the run ticker says out loud: the start lights counting down, and the three things that can
-///     happen to the medal being chased.
+///     Every sound ATH plays, one method per <see cref="AthSound" />: its own tones, made here, and the game's own
+///     events it borrows. Each plays at the volume its setting gives it, or not at all while it is turned off.
 /// </summary>
 public class HudSounds : IDisposable
 {
@@ -52,6 +54,18 @@ public class HudSounds : IDisposable
 	/// <summary>The clock's ticks only accompany the count, so they sit under the medals.</summary>
 	private const float _tickVolume = 0.3f;
 
+	/// <summary>
+	///     The last minute's clockwork: as loud as it gets at zero, how quiet it starts a minute before, how much
+	///     quieter a quarter tick is than the tick on a whole second, and how much lower that tick sounds.
+	/// </summary>
+	private const float _clockworkVolume = 0.35f;
+
+	private const float _clockworkStart = 0.15f;
+
+	private const float _quarterTickShare = 0.45f;
+
+	private const float _secondTickPitch = 0.75f;
+
 	/// <summary>The clock's ticks: how many, how far apart, and how high. Together as long as the summary's count.</summary>
 	private const int _ticks = 12;
 
@@ -65,11 +79,90 @@ public class HudSounds : IDisposable
 
 	private const float _now = 0f;
 
+	/// <summary>The recorded beep's own pitch: a plain tone with a little third harmonic, like a warning pip.</summary>
+	private const float _beepHz = 740f;
+
+	/// <summary>How long overtime holds the beep, like a button kept pressed.</summary>
+	private const float _heldBeepSeconds = 1.6f;
+
+	/// <summary>How far apart the start lamps come when the settings play them.</summary>
+	private const float _lampGapSeconds = 0.6f;
+
 	/// <summary>How many semitones the highlights' cling climbs at most, so a long recap does not end up shrill.</summary>
 	private const int _awardTopStep = 7;
 
+	/// <summary>How fast a horn note swells in and dies away: enough to part the notes, not enough to click.</summary>
+	private const float _hornAttackSeconds = 0.04f;
+
+	private const float _hornReleaseSeconds = 0.08f;
+
+	/// <summary>The horn's wobble: it sets in late, so only a held note gets it, about half a semitone wide.</summary>
+	private const float _vibratoDelaySeconds = 0.4f;
+
+	private const float _vibratoDepth = 0.03f;
+
+	private const float _vibratoHz = 5.5f;
+
+	/// <summary>The kazoo choir is the loudest thing a recap says.</summary>
+	private const float _kazooVolume = 0.7f;
+
+	/// <summary>
+	///     A kazoo's buzz: how many harmonics it has, where the hum through the membrane is loudest and how wide that
+	///     is, and how hard the buzz is clipped.
+	/// </summary>
+	private const int _kazooHarmonics = 14;
+
+	private const float _kazooFormantHz = 1300f;
+
+	private const float _kazooFormantWidthHz = 700f;
+
+	private const float _kazooDrive = 0.9f;
+
+	/// <summary>How a kazoo singer starts a note: a little flat, sliding up to it.</summary>
+	private const float _kazooScoop = 0.95f;
+
+	private const float _kazooScoopSeconds = 0.06f;
+
+	private const float _kazooVibratoHz = 5.6f;
+
+	private const float _kazooVibratoDepth = 0.012f;
+
+	/// <summary>The samples of one cycle of the buzz, worked out once per note and then only read.</summary>
+	private const int _cycleSamples = 1024;
+
 	/// <summary>The partials every clip is built from, as a share of the fundamental.</summary>
 	private static readonly float[] _partials = [1f, 0.34f, 0.16f, 0.07f];
+
+	/// <summary>The horn's partials: many and strong, so it blares like brass instead of ringing like a bell.</summary>
+	private static readonly float[] _brassPartials = [1f, 0.7f, 0.5f, 0.35f, 0.22f, 0.12f];
+
+	/// <summary>One tick of an analog clock: a short, high click that dies away at once.</summary>
+	private static readonly Tone[] _clockworkNotes = [new(3200f, 0f, 0.025f)];
+
+	/// <summary>
+	///     The air horn over overtime's held beep: two short blasts and a long one, each two notes a semitone apart
+	///     so they rasp against each other.
+	/// </summary>
+	private static readonly Tone[] _airhornBlasts =
+	[
+		new(415.3f, 0f, 0.16f), new(440f, 0f, 0.16f), new(415.3f, 0.22f, 0.16f), new(440f, 0.22f, 0.16f),
+		new(415.3f, 0.44f, 1.1f), new(440f, 0.44f, 1.1f)
+	];
+
+	/// <summary>The choir's singers, each tuned a few cents off the note, so together they sound like a crowd.</summary>
+	private static readonly float[] _choirCents = [-14f, -5f, 5f, 13f];
+
+	/// <summary>
+	///     A king walking in: three quick G's up to a held C, three quick E's up to a held G, the chords under the held
+	///     notes.
+	/// </summary>
+	private static readonly Tone[] _fanfareNotes =
+	[
+		new(392f, 0f, 0.13f), new(392f, 0.15f, 0.13f), new(392f, 0.3f, 0.13f),
+		new(523.25f, 0.45f, 0.55f), new(392f, 0.45f, 0.55f), new(329.63f, 0.45f, 0.55f),
+		new(659.25f, 1.05f, 0.13f), new(659.25f, 1.2f, 0.13f), new(659.25f, 1.35f, 0.13f),
+		new(783.99f, 1.5f, 1.3f), new(659.25f, 1.5f, 1.3f), new(523.25f, 1.5f, 1.3f), new(261.63f, 1.5f, 1.3f)
+	];
 
 	/// <summary>The medal getting tight: two short pips, the way a radar detector first speaks up.</summary>
 	private static readonly Tone[] _warningPips = [new(1760f, 0f, 0.06f), new(1760f, 0.11f, 0.06f)];
@@ -94,6 +187,10 @@ public class HudSounds : IDisposable
 	private static readonly Tone[] _goldNotes =
 		[new(392f, 0f, 0.5f), new(493.88f, 0.08f, 0.45f), new(587.33f, 0.16f, 0.5f)];
 
+	/// <summary>A skip that costs nothing: three quick light notes up, over before the next level loads.</summary>
+	private static readonly Tone[] _freeSkipNotes =
+		[new(1318.51f, 0f, 0.12f), new(1661.22f, 0.06f, 0.12f), new(1975.53f, 0.12f, 0.3f)];
+
 	/// <summary>A medal counted in on the level summary: two high bell notes, a ring rather than a fanfare.</summary>
 	private static readonly Tone[] _chimeNotes = [new(1567.98f, 0f, 0.7f), new(2093f, 0.04f, 0.9f)];
 
@@ -103,6 +200,26 @@ public class HudSounds : IDisposable
 	/// <summary>The next penalty skip would end the run: three notes down, more urgent than the yellow.</summary>
 	private static readonly Tone[] _lastSkipNotes =
 		[new(880f, 0f, 0.14f), new(698.46f, 0.15f, 0.14f), new(587.33f, 0.3f, 0.4f)];
+
+	/// <summary>Half the start time gone: two calm notes up, news rather than a warning.</summary>
+	private static readonly Tone[] _halfTimeNotes = [new(659.25f, 0f, 0.35f), new(880f, 0.14f, 0.6f)];
+
+	/// <summary>The skip that ends the run: the sad trombone, four steps down and the last one held and wobbling.</summary>
+	private static readonly Tone[] _criticalSkipNotes =
+	[
+		new(293.66f, 0f, 0.36f), new(277.18f, 0.4f, 0.36f), new(261.63f, 0.8f, 0.36f), new(246.94f, 1.2f, 1.3f)
+	];
+
+	/// <summary>
+	///     Set while <see cref="Preview" /> plays a sound for the settings: it is heard at its volume even while it
+	///     or every ATH sound is turned off.
+	/// </summary>
+	private static bool _auditioning;
+
+	/// <summary>What plays each sound, for <see cref="Preview" />.</summary>
+	private readonly Dictionary<AthSound, Action> _previews;
+
+	private Sound _airhorn;
 
 	private Sound _alert;
 
@@ -115,10 +232,22 @@ public class HudSounds : IDisposable
 
 	private Sound _clockLow;
 
+	private Sound _clockwork;
+
 	/// <summary>Where the beeps are played, through <see cref="_softener" />.</summary>
 	private ChannelGroup _countdown;
 
+	private Sound _criticalSkip;
+
+	private Sound _fanfare;
+
+	private Sound _freeSkip;
+
 	private Sound _gold;
+
+	private Sound _halfTime;
+
+	private Sound _heldBeep;
 
 	private Sound _lastSkip;
 
@@ -134,129 +263,292 @@ public class HudSounds : IDisposable
 
 	private Sound _warning;
 
+	public HudSounds()
+	{
+		_previews = new Dictionary<AthSound, Action>
+		{
+			[AthSound.CriticalSkip] = CriticalSkip,
+			[AthSound.LastTenSeconds] = LastTenSeconds,
+			[AthSound.LastMinute] = () => LastMinuteTick(true, 1f),
+			[AthSound.MedalAlert] = Alert,
+			[AthSound.MedalMissed] = Missed,
+			[AthSound.TimeRunningLow] = LastSkip,
+			[AthSound.MedalTight] = Warning,
+			[AthSound.PenaltySkip] = PenaltySkip,
+			[AthSound.FreeSkip] = FreeSkip,
+			[AthSound.HalfTime] = HalfTime,
+			[AthSound.LowTime] = ClockLow,
+			[AthSound.Overtime] = Overtime,
+			[AthSound.GoldCollected] = Gold,
+			[AthSound.AuthorCollected] = Author,
+			[AthSound.StartLights] = StartLights,
+			[AthSound.SummaryChime] = Chime,
+			[AthSound.SummaryTick] = Tick,
+			[AthSound.SnipeTick] = SnipeTick,
+			[AthSound.RecapAward] = () => Award(0),
+			[AthSound.TrophyReveal] = TrophyReveal,
+			[AthSound.MythicReveal] = MythicReveal,
+			[AthSound.RunOver] = RunOver,
+			[AthSound.MenuHover] = MenuHover,
+			[AthSound.MenuClick] = MenuClick,
+			[AthSound.InvalidCode] = InvalidCode
+		};
+	}
+
 	public void Dispose()
 	{
 		Release(_beep);
 		Release(_author);
 		Release(_gold);
+		Release(_freeSkip);
 		Release(_clockLow);
+		Release(_clockwork);
 		Release(_lastSkip);
+		Release(_halfTime);
+		Release(_criticalSkip);
 		Release(_chime);
 		Release(_tick);
 		Release(_warning);
 		Release(_alert);
 		Release(_missed);
+		Release(_heldBeep);
+		Release(_airhorn);
+		Release(_fanfare);
 		ReleaseCountdown();
 
 		_beep = default;
 		_author = default;
 		_gold = default;
+		_freeSkip = default;
 		_clockLow = default;
+		_clockwork = default;
 		_lastSkip = default;
+		_halfTime = default;
+		_criticalSkip = default;
 		_chime = default;
 		_tick = default;
 		_warning = default;
 		_alert = default;
 		_missed = default;
+		_heldBeep = default;
+		_airhorn = default;
+		_fanfare = default;
 	}
 
-	/// <summary>A red or amber lamp: the beep on its own, one note.</summary>
+	/// <summary>A red or amber start lamp: the beep on its own, one note.</summary>
 	public void Lamp()
 	{
 		Make();
-		Play(_beep, _countdown, Root(), _fullVolume, _now);
+		Play(AthSound.StartLights, _beep, _countdown, Root(), _fullVolume, _now);
 	}
 
-	/// <summary>The release: the beep on its own, one step higher, the way Trackmania counts.</summary>
+	/// <summary>The start's release: the beep on its own, one step higher, the way Trackmania counts.</summary>
 	public void Go()
 	{
 		Make();
-		Play(_beep, _countdown, Root() * Semitones(Plugin.Instance.MyConfig.StartLightGoStep.Value), _fullVolume,
-			_now);
+		Play(AthSound.StartLights, _beep, _countdown, GoPitch(), _fullVolume, _now);
+	}
+
+	/// <summary>One of the run clock's last ten seconds: the start lamp's beep.</summary>
+	public void LastTenSeconds()
+	{
+		Make();
+		Play(AthSound.LastTenSeconds, _beep, _countdown, Root(), _fullVolume, _now);
+	}
+
+	/// <summary>
+	///     One tick of the last minute's clockwork, the one on a whole second louder and lower. It grows from barely
+	///     there to its full volume as <paramref name="closeness" /> goes from 0, a minute left, to 1, none left.
+	/// </summary>
+	public void LastMinuteTick(bool wholeSecond, float closeness)
+	{
+		float volume = _clockworkVolume * Mathf.Lerp(_clockworkStart, 1f, closeness);
+
+		Make();
+		Play(AthSound.LastMinute, _clockwork, default, wholeSecond ? _secondTickPitch : _ownPitch,
+			wholeSecond ? volume : volume * _quarterTickShare, _now);
+	}
+
+	/// <summary>The clock ran out mid-attempt: the start's green beep held long, with an air horn over it.</summary>
+	public void Overtime()
+	{
+		Make();
+		Play(AthSound.Overtime, _heldBeep, _countdown, GoPitch(), _fullVolume, _now);
+		Play(AthSound.Overtime, _airhorn, default, _ownPitch, _fullVolume, _now);
 	}
 
 	public void Warning()
 	{
 		Make();
-		Play(_warning, default, _ownPitch, _warningVolume, _now);
+		Play(AthSound.MedalTight, _warning, default, _ownPitch, _warningVolume, _now);
 	}
 
 	public void Alert()
 	{
 		Make();
-		Play(_alert, default, _ownPitch, _warningVolume, _now);
+		Play(AthSound.MedalAlert, _alert, default, _ownPitch, _warningVolume, _now);
 	}
 
 	public void Missed()
 	{
 		Make();
-		Play(_missed, default, _ownPitch, _warningVolume, _now);
+		Play(AthSound.MedalMissed, _missed, default, _ownPitch, _warningVolume, _now);
 	}
 
 	public void Author()
 	{
 		Make();
-		Play(_author, default, _ownPitch, _medalVolume, _now);
+		Play(AthSound.AuthorCollected, _author, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>A Legendary tier coming up in the recap: the author time's chord.</summary>
+	public void TrophyReveal()
+	{
+		Make();
+		Play(AthSound.TrophyReveal, _author, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>A Mythic tier coming up in the recap: a choir of kazoos blaring a fanfare.</summary>
+	public void MythicReveal()
+	{
+		Make();
+		Play(AthSound.MythicReveal, _fanfare, default, _ownPitch, _kazooVolume, _now);
 	}
 
 	public void Gold()
 	{
 		Make();
-		Play(_gold, default, _ownPitch, _medalVolume, _now);
+		Play(AthSound.GoldCollected, _gold, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>A skip that cost nothing: on the skip medal, with a free skip, or without a clock.</summary>
+	public void FreeSkip()
+	{
+		Make();
+		Play(AthSound.FreeSkip, _freeSkip, default, _ownPitch, _medalVolume, _now);
 	}
 
 	/// <summary>A medal counted in on the level summary.</summary>
 	public void Chime()
 	{
 		Make();
-		Play(_chime, default, _ownPitch, _medalVolume, _now);
+		Play(AthSound.SummaryChime, _chime, default, _ownPitch, _medalVolume, _now);
 	}
 
 	/// <summary>The clock counting on the level summary.</summary>
 	public void Tick()
 	{
 		Make();
-		Play(_tick, default, _ownPitch, _tickVolume, _now);
+		Play(AthSound.SummaryTick, _tick, default, _ownPitch, _tickVolume, _now);
+	}
+
+	/// <summary>One of the last ten seconds of a snipe window: the summary's tick.</summary>
+	public void SnipeTick()
+	{
+		Make();
+		Play(AthSound.SnipeTick, _tick, default, _ownPitch, _tickVolume, _now);
 	}
 
 	public void ClockLow()
 	{
 		Make();
-		Play(_clockLow, default, _ownPitch, _fullVolume, _now);
+		Play(AthSound.LowTime, _clockLow, default, _ownPitch, _fullVolume, _now);
 	}
 
 	public void LastSkip()
 	{
 		Make();
-		Play(_lastSkip, default, _ownPitch, _fullVolume, _now);
+		Play(AthSound.TimeRunningLow, _lastSkip, default, _ownPitch, _fullVolume, _now);
 	}
 
-	/// <summary>
-	///     The run is over: the game's own jingle for finding a gift. A sound of the game, so it follows the game's
-	///     volume rather than ATH's.
-	/// </summary>
-	public void RunOver()
+	public void HalfTime()
 	{
-		if (!Plugin.Instance.MyConfig.Sounds.Value)
-		{
-			return;
-		}
+		Make();
+		Play(AthSound.HalfTime, _halfTime, default, _ownPitch, _fullVolume, _now);
+	}
 
-		try
-		{
-			AudioEvents.FoundGift.Play();
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"HudSounds: Could not play the run-over jingle: {e.Message}");
-		}
+	public void CriticalSkip()
+	{
+		Make();
+		Play(AthSound.CriticalSkip, _criticalSkip, default, _ownPitch, _fullVolume, _now);
 	}
 
 	/// <summary>One more highlight of the recap: the medal chime's cling, a semitone higher every time.</summary>
 	public void Award(int step)
 	{
 		Make();
-		Play(_chime, default, Semitones(Mathf.Min(step, _awardTopStep)), _medalVolume, _now);
+		Play(AthSound.RecapAward, _chime, default, Semitones(Mathf.Min(step, _awardTopStep)), _medalVolume, _now);
+	}
+
+	/// <summary>The sound the way the game plays it, at its volume even while it is turned off, to hear it in the settings.</summary>
+	public void Preview(AthSound sound)
+	{
+		_auditioning = true;
+
+		try
+		{
+			_previews[sound]();
+		}
+		finally
+		{
+			_auditioning = false;
+		}
+	}
+
+	/// <summary>The run is over: the game's own jingle for finding a gift.</summary>
+	public void RunOver()
+	{
+		PlayGame(AthSound.RunOver, AudioEvents.FoundGift.Path, null);
+	}
+
+	/// <summary>
+	///     A penalty skip: the game's own sound for a soapbox driver losing their head. It is a sound in the world,
+	///     so it is played at the camera, where the listener is.
+	/// </summary>
+	public void PenaltySkip()
+	{
+		Camera camera = Camera.main;
+
+		if (camera == null)
+		{
+			return;
+		}
+
+		PlayGame(AthSound.PenaltySkip, AudioEvents.Blarghl.Path, camera.transform);
+	}
+
+	/// <summary>Paste Code found no rule code: the same crash sound, at the camera too.</summary>
+	public void InvalidCode()
+	{
+		Camera camera = Camera.main;
+
+		if (camera == null)
+		{
+			return;
+		}
+
+		PlayGame(AthSound.InvalidCode, AudioEvents.Blarghl.Path, camera.transform);
+	}
+
+	/// <summary>The game's own menu hover, for a widget of ATH's menus.</summary>
+	public void MenuHover()
+	{
+		PlayGame(AthSound.MenuHover, AudioEvents.MenuHover1.Path, null);
+	}
+
+	/// <summary>The game's own menu click, for a widget of ATH's menus.</summary>
+	public void MenuClick()
+	{
+		PlayGame(AthSound.MenuClick, AudioEvents.MenuClick.Path, null);
+	}
+
+	/// <summary>The whole start countdown: two lamps and the green beep.</summary>
+	private void StartLights()
+	{
+		Make();
+		Play(AthSound.StartLights, _beep, _countdown, Root(), _fullVolume, _now);
+		Play(AthSound.StartLights, _beep, _countdown, Root(), _fullVolume, _lampGapSeconds);
+		Play(AthSound.StartLights, _beep, _countdown, GoPitch(), _fullVolume, _lampGapSeconds * 2f);
 	}
 
 	private void Make()
@@ -271,13 +563,20 @@ public class HudSounds : IDisposable
 		_countdown = Softened();
 		_author = Clip(_authorNotes);
 		_gold = Clip(_goldNotes);
+		_freeSkip = Clip(_freeSkipNotes);
 		_clockLow = Clip(_clockLowNotes);
+		_clockwork = Clip(_clockworkNotes);
 		_lastSkip = Clip(_lastSkipNotes);
+		_halfTime = Clip(_halfTimeNotes);
+		_criticalSkip = Horn(_criticalSkipNotes);
 		_chime = Clip(_chimeNotes);
 		_tick = Clip(TickNotes());
 		_warning = Pips(_warningPips);
 		_alert = Pips(_alertPips);
 		_missed = Pips(_missedPips);
+		_heldBeep = Pips([new Tone(_beepHz, 0f, _heldBeepSeconds)]);
+		_airhorn = Blasts(_airhornBlasts);
+		_fanfare = Kazoos(_fanfareNotes);
 	}
 
 	/// <summary>Quick soft ticks, evenly spaced.</summary>
@@ -305,13 +604,22 @@ public class HudSounds : IDisposable
 		return Semitones(Plugin.Instance.MyConfig.StartLightPitch.Value);
 	}
 
+	/// <summary>The green beep: the lamps' beep moved up by the Start Light Go Step setting.</summary>
+	private static float GoPitch()
+	{
+		return Root() * Semitones(Plugin.Instance.MyConfig.StartLightGoStep.Value);
+	}
+
 	/// <summary>
 	///     Started paused so the volume is on it before its first sample is heard, which is the difference between
 	///     a beep and a beep with a click in front of it.
 	/// </summary>
-	private static void Play(Sound sound, ChannelGroup group, float pitch, float volume, float delaySeconds)
+	private static void Play(AthSound which, Sound sound, ChannelGroup group, float pitch, float volume,
+		float delaySeconds)
 	{
-		if (!sound.hasHandle())
+		float loudness = Volume(which) * volume;
+
+		if (!sound.hasHandle() || loudness <= 0f)
 		{
 			return;
 		}
@@ -323,7 +631,7 @@ public class HudSounds : IDisposable
 			return;
 		}
 
-		channel.setVolume(Volume() * volume);
+		channel.setVolume(loudness);
 		channel.setPitch(pitch);
 		Delay(channel, delaySeconds);
 		channel.setPaused(false);
@@ -417,17 +725,73 @@ public class HudSounds : IDisposable
 		sound.release();
 	}
 
-	/// <summary>The game's own master and gameplay volume, times ATH's volume; nothing while ATH's sounds are off.</summary>
-	private static float Volume()
+	/// <summary>
+	///     One of the game's own events, by its FMOD path, at the volume its setting gives it. Through FMOD Studio
+	///     rather than the game's own playback, which has no volume. The game's own volume applies on top, as for
+	///     every sound of the game. Played at <paramref name="at" />, or where the listener is without one.
+	/// </summary>
+	private static void PlayGame(AthSound which, string path, Transform at)
+	{
+		float volume = Share(which);
+
+		if (volume <= 0f)
+		{
+			return;
+		}
+
+		try
+		{
+			EventInstance instance = RuntimeManager.CreateInstance(path);
+
+			Place(instance, at);
+			instance.setVolume(volume);
+			instance.start();
+			instance.release();
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"HudSounds: Could not play the game's sound '{path}': {e.Message}");
+		}
+	}
+
+	private static void Place(EventInstance instance, Transform at)
+	{
+		if (at == null)
+		{
+			return;
+		}
+
+		instance.set3DAttributes(at.To3DAttributes());
+	}
+
+	/// <summary>
+	///     How loud the sound is against the game's volume: the master times its own. Nothing while it or every ATH
+	///     sound is off, unless it is played to be heard in the settings.
+	/// </summary>
+	private static float Share(AthSound which)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		if (!config.Sounds.Value)
+		if (!_auditioning && !config.Sounds.Value)
 		{
 			return 0f;
 		}
 
-		float own = _baseVolume * Mathf.Clamp01(config.SoundVolume.Value / 100f);
+		return Mathf.Clamp01(config.SoundVolume.Value / 100f) * config.Sound(which).Share(!_auditioning);
+	}
+
+	/// <summary>
+	///     The game's own master and gameplay volume, times the sound's share; nothing while it or every ATH sound is
+	///     off.
+	/// </summary>
+	private static float Volume(AthSound which)
+	{
+		float own = _baseVolume * Share(which);
+
+		if (own <= 0f)
+		{
+			return 0f;
+		}
 
 		if (PlayerManager.Instance == null || PlayerManager.Instance.instellingen == null)
 		{
@@ -460,6 +824,123 @@ public class HudSounds : IDisposable
 		}
 
 		return Clip(wave);
+	}
+
+	/// <summary>Notes held like on a horn: they swell in, stay, and stop, instead of dying away like a bell.</summary>
+	private static Sound Horn(Tone[] notes)
+	{
+		float[] wave = new float[Samples(notes)];
+
+		foreach (Tone note in notes)
+		{
+			AddHorn(wave, note);
+		}
+
+		return Clip(wave);
+	}
+
+	/// <summary>An air horn's blasts: brass held flat, without the horn's wobble.</summary>
+	private static Sound Blasts(Tone[] blasts)
+	{
+		float[] wave = new float[Samples(blasts)];
+
+		foreach (Tone blast in blasts)
+		{
+			AddBlast(wave, blast);
+		}
+
+		return Clip(wave);
+	}
+
+	/// <summary>A choir of kazoos: every note sung by each singer of <see cref="_choirCents" />.</summary>
+	private static Sound Kazoos(Tone[] notes)
+	{
+		float[] wave = new float[Samples(notes)];
+
+		foreach (Tone note in notes)
+		{
+			AddChoir(wave, note);
+		}
+
+		return Clip(wave);
+	}
+
+	private static void AddChoir(float[] wave, Tone note)
+	{
+		float[] cycle = KazooCycle(note.Frequency);
+
+		for (int singer = 0; singer < _choirCents.Length; singer++)
+		{
+			AddKazoo(wave, note, cycle, singer);
+		}
+	}
+
+	/// <summary>One singer's note: it scoops up into the pitch, then wobbles around it at a speed of its own.</summary>
+	private static void AddKazoo(float[] wave, Tone note, float[] cycle, int singer)
+	{
+		int start = Mathf.RoundToInt(note.Start * _sampleRate);
+		int samples = Mathf.Min(Mathf.CeilToInt(note.Seconds * _sampleRate), wave.Length - start);
+		float frequency = note.Frequency * Mathf.Pow(2f, _choirCents[singer] / 1200f);
+		float vibrato = _kazooVibratoHz + singer * 0.3f;
+		float position = 0f;
+
+		for (int i = 0; i < samples; i++)
+		{
+			float t = (float)i / _sampleRate;
+			float scoop = Mathf.Lerp(_kazooScoop, 1f, Mathf.Clamp01(t / _kazooScoopSeconds));
+			float wobble = 1f + _kazooVibratoDepth * Mathf.Sin(2f * Mathf.PI * vibrato * t + singer * 1.7f);
+
+			position = (position + frequency * scoop * wobble / _sampleRate) % 1f;
+			wave[start + i] += cycle[(int)(position * _cycleSamples)] * Swell(t, note.Seconds);
+		}
+	}
+
+	/// <summary>
+	///     One cycle of a kazoo's buzz on this note: a bright sawtooth, loudest where the membrane hums, clipped so
+	///     it rasps.
+	/// </summary>
+	private static float[] KazooCycle(float frequency)
+	{
+		float[] weights = KazooWeights(frequency);
+		float[] cycle = new float[_cycleSamples];
+
+		for (int i = 0; i < _cycleSamples; i++)
+		{
+			float buzz = Partials(2f * Mathf.PI * i / _cycleSamples, weights);
+
+			cycle[i] = (float)Math.Tanh(_kazooDrive * buzz);
+		}
+
+		return cycle;
+	}
+
+	/// <summary>Each harmonic's share: falling like a sawtooth's, lifted around the formant, none above hearing.</summary>
+	private static float[] KazooWeights(float frequency)
+	{
+		int count = Mathf.Min(_kazooHarmonics, Mathf.FloorToInt(_sampleRate * 0.4f / frequency));
+		float[] weights = new float[count];
+
+		for (int harmonic = 0; harmonic < count; harmonic++)
+		{
+			float hz = frequency * (harmonic + 1);
+			float off = (hz - _kazooFormantHz) / _kazooFormantWidthHz;
+
+			weights[harmonic] = (1f + 2f * Mathf.Exp(-off * off)) / (harmonic + 1);
+		}
+
+		return weights;
+	}
+
+	private static float Partials(float phase, float[] weights)
+	{
+		float sum = 0f;
+
+		for (int partial = 0; partial < weights.Length; partial++)
+		{
+			sum += weights[partial] * Mathf.Sin(phase * (partial + 1));
+		}
+
+		return sum;
 	}
 
 	/// <summary>
@@ -553,6 +1034,56 @@ public class HudSounds : IDisposable
 		}
 	}
 
+	/// <summary>The phase is summed step by step, because the wobble keeps moving the pitch.</summary>
+	private static void AddHorn(float[] wave, Tone note)
+	{
+		int start = Mathf.RoundToInt(note.Start * _sampleRate);
+		int samples = Mathf.Min(Mathf.CeilToInt(note.Seconds * _sampleRate), wave.Length - start);
+		float phase = 0f;
+
+		for (int i = 0; i < samples; i++)
+		{
+			float t = (float)i / _sampleRate;
+
+			phase += 2f * Mathf.PI * note.Frequency * Wobble(t) / _sampleRate;
+			wave[start + i] += Brass(phase) * Swell(t, note.Seconds);
+		}
+	}
+
+	private static void AddBlast(float[] wave, Tone blast)
+	{
+		int start = Mathf.RoundToInt(blast.Start * _sampleRate);
+		int samples = Mathf.Min(Mathf.CeilToInt(blast.Seconds * _sampleRate), wave.Length - start);
+
+		for (int i = 0; i < samples; i++)
+		{
+			float t = (float)i / _sampleRate;
+
+			wave[start + i] += Brass(2f * Mathf.PI * blast.Frequency * t) * Swell(t, blast.Seconds);
+		}
+	}
+
+	/// <summary>The pitch as a share of the note's own: steady at first, then swinging around it.</summary>
+	private static float Wobble(float t)
+	{
+		if (t < _vibratoDelaySeconds)
+		{
+			return 1f;
+		}
+
+		return 1f + _vibratoDepth * Mathf.Sin(2f * Mathf.PI * _vibratoHz * (t - _vibratoDelaySeconds));
+	}
+
+	private static float Brass(float phase)
+	{
+		return Partials(phase, _brassPartials);
+	}
+
+	private static float Swell(float t, float seconds)
+	{
+		return Mathf.Clamp01(Mathf.Min(t / _hornAttackSeconds, (seconds - t) / _hornReleaseSeconds));
+	}
+
 	private static float PipWave(float frequency, float t)
 	{
 		float phase = 2f * Mathf.PI * frequency * t;
@@ -572,15 +1103,7 @@ public class HudSounds : IDisposable
 	/// </summary>
 	private static float Wave(float frequency, float t)
 	{
-		float phase = 2f * Mathf.PI * frequency * t;
-		float sum = 0f;
-
-		for (int partial = 0; partial < _partials.Length; partial++)
-		{
-			sum += _partials[partial] * Mathf.Sin(phase * (partial + 1));
-		}
-
-		return sum;
+		return Partials(2f * Mathf.PI * frequency * t, _partials);
 	}
 
 	private static float Envelope(float t, float seconds)

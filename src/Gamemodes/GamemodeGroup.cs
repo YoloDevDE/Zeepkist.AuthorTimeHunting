@@ -29,5 +29,8 @@ public class GamemodeGroup
 
 	public IReadOnlyList<Gamemode> Variants { get; }
 
+	/// <summary>The modes still to come, shown under the presets grayed out, with nothing to press.</summary>
+	public IReadOnlyList<string> ComingSoon { get; set; } = [];
+
 	public bool Multiplayer => Id == MultiplayerId;
 }

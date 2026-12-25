@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
@@ -18,8 +19,8 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The screen that comes up between levels. The level just played and the one up next sit side by side on
-///     top, the medal counts under them, the run so far at the bottom - each coming in after the one before.
-///     Painted on the canvas, not a window, so it takes no clicks; drawn at <see cref="UiScreen.Order" />.
+///     top, the medal counts under them, the run so far at the bottom - all fading in together, then the medal and
+///     then the clock counted in. Painted on the canvas, not a window, so it takes no clicks.
 /// </summary>
 public class LevelSummaryOverlay : IZeepGUIDrawer
 {
@@ -62,11 +63,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	private const float _pictureAspect = 16f / 9f;
 
 	/// <summary>
-	///     When the level just played is laid on top of the stack, after the rest of the run is in, how long that
-	///     takes, and how far above its place it starts, in its own heights.
+	///     How long the level just played takes to drop onto the stack while the screen fades in, and how far above
+	///     its place it starts, in its own heights.
 	/// </summary>
-	private const float _dropAt = 1.7f;
-
 	private const float _dropSeconds = 0.35f;
 
 	private const float _dropHeight = 0.8f;
@@ -93,13 +92,23 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const float _cardRadius = 0.04f;
 
-	/// <summary>When this level's medal is counted in, and how long that takes.</summary>
-	private const float _medalAt = 0.6f;
+	/// <summary>
+	///     How long the screen takes to fade in, the pause after it before the first animation, and the pause
+	///     between one animation and the next, so each can be seen on its own.
+	/// </summary>
+	private const float _fadedAt = 0.6f;
+
+	private const float _firstPause = 0.5f;
+
+	private const float _pause = 0.4f;
+
+	/// <summary>When this level's medal is counted in, once the stamp is down, and how long that takes.</summary>
+	private const float _medalAt = _stampAt + _stampSeconds + _pause;
 
 	private const float _medalSeconds = 0.8f;
 
 	/// <summary>When this level's change to the clock is counted in, once the medal is done, and how long that takes.</summary>
-	private const float _changeAt = 1.6f;
+	private const float _changeAt = _medalAt + _medalSeconds + _pause;
 
 	private const float _changeSeconds = 0.8f;
 
@@ -118,21 +127,22 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const string _runTitle = "THE RUN SO FAR";
 
-	private const string _broken = "BROKEN";
-
 	private const string _refunded = "time refunded";
 
 	/// <summary>
-	///     When a broken level's stamp lands, how long it takes, how much bigger it starts, and its size as a
-	///     multiple of the theme's text.
+	///     When the stamp with how the level ended lands, the first animation once the screen is in, how long it
+	///     takes, how much bigger it starts, and its size as a multiple of the theme's text.
 	/// </summary>
-	private const float _stampAt = 0.35f;
+	private const float _stampAt = _fadedAt + _firstPause;
 
 	private const float _stampSeconds = 0.25f;
 
 	private const float _stampGrow = 1.6f;
 
 	private const float _stampSize = 1.1f;
+
+	/// <summary>How far a medal skip's stamp is darkened from its medal's color, so white text reads on it.</summary>
+	private const float _stampDarken = 0.4f;
 
 	private static readonly Color32 _ath = Color.Zeepkist.Medal.Author;
 
@@ -141,19 +151,11 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	/// <summary>A stack card's text beside its picture: name over author, result, tries, time.</summary>
 	private static readonly float[] _weights = [0.5f, 0.24f, 0.1f, 0.16f];
 
-	private readonly UiFadeIn _latestFade = new(_dropAt);
+	private readonly UiFadeIn _fade = new(0f);
 
 	private readonly MedalArt _medals;
 
-	private readonly UiFadeIn _nextFade = new(0.9f);
-
-	private readonly UiFadeIn _runFade = new(1.3f);
-
-	private readonly UiFadeIn _scoreFade = new(0.3f);
-
 	private readonly HudSounds _sounds;
-
-	private readonly UiFadeIn _summaryFade = new(0f);
 
 	/// <summary>Whether the medal's chime and the clock's ticks have sounded, so each does once per summary.</summary>
 	private bool _chimed;
@@ -218,6 +220,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	private void Draw(ImGui gui, LevelSummaryView view)
 	{
 		gui.Canvas.PushOrder(UiScreen.Order);
+		_fade.Begin(gui);
 
 		try
 		{
@@ -225,6 +228,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 		finally
 		{
+			_fade.End(gui);
 			gui.Canvas.PopOrder();
 		}
 	}
@@ -255,7 +259,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		DrawRun(gui, body, view, text);
 	}
 
-	/// <summary>The level just played, an arrow, and the level up next, the second one coming in after the first.</summary>
+	/// <summary>The level just played, an arrow, and the level up next.</summary>
 	private void DrawCards(ImGui gui, ImRect row, LevelSummaryView view, float text)
 	{
 		float arrow = row.W * _arrowWidth;
@@ -265,23 +269,19 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect between = new(row.X + card, row.Y, arrow, row.H);
 		ImRect next = new(row.X + card + arrow, row.Y, card, row.H);
 
-		_summaryFade.Begin(gui);
 		InCard(gui, summary, () =>
 		{
 			DrawBackdrop(gui, summary, view.Uid);
 			DrawSummary(gui, summary, view, text);
 		});
-		DrawBrokenStamp(gui, summary, view, text);
-		_summaryFade.End(gui);
+		DrawStamp(gui, summary, view, text);
 
-		_nextFade.Begin(gui);
 		DrawArrow(gui, between);
 		InCard(gui, next, () =>
 		{
 			DrawBackdrop(gui, next, _next?.LevelUid);
 			DrawNext(gui, next, text);
 		});
-		_nextFade.End(gui);
 	}
 
 	/// <summary>Cuts what <paramref name="draw" /> puts on a card to the card's rounded shape, so no corner is sharp.</summary>
@@ -306,7 +306,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		Left(gui, view.Name, Color.Style.Text.LevelName, side.Row(_nameSize), size * _nameSize);
 		Left(gui, view.ByAuthor, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
-		Left(gui, view.StatusUpper, view.StatusColour, side.Row(_statusSize), size * _statusSize);
+		Left(gui, view.Verdict, view.StatusColour, side.Row(_statusSize), size * _statusSize);
 
 		Stat(gui, side.Row(1f), view.TargetName, view.TargetTime, Color.Zeepkist.Medal.AuthorText, size);
 		Stat(gui, side.Row(1f), "Your Time", view.Best ?? "never finished", Color.Style.Text.Default, size);
@@ -317,20 +317,23 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A broken level's picture dimmed under a stamp that says so, and that its time came back. The stamp lands
-	///     a moment after the card, shrinking into place like one pressed onto paper.
+	///     A stamp on the level's picture with how it ended. It lands once the screen has faded in, shrinking into
+	///     place like one pressed onto paper. A broken level's picture is dimmed under it, and its time came back.
 	/// </summary>
-	private void DrawBrokenStamp(ImGui gui, ImRect card, LevelSummaryView view, float text)
+	private void DrawStamp(ImGui gui, ImRect card, LevelSummaryView view, float text)
 	{
-		if (!view.Broken)
+		if (view.Verdict == null)
 		{
 			return;
 		}
 
-		gui.Canvas.Rect(new ImRect(card.X, card.Y, card.W * _fadeTo, card.H), Color.Style.Surface.Shade,
-			card.H * _cardRadius);
+		if (view.Status == LevelStatus.Broken)
+		{
+			gui.Canvas.Rect(new ImRect(card.X, card.Y, card.W * _fadeTo, card.H), Color.Style.Surface.Shade,
+				card.H * _cardRadius);
+		}
 
-		float press = UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _shownAt - _stampAt) / _stampSeconds));
+		float press = UiMotion.Ease(Progress(_stampAt, _stampSeconds));
 
 		if (press <= 0f)
 		{
@@ -340,17 +343,75 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		float size = text * _stampSize * Mathf.Lerp(_stampGrow, 1f, press);
 		float height = size * 1.8f;
 		float icon = height * 0.6f;
-		float width = icon + UiText.Width(gui, _broken, size) + height;
+		float width = icon + UiText.Width(gui, view.Verdict, size) + height;
 		Vector2 centre = new(card.X + card.W * _fadeTo * 0.45f, card.Center.y + height * 0.4f);
 		ImRect pill = new(centre.x - width * 0.5f, centre.y - height * 0.5f, width, height);
 
-		gui.Canvas.Rect(pill, Faded(Color.Style.Action.Broken, press), height * 0.5f);
-		UiIcons.Draw(gui, new ImRect(pill.X + height * 0.4f, pill.Y + (height - icon) * 0.5f, icon, icon),
-			UiIcon.Warning, Faded(Color.Style.Surface.White, press));
-		UiText.Draw(gui, _broken, Faded(Color.Style.Surface.White, press),
+		gui.Canvas.Rect(pill, Faded(StampColour(view), press), height * 0.5f);
+		DrawStampIcon(gui, new ImRect(pill.X + height * 0.4f, pill.Y + (height - icon) * 0.5f, icon, icon), view,
+			press);
+		UiText.Draw(gui, view.Verdict, Faded(Color.Style.Surface.White, press),
 			new ImRect(pill.X + height * 0.4f + icon, pill.Y, width - height * 0.4f - icon, height), size, 0.5f);
+
+		if (view.Status != LevelStatus.Broken)
+		{
+			return;
+		}
+
 		UiText.Centre(gui, _refunded, Faded(Color.Style.Text.Strong, press),
 			new ImRect(pill.X - width, pill.Y - height, width * 3f, height), text * 0.85f);
+	}
+
+	/// <summary>The medal a level was won or skipped with, else a symbol for how it ended.</summary>
+	private void DrawStampIcon(ImGui gui, ImRect rect, LevelSummaryView view, float press)
+	{
+		switch (view.Status)
+		{
+			case LevelStatus.Target:
+				UiWidgets.Medal(gui, rect, _medals.Of(view.Goal), Faded(Color.Style.Surface.White, press));
+				return;
+			case LevelStatus.Second:
+				UiWidgets.Medal(gui, rect, _medals.Of(view.SkipMedal), Faded(Color.Style.Surface.White, press));
+				return;
+		}
+
+		UiIcons.Draw(gui, rect, StampIcon(view.Status), Faded(Color.Style.Surface.White, press));
+	}
+
+	private static UiIcon StampIcon(LevelStatus status)
+	{
+		return status switch
+		{
+			LevelStatus.Free => UiIcon.Skip,
+			LevelStatus.Failed => UiIcon.Skull,
+			_ => UiIcon.Warning
+		};
+	}
+
+	private static Color32 StampColour(LevelSummaryView view)
+	{
+		return view.Status switch
+		{
+			LevelStatus.Target => Color.Zeepkist.Medal.Author,
+			LevelStatus.Second => Color32.Lerp(MedalColour(view.SkipMedal), Color.black, _stampDarken),
+			LevelStatus.Free => Color.Style.Action.Skip,
+			LevelStatus.Failed => Color.Style.Status.Penalty,
+			_ => Color.Style.Action.Broken
+		};
+	}
+
+	private static Color32 MedalColour(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => Color.Zeepkist.Medal.WorldRecord,
+			HuntMedal.Apex => Color.Zeepkist.Medal.Apex,
+			HuntMedal.Expert => Color.Zeepkist.Medal.Expert,
+			HuntMedal.Author => Color.Zeepkist.Medal.AuthorText,
+			HuntMedal.Silver => Color.Zeepkist.Medal.Silver,
+			HuntMedal.Bronze => Color.Zeepkist.Medal.Bronze,
+			_ => Color.Zeepkist.Medal.Gold
+		};
 	}
 
 	private static Color32 Faded(Color32 colour, float opacity)
@@ -472,8 +533,6 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	/// </summary>
 	private void DrawScore(ImGui gui, UiColumn body, LevelSummaryView view)
 	{
-		_scoreFade.Begin(gui);
-
 		UiScreen.Rule(gui, body.Row(0.6f), _ath);
 
 		ImRect row = body.Row(_medalRows);
@@ -486,8 +545,6 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view);
 
 		DrawClock(gui, body.Row(_scoreSize), view);
-
-		_scoreFade.End(gui);
 	}
 
 	/// <summary>
@@ -642,15 +699,11 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		return count == 0 ? Color.Style.Text.Muted : colour;
 	}
 
-	/// <summary>The run so far, last of all: a stack of its levels, the one just played laid on top.</summary>
+	/// <summary>The run so far: a stack of its levels, the one just played laid on top.</summary>
 	private void DrawRun(ImGui gui, UiColumn body, LevelSummaryView view, float text)
 	{
-		_runFade.Begin(gui);
-
 		UiText.Draw(gui, _runTitle, Color.Style.Text.Muted, body.Row(0.8f), text * 0.8f, 0f);
 		DrawStack(gui, body, view.Recent, text);
-
-		_runFade.End(gui);
 	}
 
 	/// <summary>
@@ -681,15 +734,13 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The level just played, dropping onto the stack from a little above its place once the rest is in.</summary>
+	/// <summary>The level just played, dropping onto the stack from a little above its place as the screen fades in.</summary>
 	private void DrawLatest(ImGui gui, ImRect row, LevelRow level, float text)
 	{
-		float drop = UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _shownAt - _dropAt) / _dropSeconds));
+		float drop = UiMotion.Ease(Progress(0f, _dropSeconds));
 		ImRect dropped = new(row.X, row.Y + row.H * _dropHeight * (1f - drop), row.W, row.H);
 
-		_latestFade.Begin(gui);
 		DrawTile(gui, dropped, level, text);
-		_latestFade.End(gui);
 	}
 
 	/// <summary>One level of the run as a small card: its picture, its name over its author, and how it went.</summary>

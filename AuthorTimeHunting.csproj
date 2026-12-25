@@ -21,6 +21,12 @@
         <EmbeddedResource Include="assets\menu\ATH_Menu_Pattern.png" LogicalName="AuthorTimeHunting.MenuPattern.png"/>
     </ItemGroup>
 
+    <!-- The Absolute Oiia trophy's own picture, in place of its symbol. Without the file, the card shows the symbol. -->
+    <ItemGroup>
+        <EmbeddedResource Include="assets\absolute-oiia.jpg" LogicalName="AuthorTimeHunting.AbsoluteOiia.jpg"
+                          Condition="Exists('assets\absolute-oiia.jpg')"/>
+    </ItemGroup>
+
     <!-- The menu's font: Barlow Semi Condensed, SIL Open Font License (see assets/fonts/OFL.txt). -->
     <ItemGroup>
         <EmbeddedResource Include="assets\fonts\BarlowSemiCondensed-Medium.ttf" LogicalName="AuthorTimeHunting.MenuFont.ttf"/>
@@ -51,6 +57,13 @@
         <EmbeddedResource Include="assets\prompts\keyboard_backspace.png" LogicalName="AuthorTimeHunting.Prompts.Backspace.png"/>
         <EmbeddedResource Include="assets\prompts\keyboard_arrows_horizontal.png" LogicalName="AuthorTimeHunting.Prompts.Arrows.png"/>
         <EmbeddedResource Include="assets\prompts\mouse_left.png" LogicalName="AuthorTimeHunting.Prompts.Click.png"/>
+        <EmbeddedResource Include="assets\prompts\mouse_scroll_vertical.png" LogicalName="AuthorTimeHunting.Prompts.Wheel.png"/>
+        <EmbeddedResource Include="assets\prompts\xbox_stick_l.png" LogicalName="AuthorTimeHunting.Prompts.XboxStickLeft.png"/>
+        <EmbeddedResource Include="assets\prompts\xbox_stick_r_vertical.png" LogicalName="AuthorTimeHunting.Prompts.XboxStickRight.png"/>
+        <EmbeddedResource Include="assets\prompts\xbox_lb.png" LogicalName="AuthorTimeHunting.Prompts.XboxLB.png"/>
+        <EmbeddedResource Include="assets\prompts\xbox_rb.png" LogicalName="AuthorTimeHunting.Prompts.XboxRB.png"/>
+        <EmbeddedResource Include="assets\prompts\keyboard_q.png" LogicalName="AuthorTimeHunting.Prompts.KeyQ.png"/>
+        <EmbeddedResource Include="assets\prompts\keyboard_e.png" LogicalName="AuthorTimeHunting.Prompts.KeyE.png"/>
     </ItemGroup>
 
     <!-- The start countdown's beep. -->

@@ -25,15 +25,27 @@ public class ResumePrompt : IZeepGUIDrawer
 	                                          ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton;
 
 	/// <summary>How much of the menu's column the panel is wide.</summary>
-	private const float _panelWidth = 0.8f;
+	private const float _panelWidth = 0.7f;
 
 	private const float _titleSize = 1.6f;
 
-	/// <summary>How tall the three choices are, in button heights.</summary>
-	private const float _cardRows = 2.4f;
+	private const float _ruleRows = 0.6f;
 
-	/// <summary>The summary's lines, at most.</summary>
-	private const int _summaryRows = 2;
+	/// <summary>The room above and below the summary, in rows.</summary>
+	private const float _summaryGap = 0.4f;
+
+	/// <summary>How tall the row of choices is, in rows.</summary>
+	private const float _buttonRows = 1.6f;
+
+	/// <summary>The room between the choices and what the one under the pointer or the focus does, in rows.</summary>
+	private const float _captionGap = 0.5f;
+
+	/// <summary>How much more room the panel leaves inside its edge than the menu's margin.</summary>
+	private const float _padding = 1.5f;
+
+	private const string _resumeCaption = "Pick up where you left off.";
+	private const string _stopCaption = "Ends the run and keeps it in History.";
+	private const string _laterCaption = "Asks again on the next menu or lobby.";
 
 	private const int _choices = 3;
 
@@ -142,7 +154,11 @@ public class ResumePrompt : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The game dimmed, and on it one panel: the title, what the run is, and the three choices.</summary>
+	/// <summary>
+	///     The game dimmed, and on it one panel: the title, what the run is, the three choices side by side, and
+	///     under them what the one under the pointer or the focus does. The hints for the buttons sit at the bottom
+	///     of the screen.
+	/// </summary>
 	private void DrawContent(ImGui gui, ImRect screen)
 	{
 		if (UiFocus.Cancelled)
@@ -153,51 +169,72 @@ public class ResumePrompt : IZeepGUIDrawer
 
 		ModServices services = Plugin.Instance.Services;
 		float margin = UiMetrics.Margin(gui);
+		float pad = margin * _padding;
 		float row = gui.GetRowHeight();
 		float text = gui.Style.Layout.TextSize;
 		float width = UiScreen.Width(screen) * _panelWidth;
-		float cards = UiMetrics.ButtonHeight(gui) * _cardRows;
-		float height = margin * 4f + row * (_titleSize + 0.6f + _summaryRows) + cards;
+		float rows = _titleSize + _ruleRows + _summaryGap * 2f + 1f + _buttonRows + _captionGap + 1f;
+		float height = row * rows + pad * 2f;
 
 		ImRect panel = new(screen.Center.x - width * 0.5f, screen.Center.y - height * 0.5f, width, height);
-		ImRect inner = panel.WithPadding(margin);
-		float top = inner.Top;
+		UiColumn column = new(panel.WithPadding(pad), row);
+		string summary = services.Snapshots.Summary(services.Gamemodes);
 
 		gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
 		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, margin * 0.5f);
+		gui.Canvas.RectOutline(panel, Color.Style.Surface.Outline, 1f, margin * 0.5f);
 
-		top -= row * _titleSize;
-		UiText.Centre(gui, _title, Color.Zeepkist.Medal.AuthorText, new ImRect(inner.X, top, inner.W, row * _titleSize),
-			text * _titleSize);
-		top -= row * 0.6f;
-		UiScreen.Rule(gui, new ImRect(inner.X, top, inner.W, row * 0.6f), Color.Zeepkist.Medal.Author);
-		top -= row * _summaryRows + margin;
-		UiText.Wrapped(gui, services.Snapshots.Summary(services.Gamemodes), UiText.Default(gui),
-			new ImRect(inner.X, top, inner.W, row * _summaryRows), text);
+		UiText.Centre(gui, _title, Color.Zeepkist.Medal.AuthorText, column.Row(_titleSize), text * _titleSize);
+		UiScreen.Rule(gui, column.Row(_ruleRows), Color.Zeepkist.Medal.Author);
+		column.Space(_summaryGap);
+		UiText.Centre(gui, summary, Color.Style.Text.Muted, column.Row(1f),
+			UiText.Fit(gui, summary, text, column.Width));
+		column.Space(_summaryGap);
 
-		DrawChoices(gui, services, new ImRect(inner.X, inner.Y, inner.W, cards));
+		string caption = DrawChoices(gui, services, column.Row(_buttonRows));
+
+		column.Space(_captionGap);
+		UiText.Centre(gui, caption, Color.Style.Text.Default, column.Row(1f),
+			UiText.Fit(gui, caption, text, column.Width));
+		ButtonHints.Draw(gui, screen, null, "Later");
 	}
 
-	private void DrawChoices(ImGui gui, ModServices services, ImRect row)
+	/// <summary>
+	///     Resume filled, as the choice that says "start here", Stop and Later beside it. Returns what the one
+	///     pointed at does.
+	/// </summary>
+	private string DrawChoices(ImGui gui, ModServices services, ImRect row)
 	{
-		if (UiWidgets.PrimaryCard(gui, UiWidgets.Column(gui, row, 0, _choices), UiIcon.Play, "Resume",
-			    "Pick up where you left off.", Color.Style.Action.Resume))
+		ImRect resume = UiWidgets.Column(gui, row, 0, _choices);
+		ImRect stop = UiWidgets.Column(gui, row, 1, _choices);
+		ImRect later = UiWidgets.Column(gui, row, 2, _choices);
+		string caption = Pointed(gui, stop, _stopCaption) ?? Pointed(gui, later, _laterCaption) ?? _resumeCaption;
+
+		if (UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume", Color.Style.Action.Resume))
 		{
 			_offered = false;
 			AthRequests.Resume();
 		}
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 1, _choices), UiIcon.Stop, "Stop",
-			    "Ends the run and keeps it in History.", Color.Style.Action.Stop, true))
+		if (UiWidgets.ActionButton(gui, stop, UiIcon.Stop, "Stop", Color.Style.Action.Stop, true))
 		{
 			_offered = false;
 			RunArchive.SaveAbandoned(services);
 		}
 
-		if (UiWidgets.Card(gui, UiWidgets.Column(gui, row, 2, _choices), UiIcon.Hourglass, "Later",
-			    "Asks again on the next menu or lobby.", Color.Style.Action.Skip, true))
+		if (UiWidgets.ActionButton(gui, later, UiIcon.Hourglass, "Later", Color.Style.Action.Skip, true))
 		{
 			_offered = false;
 		}
+
+		return caption;
+	}
+
+	/// <summary>The caption, when the pointer or the controller's focus is on the choice; null when not.</summary>
+	private static string Pointed(ImGui gui, ImRect rect, string caption)
+	{
+		bool hovered = !UiFocus.Active && rect.Contains(gui.Input.MousePosition);
+
+		return hovered || UiFocus.FocusedIn(rect) ? caption : null;
 	}
 }

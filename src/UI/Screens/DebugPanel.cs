@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.States.Community;
 using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
@@ -46,6 +48,12 @@ public class DebugPanel : IZeepGUIDrawer
 	/// <summary>How many of the drawers the performance section lists, the most expensive first.</summary>
 	private const int _costliest = 5;
 
+	/// <summary>How many trophies of each tier the fake recap hands out.</summary>
+	private const int _fakeCardsPerTier = 5;
+
+	/// <summary>Whether the trophy collection shows the Mythic cards not earned yet, instead of their backs.</summary>
+	private static bool _unveilMythics;
+
 	private static readonly DebugTab[] _tabs =
 	[
 		DebugTab.Performance, DebugTab.Game, DebugTab.Run, DebugTab.Pool, DebugTab.Cheats, DebugTab.Fakes
@@ -64,6 +72,8 @@ public class DebugPanel : IZeepGUIDrawer
 	public float Scale { get; set; } = 0.5f;
 
 	public bool Visible { get; set; }
+
+	public static bool UnveilMythics => _unveilMythics;
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -187,6 +197,7 @@ public class DebugPanel : IZeepGUIDrawer
 			case DebugTab.Cheats:
 				DrawTweaks(gui, run);
 				DrawActions(gui, run);
+				DrawRevealTest(gui);
 				return;
 			case DebugTab.Fakes:
 				DrawFakePlayers(gui);
@@ -385,6 +396,52 @@ public class DebugPanel : IZeepGUIDrawer
 		}
 
 		gui.Text("Only improvements stick.".AsSpan(), UiText.Muted(gui));
+	}
+
+	/// <summary>Recaps with made-up trophies, to watch how they come on.</summary>
+	private static void DrawRevealTest(ImGui gui)
+	{
+		gui.Separator("TROPHY REVEAL".AsSpan());
+
+		if (gui.Button("Fake recap: Legendary + Mythic".AsSpan()))
+		{
+			ShowFakeRecap(TrophyTier.Legendary);
+		}
+
+		if (gui.Button("Fake recap: every tier".AsSpan()))
+		{
+			ShowFakeRecap(TrophyTier.Common);
+		}
+
+		gui.Checkbox(ref _unveilMythics, "Show hidden Mythic cards in the collection".AsSpan());
+	}
+
+	/// <summary>
+	///     The recap over the race for a made-up run: the last run in History, or an empty one, with
+	///     <see cref="_fakeCardsPerTier" /> trophies of every tier from <paramref name="lowest" /> up, a tier's kinds
+	///     repeated where it has fewer.
+	/// </summary>
+	public static void ShowFakeRecap(TrophyTier lowest)
+	{
+		Plugin.Instance.Services.Recap.Show(null, FakeReport(lowest), true);
+	}
+
+	private static RunReportView FakeReport(TrophyTier lowest)
+	{
+		RunRecord last = Plugin.Instance.Services.History.Records.LastOrDefault();
+		List<string> levels = (last?.Levels ?? []).Select(level => level.Uid).Where(uid => !string.IsNullOrEmpty(uid))
+			.Take(2).ToList();
+		List<RunAward> awards = TrophyCatalog.All.Where(kind => kind.Tier >= lowest).GroupBy(kind => kind.Tier)
+			.SelectMany(tier => FakeTier(tier.ToList(), levels)).ToList();
+
+		return RunReportView.FromRecord(last ?? new RunRecord()).WithAwards(awards);
+	}
+
+	private static IEnumerable<RunAward> FakeTier(List<TrophyKind> kinds, List<string> levels)
+	{
+		return Enumerable.Range(0, _fakeCardsPerTier).Select(i => kinds[i % kinds.Count]).Select((kind, i) =>
+			new RunAward(kind, UiNumbers.Text(i + 1), "made up for the debug panel's fake recap", "Dummy trophy", levels,
+				TrophyCatalog.ColorOf(kind.Tier)));
 	}
 
 	/// <summary>

@@ -52,6 +52,11 @@ public static class RuleRows
 
 	private static string EndsAfter(RunSettings settings)
 	{
+		if (settings.EndTargets > 0 && settings.EndLevels > 0)
+		{
+			return $"{settings.EndTargets} targets or {settings.EndLevels} levels";
+		}
+
 		if (settings.EndTargets > 0)
 		{
 			return $"{settings.EndTargets} targets";

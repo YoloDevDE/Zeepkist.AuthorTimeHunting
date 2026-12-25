@@ -1,14 +1,16 @@
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 
 namespace AuthorTimeHunting.UI.Views;
 
 /// <summary>One past run, as the five columns the history tab shows.</summary>
 public readonly struct HistoryRow
 {
-	public HistoryRow(RunRecord record, string when, string gamemode, int authorMedals, int goldMedals,
+	public HistoryRow(RunRecord record, string when, string gamemode, HuntMedal goal, int authorMedals, int goldMedals,
 		int penalties, string levels, string driven, bool isCurrent)
 	{
 		Record = record;
+		Goal = goal;
 		When = when;
 		Gamemode = gamemode;
 		Levels = levels;
@@ -19,6 +21,10 @@ public readonly struct HistoryRow
 		Penalties = penalties;
 	}
 
+	/// <summary>The medal the run hunted, which <see cref="AuthorMedals" /> counts.</summary>
+	public HuntMedal Goal { get; }
+
+	/// <summary>How many of the run's goal medal it took, author times or not.</summary>
 	public int AuthorMedals { get; }
 
 	public int GoldMedals { get; }

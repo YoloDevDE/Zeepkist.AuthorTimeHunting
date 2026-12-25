@@ -38,7 +38,7 @@ public static class GameButtons
 	{
 		Image image = IconImage(button);
 
-		image.sprite = UiIconAtlas.Sprite(icon);
+		image.sprite = IconSprite(icon);
 		image.enabled = image.sprite != null;
 	}
 
@@ -96,6 +96,19 @@ public static class GameButtons
 		button.selectedHoverColor_disabled = Faded(deepLit);
 
 		button.buttonImage.color = hunt;
+	}
+
+	/// <summary>The game's skull emote for the skull once the game has it loaded, ATH's own strip for the rest.</summary>
+	private static Sprite IconSprite(UiIcon icon)
+	{
+		Sprite skull = icon == UiIcon.Skull ? EmojiSprites.Skull : null;
+
+		if (skull == null)
+		{
+			return UiIconAtlas.Sprite(icon);
+		}
+
+		return skull;
 	}
 
 	private static Image IconImage(GenericButton button)

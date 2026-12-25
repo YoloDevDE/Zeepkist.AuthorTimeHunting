@@ -6,14 +6,14 @@ namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
 ///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints"; a multiplayer hunt adds a sixth for its
-///     lobby and level advance, and a Free4All a seventh for its points. The same rules always give the same code, and a code gives
-///     the rules back without a
-///     server. The playlist is not part of it.
+///     lobby and level advance, and a Free4All a seventh for its points. Rerolls, the clock at the finish and the pause
+///     add one more at the end, only when they are not the defaults. The same rules always give the same code, and a
+///     code gives the rules back without a server. The playlist is not part of it.
 /// </summary>
 public static class RuleCode
 {
 	/// <summary>The first digit of every code. Raise it when the digits change; a code of another version is not read.</summary>
-	private const int _version = 0;
+	private const int _version = 1;
 
 	private const int _versions = 2;
 
@@ -25,8 +25,8 @@ public static class RuleCode
 	/// <summary>The random choices, then the 3 ends of a playlist.</summary>
 	private const int _levelChoices = 11;
 
-	/// <summary>Never, then each count of targets, then each count of levels: a hunt ends after one of the two.</summary>
-	private const int _endChoices = 21;
+	/// <summary>How many choices <see cref="FinishPause" /> has.</summary>
+	private const int _finishPauses = 3;
 
 	private const int _msPerMinute = 60000;
 
@@ -52,13 +52,18 @@ public static class RuleCode
 
 	private const long _unmixFactor = 702151267929;
 
-	public static readonly int[] ClockMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240];
+	/// <summary>
+	///     The time limits, up to a day. With the time gains and free skips below, the rules still fit the five words'
+	///     2^40 codes - only just: a step more anywhere needs a sixth word.
+	/// </summary>
+	public static readonly int[] ClockMinutes = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 720, 1440];
 
-	public static readonly int[] BonusSeconds = [0, 30, 60, 90, 120, 180, 240, 300];
+	/// <summary>The time a medal puts back, up to a day. 0 is none.</summary>
+	public static readonly int[] BonusSeconds = [0, 30, 60, 90, 120, 180, 300, 600, 1800, 3600, 86400];
 
 	public static readonly int[] PenaltySeconds = [0, 15, 30, 60, 90, 120, 180, 240, 300, 600];
 
-	public static readonly int[] FreeSkipCounts = [0, 1, 2, 3, 4, 5, 10];
+	public static readonly int[] FreeSkipCounts = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 15, 20, 30, 50, 67];
 
 	/// <summary>The targets or levels a hunt can end after. 0 is never.</summary>
 	public static readonly int[] EndCounts = [0, 1, 3, 5, 10, 15, 20, 25, 30, 50, 100];
@@ -74,6 +79,9 @@ public static class RuleCode
 	public static readonly int[] QuotaPercents = [25, 50, 75, 100];
 
 	public static readonly int[] QuotaPlayers = [1, 2, 3, 4, 5];
+
+	/// <summary>How often a hunt may draw its first level anew. 0 is no reroll.</summary>
+	public static readonly int[] RerollCounts = [0, 1, 2, 3, 4, 5, 10];
 
 	private static readonly string[][] _words =
 	[
@@ -92,16 +100,7 @@ public static class RuleCode
 			number = number * radices[i] + digits[i];
 		}
 
-		string code = Spell(Mix(number));
-
-		if (!settings.Multiplayer)
-		{
-			return code;
-		}
-
-		code += Capitalized(_words[_singleplayerWords][MultiplayerState(settings)]);
-
-		return settings.IsFree4All ? code + Capitalized(_words[_lobbyHuntWords][(int)settings.Points]) : code;
+		return Spell(Mix(number)) + MultiplayerWords(settings) + ExtrasWord(settings);
 	}
 
 	/// <summary>
@@ -115,28 +114,16 @@ public static class RuleCode
 			return null;
 		}
 
-		List<int> positions = Split(Letters(code), 0);
+		string letters = Letters(code);
+		string extras = RuleWords.Adverbs.FirstOrDefault(word => letters.EndsWith(word, StringComparison.Ordinal));
+		RunSettings settings = ParseRules(extras == null ? letters : letters.Substring(0, letters.Length - extras.Length));
 
-		if (positions == null)
-		{
-			return null;
-		}
-
-		RunSettings settings = Read(Unmix(Number(positions)));
-
-		if (settings == null || positions.Count == _singleplayerWords)
+		if (settings == null || extras == null)
 		{
 			return settings;
 		}
 
-		settings = ReadMultiplayer(settings, positions[_singleplayerWords]);
-
-		if (settings == null || positions.Count == _lobbyHuntWords)
-		{
-			return settings;
-		}
-
-		return ReadFree4All(settings, positions[_lobbyHuntWords]);
+		return ReadExtras(settings, Array.IndexOf(RuleWords.Adverbs, extras));
 	}
 
 	/// <summary>
@@ -172,10 +159,37 @@ public static class RuleCode
 			.Select(candidate => whole + Capitalized(candidate)).ToList();
 	}
 
+	/// <summary>The rules the words before the extras stand for, or null when they are no code of this version.</summary>
+	private static RunSettings ParseRules(string letters)
+	{
+		List<int> positions = Split(letters, 0);
+
+		if (positions == null)
+		{
+			return null;
+		}
+
+		RunSettings settings = Read(Unmix(Number(positions)));
+
+		if (settings == null || positions.Count == _singleplayerWords)
+		{
+			return settings;
+		}
+
+		settings = ReadMultiplayer(settings, positions[_singleplayerWords]);
+
+		if (settings == null || positions.Count == _lobbyHuntWords)
+		{
+			return settings;
+		}
+
+		return ReadFree4All(settings, positions[_lobbyHuntWords]);
+	}
+
 	/// <summary>How many values each digit has, the version first.</summary>
 	private static List<int> Radices()
 	{
-		return [_versions, _medals, _medals, 2, _endChoices, _levelChoices, ClockStates()];
+		return [_versions, _medals, _medals, 2, EndCounts.Length * EndCounts.Length, _levelChoices, ClockStates()];
 	}
 
 	/// <summary>
@@ -218,6 +232,50 @@ public static class RuleCode
 	private static int CapChoices(int start)
 	{
 		return ClockMinutes.Length - start + 1;
+	}
+
+	/// <summary>The sixth word for a multiplayer hunt and the seventh for a Free4All, else nothing.</summary>
+	private static string MultiplayerWords(RunSettings settings)
+	{
+		if (!settings.Multiplayer)
+		{
+			return "";
+		}
+
+		string words = Capitalized(_words[_singleplayerWords][MultiplayerState(settings)]);
+
+		return settings.IsFree4All ? words + Capitalized(_words[_lobbyHuntWords][(int)settings.Points]) : words;
+	}
+
+	/// <summary>The word for the rerolls, the clock at the finish and the pause, or nothing while they are the defaults.</summary>
+	private static string ExtrasWord(RunSettings settings)
+	{
+		int state = ExtrasState(settings);
+
+		return state == ExtrasState(new RunSettings()) ? "" : Capitalized(RuleWords.Adverbs[state]);
+	}
+
+	/// <summary>The rerolls, then the clock at the finish, then whether the pause is allowed.</summary>
+	private static int ExtrasState(RunSettings settings)
+	{
+		int state = Index(RerollCounts, settings.Rerolls) * _finishPauses + (int)settings.FinishPause;
+
+		return state * 2 + (settings.PauseAllowed ? 0 : 1);
+	}
+
+	/// <summary>The rules with the extras word's rerolls, clock at the finish and pause, or null for a word past them.</summary>
+	private static RunSettings ReadExtras(RunSettings settings, int state)
+	{
+		if (state >= RerollCounts.Length * _finishPauses * 2)
+		{
+			return null;
+		}
+
+		settings.PauseAllowed = state % 2 == 0;
+		settings.FinishPause = (FinishPause)(state / 2 % _finishPauses);
+		settings.Rerolls = RerollCounts[state / 2 / _finishPauses];
+
+		return settings;
 	}
 
 	/// <summary>
@@ -267,14 +325,10 @@ public static class RuleCode
 		return Index(QuotaPercents, settings.QuotaPercent);
 	}
 
+	/// <summary>The count of targets and the count of levels, each 0 when it does not end the hunt.</summary>
 	private static int EndChoice(RunSettings settings)
 	{
-		if (settings.EndTargets > 0)
-		{
-			return Index(EndCounts, settings.EndTargets);
-		}
-
-		return settings.EndLevels > 0 ? EndCounts.Length - 1 + Index(EndCounts, settings.EndLevels) : 0;
+		return Index(EndCounts, settings.EndTargets) * EndCounts.Length + Index(EndCounts, settings.EndLevels);
 	}
 
 	private static int ClockDigit(RunSettings settings)
@@ -445,13 +499,8 @@ public static class RuleCode
 
 	private static void ReadEnd(RunSettings settings, int choice)
 	{
-		if (choice >= EndCounts.Length)
-		{
-			settings.EndLevels = EndCounts[choice - EndCounts.Length + 1];
-			return;
-		}
-
-		settings.EndTargets = EndCounts[choice];
+		settings.EndTargets = EndCounts[choice / EndCounts.Length];
+		settings.EndLevels = EndCounts[choice % EndCounts.Length];
 	}
 
 	/// <summary>Without a clock, everything a clock uses is off.</summary>

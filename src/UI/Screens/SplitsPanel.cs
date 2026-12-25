@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
@@ -13,79 +15,118 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The run so far, checkpoint by checkpoint, folded out under the <see cref="LevelCard" />. Every number of
-///     this attempt has the one it is measured against beside it, small and grey: <see cref="Level.ReferenceSplits" />,
-///     not the game's live reference, which a setting can point at somebody else's run. Its width is measured from
-///     the widest thing each column can hold, so nothing in it ever overlaps.
+///     The run so far, checkpoint by checkpoint, folded out under the <see cref="LevelCard" />. Which checkpoints
+///     and which numbers it shows, the two Split settings say. A number of this attempt has the one it is measured
+///     against under it in the same cell, small and grey: <see cref="Level.ReferenceSplits" />, not the game's live
+///     reference, which a setting can point at somebody else's run. Its width is measured from the widest thing each
+///     column can hold, so nothing in it ever overlaps.
 /// </summary>
 public static class SplitsPanel
 {
-	private const string _noLevelCaption = "Waiting for the first level";
-
-	/// <summary>How big the caption, the column heads and the grey times to beat are, against the theme's text.</summary>
+	/// <summary>How big the column heads and the grey numbers under the others are, against the theme's text.</summary>
 	private const float _smallSize = 0.8f;
 
 	/// <summary>How many checkpoints are on screen at once. A level with more shows the part around the car.</summary>
-	private const int _visibleCheckpoints = 10;
+	private const int _visibleCheckpoints = 7;
 
 	/// <summary>How many checkpoints already driven stay above the one being driven at.</summary>
-	private const int _behind = 6;
+	private const int _behind = 4;
 
-	/// <summary>How wide the mark beside the checkpoint being driven at is.</summary>
-	private const float _liveMark = 3f;
+	/// <summary>How tall a checkpoint's row is, in rows: room for a number and the grey one under it.</summary>
+	private const float _stackedRows = 1.5f;
 
-	/// <summary>The columns: checkpoint, time, its reference, the difference, speed, its reference.</summary>
-	private const int _label = 0;
+	/// <summary>How much of a stacked cell the number takes; the one under it has the rest.</summary>
+	private const float _valueShare = 0.58f;
 
-	private const int _time = 1;
-	private const int _referenceTime = 2;
-	private const int _delta = 3;
-	private const int _speed = 4;
-	private const int _referenceSpeed = 5;
+	/// <summary>How much bigger the one checkpoint of the Last mode is.</summary>
+	private const float _lastScale = 1.4f;
 
-	/// <summary>A grey reference has no head of its own - it reads as part of the column before it.</summary>
-	private static readonly string[] _headers = ["CP", "TIME", "", "+/-", "KM/H", ""];
+	/// <summary>What a time not driven yet reads as, as <see cref="SplitsTable" /> writes it.</summary>
+	private const string _noTime = "-";
 
-	/// <summary>The widest value each column can hold, in the order of <see cref="_headers" />.</summary>
-	private static readonly string[] _widest = ["9999", "00:00.000", "00:00.000", "+00:00.000", "9999", "9999"];
+	private const string _widestTime = "00:00.000";
 
-	/// <summary>Wide enough for every column and for the caption, whichever needs more.</summary>
-	public static float Width(ImGui gui, AthCtx ctx)
+	private const string _widestDelta = "+00:00.000";
+
+	private const string _widestSpeed = "9999";
+
+	/// <summary>Wide enough for every column the column mode shows.</summary>
+	public static float Width(ImGui gui)
 	{
-		float[] columns = ColumnWidths(gui);
-		float table = columns.Sum() + Enumerable.Range(0, columns.Length).Sum(column => GapBefore(gui, column));
+		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns = Columns(Mode());
+		float scale = Plugin.Instance.MyConfig.SplitRows.Value == SplitRowMode.Last ? _lastScale : 1f;
 
-		return Mathf.Max(table, UiText.Width(gui, Caption(ctx.CurrentLevel), gui.Style.Layout.TextSize * _smallSize));
+		return Widths(gui, columns, scale).Sum() + Gap(gui) * (columns.Count - 1);
 	}
 
-	/// <summary>
-	///     What the grey numbers are, then the columns, at most ten checkpoints around the car, and the finish
-	///     under a rule.
-	/// </summary>
+	/// <summary>The column heads, then the checkpoints the row mode picks, the finish under a rule where it shows.</summary>
 	public static void Draw(ImGui gui, AthCtx ctx)
 	{
-		IReadOnlyList<SplitRow> rows = Rows(ctx);
-		float[] columns = ColumnWidths(gui);
-		int checkpoints = rows.Count - 1;
-		int first = First(checkpoints);
-		int end = Mathf.Min(checkpoints, first + _visibleCheckpoints);
+		SplitRowMode rows = Plugin.Instance.MyConfig.SplitRows.Value;
 
-		UiText.Draw(gui, Caption(ctx.CurrentLevel), Color.Style.Text.Muted, UiMetrics.Row(gui, _smallSize),
-			gui.Style.Layout.TextSize * _smallSize, 0f);
-		DrawHeader(gui, columns);
-
-		for (int i = first; i < end; i++)
+		if (rows == SplitRowMode.None)
 		{
-			DrawRow(gui, rows[i], columns);
+			return;
 		}
 
-		UiWidgets.Rule(gui);
-		DrawRow(gui, rows[rows.Count - 1], columns);
+		IReadOnlyList<SplitRow> splits = Rows(ctx);
+		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns = Columns(Mode());
+		float scale = rows == SplitRowMode.Last ? _lastScale : 1f;
+		float[] widths = Widths(gui, columns, scale);
+
+		DrawHeader(gui, columns, widths);
+
+		foreach (int index in Shown(rows, splits.Count - 1, Driven(ctx)))
+		{
+			DrawRule(gui, index == splits.Count - 1 && rows != SplitRowMode.Last);
+			DrawRow(gui, splits[index], columns, widths, scale);
+		}
+	}
+
+	private static SplitColumnMode Mode()
+	{
+		return Plugin.Instance.MyConfig.SplitColumns.Value;
 	}
 
 	/// <summary>
-	///     The first checkpoint on screen: the one being driven at, with a few driven ones above it. Worked out
-	///     fresh every frame, so a respawn starts at the top and a finish shows the last ones.
+	///     The rows to show, as indexes into the checkpoints with the finish last. All shows seven around the car and
+	///     the finish; Adjacent the one driven last, the one driven at and the next; Driven the driven ones, the last
+	///     seven, and the finish once it is driven; Last only the one driven last, or the finish once through.
+	/// </summary>
+	private static List<int> Shown(SplitRowMode mode, int checkpoints, int driven)
+	{
+		int first = First(checkpoints);
+		int current = Mathf.Min(driven, checkpoints);
+
+		return mode switch
+		{
+			SplitRowMode.Adjacent => Range(current - 1, current + 1, checkpoints),
+			SplitRowMode.Driven => Range(Mathf.Max(0, driven - _visibleCheckpoints), driven - 1, checkpoints),
+			SplitRowMode.Last => Range(Mathf.Max(0, driven - 1), Mathf.Max(0, driven - 1), checkpoints),
+			_ => [.. Range(first, Mathf.Min(checkpoints, first + _visibleCheckpoints) - 1, checkpoints - 1), checkpoints]
+		};
+	}
+
+	/// <summary>The indexes from <paramref name="from" /> to <paramref name="to" />, kept to the rows there are.</summary>
+	private static List<int> Range(int from, int to, int last)
+	{
+		int start = Mathf.Max(0, from);
+		int end = Mathf.Min(last, to);
+
+		return end < start ? [] : Enumerable.Range(start, end - start + 1).ToList();
+	}
+
+	/// <summary>How many rows this attempt has driven: its checkpoints, and the finish as one more once it is through.</summary>
+	private static int Driven(AthCtx ctx)
+	{
+		int checkpoints = GameStateObserver.CurrentSplits.Count;
+
+		return ctx.CurrentLevel != null && FinishTime(ctx) >= 0d ? checkpoints + 1 : checkpoints;
+	}
+
+	/// <summary>
+	///     The first checkpoint on screen in the All mode: the one being driven at, with a few driven ones above it.
+	///     Worked out fresh every frame, so a respawn starts at the top and a finish shows the last ones.
 	/// </summary>
 	private static int First(int checkpoints)
 	{
@@ -97,96 +138,163 @@ public static class SplitsPanel
 		return Mathf.Clamp(GameStateObserver.CurrentSplits.Count - _behind, 0, checkpoints - _visibleCheckpoints);
 	}
 
-	private static void DrawHeader(ImGui gui, float[] columns)
+	/// <summary>The checkpoint's number, then the columns the mode shows, each with its head and its widest value.</summary>
+	private static List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> Columns(
+		SplitColumnMode mode)
+	{
+		(string, string, Action<ImGui, ImRect, SplitRow>) label = ("CP", _widestSpeed, DrawLabel);
+		(string, string, Action<ImGui, ImRect, SplitRow>) time = ("TIME", _widestTime, DrawTime);
+		(string, string, Action<ImGui, ImRect, SplitRow>) delta = ("+/-", _widestDelta, DrawDelta);
+		(string, string, Action<ImGui, ImRect, SplitRow>) speed = ("KM/H", _widestSpeed, DrawSpeed);
+
+		return mode switch
+		{
+			SplitColumnMode.Time => [label, time, delta],
+			SplitColumnMode.Delta => [label, delta],
+			SplitColumnMode.Speed => [label, speed, ("+/-", "+999", DrawSpeedDelta)],
+			SplitColumnMode.Compact => [label, ("TIME", _widestDelta, DrawTimeOverDelta), ("KM/H", "+999", DrawSpeedOverDelta)],
+			_ => [label, time, delta, speed]
+		};
+	}
+
+	private static void DrawHeader(ImGui gui, List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)>
+		columns, float[] widths)
 	{
 		ImRect row = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetRowHeight());
 		float size = gui.Style.Layout.TextSize * _smallSize;
 
-		for (int column = 0; column < _headers.Length; column++)
+		for (int column = 0; column < columns.Count; column++)
 		{
-			UiText.Draw(gui, _headers[column], Color.Style.Text.Muted, Cell(gui, row, columns, column), size,
+			UiText.Draw(gui, columns[column].Header, Color.Style.Text.Muted, Cell(gui, row, widths, column), size,
 				Align(column));
 		}
 
 		gui.Canvas.Rect(new ImRect(row.X, row.Y, row.W, 1f), Color.Style.Surface.Outline);
 	}
 
-	private static void DrawRow(ImGui gui, SplitRow split, float[] columns)
+	/// <summary>The rule that sets the finish apart from the checkpoints above it.</summary>
+	private static void DrawRule(ImGui gui, bool finish)
 	{
-		ImRect row = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetRowHeight());
-		float size = gui.Style.Layout.TextSize;
-		float small = size * _smallSize;
+		if (!finish)
+		{
+			return;
+		}
+
+		UiWidgets.Rule(gui);
+	}
+
+	/// <summary>A row, as tall as a number with the grey one under it, the one being driven at lit.</summary>
+	private static void DrawRow(ImGui gui, SplitRow split,
+		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns, float[] widths, float scale)
+	{
+		float text = gui.Style.Layout.TextSize;
+		ImRect row = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetRowHeight() * RowRows() * scale);
 
 		if (split.Live)
 		{
 			gui.Canvas.Rect(row, Color.Style.Surface.Track);
-			gui.Canvas.Rect(new ImRect(row.X - _liveMark * 2f, row.Y, _liveMark, row.H), Color.Style.Text.Yours);
+			gui.Canvas.Rect(new ImRect(row.X - 6f, row.Y, 3f, row.H), Color.Style.Text.Yours);
 		}
 
-		UiText.Draw(gui, split.Label, Color.Style.Text.Muted, Cell(gui, row, columns, _label), size, Align(_label));
-		UiText.Draw(gui, split.Time, Color.Style.Text.Strong, Cell(gui, row, columns, _time), size, Align(_time));
-		UiText.Draw(gui, split.ReferenceTime, Color.Style.Text.Muted, Cell(gui, row, columns, _referenceTime), small,
-			Align(_referenceTime));
-		UiText.Draw(gui, split.Delta, PaceColour(split.Pace), Cell(gui, row, columns, _delta), size, Align(_delta));
-		UiText.Draw(gui, split.Speed, PaceColour(split.SpeedPace), Cell(gui, row, columns, _speed), size,
-			Align(_speed));
-		UiText.Draw(gui, split.ReferenceSpeed, Color.Style.Text.Muted, Cell(gui, row, columns, _referenceSpeed),
-			small, Align(_referenceSpeed));
+		gui.Style.Layout.TextSize = text * scale;
+
+		try
+		{
+			DrawCells(gui, row, split, columns, widths);
+		}
+		finally
+		{
+			gui.Style.Layout.TextSize = text;
+		}
+	}
+
+	private static void DrawCells(ImGui gui, ImRect row, SplitRow split,
+		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns, float[] widths)
+	{
+		for (int column = 0; column < columns.Count; column++)
+		{
+			columns[column].Draw(gui, Cell(gui, row, widths, column), split);
+		}
+	}
+
+	/// <summary>Only Delta has no number with another under it, so only its rows are one line tall.</summary>
+	private static float RowRows()
+	{
+		return Mode() == SplitColumnMode.Delta ? 1f : _stackedRows;
+	}
+
+	private static void DrawLabel(ImGui gui, ImRect cell, SplitRow split)
+	{
+		UiText.Draw(gui, split.Label, Color.Style.Text.Muted, cell, gui.Style.Layout.TextSize, 0f);
+	}
+
+	private static void DrawTime(ImGui gui, ImRect cell, SplitRow split)
+	{
+		DrawStacked(gui, cell, split.Time, Color.Style.Text.Strong, split.ReferenceTime, Color.Style.Text.Muted);
+	}
+
+	private static void DrawDelta(ImGui gui, ImRect cell, SplitRow split)
+	{
+		UiText.Draw(gui, split.Delta, PaceColour(split.Pace), cell, gui.Style.Layout.TextSize, 1f);
+	}
+
+	private static void DrawSpeed(ImGui gui, ImRect cell, SplitRow split)
+	{
+		DrawStacked(gui, cell, split.Speed, PaceColour(split.SpeedPace), split.ReferenceSpeed, Color.Style.Text.Muted);
+	}
+
+	private static void DrawSpeedDelta(ImGui gui, ImRect cell, SplitRow split)
+	{
+		UiText.Draw(gui, split.SpeedDelta, PaceColour(split.SpeedPace), cell, gui.Style.Layout.TextSize, 1f);
+	}
+
+	private static void DrawTimeOverDelta(ImGui gui, ImRect cell, SplitRow split)
+	{
+		DrawStacked(gui, cell, split.Time, Color.Style.Text.Strong, split.Delta, PaceColour(split.Pace));
+	}
+
+	private static void DrawSpeedOverDelta(ImGui gui, ImRect cell, SplitRow split)
+	{
+		DrawStacked(gui, cell, split.Speed, PaceColour(split.SpeedPace), split.SpeedDelta, PaceColour(split.SpeedPace));
+	}
+
+	/// <summary>A number with a smaller one under it, both from the right. One line tall, only the number shows.</summary>
+	private static void DrawStacked(ImGui gui, ImRect cell, string value, Color32 colour, string under,
+		Color32 underColour)
+	{
+		float size = gui.Style.Layout.TextSize;
+		float top = cell.H * _valueShare;
+
+		UiText.Draw(gui, value, colour, new ImRect(cell.X, cell.Top - top, cell.W, top), size, 1f);
+		UiText.Draw(gui, under, underColour, new ImRect(cell.X, cell.Y, cell.W, cell.H - top), size * _smallSize, 1f);
 	}
 
 	/// <summary>The checkpoint number reads from the left, every number after it from the right.</summary>
 	private static float Align(int column)
 	{
-		return column == _label ? 0f : 1f;
+		return column == 0 ? 0f : 1f;
 	}
 
-	private static ImRect Cell(ImGui gui, ImRect row, float[] columns, int column)
+	private static ImRect Cell(ImGui gui, ImRect row, float[] widths, int column)
 	{
-		float x = row.X;
+		float x = row.X + widths.Take(column).Sum() + Gap(gui) * column;
 
-		for (int before = 0; before < column; before++)
-		{
-			x += columns[before] + GapBefore(gui, before + 1);
-		}
-
-		return new ImRect(x, row.Y, columns[column], row.H);
+		return new ImRect(x, row.Y, widths[column], row.H);
 	}
 
-	private static float[] ColumnWidths(ImGui gui)
+	/// <summary>Each column as wide as its widest value or its head, at the given size.</summary>
+	private static float[] Widths(ImGui gui,
+		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns, float scale)
 	{
-		float[] widths = new float[_headers.Length];
+		float text = gui.Style.Layout.TextSize;
 
-		for (int column = 0; column < widths.Length; column++)
-		{
-			float size = gui.Style.Layout.TextSize * ValueSize(column);
-
-			widths[column] = Mathf.Max(UiText.Width(gui, _widest[column], size),
-				UiText.Width(gui, _headers[column], gui.Style.Layout.TextSize * _smallSize));
-		}
-
-		return widths;
+		return columns.Select(column => Mathf.Max(UiText.Width(gui, column.Widest, text * scale),
+			UiText.Width(gui, column.Header, text * _smallSize))).ToArray();
 	}
 
-	/// <summary>The grey references are small, the attempt's own numbers full size.</summary>
-	private static float ValueSize(int column)
+	private static float Gap(ImGui gui)
 	{
-		return column is _referenceTime or _referenceSpeed ? _smallSize : 1f;
-	}
-
-	/// <summary>Wide between columns, narrow between a number and its grey reference, so the two read as a pair.</summary>
-	private static float GapBefore(ImGui gui, int column)
-	{
-		if (column == _label)
-		{
-			return 0f;
-		}
-
-		if (column is _referenceTime or _referenceSpeed)
-		{
-			return gui.Style.Layout.Spacing;
-		}
-
-		return gui.Style.Layout.Spacing * 3f;
+		return gui.Style.Layout.Spacing * 4.5f;
 	}
 
 	/// <summary>Before the hunt's first level only the empty finish row, so the frame is already in place.</summary>
@@ -201,21 +309,6 @@ public static class SplitsPanel
 
 		return SplitsTable.Build(GameStateObserver.CheckpointCount, GameStateObserver.CurrentSplits,
 			level.ReferenceSplits, GameStateObserver.RunTime, FinishTime(ctx), level.PersonalBestTime);
-	}
-
-	private static string Caption(Level level)
-	{
-		if (level == null)
-		{
-			return _noLevelCaption;
-		}
-
-		if (level.HasFinishedReference)
-		{
-			return $"Grey: your fastest finish, {TimeFormatter.FormatTime(level.PersonalBestTime)}";
-		}
-
-		return level.ReferenceSplits.Count > 0 ? "Grey: your best at each checkpoint" : "Nothing to compare with yet";
 	}
 
 	private static Color32 PaceColour(SplitPace pace)
@@ -234,6 +327,6 @@ public static class SplitsPanel
 	/// </summary>
 	private static double FinishTime(AthCtx ctx)
 	{
-		return ctx.CurrentLevel.IsTiming ? -1d : ctx.LastRunTime;
+		return ctx.CurrentLevel == null || ctx.CurrentLevel.IsTiming ? -1d : ctx.LastRunTime;
 	}
 }

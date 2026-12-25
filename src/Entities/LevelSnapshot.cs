@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace AuthorTimeHunting.Entities;
 
 /// <summary>One level of a run that is still going, with everything a resume needs to carry it on.</summary>
@@ -10,6 +12,13 @@ public class LevelSnapshot
 
 	public double AuthorTime { get; set; }
 	public double GoldTime { get; set; }
+
+	/// <summary>0 in a snapshot written before it was kept: no silver then.</summary>
+	public double SilverTime { get; set; }
+
+	/// <summary>0 in a snapshot written before it was kept: no bronze then.</summary>
+	public double BronzeTime { get; set; }
+
 	public double TargetTime { get; set; }
 	public double SkipTime { get; set; }
 
@@ -19,6 +28,21 @@ public class LevelSnapshot
 	public int Attempts { get; set; }
 	public int Crashes { get; set; }
 	public int WheelsLost { get; set; }
+	public double TopSpeedKmh { get; set; }
+	public double ArmsUpSeconds { get; set; }
+	public double SpinSeconds { get; set; }
+	public double LongestAirSeconds { get; set; }
+	public List<string> Surfaces { get; set; } = [];
+	public bool FinishedWithoutWheels { get; set; }
+	public bool RioluFinish { get; set; }
+	public double AirSeconds { get; set; }
+	public double LongestTwoWheelSeconds { get; set; }
+	public double DistanceMeters { get; set; }
+	public Dictionary<string, double> SurfaceSeconds { get; set; }
+	public double[] WheelSeconds { get; set; }
+
+	/// <summary>-1 for none, and in a snapshot written before it was kept.</summary>
+	public int ClockAtTargetMs { get; set; } = -1;
 
 	public bool Skipped { get; set; }
 	public bool FreeSkipped { get; set; }
@@ -31,4 +55,7 @@ public class LevelSnapshot
 	public double PlayedMs { get; set; }
 
 	public int TimeBonusMs { get; set; }
+
+	/// <summary>Null in a snapshot written before it was kept, or when GTR did not know the level.</summary>
+	public LevelBoard Board { get; set; }
 }

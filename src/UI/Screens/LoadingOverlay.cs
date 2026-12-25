@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -44,6 +46,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private const string _firstLevel = "FIRST LEVEL";
 
+	private const string _by = "by ";
+
 	private const string _pickingLevel = "Picking the level";
 
 	private const string _loadingLevel = "Good luck, have fun - starting the next level";
@@ -54,6 +58,16 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private const string _nextLabel = "Next";
 
+	private const string _readyLabel = "Ready";
+
+	private const string _cancelLabel = "Cancel Run";
+
+	private const string _cancelHint = "Hold Cancel Run to stop the hunt";
+
+	private const string _rerollLabel = "Reroll";
+
+	private const string _rerolling = "Drawing another first level";
+
 	private const string _backLabel = "Back";
 
 	private const string _resumeNow = "Resume";
@@ -61,9 +75,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>The scene the hunt's lobby plays in. Its first load ends the picture shown over the menu.</summary>
 	private const string _gameScene = "GameScene";
 
-	private const float _widthFraction = 0.62f;
-	private const float _minWidth = 900f;
-	private const float _maxWidth = 1320f;
+	private const float _widthFraction = 0.56f;
+	private const float _minWidth = 860f;
+	private const float _maxWidth = 1200f;
 
 	private const float _lineHeight = 1.9f;
 
@@ -79,7 +93,27 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	private const float _bottomLines = 2.6f;
 	private const float _toggleLines = 0.7f;
 
-	private const string _skipTutorialLabel = "Skip the tutorial next time - bring it back any time in the settings";
+	/// <summary>The start page under the overview: the first level, what the window waits for, the buttons.</summary>
+	private const float _levelLines = 8.5f;
+
+	/// <summary>How tall the line under the mode's name is: the preset a custom mode came from, or a preset's code.</summary>
+	private const float _subtitleLines = 0.8f;
+
+	/// <summary>The rows of the first level's card under its picture: the label over it, the name, the author, the times.</summary>
+	private const float _cardLabelLines = 0.7f;
+
+	private const float _cardNameLines = 1.1f;
+
+	private const float _cardAuthorLines = 0.8f;
+
+	private const float _cardTimesLines = 1f;
+
+	private const float _statusLines = 1f;
+
+	/// <summary>How wide each button of the start page is, as a share of the window.</summary>
+	private const float _startButtonShare = 0.2f;
+
+	private const string _showTutorialLabel = "Show the tutorial next time - change it any time in the settings";
 
 	/// <summary>How tall the buttons of the bottom row are, in lines.</summary>
 	private const float _buttonLines = 1.3f;
@@ -89,11 +123,6 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	/// <summary>How much of the header the clock takes, at its right.</summary>
 	private const float _clockShare = 0.2f;
-
-	/// <summary>How the bottom row is shared out after the level's picture: the level, its times, the start.</summary>
-	private const float _infoShare = 0.42f;
-
-	private const float _timesShare = 0.26f;
 
 	private const float _thumbnailAspect = 16f / 9f;
 
@@ -142,6 +171,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// </summary>
 	private bool _armed;
 
+	/// <summary>When Autostart presses Start by itself. Never while it is turned off.</summary>
+	private float _autostartAt = float.PositiveInfinity;
+
 	private string _description = "";
 
 	private string _duration = "";
@@ -170,17 +202,24 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>Set when the podium starts. From here the countdown runs.</summary>
 	private bool _podium;
 
+	/// <summary>How often this hunt has drawn its first level anew.</summary>
+	private int _rerollsUsed;
+
 	/// <summary>The run picked back up, in place of the guide. Null for a new run.</summary>
 	private ResumeBrief _resume;
 
 	/// <summary>
-	///     Finished once the hunt may go to its first level. See <see cref="WaitForStartAsync" />. The waiting state
-	///     goes on next frame rather than in the middle of this window's draw.
+	///     Finished once the hunt may go to its first level, or false once Reroll asked for another one. See
+	///     <see cref="WaitForStartAsync" />. The waiting state goes on next frame rather than in the middle of this
+	///     window's draw.
 	/// </summary>
 	private TaskCompletionSource<bool> _start = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
 	/// <summary>What the mod is doing right now.</summary>
 	private string _status = "";
+
+	/// <summary>The line under the mode's name, or null: the preset a custom mode came from, or a preset's code.</summary>
+	private string _subtitle;
 
 	/// <summary>Set while the mod's picture covers the menu, from the start until the hunt's lobby loads.</summary>
 	private bool _transition;
@@ -201,6 +240,12 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	///     the run's own HUD.
 	/// </summary>
 	public AthController ActiveRun { get; set; }
+
+	/// <summary>
+	///     How many more times the hunt may draw its first level anew, as many as its rules give it. There is no way
+	///     back to one rerolled away.
+	/// </summary>
+	public int RerollsLeft => Math.Max(0, (ActiveRun?.Ctx.Settings.Rerolls ?? 0) - _rerollsUsed);
 
 	public void Dispose()
 	{
@@ -264,6 +309,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_status = message;
 		_start.TrySetResult(true);
 		_start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		_rerollsUsed = 0;
 		Visible = false;
 		Logger.LogInfo($"LoadingOverlay: {message}");
 	}
@@ -291,15 +337,18 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	public void ShowWelcome(Gamemode gamemode, RunSnapshot resume)
 	{
 		_gamemode = gamemode.DisplayName;
+		_subtitle = null;
 
 		if (resume == null)
 		{
 			RunSettings settings = gamemode.CreateSettings();
 
+			Name(gamemode, settings);
+
 			_description = gamemode.Description;
 			_duration = settings.Timed ? TimeFormatter.FormatDuration(settings.DurationMs) : "No clock";
 			_guide = new StartGuide(settings, gamemode.Description, _medals);
-			_page = Plugin.Instance.MyConfig.SkipTutorial.Value ? _guide.Tutorial.Length : 0;
+			_page = Plugin.Instance.MyConfig.ShowTutorial.Value ? 0 : StartPage();
 			_resume = null;
 			return;
 		}
@@ -308,6 +357,25 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_duration = TimeFormatter.FormatDuration((int)resume.ClockMs);
 		_guide = null;
 		_resume = new ResumeBrief(resume, _medals);
+	}
+
+	/// <summary>
+	///     A preset goes by its name with its code under it. A mode of your own goes by its code - what you would
+	///     share - with the preset it came from under it.
+	/// </summary>
+	private void Name(Gamemode gamemode, RunSettings settings)
+	{
+		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
+		string code = registry.CodeOf(settings);
+
+		if (registry.All.Contains(gamemode))
+		{
+			_subtitle = code;
+			return;
+		}
+
+		_gamemode = code;
+		_subtitle = gamemode.DisplayName;
 	}
 
 	/// <summary>The hunt's lobby stands, so the window opens over it.</summary>
@@ -321,28 +389,40 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_transition = false;
 		Visible = true;
 		_hideAt = Time.unscaledTime + _maxSeconds;
+		_autostartAt = AutostartAt();
 		_focusPending = true;
 		UiFocus.Reset();
 		Logger.LogInfo("LoadingOverlay: Opening the start window.");
 	}
 
 	/// <summary>
-	///     Finishes when the player is ready for the first level: Start was pressed, or the window went.
+	///     Finishes when the player is ready for the first level: Start was pressed, or the window went. False when
+	///     Reroll was pressed instead: the hunt draws another first level and calls <see cref="Rerolled" />.
 	/// </summary>
-	public Task WaitForStartAsync()
+	public Task<bool> WaitForStartAsync()
 	{
-		return _armed ? _start.Task : Task.CompletedTask;
+		return _armed ? _start.Task : Task.FromResult(true);
+	}
+
+	/// <summary>The hunt drew another first level: the window shows it and waits for Start again.</summary>
+	public void Rerolled()
+	{
+		_start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		_nextLevel = null;
+		_autostartAt = AutostartAt();
 	}
 
 	public void Hide()
 	{
 		_start.TrySetResult(true);
 		Visible = false;
+		_autostartAt = float.PositiveInfinity;
 		_armed = false;
 		_transition = false;
 		_guide = null;
 		_resume = null;
 		_gamemode = "";
+		_subtitle = null;
 		_status = "";
 		_nextLevel = null;
 	}
@@ -490,6 +570,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		try
 		{
 			DrawContent(gui, body);
+			ButtonHints.Draw(gui, UiScreen.Full(gui), CanGoBack() ? _backLabel : null, null);
 		}
 		finally
 		{
@@ -546,15 +627,19 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			text);
 	}
 
-	/// <summary>Every row of the window, in lines. The guide's text is as tall as the window's width makes it.</summary>
+	/// <summary>
+	///     Every row of the window, in lines. The guide's text is as tall as the window's width makes it; the start
+	///     page has only the overview, so the window is smaller there.
+	/// </summary>
 	private float Lines()
 	{
-		float head = _labelLines + _nameLines + (_guide == null ? 1f : 0f);
+		float head = _labelLines + _nameLines + (_guide == null ? 1f : 0f) + (_subtitle == null ? 0f : _subtitleLines);
+		float bottom = OnTutorial() ? _bottomLines : _levelLines + _statusLines + _buttonLines;
 
-		return head + _gapLines * 2f + _middleLines + _dividerLines + _bottomLines + _toggleLines;
+		return head + _gapLines * 2f + _middleLines + _dividerLines + bottom;
 	}
 
-	/// <summary>The guide's tallest page, or for a resume its brief, in lines.</summary>
+	/// <summary>The guide's tallest page on the tutorial, the overview on the start page, or a resume's brief, in lines.</summary>
 	private float MiddleLines(ImGui gui, float width, float line)
 	{
 		if (_resume != null)
@@ -562,12 +647,18 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return _resume.Lines;
 		}
 
-		return _guide == null ? 0f : _guide.Lines(gui, width, line);
+		if (_guide == null)
+		{
+			return 0f;
+		}
+
+		return OnTutorial() ? _guide.Lines(gui, width, line) : _guide.OverviewLines(gui, width, line);
 	}
 
 	/// <summary>
-	///     The gamemode, then the tutorial's page, the overview or the resume's brief, then at the bottom the way
-	///     on: Back and Next through the tutorial, or the first level and Start.
+	///     The gamemode, then the tutorial's page, its last page that asks whether you are ready, the overview or the
+	///     resume's brief, then at the bottom the way on: Back and Next through the tutorial, or the first level with
+	///     Start, Reroll and Cancel Run.
 	/// </summary>
 	private void DrawContent(ImGui gui, UiColumn body)
 	{
@@ -582,24 +673,77 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		body.Space(_gapLines);
 
 		UiScreen.Rule(gui, body.Row(_dividerLines), Color.Zeepkist.Medal.Author);
-		ImRect bottom = body.Row(_bottomLines);
-		ImRect box = body.Row(_toggleLines);
 
 		if (OnTutorial())
 		{
 			_statusFade.Begin(gui);
-			DrawPaging(gui, bottom, line);
+			DrawPaging(gui, body.Row(_bottomLines), line);
 			_statusFade.End(gui);
 
 			return;
 		}
 
-		ImRect start = _resume == null ? DrawFirstLevel(gui, bottom) : bottom;
+		DrawStartPage(gui, body);
+	}
 
+	/// <summary>The first level across the window, what it waits for under it, and its buttons in the middle.</summary>
+	private void DrawStartPage(ImGui gui, UiColumn body)
+	{
+		ImRect level = body.Row(_levelLines);
+		ImRect status = body.Row(_statusLines);
+		ImRect buttons = body.Row(_buttonLines);
+
+		DrawFirstLevel(gui, level);
 		_statusFade.Begin(gui);
-		DrawStart(gui, start);
-		DrawBottomBox(gui, box, line);
+		UiText.Draw(gui, Status(), UiText.Default(gui), status, gui.Style.Layout.TextSize, 0.5f);
+		DrawStartButtons(gui, buttons);
 		_statusFade.End(gui);
+	}
+
+	/// <summary>Start, then Reroll for a new hunt on random levels, then Cancel Run, side by side in the middle.</summary>
+	private void DrawStartButtons(ImGui gui, ImRect row)
+	{
+		if (!_statusFade.Shown || _start.Task.IsCompleted)
+		{
+			return;
+		}
+
+		bool reroll = OffersReroll();
+		int count = reroll ? 3 : 2;
+
+		DrawStartNow(gui, Slot(gui, row, 0, count));
+		DrawCancel(gui, Slot(gui, row, count - 1, count));
+
+		if (!reroll)
+		{
+			return;
+		}
+
+		DrawReroll(gui, Slot(gui, row, 1, count));
+	}
+
+	/// <summary>Where the button at <paramref name="index" /> of <paramref name="count" /> goes, the row centered.</summary>
+	private static ImRect Slot(ImGui gui, ImRect row, int index, int count)
+	{
+		float width = row.W * _startButtonShare;
+		float gap = gui.Style.Layout.Spacing * 2f;
+		float left = row.Center.x - (width * count + gap * (count - 1)) * 0.5f;
+
+		return new ImRect(left + (width + gap) * index, row.Y, width, row.H);
+	}
+
+	/// <summary>Stops the hunt before it starts and opens the ATH Menu, held so it is not pressed by mistake.</summary>
+	private static void DrawCancel(ImGui gui, ImRect rect)
+	{
+		if (!UiHold.Button(gui, rect, _cancelHint,
+			    () => UiWidgets.IconButton(gui, rect, UiIcon.Stop, _cancelLabel, Color.Style.Action.Stop)))
+		{
+			return;
+		}
+
+		Logger.LogInfo("LoadingOverlay: Cancel Run held, stopping the hunt and opening the ATH Menu.");
+		AthRequests.Stop();
+		Plugin.Instance.Services.Menu.ShowPlay();
 	}
 
 	/// <summary>The page, sliding in when it is new: the tutorial's, the overview, or the resume's brief.</summary>
@@ -627,13 +771,43 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return;
 		}
 
+		if (OnReady())
+		{
+			DrawReady(gui, middle, line);
+			return;
+		}
+
 		_guide.Draw(gui, middle, line, OnTutorial() ? _guide.Tutorial[_page] : _guide.Overview);
 	}
 
-	/// <summary>Whether a tutorial page is up, rather than the page that starts the hunt.</summary>
+	/// <summary>The tutorial's last page: whether you are ready, and the box that shows the tutorial next time.</summary>
+	private void DrawReady(ImGui gui, UiColumn middle, float line)
+	{
+		_guide.Draw(gui, middle, line, _guide.Ready);
+		DrawToggle(gui, middle.Row(_toggleLines), Plugin.Instance.MyConfig.ShowTutorial, _showTutorialLabel);
+	}
+
+	/// <summary>Whether a page of the tutorial is up, its ready page too, rather than the page that starts the hunt.</summary>
 	private bool OnTutorial()
 	{
-		return _guide != null && _page < _guide.Tutorial.Length;
+		return _guide != null && _page < StartPage();
+	}
+
+	private bool OnReady()
+	{
+		return _guide != null && _page == _guide.Tutorial.Length;
+	}
+
+	/// <summary>The page that starts the hunt: after every page of the tutorial and its ready page.</summary>
+	private int StartPage()
+	{
+		return _guide.Tutorial.Length + 1;
+	}
+
+	/// <summary>Whether B goes back: to the page before, on the tutorial. Once on the start page there is no way back.</summary>
+	private bool CanGoBack()
+	{
+		return _statusFade.Shown && OnTutorial() && _page > 0;
 	}
 
 	/// <summary>Back and Next through the tutorial, a dot for each page between them. B goes back too.</summary>
@@ -650,8 +824,14 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		FocusIfPending();
 
-		if (UiWidgets.IconButton(gui, new ImRect(bottom.Right - width, y, width, height), UiIcon.Play, _nextLabel,
-			    Color.Style.Action.Resume))
+		if (Time.unscaledTime >= _autostartAt)
+		{
+			Turn(_page + 1);
+			return;
+		}
+
+		if (UiWidgets.IconButton(gui, new ImRect(bottom.Right - width, y, width, height), UiIcon.Play,
+			    Counted(OnReady() ? _readyLabel : _nextLabel), Color.Style.Action.Resume))
 		{
 			Turn(_page + 1);
 		}
@@ -694,12 +874,18 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 	}
 
-	/// <summary>Shows another page: it slides in, and the controller's focus starts on its first button.</summary>
+	/// <summary>
+	///     Shows another page: it slides in, and the controller's focus starts on its first button. Forward, Autostart
+	///     counts down anew on it; back, the page is being read, so the countdown stops.
+	/// </summary>
 	private void Turn(int page)
 	{
-		_page = Mathf.Clamp(page, 0, _guide.Tutorial.Length);
+		bool back = page < _page;
+
+		_page = Mathf.Clamp(page, 0, StartPage());
 		_focusPending = true;
 		_paging.Restart();
+		_autostartAt = back ? float.PositiveInfinity : AutostartAt();
 	}
 
 	private void FocusIfPending()
@@ -714,48 +900,27 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	}
 
 	/// <summary>
-	///     Under Start: the box that skips the tutorial next time, with Back to the tutorial beside it. A resume has
-	///     neither. B goes back too.
+	///     The first level as a card in the middle: its picture, the name under it, the author, and the two times to
+	///     beat side by side.
 	/// </summary>
-	private void DrawBottomBox(ImGui gui, ImRect row, float line)
+	private void DrawFirstLevel(ImGui gui, ImRect row)
 	{
-		if (_guide == null || !_statusFade.Shown)
-		{
-			return;
-		}
-
-		float width = row.W * 0.18f;
-
-		DrawToggle(gui, new ImRect(row.X, row.Y, row.W - width, row.H), Plugin.Instance.MyConfig.SkipTutorial,
-			_skipTutorialLabel);
-
-		bool pressed = UiWidgets.IconButton(gui, new ImRect(row.Right - width, row.Y, width, row.H), UiIcon.Back,
-			_backLabel, Color.Style.Action.Restart);
-
-		if (!pressed && !UiFocus.Cancelled)
-		{
-			return;
-		}
-
-		Turn(_guide.Tutorial.Length - 1);
-	}
-
-	/// <summary>The first level's picture, name and times along the bottom row. Returns the room left for the start.</summary>
-	private ImRect DrawFirstLevel(ImGui gui, ImRect bottom)
-	{
-		float picture = bottom.H * _thumbnailAspect;
-		float gap = gui.Style.Layout.Spacing * 4f;
-		float rest = bottom.W - picture - gap * 3f;
-		float info = rest * _infoShare;
-		float times = rest * _timesShare;
+		float line = row.H / _levelLines;
+		float pad = gui.Style.Layout.Spacing * 2f;
+		float words = line * (_cardLabelLines + _cardNameLines + _cardAuthorLines + _cardTimesLines);
+		float pictureHeight = row.H - words - pad * 3f;
+		float width = pictureHeight * _thumbnailAspect + pad * 2f;
+		ImRect card = new(row.Center.x - width * 0.5f, row.Y, width, row.H);
+		UiColumn rows = new(card.WithPadding(pad), line);
 
 		_levelFade.Begin(gui);
-		DrawPicture(gui, new ImRect(bottom.X, bottom.Y, picture, bottom.H));
-		DrawLevel(gui, new ImRect(bottom.X + picture + gap, bottom.Y, info, bottom.H));
-		DrawTimes(gui, new ImRect(bottom.X + picture + info + gap * 2f, bottom.Y, times, bottom.H));
+		gui.Canvas.Rect(card, Color.Style.Surface.Tile, pad);
+		UiText.Draw(gui, _firstLevel, UiText.Muted(gui), rows.Row(_cardLabelLines), gui.Style.Layout.TextSize * 0.75f,
+			0.5f);
+		DrawPicture(gui, rows.Row(pictureHeight / line));
+		rows.Space(pad / line);
+		DrawLevel(gui, rows);
 		_levelFade.End(gui);
-
-		return new ImRect(bottom.Right - (rest - info - times), bottom.Y, rest - info - times, bottom.H);
 	}
 
 	/// <summary>
@@ -775,6 +940,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		UiText.Draw(gui, _gamemode, Color.Style.Text.Strong, new ImRect(name.X, name.Y, name.W - clock, name.H * 0.7f),
 			text * _nameLines, 0f);
 		DrawClock(gui, new ImRect(name.Right - clock, name.Y + name.H * 0.1f, clock, name.H * 0.8f));
+		DrawSubtitle(gui, body, text);
 
 		if (_guide != null)
 		{
@@ -782,6 +948,16 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		UiText.Draw(gui, _description, UiText.Default(gui), body.Row(1f), text, 0f);
+	}
+
+	private void DrawSubtitle(ImGui gui, UiColumn body, float text)
+	{
+		if (_subtitle == null)
+		{
+			return;
+		}
+
+		UiText.Draw(gui, _subtitle, UiText.Muted(gui), body.Row(_subtitleLines), text * 0.9f, 0f);
 	}
 
 	/// <summary>The time the run starts with, on a tile with a stopwatch.</summary>
@@ -797,14 +973,34 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			rect.W - icon - pad * 3f, rect.H), rect.H * 0.6f, 0.5f);
 	}
 
-	/// <summary>What the window is waiting for, and the button that starts the hunt under it.</summary>
-	private void DrawStart(ImGui gui, ImRect block)
+	/// <summary>Only a new hunt on random levels with rerolls in its rules rerolls its first level.</summary>
+	private bool OffersReroll()
 	{
-		float text = gui.Style.Layout.TextSize;
-		float line = block.H / _bottomLines;
+		RunSettings settings = ActiveRun?.Ctx.Settings;
 
-		UiText.Draw(gui, Status(), UiText.Default(gui), new ImRect(block.X, block.Top - line, block.W, line), text, 1f);
-		DrawStartNow(gui, new ImRect(block.X, block.Y + line * 0.1f, block.W, line * 1.3f));
+		return settings != null && settings.RandomPlaylist && settings.Rerolls > 0 && _resume == null && !_podium
+		       && _statusFade.Shown;
+	}
+
+	/// <summary>
+	///     A first level you do not like goes back, and the next one the hunt already downloaded takes its place.
+	///     The button says how many rerolls are left and grays out once there are none, or while one is drawn.
+	/// </summary>
+	private void DrawReroll(ImGui gui, ImRect rect)
+	{
+		bool enabled = RerollsLeft > 0 && _nextLevel != null && !_start.Task.IsCompleted;
+
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Restart, $"{_rerollLabel} ({RerollsLeft})", Color.Style.Action.Skip,
+			    enabled))
+		{
+			return;
+		}
+
+		Logger.LogInfo($"LoadingOverlay: Rerolled away '{_nextLevel.Name}', {RerollsLeft - 1} rerolls left.");
+		_rerollsUsed++;
+		Step(_rerolling);
+		_autostartAt = float.PositiveInfinity;
+		_start.TrySetResult(false);
 	}
 
 	/// <summary>The button that starts the hunt, there once the window is read and until the hunt goes.</summary>
@@ -817,13 +1013,43 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		FocusIfPending();
 
-		if (!UiWidgets.IconButton(gui, row, UiIcon.Play, _resume == null ? _startNow : _resumeNow,
+		if (Time.unscaledTime >= _autostartAt)
+		{
+			Start("Autostart counted down");
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, row, UiIcon.Play, Counted(_resume == null ? _startNow : _resumeNow),
 			    Color.Style.Action.Resume))
 		{
 			return;
 		}
 
 		Start("Start was pressed");
+	}
+
+	/// <summary>A button's label with the seconds Autostart has left while it counts down: "Start (12)".</summary>
+	private string Counted(string label)
+	{
+		if (float.IsPositiveInfinity(_autostartAt))
+		{
+			return label;
+		}
+
+		return $"{label} ({Mathf.CeilToInt(Mathf.Max(0f, _autostartAt - Time.unscaledTime))})";
+	}
+
+	/// <summary>The countdown starts as a page opens, never shorter than the page takes to be read.</summary>
+	private static float AutostartAt()
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		if (!config.Autostart.Value)
+		{
+			return float.PositiveInfinity;
+		}
+
+		return Time.unscaledTime + Mathf.Max(PluginConfig.MinAutostartSeconds, config.AutostartSeconds.Value);
 	}
 
 	/// <summary>
@@ -861,47 +1087,54 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_start.TrySetResult(true);
 	}
 
-	/// <summary>The first level's name and author, under a label that says which level it is.</summary>
-	private void DrawLevel(ImGui gui, ImRect block)
+	/// <summary>The name, "by" and the author in the game's orange, then the two times to beat, all centered.</summary>
+	private void DrawLevel(ImGui gui, UiColumn rows)
 	{
 		float text = gui.Style.Layout.TextSize;
-		UiColumn side = new(block, block.H / _bottomLines);
-
-		UiText.Draw(gui, _firstLevel, UiText.Muted(gui), side.Row(0.6f), text * 0.75f, 0f);
 
 		if (_nextLevel == null)
 		{
-			UiText.Left(gui, _pickingLevel + Dots(), UiText.Muted(gui), side.Row(1f));
+			UiText.Draw(gui, _pickingLevel + Dots(), UiText.Muted(gui), rows.Row(_cardNameLines), text, 0.5f);
 
 			return;
 		}
 
-		UiText.Draw(gui, _nextLevel.Name, Color.Style.Text.LevelName, side.Row(1.1f), text * _levelNameSize, 0f);
-		UiText.Draw(gui, "by " + _nextLevel.Author, Color.Style.Text.AuthorName, side.Row(0.8f), text * 0.9f, 0f);
+		UiText.Draw(gui, _nextLevel.Name, Color.Style.Text.LevelName, rows.Row(_cardNameLines), text * _levelNameSize,
+			0.5f);
+		DrawAuthor(gui, rows.Row(_cardAuthorLines), text * 0.9f);
+		DrawTimes(gui, rows.Row(_cardTimesLines));
 	}
 
-	/// <summary>The two times to beat, each with its medal.</summary>
-	private void DrawTimes(ImGui gui, ImRect block)
+	/// <summary>"by" in the plain color and the author in orange after it, the two centered as one.</summary>
+	private void DrawAuthor(ImGui gui, ImRect row, float size)
 	{
-		if (_nextLevel == null)
-		{
-			return;
-		}
+		float by = UiText.Width(gui, _by, size);
+		float author = UiText.Width(gui, _nextLevel.Author, size);
+		float left = row.Center.x - (by + author) * 0.5f;
 
-		UiColumn column = new(block, block.H / _bottomLines);
-
-		column.Space(0.3f);
-		Target(gui, column.Row(1f), _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, Color.Zeepkist.Medal.AuthorText);
-		Target(gui, column.Row(1f), _medals.Of(_nextLevel.SkipMedal), _nextLevel.SkipTime, Color.Zeepkist.Medal.Gold);
+		UiText.Draw(gui, _by, UiText.Default(gui), new ImRect(left, row.Y, by, row.H), size, 0f);
+		UiText.Draw(gui, _nextLevel.Author, Color.Style.Text.AuthorName, new ImRect(left + by, row.Y, author, row.H), size,
+			0f);
 	}
 
-	/// <summary>A medal and the time it stands for, beside it.</summary>
+	/// <summary>The target and the skip medal side by side under the name, each with its medal.</summary>
+	private void DrawTimes(ImGui gui, ImRect row)
+	{
+		ImRect target = row.TakeLeft(row.W * 0.5f, gui.Style.Layout.Spacing, out ImRect skip);
+
+		Target(gui, target, _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, Color.Zeepkist.Medal.AuthorText);
+		Target(gui, skip, _medals.Of(_nextLevel.SkipMedal), _nextLevel.SkipTime, Color.Zeepkist.Medal.Gold);
+	}
+
+	/// <summary>A medal and the time it stands for beside it, the two centered in the row.</summary>
 	private static void Target(ImGui gui, ImRect row, Texture2D medal, string value, Color32 colour)
 	{
 		float icon = row.H * 1.3f;
+		float width = UiText.Width(gui, value, gui.Style.Layout.TextSize);
+		float left = row.Center.x - (icon + width) * 0.5f;
 
-		UiWidgets.Medal(gui, new ImRect(row.X, row.Y, row.H, row.H), medal, colour);
-		UiText.Left(gui, value, colour, new ImRect(row.X + icon, row.Y, row.W - icon, row.H));
+		UiWidgets.Medal(gui, new ImRect(left, row.Y, row.H, row.H), medal, colour);
+		UiText.Left(gui, value, colour, new ImRect(left + icon, row.Y, width + 2f, row.H));
 	}
 
 	/// <summary>The wait for Start, and what the mod is doing otherwise.</summary>

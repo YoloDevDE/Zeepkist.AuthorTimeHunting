@@ -1,3 +1,4 @@
+using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -6,7 +7,7 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Screens;
 
-/// <summary>The Settings page both ATH menus share: every entry of the plugin's config, the reset and the help.</summary>
+/// <summary>The Settings page both ATH menus share: every entry of the plugin's config and the reset.</summary>
 public class SettingsPage
 {
 	/// <summary>How long the reset button waits for the second click that makes it delete.</summary>
@@ -14,6 +15,39 @@ public class SettingsPage
 
 	/// <summary>How wide the prompt before turning ATH off is, in rows.</summary>
 	private const float _promptRows = 30f;
+
+	private const float _headingRows = 0.85f;
+
+	private const string _resetLabel = "Reset All Progress";
+
+	private const string _resetDescription = "Deletes every run in your History, and the trophies and medals counted "
+	                                         + "from them. Click it twice within a few seconds to be sure.";
+
+	private const string _nothingPointed = "Point at a setting to read what it does. LB and RB on the controller "
+	                                       + "switch the tabs.";
+
+	private static readonly MedalListMode[] _medalModes =
+	[
+		MedalListMode.FromMinimum, MedalListMode.Relevant, MedalListMode.Next, MedalListMode.Adjacent,
+		MedalListMode.All, MedalListMode.None
+	];
+
+	private static readonly SplitRowMode[] _splitRows =
+		[SplitRowMode.All, SplitRowMode.Adjacent, SplitRowMode.Driven, SplitRowMode.Last, SplitRowMode.None];
+
+	private static readonly SplitColumnMode[] _splitColumns =
+	[
+		SplitColumnMode.Full, SplitColumnMode.Time, SplitColumnMode.Delta, SplitColumnMode.Speed,
+		SplitColumnMode.Compact
+	];
+
+	private static readonly SettingsTab[] _tabs =
+		[SettingsTab.General, SettingsTab.Sound, SettingsTab.Hud, SettingsTab.Community, SettingsTab.Backend];
+
+	/// <summary>The settings on the left, what the pointed one does on the right.</summary>
+	private readonly UiDescribedPage _page = new();
+
+	private readonly UiTabs _tabBar = new();
 
 	/// <summary>ATH enabled was unticked: the page asks first, since turning off closes the menu.</summary>
 	private bool _confirmingOff;
@@ -24,7 +58,12 @@ public class SettingsPage
 	/// <summary>Until when a second click on the reset button deletes everything.</summary>
 	private float _resetArmedUntil;
 
-	/// <summary>Grouped and named the way the game's mod settings show them.</summary>
+	private SettingsTab _tab = SettingsTab.General;
+
+	/// <summary>
+	///     Grouped and named the way the game's mod settings show them, in a column on the left that scrolls; on the
+	///     right, what the setting under the pointer or the focus does, as the game's mod settings say it.
+	/// </summary>
 	/// <returns>True once every recorded run was deleted.</returns>
 	public bool Draw(ImGui gui)
 	{
@@ -37,65 +76,7 @@ public class SettingsPage
 			return false;
 		}
 
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "GENERAL");
-		DrawEnabled(gui, config);
-		UiText.Paragraph(gui, "Turned off, ATH is gone until you turn it on again in File > Settings.",
-			Color.Style.Text.Muted);
-		UiFields.Toggle(gui, "Quick Reset", config.QuickReset);
-		UiText.Paragraph(gui, "After an author time, respawn for the next level. Grind This Level keeps it.",
-			Color.Style.Text.Muted);
-		UiFields.Toggle(gui, "Skip Tutorial", config.SkipTutorial);
-		UiText.Paragraph(gui, "The start window opens on its overview, not on the tutorial's first page.",
-			Color.Style.Text.Muted);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "START LIGHTS");
-		UiFields.Toggle(gui, "Start Lights", config.StartLights);
-		UiFields.Number(gui, "Pitch (semitones)", config.StartLightPitch, 1, -12, 12);
-		UiFields.Number(gui, "Go Step (semitones)", config.StartLightGoStep, 1, 0, 24);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "SOUND");
-		UiFields.Toggle(gui, "Sounds", config.Sounds);
-		UiFields.Number(gui, "Volume (%)", config.SoundVolume, 5, 0, 100);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "RACE TIMER");
-		UiFields.Toggle(gui, "Checkpoint Splits", config.Splits);
-		UiFields.Toggle(gui, "Medals in the Leaderboard", config.LeaderboardMedals);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "HUD");
-		RunBarPicker.Draw(gui, config);
-		UiFields.Number(gui, "Run Bar Offset X", config.RunBarOffsetX, 5, -500, 500);
-		UiFields.Number(gui, "Run Bar Offset Y", config.RunBarOffsetY, 5, -500, 500);
-		UiFields.Number(gui, "Run Bar Opacity (%)", config.RunBarOpacity, 5, 0, 100);
-		UiFields.Number(gui, "Level Card Opacity (%)", config.LevelCardOpacity, 5, 0, 100);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "COMMUNITY HUNT");
-		UiFields.Toggle(gui, "Hide Server Message", config.HideServerMessage);
-		UiFields.Toggle(gui, "Count Manual Levels", config.CountManualLevels);
-		UiFields.Text(gui, "Lobby Name", config.LobbyName);
-		UiFields.Toggle(gui, "Live Times", config.LiveTimes);
-		UiFields.Toggle(gui, "Debug Whispers", config.DebugWhispers);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "MISC");
-		UiFields.Toggle(gui, "Save Playlist on Run End", config.SavePlaylistOnRunEnd);
-
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "BACKEND");
-		UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl);
-		UiFields.Text(gui, "GTR URL", config.GtrUrl);
-
-		gui.AddSpacing();
-		bool reset = DrawReset(gui);
-
-		gui.AddSpacing();
-		DrawHelpButtons(gui);
-
-		return reset;
+		return _page.Draw(gui, () => DrawSettings(gui, config), "Settings", _nothingPointed);
 	}
 
 	/// <summary>B while the prompt is open closes it. False when there was none.</summary>
@@ -111,10 +92,103 @@ public class SettingsPage
 		return true;
 	}
 
+	/// <summary>The tabs, then the settings of the open one in the folder under them.</summary>
+	private bool DrawSettings(ImGui gui, PluginConfig config)
+	{
+		_tab = _tabBar.Begin(gui, _tabs, _tab, TabName);
+
+		bool reset = DrawTab(gui, config);
+
+		_tabBar.End(gui);
+
+		return reset;
+	}
+
+	/// <summary>The settings of the open tab. Only General resets the progress.</summary>
+	private bool DrawTab(ImGui gui, PluginConfig config)
+	{
+		switch (_tab)
+		{
+			case SettingsTab.Sound:
+				SoundControls.Draw(gui, config);
+				return false;
+			case SettingsTab.Hud:
+				DrawHud(gui, config);
+				return false;
+			case SettingsTab.Community:
+				UiFields.Toggle(gui, "Hide Server Message", config.HideServerMessage);
+				UiFields.Toggle(gui, "Count Manual Levels", config.CountManualLevels);
+				UiFields.Toggle(gui, "Debug Whispers", config.DebugWhispers);
+				return false;
+			case SettingsTab.Backend:
+				Heading(gui, "DO NOT TOUCH! Only if you know what you are doing!");
+				UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl);
+				UiFields.Text(gui, "GTR URL", config.GtrUrl);
+				return false;
+			default:
+				return DrawGeneral(gui, config);
+		}
+	}
+
+	private static string TabName(SettingsTab tab)
+	{
+		return tab switch
+		{
+			SettingsTab.Hud => "HUD",
+			_ => tab.ToString()
+		};
+	}
+
+	private bool DrawGeneral(ImGui gui, PluginConfig config)
+	{
+		DrawEnabled(gui, config);
+		UiFields.Toggle(gui, "Quick Reset", config.QuickReset);
+		UiFields.Toggle(gui, "Show Tutorial", config.ShowTutorial);
+		UiFields.Toggle(gui, "Autostart", config.Autostart);
+		UiFields.Slider(gui, "Autostart Countdown", config.AutostartSeconds, 5, PluginConfig.MinAutostartSeconds,
+			PluginConfig.MaxAutostartSeconds, " s");
+		gui.AddSpacing();
+
+		return DrawReset(gui);
+	}
+
+	/// <summary>The race timer's splits, then where the Run Bar sits and how solid the HUD is.</summary>
+	private static void DrawHud(ImGui gui, PluginConfig config)
+	{
+		UiFields.Toggle(gui, "Checkpoint Splits", config.Splits);
+		config.SplitRows.Value = UiFields.Choice(gui, "Split Rows", config.SplitRows.Value, _splitRows,
+			mode => mode.ToString(), config.SplitRows.Description.Description);
+		config.SplitColumns.Value = UiFields.Choice(gui, "Split Columns", config.SplitColumns.Value, _splitColumns,
+			mode => mode.ToString(), config.SplitColumns.Description.Description);
+		RunBarPicker.Draw(gui, config);
+		UiFields.Number(gui, "Run Bar Offset X", config.RunBarOffsetX, 5, -500, 500);
+		UiFields.Number(gui, "Run Bar Offset Y", config.RunBarOffsetY, 5, -500, 500);
+		UiFields.Slider(gui, "Run Bar Opacity", config.RunBarOpacity, 5, 0, 100, "%");
+		UiFields.Slider(gui, "Level Card Opacity", config.LevelCardOpacity, 5, 0, 100, "%");
+		config.LevelCardMedals.Value = UiFields.Choice(gui, "Level Card Medals", config.LevelCardMedals.Value,
+			_medalModes, MedalModeName, config.LevelCardMedals.Description.Description);
+	}
+
+	private static string MedalModeName(MedalListMode mode)
+	{
+		return mode switch
+		{
+			MedalListMode.FromMinimum => "Minimum",
+			MedalListMode.Adjacent => "Adjacent",
+			_ => mode.ToString()
+		};
+	}
+
+	private static void Heading(ImGui gui, string title)
+	{
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), title);
+	}
+
 	/// <summary>Unticking it does not turn ATH off yet: it opens the prompt that asks first.</summary>
 	private void DrawEnabled(ImGui gui, PluginConfig config)
 	{
-		if (UiFields.Toggle(gui, "ATH enabled", config.Enabled.Value))
+		if (UiFields.Toggle(gui, "ATH enabled", config.Enabled.Value, config.Enabled.Description.Description))
 		{
 			return;
 		}
@@ -184,12 +258,15 @@ public class SettingsPage
 	/// <summary>Deletes every recorded run. The first click only arms it; the second, within a few seconds, deletes.</summary>
 	private bool DrawReset(ImGui gui)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), "PROGRESS");
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), "PROGRESS");
 
 		bool armed = Time.unscaledTime < _resetArmedUntil;
-		string label = armed ? "Click again to delete every run" : "Reset All Progress";
+		string label = armed ? "Click again to delete every run" : _resetLabel;
+		ImRect button = UiMetrics.ButtonRow(gui);
 
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Warning, label, Color.Style.Action.Stop))
+		UiFields.Describe(gui, button, _resetLabel, _resetDescription);
+
+		if (!UiWidgets.IconButton(gui, button, UiIcon.Warning, label, Color.Style.Action.Stop))
 		{
 			return false;
 		}
@@ -206,22 +283,5 @@ public class SettingsPage
 		FrogNotification.Info("Every run deleted - a fresh start");
 
 		return true;
-	}
-
-	private static void DrawHelpButtons(ImGui gui)
-	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Info, "What is ATH?",
-			    Color.Style.Action.Restart))
-		{
-			Plugin.Instance.Services.Welcome.Visible = true;
-		}
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Info, "How do I use it?",
-			    Color.Style.Action.Restart))
-		{
-			Plugin.Instance.Services.Help.Visible = true;
-		}
 	}
 }

@@ -30,10 +30,10 @@ public class LevelSummaryView
 
 	public string ByAuthor { get; private set; }
 
-	/// <summary>Whether the level was written off as broken, its time given back.</summary>
-	public bool Broken { get; private set; }
+	public LevelStatus Status { get; private set; }
 
-	public string StatusUpper { get; private set; }
+	/// <summary>How the level ended, in capitals: "SUCCESS", "SILVER SKIP", "BROKEN"; null while it is unknown.</summary>
+	public string Verdict { get; private set; }
 
 	public string Best { get; private set; }
 
@@ -123,9 +123,9 @@ public class LevelSummaryView
 			Name = level.Name,
 			Uid = level.LevelUid,
 			ByAuthor = $"by {level.Author}",
-			StatusUpper = level.StatusString?.ToUpperInvariant(),
+			Status = status,
+			Verdict = VerdictOf(status, ctx.Settings),
 			StatusColour = RunReportView.StatusColour(level),
-			Broken = level.LevelBroken,
 			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
 			TargetName = ctx.Settings.GoalName,
 			Goal = ctx.Settings.Goal,
@@ -158,6 +158,20 @@ public class LevelSummaryView
 		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
 
 		return view;
+	}
+
+	/// <summary>A skip is named after the medal that earned it, since that is not always gold.</summary>
+	private static string VerdictOf(LevelStatus status, RunSettings settings)
+	{
+		return status switch
+		{
+			LevelStatus.Target => "SUCCESS",
+			LevelStatus.Second => settings.SkipName.ToUpperInvariant() + " SKIP",
+			LevelStatus.Free => "FREE SKIP",
+			LevelStatus.Failed => "FAILED",
+			LevelStatus.Broken => "BROKEN",
+			_ => null
+		};
 	}
 
 	private static LevelRow[] Tail(IReadOnlyList<Level> levels)

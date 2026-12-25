@@ -23,6 +23,10 @@ public static class GamemodeRules
 			rules.Add("No level is played twice in the same run.");
 		}
 
+		AddIfAny(rules, Rerolls(settings));
+		AddIfAny(rules, FinishStop(settings));
+		AddIfAny(rules, NoPause(settings));
+
 		return rules;
 	}
 
@@ -108,10 +112,16 @@ public static class GamemodeRules
 		       + "take it. Once it is out of reach, or on a respawn, the hunt ends.";
 	}
 
+	/// <summary>The counts that end the hunt, the first one reached: "The hunt ends after 10 targets or 20 levels."</summary>
 	public static string EndAfter(RunSettings settings)
 	{
 		string targets = settings.EndTargets == 1 ? "the first target" : $"{settings.EndTargets} targets";
 		string levels = settings.EndLevels == 1 ? "the first level" : $"{settings.EndLevels} levels";
+
+		if (settings.EndTargets > 0 && settings.EndLevels > 0)
+		{
+			return $"The hunt ends after {targets} or {levels}, whichever comes first.";
+		}
 
 		if (settings.EndTargets > 0)
 		{
@@ -188,6 +198,43 @@ public static class GamemodeRules
 		};
 	}
 
+	/// <summary>How often the first level may be drawn anew, for a singleplayer hunt on random levels only.</summary>
+	public static string Rerolls(RunSettings settings)
+	{
+		if (!settings.RandomPlaylist || settings.Multiplayer)
+		{
+			return null;
+		}
+
+		return settings.Rerolls switch
+		{
+			0 => "The first level drawn is the one you play.",
+			1 => "You may reroll the first level once.",
+			_ => $"You may reroll the first level {settings.Rerolls} times."
+		};
+	}
+
+	/// <summary>Which finish stops the clock. Null in multiplayer, where the lobby's clock never stops for one player.</summary>
+	public static string FinishStop(RunSettings settings)
+	{
+		if (settings.Multiplayer)
+		{
+			return null;
+		}
+
+		return settings.FinishPause switch
+		{
+			FinishPause.AllCheckpoints => "Only a finish with every checkpoint stops the clock until you respawn.",
+			FinishPause.Never => "The clock runs on at the finish too.",
+			_ => "Crossing the finish stops the clock until you respawn, even with a checkpoint missed."
+		};
+	}
+
+	public static string NoPause(RunSettings settings)
+	{
+		return settings.PauseAllowed ? null : "There is no ATH Pause: the clock never stops for a break.";
+	}
+
 	private static void AddIfAny(List<string> rules, string rule)
 	{
 		if (rule == null)
@@ -203,18 +250,31 @@ public static class GamemodeRules
 		return settings.PlaylistName == null ? "the playlist you pick" : $"'{settings.PlaylistName}'";
 	}
 
-	/// <summary>A span of time in the largest whole unit: "15 minutes", "1 minute", "90 seconds".</summary>
+	/// <summary>A span of time in whole units: "15 minutes", "90 seconds", "1 hour 30 minutes", "24 hours".</summary>
 	private static string Span(int milliseconds)
 	{
 		int seconds = milliseconds / 1000;
 
 		if (seconds % 60 != 0)
 		{
-			return seconds == 1 ? "1 second" : $"{seconds} seconds";
+			return Count(seconds, "second");
 		}
 
 		int minutes = seconds / 60;
 
-		return minutes == 1 ? "1 minute" : $"{minutes} minutes";
+		if (minutes < 60)
+		{
+			return Count(minutes, "minute");
+		}
+
+		string hours = Count(minutes / 60, "hour");
+
+		return minutes % 60 == 0 ? hours : $"{hours} {Count(minutes % 60, "minute")}";
+	}
+
+	/// <summary>"1 minute", "2 minutes".</summary>
+	private static string Count(int count, string unit)
+	{
+		return count == 1 ? $"1 {unit}" : $"{count} {unit}s";
 	}
 }

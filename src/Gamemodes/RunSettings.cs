@@ -70,6 +70,15 @@ public class RunSettings
 	/// <summary>Whether the attempt the clock runs out on may still be finished, or the hunt ends on the spot.</summary>
 	public bool Overtime { get; set; } = true;
 
+	/// <summary>How often a hunt on random levels may draw its first level anew. 0 is no reroll.</summary>
+	public int Rerolls { get; set; } = 3;
+
+	/// <summary>Which finish stops the clock until the next attempt.</summary>
+	public FinishPause FinishPause { get; set; } = FinishPause.FinishLine;
+
+	/// <summary>Whether ATH Pause may stop the clock. Off for a hunt without any break.</summary>
+	public bool PauseAllowed { get; set; } = true;
+
 	/// <summary>A Community Medal Hunt for the whole lobby, not a hunt of the player's own.</summary>
 	public bool Multiplayer { get; set; }
 

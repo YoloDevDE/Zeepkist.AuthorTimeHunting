@@ -17,11 +17,26 @@ public class AthCtx
 {
 	private const int _retries = 3;
 
+	/// <summary>How many quarter seconds before the end the clock ticks: the last minute.</summary>
+	public const int ClockworkQuarters = 240;
+
 	/// <summary>How many seconds before the end the clock beeps once a second.</summary>
 	private const int _countdownSeconds = 10;
 
+	/// <summary>Half time sounds once a run, even if a time bonus lifts the clock back over the half.</summary>
+	private bool _halfTimeAnnounced;
+
+	/// <summary>The quarter second of the last clockwork tick, so each one sounds once.</summary>
+	private int _lastClockworkQuarter;
+
 	/// <summary>The whole second of the last countdown beep, so each one sounds once.</summary>
 	private int _lastCountdownSecond = int.MaxValue;
+
+	/// <summary>When the break on now started.</summary>
+	private DateTime _pausedAt;
+
+	/// <summary>When photo mode was entered, outside a break; null while it is not on.</summary>
+	private DateTime? _photoSince;
 
 	private bool _previousTimeAfterSkipRunningLowState;
 	private bool _previousTimeRunningLowState;
@@ -67,7 +82,13 @@ public class AthCtx
 
 	public int AvaiableFreeSkips { get; set; }
 
-	public bool IsPaused { get; set; }
+	public bool IsPaused { get; private set; }
+
+	/// <summary>The longest ATH Pause of the run, in seconds.</summary>
+	public double LongestBreakSeconds { get; private set; }
+
+	/// <summary>All the time spent in photo mode in the run, the breaks aside, in seconds.</summary>
+	public double PhotoSeconds { get; private set; }
 
 	/// <summary>The clock ran out mid-attempt. The attempt still counts; a respawn ends the run.</summary>
 	public bool Overtime { get; set; }
@@ -196,6 +217,37 @@ public class AthCtx
 		return shouldNotify;
 	}
 
+	/// <summary>Whether the clock has just dropped to half its start time, for the first time this run.</summary>
+	public bool CheckAndNotifyHalfTime()
+	{
+		if (_halfTimeAnnounced || !Settings.Timed || GetRemainingTime().TotalMilliseconds > Duration / 2d)
+		{
+			return false;
+		}
+
+		_halfTimeAnnounced = true;
+
+		return true;
+	}
+
+	/// <summary>
+	///     The quarter seconds left when the clock has just passed one of its last minute's quarter seconds, else 0.
+	///     A multiple of 4 is a whole second.
+	/// </summary>
+	public int CheckClockworkTick()
+	{
+		int quarter = (int)Math.Ceiling(GetRemainingTime().TotalSeconds * 4d);
+
+		if (!Settings.Timed || quarter <= 0 || quarter > ClockworkQuarters || quarter == _lastClockworkQuarter)
+		{
+			return 0;
+		}
+
+		_lastClockworkQuarter = quarter;
+
+		return quarter;
+	}
+
 	/// <summary>Whether the clock has just passed one of its last ten whole seconds.</summary>
 	public bool CheckAndNotifyCountdownTick()
 	{
@@ -257,6 +309,7 @@ public class AthCtx
 		LastRunTime = time;
 		LastRunMedalStatus = runMedalStatus;
 		LastRunMedalWasNew = MedalRank(runMedalStatus) > MedalRank(previousStatus);
+		NoteClockAtTarget(previousStatus);
 
 		if (hadBonus || !CurrentLevel.HasBonus)
 		{
@@ -264,6 +317,30 @@ public class AthCtx
 		}
 
 		AddTimeBonus(CurrentLevel);
+	}
+
+	public void StartBreak()
+	{
+		IsPaused = true;
+		_pausedAt = DateTime.UtcNow;
+	}
+
+	public void EndBreak()
+	{
+		IsPaused = false;
+		LongestBreakSeconds = Math.Max(LongestBreakSeconds, (DateTime.UtcNow - _pausedAt).TotalSeconds);
+	}
+
+	/// <summary>Photo mode came on. A break holds the game in it too; that time is the break's.</summary>
+	public void EnterPhotoMode()
+	{
+		_photoSince = IsPaused ? null : DateTime.UtcNow;
+	}
+
+	public void ExitPhotoMode()
+	{
+		PhotoSeconds += _photoSince.HasValue ? (DateTime.UtcNow - _photoSince.Value).TotalSeconds : 0d;
+		_photoSince = null;
 	}
 
 	public void ResetRetries()
@@ -368,5 +445,16 @@ public class AthCtx
 	{
 		level.TrackSplits(GameStateObserver.ReplaySplits(level.LevelUid));
 		level.SealAttempt();
+	}
+
+	/// <summary>The target just taken for the first time: what the clock had left, for a comeback.</summary>
+	private void NoteClockAtTarget(LevelStatus previousStatus)
+	{
+		if (previousStatus == LevelStatus.Target || !CurrentLevel.TargetAcquired || !Settings.Timed || Overtime)
+		{
+			return;
+		}
+
+		CurrentLevel.ClockAtTargetMs = (int)GetRemainingTime().TotalMilliseconds;
 	}
 }

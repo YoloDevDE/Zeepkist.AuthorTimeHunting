@@ -1,9 +1,5 @@
-﻿using System;
-using AuthorTimeHunting.States.Ath.StateMachine;
+﻿using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
-using FMODSyntax;
-using UnityEngine;
-using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
@@ -68,6 +64,7 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	private void HandleGoldSkip()
 	{
 		FrogNotification.Gold("'Gold-Skip' used");
+		AthController.Services.Sounds.FreeSkip();
 	}
 
 	private void HandleFreeSkip(AthCtx ctx)
@@ -75,6 +72,7 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		ctx.AvaiableFreeSkips -= 1;
 		ctx.CurrentLevel.FreeSkipped = true;
 		FrogNotification.Success("'Free-Skip' used");
+		AthController.Services.Sounds.FreeSkip();
 	}
 
 	/// <summary>Without a clock there is nothing a skip could cost.</summary>
@@ -82,40 +80,18 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	{
 		ctx.CurrentLevel.FreeSkipped = true;
 		FrogNotification.Success("Skipped");
+		AthController.Services.Sounds.FreeSkip();
 	}
 
 	private void HandleTimeExpiredSkip()
 	{
 		FrogNotification.Error("Well.. I tried to warn you.. Hunt is over once the level is loaded.", 10f);
-		Blargh();
+		AthController.Services.Sounds.CriticalSkip();
 	}
 
 	private void HandlePenaltySkip()
 	{
 		FrogNotification.Error("'Penalty-Skip' used");
-		Blargh();
-	}
-
-	/// <summary>
-	///     The game's own sound for a soapbox driver losing their head - what a penalty feels like. It is a sound in
-	///     the world, so it is played at the camera, where the listener is; without a place it plays at the origin.
-	/// </summary>
-	private static void Blargh()
-	{
-		Camera camera = Camera.main;
-
-		if (!Plugin.Instance.MyConfig.Sounds.Value || camera == null)
-		{
-			return;
-		}
-
-		try
-		{
-			AudioEvents.Blarghl.Play(camera.transform);
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"StateAthSkippingLevel: Could not play the penalty sound: {e.Message}");
-		}
+		AthController.Services.Sounds.PenaltySkip();
 	}
 }

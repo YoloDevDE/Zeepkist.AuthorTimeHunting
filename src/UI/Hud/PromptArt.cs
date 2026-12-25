@@ -22,6 +22,20 @@ public class PromptArt : IDisposable
 
 	private readonly AthImage _escape = new("AuthorTimeHunting.Prompts.Escape.png");
 
+	private readonly AthImage _keyE = new("AuthorTimeHunting.Prompts.KeyE.png");
+
+	private readonly AthImage _keyQ = new("AuthorTimeHunting.Prompts.KeyQ.png");
+
+	private readonly AthImage _leftBumper = new("AuthorTimeHunting.Prompts.XboxLB.png");
+
+	private readonly AthImage _leftStick = new("AuthorTimeHunting.Prompts.XboxStickLeft.png");
+
+	private readonly AthImage _rightBumper = new("AuthorTimeHunting.Prompts.XboxRB.png");
+
+	private readonly AthImage _rightStick = new("AuthorTimeHunting.Prompts.XboxStickRight.png");
+
+	private readonly AthImage _wheel = new("AuthorTimeHunting.Prompts.Wheel.png");
+
 	public Texture2D A => _a.Texture;
 
 	public Texture2D B => _b.Texture;
@@ -42,6 +56,22 @@ public class PromptArt : IDisposable
 	/// <summary>The mouse with its left button lit.</summary>
 	public Texture2D Click => _click.Texture;
 
+	public Texture2D LeftStick => _leftStick.Texture;
+
+	/// <summary>The right stick, pushed up and down: scrolling.</summary>
+	public Texture2D RightStick => _rightStick.Texture;
+
+	/// <summary>The mouse with its wheel lit.</summary>
+	public Texture2D Wheel => _wheel.Texture;
+
+	public Texture2D LeftBumper => _leftBumper.Texture;
+
+	public Texture2D RightBumper => _rightBumper.Texture;
+
+	public Texture2D KeyQ => _keyQ.Texture;
+
+	public Texture2D KeyE => _keyE.Texture;
+
 	public void Dispose()
 	{
 		_a.Dispose();
@@ -52,5 +82,12 @@ public class PromptArt : IDisposable
 		_backspace.Dispose();
 		_arrows.Dispose();
 		_click.Dispose();
+		_leftStick.Dispose();
+		_rightStick.Dispose();
+		_wheel.Dispose();
+		_leftBumper.Dispose();
+		_rightBumper.Dispose();
+		_keyQ.Dispose();
+		_keyE.Dispose();
 	}
 }

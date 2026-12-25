@@ -38,6 +38,12 @@ public static class UiFocus
 
 	private static readonly Dictionary<uint, ImRect> _rects = new();
 
+	/// <summary>Areas the focus does not leave once it is in them: the d-pad stops at their edge, only B goes out.</summary>
+	private static readonly List<ImRect> _fences = [];
+
+	/// <summary>The hotkeys the widgets drawn this frame listen to, each with its word, for the hint bar.</summary>
+	private static readonly List<(UiHotkey Key, string Word)> _hotkeys = [];
+
 	/// <summary>Where the focus lands when a move comes into a column from outside: the column's selected row.</summary>
 	private static readonly List<(ImRect Area, uint Id)> _entries = [];
 
@@ -58,6 +64,9 @@ public static class UiFocus
 	private static bool _drawing;
 
 	private static uint _focused;
+
+	/// <summary>The widget the window was last scrolled to, so it only follows the focus when that moves.</summary>
+	private static uint _scrolledTo;
 
 	/// <summary>The next widget to register this frame takes the focus: the top of a page just entered.</summary>
 	private static bool _takeNext;
@@ -97,6 +106,15 @@ public static class UiFocus
 	/// <summary>The focus sits on a value row this frame, so left and right change it.</summary>
 	public static bool OnValue { get; private set; }
 
+	/// <summary>LB or RB this frame, or Q or E: -1 for the tab to the left, 1 for the one to the right, else 0.</summary>
+	public static int Tab { get; private set; }
+
+	/// <summary>What the widgets drawn so far this frame listen to besides the usual buttons. The hint bar shows it.</summary>
+	public static IReadOnlyList<(UiHotkey Key, string Word)> Hotkeys => _hotkeys;
+
+	/// <summary>How many widgets the controller can reach so far this frame.</summary>
+	public static int Choices => _rects.Count;
+
 	/// <summary>The controller was used last, not the keyboard or the mouse. B is its way back, so no Back button shows.</summary>
 	public static bool PadInUse =>
 		ReInput.isReady && ReInput.controllers.GetLastActiveControllerType() == ControllerType.Joystick;
@@ -116,6 +134,8 @@ public static class UiFocus
 	{
 		_rects.Clear();
 		_entries.Clear();
+		_fences.Clear();
+		_hotkeys.Clear();
 		_drawing = true;
 		_nudged = false;
 		_push = Vector2Int.zero;
@@ -125,6 +145,7 @@ public static class UiFocus
 		_lean = Vector2.zero;
 		Cancelled = false;
 		OnValue = false;
+		Tab = 0;
 
 		ReadMouse(gui);
 
@@ -140,6 +161,7 @@ public static class UiFocus
 
 		ReadButtons(player);
 		ReadDirection();
+		Tab = Shoulders() + TabKeys();
 	}
 
 	/// <summary>Moves the focus by this frame's push and draws the ring around the focused widget.</summary>
@@ -157,7 +179,8 @@ public static class UiFocus
 		Move();
 		_focusedRect = FocusedRect();
 		UiSounds.Play(gui, Active ? _focused : 0, _accept);
-		ScrollToFocus(gui);
+		ScrollToFocus(gui, _focused != _scrolledTo);
+		_scrolledTo = _focused;
 		DrawRing(gui);
 	}
 
@@ -175,6 +198,26 @@ public static class UiFocus
 		TakeFocus(id);
 
 		return Active && id == _focused;
+	}
+
+	/// <summary>
+	///     Keeps the focus inside <paramref name="area" /> once it is in it, for this frame: a page whose edge the
+	///     d-pad must not fall off. B still leaves it.
+	/// </summary>
+	public static void Fence(ImRect area)
+	{
+		_fences.Add(area);
+	}
+
+	/// <summary>A widget listens to the hotkey this frame: the hint bar shows it with the word, once.</summary>
+	public static void Listen(UiHotkey key, string word)
+	{
+		if (!_drawing || _hotkeys.Exists(hotkey => hotkey.Key == key))
+		{
+			return;
+		}
+
+		_hotkeys.Add((key, word));
 	}
 
 	/// <summary>Puts the focus on the next widget registered this frame: the first one of a page or column drawn next.</summary>
@@ -353,6 +396,37 @@ public static class UiFocus
 		Active = true;
 	}
 
+	/// <summary>
+	///     LB and RB of the controller used last. The game's menus have no action for them, so they are read off the
+	///     controller's gamepad layout.
+	/// </summary>
+	private static int Shoulders()
+	{
+		Controller controller = ReInput.controllers.GetLastActiveController();
+
+		if (controller == null || controller.type != ControllerType.Joystick)
+		{
+			return 0;
+		}
+
+		IGamepadTemplate gamepad = controller.GetTemplate<IGamepadTemplate>();
+
+		if (gamepad == null)
+		{
+			return 0;
+		}
+
+		Active = Active || gamepad.leftShoulder1.justPressed || gamepad.rightShoulder1.justPressed;
+
+		return (gamepad.rightShoulder1.justPressed ? 1 : 0) - (gamepad.leftShoulder1.justPressed ? 1 : 0);
+	}
+
+	/// <summary>Q and E: the keyboard's LB and RB.</summary>
+	private static int TabKeys()
+	{
+		return (Input.GetKeyDown(KeyCode.E) ? 1 : 0) - (Input.GetKeyDown(KeyCode.Q) ? 1 : 0);
+	}
+
 	/// <summary>A fresh push moves at once; held, it waits a moment and then repeats.</summary>
 	private static void ReadDirection()
 	{
@@ -413,7 +487,7 @@ public static class UiFocus
 			return;
 		}
 
-		uint next = Nearest(from, push);
+		uint next = Nearest(from, push, _fences.Find(fence => fence.Contains(from.Center)));
 
 		if (next == 0)
 		{
@@ -441,13 +515,19 @@ public static class UiFocus
 		return next;
 	}
 
-	private static uint Nearest(ImRect from, Vector2 push)
+	/// <summary>The widget the push reaches first. Inside a fence, only one inside it; a fence of zero size is none.</summary>
+	private static uint Nearest(ImRect from, Vector2 push, ImRect fence)
 	{
 		uint nearest = 0;
 		float best = float.MaxValue;
 
 		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
 		{
+			if (fence.W > 0f && !fence.Contains(candidate.Value.Center))
+			{
+				continue;
+			}
+
 			float score = Score(from, candidate.Value, push);
 
 			if (score >= best)
@@ -555,11 +635,12 @@ public static class UiFocus
 
 	/// <summary>
 	///     Scrolls the window so the focused widget is in view, a row clear of the edge, the way a console menu
-	///     follows its cursor. Runs inside the window, whose content is a scroll area.
+	///     follows its cursor - only when the focus <paramref name="moved" />, so the right stick can scroll away
+	///     from it. Runs inside the window, whose content is a scroll area.
 	/// </summary>
-	private static void ScrollToFocus(ImGui gui)
+	private static void ScrollToFocus(ImGui gui, bool moved)
 	{
-		if (!Active || !_rects.TryGetValue(_focused, out ImRect rect))
+		if (!moved || !Active || !_rects.TryGetValue(_focused, out ImRect rect))
 		{
 			return;
 		}

@@ -72,15 +72,29 @@ public static class RulebookText
 		return "While you **drive**, **respawn** or **crash** - and in **photo mode** too.";
 	}
 
-	/// <summary>When the clock stops: the finish, however it was reached, loading, and ATH Pause.</summary>
-	public static string ClockStops()
+	/// <summary>When the clock stops: the finish the rules count, loading, and ATH Pause where it is allowed.</summary>
+	public static string ClockStops(RunSettings settings)
 	{
-		return "The moment you **cross the finish**, however you got there. During **loading** and **ATH Pause**.";
+		string pause = settings.PauseAllowed ? " and **ATH Pause**" : "";
+
+		return settings.FinishPause switch
+		{
+			FinishPause.AllCheckpoints =>
+				$"The moment you **cross the finish** with **every checkpoint**. During **loading**{pause}.",
+			FinishPause.Never => $"Not at the finish. Only during **loading**{pause}.",
+			_ => $"The moment you **cross the finish**, however you got there. During **loading**{pause}."
+		};
 	}
 
-	public static string ClockExample()
+	public static string ClockExample(RunSettings settings)
 	{
-		return "Example: you cross the finish but missed a checkpoint - the clock stops all the same.";
+		return settings.FinishPause switch
+		{
+			FinishPause.AllCheckpoints =>
+				"Example: you cross the finish but missed a checkpoint - the clock keeps running.",
+			FinishPause.Never => "Example: you finish and wait at the line - the clock keeps running.",
+			_ => "Example: you cross the finish but missed a checkpoint - the clock stops all the same."
+		};
 	}
 
 	/// <summary>Where a level comes from.</summary>
@@ -245,6 +259,11 @@ public static class RulebookText
 
 	public static string Pause(RunSettings settings)
 	{
+		if (!settings.PauseAllowed)
+		{
+			return "**No ATH Pause** in this hunt: the clock never stops for a break.";
+		}
+
 		string held = settings.Timed ? "stops the clock" : "pauses the hunt";
 
 		return $"**ATH Pause** in the pause menu {held}. The hunt waits until you are back.";

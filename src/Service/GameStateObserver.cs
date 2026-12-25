@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Util;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 using ZeepkistClient;
 using ZeepkistNetworking;
@@ -22,6 +24,15 @@ public class GameStateObserver
 	private const string _onlineMenuScene = "Online Lobby";
 	private const string _editorScene = "LevelEditor2";
 	private const string _workshopEditorScene = "WorkshopEditor";
+
+	/// <summary>What turns meters a second into km/h, the way the game's own speedometer does.</summary>
+	private const float _speedToKmh = 3.6f;
+
+	/// <summary>The zeepkist state in which the arms-up key pitches the zeepkist instead.</summary>
+	private const int _flyingState = 3;
+
+	/// <summary>How fast a zeepkist turns around itself before ZeepStyle plays its "oiia", in degrees a second.</summary>
+	private const float _oiiaDegreesPerSecond = 600f;
 
 	private TickBehaviour _behaviour;
 	private bool _lastIsRacing;
@@ -187,6 +198,55 @@ public class GameStateObserver
 	}
 
 	private static GameMaster Master => PlayerManager.Instance == null ? null : PlayerManager.Instance.currentMaster;
+
+	/// <summary>How many wheels the player's zeepkist still has, or -1 while there is none.</summary>
+	public static int WheelsLeft
+	{
+		get
+		{
+			GameMaster master = Master;
+
+			if (master == null || master.PlayersReady == null || master.PlayersReady.Count == 0)
+			{
+				return -1;
+			}
+
+			New_ControlCar car = master.PlayersReady[0]?.character?.cc;
+
+			return car == null ? -1 : car.GetWheels().Count(wheel => wheel != null && wheel.enabled);
+		}
+	}
+
+	/// <summary>
+	///     What the player's zeepkist does this frame: how fast it goes, whether the arms are up, whether it spins in
+	///     the air. Null while there is none, or it is wrecked.
+	/// </summary>
+	public static DrivingSample CurrentDriving
+	{
+		get
+		{
+			GameMaster master = Master;
+
+			if (master == null || master.PlayersReady == null || master.PlayersReady.Count == 0)
+			{
+				return null;
+			}
+
+			New_ControlCar car = master.PlayersReady[0]?.character?.cc;
+
+			if (car == null || car.GetRB() == null || car.GetDead())
+			{
+				return null;
+			}
+
+			float spin = Mathf.Abs(car.GetLocalAngularVelocity().y) * Mathf.Rad2Deg;
+			bool armsUp = car.currentZeepkistState != _flyingState && car.GetArmsUpHeld();
+			int grounded = car.GetWheels().Count(wheel => wheel != null && wheel.enabled && wheel.IsGrounded());
+
+			return new DrivingSample(car.GetRB().velocity.magnitude * _speedToKmh, armsUp, grounded,
+				grounded == 0 && spin >= _oiiaDegreesPerSecond, GameSurfaces.UnderWheels(car));
+		}
+	}
 
 	/// <summary>The local player's splits, or null when there is no race to read them off.</summary>
 	private static List<WinCompare.SplitTime> LocalSplits

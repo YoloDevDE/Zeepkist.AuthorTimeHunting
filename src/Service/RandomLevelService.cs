@@ -57,6 +57,18 @@ public class RandomLevelService
 		FetchedLevelUids.UnionWith(levelUids);
 	}
 
+	/// <summary>The levels the next draws will hand out, as far as they are fetched already.</summary>
+	public IReadOnlyList<LevelItem> Upcoming(int count)
+	{
+		return CachedLevels.Take(count).ToList();
+	}
+
+	/// <summary>Takes back a drawn level nobody played, like a first level rerolled away. It is never drawn again.</summary>
+	public void Reject(string levelUid)
+	{
+		PlayedLevels.RemoveAll(level => string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
+	}
+
 	/// <summary>Where the level with this uid came from, or null if this pool never handed it out.</summary>
 	public string SourceOf(string levelUid)
 	{
@@ -137,6 +149,7 @@ public class RandomLevelService
 				"RandomLevelService: No levels available from GraphQL or local playlists.");
 		}
 
+		newLevels = Distinct(newLevels);
 		Track(newLevels);
 		return newLevels;
 	}
@@ -185,6 +198,13 @@ public class RandomLevelService
 			_localLevelCache.GetRandomLevelItems(_levelBatchSize, FetchedLevelUids);
 		Logger.LogInfo($"RandomLevelService: Fetched {localLevels.Count} new levels from local playlists.");
 		return localLevels;
+	}
+
+	/// <summary>Each level once, in the order they came, so no two draws can hand out the same level.</summary>
+	private static List<LevelItem> Distinct(List<LevelItem> levels)
+	{
+		return levels.GroupBy(level => level.FileUid, StringComparer.OrdinalIgnoreCase).Select(group => group.First())
+			.ToList();
 	}
 
 	private void Track(IEnumerable<LevelItem> levels)

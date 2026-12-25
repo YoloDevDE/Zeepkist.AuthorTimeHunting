@@ -59,7 +59,7 @@ public class LeaderboardOverlay : IZeepGUIDrawer
 
 		AthController run = ActiveRun;
 
-		if (!Visible || run?.Ctx.CurrentLevel == null || !Plugin.Instance.MyConfig.LeaderboardMedals.Value)
+		if (!Visible || run?.Ctx.CurrentLevel == null)
 		{
 			return;
 		}

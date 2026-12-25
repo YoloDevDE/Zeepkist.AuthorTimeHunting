@@ -64,6 +64,8 @@ public static class RunBarPicker
 		ImRect labelRect = row.TakeLeft(labelWidth, out ImRect value);
 		ImRect screen = new(value.X, value.Top - screenHeight, value.W, screenHeight);
 
+		UiFields.Describe(gui, row, _label, config.RunBarLayout.Description.Description);
+
 		UiText.Left(gui, _label, Color.Style.Text.Muted, new ImRect(labelRect.X, labelRect.Top - line, labelRect.W,
 			line));
 

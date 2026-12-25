@@ -7,7 +7,7 @@ namespace AuthorTimeHunting.UI.Views;
 public readonly struct SplitRow
 {
 	public SplitRow(string label, string time, string referenceTime, string delta, SplitPace pace, string speed,
-		string referenceSpeed, SplitPace speedPace, bool live)
+		string referenceSpeed, string speedDelta, SplitPace speedPace, bool live)
 	{
 		Label = label;
 		Time = time;
@@ -16,6 +16,7 @@ public readonly struct SplitRow
 		Pace = pace;
 		Speed = speed;
 		ReferenceSpeed = referenceSpeed;
+		SpeedDelta = speedDelta;
 		SpeedPace = speedPace;
 		Live = live;
 	}
@@ -36,6 +37,9 @@ public readonly struct SplitRow
 	public string Speed { get; }
 
 	public string ReferenceSpeed { get; }
+
+	/// <summary>The signed km/h between this attempt and the speed to beat, or empty where there is no answer.</summary>
+	public string SpeedDelta { get; }
 
 	public SplitPace SpeedPace { get; }
 

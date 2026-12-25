@@ -126,7 +126,10 @@ public static class RunBarBand
 		}
 	}
 
-	/// <summary>The tab's size once all the way out: the controls in a row and the room around them.</summary>
+	/// <summary>
+	///     The tab's size once all the way out: the controls in a row and the room around them. A stacked tab, the
+	///     Vertical layout's, is the same turned on its side.
+	/// </summary>
 	public static Vector2 TabSize(ImGui gui)
 	{
 		float row = gui.GetRowHeight();
@@ -137,24 +140,25 @@ public static class RunBarBand
 	}
 
 	/// <summary>
-	///     The tab and the controls on it, at their place once all the way out. The window around the band is only
-	///     as big as the tab is out, so it shows as much of them as that.
+	///     The tab and the controls on it, at their place once all the way out: side by side, or
+	///     <paramref name="stacked" /> one under the other. Only as much of it shows as is out.
 	/// </summary>
 	public static void DrawTab(ImGui gui, ImRect tab, ImRectRadius radius, Color32 back, IHuntRun run,
-		RunHudView view)
+		RunHudView view, bool stacked)
 	{
 		float row = gui.GetRowHeight();
 		float size = row * ButtonRows;
-		float step = size + gui.Style.Layout.InnerSpacing;
-		float x = tab.X + row * _tabPadRows;
-		float y = tab.Y + row * _tabPadRows;
+		float gap = size + gui.Style.Layout.InnerSpacing;
+		float pad = row * _tabPadRows;
+		Vector2 step = stacked ? new Vector2(0f, -gap) : new Vector2(gap, 0f);
+		Vector2 first = stacked ? new Vector2(tab.X + pad, tab.Top - pad - size) : new Vector2(tab.X + pad, tab.Y + pad);
 
 		gui.Canvas.Rect(tab, back, radius);
 
-		DrawFirstGlyph(gui, new ImRect(x, y, size, size), run, view);
+		DrawFirstGlyph(gui, new ImRect(first.x, first.y, size, size), run, view);
 
-		ImRect restart = new(x + step, y, size, size);
-		ImRect stop = new(x + step * 2f, y, size, size);
+		ImRect restart = new(first.x + step.x, first.y + step.y, size, size);
+		ImRect stop = new(first.x + step.x * 2f, first.y + step.y * 2f, size, size);
 
 		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
 			    () => UiWidgets.GlyphButton(gui, restart, UiIcon.Restart, Color.Style.Action.Restart, view.Controls))

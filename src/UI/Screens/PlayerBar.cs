@@ -4,6 +4,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
@@ -14,9 +15,10 @@ using ZeepkistClient;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The strip at the bottom of the menu, as a console game shows who is playing: the author medal as an emblem,
-///     the player's name, their best Author Time Hunt and what this machine has recorded, and whether the backends
-///     are up.
+///     The strip at the bottom of the menu, as a console game shows who is playing: the Steam profile picture, the
+///     player's name, their best Author Time Hunt and how many trophies they collected, how many runs this machine has recorded and
+///     every medal they
+///     took, and whether GTR, Steam and Zeepkist's server are up.
 /// </summary>
 public static class PlayerBar
 {
@@ -24,6 +26,9 @@ public static class PlayerBar
 	private const float _rows = 2.2f;
 
 	private const string _authorGoal = "Author";
+
+	/// <summary>The medals counted again only when a run was added, not every frame.</summary>
+	private static MedalTally _tally;
 
 	public static float Height(ImGui gui)
 	{
@@ -35,17 +40,45 @@ public static class PlayerBar
 		float pad = UiMetrics.Gap(gui);
 		float row = gui.GetRowHeight();
 		ImRect inner = rect.WithPadding(pad * 0.5f);
-		ImRect emblem = inner.TakeLeft(inner.H, pad, out ImRect rest);
-		ImRect health = rest.TakeRight(Mathf.Min(rest.W * 0.3f, row * 9f), pad, out ImRect words);
+		ImRect picture = inner.TakeLeft(inner.H, pad, out ImRect rest);
+		ImRect health = rest.TakeRight(Mathf.Min(rest.W * 0.25f, row * 8f), pad, out ImRect words);
+		ImRect upper = new(words.X, words.Center.y, words.W, words.H * 0.5f);
+		ImRect lower = new(words.X, words.Y, words.W, words.H * 0.5f);
+		MedalTally tally = Tally();
 
 		gui.Canvas.Rect(rect, Color.Style.Surface.Panel, pad * 0.6f);
 		gui.Canvas.Rect(new ImRect(rect.X, rect.Top - 2f, rect.W, 2f), Color.Zeepkist.Medal.Author);
-		UiWidgets.Medal(gui, emblem, Plugin.Instance.Services.Medals.Of(HuntMedal.Author), Color.Style.Surface.White);
-		UiText.Draw(gui, PlayerName().ToUpperInvariant(), Color.Style.Text.Strong,
-			new ImRect(words.X, words.Center.y, words.W, words.H * 0.5f), gui.Style.Layout.TextSize * 1.3f, 0f);
-		UiText.Draw(gui, Bests(), Color.Style.Text.Muted, new ImRect(words.X, words.Y, words.W, words.H * 0.5f),
-			gui.Style.Layout.TextSize, 0f);
+		DrawPicture(gui, picture);
+		DrawName(gui, upper);
+		DrawMedals(gui, lower, tally);
 		DrawHealth(gui, health);
+	}
+
+	/// <summary>The Steam profile picture in an author-purple frame; the author medal while Steam has not sent it.</summary>
+	private static void DrawPicture(ImGui gui, ImRect rect)
+	{
+		Texture2D picture = Plugin.Instance.Services.Avatar.Picture();
+
+		if (picture == null)
+		{
+			UiWidgets.Medal(gui, rect, Plugin.Instance.Services.Medals.Of(HuntMedal.Author), Color.Style.Surface.White);
+			return;
+		}
+
+		gui.Canvas.Rect(rect, Color.Zeepkist.Medal.Author, rect.H * 0.08f);
+		gui.Image(picture, rect.WithPadding(2f), true);
+	}
+
+	/// <summary>The name, and the best Author Time Hunt and the trophies at the right end of its line.</summary>
+	private static void DrawName(ImGui gui, ImRect rect)
+	{
+		float text = gui.Style.Layout.TextSize;
+		string best = string.Join("   ·   ", new[] { Best(), Trophies() }.Where(part => part.Length > 0));
+		float bestWidth = UiText.Width(gui, best, text) + UiMetrics.Gap(gui);
+
+		UiText.Draw(gui, best, Color.Style.Text.Muted, rect, text, 1f);
+		UiText.Draw(gui, PlayerName().ToUpperInvariant(), Color.Style.Text.Strong,
+			new ImRect(rect.X, rect.Y, rect.W - bestWidth, rect.H), text * 1.3f, 0f);
 	}
 
 	private static string PlayerName()
@@ -60,43 +93,95 @@ public static class PlayerBar
 		return SteamClient.IsValid ? SteamClient.Name : "Player";
 	}
 
-	/// <summary>The best Author Time Hunt, how many hunts there were and the author medals they took together.</summary>
-	private static string Bests()
+	/// <summary>The most author medals one finished Author Time Hunt took, or nothing before the first one.</summary>
+	private static string Best()
 	{
-		IReadOnlyList<RunRecord> records = Plugin.Instance.Services.History.Records;
-		List<RunRecord> authorHunts = records.Where(record => record.Goal == null || record.Goal == _authorGoal)
-			.ToList();
+		List<RunRecord> authorHunts = Plugin.Instance.Services.History.Records
+			.Where(record => !record.Aborted && (record.Goal == null || record.Goal == _authorGoal)).ToList();
 
-		if (records.Count == 0)
+		if (authorHunts.Count == 0)
 		{
-			return "No hunts yet. Your best one shows here.";
+			return "";
 		}
 
-		int best = authorHunts.Where(record => !record.Aborted).Select(record => record.AuthorMedals)
-			.DefaultIfEmpty(0).Max();
-		int total = authorHunts.Sum(record => record.AuthorMedals);
-
-		return $"Best hunt {best} ATs   ·   {records.Count} hunts   ·   {total} ATs in all";
+		return $"Best hunt {UiNumbers.Text(authorHunts.Max(record => record.AuthorMedals))} ATs";
 	}
 
-	/// <summary>Both backends, one line each: a dot in its state's color, its name, and the verdict.</summary>
+	/// <summary>How many of the trophies there are this machine has earned, the way a console counts them.</summary>
+	private static string Trophies()
+	{
+		TrophyCabinet cabinet = Plugin.Instance.Services.Trophies;
+		int earned = TrophyCatalog.Collectible.Count(kind => cabinet.Of(kind.Title) != null);
+
+		return $"{UiNumbers.Text(earned)} / {UiNumbers.Text(TrophyCatalog.Collectible.Count)} trophies";
+	}
+
+	/// <summary>How many runs, then each medal from the world record down to bronze with how many levels earned it.</summary>
+	private static void DrawMedals(ImGui gui, ImRect rect, MedalTally tally)
+	{
+		float text = gui.Style.Layout.TextSize;
+		string runs = tally.Runs == 1 ? "1 RUN" : $"{UiNumbers.Text(tally.Runs)} RUNS";
+		float runsWidth = UiText.Width(gui, runs, text) + UiMetrics.Gap(gui);
+		float x = rect.X + runsWidth;
+
+		UiText.Draw(gui, runs, Color.Style.Text.Section, rect, text, 0f);
+
+		foreach (HuntMedal medal in MedalTally.Ladder)
+		{
+			x = DrawMedal(gui, new ImRect(x, rect.Y, rect.Right - x, rect.H), medal, tally.Of(medal));
+		}
+	}
+
+	/// <summary>One medal and its count, dim at zero. Returns where the next one starts.</summary>
+	private static float DrawMedal(ImGui gui, ImRect rect, HuntMedal medal, int count)
+	{
+		float text = gui.Style.Layout.TextSize;
+		float icon = rect.H * 0.9f;
+		string number = UiNumbers.Text(count);
+		float width = UiText.Width(gui, number, text);
+		Color32 tint = count == 0 ? Color.Style.Text.Muted : Color.Style.Text.Strong;
+		ImRect medalRect = new(rect.X, rect.Center.y - icon * 0.5f, icon, icon);
+
+		UiWidgets.Medal(gui, medalRect, Plugin.Instance.Services.Medals.Of(medal), tint);
+		UiText.Draw(gui, number, tint, new ImRect(medalRect.Right + 2f, rect.Y, width, rect.H), text, 0f);
+
+		return medalRect.Right + 2f + width + UiMetrics.Gap(gui);
+	}
+
+	private static MedalTally Tally()
+	{
+		IReadOnlyList<RunRecord> records = Plugin.Instance.Services.History.Records;
+
+		if (_tally != null && _tally.Runs == records.Count)
+		{
+			return _tally;
+		}
+
+		_tally = new MedalTally(records);
+
+		return _tally;
+	}
+
+	/// <summary>GTR, Steam and Zeepkist's server, one line each: a dot in its state's color, its name, and the verdict.</summary>
 	private static void DrawHealth(ImGui gui, ImRect rect)
 	{
 		HealthService health = Plugin.Instance.Services.Health;
-		float half = rect.H * 0.5f;
+		float third = rect.H / 3f;
 
-		DrawBackend(gui, new ImRect(rect.X, rect.Y + half, rect.W, half), health.GraphQl);
-		DrawBackend(gui, new ImRect(rect.X, rect.Y, rect.W, half), health.Gtr);
+		DrawBackend(gui, new ImRect(rect.X, rect.Y + third * 2f, rect.W, third), health.GraphQl);
+		DrawBackend(gui, new ImRect(rect.X, rect.Y + third, rect.W, third), health.Steam);
+		DrawBackend(gui, new ImRect(rect.X, rect.Y, rect.W, third), health.Zeepkist);
 	}
 
 	private static void DrawBackend(ImGui gui, ImRect row, HealthStatus status)
 	{
 		Color32 colour = BackendColour(status);
+		float size = gui.Style.Layout.TextSize * 0.85f;
 		ImRect dot = row.TakeLeft(row.H * 0.6f, gui.Style.Layout.InnerSpacing, out ImRect text);
 
 		gui.Canvas.Circle(dot.Center, dot.W * 0.3f, colour);
-		UiText.Left(gui, status.Name, UiText.Default(gui), text);
-		UiText.Right(gui, status.Verdict, colour, text, gui.Style.Layout.TextSize);
+		UiText.Draw(gui, status.Name, UiText.Default(gui), text, size, 0f);
+		UiText.Right(gui, status.Verdict, colour, text, size);
 	}
 
 	private static Color32 BackendColour(HealthStatus status)

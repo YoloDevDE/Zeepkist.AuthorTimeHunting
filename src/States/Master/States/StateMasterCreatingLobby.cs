@@ -259,6 +259,8 @@ public class StateMasterCreatingLobby : MasterState
 			return;
 		}
 
+		// A Community Hunt's lobby makes its rounds a day long on the Lobby Setup; a lobby of your own does it here.
+		AthMaster.Services.Playlist.UseDayLongRounds();
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, _gamemode, _resume));
 	}
 }

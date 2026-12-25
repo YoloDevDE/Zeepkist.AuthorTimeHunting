@@ -69,6 +69,11 @@ public class StartGuide
 			GuideBlock.Cards(Loop(settings), 3),
 			GuideBlock.Paragraph(RulebookText.Clock(settings))
 		]);
+		Ready = new GuidePage("ARE YOU READY?", UiIcon.Check, Color.Style.Status.Positive,
+		[
+			GuideBlock.Paragraph("That is the whole hunt. Press Ready for the window that starts it: the first level, "
+			                     + "and Start once you want the clock to run.")
+		]);
 	}
 
 	/// <summary>The tutorial's pages, in order.</summary>
@@ -76,6 +81,9 @@ public class StartGuide
 
 	/// <summary>The page that starts the hunt: the mode in a sentence, the loop, the clock.</summary>
 	public GuidePage Overview { get; }
+
+	/// <summary>The tutorial's last page, which asks whether you are ready.</summary>
+	public GuidePage Ready { get; }
 
 	/// <summary>
 	///     How tall the tallest page comes out at <paramref name="width" />, in lines of <paramref name="line" />, so
@@ -98,6 +106,12 @@ public class StartGuide
 		}
 
 		return _measured;
+	}
+
+	/// <summary>How tall the overview comes out at <paramref name="width" />, in lines: the start page's middle.</summary>
+	public float OverviewLines(ImGui gui, float width, float line)
+	{
+		return PageLines(gui, Overview, width, line);
 	}
 
 	public void Draw(ImGui gui, UiColumn body, float line, GuidePage page)
@@ -140,10 +154,10 @@ public class StartGuide
 		GuideEntry[] cards =
 		[
 			Card(SkipKind.None, UiIcon.Play, "Runs", RulebookText.ClockRuns(), Color.Style.Status.Good),
-			Card(SkipKind.None, UiIcon.Pause, "Stops", RulebookText.ClockStops(), Color.Style.Action.Pause)
+			Card(SkipKind.None, UiIcon.Pause, "Stops", RulebookText.ClockStops(settings), Color.Style.Action.Pause)
 		];
 
-		return [GuideBlock.Cards(cards, 2), GuideBlock.Example(RulebookText.ClockExample())];
+		return [GuideBlock.Cards(cards, 2), GuideBlock.Example(RulebookText.ClockExample(settings))];
 	}
 
 	/// <summary>The goal, the target that wins a level, and the clock.</summary>

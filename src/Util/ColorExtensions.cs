@@ -68,6 +68,7 @@ public static class ColorExtensions
 			Text = new TextColors(light);
 			Status = new StatusColors(light);
 			Surface = new SurfaceColors(light);
+			Tier = new TierColors(light);
 		}
 
 		public TextColors Text { get; }
@@ -77,6 +78,8 @@ public static class ColorExtensions
 		public ActionColors Action { get; } = new();
 
 		public SurfaceColors Surface { get; }
+
+		public TierColors Tier { get; }
 	}
 
 	/// <summary>What written text is worth: body, aside, heading, and the words that carry their own color.</summary>
@@ -90,7 +93,7 @@ public static class ColorExtensions
 			Section = light ? new Color32(150, 75, 10, 255) : new Color32(255, 212, 166, 255);
 			Command = light ? new Color32(15, 115, 25, 255) : new Color32(122, 255, 122, 255);
 			LevelName = light ? new Color32(0, 90, 150, 255) : new Color32(100, 210, 255, 255);
-			AuthorName = light ? new Color32(135, 95, 0, 255) : new Color32(255, 215, 0, 255);
+			AuthorName = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
 			Joiner = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
 			Yours = light ? new Color32(0, 85, 160, 255) : new Color32(120, 200, 255, 255);
 			Key = light ? new Color32(170, 70, 0, 255) : new Color32(255, 140, 0, 255);
@@ -251,6 +254,31 @@ public static class ColorExtensions
 		public Color32 Unlit { get; }
 	}
 
+	/// <summary>How rare a trophy is, gray to red, the way loot games color it.</summary>
+	public class TierColors
+	{
+		public TierColors(bool light)
+		{
+			Common = light ? new Color32(95, 95, 95, 255) : new Color32(190, 190, 190, 255);
+			Uncommon = light ? new Color32(25, 130, 40, 255) : new Color32(90, 210, 90, 255);
+			Rare = light ? new Color32(20, 85, 190, 255) : new Color32(80, 150, 255, 255);
+			Epic = light ? new Color32(120, 40, 170, 255) : new Color32(190, 100, 255, 255);
+			Legendary = light ? new Color32(180, 95, 0, 255) : new Color32(255, 165, 30, 255);
+			Mythic = light ? new Color32(190, 20, 70, 255) : new Color32(255, 70, 120, 255);
+			Stats = light ? new Color32(60, 95, 120, 255) : new Color32(130, 180, 210, 255);
+		}
+
+		public Color32 Common { get; }
+		public Color32 Uncommon { get; }
+		public Color32 Rare { get; }
+		public Color32 Epic { get; }
+		public Color32 Legendary { get; }
+		public Color32 Mythic { get; }
+
+		/// <summary>A stat of the run: a calm steel blue, apart from every tier.</summary>
+		public Color32 Stats { get; }
+	}
+
 	/// <summary>Everything the game itself gives a color to.</summary>
 	public class ZeepkistColors
 	{
@@ -269,6 +297,11 @@ public static class ColorExtensions
 		{
 			AuthorText = light ? new Color32(105, 35, 125, 255) : new Color32(214, 150, 236, 255);
 			Gold = light ? new Color32(140, 100, 0, 255) : new Color32(255, 214, 0, 255);
+			WorldRecord = light ? new Color32(170, 60, 20, 255) : new Color32(255, 135, 85, 255);
+			Apex = light ? new Color32(80, 50, 170, 255) : new Color32(170, 145, 255, 255);
+			Expert = light ? new Color32(0, 110, 110, 255) : new Color32(95, 215, 205, 255);
+			Silver = light ? new Color32(95, 105, 120, 255) : new Color32(205, 213, 226, 255);
+			Bronze = light ? new Color32(130, 75, 35, 255) : new Color32(218, 152, 102, 255);
 		}
 
 		public Color32 Author { get; } = new(134, 56, 147, 255);
@@ -277,5 +310,16 @@ public static class ColorExtensions
 		public Color32 AuthorText { get; }
 
 		public Color32 Gold { get; }
+
+		/// <summary>The other medals' colors as text, taken from their sprites.</summary>
+		public Color32 WorldRecord { get; }
+
+		public Color32 Apex { get; }
+
+		public Color32 Expert { get; }
+
+		public Color32 Silver { get; }
+
+		public Color32 Bronze { get; }
 	}
 }

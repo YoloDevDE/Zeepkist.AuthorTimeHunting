@@ -14,8 +14,11 @@ public static class RunArchive
 {
 	public static void Save(AthController ath)
 	{
-		ath.Services.History.Add(BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName,
-			ath.Services.Gamemodes.CodeOf(ath.Ctx.Settings), PlayerName(), DateTime.Now));
+		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName,
+			ath.Services.Gamemodes.CodeOf(ath.Ctx.Settings), PlayerName(), DateTime.Now);
+
+		ath.Services.History.Add(record);
+		Collect(ath.Services, record);
 		ath.Services.Snapshots.Clear();
 		SavePlaylistIfConfigured(ath.Ctx);
 	}
@@ -37,6 +40,7 @@ public static class RunArchive
 
 		record.Aborted = true;
 		services.History.Add(record);
+		Collect(services, record);
 		services.Snapshots.Clear();
 		SavePlaylistIfConfigured(ctx);
 	}
@@ -44,6 +48,18 @@ public static class RunArchive
 	public static string PlayerName()
 	{
 		return ZeepkistNetwork.LocalPlayer?.Username;
+	}
+
+	/// <summary>The run's trophies go into the collection, its stats do not.</summary>
+	private static void Collect(ModServices services, RunRecord record)
+	{
+		services.Trophies.Collect(record.Awards.Where(award => !IsStat(award)).Select(award => award.Title),
+			record.EndedAt);
+	}
+
+	private static bool IsStat(RunAwardRecord award)
+	{
+		return TrophyCatalog.Named(award.Title, award.Fun).Tier == TrophyTier.Stats;
 	}
 
 	/// <summary>The run as it was left, the level it was left on included.</summary>
@@ -124,7 +140,8 @@ public static class RunArchive
 			GoldTime = level.GoldTime,
 			TargetTime = level.TargetTime,
 			SkipTime = level.SkipTime,
-			PersonalBest = level.PersonalBestTime
+			PersonalBest = level.PersonalBestTime,
+			Medal = level.BestMedal()?.ToString()
 		};
 	}
 

@@ -59,7 +59,7 @@ public static class SplitsTable
 
 		return new SplitRow(UiNumbers.Text(index + 1), TimeFormatter.FormatTime(time), Reference(reference),
 			Delta(time, reference), Pace(time, reference), Speed(speed), Speed(referenceSpeed),
-			SpeedPace(speed, referenceSpeed), live);
+			SpeedDelta(speed, referenceSpeed), SpeedPace(speed, referenceSpeed), live);
 	}
 
 	/// <summary>
@@ -74,13 +74,13 @@ public static class SplitsTable
 		}
 
 		return new SplitRow(_finishLabel, TimeFormatter.FormatTime(finishTime), Reference(bestTime),
-			Delta(finishTime, bestTime), Pace(finishTime, bestTime), "", "", SplitPace.Unknown, false);
+			Delta(finishTime, bestTime), Pace(finishTime, bestTime), "", "", "", SplitPace.Unknown, false);
 	}
 
 	/// <summary>A row this attempt has not reached: nothing of its own yet, only the time to beat there.</summary>
 	private static SplitRow Waiting(string label, double reference, string referenceSpeed)
 	{
-		return new SplitRow(label, _noTime, Reference(reference), "", SplitPace.Unknown, "", referenceSpeed,
+		return new SplitRow(label, _noTime, Reference(reference), "", SplitPace.Unknown, "", referenceSpeed, "",
 			SplitPace.Unknown, false);
 	}
 
@@ -114,6 +114,19 @@ public static class SplitsTable
 		}
 
 		return speed >= reference ? SplitPace.Ahead : SplitPace.Behind;
+	}
+
+	/// <summary>"+12", "-5": whole km/h, signed.</summary>
+	private static string SpeedDelta(double speed, double reference)
+	{
+		if (reference <= 0d || speed < 0d)
+		{
+			return "";
+		}
+
+		int difference = (int)speed - (int)reference;
+
+		return difference >= 0 ? $"+{difference}" : $"{difference}";
 	}
 
 	private static string Speed(double kilometresPerHour)

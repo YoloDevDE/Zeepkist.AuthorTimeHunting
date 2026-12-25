@@ -22,6 +22,9 @@ public class GraphQLService
 	/// <summary>The backend only calculates apex and expert medals once a level has enough records.</summary>
 	private const int _minRecordsForMedals = 10;
 
+	/// <summary>The Big 3 by their Steam id: ZOMAN, justMaki and Kernkob.</summary>
+	private static readonly string[] _bigThree = ["76561199126724675", "76561198050792757", "76561199024808939"];
+
 	private GraphQLHttpClient _graphQLClient;
 
 	public GraphQLService()
@@ -66,6 +69,74 @@ public class GraphQLService
 		Logger.LogInfo($"{kept.Count} of {levels.Count} levels fit the pool {pool}.");
 
 		return kept;
+	}
+
+	/// <summary>
+	///     The world record of one level and who holds it, its apex and expert medals, and the times of The Big 3.
+	///     Null when the backend does not know the level or could not be asked.
+	/// </summary>
+	public async Task<LevelBoard> GetBoardAsync(string levelUid)
+	{
+		GraphQLRequest query = new()
+		{
+			Query = """
+			        query GetBoard($uid: String!, $bigThree: [BigInt!]) {
+			          levelItems(filter: {fileUid: {equalTo: $uid}, deleted: {equalTo: false}}, first: 1) {
+			            nodes {
+			              authorId
+			              validationTimeApex
+			              validationTimeExpert
+			              level {
+			                worldRecordGlobal { record { time user { steamId steamName } } }
+			                personalBestGlobals(filter: {user: {steamId: {in: $bigThree}}}) {
+			                  nodes { record { time } user { steamId } }
+			                }
+			              }
+			            }
+			          }
+			        }
+			        """,
+			Variables = new { uid = levelUid, bigThree = _bigThree }
+		};
+
+		GraphQLResponse<JObject> response = await _graphQLClient.SendQueryAsync<JObject>(query).ConfigureAwait(false);
+
+		if (response.Errors != null && response.Errors.Any())
+		{
+			Logger.LogError($"GraphQL board failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
+			return null;
+		}
+
+		JToken node = response.Data?.SelectToken("levelItems.nodes[0]");
+
+		if (node == null)
+		{
+			return null;
+		}
+
+		JToken record = node.SelectToken("level.worldRecordGlobal.record");
+
+		return new LevelBoard
+		{
+			WorldRecordTime = record?.Value<float?>("time") ?? 0f,
+			WorldRecordHolder = record?.SelectToken("user.steamName")?.Value<string>(),
+			WorldRecordHolderId = record?.SelectToken("user.steamId")?.Value<string>(),
+			ApexTime = node.Value<float?>("validationTimeApex") ?? 0f,
+			ExpertTime = node.Value<float?>("validationTimeExpert") ?? 0f,
+			AuthorId = node.Value<string>("authorId"),
+			BigThree = BigThreeTimes(node.SelectToken("level.personalBestGlobals.nodes"))
+		};
+	}
+
+	/// <summary>The Big 3's times by Steam id, or none unless all three have one.</summary>
+	private static Dictionary<string, float> BigThreeTimes(JToken nodes)
+	{
+		Dictionary<string, float> times = (nodes ?? new JArray())
+			.Where(node => node.SelectToken("record.time") != null && node.SelectToken("user.steamId") != null)
+			.ToDictionary(node => node.SelectToken("user.steamId").Value<string>(),
+				node => node.SelectToken("record.time").Value<float>());
+
+		return times.Count == _bigThree.Length ? times : new Dictionary<string, float>();
 	}
 
 	private static string RecordBounds(LevelPool pool)

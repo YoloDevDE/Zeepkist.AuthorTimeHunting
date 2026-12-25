@@ -1,5 +1,6 @@
 using System;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.UI.Views;
 using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
@@ -39,12 +40,24 @@ public class AthDebugToolbar : IZeepToolbarDrawer
 				_services.Debug.Toggle();
 			}
 
+			DrawFakeRecap(gui);
 			DrawScale(gui);
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"AthDebugToolbar: Draw failed: {e.Message}\n{e.StackTrace}");
 		}
+	}
+
+	/// <summary>A made-up recap with Legendary and Mythic trophies, to watch how they come on.</summary>
+	private static void DrawFakeRecap(ImGui gui)
+	{
+		if (!gui.Menu("Fake Recap".AsSpan()))
+		{
+			return;
+		}
+
+		DebugPanel.ShowFakeRecap(TrophyTier.Legendary);
 	}
 
 	private void DrawScale(ImGui gui)

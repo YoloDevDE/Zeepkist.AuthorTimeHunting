@@ -90,4 +90,18 @@ public static class RuleWords
 		"bathes", "dunks", "dips", "sprays", "sprinkles", "showers", "rains", "snows", "freezes", "melts", "thaws",
 		"boils", "sizzles", "pops", "cracks", "snaps", "crackles"
 	];
+
+
+	/// <summary>
+	///     The word after all the others, only when a run's rerolls, its clock at the finish or its pause are not the
+	///     defaults. None of them is the end of a noun or a verb, so it always reads apart from the word before.
+	/// </summary>
+	public static readonly string[] Adverbs =
+	[
+		"boldly", "calmly", "gladly", "kindly", "neatly", "openly", "proudly", "quickly", "quietly", "rapidly", "safely",
+		"smoothly", "softly", "swiftly", "warmly", "wisely", "brightly", "briskly", "cheerfully", "cleverly", "daringly",
+		"eagerly", "fairly", "firmly", "gently", "happily", "honestly", "humbly", "jauntily", "jovially", "keenly",
+		"lightly", "lively", "loudly", "madly", "merrily", "nobly", "playfully", "politely", "promptly", "sharply",
+		"simply"
+	];
 }

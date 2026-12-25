@@ -12,5 +12,6 @@ public enum UiMedal
 	WorldRecord,
 	Supercoin,
 	Coin,
-	Coin1
+	Coin1,
+	Skull
 }

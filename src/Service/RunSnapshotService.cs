@@ -67,8 +67,9 @@ public class RunSnapshotService
 		int levels = Saved.Levels.Count + (Saved.Unfinished == null ? 0 : 1);
 		string clock = TimeFormatter.FormatDuration((int)Saved.ClockMs);
 		string clockText = Saved.Settings.Timed ? $"{clock} left" : $"{clock} played";
+		string levelText = levels == 1 ? "1 level" : $"{levels} levels";
 
-		return $"{gamemode} - {levels} levels, {Saved.TargetMedals} {Saved.Settings.GoalLabel}, {clockText} - "
+		return $"{gamemode} - {levelText}, {Saved.TargetMedals} {Saved.Settings.GoalLabel}, {clockText} - "
 		       + Saved.SavedAt.ToString("yyyy-MM-dd HH:mm");
 	}
 
@@ -126,19 +127,35 @@ public class RunSnapshotService
 			Author = level.Author,
 			AuthorTime = level.AuthorTime,
 			GoldTime = level.GoldTime,
+			SilverTime = level.SilverTime,
+			BronzeTime = level.BronzeTime,
 			TargetTime = level.TargetTime,
 			SkipTime = level.SkipTime,
 			BonusTime = level.BonusTime,
 			Attempts = level.Attempt,
 			Crashes = level.Crashes,
 			WheelsLost = level.WheelsLost,
+			TopSpeedKmh = level.TopSpeedKmh,
+			ArmsUpSeconds = level.ArmsUpSeconds,
+			SpinSeconds = level.SpinSeconds,
+			LongestAirSeconds = level.LongestAirSeconds,
+			Surfaces = level.Surfaces.ToList(),
+			FinishedWithoutWheels = level.FinishedWithoutWheels,
+			RioluFinish = level.RioluFinish,
+			AirSeconds = level.AirSeconds,
+			LongestTwoWheelSeconds = level.LongestTwoWheelSeconds,
+			DistanceMeters = level.DistanceMeters,
+			SurfaceSeconds = level.SurfaceSeconds,
+			WheelSeconds = level.WheelSeconds,
+			ClockAtTargetMs = level.ClockAtTargetMs,
 			Skipped = level.Skipped,
 			FreeSkipped = level.FreeSkipped,
 			Broken = level.LevelBroken,
 			Stopped = level.IsStopped,
 			PersonalBest = level.PersonalBestTime,
 			PlayedMs = level.GetPlayDuration().TotalMilliseconds,
-			TimeBonusMs = level.TimeBonusMs
+			TimeBonusMs = level.TimeBonusMs,
+			Board = level.Board
 		};
 	}
 }

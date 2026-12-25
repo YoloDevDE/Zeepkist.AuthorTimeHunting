@@ -34,4 +34,15 @@ public class HealthStatus
 		CheckedAtUtc = DateTime.UtcNow;
 		Verdict = isUp ? $"up ({latencyMs} ms)" : "down";
 	}
+
+	/// <summary>The same for something asked on this machine, without a request to time.</summary>
+	public void ReportLocal(bool isUp, string detail)
+	{
+		Checked = true;
+		IsUp = isUp;
+		Detail = detail;
+		LatencyMs = 0;
+		CheckedAtUtc = DateTime.UtcNow;
+		Verdict = isUp ? "online" : "offline";
+	}
 }

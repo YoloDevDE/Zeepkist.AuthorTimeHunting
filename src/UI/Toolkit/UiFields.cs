@@ -10,12 +10,41 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Toolkit;
 
-/// <summary>The labeled input rows of the ATH menus: checkboxes, number fields and text fields.</summary>
+/// <summary>
+///     The labeled input rows of the ATH menus: checkboxes, number fields, sliders and text fields. A row drawn for a
+///     config entry, under the pointer or the focus, leaves its label and the entry's description in
+///     <see cref="Pointed" />, for the page to show the way the game's mod settings do.
+/// </summary>
 public static class UiFields
 {
+	/// <summary>Whether each disabled part drawn now is disabled: the rows inside the innermost decide.</summary>
+	private static readonly Stack<bool> _disabled = new();
+
+	/// <summary>The described row under the pointer or the focus this frame, or null. The page clears it each frame.</summary>
+	public static (string Label, string Description)? Pointed { get; set; }
+
+	/// <summary>
+	///     Whether the rows drawn now are grayed out: they show their values but take no input, and the controller
+	///     passes over them. Their description still shows.
+	/// </summary>
+	public static bool Disabled => _disabled.Contains(true);
+
+	/// <summary>Grays out the rows up to <see cref="EndDisabled" /> while <paramref name="disabled" />.</summary>
+	public static void BeginDisabled(ImGui gui, bool disabled)
+	{
+		_disabled.Push(disabled);
+		gui.BeginReadOnly(Disabled);
+	}
+
+	public static void EndDisabled(ImGui gui)
+	{
+		gui.EndReadOnly();
+		_disabled.Pop();
+	}
+
 	public static void Toggle(ImGui gui, string label, ConfigEntry<bool> entry)
 	{
-		bool value = Toggle(gui, label, entry.Value);
+		bool value = Toggle(gui, label, entry.Value, entry.Description.Description);
 
 		if (value == entry.Value)
 		{
@@ -28,12 +57,19 @@ public static class UiFields
 	/// <summary>A checkbox. With the controller, A flips it.</summary>
 	public static bool Toggle(ImGui gui, string label, bool value)
 	{
+		return Toggle(gui, label, value, null);
+	}
+
+	/// <summary>The same, with a description to show while it is pointed at.</summary>
+	public static bool Toggle(ImGui gui, string label, bool value, string description)
+	{
 		ImRect row = UiMetrics.Row(gui, 1.1f);
 		uint id = gui.GetNextControlId();
 
-		UiFocus.Register(id, row);
+		Register(id, row);
 		gui.Checkbox(ref value, label.AsSpan(), row);
 		UiSounds.Add(gui.LastControl);
+		Describe(gui, row, label, description);
 
 		return UiFocus.Accepted(id) ? !value : value;
 	}
@@ -44,6 +80,7 @@ public static class UiFields
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
 
 		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, entry.Description.Description);
 
 		string value = entry.Value;
 
@@ -55,7 +92,7 @@ public static class UiFields
 
 	public static void Number(ImGui gui, string label, ConfigEntry<int> entry, int step, int min, int max)
 	{
-		int value = Number(gui, label, entry.Value, step, min, max);
+		int value = Number(gui, label, entry.Value, step, min, max, "", entry.Description.Description);
 
 		if (value == entry.Value)
 		{
@@ -65,15 +102,45 @@ public static class UiFields
 		entry.Value = value;
 	}
 
-	public static int Number(ImGui gui, string label, int value, int step, int min, int max)
+	/// <summary>
+	///     A label, a slider from <paramref name="min" /> to <paramref name="max" /> and the value after it. With the
+	///     controller, left and right move it by <paramref name="step" />. Says whether it moved.
+	/// </summary>
+	public static bool Slider(ImGui gui, string label, ConfigEntry<int> entry, int step, int min, int max,
+		string unit)
 	{
-		return Number(gui, label, value, step, min, max, "");
+		int moved = Slider(gui, label, entry.Value, step, min, max, $"{entry.Value}{unit}",
+			entry.Description.Description);
+
+		if (moved == entry.Value)
+		{
+			return false;
+		}
+
+		entry.Value = moved;
+
+		return true;
+	}
+
+	/// <summary>
+	///     Leaves the row's label and description in <see cref="Pointed" /> while the pointer is anywhere on the row,
+	///     its label too, or the focus is in it. A row scrolled out of sight is not pointed at.
+	/// </summary>
+	public static void Describe(ImGui gui, ImRect row, string label, string description)
+	{
+		if (string.IsNullOrEmpty(description) || !PointedAt(gui, row))
+		{
+			return;
+		}
+
+		Pointed = (label, description);
 	}
 
 	/// <summary>
 	///     A label, a narrow number field and a hint after it. With the controller, left and right step the number.
 	/// </summary>
-	public static int Number(ImGui gui, string label, int value, int step, int min, int max, string hint)
+	public static int Number(ImGui gui, string label, int value, int step, int min, int max, string hint,
+		string description)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
@@ -81,10 +148,11 @@ public static class UiFields
 			out ImRect hintRect);
 		uint id = gui.GetNextControlId();
 
-		UiFocus.Register(id, row);
+		Register(id, row);
 		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
 		ImNumericEdit.NumericEdit(gui, id, ref value, fieldRect, "0".AsSpan(), step, min, max);
 		UiText.Left(gui, hint, Color.Style.Text.Muted, hintRect);
+		Describe(gui, row, label, description);
 
 		return Mathf.Clamp(value + UiFocus.Nudge(id) * step, min, max);
 	}
@@ -93,15 +161,24 @@ public static class UiFields
 	///     A label and its options side by side, the chosen one filled. With the controller, left and right move the
 	///     choice.
 	/// </summary>
-	public static T Choice<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name)
+	public static T Choice<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
+		string description)
+	{
+		return Choice(gui, label, value, options, name, null, description);
+	}
+
+	/// <summary>The same, each option with a picture before its name, like a medal. A null picture is left out.</summary>
+	public static T Choice<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
+		Func<T, Texture2D> picture, string description)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
 		uint id = gui.GetNextControlId();
 		int chosen = Math.Max(0, options.ToList().IndexOf(value));
 
-		UiFocus.Register(id, row);
+		Register(id, row);
 		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, description);
 
 		int picked = Mathf.Clamp(chosen + UiFocus.Nudge(id), 0, options.Count - 1);
 
@@ -109,44 +186,133 @@ public static class UiFields
 		{
 			ImRect option = UiWidgets.Column(gui, valueRect, index, options.Count);
 
-			picked = Option(gui, option, name(options[index]), index == chosen) ? index : picked;
+			Texture2D shown = picture?.Invoke(options[index]);
+
+			picked = PictureOption(gui, option, name(options[index]), shown, index == chosen) ? index : picked;
 		}
 
 		return options[picked];
 	}
 
 	/// <summary>
-	///     A number field that only takes the given steps, lowest first. Arrows and the controller move it to the next
-	///     step; a typed number goes on to the next step in the direction it moved.
+	///     A label and its options side by side, any number of them filled. Each option is a button of its own, so the
+	///     controller moves between them and A presses one.
 	/// </summary>
-	public static int Steps(ImGui gui, string label, int value, IReadOnlyList<int> steps)
+	/// <returns>The index of the option pressed this frame, or -1.</returns>
+	public static int Toggles<T>(ImGui gui, string label, IReadOnlyList<T> options, Func<T, bool> lit,
+		Func<T, string> name, string description)
 	{
-		return Steps(gui, label, value, steps, "");
-	}
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+		int pressed = -1;
 
-	/// <summary>The same, with a hint after the field.</summary>
-	public static int Steps(ImGui gui, string label, int value, IReadOnlyList<int> steps, string hint)
-	{
-		int typed = Number(gui, label, value, 1, steps[0], steps[steps.Count - 1], hint);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, description);
 
-		if (typed > value)
+		for (int index = 0; index < options.Count; index++)
 		{
-			return steps.First(step => step >= typed);
+			ImRect option = UiWidgets.Column(gui, valueRect, index, options.Count);
+			uint id = gui.GetNextControlId();
+
+			Register(id, option);
+
+			if (!Option(gui, id, option, name(options[index]), lit(options[index])) && !UiFocus.Accepted(id))
+			{
+				continue;
+			}
+
+			pressed = index;
 		}
 
-		if (typed < value)
-		{
-			return steps.Last(step => step <= typed);
-		}
-
-		return value;
+		return pressed;
 	}
 
-	/// <summary>One option of a <see cref="Choice{T}" />: a plain button, filled with the accent while chosen.</summary>
-	private static bool Option(ImGui gui, ImRect rect, string label, bool chosen)
+	/// <summary>
+	///     A slider over the given steps, lowest first, with the step it stands on after it in <paramref name="name" />'s
+	///     words. With the controller, left and right move it one step.
+	/// </summary>
+	public static int Steps(ImGui gui, string label, int value, IReadOnlyList<int> steps, Func<int, string> name,
+		string description)
+	{
+		int index = steps.ToList().IndexOf(steps.OrderBy(step => Math.Abs(step - value)).First());
+
+		return steps[Slider(gui, label, index, 1, 0, steps.Count - 1, name(steps[index]), description)];
+	}
+
+	/// <summary>
+	///     A label, a slider from <paramref name="min" /> to <paramref name="max" /> and <paramref name="shown" /> after
+	///     it. With the controller, left and right move it by <paramref name="step" />.
+	/// </summary>
+	public static int Slider(ImGui gui, string label, int value, int step, int min, int max, string shown,
+		string description)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+		ImRect sliderRect = valueRect.TakeLeft(valueRect.W - row.H * 4f, gui.Style.Layout.InnerSpacing,
+			out ImRect numberRect);
+		uint id = gui.GetNextControlId();
+		float moved = value;
+
+		Register(id, row);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		gui.Slider(ref moved, min, max, sliderRect, step);
+		UiText.Left(gui, shown, Disabled ? Color.Style.Text.Muted : Color.Style.Text.Default, numberRect);
+		Describe(gui, row, label, description);
+
+		return Mathf.Clamp(Mathf.RoundToInt(moved) + UiFocus.Nudge(id) * step, min, max);
+	}
+
+	private static bool PointedAt(ImGui gui, ImRect row)
+	{
+		if (UiFocus.Active)
+		{
+			return UiFocus.FocusedIn(row);
+		}
+
+		Vector2 mouse = gui.Input.MousePosition;
+		ImCanvasSettings settings = gui.Canvas.GetActiveSettingsCopy();
+
+		return row.Contains(mouse) && (!settings.ClipRect.Enabled || settings.ClipRect.Rect.Contains(mouse));
+	}
+
+	/// <summary>Puts a row in the controller's reach, unless it is grayed out.</summary>
+	private static void Register(uint id, ImRect rect)
+	{
+		if (Disabled)
+		{
+			return;
+		}
+
+		UiFocus.Register(id, rect);
+	}
+
+	/// <summary>An option with its picture and name side by side in its middle, or only its name without a picture.</summary>
+	private static bool PictureOption(ImGui gui, ImRect rect, string label, Texture2D picture, bool chosen)
 	{
 		uint id = gui.GetNextControlId();
 
+		if (picture == null)
+		{
+			return Option(gui, id, rect, label, chosen);
+		}
+
+		bool pressed = Option(gui, id, rect, "", chosen);
+		float size = rect.H * 0.7f;
+		float text = gui.Style.Layout.TextSize;
+		float words = Mathf.Min(UiText.Width(gui, label, text), rect.W - size * 1.4f);
+		float left = rect.Center.x - (size * 1.2f + words) * 0.5f;
+		Color32 colour = chosen ? Color.Style.Surface.White : Color.Style.Text.Default;
+		Color32 shownColour = Disabled ? Color.Style.Text.Muted : colour;
+
+		gui.Image(picture, new ImRect(left, rect.Center.y - size * 0.5f, size, size), true);
+		UiText.Draw(gui, label, shownColour, new ImRect(left + size * 1.2f, rect.Y, words, rect.H), text, 0f);
+
+		return pressed;
+	}
+
+	/// <summary>One option of a row of options: a plain button, filled with the accent while chosen.</summary>
+	public static bool Option(ImGui gui, uint id, ImRect rect, string label, bool chosen)
+	{
 		UiSounds.Add(id);
 
 		if (!chosen)

@@ -135,7 +135,7 @@ public class RunReportView
 			TargetName = string.IsNullOrWhiteSpace(record.TargetName) ? "Author Time" : record.TargetName,
 			Goal = Medal(record.Goal, HuntMedal.Author),
 			SkipMedal = Medal(record.SkipMedal, HuntMedal.Gold),
-			Headline = record.AuthorMedals == 1 ? "1 author time" : $"{record.AuthorMedals} author times",
+			Headline = GoalHeadline(record.AuthorMedals, Medal(record.Goal, HuntMedal.Author)),
 			PlayerName = Name(record.PlayerName),
 			History = [],
 			AuthorMedals = record.AuthorMedals,
@@ -184,6 +184,14 @@ public class RunReportView
 		return this;
 	}
 
+	/// <summary>Puts other trophies on the report, such as made-up ones to test the recap with.</summary>
+	public RunReportView WithAwards(IReadOnlyList<RunAward> awards)
+	{
+		Awards = awards;
+
+		return this;
+	}
+
 	/// <summary>The RECORDS card as it was saved, or none for a run saved before it was kept.</summary>
 	private static ReportSection[] RecordsSection(List<ReportRowRecord> rows)
 	{
@@ -202,8 +210,8 @@ public class RunReportView
 
 	private static RunAward ToAward(RunAwardRecord award)
 	{
-		return new RunAward(award.Title, award.Value, award.Caption, award.Detail, LevelUidsOf(award),
-			RecordColours.FromHex(award.Colour, Color.Style.Text.Default), award.Fun);
+		return new RunAward(TrophyCatalog.Named(award.Title, award.Fun), award.Value, award.Caption, award.Detail,
+			LevelUidsOf(award), RecordColours.FromHex(award.Colour, Color.Style.Text.Default));
 	}
 
 	/// <summary>A trophy saved before a trophy could have several levels kept its one level on its own.</summary>
@@ -313,6 +321,17 @@ public class RunReportView
 		return durationMs > 0d ? TimeSpan.FromMilliseconds(durationMs).ToFormattedString() : "No clock";
 	}
 
+	/// <summary>How many of its goal medal a stored run took: author times as before, any other medal by its name.</summary>
+	private static string GoalHeadline(int count, HuntMedal goal)
+	{
+		if (goal == HuntMedal.Author)
+		{
+			return count == 1 ? "1 author time" : $"{count} author times";
+		}
+
+		return $"{count} {RunSettings.NameOf(goal)}";
+	}
+
 	private static string Headlines(AthCtx ctx)
 	{
 		if (ctx.AuthorMedals == 0)
@@ -347,6 +366,7 @@ public class RunReportView
 			rows[i] = new HistoryRow(record,
 				record.EndedAt.ToString("yyyy-MM-dd HH:mm"),
 				ModeText(record),
+				Medal(record.Goal, HuntMedal.Author),
 				record.AuthorMedals,
 				record.GoldMedals,
 				record.Penalties,
@@ -362,22 +382,22 @@ public class RunReportView
 	{
 		List<ReportRow> rows =
 		[
-			new("One-Shot ATs", stats.OneShotAuthorTimes.ToString(), Color.Style.Status.Positive),
-			new("Avg. Attempts per AT", stats.AverageAttemptsPerAuthorTime.ToString("F1")),
-			new("Avg. Time per AT", stats.AverageTimePerAuthorTime.ToFormattedString()),
+			new("First-Try Targets", stats.OneShotAuthorTimes.ToString(), Color.Style.Status.Positive),
+			new("Tries per Target", stats.AverageAttemptsPerAuthorTime.ToString("F1")),
+			new("Time per Target", stats.AverageTimePerAuthorTime.ToFormattedString()),
 			new("Time Wasted", stats.TotalTimeWasted.ToFormattedString(), Color.Style.Status.Bad)
 		];
 
 		if (stats.BiggestTimeSink != null)
 		{
-			rows.Add(new ReportRow("Biggest Time Sink",
+			rows.Add(new ReportRow("Most Time on One Level",
 				$"{stats.BiggestTimeSink.Name} ({stats.BiggestTimeSink.GetPlayDuration().ToFormattedString()})",
 				Color.Style.Status.Bad));
 		}
 
 		if (stats.EasiestBeatenLevel != null)
 		{
-			rows.Add(new ReportRow("Easiest Level",
+			rows.Add(new ReportRow("Fewest Tries",
 				$"{stats.EasiestBeatenLevel.Name} ({stats.EasiestBeatenLevel.Attempt} attempts)",
 				Color.Style.Status.Positive));
 		}

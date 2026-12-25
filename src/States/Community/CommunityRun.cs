@@ -185,7 +185,7 @@ public class CommunityRun : IHuntRun
 		if (message.Overtime && !Ctx.Overtime)
 		{
 			Ctx.Overtime = true;
-			_services.Sounds.Go();
+			_services.Sounds.Overtime();
 		}
 
 		if (!message.IsOver || Ctx.IsOver)
@@ -267,7 +267,7 @@ public class CommunityRun : IHuntRun
 		}
 
 		_lastClockBeep = second;
-		_services.Sounds.Lamp();
+		_services.Sounds.LastTenSeconds();
 	}
 
 	/// <summary>The last ten seconds of a snipe window, one tick each.</summary>
@@ -295,7 +295,7 @@ public class CommunityRun : IHuntRun
 		}
 
 		_lastSnipeBeep = second;
-		_services.Sounds.Tick();
+		_services.Sounds.SnipeTick();
 	}
 
 	private void StartLevel(CommunityMessage message)

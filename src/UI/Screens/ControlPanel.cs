@@ -155,10 +155,13 @@ public static class ControlPanel
 		ChatApi.SendMessage("/fs");
 	}
 
-	/// <summary>Pause while the clock counts, Resume while it is paused - for a player who may act on the hunt.</summary>
+	/// <summary>
+	///     Pause while the clock counts, Resume while it is paused - for a player who may act on the hunt, under rules
+	///     that allow a pause.
+	/// </summary>
 	public static bool CanPause(RunHudView view)
 	{
-		return view.Controls && (Counting(view) || view.Paused);
+		return view.Controls && view.PauseAllowed && (Counting(view) || view.Paused);
 	}
 
 	/// <summary>

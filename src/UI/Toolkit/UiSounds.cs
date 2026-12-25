@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using FMODSyntax;
 using Imui.Core;
 
 namespace AuthorTimeHunting.UI.Toolkit;
@@ -58,7 +57,7 @@ public static class UiSounds
 			return;
 		}
 
-		AudioEvents.MenuHover1.Play();
+		Plugin.Instance.Services.Sounds.MenuHover();
 	}
 
 	private static void Click()
@@ -68,7 +67,7 @@ public static class UiSounds
 			return;
 		}
 
-		AudioEvents.MenuClick.Play();
+		Plugin.Instance.Services.Sounds.MenuClick();
 	}
 
 	private static bool Muted()

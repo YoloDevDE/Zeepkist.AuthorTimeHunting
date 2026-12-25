@@ -4,6 +4,7 @@ using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
+using Steamworks;
 using ZeepkistNetworking;
 using ZeepSDK.Level;
 
@@ -17,6 +18,7 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		{
 			LevelScriptableObject level = LevelApi.CurrentLevel;
 			AthController.Ctx.InitializingNewLevel(level, AthController.RandomLevels.Drawn(level.UID));
+			_ = LoadBoardAsync(AthController.Ctx.CurrentLevel);
 		}
 		catch (Exception e)
 		{
@@ -51,6 +53,42 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 			$"StateAthWaitingForFirstRun: '{level.Name}' has gold {level.GoldTime} under author {level.AuthorTime}, writing it off as broken.");
 		FrogNotification.Warn("Gold is faster than the author time - skipped as broken", 4f);
 		AthRequests.SkipBroken();
+	}
+
+	/// <summary>Asks GTR about the level once, on arrival, before the player's own runs can change its record.</summary>
+	private async Task LoadBoardAsync(Level level)
+	{
+		if (level == null || level.Board != null)
+		{
+			return;
+		}
+
+		try
+		{
+			level.Board = await BoardOf(level);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"StateAthWaitingForFirstRun: No GTR board for '{level.Name}': {e.Message}");
+		}
+	}
+
+	private async Task<LevelBoard> BoardOf(Level level)
+	{
+		LevelBoard board = await AthController.Services.GraphQL.GetBoardAsync(level.LevelUid);
+
+		if (board == null)
+		{
+			return null;
+		}
+
+		string you = SteamClient.IsValid ? SteamClient.SteamId.Value.ToString() : null;
+
+		board.HeldByYou = you != null && board.WorldRecordHolderId == you;
+		board.MadeByYou = you != null && board.AuthorId == you;
+		board.BigThree.Remove(you ?? "");
+
+		return board;
 	}
 
 	private async Task AddLevelAsync()

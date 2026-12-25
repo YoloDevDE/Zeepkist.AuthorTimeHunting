@@ -302,7 +302,7 @@ public class GamemodeRegistry
 					+ "fastest, and the most points win. It runs in the lobby you host, or opens a public one. Only you "
 					+ "need the mod.", "Every player for themselves.", UiIcon.People,
 					CommunityHunt(MultiplayerMode.Free4All))
-			]);
+			]) { ComingSoon = ["Duel Mode (Coming soon, sorry Sandals I know you are waiting :( )"] };
 	}
 
 	/// <summary>The default's rules for the whole lobby.</summary>

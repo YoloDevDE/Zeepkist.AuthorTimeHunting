@@ -14,7 +14,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     Whether the things a hunt depends on are actually there: the two backends, and where
+///     Whether the things a hunt depends on are actually there: GTR, Steam, and where
 ///     the level under the wheels came from.
 /// </summary>
 public class StatusWindow : IZeepGUIDrawer
@@ -116,6 +116,8 @@ public class StatusWindow : IZeepGUIDrawer
 		UiWidgets.BeginLines(gui);
 		DrawHealth(gui, health.GraphQl);
 		DrawHealth(gui, health.Gtr);
+		DrawHealth(gui, health.Steam);
+		DrawHealth(gui, health.Zeepkist);
 		gui.EndTable();
 
 		if (gui.Button((health.IsChecking ? "Checking..." : "Check again").AsSpan()))

@@ -30,6 +30,24 @@ public abstract class TimeFormatter
 		return $"{timeSpan.Minutes:D2}:{timeSpan.Seconds:D2}.{timeSpan.Milliseconds:D3}";
 	}
 
+	/// <summary>How long ago, in the largest whole unit: "3 years ago", "1 month ago", "12 days ago", "today".</summary>
+	public static string Ago(DateTime when)
+	{
+		int days = (int)(DateTime.UtcNow - when.ToUniversalTime()).TotalDays;
+
+		if (days >= 365)
+		{
+			return Counted(days / 365, "year");
+		}
+
+		if (days >= 30)
+		{
+			return Counted(days / 30, "month");
+		}
+
+		return days <= 0 ? "today" : Counted(days, "day");
+	}
+
 	public static string FormatTime(double seconds)
 	{
 		if (seconds < 0)
@@ -50,6 +68,11 @@ public abstract class TimeFormatter
 		}
 
 		return $"{span.Minutes:D2}:{span.Seconds:D2}.{span.Milliseconds:D3}";
+	}
+
+	private static string Counted(int count, string unit)
+	{
+		return count == 1 ? $"1 {unit} ago" : $"{count} {unit}s ago";
 	}
 
 	/// <summary>

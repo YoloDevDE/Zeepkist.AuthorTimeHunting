@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using AuthorTimeHunting.Util;
+using Imui.Controls;
+using Imui.Core;
+using UnityEngine;
+
+namespace AuthorTimeHunting.UI.Toolkit;
+
+/// <summary>
+///     Tabs like a folder's over a page: the open one grows into the folder the page's rows sit in, the others stand
+///     behind it, paler. The mouse clicks them; the controller and the keyboard never land on them but page through
+///     them with LB and RB or Q and E, round from the last to the first.
+/// </summary>
+public class UiTabs
+{
+	/// <summary>How see-through a closed tab is, and one under the pointer, as a share of the folder's own.</summary>
+	private const float _closedShare = 0.45f;
+
+	private const float _hoveredShare = 0.7f;
+
+	/// <summary>How tall the folder was last frame, so it stands behind the rows before they are drawn.</summary>
+	private float _folderHeight;
+
+	/// <summary>Where the folder starts: the bottom of the tabs.</summary>
+	private float _folderTop;
+
+	/// <summary>Draws the tabs and the folder behind the rows that follow. Call <see cref="End" /> after the rows.</summary>
+	/// <returns>The tab open from now on.</returns>
+	public T Begin<T>(ImGui gui, IReadOnlyList<T> tabs, T open, Func<T, string> name)
+	{
+		float pad = Pad(gui);
+		ImRect line = UiMetrics.ButtonRow(gui);
+		ImRect row = new(line.X - pad, line.Y, line.W + pad * 2f, line.H);
+		int index = Math.Max(0, IndexOf(tabs, open));
+		int picked = (index + UiFocus.Tab + tabs.Count) % tabs.Count;
+
+		UiFocus.Listen(UiHotkey.Shoulders, "Tabs");
+		_folderTop = row.Y;
+		DrawFolder(gui, row);
+
+		for (int tab = 0; tab < tabs.Count; tab++)
+		{
+			if (!DrawTab(gui, UiWidgets.Column(gui, row, tab, tabs.Count), name(tabs[tab]), tab == index))
+			{
+				continue;
+			}
+
+			picked = tab;
+		}
+
+		gui.AddSpacing(pad);
+
+		return Open(gui, tabs, index, picked);
+	}
+
+	/// <summary>The folder ends a little under the last row drawn since <see cref="Begin{T}" />.</summary>
+	public void End(ImGui gui)
+	{
+		float pad = Pad(gui);
+
+		_folderHeight = _folderTop - gui.Layout.GetContentRect().Y + pad;
+		gui.AddSpacing(pad);
+	}
+
+	/// <summary>The room between the folder's edge and its rows.</summary>
+	private static float Pad(ImGui gui)
+	{
+		return UiMetrics.Gap(gui) * 0.5f;
+	}
+
+	/// <summary>The folder under the tabs, square where the first tab grows out of it.</summary>
+	private void DrawFolder(ImGui gui, ImRect row)
+	{
+		float radius = row.H * 0.3f;
+
+		gui.Canvas.Rect(new ImRect(row.X, row.Y - _folderHeight, row.W, _folderHeight), Color.Style.Surface.Panel,
+			new ImRectRadius(0f, radius, radius, radius));
+	}
+
+	/// <summary>
+	///     A tab, round at the top. The open one is the folder's color with the author purple along its top; the
+	///     others are paler, a little less so under the pointer.
+	/// </summary>
+	/// <returns>True when it was clicked.</returns>
+	private static bool DrawTab(ImGui gui, ImRect rect, string label, bool open)
+	{
+		uint id = gui.GetNextControlId();
+		bool hovered = rect.Contains(gui.Input.MousePosition);
+		float radius = rect.H * 0.3f;
+		Color32 panel = Color.Style.Surface.Panel;
+
+		UiSounds.Add(id);
+
+		bool clicked = gui.InvisibleButton(id, rect);
+
+		if (open)
+		{
+			gui.Canvas.Rect(rect, panel, new ImRectRadius(radius, radius));
+			gui.Canvas.Rect(new ImRect(rect.X + radius, rect.Top - 2f, rect.W - radius * 2f, 2f),
+				Color.Zeepkist.Medal.Author);
+			UiText.Draw(gui, label, Color.Style.Text.Strong, rect, gui.Style.Layout.TextSize, 0.5f);
+
+			return clicked;
+		}
+
+		float share = hovered ? _hoveredShare : _closedShare;
+
+		gui.Canvas.Rect(rect, new Color32(panel.r, panel.g, panel.b, (byte)(panel.a * share)),
+			new ImRectRadius(radius, radius));
+		UiText.Draw(gui, label, hovered ? Color.Style.Text.Default : Color.Style.Text.Muted, rect,
+			gui.Style.Layout.TextSize, 0.5f);
+
+		return clicked;
+	}
+
+	/// <summary>A changed tab starts at the top of the page; one changed by LB or RB also takes the focus there.</summary>
+	private static T Open<T>(ImGui gui, IReadOnlyList<T> tabs, int index, int picked)
+	{
+		if (picked == index)
+		{
+			return tabs[index];
+		}
+
+		gui.SetScrollOffset(Vector2.zero);
+
+		if (UiFocus.Tab != 0)
+		{
+			UiFocus.FocusNext();
+		}
+
+		return tabs[picked];
+	}
+
+	private static int IndexOf<T>(IReadOnlyList<T> tabs, T open)
+	{
+		for (int tab = 0; tab < tabs.Count; tab++)
+		{
+			if (EqualityComparer<T>.Default.Equals(tabs[tab], open))
+			{
+				return tab;
+			}
+		}
+
+		return -1;
+	}
+}

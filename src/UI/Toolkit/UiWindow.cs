@@ -22,10 +22,13 @@ public static class UiWindow
 	/// </summary>
 	public static ImStyleWindow Translucent(ImGui gui)
 	{
-		return Translucent(gui, 1f);
+		return Translucent(gui, UiTheme.IsLight ? _lightOpacity : _darkOpacity);
 	}
 
-	/// <summary>The same with the back thinned further, 0 gone and 1 as the theme has it. The text is untouched.</summary>
+	/// <summary>
+	///     The same with the back as solid as <paramref name="opacity" /> says, 0 gone and 1 fully solid, for a window
+	///     whose opacity is a setting. The text is untouched.
+	/// </summary>
 	public static ImStyleWindow Translucent(ImGui gui, float opacity)
 	{
 		ImStyleWindow previous = gui.Style.Window;
@@ -44,8 +47,6 @@ public static class UiWindow
 
 	private static Color Faded(Color color, float opacity)
 	{
-		float theme = UiTheme.IsLight ? _lightOpacity : _darkOpacity;
-
-		return new Color(color.r, color.g, color.b, color.a * theme * Mathf.Clamp01(opacity));
+		return new Color(color.r, color.g, color.b, color.a * Mathf.Clamp01(opacity));
 	}
 }

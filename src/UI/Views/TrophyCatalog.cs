@@ -1,0 +1,250 @@
+using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.UI.Hud;
+using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.Util;
+using UnityEngine;
+
+namespace AuthorTimeHunting.UI.Views;
+
+/// <summary>
+///     Every trophy there is, in the order a recap hands them out, each with its tier and how to earn it, and the
+///     run's stats after them. Only a hunt on random levels earns them, but the very first hunt: a playlist could be
+///     picked for them.
+/// </summary>
+public static class TrophyCatalog
+{
+	public static readonly TrophyKind Yahtzee = new("YAHTZEE", TrophyTier.Mythic, UiIcon.Dice,
+		"5 levels in a row with a world record, an Apex, an Expert, an Author and a Gold - in any order", false);
+
+	public static readonly TrophyKind Hitman = new("WR HITMAN", TrophyTier.Mythic, UiIcon.Thief,
+		"Take 2 world records or more from the same player", false);
+
+	public static readonly TrophyKind AbsoluteOiia = new("ABSOLUTE OIIA", TrophyTier.Mythic, UiIcon.Tornado,
+		"SPIN SPIN SPIN SPIN SPIN SPIN: spin in the air for 60 seconds in one hunt", true)
+	{
+		Art = new AthImage("AuthorTimeHunting.AbsoluteOiia.jpg")
+	};
+
+	public static readonly TrophyKind Riolu = new("RIOLU", TrophyTier.Mythic, UiIcon.Slow,
+		"Beat a world record without ever going faster than 20 km/h, on a level that takes over 10 seconds", false);
+
+	public static readonly TrophyKind JackOfAllTraitsTwo = new("JACK OF ALL TRAITS II", TrophyTier.Mythic,
+		UiIcon.LayersFull, "Drive on every surface in one hunt, each kind of ice on its own", false);
+
+	public static readonly TrophyKind JackOfAllTraits = new("JACK OF ALL TRAITS", TrophyTier.Legendary, UiIcon.Layers,
+		"Drive on every surface in one hunt: tarmac, grass, sand, soap, wood, mud and ice", false);
+
+	public static readonly TrophyKind JacksonFive = new("THE JACKSON 5", TrophyTier.Legendary, UiIcon.Five,
+		"Beat 5 world records in one hunt, each held by a different player", false);
+
+	public static readonly TrophyKind BigThree = new("THE BIG 3", TrophyTier.Legendary, UiIcon.Three,
+		"Beat Kernkob, justMaki and ZOMAN on a level all three have a time on", false);
+
+	public static readonly TrophyKind Purist = new("PURIST", TrophyTier.Legendary, UiIcon.Shield,
+		"Take 15 targets or more and never skip or write a level off", false);
+
+	public static readonly TrophyKind SkyHigh =
+		new("SKY HIGH", TrophyTier.Epic, UiIcon.Cloud, "Beat a medal 3 steps above the hunt's goal", false);
+
+	public static readonly TrophyKind Unbeaten =
+		new("UNBEATEN", TrophyTier.Epic, UiIcon.Gem, "Beat an author time nobody had beaten", false);
+
+	public static readonly TrophyKind Overtime =
+		new("OVERTIME HERO", TrophyTier.Rare, UiIcon.Alarm, "Take a target after the clock ran out", false);
+
+	public static readonly TrophyKind PhotoFinish = new("PHOTO FINISH", TrophyTier.Legendary, UiIcon.Camera,
+		"Take a target by a thousandth of a second or less", false);
+
+	public static readonly TrophyKind CrushedIt = new("CRUSHED IT", TrophyTier.Epic, UiIcon.Hammer,
+		"Take a target at least 10% faster than the author time", false);
+
+	public static readonly TrophyKind TopGun = new("TOP GUN", TrophyTier.Epic, UiIcon.Jet,
+		"Break the sound barrier: drive faster than 1235 km/h", false);
+
+	public static readonly TrophyKind FirstHunt = new("1ST TIME ATH", TrophyTier.Epic, UiIcon.Balloon,
+		"Play Author Time Hunting for the first time - any hunt, anywhere", false)
+	{
+		Art = new AthImage("AuthorTimeHunting.Thumbnail.png")
+	};
+
+	public static readonly TrophyKind Sightseer = new("SIGHTSEER", TrophyTier.Epic, UiIcon.Binoculars,
+		"Spend 5 minutes in photo mode in one hunt, outside an ATH Pause", false);
+
+	public static readonly TrophyKind Toboggan = new("TOBOGGAN", TrophyTier.Epic, UiIcon.Snow,
+		"Finish a level with no wheel left", false);
+
+	public static readonly TrophyKind Comeback = new("COMEBACK", TrophyTier.Legendary, UiIcon.Climb,
+		"Take a target in the clock's last 10 seconds", false);
+
+	public static readonly TrophyKind Marathon =
+		new("MARATHON", TrophyTier.Rare, UiIcon.Signpost, "Play 50 levels or more in one hunt", false);
+
+	public static readonly TrophyKind Daredevil = new("DAREDEVIL", TrophyTier.Rare, UiIcon.Sunglasses,
+		"Take a target on a level you crashed on 10 times or more", false);
+
+	public static readonly TrophyKind Sleeptime = new("SLEEPTIME", TrophyTier.Rare, UiIcon.Sleep,
+		"Take an ATH Pause of 5 minutes or more", true);
+
+	public static readonly TrophyKind WheelieKing = new("WHEELIE KING", TrophyTier.Rare, UiIcon.Bicycle,
+		"Drive on just 2 wheels for 10 seconds in one go", false);
+
+	public static readonly TrophyKind FrequentFlyer = new("FREQUENT FLYER", TrophyTier.Rare, UiIcon.PaperPlane,
+		"Spend 5 minutes in the air in one hunt", false);
+
+	public static readonly TrophyKind UnderArrest = new("UNDER ARREST", TrophyTier.Rare, UiIcon.ArmsUp,
+		"Keep your arms up for 3 minutes in one hunt", false);
+
+	public static readonly TrophyKind HateOnFirstSight = new("HATE ON FIRST SIGHT", TrophyTier.Rare, UiIcon.Heartbreak,
+		"Skip a level within 10 seconds of arriving on it", true);
+
+	public static readonly TrophyKind AboveGoal =
+		new("ABOVE AND BEYOND", TrophyTier.Uncommon, UiIcon.Rocket, "Beat a medal above the hunt's goal", false);
+
+	public static readonly TrophyKind Pioneer = new("PIONEER", TrophyTier.Uncommon, UiIcon.Compass,
+		"Finish a level nobody has a record on, outside Uncharted", false);
+
+	public static readonly TrophyKind NeverGiveUp = new("NEVER GIVE UP", TrophyTier.Uncommon, UiIcon.Fire,
+		"Take a target after 30 attempts or more", false);
+
+	public static readonly TrophyKind Spotless = new("SPOTLESS", TrophyTier.Uncommon, UiIcon.Sparkles,
+		"Take 10 targets without a crash or a lost wheel", false);
+
+	public static readonly TrophyKind FanClub =
+		new("FAN CLUB", TrophyTier.Uncommon, UiIcon.Heart, "Take 3 targets by the same author", false);
+
+	public static readonly TrophyKind NightOwl = new("NIGHT OWL", TrophyTier.Uncommon, UiIcon.Coffee,
+		"Finish a hunt between midnight and 5 in the morning", false);
+
+	public static readonly TrophyKind Flatliner =
+		new("FLATLINER", TrophyTier.Common, UiIcon.Flatline, "Miss 3 levels in a row", true);
+
+	public static readonly TrophyKind StayHydrated = new("STAY HYDRATED!", TrophyTier.Common, UiIcon.Droplet,
+		"Take an ATH Pause of 30 seconds or more", true);
+
+	public static readonly TrophyKind OwnMap = new("I WAS HERE WHEN IT WAS WRITTEN", TrophyTier.Uncommon, UiIcon.Pencil,
+		"Get one of your own levels in a hunt on fully random levels", true);
+
+	public static readonly TrophyKind Stubborn = new("STUBBORN", TrophyTier.Uncommon, UiIcon.Angry,
+		"Miss a target after 25 attempts or more", true);
+
+	public static readonly TrophyKind Haunted =
+		new("HAUNTED", TrophyTier.Uncommon, UiIcon.Moon, "Miss 2 levels by the same author", true);
+
+	public static readonly TrophyKind GgEz =
+		new("GG EZ", TrophyTier.Uncommon, UiIcon.One, "Take a target on the first attempt", false);
+
+	public static readonly TrophyKind Streak =
+		new("HOT STREAK", TrophyTier.Common, UiIcon.Lightning, "Take 3 targets in a row", false);
+
+	public static readonly TrophyKind Globetrotter = new("GLOBETROTTER", TrophyTier.Common, UiIcon.Globe,
+		"Play levels by 10 different authors in one hunt", false);
+
+	public static readonly TrophyKind RunnerUp =
+		new("RUNNER-UP", TrophyTier.Common, UiIcon.Award, "Leave a level with the free-skip medal only", true);
+
+	public static readonly TrophyKind TimeSink =
+		new("TIME SINK", TrophyTier.Common, UiIcon.Hourglass, "Spend 5 minutes or more on one level", true);
+
+	public static readonly TrophyKind SkipHappy =
+		new("SKIP HAPPY", TrophyTier.Common, UiIcon.Skip, "Pay for 3 skips in one hunt", true);
+
+	public static readonly TrophyKind WrittenOff =
+		new("WRITTEN OFF", TrophyTier.Common, UiIcon.Trash, "Write a level off as broken", true);
+
+	public static readonly TrophyKind Crashes = new("CRASH TEST DUMMY", TrophyTier.Common, UiIcon.Cone, "Crash", true);
+
+	public static readonly TrophyKind Wheels = new("WHEEL COLLECTOR", TrophyTier.Common, UiIcon.Wheel, "Lose a wheel", true);
+
+	public static readonly TrophyKind ClosestWin = new("CLOSEST WIN", TrophyTier.Stats, UiIcon.Closer,
+		"The target you beat by the smallest gap", false);
+
+	public static readonly TrophyKind BiggestWin = new("BIGGEST WIN", TrophyTier.Stats, UiIcon.Wider,
+		"The target you beat by the biggest gap", false);
+
+	public static readonly TrophyKind Speedrun = new("SPEEDRUNNER", TrophyTier.Stats, UiIcon.Stopwatch,
+		"The target you took the quickest, from arriving on the level", false);
+
+	public static readonly TrophyKind TopSpeed = new("TOP SPEED", TrophyTier.Stats, UiIcon.Speedometer,
+		"The fastest you went through a checkpoint", false);
+
+	public static readonly TrophyKind SoClose = new("SO CLOSE", TrophyTier.Stats, UiIcon.Bullseye,
+		"The target you missed by the smallest gap", false);
+
+	public static readonly TrophyKind TriesPerTarget = new("TRIES PER TARGET", TrophyTier.Stats, UiIcon.Repeat,
+		"How many attempts a target took you, on average", false);
+
+	public static readonly TrophyKind TimePerTarget = new("TIME PER TARGET", TrophyTier.Stats, UiIcon.History,
+		"How long a target took you, on average, from arriving on the level", false);
+
+	public static readonly TrophyKind MostCrashes =
+		new("MOST CRASHES", TrophyTier.Stats, UiIcon.Octagon, "The level you crashed on the most", false);
+
+	public static readonly TrophyKind Distance =
+		new("DISTANCE", TrophyTier.Stats, UiIcon.Rulers, "How far you drove in this hunt", false);
+
+	public static readonly TrophyKind SurfacesDriven = new("SURFACES", TrophyTier.Stats, UiIcon.Pie,
+		"Which surfaces you drove on, and how much of your time on the ground each took", false);
+
+	public static readonly TrophyKind OnWheels = new("ON WHEELS", TrophyTier.Stats, UiIcon.Bars,
+		"How much of your time you spent on 4, 3, 2 or 1 wheels, or in the air", false);
+
+	public static readonly TrophyKind LongestAirtime = new("LONGEST AIRTIME", TrophyTier.Stats, UiIcon.Feather,
+		"Your longest time in the air in one go, all wheels off the ground", false);
+
+	public static readonly IReadOnlyList<TrophyKind> All =
+	[
+		Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia,
+		JackOfAllTraits, JacksonFive, BigThree, PhotoFinish, Purist, Comeback,
+		SkyHigh, Unbeaten, CrushedIt, TopGun, FirstHunt, Toboggan, Sightseer,
+		Overtime, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateOnFirstSight, Sleeptime,
+		AboveGoal, Pioneer, NeverGiveUp, Spotless, FanClub, NightOwl, GgEz, OwnMap, Stubborn, Haunted,
+		Streak, Globetrotter, RunnerUp, TimeSink, SkipHappy, WrittenOff, Crashes, Wheels, Flatliner, StayHydrated,
+		ClosestWin, BiggestWin, Speedrun, TopSpeed, SoClose, TriesPerTarget, TimePerTarget, MostCrashes, LongestAirtime,
+		Distance, SurfacesDriven, OnWheels
+	];
+
+	/// <summary>Every trophy the collection shows and counts: all of them, the stats aside.</summary>
+	public static readonly IReadOnlyList<TrophyKind> Collectible = All.Where(kind => kind.Tier != TrophyTier.Stats)
+		.ToList();
+
+	/// <summary>The titles trophies were stored under before they were renamed, and their names now.</summary>
+	private static readonly Dictionary<string, string> _renamed = new()
+	{
+		["UNCHARTED"] = "PIONEER", ["RECORD THIEF"] = "WR HITMAN", ["FIRST TRY"] = "GG EZ"
+	};
+
+	/// <summary>The trophy a stored run calls <paramref name="title" />; one no longer handed out stays common.</summary>
+	public static TrophyKind Named(string title, bool fun)
+	{
+		string current = CurrentTitle(title);
+
+		return All.FirstOrDefault(kind => kind.Title == current) ??
+		       new TrophyKind(current, TrophyTier.Common, UiIcon.Trophy, "", fun);
+	}
+
+	/// <summary>The title a trophy goes by now, for one stored under an older name.</summary>
+	public static string CurrentTitle(string title)
+	{
+		if (title == null || !_renamed.ContainsKey(title))
+		{
+			return title;
+		}
+
+		return _renamed[title];
+	}
+
+	public static Color32 ColorOf(TrophyTier tier)
+	{
+		return tier switch
+		{
+			TrophyTier.Uncommon => Color.Style.Tier.Uncommon,
+			TrophyTier.Rare => Color.Style.Tier.Rare,
+			TrophyTier.Epic => Color.Style.Tier.Epic,
+			TrophyTier.Legendary => Color.Style.Tier.Legendary,
+			TrophyTier.Mythic => Color.Style.Tier.Mythic,
+			TrophyTier.Stats => Color.Style.Tier.Stats,
+			_ => Color.Style.Tier.Common
+		};
+	}
+}

@@ -7,6 +7,8 @@ public enum AthMenuPage
 	Play,
 	History,
 	Recap,
+	Trophies,
 	Settings,
+	Credits,
 	Exit
 }

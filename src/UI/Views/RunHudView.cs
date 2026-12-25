@@ -44,6 +44,9 @@ public class RunHudView
 	/// <summary>Whether this player may act on the hunt: always in singleplayer, only the host in a Community Hunt.</summary>
 	public bool Controls { get; private set; }
 
+	/// <summary>Whether the rules let ATH Pause stop the clock at all.</summary>
+	public bool PauseAllowed { get; private set; }
+
 	/// <summary>The clock ran out mid-attempt: the attempt still counts, a respawn ends the run.</summary>
 	public bool Overtime { get; private set; }
 
@@ -102,6 +105,9 @@ public class RunHudView
 	/// <summary>The day the level went up on the workshop, or null when the backend never said.</summary>
 	public string Released { get; private set; }
 
+	/// <summary>How long ago the level went up: "3 years ago". Null with <see cref="Released" />.</summary>
+	public string ReleasedAgo { get; private set; }
+
 	/// <summary>Whether the gold time is already in the bag, which is what stops it being a target.</summary>
 	public bool SkipOwned { get; private set; }
 
@@ -156,6 +162,7 @@ public class RunHudView
 		{
 			HasLevel = true,
 			Controls = true,
+			PauseAllowed = ctx.Settings.PauseAllowed,
 			Paused = paused,
 			Overtime = ctx.Overtime,
 			Over = ctx.IsOver,
@@ -183,6 +190,7 @@ public class RunHudView
 			Goal = ctx.Settings.Goal,
 			SkipMedal = ctx.Settings.SkipMedal,
 			Released = ReleasedOf(run, level),
+			ReleasedAgo = ReleasedAgoOf(run, level),
 			SkipOwned = level.SecondAcquired,
 			TargetOwned = level.TargetAcquired
 		};
@@ -216,6 +224,7 @@ public class RunHudView
 		{
 			HasLevel = true,
 			Controls = controls,
+			PauseAllowed = ctx.Settings.PauseAllowed,
 			Paused = message.Paused,
 			Overtime = message.Overtime,
 			Over = message.IsOver,
@@ -252,12 +261,20 @@ public class RunHudView
 		return created?.ToString("yyyy-MM-dd");
 	}
 
+	private static string ReleasedAgoOf(AthController run, Level level)
+	{
+		DateTime? created = run.Drawn(level.LevelUid)?.CreatedAt;
+
+		return created == null ? null : TimeFormatter.Ago(created.Value);
+	}
+
 	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
 	private static RunHudView Waiting(AthCtx ctx, TimeSpan clock, double budget, bool timed, bool controls)
 	{
 		return new RunHudView
 		{
 			Controls = controls,
+			PauseAllowed = ctx.Settings.PauseAllowed,
 			Timed = timed,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
 			TimeColour = Color.Style.Text.Muted,

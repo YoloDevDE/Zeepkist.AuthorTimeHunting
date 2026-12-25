@@ -446,16 +446,14 @@ public static class UiWidgets
 
 		try
 		{
-			pressed = gui.Button(id, label.AsSpan(), rect) || UiFocus.Accepted(id);
+			pressed = gui.Button(id, ReadOnlySpan<char>.Empty, rect) || UiFocus.Accepted(id);
 		}
 		finally
 		{
 			gui.Style.Button = previous;
 		}
 
-		float inset = rect.H * 0.25f;
-		UiIcons.Draw(gui, new ImRect(rect.X + inset, rect.Y + inset, rect.H - inset * 2f, rect.H - inset * 2f), icon,
-			Color.Style.Surface.White);
+		DrawIconLabel(gui, rect, icon, label, Color.Style.Surface.White);
 
 		return pressed;
 	}
@@ -777,12 +775,22 @@ public static class UiWidgets
 
 	private static void DrawDisabled(ImGui gui, ImRect rect, UiIcon icon, string label)
 	{
-		float inset = rect.H * 0.25f;
-
 		gui.Canvas.Rect(rect, Color.Style.Surface.Track, rect.H * 0.2f);
+		DrawIconLabel(gui, rect, icon, label, Color.Style.Text.Muted);
+	}
+
+	/// <summary>
+	///     The icon at the left of a button and its label in the room right of it, centered there and shrunk to fit,
+	///     so a narrow button never draws the two over each other.
+	/// </summary>
+	private static void DrawIconLabel(ImGui gui, ImRect rect, UiIcon icon, string label, Color32 colour)
+	{
+		float inset = rect.H * 0.25f;
+		ImRect words = new(rect.X + rect.H, rect.Y, rect.W - rect.H - inset, rect.H);
+
 		UiIcons.Draw(gui, new ImRect(rect.X + inset, rect.Y + inset, rect.H - inset * 2f, rect.H - inset * 2f), icon,
-			Color.Style.Text.Muted);
-		UiText.Centre(gui, label, Color.Style.Text.Muted, rect, gui.Style.Layout.TextSize);
+			colour);
+		UiText.Centre(gui, label, colour, words, UiText.Fit(gui, label, gui.Style.Layout.TextSize, words.W));
 	}
 
 	private static Color32 Lighten(Color32 colour, float factor)

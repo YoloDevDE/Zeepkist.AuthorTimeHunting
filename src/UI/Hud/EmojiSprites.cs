@@ -5,8 +5,14 @@ namespace AuthorTimeHunting.UI.Hud;
 /// <summary>The game's chat emoji ATH borrows, as sprites the mod can draw.</summary>
 public static class EmojiSprites
 {
+	/// <summary>The first faces, the skull among them.</summary>
+	private static readonly EmojiSheet _zeepkist = new("Zeepkist");
+
 	/// <summary>The faces, coins and medals.</summary>
 	private static readonly EmojiSheet _zeepkist2 = new("Zeepkist2");
+
+	/// <summary>The skull a penalty is shown with.</summary>
+	public static Sprite Skull => _zeepkist.Glyph("Skull");
 
 	/// <summary>The face this mode makes when a run misses the author time.</summary>
 	public static Sprite OhNo => _zeepkist2.Glyph("OhNo");

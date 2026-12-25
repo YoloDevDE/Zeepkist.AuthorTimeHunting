@@ -136,7 +136,13 @@ public class AthController : StateMachineBase, IHuntRun
 			return;
 		}
 
-		Ctx.IsPaused = true;
+		if (!Ctx.Settings.PauseAllowed)
+		{
+			FrogNotification.Warn("This hunt allows no pause");
+			return;
+		}
+
+		Ctx.StartBreak();
 		Ctx.CurrentLevel?.PauseTiming();
 		Services.RunOverlay.Visible = false;
 		Services.LevelCard.Visible = false;
@@ -153,7 +159,7 @@ public class AthController : StateMachineBase, IHuntRun
 			return;
 		}
 
-		Ctx.IsPaused = false;
+		Ctx.EndBreak();
 		Services.Break.Hide();
 		Services.PhotoLock.Release();
 		Services.RunOverlay.Visible = true;
@@ -294,7 +300,13 @@ public class AthController : StateMachineBase, IHuntRun
 
 	private void OnPhotoModeEntered()
 	{
+		Ctx?.EnterPhotoMode();
 		Current?.OnPhotoModeEntered();
+	}
+
+	private void OnPhotoModeExited()
+	{
+		Ctx?.ExitPhotoMode();
 	}
 
 	private void OnCrashed(CrashReason reason)
@@ -322,6 +334,7 @@ public class AthController : StateMachineBase, IHuntRun
 		RacingApi.Crashed += OnCrashed;
 		RacingApi.WheelBroken += OnWheelBroken;
 		PhotoModeApi.PhotoModeEntered += OnPhotoModeEntered;
+		PhotoModeApi.PhotoModeExited += OnPhotoModeExited;
 
 		_eventsSubscribed = true;
 	}
@@ -341,6 +354,7 @@ public class AthController : StateMachineBase, IHuntRun
 		RacingApi.Crashed -= OnCrashed;
 		RacingApi.WheelBroken -= OnWheelBroken;
 		PhotoModeApi.PhotoModeEntered -= OnPhotoModeEntered;
+		PhotoModeApi.PhotoModeExited -= OnPhotoModeExited;
 
 		_eventsSubscribed = false;
 	}

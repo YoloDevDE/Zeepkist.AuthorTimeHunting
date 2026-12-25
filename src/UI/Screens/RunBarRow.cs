@@ -154,13 +154,13 @@ public class RunBarRow
 		if (bottom)
 		{
 			RunBarBand.DrawTab(gui, new ImRect(x, body.Top, size.x, size.y), new ImRectRadius(radius, radius),
-				back, run, view);
+				back, run, view, false);
 
 			return;
 		}
 
 		RunBarBand.DrawTab(gui, new ImRect(x, body.Y - size.y, size.x, size.y), new ImRectRadius(0f, 0f, radius, radius),
-			back, run, view);
+			back, run, view, false);
 	}
 
 	private static float MedalsWidth(ImGui gui)

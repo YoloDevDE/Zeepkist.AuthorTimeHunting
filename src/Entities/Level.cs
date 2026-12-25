@@ -1,11 +1,29 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.Gamemodes;
 using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.Entities;
 
 public class Level
 {
+	/// <summary>A finish this slow at most, yet a world record, on a level this long at least, is a Riolu.</summary>
+	private const double _rioluTopKmh = 20d;
+
+	private const float _rioluMinSeconds = 10f;
+
+	private readonly HashSet<string> _surfaces = [];
+
+	/// <summary>How long the zeepkist has been in the air in this go, 0 while a wheel is down.</summary>
+	private double _airborneFor;
+
+	/// <summary>The fastest the attempt being driven has gone.</summary>
+	private double _attemptTopSpeedKmh;
+
+	/// <summary>How long the zeepkist has been on exactly two wheels in this go.</summary>
+	private double _twoWheelsFor;
+
 	public Level(LevelScriptableObject level)
 		: this(level, level.TimeAuthor, level.TimeGold, level.TimeAuthor, level.WorkshopID, true)
 	{
@@ -22,6 +40,8 @@ public class Level
 		Author = level.Author;
 		AuthorTime = level.TimeAuthor;
 		GoldTime = level.TimeGold;
+		SilverTime = level.TimeSilver;
+		BronzeTime = level.TimeBronze;
 		TargetTime = targetTime;
 		SkipTime = skipTime;
 		BonusTime = bonusTime;
@@ -37,12 +57,27 @@ public class Level
 		Author = saved.Author;
 		AuthorTime = saved.AuthorTime;
 		GoldTime = saved.GoldTime;
+		SilverTime = saved.SilverTime;
+		BronzeTime = saved.BronzeTime;
 		TargetTime = saved.TargetTime;
 		SkipTime = saved.SkipTime;
 		BonusTime = saved.BonusTime > 0d ? saved.BonusTime : saved.TargetTime;
 		Attempt = saved.Attempts;
 		Crashes = saved.Crashes;
 		WheelsLost = saved.WheelsLost;
+		TopSpeedKmh = saved.TopSpeedKmh;
+		ArmsUpSeconds = saved.ArmsUpSeconds;
+		SpinSeconds = saved.SpinSeconds;
+		LongestAirSeconds = saved.LongestAirSeconds;
+		ClockAtTargetMs = saved.ClockAtTargetMs;
+		FinishedWithoutWheels = saved.FinishedWithoutWheels;
+		RioluFinish = saved.RioluFinish;
+		AirSeconds = saved.AirSeconds;
+		LongestTwoWheelSeconds = saved.LongestTwoWheelSeconds;
+		DistanceMeters = saved.DistanceMeters;
+		SurfaceSeconds = saved.SurfaceSeconds ?? new Dictionary<string, double>();
+		WheelSeconds = saved.WheelSeconds ?? new double[5];
+		_surfaces.UnionWith(saved.Surfaces ?? []);
 		Skipped = saved.Skipped;
 		FreeSkipped = saved.FreeSkipped;
 		LevelBroken = saved.Broken;
@@ -50,6 +85,7 @@ public class Level
 		PersonalBestTime = saved.PersonalBest;
 		Carried = TimeSpan.FromMilliseconds(saved.PlayedMs);
 		TimeBonusMs = saved.TimeBonusMs;
+		Board = saved.Board;
 	}
 
 	public string LevelUid { get; }
@@ -60,6 +96,8 @@ public class Level
 	public string Author { get; }
 	public double AuthorTime { get; }
 	public double GoldTime { get; }
+	public double SilverTime { get; }
+	public double BronzeTime { get; }
 
 	/// <summary>What the hunt is after on this level: the author time, or the world record, apex or expert time.</summary>
 	public double TargetTime { get; }
@@ -82,6 +120,42 @@ public class Level
 
 	public int WheelsLost { get; private set; }
 
+	/// <summary>The fastest the zeepkist went on this level, anywhere on it.</summary>
+	public double TopSpeedKmh { get; private set; }
+
+	/// <summary>How long the arms were up on this level, and how long the zeepkist spun in the air.</summary>
+	public double ArmsUpSeconds { get; private set; }
+
+	public double SpinSeconds { get; private set; }
+
+	/// <summary>The longest the zeepkist stayed in the air in one go on this level.</summary>
+	public double LongestAirSeconds { get; private set; }
+
+	/// <summary>A finish on this level crossed the line without a single wheel left.</summary>
+	public bool FinishedWithoutWheels { get; private set; }
+
+	/// <summary>A finish on this level beat the world record without ever going faster than 20 km/h.</summary>
+	public bool RioluFinish { get; private set; }
+
+	/// <summary>All the time the zeepkist spent in the air on this level, and the longest on exactly two wheels.</summary>
+	public double AirSeconds { get; private set; }
+
+	public double LongestTwoWheelSeconds { get; private set; }
+
+	public double DistanceMeters { get; private set; }
+
+	/// <summary>The time driven on each surface; a frame on two surfaces counts half for each.</summary>
+	public Dictionary<string, double> SurfaceSeconds { get; } = new();
+
+	/// <summary>The time spent on 0, 1, 2, 3 and 4 wheels, by that number.</summary>
+	public double[] WheelSeconds { get; } = new double[5];
+
+	/// <summary>Every surface the wheels touched on this level.</summary>
+	public IReadOnlyCollection<string> Surfaces => _surfaces;
+
+	/// <summary>What the clock had left when the target was taken: -1 without a clock, in overtime, or not taken.</summary>
+	public int ClockAtTargetMs { get; set; } = -1;
+
 	public bool Skipped { get; set; }
 	public bool FreeSkipped { get; set; }
 	public bool LevelBroken { get; set; }
@@ -91,6 +165,9 @@ public class Level
 
 	/// <summary>What taking the target on this level put back on the run's clock.</summary>
 	public int TimeBonusMs { get; set; }
+
+	/// <summary>What GTR knew of the level on arrival. Null until it answered, or when it does not know the level.</summary>
+	public LevelBoard Board { get; set; }
 
 	public LevelStatus Status
 	{
@@ -171,23 +248,8 @@ public class Level
 	/// </summary>
 	private SplitSet AttemptSplits { get; set; } = SplitSet.Empty;
 
-	public TimeSpan TimeWasted
-	{
-		get
-		{
-			if (LevelBroken)
-			{
-				return TimeSpan.Zero;
-			}
-
-			if (TargetAcquired)
-			{
-				return GetPlayDuration() - TimeSpan.FromSeconds(PersonalBestTime);
-			}
-
-			return GetPlayDuration();
-		}
-	}
+	/// <summary>The time spent on a level that was penalty skipped in the end. Every other level was worth its time.</summary>
+	public TimeSpan TimeWasted => PenaltySkipped ? GetPlayDuration() : TimeSpan.Zero;
 
 	public string StatusString
 	{
@@ -241,6 +303,34 @@ public class Level
 		}
 
 		return Reaches(time, SkipTime) ? LevelStatus.Second : LevelStatus.Unknown;
+	}
+
+	/// <summary>
+	///     The best medal the best run so far earned on this level, the world record counted as one, or null for
+	///     none. A medal GTR has no time for, while it is down, is not earned.
+	/// </summary>
+	public HuntMedal? BestMedal()
+	{
+		if (PersonalBestTime < 0)
+		{
+			return null;
+		}
+
+		(HuntMedal Medal, double Time)[] ladder =
+		[
+			(HuntMedal.WorldRecord, Board?.WorldRecordTime ?? 0d), (HuntMedal.Apex, Board?.ApexTime ?? 0d),
+			(HuntMedal.Expert, Board?.ExpertTime ?? 0d), (HuntMedal.Author, AuthorTime), (HuntMedal.Gold, GoldTime),
+			(HuntMedal.Silver, SilverTime), (HuntMedal.Bronze, BronzeTime)
+		];
+
+		return ladder.Where(step => step.Time > 0d && Reaches(PersonalBestTime, step.Time))
+			.Select(step => (HuntMedal?)step.Medal).FirstOrDefault();
+	}
+
+	/// <summary>Whether the best run so far is faster than <paramref name="time" />, a time the hunt is not after.</summary>
+	public bool BestBeats(double time)
+	{
+		return PersonalBestTime >= 0 && time > 0d && Milliseconds(PersonalBestTime) < Milliseconds(time);
 	}
 
 	public void PauseTiming()
@@ -302,6 +392,7 @@ public class Level
 	/// </summary>
 	public void SealAttempt()
 	{
+		_attemptTopSpeedKmh = 0d;
 		BestSplits = BestSplits.Best(AttemptSplits);
 		AttemptSplits = SplitSet.Empty;
 	}
@@ -314,6 +405,37 @@ public class Level
 		}
 
 		Crashes++;
+	}
+
+	/// <summary>One frame of driving, <paramref name="seconds" /> long. Nothing while there is no zeepkist to read.</summary>
+	public void TrackDriving(DrivingSample sample, float seconds)
+	{
+		if (IsStopped || sample == null)
+		{
+			return;
+		}
+
+		TopSpeedKmh = Math.Max(TopSpeedKmh, sample.SpeedKmh);
+		ArmsUpSeconds += sample.ArmsUp ? seconds : 0d;
+		SpinSeconds += sample.Spinning ? seconds : 0d;
+		_airborneFor = sample.Airborne ? _airborneFor + seconds : 0d;
+		LongestAirSeconds = Math.Max(LongestAirSeconds, _airborneFor);
+		_twoWheelsFor = sample.GroundedWheels == 2 ? _twoWheelsFor + seconds : 0d;
+		LongestTwoWheelSeconds = Math.Max(LongestTwoWheelSeconds, _twoWheelsFor);
+		_attemptTopSpeedKmh = Math.Max(_attemptTopSpeedKmh, sample.SpeedKmh);
+		AirSeconds += sample.Airborne ? seconds : 0d;
+		DistanceMeters += sample.SpeedKmh / 3.6d * seconds;
+		WheelSeconds[Math.Min(Math.Max(sample.GroundedWheels, 0), 4)] += seconds;
+		_surfaces.UnionWith(sample.Surfaces);
+		TrackSurfaces(sample.Surfaces, seconds);
+	}
+
+	/// <summary>A finish with every checkpoint: how many wheels were left, and whether it was a Riolu.</summary>
+	public void NoteFinish(float time, int wheelsLeft)
+	{
+		FinishedWithoutWheels |= wheelsLeft == 0;
+		RioluFinish |= Board != null && Board.WorldRecordTime > 0f && time < Board.WorldRecordTime &&
+		               time > _rioluMinSeconds && _attemptTopSpeedKmh <= _rioluTopKmh;
 	}
 
 	public void RegisterWheelLost()
@@ -448,5 +570,14 @@ public class Level
 		}
 
 		return result;
+	}
+
+	private void TrackSurfaces(IReadOnlyList<string> surfaces, float seconds)
+	{
+		foreach (string surface in surfaces)
+		{
+			SurfaceSeconds.TryGetValue(surface, out double driven);
+			SurfaceSeconds[surface] = driven + seconds / surfaces.Count;
+		}
 	}
 }

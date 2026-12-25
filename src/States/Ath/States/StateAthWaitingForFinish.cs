@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using UnityEngine;
@@ -9,9 +10,10 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
-///     The level is being driven; the clock runs here and nowhere else. Only a finish with every
-///     checkpoint passed ends the state - anything short of that keeps the clock running. When the clock runs
-///     out mid-attempt the attempt goes into overtime: an author time still counts, anything else ends the run.
+///     The level is being driven; the clock runs here and nowhere else. Which finish stops it until the next attempt
+///     is the rules' <see cref="FinishPause" />: any crossing of the line, only one with every checkpoint, or none.
+///     When the clock runs out mid-attempt the attempt goes into overtime: an author time still counts, anything
+///     else ends the run.
 /// </summary>
 public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
@@ -52,15 +54,15 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		if (!GameStateObserver.AllCheckpointsPassed)
 		{
-			Logger.LogInfo(
-				"StateAthWaitingForFinish: Finish crossed without every checkpoint, the level keeps running.");
-
+			CrossedWithoutCheckpoints();
 			return;
 		}
 
 		ZeepkistNetworkPlayer networkPlayer = ZeepkistNetwork.LocalPlayer;
 		PlayerBase.Result currentResult = networkPlayer?.CurrentResult;
 		Level currentLevel = AthController.Ctx.CurrentLevel;
+
+		currentLevel.NoteFinish(currentResult?.Time ?? time, GameStateObserver.WheelsLeft);
 
 		if (currentResult == null)
 		{
@@ -79,6 +81,12 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		if (AthController.Ctx.Overtime)
 		{
 			phase.RunOutUntilRespawn();
+			return;
+		}
+
+		if (AthController.Ctx.Settings.FinishPause == FinishPause.Never)
+		{
+			Logger.LogInfo("StateAthWaitingForFinish: Finished, and the rules keep the clock running until the respawn.");
 			return;
 		}
 
@@ -106,6 +114,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 	{
 		_worstFrame = Mathf.Max(_worstFrame, Time.unscaledDeltaTime);
 		AthController.Ctx.CurrentLevel.TrackSplits(GameStateObserver.CurrentSplits);
+		AthController.Ctx.CurrentLevel.TrackDriving(GameStateObserver.CurrentDriving, Time.deltaTime);
 
 		if (AthController.Ctx.Overtime)
 		{
@@ -121,7 +130,14 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		if (AthController.Ctx.CheckAndNotifyCountdownTick())
 		{
-			AthController.Services.Sounds.Lamp();
+			AthController.Services.Sounds.LastTenSeconds();
+		}
+
+		TickClockwork();
+
+		if (AthController.Ctx.CheckAndNotifyHalfTime())
+		{
+			AthController.Services.Sounds.HalfTime();
 		}
 
 		if (AthController.Ctx.CheckAndNotifyTimeAfterSkipRunningLow())
@@ -133,6 +149,34 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		{
 			AthController.Services.Sounds.LastSkip();
 		}
+	}
+
+	/// <summary>A finish with a checkpoint missed counts for nothing, but stops the clock where the rules say so.</summary>
+	private void CrossedWithoutCheckpoints()
+	{
+		if (AthController.Ctx.Settings.FinishPause != FinishPause.FinishLine)
+		{
+			Logger.LogInfo(
+				"StateAthWaitingForFinish: Finish crossed without every checkpoint, the level keeps running.");
+			return;
+		}
+
+		Logger.LogInfo("StateAthWaitingForFinish: Finish crossed without every checkpoint, the clock stops until the "
+		               + "respawn.");
+		Controller.TransitionTo(new StateAthWaitingForNextRun(phase));
+	}
+
+	/// <summary>The last minute ticks like an analog clock, louder the less is left.</summary>
+	private void TickClockwork()
+	{
+		int quarter = AthController.Ctx.CheckClockworkTick();
+
+		if (quarter == 0)
+		{
+			return;
+		}
+
+		AthController.Services.Sounds.LastMinuteTick(quarter % 4 == 0, 1f - (float)quarter / AthCtx.ClockworkQuarters);
 	}
 
 	private void StartOvertime()
@@ -152,7 +196,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		AthController.Ctx.Overtime = true;
-		AthController.Services.Sounds.Go();
+		AthController.Services.Sounds.Overtime();
 		Logger.LogInfo("StateAthWaitingForFinish: The clock ran out mid-attempt, overtime.");
 	}
 

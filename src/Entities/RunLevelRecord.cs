@@ -28,4 +28,10 @@ public class RunLevelRecord
 	public double SkipTime { get; set; }
 
 	public double PersonalBest { get; set; }
+
+	/// <summary>
+	///     The best medal the personal best earned, a <c>HuntMedal</c> by name, or null for none. Also null for a run
+	///     saved before it was kept: <c>MedalTally</c> then works it out from the times there are.
+	/// </summary>
+	public string Medal { get; set; }
 }

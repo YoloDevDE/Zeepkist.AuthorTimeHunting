@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
@@ -10,6 +11,7 @@ using Imui.Controls;
 using Imui.Core;
 using Imui.Style;
 using UnityEngine;
+using ZeepkistClient;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
 
@@ -56,27 +58,13 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>How long the medal counts take to count up, once the overview is in.</summary>
 	private const float _countSeconds = 1f;
 
-	private const float _buttonWidth = 0.22f;
+	private const float _buttonWidth = 0.18f;
+
+	/// <summary>How many buttons stand side by side under the overview.</summary>
+	private const int _overviewButtons = 5;
 
 	/// <summary>The most trophy cards side by side on the overview.</summary>
 	private const int _overviewColumns = 5;
-
-	/// <summary>How long one trophy stays in the middle before the next one comes.</summary>
-	private const float _revealSeconds = 2.8f;
-
-	/// <summary>How long a trophy takes to grow into its place.</summary>
-	private const float _revealGrow = 0.45f;
-
-	/// <summary>How big a trophy starts, against its full size.</summary>
-	private const float _revealStart = 0.8f;
-
-	/// <summary>How much of the page's width and height the trophy on show takes, at most.</summary>
-	private const float _revealWidth = 0.42f;
-
-	private const float _revealHeight = 0.84f;
-
-	/// <summary>How much of the trophy on show its levels' pictures take.</summary>
-	private const float _revealPictures = 0.34f;
 
 	/// <summary>How tall the levels card is, in rows.</summary>
 	private const float _levelsRows = 2.6f;
@@ -99,6 +87,9 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>The levels and their details, the way the ATH Menu's recap draws them.</summary>
 	private readonly ResultsScreen _results;
 
+	/// <summary>The trophies tier by tier, before the overview.</summary>
+	private readonly TrophyReveal _reveal;
+
 	private readonly UiFadeIn _rulesFade = new(0.3f);
 
 	private readonly HudSounds _sounds;
@@ -106,9 +97,6 @@ public class RecapOverlay : IZeepGUIDrawer
 	private readonly UiFadeIn _timeFade = new(0.15f);
 
 	private readonly UiFadeIn _trophiesFade = new(0.6f);
-
-	/// <summary>How many trophies have had their cling.</summary>
-	private int _announced;
 
 	/// <summary>The trophy whose levels are open: its card takes the focus back on the overview.</summary>
 	private RunAward _award;
@@ -122,11 +110,6 @@ public class RecapOverlay : IZeepGUIDrawer
 	private bool _refocusLevels;
 
 	private RunReportView _report;
-
-	/// <summary>The trophy on show while they come one by one.</summary>
-	private int _revealed;
-
-	private float _revealedAt;
 
 	private IHuntRun _run;
 
@@ -146,6 +129,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		_medals = medals;
 		_sounds = sounds;
 		_results = new ResultsScreen(medals, sounds);
+		_reveal = new TrophyReveal(sounds);
 	}
 
 	public bool Visible => _report != null;
@@ -181,9 +165,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		_results.Show(report, false);
 		_stage = animate && report.Awards.Count > 0 ? RecapStage.Trophies : RecapStage.Overview;
 		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
-		_revealed = 0;
-		_revealedAt = Time.unscaledTime;
-		_announced = animate ? 0 : report.Awards.Count;
+		_reveal.Start(report.Awards);
 		_award = null;
 		_refocusLevels = false;
 		_focusPage = true;
@@ -271,8 +253,31 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 
 		DrawButtons(gui, Buttons(gui, screen, page));
-		ButtonHints.Draw(gui, screen, _stage == RecapStage.Overview);
+		ButtonHints.Draw(gui, screen, CancelWord(), "Close");
 		UiScroll.Wheel(gui, page);
+		UiScroll.Stick(gui);
+	}
+
+	/// <summary>What B does on this stage, for the button hints: nothing on the overview, where Escape closes.</summary>
+	private string CancelWord()
+	{
+		return _stage switch
+		{
+			RecapStage.Trophies => "Skip",
+			RecapStage.Levels => "Back",
+			_ => null
+		};
+	}
+
+	private void DrawAwardRow(ImGui gui, string heading, List<RunAward> awards)
+	{
+		if (awards.Count == 0)
+		{
+			return;
+		}
+
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.9f), heading);
+		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, _overviewColumns, _award, OpenAward);
 	}
 
 	/// <summary>
@@ -379,108 +384,12 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>
-	///     One trophy in the middle, growing into its place with a cling, until the next one comes or A asks for
-	///     it. The dots under it count them.
-	/// </summary>
+	/// <summary>The trophies tier by tier, then the overview.</summary>
 	private void DrawReveal(ImGui gui, ImRect page)
 	{
-		float since = Time.unscaledTime - _revealedAt;
+		_reveal.Draw(gui, page);
 
-		if (since >= _revealSeconds)
-		{
-			NextTrophy();
-			return;
-		}
-
-		RunAward award = _report.Awards[_revealed];
-		float grow = UiMotion.Ease(Mathf.Clamp01(since / _revealGrow));
-		float scale = Mathf.Lerp(_revealStart, 1f, grow);
-		ImRect card = RevealCard(gui, page, scale);
-
-		Announce(_revealed + 1);
-		gui.Canvas.Rect(card, Faded(Color.Style.Surface.Panel, grow), card.H * _cardRadius);
-
-		if (UiWidgets.Clickable(gui, card))
-		{
-			NextTrophy();
-			return;
-		}
-
-		gui.Canvas.RectOutline(card, Faded(award.Colour, grow), 2f, card.H * _cardRadius);
-		PaintTrophy(gui, card, award, grow, scale);
-		DrawDots(gui, page, card);
-	}
-
-	/// <summary>The trophy's place in the middle of the page, at <paramref name="scale" /> of its full size.</summary>
-	private static ImRect RevealCard(ImGui gui, ImRect page, float scale)
-	{
-		float width = page.W * _revealWidth * scale;
-		float height = Mathf.Min(page.H * _revealHeight, page.W * _revealWidth) * scale;
-
-		return new ImRect(page.Center.x - width * 0.5f, page.Center.y - height * 0.5f + gui.GetRowHeight() * 0.5f,
-			width, height);
-	}
-
-	/// <summary>What it is, its name, the levels it was earned on, the number big, what it means and where.</summary>
-	private void PaintTrophy(ImGui gui, ImRect card, RunAward award, float grow, float scale)
-	{
-		float pad = gui.Style.Layout.Spacing * 3f;
-		float size = gui.Style.Layout.TextSize * 1.2f * scale;
-		float line = size * 1.4f;
-		UiColumn column = new(card.WithPadding(pad), line);
-		string kind = award.Fun ? "FUN PRIZE" : "TROPHY";
-
-		UiText.Centre(gui, $"{kind}  {_revealed + 1} / {_report.Awards.Count}", Faded(Color.Style.Text.Muted, grow),
-			column.Row(1f), size * 0.8f);
-		UiText.Centre(gui, award.Title, Faded(award.Colour, grow), column.Row(1.8f), size * 2f);
-		column.Space(0.3f);
-		DrawRevealPictures(gui, column, line, card, award);
-		UiText.Centre(gui, award.Value, Faded(Color.Style.Text.Strong, grow), column.Row(2.4f), size * 2.8f);
-		UiText.Centre(gui, award.Caption, Faded(Color.Style.Text.Muted, grow), column.Row(1f), size);
-		UiText.Centre(gui, award.Detail, Faded(Color.Style.Text.LevelName, grow), column.Row(1f), size);
-	}
-
-	/// <summary>The levels' pictures in the middle of the trophy, as wide as two pictures at most.</summary>
-	private static void DrawRevealPictures(ImGui gui, UiColumn column, float line, ImRect card, RunAward award)
-	{
-		if (award.LevelUids.Count == 0)
-		{
-			return;
-		}
-
-		ImRect row = column.Row(card.H * _revealPictures / line);
-		float width = Mathf.Min(row.W, row.H * 16f / 9f * Mathf.Min(award.LevelUids.Count, 2));
-
-		AwardsPanel.DrawPictures(gui, new ImRect(row.Center.x - width * 0.5f, row.Y, width, row.H), award.LevelUids,
-			gui.Style.Layout.Spacing);
-		column.Space(0.3f);
-	}
-
-	/// <summary>One dot for each trophy under the one on show: the ones handed out lit, the rest dim.</summary>
-	private void DrawDots(ImGui gui, ImRect page, ImRect card)
-	{
-		int count = _report.Awards.Count;
-		float dot = gui.Style.Layout.TextSize * 0.5f;
-		float gap = dot;
-		float width = count * dot + (count - 1) * gap;
-		float y = Mathf.Max(page.Y, card.Y - dot * 3f);
-
-		for (int i = 0; i < count; i++)
-		{
-			ImRect rect = new(page.Center.x - width * 0.5f + i * (dot + gap), y, dot, dot);
-			Color32 colour = i <= _revealed ? _report.Awards[i].Colour : Color.Style.Surface.Track;
-
-			gui.Canvas.Rect(rect, colour, dot * 0.5f);
-		}
-	}
-
-	private void NextTrophy()
-	{
-		_revealed++;
-		_revealedAt = Time.unscaledTime;
-
-		if (_revealed < _report.Awards.Count)
+		if (!_reveal.Done)
 		{
 			return;
 		}
@@ -493,20 +402,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		_stage = RecapStage.Overview;
 		_shownAt = Time.unscaledTime;
-		_announced = _report.Awards.Count;
 		_focusPage = true;
-	}
-
-	/// <summary>The cling for each trophy the moment it comes, a step higher each time.</summary>
-	private void Announce(int shown)
-	{
-		if (shown <= _announced)
-		{
-			return;
-		}
-
-		_sounds.Award(_announced);
-		_announced = shown;
 	}
 
 	/// <summary>
@@ -573,12 +469,40 @@ public class RecapOverlay : IZeepGUIDrawer
 		float size = text * _cardText;
 
 		Left(gui, _report.Mode, mode, card.Row(1.2f), size * 1.2f);
-		Left(gui, _report.RuleCode, Color.Style.Text.Strong, card.Row(1f), size);
+		DrawCode(gui, card.Row(1f), size);
 		card.Space(0.3f);
 		DrawRows(gui, card, _report.Rules, text);
 	}
 
-	/// <summary>Every trophy as a card, the trophies before the fun prizes. A card opens the levels it was earned on.</summary>
+	/// <summary>
+	///     The rule code with Copy beside it, so the hunt can be played again or shared. A run from before codes
+	///     says it has none.
+	/// </summary>
+	private void DrawCode(ImGui gui, ImRect row, float size)
+	{
+		if (string.IsNullOrEmpty(_report.RuleCode))
+		{
+			Left(gui, "No rule code - this run is older than codes", Color.Style.Text.Muted, row, size);
+			return;
+		}
+
+		ImRect code = row.TakeLeft(row.W * 0.72f, gui.Style.Layout.InnerSpacing, out ImRect copy);
+
+		Left(gui, _report.RuleCode, Color.Style.Text.Strong, code, size);
+
+		if (!UiWidgets.IconButton(gui, copy, UiIcon.Playlist, "Copy", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		GUIUtility.systemCopyBuffer = _report.RuleCode;
+		FrogNotification.Success($"Rule code {_report.RuleCode} copied");
+	}
+
+	/// <summary>
+	///     Every trophy as a card, the trophies before the fun prizes, and the run's stats in a row of their own. A
+	///     card opens the levels it was earned on.
+	/// </summary>
 	private void DrawTrophies(ImGui gui)
 	{
 		if (_report.Awards.Count == 0)
@@ -590,8 +514,8 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		try
 		{
-			UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.9f), "TROPHIES");
-			AwardsPanel.Draw(gui, _report.Awards, float.PositiveInfinity, _overviewColumns, _award, OpenAward);
+			DrawAwardRow(gui, "TROPHIES", _report.Awards.Where(award => award.Kind.Tier != TrophyTier.Stats).ToList());
+			DrawAwardRow(gui, "STATS", _report.Awards.Where(award => award.Kind.Tier == TrophyTier.Stats).ToList());
 		}
 		finally
 		{
@@ -724,47 +648,86 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     While the trophies come: Skip, to the overview. After: Full Report, Share and Close side by side in the
-	///     middle. Share is not ready yet, so it is greyed out.
+	///     While the trophies come: Next tier and Skip, to the overview. After: Back to Menu, Restart Run, Share, Close
+	///     and Exit ATH side by side in the middle. Share is not ready yet, so it is greyed out.
 	/// </summary>
 	private void DrawButtons(ImGui gui, ImRect row)
 	{
 		float width = row.W * _buttonWidth;
 		float gap = gui.Style.Layout.Spacing * 2f;
-		ImRect share = new(row.Center.x - width * 0.5f, row.Y, width, row.H);
 
 		if (_stage == RecapStage.Trophies)
 		{
-			DrawSkip(gui, share);
+			DrawTrophyButtons(gui, row, width, gap);
 			return;
 		}
 
-		ImRect report = new(share.X - gap - width, row.Y, width, row.H);
-		ImRect close = new(share.X + width + gap, row.Y, width, row.H);
-
-		if (UiWidgets.IconButton(gui, report, UiIcon.Info, "Full Report", Color.Style.Action.Resume))
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 0), UiIcon.Back, "Back to Menu",
+			    Color.Style.Action.Resume))
 		{
-			_run?.ShowReport();
+			Hide();
+			Plugin.Instance.Services.Menu.Visible = true;
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, share, UiIcon.People, "Share (coming soon)", Color.Style.Action.Skip, false))
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 1), UiIcon.Restart, "Restart Run",
+			    Color.Style.Action.Restart))
+		{
+			Hide();
+			AthRequests.Restart();
+			return;
+		}
+
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 2), UiIcon.People, "Share (coming soon)",
+			    Color.Style.Action.Skip, false))
 		{
 			Share();
 			return;
 		}
 
-		if (!UiWidgets.IconButton(gui, close, UiIcon.Exit, "Close", Color.Style.Action.Restart))
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 3), UiIcon.Exit, "Close", Color.Style.Action.Restart))
+		{
+			Hide();
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, Slot(row, width, gap, 4), UiIcon.Stop, "Exit ATH", Color.Style.Action.Stop))
 		{
 			return;
 		}
 
-		Hide();
+		ExitAth();
 	}
 
-	private void DrawSkip(ImGui gui, ImRect rect)
+	/// <summary>The button at <paramref name="index" /> of the overview's row, the whole row centered.</summary>
+	private static ImRect Slot(ImRect row, float width, float gap, int index)
 	{
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Skip, "Skip to the overview", Color.Style.Action.Skip))
+		float left = row.Center.x - (_overviewButtons * width + (_overviewButtons - 1) * gap) * 0.5f;
+
+		return new ImRect(left + index * (width + gap), row.Y, width, row.H);
+	}
+
+	/// <summary>Ends the hunt and leaves the online lobby for the main menu, the way the game's own Quit does.</summary>
+	private void ExitAth()
+	{
+		Hide();
+		AthRequests.Stop();
+		ZeepkistNetwork.Disconnect("Exit ATH");
+	}
+
+	/// <summary>Next tier first, so the focus lands there while no card has come yet, then Skip.</summary>
+	private void DrawTrophyButtons(ImGui gui, ImRect row, float width, float gap)
+	{
+		ImRect next = new(row.Center.x - gap * 0.5f - width, row.Y, width, row.H);
+		ImRect skip = new(row.Center.x + gap * 0.5f, row.Y, width, row.H);
+
+		if (UiWidgets.IconButton(gui, next, UiIcon.Play, "Next tier", Color.Style.Action.Resume))
+		{
+			_reveal.Next();
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, skip, UiIcon.Skip, "Skip to the overview", Color.Style.Action.Skip))
 		{
 			return;
 		}

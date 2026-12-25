@@ -58,13 +58,13 @@ public class ResultsScreen
 	/// <summary>How many highlights have had their cling.</summary>
 	private int _announced;
 
+	/// <summary>The trophy last opened: its card takes the focus back when the trophies show again.</summary>
+	private RunAward _award;
+
 	private LevelRow _level;
 
 	/// <summary>The levels a pressed trophy was earned on, listed in place of the trophies. Null when none is open.</summary>
 	private IReadOnlyList<LevelRow> _picked;
-
-	/// <summary>The trophy last opened: its card takes the focus back when the trophies show again.</summary>
-	private RunAward _award;
 
 	private RunReportView _report;
 

@@ -66,7 +66,10 @@ public class AthMenu : IZeepGUIDrawer
 
 	/// <summary>The rows of the rail, top down.</summary>
 	private static readonly AthMenuPage[] _railPages =
-		[AthMenuPage.Root, AthMenuPage.Play, AthMenuPage.History, AthMenuPage.Settings, AthMenuPage.Exit];
+	[
+		AthMenuPage.Root, AthMenuPage.Play, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.Settings,
+		AthMenuPage.Credits, AthMenuPage.Exit
+	];
 
 	private readonly AthImage _background;
 
@@ -89,6 +92,8 @@ public class AthMenu : IZeepGUIDrawer
 	private readonly RecapColumns _recap;
 
 	private readonly SettingsPage _settings = new();
+
+	private readonly TrophyPage _trophies = new();
 
 	/// <summary>The row of the rail was pressed: its page is on screen and holds the menu, not its card.</summary>
 	private bool _entered;
@@ -268,7 +273,8 @@ public class AthMenu : IZeepGUIDrawer
 			DrawPageClipped(gui, screen);
 			PlayerBar.Draw(gui, Bar(gui, screen));
 			UiScroll.Wheel(gui, screen);
-			ButtonHints.Draw(gui, screen, !_entered);
+			UiScroll.Stick(gui);
+			ButtonHints.Draw(gui, screen, _entered ? "Back" : null, "Close");
 		}
 		finally
 		{
@@ -336,7 +342,7 @@ public class AthMenu : IZeepGUIDrawer
 		gui.Canvas.Rect(screen, Color.Style.Surface.Dim);
 	}
 
-	/// <summary>The title at the top left and the way to the page under it, and Back at the right on a deep page.</summary>
+	/// <summary>The title at the top left with the version under it, and Back at the right on a deep page.</summary>
 	private void DrawHeader(ImGui gui, ImRect screen)
 	{
 		ImRect header = Header(gui, screen);
@@ -347,7 +353,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		UiText.Draw(gui, _title, Color.Zeepkist.Medal.AuthorText, title, text * _titleSize, 0f);
 		DrawByline(gui, title, text);
-		UiText.Draw(gui, Breadcrumb().ToUpperInvariant(), Color.Style.Text.Muted, crumb, text * 1.05f, 0f);
+		UiText.Left(gui, $"Version {MyPluginInfo.PLUGIN_VERSION}", Color.Style.Text.Muted, crumb);
 		Back(gui, crumb);
 	}
 
@@ -413,6 +419,7 @@ public class AthMenu : IZeepGUIDrawer
 		uint id = gui.GetNextControlId();
 		CardState state = UiWidgets.MenuRow(gui, rect, RailLabel(page), RailAccent(page), selected, LeadsOn(page));
 
+		DrawBadge(gui, rect, page);
 		Refocus(selected, rail);
 		HoldToQuickstart(gui, rect, id, page, state);
 
@@ -436,13 +443,37 @@ public class AthMenu : IZeepGUIDrawer
 		Open(page);
 	}
 
+	/// <summary>How many trophies are new since the collection was last open, in a red dot at the end of its row.</summary>
+	private static void DrawBadge(ImGui gui, ImRect rect, AthMenuPage page)
+	{
+		if (page != AthMenuPage.Trophies)
+		{
+			return;
+		}
+
+		int unseen = Plugin.Instance.Services.Trophies.Unseen;
+
+		if (unseen == 0)
+		{
+			return;
+		}
+
+		float size = rect.H * 0.55f;
+		ImRect dot = new(rect.Right - size - UiMetrics.Gap(gui), rect.Y + (rect.H - size) * 0.5f, size, size);
+
+		gui.Canvas.Rect(dot, Color.Style.Status.Alert, size * 0.5f);
+		UiText.Centre(gui, UiNumbers.Text(unseen), Color.Style.Surface.White, dot, gui.Style.Layout.TextSize * 0.8f);
+	}
+
 	private static string RailLabel(AthMenuPage page)
 	{
 		return page switch
 		{
 			AthMenuPage.Play => "Play",
 			AthMenuPage.History => "History",
+			AthMenuPage.Trophies => "Trophies",
 			AthMenuPage.Settings => "Settings",
+			AthMenuPage.Credits => "Credits",
 			AthMenuPage.Exit => "Exit Menu",
 			_ => RootLabel()
 		};
@@ -464,7 +495,9 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			AthMenuPage.Play => UiIcon.Flag,
 			AthMenuPage.History => UiIcon.Hourglass,
+			AthMenuPage.Trophies => UiIcon.Trophy,
 			AthMenuPage.Settings => UiIcon.Gear,
+			AthMenuPage.Credits => UiIcon.Info,
 			AthMenuPage.Exit => UiIcon.Exit,
 			_ => RunActive() ? UiIcon.Stopwatch : UiIcon.Play
 		};
@@ -478,7 +511,10 @@ public class AthMenu : IZeepGUIDrawer
 			                    + "level pools, your playlists and the Community Medal Hunt. Or build your own.",
 			AthMenuPage.History => "Every hunt this machine has recorded, newest first. Open it and pick a run for its "
 			                       + "full recap.",
+			AthMenuPage.Trophies => "Every trophy there is, how to earn it and how often you did. Only hunts on random "
+			                        + "levels earn them. The mythic ones stay hidden until you earn them.",
 			AthMenuPage.Settings => "What the mod shows, where it sits and how loud it is.",
+			AthMenuPage.Credits => "Where the icons and the code the mod stands on come from, and how it was made.",
 			AthMenuPage.Exit => "Closes this menu. A running hunt keeps going.",
 			_ => RootDescription()
 		};
@@ -633,18 +669,24 @@ public class AthMenu : IZeepGUIDrawer
 		_entered = false;
 	}
 
-	/// <summary>Shows the page in place of its card, with the focus on its first widget. History reads the records again.</summary>
+	/// <summary>
+	///     Shows the page in place of its card, with the focus on its first widget. History reads the records again,
+	///     Trophies counts them again.
+	/// </summary>
 	private void Enter()
 	{
 		_entered = true;
 		_focusPage = true;
 
-		if (_page != AthMenuPage.History)
+		switch (_page)
 		{
-			return;
+			case AthMenuPage.History:
+				_history.Refresh();
+				return;
+			case AthMenuPage.Trophies:
+				_trophies.Refresh();
+				return;
 		}
-
-		_history.Refresh();
 	}
 
 	/// <summary>Back and B: up from a deep page, else out of the page to its card, with the focus on its row.</summary>
@@ -753,8 +795,14 @@ public class AthMenu : IZeepGUIDrawer
 			case AthMenuPage.Recap:
 				DrawRecap(gui);
 				return;
+			case AthMenuPage.Trophies:
+				_trophies.Draw(gui);
+				return;
 			case AthMenuPage.Settings:
 				DrawSettings(gui);
+				return;
+			case AthMenuPage.Credits:
+				CreditsPage.Draw(gui);
 				return;
 			default:
 				DrawRoot(gui);

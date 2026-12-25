@@ -10,9 +10,9 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
-///     The trophies of the run as cards in a grid, turned over one after another the way a party game hands out its
-///     prizes: each one fades in and rises into its place a moment after the one before. Every card can be pressed;
-///     one earned on levels shows their pictures, up to four, and opens them.
+///     The trophies of the run as <see cref="TrophyCard" />s in a grid, turned over one after another the way a party
+///     game hands out its prizes: each one fades in and rises into its place a moment after the one before. Every
+///     card can be pressed; one earned on levels shows their pictures, up to four, and opens them.
 /// </summary>
 public static class AwardsPanel
 {
@@ -21,23 +21,6 @@ public static class AwardsPanel
 
 	/// <summary>How long one card takes to fade in and settle.</summary>
 	private const float _appearSeconds = 0.35f;
-
-	/// <summary>How tall a card's text is, in rows: title, number, caption, detail.</summary>
-	private const float _cardRows = 4.2f;
-
-	/// <summary>How far a card rises into its place, in rows.</summary>
-	private const float _riseRows = 0.6f;
-
-	private const float _minCardWidth = 230f;
-
-	private const float _titleSize = 0.8f;
-
-	private const float _valueSize = 2f;
-
-	private const float _stripeWidth = 4f;
-
-	/// <summary>How much of a card's width the levels' pictures take, on its right.</summary>
-	private const float _pictureShare = 0.38f;
 
 	/// <summary>The most pictures a card shows; past that the last place says how many more there are.</summary>
 	private const int _maxPictures = 4;
@@ -52,13 +35,15 @@ public static class AwardsPanel
 		Action<RunAward> open)
 	{
 		float width = gui.GetLayoutWidth();
-		float gap = gui.Style.Layout.Spacing * 2f;
-		int columns = Columns(width, gap, awards.Count, maxColumns);
+		float gap = gui.Style.Layout.Spacing * 3f;
+		float cardWidth = TrophyCard.Width(gui);
+		float cardHeight = TrophyCard.Height(gui);
+		int columns = Columns(width, gap, cardWidth, awards.Count, maxColumns);
 		int rows = (awards.Count + columns - 1) / columns;
-		float cardWidth = (width - gap * (columns - 1)) / columns;
-		float cardHeight = CardHeight(gui);
 		ImRect area = gui.AddLayoutRectWithSpacing(width, rows * cardHeight + (rows - 1) * gap);
 		int shown = 0;
+		RunAward pointed = null;
+		ImRect pointedRect = default;
 
 		for (int i = 0; i < awards.Count; i++)
 		{
@@ -74,11 +59,13 @@ public static class AwardsPanel
 			float x = area.X + i % columns * (cardWidth + gap);
 			float top = area.Top - i / columns * (cardHeight + gap);
 			ImRect rect = new(x, top - cardHeight, cardWidth, cardHeight);
-			bool pressed = DrawCard(gui, rect, awards[i], UiMotion.Ease(appear));
+			CardState state = TrophyCard.DrawAward(gui, rect, awards[i], UiMotion.Ease(appear));
 
 			Refocus(awards[i], refocus);
+			pointed = state == CardState.Idle ? pointed : awards[i];
+			pointedRect = state == CardState.Idle ? pointedRect : rect;
 
-			if (!pressed || awards[i].LevelUids.Count == 0)
+			if (state != CardState.Pressed || awards[i].LevelUids.Count == 0)
 			{
 				continue;
 			}
@@ -86,51 +73,51 @@ public static class AwardsPanel
 			open(awards[i]);
 		}
 
+		DrawInfo(gui, gui.AddLayoutRectWithSpacing(width, InfoHeight(gui)), pointed);
+		Zoom(gui, pointedRect, pointed);
+
 		return shown;
 	}
 
-	private static void Refocus(RunAward award, RunAward refocus)
+	/// <summary>How tall <see cref="DrawInfo" /> is: two lines.</summary>
+	public static float InfoHeight(ImGui gui)
 	{
-		if (!ReferenceEquals(award, refocus))
+		return gui.GetRowHeight() * 2.2f;
+	}
+
+	/// <summary>
+	///     The line under the cards for the trophy under the pointer or the focus: its name, tier and how to earn it,
+	///     and under that what the run did. Without one, how to get there.
+	/// </summary>
+	public static void DrawInfo(ImGui gui, ImRect rect, RunAward award)
+	{
+		float text = gui.Style.Layout.TextSize;
+		ImRect upper = new(rect.X, rect.Center.y, rect.W, rect.H * 0.5f);
+		ImRect lower = new(rect.X, rect.Y, rect.W, rect.H * 0.5f);
+
+		if (award == null)
+		{
+			UiText.Centre(gui, "Point at a card to read what it means", Color.Style.Text.Muted, rect, text * 0.9f);
+			return;
+		}
+
+		string tier = award.Kind.Tier.ToString().ToUpperInvariant();
+		string run = $"Your run: {award.Value} {award.Caption} {award.Detail}".Trim();
+
+		UiText.Draw(gui, $"{award.Title}  -  {tier}  -  {award.Kind.HowTo}", TrophyCatalog.ColorOf(award.Kind.Tier), upper,
+			text, 0.5f);
+		UiText.Draw(gui, run, Color.Style.Text.Strong, lower, text * 0.9f, 0.5f);
+	}
+
+	/// <summary>The trophy under the pointer or the focus big over its card, if there is one.</summary>
+	public static void Zoom(ImGui gui, ImRect rect, RunAward award)
+	{
+		if (award == null)
 		{
 			return;
 		}
 
-		UiFocus.FocusLast();
-	}
-
-	public static float CardHeight(ImGui gui)
-	{
-		return gui.GetRowHeight() * _cardRows + Padding(gui) * 2f;
-	}
-
-	/// <summary>
-	///     One card, the way the grid draws it: the stripe in the trophy's color, its title, the number big, what it
-	///     means, where it was earned and the levels' pictures. Says whether it was pressed.
-	/// </summary>
-	public static bool DrawCard(ImGui gui, ImRect rect, RunAward award, float appear)
-	{
-		float text = gui.Style.Layout.TextSize;
-		float pad = Padding(gui);
-		ImRect card = new(rect.X, rect.Y - gui.GetRowHeight() * _riseRows * (1f - appear), rect.W, rect.H);
-
-		gui.Canvas.Rect(card, Faded(Color.Style.Surface.Tile, appear), pad);
-
-		bool clicked = UiWidgets.Clickable(gui, card);
-
-		gui.Canvas.Rect(new ImRect(card.X, card.Y + pad, _stripeWidth, card.H - pad * 2f),
-			Faded(award.Colour, appear));
-		DrawPictures(gui, Picture(card, award, pad), award.LevelUids, pad);
-
-		UiColumn column = new(TextArea(card, award, pad), gui.GetRowHeight());
-
-		UiText.Draw(gui, award.Title, Faded(award.Colour, appear), column.Row(_titleSize), text * _titleSize, 0f);
-		UiText.Draw(gui, award.Value, Faded(Color.Style.Text.Strong, appear), column.Row(1.6f), text * _valueSize,
-			0f);
-		UiText.Draw(gui, award.Caption, Faded(Color.Style.Text.Muted, appear), column.Row(0.9f), text * 0.9f, 0f);
-		UiText.Draw(gui, award.Detail, Faded(Color.Style.Text.LevelName, appear), column.Row(0.9f), text * 0.9f, 0f);
-
-		return clicked;
+		TrophyCard.ShowAward(gui, rect, award);
 	}
 
 	/// <summary>
@@ -195,44 +182,21 @@ public static class AwardsPanel
 		UiText.Centre(gui, $"+{UiNumbers.Text(more + 1)}", Color.Style.Text.Strong, last, gui.Style.Layout.TextSize);
 	}
 
-	/// <summary>As many columns as fit, but never more than there are cards.</summary>
-	private static int Columns(float width, float gap, int count, int maxColumns)
+	private static void Refocus(RunAward award, RunAward refocus)
 	{
-		int fit = Mathf.FloorToInt((width + gap) / (_minCardWidth + gap));
-
-		return Mathf.Clamp(Mathf.Min(fit, count), 1, maxColumns);
-	}
-
-	/// <summary>The card inside its padding, less the pictures where it has some.</summary>
-	private static ImRect TextArea(ImRect card, RunAward award, float pad)
-	{
-		ImRect inner = card.WithPadding(pad);
-
-		if (award.LevelUids.Count == 0)
+		if (!ReferenceEquals(award, refocus))
 		{
-			return inner;
+			return;
 		}
 
-		return new ImRect(inner.X, inner.Y, Picture(card, award, pad).X - pad - inner.X, inner.H);
+		UiFocus.FocusLast();
 	}
 
-	private static ImRect Picture(ImRect card, RunAward award, float pad)
+	/// <summary>As many columns as fit, but never more than there are cards.</summary>
+	private static int Columns(float width, float gap, float cardWidth, int count, int maxColumns)
 	{
-		ImRect inner = card.WithPadding(pad);
-		float width = award.LevelUids.Count == 0 ? 0f : inner.W * _pictureShare;
+		int fit = Mathf.FloorToInt((width + gap) / (cardWidth + gap));
 
-		return new ImRect(inner.Right - width, inner.Y, width, inner.H);
-	}
-
-	private static float Padding(ImGui gui)
-	{
-		return gui.Style.Layout.Spacing * 2f;
-	}
-
-	private static Color32 Faded(Color32 colour, float opacity)
-	{
-		colour.a = (byte)(colour.a * opacity);
-
-		return colour;
+		return Mathf.Clamp(Mathf.Min(fit, count), 1, maxColumns);
 	}
 }

@@ -1,19 +1,19 @@
-"""Bakes the mod's button icons into one PNG strip.
+"""Bakes the mod's icons into one PNG strip, flat white on transparent, so the game tints them.
 
-The icons are Bootstrap Icons (MIT, see assets/icons/LICENSE), which is the point: they are a
-set, drawn on one grid at one weight by people who do that for a living, and five buttons in a
-row only look like five buttons when their symbols agree about how much ink a symbol is.
+The button symbols are Kenney's Game Icons (CC0, see assets/icons/kenney/LICENSE.txt), chunky and
+drawn as one set. Everything Kenney has no symbol for - the stopwatch, the skull, the flag and the
+trophies' own symbols - comes from Bootstrap Icons (MIT, see assets/icons/LICENSE), thickened to
+Kenney's weight.
 
-The strip is what the plugin embeds. Imui has no SVG and no icon font - a glyph the font does
-not have is a tofu box on the player's screen - so the paths are rasterised here, once, into
-white on transparent, and the game tints the white.
+The strip is what the plugin embeds. Imui has no SVG and no icon font, so everything is
+rasterised here, once.
 
 Run this after changing ICONS or CELL:
 
     python tools/iconatlas.py
 
-It reads assets/icons/svg/*.svg and writes assets/icons/icons.png. Both are committed, so a
-build never needs this script or a network.
+It reads assets/icons/kenney/*.png and assets/icons/svg/*.svg and writes assets/icons/icons.png.
+All of them are committed, so a build never needs this script or a network.
 """
 
 from __future__ import annotations
@@ -22,37 +22,93 @@ import math
 import re
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageOps
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 SVG_DIR = ROOT / "assets" / "icons" / "svg"
+KENNEY_DIR = ROOT / "assets" / "icons" / "kenney"
 ATLAS = ROOT / "assets" / "icons" / "icons.png"
 
 # The order is UiIcon's, minus None. The C# side indexes cells by that enum, so this list and
 # UiIcon.cs are the same list written twice and have to stay that way.
+# A source ending in .png is one of Kenney's, any other a Bootstrap SVG.
 ICONS = [
-    ("Play", "play-fill"),
-    ("Pause", "pause-fill"),
-    ("Stop", "stop-fill"),
-    ("Skip", "skip-forward-fill"),
-    ("Restart", "arrow-clockwise"),
-    ("Warning", "exclamation-triangle-fill"),
-    ("Info", "info-circle-fill"),
+    ("Play", "right.png"),
+    ("Pause", "pause.png"),
+    ("Stop", "stop.png"),
+    ("Skip", "next.png"),
+    ("Restart", "return.png"),
+    ("Warning", "warning.png"),
+    ("Info", "information.png"),
     ("Stopwatch", "stopwatch-fill"),
-    ("Skull", "skull"),  # drawn for ATH, Bootstrap has no skull
-    ("Check", "check-lg"),
+    ("Skull", "skull"),  # drawn for ATH, neither set has a skull
+    ("Check", "checkmark.png"),
     ("Flag", "flag-fill"),
     ("Hourglass", "hourglass-split"),
     ("Sliders", "sliders"),
-    ("Playlist", "collection-play-fill"),
-    ("Back", "skip-forward-fill"),  # mirrored, see MIRRORED
-    ("Gear", "gear-fill"),
-    ("Exit", "box-arrow-right"),
-    ("People", "people-fill"),
+    ("Playlist", "menuList.png"),
+    ("Back", "previous.png"),
+    ("Gear", "gear.png"),
+    ("Exit", "cross.png"),
+    ("People", "multiplayer.png"),
+    ("Trophy", "trophy.png"),
+    # One for each trophy, so a card is known at a glance.
+    ("Thief", "incognito"),
+    ("Globe", "globe-americas"),
+    ("Gem", "gem"),
+    ("Alarm", "alarm-fill"),
+    ("Rocket", "rocket-takeoff-fill"),
+    ("Compass", "compass-fill"),
+    ("Fire", "fire"),
+    ("Sparkles", "stars"),
+    ("One", "1-circle-fill"),
+    ("Lightning", "lightning-charge-fill"),
+    ("Camera", "camera-fill"),
+    ("Hammer", "hammer"),
+    ("Speedometer", "speedometer2"),
+    ("Heart", "heart-fill"),
+    ("Bullseye", "bullseye"),
+    ("Award", "award-fill"),
+    ("Angry", "emoji-angry-fill"),
+    ("Trash", "trash-fill"),
+    ("Moon", "moon-stars-fill"),
+    ("Cone", "cone-striped"),
+    ("Wheel", "life-preserver"),
+    ("Dice", "dice-5-fill"),
+    ("Three", "3-circle-fill"),
+    ("Shield", "shield-fill-check"),
+    ("Cloud", "cloud-sun-fill"),
+    ("Five", "5-circle-fill"),
+    ("Jet", "airplane-fill"),
+    ("ArmsUp", "person-arms-up"),
+    ("Tornado", "tornado"),
+    ("Closer", "arrows-collapse"),
+    ("Wider", "arrows-expand"),
+    ("Heartbreak", "heartbreak-fill"),
+    ("Coffee", "cup-hot-fill"),
+    ("Climb", "graph-up-arrow"),
+    ("Signpost", "signpost-2-fill"),
+    ("Flatline", "activity"),
+    ("Sunglasses", "emoji-sunglasses-fill"),
+    ("Repeat", "arrow-repeat"),
+    ("History", "clock-history"),
+    ("Octagon", "exclamation-octagon-fill"),
+    ("Feather", "feather"),
+    ("Droplet", "droplet-fill"),
+    ("Layers", "layers-half"),
+    ("LayersFull", "layers-fill"),
+    ("Snow", "snow"),
+    ("Balloon", "balloon-fill"),
+    ("Rulers", "rulers"),
+    ("Pie", "pie-chart-fill"),
+    ("Bars", "bar-chart-fill"),
+    ("Binoculars", "binoculars-fill"),
+    ("Sleep", "moon-fill"),
+    ("Bicycle", "bicycle"),
+    ("PaperPlane", "send-fill"),
+    ("Slow", "hourglass-bottom"),
+    ("Pencil", "pencil-fill"),
 ]
-
-# Icons drawn as their source flipped left to right, so Back is Skip pointing the other way.
-MIRRORED = {"Back"}
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and
 # this is the next power of two up from that.
@@ -61,6 +117,15 @@ CELL = 128
 # How much bigger the cell is rasterised before it is scaled down. All the antialiasing comes
 # from here; there is none in the polygon fill.
 SUPERSAMPLE = 8
+
+# How much of the cell the symbol's longer side takes at most.
+FILL = 0.86
+
+# How much of the cell a symbol's ink covers, so a solid square and a thin arrow look the same size.
+INK = 0.40
+
+# How much a Bootstrap symbol is thickened, as a share of the cell, to sit next to Kenney's.
+THICKEN = 0.018
 
 # Segments per curve. The curves are at most a cell wide, so this is well past the point where
 # more of them changes a pixel.
@@ -350,21 +415,43 @@ def render(svg: str) -> Image.Image:
     return icon.convert("L").resize((CELL, CELL), Image.LANCZOS)
 
 
+def symbol(source: str) -> Image.Image:
+    """The symbol's shape as an alpha mask, cropped to its ink."""
+    if source.endswith(".png"):
+        alpha = Image.open(KENNEY_DIR / source).getchannel("A")
+
+        return alpha.crop(alpha.getbbox())
+
+    alpha = render((SVG_DIR / f"{source}.svg").read_text(encoding="utf-8"))
+    width = max(3, round(CELL * THICKEN) * 2 + 1)
+    thick = alpha.filter(ImageFilter.MaxFilter(width))
+
+    return thick.crop(thick.getbbox())
+
+
+def placed(shape: Image.Image, side: int) -> Image.Image:
+    """The symbol in the middle of the cell, scaled until its ink covers INK of it, its longer side
+    at most FILL of it."""
+    ink = sum(level * count for level, count in enumerate(shape.histogram())) / 255
+    scale = min(side * FILL / max(shape.size), side * math.sqrt(INK / ink))
+    size = (max(1, round(shape.width * scale)), max(1, round(shape.height * scale)))
+    mask = Image.new("L", (side, side), 0)
+
+    mask.paste(shape.resize(size, Image.LANCZOS),
+               (round((side - size[0]) / 2), round((side - size[1]) / 2)))
+
+    return mask
+
+
 def main() -> None:
     strip = Image.new("RGBA", (CELL * len(ICONS), CELL), (255, 255, 255, 0))
 
     for index, (name, source) in enumerate(ICONS):
-        svg = (SVG_DIR / f"{source}.svg").read_text(encoding="utf-8")
-        alpha = render(svg)
-
-        if name in MIRRORED:
-            alpha = ImageOps.mirror(alpha)
-
-        cell = Image.new("RGBA", (CELL, CELL), (255, 255, 255, 0))
-        cell.putalpha(alpha)
+        mask = placed(symbol(source), CELL)
+        cell = Image.merge("RGBA", (*[Image.new("L", mask.size, 255)] * 3, mask))
 
         strip.paste(cell, (index * CELL, 0))
-        print(f"{index}: {name} from {source}.svg")
+        print(f"{index}: {name} from {source}")
 
     ATLAS.parent.mkdir(parents=True, exist_ok=True)
     strip.save(ATLAS)

@@ -156,7 +156,7 @@ public class PauseMenuButtons
 
 		_skip.disabled = !ControlPanel.Racing(view);
 		_broken.disabled = !ControlPanel.Counting(view);
-		_pause.disabled = !ControlPanel.Counting(view);
+		_pause.disabled = !ControlPanel.Counting(view) || !view.PauseAllowed;
 		_restart.disabled = !view.Controls;
 		_end.disabled = !view.Controls;
 		ShowQuickReset();

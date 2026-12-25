@@ -7,6 +7,7 @@ using AuthorTimeHunting.Util;
 using BepInEx;
 using HarmonyLib;
 using ZeepSDK.ChatCommands;
+using ZeepSDK.Settings;
 using ZeepSDK.UI;
 
 namespace AuthorTimeHunting;
@@ -47,6 +48,7 @@ public class Plugin : BaseUnityPlugin
 	{
 		MyConfig = new PluginConfig(Config);
 		RunBarPicker.Register(this);
+		ConfigureSettingsTabs();
 		InitializeHarmony();
 
 		Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
@@ -125,6 +127,7 @@ public class Plugin : BaseUnityPlugin
 		Services.WorldRecordMedal.Dispose();
 		Services.SurvivalMedal.Dispose();
 		Services.Medals.Dispose();
+		Services.Avatar.Dispose();
 		Services.Prompts.Dispose();
 		UiIconAtlas.Release();
 		Services.Watch.Dispose();
@@ -157,6 +160,19 @@ public class Plugin : BaseUnityPlugin
 
 		UIApi.RemoveToolbarDrawer(Services.Toolbar);
 		UIApi.RemoveToolbarDrawer(Services.DebugToolbar);
+	}
+
+	/// <summary>The game's mod settings show ATH in the same tabs as the ATH Menu's Settings page.</summary>
+	private void ConfigureSettingsTabs()
+	{
+		SettingsApi.ConfigureModSettingsTabs(this, builder =>
+		{
+			builder.Tab("General", "General");
+			builder.Tab("Sound", "Sound");
+			builder.Tab("HUD", "Race Timer", "HUD");
+			builder.Tab("Community", "Community");
+			builder.Tab("Backend", "Backend");
+		});
 	}
 
 	private void InitializeHarmony()

@@ -114,7 +114,10 @@ public class BreakScreen : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The window as the whole screen, with side padding that leaves a centered column, as on the menu.</summary>
+	/// <summary>
+	///     The window as the whole screen, with side padding that leaves a centered column, as on the menu, and room
+	///     at the bottom for the button hints.
+	/// </summary>
 	private static void Fullscreen(ImGui gui, ImRect screen)
 	{
 		float side = (screen.W - UiScreen.Width(screen)) * 0.5f;
@@ -126,7 +129,7 @@ public class BreakScreen : IZeepGUIDrawer
 		gui.Style.Window.ContentPadding.Left = side;
 		gui.Style.Window.ContentPadding.Right = side;
 		gui.Style.Window.ContentPadding.Top = top;
-		gui.Style.Window.ContentPadding.Bottom = top;
+		gui.Style.Window.ContentPadding.Bottom = top + ButtonHints.Height(gui);
 	}
 
 	private void DrawWindow(ImGui gui, ImRect screen, AthController run, RunHudView view)
@@ -162,6 +165,8 @@ public class BreakScreen : IZeepGUIDrawer
 		try
 		{
 			DrawContent(gui, screen, run, view);
+			ButtonHints.Draw(gui, screen, null, null);
+			UiScroll.Stick(gui);
 		}
 		finally
 		{
