@@ -18,7 +18,7 @@ public static class TrophyCatalog
 		"5 levels in a row with a world record, an Apex, an Expert, an Author and a Gold - in any order", false);
 
 	public static readonly TrophyKind Hitman = new("WR HITMAN", TrophyTier.Mythic, UiIcon.Thief,
-		"Take 2 world records or more from the same player", false);
+		"Take 3 world records or more from the same player", false);
 
 	public static readonly TrophyKind AbsoluteOiia = new("ABSOLUTE OIIA", TrophyTier.Mythic, UiIcon.Tornado,
 		"SPIN SPIN SPIN SPIN SPIN SPIN: spin in the air for 60 seconds in one hunt", true)

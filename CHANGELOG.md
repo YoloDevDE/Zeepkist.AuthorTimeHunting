@@ -309,7 +309,10 @@ This one stops trying. ATH now draws its own game.
   then its cards one after another, each with a cling a step higher than the last, held a few seconds before the next
   tier. A bar under the cards fills up until the next tier and says which one it is; while you point at a card it
   waits, so you can read it. Legendary and Mythic come in a spotlight: the screen goes dark and the tier's color turns
-  behind the cards in rays, and Mythic gets a choir of kazoos blaring a fanfare, as if a king walked in. A click on a
+  behind the cards in rays. Every tier comes in with a sound of its own, grander the rarer it is: soft bells for
+  Common, a run of bells for Rare, three big climbing chords and a purple shimmer behind the cards for Epic, a kazoo
+  choir holding one big chord with the game's own train horn for Legendary, and for Mythic the kazoos blare a
+  fanfare, as if a king walked in. A click on a
   card moves on, Skip or B jumps ahead. Point at a trophy, here or on the overview, and its card grows over the others
   with all of its text - what your run did and how to earn it, never cut off - and the line under the cards says the
   same. Then comes the
@@ -328,7 +331,7 @@ This one stops trying. ATH now draws its own game.
   playlist could be picked for them; only 1st Time ATH comes with any hunt. They look GTR up as you arrive on a level,
   and watch how you drive:
     - Mythic: **Yahtzee** (5 levels in a row with a world record, an Apex, an Expert, an Author and a Gold, in any
-      order), **WR Hitman** (2 world records from the same player), **Jack of All Traits II** (every surface, each kind
+      order), **WR Hitman** (3 world records from the same player), **Jack of All Traits II** (every surface, each kind
       of ice on its own), **Riolu** (a world record without ever going faster than 20 km/h) and the fun prize **Absolute
       Oiia** (a whole minute spinning in the air - SPIN SPIN SPIN).
     - Legendary: **Jack of All Traits** (tarmac, grass, sand, soap, wood, mud and ice in one hunt), **The Jackson 5**

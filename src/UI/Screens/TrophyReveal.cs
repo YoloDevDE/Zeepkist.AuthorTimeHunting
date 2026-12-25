@@ -45,6 +45,9 @@ public class TrophyReveal
 	/// <summary>Half a ray's width, in degrees.</summary>
 	private const float _rayHalfWidth = 4f;
 
+	/// <summary>How many rays Epic's shimmer turns behind its cards: fewer and fainter than a spotlight's.</summary>
+	private const int _shimmerRays = 8;
+
 	private static readonly Vector2[] _corners = new Vector2[3];
 
 	private readonly HudSounds _sounds;
@@ -146,18 +149,38 @@ public class TrophyReveal
 		_held = 0f;
 		_pressed = false;
 
-		if (Done || !Special(_tiers[_tier][0].Kind.Tier))
+		if (Done)
 		{
 			return;
 		}
 
-		if (_tiers[_tier][0].Kind.Tier == TrophyTier.Mythic)
-		{
-			_sounds.MythicReveal();
-			return;
-		}
+		PlayTierSound(_tiers[_tier][0].Kind.Tier);
+	}
 
-		_sounds.TrophyReveal();
+	/// <summary>Each tier comes in with a sound of its own, grander the rarer it is.</summary>
+	private void PlayTierSound(TrophyTier tier)
+	{
+		switch (tier)
+		{
+			case TrophyTier.Mythic:
+				_sounds.MythicReveal();
+				return;
+			case TrophyTier.Legendary:
+				_sounds.LegendaryReveal();
+				return;
+			case TrophyTier.Epic:
+				_sounds.EpicReveal();
+				return;
+			case TrophyTier.Rare:
+				_sounds.RareReveal();
+				return;
+			case TrophyTier.Uncommon:
+				_sounds.UncommonReveal();
+				return;
+			default:
+				_sounds.CommonReveal();
+				return;
+		}
 	}
 
 	/// <summary>How long a tier stays: its spotlight, its cards coming one after another, and the hold after them.</summary>
@@ -326,9 +349,18 @@ public class TrophyReveal
 		}
 	}
 
-	/// <summary>The page goes dark, the tier's color turns behind it in rays, and a glow sits in the middle.</summary>
+	/// <summary>
+	///     The page goes dark, the tier's color turns behind it in rays, and a glow sits in the middle. Epic gets
+	///     only the shimmer: its color glowing and slowly turning behind the cards, the page left as it is.
+	/// </summary>
 	private static void DrawSpotlight(ImGui gui, ImRect page, TrophyTier tier, float since)
 	{
+		if (tier == TrophyTier.Epic)
+		{
+			DrawShimmer(gui, page, since);
+			return;
+		}
+
 		if (!Special(tier))
 		{
 			return;
@@ -342,6 +374,18 @@ public class TrophyReveal
 		gui.Canvas.Rect(page, new Color32(0, 0, 0, (byte)(150 * dim)));
 		DrawRays(gui, page.Center, length, colour, since, dim, tier == TrophyTier.Mythic ? 18 : 12);
 		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.45f * pulse * dim, colour, dim);
+	}
+
+	/// <summary>Epic's purple behind the cards: a soft glow breathing in and out, and faint rays turning slowly.</summary>
+	private static void DrawShimmer(ImGui gui, ImRect page, float since)
+	{
+		Color32 colour = TrophyCatalog.ColorOf(TrophyTier.Epic);
+		float fade = UiMotion.Ease(Mathf.Clamp01(since / 0.6f));
+		float breathe = 0.75f + 0.25f * Mathf.Sin(since * 2.2f);
+		float length = new Vector2(page.W, page.H).magnitude * 0.6f;
+
+		DrawRays(gui, page.Center, length, colour, since * 0.6f, fade * 0.5f * breathe, _shimmerRays);
+		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.4f * breathe, colour, fade * breathe);
 	}
 
 	private static void DrawRays(ImGui gui, Vector2 center, float length, Color32 colour, float since, float dim,

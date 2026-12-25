@@ -164,6 +164,39 @@ public class HudSounds : IDisposable
 		new(783.99f, 1.5f, 1.3f), new(659.25f, 1.5f, 1.3f), new(523.25f, 1.5f, 1.3f), new(261.63f, 1.5f, 1.3f)
 	];
 
+	/// <summary>The Common tier: two soft bell notes, a fifth apart.</summary>
+	private static readonly Tone[] _commonNotes = [new(1046.5f, 0f, 0.5f), new(1568f, 0.1f, 0.7f)];
+
+	/// <summary>The Uncommon tier: G major rolled up quickly, brighter than Common.</summary>
+	private static readonly Tone[] _uncommonNotes =
+		[new(783.99f, 0f, 0.5f), new(987.77f, 0.07f, 0.5f), new(1174.66f, 0.14f, 0.8f)];
+
+	/// <summary>The Rare tier: C major running up two octaves, every bell left to ring over the next.</summary>
+	private static readonly Tone[] _rareNotes =
+	[
+		new(523.25f, 0f, 1.2f), new(659.25f, 0.06f, 1.2f), new(783.99f, 0.12f, 1.2f), new(1046.5f, 0.18f, 1.2f),
+		new(1318.51f, 0.24f, 1.2f), new(1567.98f, 0.3f, 1.2f), new(2093f, 0.36f, 1.6f)
+	];
+
+	/// <summary>
+	///     The Epic tier: F, G and C major, each chord rolled in, climbing to the top one and left to ring, a
+	///     sparkle over the last.
+	/// </summary>
+	private static readonly Tone[] _epicNotes =
+	[
+		new(349.23f, 0f, 0.8f), new(440f, 0.02f, 0.8f), new(523.25f, 0.04f, 0.8f), new(698.46f, 0.06f, 0.8f),
+		new(392f, 0.32f, 0.8f), new(493.88f, 0.34f, 0.8f), new(587.33f, 0.36f, 0.8f), new(783.99f, 0.38f, 0.8f),
+		new(261.63f, 0.64f, 2f), new(523.25f, 0.66f, 2f), new(659.25f, 0.68f, 2f), new(783.99f, 0.7f, 2f),
+		new(1046.5f, 0.72f, 2f), new(2093f, 0.9f, 1.2f), new(2637.02f, 0.96f, 1.2f), new(3135.96f, 1.02f, 1.4f)
+	];
+
+	/// <summary>The Legendary tier: a kazoo choir holding C major, spread wide - a harmony without a tune.</summary>
+	private static readonly Tone[] _legendaryNotes =
+	[
+		new(130.81f, 0f, 2.4f), new(261.63f, 0f, 2.4f), new(329.63f, 0f, 2.4f), new(392f, 0f, 2.4f),
+		new(523.25f, 0f, 2.4f)
+	];
+
 	/// <summary>The medal getting tight: two short pips, the way a radar detector first speaks up.</summary>
 	private static readonly Tone[] _warningPips = [new(1760f, 0f, 0.06f), new(1760f, 0.11f, 0.06f)];
 
@@ -232,6 +265,10 @@ public class HudSounds : IDisposable
 
 	private Sound _clockLow;
 
+	private Sound _commonReveal;
+
+	private Sound _epicReveal;
+
 	private Sound _clockwork;
 
 	/// <summary>Where the beeps are played, through <see cref="_softener" />.</summary>
@@ -251,15 +288,21 @@ public class HudSounds : IDisposable
 
 	private Sound _lastSkip;
 
+	private Sound _legendaryReveal;
+
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
 	private bool _made;
 
 	private Sound _missed;
 
+	private Sound _rareReveal;
+
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
 
 	private Sound _tick;
+
+	private Sound _uncommonReveal;
 
 	private Sound _warning;
 
@@ -286,7 +329,11 @@ public class HudSounds : IDisposable
 			[AthSound.SummaryTick] = Tick,
 			[AthSound.SnipeTick] = SnipeTick,
 			[AthSound.RecapAward] = () => Award(0),
-			[AthSound.TrophyReveal] = TrophyReveal,
+			[AthSound.CommonReveal] = CommonReveal,
+			[AthSound.UncommonReveal] = UncommonReveal,
+			[AthSound.RareReveal] = RareReveal,
+			[AthSound.EpicReveal] = EpicReveal,
+			[AthSound.LegendaryReveal] = LegendaryReveal,
 			[AthSound.MythicReveal] = MythicReveal,
 			[AthSound.RunOver] = RunOver,
 			[AthSound.MenuHover] = MenuHover,
@@ -314,6 +361,11 @@ public class HudSounds : IDisposable
 		Release(_heldBeep);
 		Release(_airhorn);
 		Release(_fanfare);
+		Release(_commonReveal);
+		Release(_uncommonReveal);
+		Release(_rareReveal);
+		Release(_epicReveal);
+		Release(_legendaryReveal);
 		ReleaseCountdown();
 
 		_beep = default;
@@ -333,6 +385,11 @@ public class HudSounds : IDisposable
 		_heldBeep = default;
 		_airhorn = default;
 		_fanfare = default;
+		_commonReveal = default;
+		_uncommonReveal = default;
+		_rareReveal = default;
+		_epicReveal = default;
+		_legendaryReveal = default;
 	}
 
 	/// <summary>A red or amber start lamp: the beep on its own, one note.</summary>
@@ -401,11 +458,47 @@ public class HudSounds : IDisposable
 		Play(AthSound.AuthorCollected, _author, default, _ownPitch, _medalVolume, _now);
 	}
 
-	/// <summary>A Legendary tier coming up in the recap: the author time's chord.</summary>
-	public void TrophyReveal()
+	public void CommonReveal()
 	{
 		Make();
-		Play(AthSound.TrophyReveal, _author, default, _ownPitch, _medalVolume, _now);
+		Play(AthSound.CommonReveal, _commonReveal, default, _ownPitch, _medalVolume, _now);
+	}
+
+	public void UncommonReveal()
+	{
+		Make();
+		Play(AthSound.UncommonReveal, _uncommonReveal, default, _ownPitch, _medalVolume, _now);
+	}
+
+	public void RareReveal()
+	{
+		Make();
+		Play(AthSound.RareReveal, _rareReveal, default, _ownPitch, _medalVolume, _now);
+	}
+
+	public void EpicReveal()
+	{
+		Make();
+		Play(AthSound.EpicReveal, _epicReveal, default, _ownPitch, _fullVolume, _now);
+	}
+
+	/// <summary>
+	///     A Legendary tier coming up in the recap: the kazoo choir's chord and the game's own train horn. The horn
+	///     is a sound in the world, so it is played at the camera, where the listener is.
+	/// </summary>
+	public void LegendaryReveal()
+	{
+		Make();
+		Play(AthSound.LegendaryReveal, _legendaryReveal, default, _ownPitch, _kazooVolume, _now);
+
+		Camera camera = Camera.main;
+
+		if (camera == null)
+		{
+			return;
+		}
+
+		PlayGame(AthSound.LegendaryReveal, AudioEvents.TrainHornBase.Path, camera.transform);
 	}
 
 	/// <summary>A Mythic tier coming up in the recap: a choir of kazoos blaring a fanfare.</summary>
@@ -577,6 +670,11 @@ public class HudSounds : IDisposable
 		_heldBeep = Pips([new Tone(_beepHz, 0f, _heldBeepSeconds)]);
 		_airhorn = Blasts(_airhornBlasts);
 		_fanfare = Kazoos(_fanfareNotes);
+		_commonReveal = Clip(_commonNotes);
+		_uncommonReveal = Clip(_uncommonNotes);
+		_rareReveal = Clip(_rareNotes);
+		_epicReveal = Clip(_epicNotes);
+		_legendaryReveal = Kazoos(_legendaryNotes);
 	}
 
 	/// <summary>Quick soft ticks, evenly spaced.</summary>

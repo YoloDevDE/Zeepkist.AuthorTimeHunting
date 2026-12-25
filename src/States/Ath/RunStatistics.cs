@@ -16,6 +16,9 @@ public class RunStatistics
 
 	private const int _hauntingAuthorMinimumLevels = 2;
 
+	/// <summary>How many world records taken from one player make a hitman.</summary>
+	private const int _hitmanRecords = 3;
+
 	/// <summary>How many players' world records make a Jackson 5.</summary>
 	private const int _jacksonFive = 5;
 
@@ -190,10 +193,10 @@ public class RunStatistics
 	public List<Level> WorldRecordLevels => KnownLevels()
 		.Where(level => !level.Board.HeldByYou && level.BestBeats(level.Board.WorldRecordTime)).ToList();
 
-	/// <summary>The player whose world records the run took most of, two at least.</summary>
+	/// <summary>The player whose world records the run took most of, three at least.</summary>
 	public (string Holder, List<Level> Levels) MostRobbedHolder =>
 		WorldRecordLevels.GroupBy(level => level.Board.WorldRecordHolderId)
-			.Where(group => group.Count() >= _hauntingAuthorMinimumLevels).OrderByDescending(group => group.Count())
+			.Where(group => group.Count() >= _hitmanRecords).OrderByDescending(group => group.Count())
 			.Select(group => (Holder: group.First().Board.WorldRecordHolder, Levels: group.ToList())).FirstOrDefault();
 
 	/// <summary>The first Yahtzee of the run, broken levels left out, or none.</summary>
