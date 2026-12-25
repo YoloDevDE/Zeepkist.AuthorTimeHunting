@@ -92,6 +92,9 @@ public static class TrophyCatalog
 	public static readonly TrophyKind FrequentFlyer = new("FREQUENT FLYER", TrophyTier.Rare, UiIcon.PaperPlane,
 		"Spend 5 minutes in the air in one hunt", false);
 
+	public static readonly TrophyKind Archaeologist = new("ARCHAEOLOGIST", TrophyTier.Rare, UiIcon.Museum,
+		"Play a level made more than 5 years ago", false);
+
 	public static readonly TrophyKind UnderArrest = new("UNDER ARREST", TrophyTier.Rare, UiIcon.ArmsUp,
 		"Keep your arms up for 3 minutes in one hunt", false);
 
@@ -197,7 +200,7 @@ public static class TrophyCatalog
 		Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia,
 		JackOfAllTraits, JacksonFive, BigThree, PhotoFinish, Purist, Comeback,
 		SkyHigh, Unbeaten, CrushedIt, TopGun, FirstHunt, Toboggan, Sightseer,
-		Overtime, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateOnFirstSight, Sleeptime,
+		Overtime, Archaeologist, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateOnFirstSight, Sleeptime,
 		AboveGoal, Pioneer, NeverGiveUp, Spotless, FanClub, NightOwl, GgEz, OwnMap, Stubborn, Haunted,
 		Streak, Globetrotter, RunnerUp, TimeSink, SkipHappy, WrittenOff, Crashes, Wheels, Flatliner, StayHydrated,
 		ClosestWin, BiggestWin, Speedrun, TopSpeed, SoClose, TriesPerTarget, TimePerTarget, MostCrashes, LongestAirtime,

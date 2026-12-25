@@ -108,6 +108,7 @@ ICONS = [
     ("PaperPlane", "send-fill"),
     ("Slow", "hourglass-bottom"),
     ("Pencil", "pencil-fill"),
+    ("Museum", "bank"),
 ]
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and

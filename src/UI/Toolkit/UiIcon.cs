@@ -77,5 +77,6 @@ public enum UiIcon
 	Bicycle,
 	PaperPlane,
 	Slow,
-	Pencil
+	Pencil,
+	Museum
 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
@@ -270,6 +271,12 @@ public class RunStatistics
 	public double[] WheelTotals => Enumerable.Range(0, 5)
 		.Select(wheels => _levels.Sum(level => level.WheelSeconds[wheels])).ToArray();
 
+	/// <summary>The levels made before <paramref name="before" />, by the date their uid starts with.</summary>
+	public List<Level> LevelsMadeBefore(DateTime before)
+	{
+		return _levels.Where(level => MadeOn(level) < before).ToList();
+	}
+
 	/// <summary>The levels the player made.</summary>
 	public List<Level> OwnLevels => KnownLevels().Where(level => level.Board.MadeByYou).ToList();
 
@@ -381,6 +388,16 @@ public class RunStatistics
 		IReadOnlyList<double> speeds = level.ReferenceSplits.Speeds;
 
 		return speeds.Count == 0 ? 0d : speeds.Max();
+	}
+
+	/// <summary>The day a level was made: its uid starts with it as ddMMyyyy. DateTime.MaxValue when it does not.</summary>
+	private static DateTime MadeOn(Level level)
+	{
+		string uid = level.LevelUid ?? "";
+		bool dated = DateTime.TryParseExact(uid.Length >= 8 ? uid.Substring(0, 8) : "", "ddMMyyyy",
+			CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime made);
+
+		return dated ? made : DateTime.MaxValue;
 	}
 
 	/// <summary>What <paramref name="medal" /> takes on the level, 0 where nobody knows.</summary>

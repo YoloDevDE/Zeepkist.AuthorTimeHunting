@@ -75,6 +75,9 @@ public static class RunAwards
 
 	private const int _globetrotterAuthors = 10;
 
+	/// <summary>A level made this many years ago is a find.</summary>
+	private const int _archaeologyYears = 5;
+
 	public static IReadOnlyList<RunAward> Build(AthCtx ctx)
 	{
 		List<RunAward> awards = [];
@@ -114,6 +117,7 @@ public static class RunAwards
 		AddToboggan(awards, stats);
 		AddSightseer(awards, ctx);
 		AddComeback(awards, stats);
+		AddArchaeologist(awards, stats);
 		AddUnderArrest(awards, stats);
 		AddMarathon(awards, ctx);
 		AddDaredevil(awards, stats);
@@ -246,6 +250,18 @@ public static class RunAwards
 		}
 
 		awards.Add(OnLevels(TrophyCatalog.OwnMap, "of your own levels came up", "", levels));
+	}
+
+	private static void AddArchaeologist(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.LevelsMadeBefore(DateTime.Today.AddYears(-_archaeologyYears));
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.Archaeologist, "levels older than 5 years", "", levels));
 	}
 
 	private static void AddRiolu(List<RunAward> awards, RunStatistics stats)

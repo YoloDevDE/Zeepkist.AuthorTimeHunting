@@ -338,7 +338,7 @@ This one stops trying. ATH now draws its own game.
     - Epic: **Sky High** (a medal three steps above the goal), **Unbeaten**, **Crushed It** (10% under the author time),
       **Top Gun** (faster than sound), **1st Time ATH** (your very first hunt, with the mod's own picture), **Toboggan**
       (a finish without a wheel) and **Sightseer** (5 minutes in photo mode).
-    - Rare: **Overtime Hero**, **Under Arrest** (three minutes with your arms up), **Marathon** (50 levels),
+    - Rare: **Overtime Hero**, **Archaeologist** (a level made more than 5 years ago), **Under Arrest** (three minutes with your arms up), **Marathon** (50 levels),
       **Daredevil** (a target after 10 crashes on the level), **Wheelie King** (10 seconds on two wheels), **Frequent
       Flyer** (5 minutes in the air), and the fun prizes **Hate on First Sight** (a skip within 10 seconds) and
       **Sleeptime** (a break of 5 minutes).
