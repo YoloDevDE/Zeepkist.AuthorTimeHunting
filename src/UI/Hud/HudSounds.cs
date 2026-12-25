@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using FMOD;
 using FMOD.Studio;
 using FMODSyntax;
@@ -199,6 +200,9 @@ public class HudSounds : IDisposable
 	/// <summary>The horn's partials: many and strong, so it blares like brass instead of ringing like a bell.</summary>
 	private static readonly float[] _brassPartials = [1f, 0.7f, 0.5f, 0.35f, 0.22f, 0.12f];
 
+	/// <summary>One cycle of the horn's wave, worked out once, so a long held note is read off it instead of summed.</summary>
+	private static readonly float[] _brassCycle = BrassCycle();
+
 	/// <summary>One tick of an analog clock: a short, high click that dies away at once.</summary>
 	private static readonly Tone[] _clockworkNotes = [new(3200f, 0f, 0.025f)];
 
@@ -364,6 +368,9 @@ public class HudSounds : IDisposable
 
 	private bool _mythicMade;
 
+	/// <summary>The Mythic reveal's music being composed off the main thread, started with the first sound.</summary>
+	private Task<MythicWaves> _mythicWaves;
+
 	/// <summary>Where the Mythic reveal is playing, so a skip can stop it.</summary>
 	private readonly List<Channel> _mythicChannels = [];
 
@@ -490,6 +497,22 @@ public class HudSounds : IDisposable
 		_rareReveal = default;
 		_epicReveal = default;
 		_legendaryReveal = default;
+	}
+
+	/// <summary>
+	///     Makes every sound ahead of time, on the first scene the game loads, so the first one to play does not stall
+	///     the frame it plays in. The Mythic reveal's long music is composed off the main thread from here.
+	/// </summary>
+	public void Prepare()
+	{
+		Make();
+	}
+
+	/// <summary>Hands the Mythic reveal's music to FMOD before it plays, for a recap that will reveal one.</summary>
+	public void PrepareMythic()
+	{
+		Make();
+		MakeMythic();
 	}
 
 	/// <summary>A red or amber start lamp: the beep on its own, one note.</summary>
@@ -770,6 +793,7 @@ public class HudSounds : IDisposable
 		}
 
 		_made = true;
+		_mythicWaves = Task.Run(ComposeMythic);
 		_beep = Beep();
 		_countdown = Softened();
 		_author = Clip(_authorNotes);
@@ -1054,6 +1078,11 @@ public class HudSounds : IDisposable
 	/// <summary>Notes held like on a horn: they swell in, stay, and stop, instead of dying away like a bell.</summary>
 	private static Sound Horn(Tone[] notes)
 	{
+		return Clip(HornWave(notes));
+	}
+
+	private static float[] HornWave(Tone[] notes)
+	{
 		float[] wave = new float[Samples(notes)];
 
 		foreach (Tone note in notes)
@@ -1061,7 +1090,7 @@ public class HudSounds : IDisposable
 			AddHorn(wave, note);
 		}
 
-		return Clip(wave);
+		return wave;
 	}
 
 	/// <summary>An air horn's blasts: brass held flat, without the horn's wobble.</summary>
@@ -1077,6 +1106,10 @@ public class HudSounds : IDisposable
 		return Clip(wave);
 	}
 
+	/// <summary>
+	///     Hands the Mythic reveal's music to FMOD, waiting for <see cref="_mythicWaves" /> only if it is not done
+	///     yet - it started with the first sound of the session, so by a recap it always is.
+	/// </summary>
 	private void MakeMythic()
 	{
 		if (_mythicMade)
@@ -1084,13 +1117,31 @@ public class HudSounds : IDisposable
 			return;
 		}
 
+		MythicWaves waves = _mythicWaves.Result;
+
 		_mythicMade = true;
-		_mythicPedal = Pedal();
-		_mythicBrass = Horn(TrumpetNotes().Concat(ChordNotes()).ToArray());
-		_mythicChoir = Kazoos(ChordNotes());
-		_mythicLeft = Timpani(0, _lowTimpaniHz);
-		_mythicRight = Timpani(1, _highTimpaniHz);
-		_mythicClimax = Climax();
+		_mythicPedal = Clip(waves.Pedal);
+		_mythicBrass = Clip(waves.Brass);
+		_mythicChoir = Clip(waves.Choir);
+		_mythicLeft = Clip(waves.Left);
+		_mythicRight = Clip(waves.Right);
+		_mythicClimax = Clip(waves.Climax);
+	}
+
+	/// <summary>Every part of the Mythic reveal's music, normalized. Pure math, so it can run off the main thread.</summary>
+	private static MythicWaves ComposeMythic()
+	{
+		MythicWaves waves = new(PedalWave(), HornWave(TrumpetNotes().Concat(ChordNotes()).ToArray()),
+			KazooWave(ChordNotes()), TimpaniWave(0, _lowTimpaniHz), TimpaniWave(1, _highTimpaniHz), ClimaxWave());
+
+		Normalize(waves.Pedal);
+		Normalize(waves.Brass);
+		Normalize(waves.Choir);
+		Normalize(waves.Left);
+		Normalize(waves.Right);
+		Normalize(waves.Climax);
+
+		return waves;
 	}
 
 	/// <summary>The trumpet's call in every phrase, and its high C held over the climax.</summary>
@@ -1129,7 +1180,7 @@ public class HudSounds : IDisposable
 	}
 
 	/// <summary>The organ's low C and its octaves, swelling in from silence, held, and dying away at the end.</summary>
-	private static Sound Pedal()
+	private static float[] PedalWave()
 	{
 		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _mythicSeconds)];
 
@@ -1142,14 +1193,14 @@ public class HudSounds : IDisposable
 			wave[i] = swell * (Mathf.Sin(phase) + 0.7f * Mathf.Sin(phase * 2f) + 0.4f * Mathf.Sin(phase * 4f));
 		}
 
-		return Clip(wave);
+		return wave;
 	}
 
 	/// <summary>
 	///     One of the two timpani of the phrases: the first two phrases end on them, low and high in turn, so this one
 	///     plays every other hit, starting with the <paramref name="first" />.
 	/// </summary>
-	private static Sound Timpani(int first, float frequency)
+	private static float[] TimpaniWave(int first, float frequency)
 	{
 		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _mythicSeconds)];
 
@@ -1163,7 +1214,7 @@ public class HudSounds : IDisposable
 			AddTimpani(wave, MythicClimaxSeconds + (hit + 1) * _finaleGap, frequency, 1f);
 		}
 
-		return Clip(wave);
+		return wave;
 	}
 
 	private static void AddTimpaniTurns(float[] wave, float start, int first, float frequency)
@@ -1178,14 +1229,14 @@ public class HudSounds : IDisposable
 	///     The climax and the finale: a timpani roll growing into each, then a big hit and a cymbal crash on it - the
 	///     climax the cards come on, and the last hit of the finale.
 	/// </summary>
-	private static Sound Climax()
+	private static float[] ClimaxWave()
 	{
 		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _mythicSeconds)];
 
 		AddRollAndCrash(wave, MythicClimaxSeconds);
 		AddRollAndCrash(wave, MythicFinalHitSeconds);
 
-		return Clip(wave);
+		return wave;
 	}
 
 	private static void AddRollAndCrash(float[] wave, float at)
@@ -1239,6 +1290,11 @@ public class HudSounds : IDisposable
 	/// <summary>A choir of kazoos: every note sung by each singer of <see cref="_choirCents" />.</summary>
 	private static Sound Kazoos(Tone[] notes)
 	{
+		return Clip(KazooWave(notes));
+	}
+
+	private static float[] KazooWave(Tone[] notes)
+	{
 		float[] wave = new float[Samples(notes)];
 
 		foreach (Tone note in notes)
@@ -1246,7 +1302,7 @@ public class HudSounds : IDisposable
 			AddChoir(wave, note);
 		}
 
-		return Clip(wave);
+		return wave;
 	}
 
 	private static void AddChoir(float[] wave, Tone note)
@@ -1423,15 +1479,27 @@ public class HudSounds : IDisposable
 	{
 		int start = Mathf.RoundToInt(note.Start * _sampleRate);
 		int samples = Mathf.Min(Mathf.CeilToInt(note.Seconds * _sampleRate), wave.Length - start);
-		float phase = 0f;
+		float position = 0f;
 
 		for (int i = 0; i < samples; i++)
 		{
 			float t = (float)i / _sampleRate;
 
-			phase += 2f * Mathf.PI * note.Frequency * Wobble(t) / _sampleRate;
-			wave[start + i] += Brass(phase) * Swell(t, note.Seconds);
+			position = (position + note.Frequency * Wobble(t) / _sampleRate) % 1f;
+			wave[start + i] += _brassCycle[(int)(position * _cycleSamples)] * Swell(t, note.Seconds);
 		}
+	}
+
+	private static float[] BrassCycle()
+	{
+		float[] cycle = new float[_cycleSamples];
+
+		for (int i = 0; i < _cycleSamples; i++)
+		{
+			cycle[i] = Brass(2f * Mathf.PI * i / _cycleSamples);
+		}
+
+		return cycle;
 	}
 
 	private static void AddBlast(float[] wave, Tone blast)

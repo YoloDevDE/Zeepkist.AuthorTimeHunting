@@ -100,6 +100,7 @@ public class TrophyReveal
 			.OrderBy(tier => tier.Key)
 			.Select(tier => tier.ToList()));
 		_steps = 0;
+		PrepareMythic();
 		Show(0);
 	}
 
@@ -174,6 +175,17 @@ public class TrophyReveal
 		}
 
 		PlayTierSound(_tiers[_tier][0].Kind.Tier);
+	}
+
+	/// <summary>A recap with a Mythic tier gets its music ready now, while the first tiers play, not when it starts.</summary>
+	private void PrepareMythic()
+	{
+		if (_tiers.Count == 0 || _tiers[_tiers.Count - 1][0].Kind.Tier != TrophyTier.Mythic)
+		{
+			return;
+		}
+
+		_sounds.PrepareMythic();
 	}
 
 	/// <summary>Leaving a Mythic tier before its climax stops its music; after the climax it may ring out.</summary>

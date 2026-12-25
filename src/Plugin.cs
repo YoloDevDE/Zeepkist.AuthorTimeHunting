@@ -94,6 +94,7 @@ public class Plugin : BaseUnityPlugin
 		ChatCommandApi.RegisterLocalChatCommand(_startCommand);
 		_masterStateMachine = new AthMasterController(Services);
 		_masterStateMachine.Init();
+		Services.GameState.LocationChanged += Services.Sounds.Prepare;
 
 		Logger.LogInfo("ATH is on.");
 	}
@@ -108,6 +109,7 @@ public class Plugin : BaseUnityPlugin
 
 		_masterStateMachine.Dispose();
 		_masterStateMachine = null;
+		Services.GameState.LocationChanged -= Services.Sounds.Prepare;
 		ChatCommandApi.UnregisterLocalChatCommand(_athCommand);
 		ChatCommandApi.UnregisterLocalChatCommand(_startCommand);
 		CommandAth.CommandTrigger -= Services.Menu.Toggle;
