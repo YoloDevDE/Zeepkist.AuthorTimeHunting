@@ -34,6 +34,7 @@ public static class CreditsPage
 
 		Heading(gui, "ICONS AND PICTURES");
 		UiWidgets.BeginLines(gui);
+		Line(gui, "ATH Thumbnail", "justMaki");
 		Line(gui, "Game Icons", "Kenney (kenney.nl), CC0");
 		Line(gui, "Input Prompts", "Kenney (kenney.nl), CC0");
 		Line(gui, "Bootstrap Icons", "The Bootstrap Authors (icons.getbootstrap.com), MIT");
