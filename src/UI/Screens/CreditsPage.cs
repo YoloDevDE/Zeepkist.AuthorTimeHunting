@@ -47,7 +47,7 @@ public static class CreditsPage
 		Line(gui, "HarmonyX", "Hooks into the game, MIT");
 		Line(gui, "ZeepSDK", "Zeepkist's modding kit");
 		Line(gui, "Imui", "Every window and button of the mod");
-		Line(gui, "GTR", "Records and world records, at graphql.zeepki.st");
+		Line(gui, "GTR", "Records and world records, by Thundernerd and Akane, at graphql.zeepki.st");
 		Line(gui, "GraphQL.Client", "Talks to GTR, MIT");
 		Line(gui, "Newtonsoft.Json", "Reads and writes the data, MIT");
 		Line(gui, "Fody and Costura", "Pack the mod into one file, MIT");

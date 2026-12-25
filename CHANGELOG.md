@@ -364,7 +364,7 @@ This one stops trying. ATH now draws its own game.
   glance. Point at a card and it stands big on the right, its text in full. The recap hands out its trophies on the
   same cards, with what your run did in place of how to earn it, and the pictures of the levels it was earned on
   beside the symbol.
-- **Credits.** A Credits row in the menu names Zeepkist's developer, its musician and its audio engine, and justMaki for the ATH thumbnail, and says where
+- **Credits.** A Credits row in the menu names Zeepkist's developer, its musician and its audio engine, justMaki for the ATH thumbnail and Thundernerd and Akane for GTR, and says where
   the icons, the font and the code ATH stands on come from. It also
   says how the mod is made - with the help of Claude, an AI - and that not one picture, icon or graphic in it is
   AI-generated.
