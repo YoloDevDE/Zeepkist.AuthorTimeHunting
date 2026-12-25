@@ -221,7 +221,18 @@ public class TrophyReveal
 	/// <summary>How long a tier stays: its spotlight, its cards coming one after another, and the hold after them.</summary>
 	private static float TierSeconds(TrophyTier tier, int cards)
 	{
-		return Hush(tier) + CardsDelay(tier) + _stepSeconds * (cards - 1) + _appearSeconds + _holdSeconds;
+		return Hush(tier) + CardsDelay(tier) + _stepSeconds * (cards - 1) + _appearSeconds + Held(tier);
+	}
+
+	/// <summary>How long a tier stays once its cards are on: Mythic's until its finale's last hit has rung.</summary>
+	private static float Held(TrophyTier tier)
+	{
+		if (tier != TrophyTier.Mythic)
+		{
+			return _holdSeconds;
+		}
+
+		return HudSounds.MythicFinalHitSeconds - HudSounds.MythicClimaxSeconds + _holdSeconds;
 	}
 
 	private void Hold()
@@ -263,14 +274,23 @@ public class TrophyReveal
 			TrophyCatalog.ColorOf(tier), thickness * 0.5f);
 	}
 
+	/// <summary>What comes after this tier. A Mythic tier is never given away: until it is on, it is the recap.</summary>
 	private string NextName()
 	{
-		if (_tier + 1 >= _tiers.Count)
+		if (_tier + 1 >= Announced())
 		{
 			return "THE RECAP";
 		}
 
 		return _tiers[_tier + 1][0].Kind.Tier.ToString().ToUpperInvariant();
+	}
+
+	/// <summary>How many tiers may be shown as coming: all of them, but a Mythic one not on yet.</summary>
+	private int Announced()
+	{
+		bool hidden = _tiers[_tiers.Count - 1][0].Kind.Tier == TrophyTier.Mythic && _tier < _tiers.Count - 1;
+
+		return hidden ? _tiers.Count - 1 : _tiers.Count;
 	}
 
 	/// <summary>The wait before a tier: only Mythic waits in the dark, for the climax of its music.</summary>
@@ -286,17 +306,31 @@ public class TrophyReveal
 	}
 
 	/// <summary>
-	///     Mythic's intro while its music builds: the page dark, and the tier's color rising from the bottom like a
-	///     sun, <paramref name="rise" /> going from 0 to 1 up to the climax.
+	///     Mythic's intro while its music builds: the whole screen dark, the buttons too, and the tier's color rising
+	///     from the bottom like a sun, <paramref name="rise" /> going from 0 to 1 up to the climax.
 	/// </summary>
 	private static void DrawSunrise(ImGui gui, ImRect page, float rise)
 	{
 		float risen = Mathf.Clamp01(rise);
-		Vector2 sun = new(page.Center.x, page.Y + page.H * 0.5f * risen);
+		ImRect screen = UiScreen.Full(gui);
+		Vector2 sun = new(screen.Center.x, screen.Y + screen.H * 0.5f * risen);
 
-		gui.Canvas.Rect(page, new Color32(0, 0, 0, 235));
-		DrawGlow(gui, sun, Mathf.Min(page.W, page.H) * (0.1f + 0.35f * risen), TrophyCatalog.ColorOf(TrophyTier.Mythic),
-			0.3f + 0.7f * risen);
+		gui.Canvas.PushOrder(gui.Canvas.GetOrder() + 1);
+		gui.Canvas.PushNoClipRect();
+		gui.Canvas.PushNoRectMask();
+
+		try
+		{
+			gui.Canvas.Rect(screen, new Color32(0, 0, 0, 245));
+			DrawGlow(gui, sun, Mathf.Min(screen.W, screen.H) * (0.1f + 0.35f * risen),
+				TrophyCatalog.ColorOf(TrophyTier.Mythic), 0.3f + 0.7f * risen);
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+			gui.Canvas.PopClipRect();
+			gui.Canvas.PopOrder();
+		}
 	}
 
 	/// <summary>The page shaking as Mythic bursts in, calming down in half a second; every other tier stands still.</summary>
@@ -418,7 +452,7 @@ public class TrophyReveal
 	/// <summary>One dot for each tier, its top at <paramref name="top" />: the ones shown in their color, the rest dim.</summary>
 	private void DrawDots(ImGui gui, ImRect page, float top)
 	{
-		int count = _tiers.Count;
+		int count = Announced();
 		float dot = gui.Style.Layout.TextSize * 0.5f;
 		float width = count * dot * 2f - dot;
 		float y = Mathf.Max(page.Y, top - dot);
@@ -456,7 +490,7 @@ public class TrophyReveal
 
 		if (tier == TrophyTier.Mythic)
 		{
-			gui.Canvas.Rect(page, new Color32(0, 0, 0, 190));
+			DrawScreenDark(gui);
 			DrawRainbowRays(gui, page.Center, length, since);
 			DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.45f * pulse, colour, 1f);
 			return;
@@ -477,6 +511,23 @@ public class TrophyReveal
 
 		DrawRays(gui, page.Center, length, colour, since * 0.6f, fade * 0.5f * breathe, _shimmerRays);
 		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.4f * breathe, colour, fade * breathe);
+	}
+
+	/// <summary>The whole screen dark behind Mythic's cards, the header too; the buttons, drawn later, stay on top.</summary>
+	private static void DrawScreenDark(ImGui gui)
+	{
+		gui.Canvas.PushNoClipRect();
+		gui.Canvas.PushNoRectMask();
+
+		try
+		{
+			gui.Canvas.Rect(UiScreen.Full(gui), new Color32(0, 0, 0, 215));
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+			gui.Canvas.PopClipRect();
+		}
 	}
 
 	/// <summary>Mythic's rays: every one its own color, all of them turning through the rainbow.</summary>

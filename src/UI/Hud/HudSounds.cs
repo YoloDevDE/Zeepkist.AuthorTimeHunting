@@ -135,7 +135,17 @@ public class HudSounds : IDisposable
 	/// </summary>
 	public const float MythicClimaxSeconds = 25.7f;
 
-	private const float _mythicSeconds = 31f;
+	private const float _mythicSeconds = 40f;
+
+	/// <summary>
+	///     The finale after the climax, while the cards are on: timpani left and right on every beat, a roll, and a
+	///     last hit with the chord struck again and held to the end.
+	/// </summary>
+	private const int _finaleHits = 16;
+
+	private const float _finaleGap = 0.4f;
+
+	public const float MythicFinalHitSeconds = 35f;
 
 	/// <summary>The organ under it all: its low C, how long it takes to swell in, and how long to die away at the end.</summary>
 	private const float _pedalHz = 32.7f;
@@ -221,8 +231,11 @@ public class HudSounds : IDisposable
 
 	private static readonly float[] _minorThirds = [311.13f, 622.25f];
 
-	/// <summary>The last phrase's chord before the climax: F major.</summary>
-	private static readonly float[] _subdominant = [174.61f, 220f, 349.23f, 440f, 523.25f, 698.46f];
+	/// <summary>The last phrase's chord, climbing into the climax instead of sinking: G major, spread high.</summary>
+	private static readonly float[] _dominant = [196f, 246.94f, 293.66f, 392f, 493.88f, 587.33f, 783.99f];
+
+	/// <summary>The climax's C major gets an octave more on top, so it rises over everything before it.</summary>
+	private static readonly float[] _highOctave = [1046.5f, 1318.51f, 1567.98f];
 
 	/// <summary>The Common tier: two soft bell notes, a fifth apart.</summary>
 	private static readonly Tone[] _commonNotes = [new(1046.5f, 0f, 0.5f), new(1568f, 0.1f, 0.7f)];
@@ -1086,26 +1099,28 @@ public class HudSounds : IDisposable
 		IEnumerable<Tone> calls = _phraseStarts.SelectMany(start =>
 			_trumpetCall.Select(note => new Tone(note.Frequency, start + note.Start, note.Seconds)));
 
-		return calls.Append(new Tone(523.25f, MythicClimaxSeconds, _mythicSeconds - MythicClimaxSeconds - 1f)).ToArray();
+		return calls.Append(new Tone(1046.5f, MythicClimaxSeconds, MythicFinalHitSeconds - MythicClimaxSeconds))
+			.Append(new Tone(1046.5f, MythicFinalHitSeconds, _mythicSeconds - MythicFinalHitSeconds - 1f)).ToArray();
 	}
 
 	/// <summary>
-	///     The chord of each phrase: major turning minor, then minor turning major, then F major leading into the
-	///     climax's C major, held to the end.
+	///     The chord of each phrase: major turning minor, then minor turning major, then G major climbing into the
+	///     climax's C major an octave higher, held, and struck once more on the last hit.
 	/// </summary>
 	private static Tone[] ChordNotes()
 	{
 		float first = _phraseStarts[0] + _chordAt;
 		float second = _phraseStarts[1] + _chordAt;
 		float third = _phraseStarts[2] + _chordAt;
-		float held = _mythicSeconds - MythicClimaxSeconds - 1f;
+		IEnumerable<float> climax = _chordRoot.Concat(_majorThirds).Concat(_highOctave).ToList();
 
 		return Chord(_chordRoot.Concat(_majorThirds), first, 0.5f)
 			.Concat(Chord(_chordRoot.Concat(_minorThirds), first + 0.5f, 1.6f))
 			.Concat(Chord(_chordRoot.Concat(_minorThirds), second, 0.5f))
 			.Concat(Chord(_chordRoot.Concat(_majorThirds), second + 0.5f, 1.6f))
-			.Concat(Chord(_subdominant, third, MythicClimaxSeconds - third))
-			.Concat(Chord(_chordRoot.Concat(_majorThirds), MythicClimaxSeconds, held)).ToArray();
+			.Concat(Chord(_dominant, third, MythicClimaxSeconds - third))
+			.Concat(Chord(climax, MythicClimaxSeconds, MythicFinalHitSeconds - MythicClimaxSeconds))
+			.Concat(Chord(climax, MythicFinalHitSeconds, _mythicSeconds - MythicFinalHitSeconds - 1f)).ToArray();
 	}
 
 	private static IEnumerable<Tone> Chord(IEnumerable<float> notes, float start, float seconds)
@@ -1143,6 +1158,11 @@ public class HudSounds : IDisposable
 			AddTimpaniTurns(wave, start + _timpaniAt, first, frequency);
 		}
 
+		for (int hit = first; hit < _finaleHits; hit += 2)
+		{
+			AddTimpani(wave, MythicClimaxSeconds + (hit + 1) * _finaleGap, frequency, 1f);
+		}
+
 		return Clip(wave);
 	}
 
@@ -1154,22 +1174,33 @@ public class HudSounds : IDisposable
 		}
 	}
 
-	/// <summary>The climax: a timpani roll growing into it, then a big hit and a cymbal crash on it.</summary>
+	/// <summary>
+	///     The climax and the finale: a timpani roll growing into each, then a big hit and a cymbal crash on it - the
+	///     climax the cards come on, and the last hit of the finale.
+	/// </summary>
 	private static Sound Climax()
 	{
 		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _mythicSeconds)];
+
+		AddRollAndCrash(wave, MythicClimaxSeconds);
+		AddRollAndCrash(wave, MythicFinalHitSeconds);
+
+		return Clip(wave);
+	}
+
+	private static void AddRollAndCrash(float[] wave, float at)
+	{
 		int hits = Mathf.RoundToInt(_climaxRollSeconds / _rollGap);
-		float rollStart = MythicClimaxSeconds - _climaxRollSeconds;
+		float rollStart = at - _climaxRollSeconds;
 
 		for (int hit = 0; hit < hits; hit++)
 		{
 			AddTimpani(wave, rollStart + hit * _rollGap, _highTimpaniHz, Mathf.Lerp(0.15f, 0.7f, (float)hit / hits));
 		}
 
-		AddTimpani(wave, MythicClimaxSeconds, _highTimpaniHz, 1f);
-		AddCymbal(wave, MythicClimaxSeconds);
-
-		return Clip(wave);
+		AddTimpani(wave, at, _highTimpaniHz, 1f);
+		AddTimpani(wave, at, _lowTimpaniHz, 1f);
+		AddCymbal(wave, at);
 	}
 
 	/// <summary>One timpani hit: a low note with the drum's own uneven overtones, a touch sharp as it is struck.</summary>

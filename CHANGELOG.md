@@ -314,7 +314,9 @@ This one stops trying. ATH now draws its own game.
   choir holding one big chord with the game's own train horn for Legendary, and Mythic plays the opening of
   "Also sprach Zarathustra" for half a minute - an organ swelling in the dark, the trumpet climbing three times,
   chords turning between major and minor sung by brass and kazoos, timpani left and right - while its color rises
-  like a sun, until the climax bursts in with a white flash, the page shaking and rainbow rays turning. A click on a
+  like a sun over a screen gone fully dark, until the climax bursts in an octave higher with a white flash, the page
+  shaking and rainbow rays turning - and the finale plays on under the cards, timpani left and right, to a last crash.
+  A Mythic tier is never announced: until it comes, the bar says the recap is next. A click on a
   card moves on, Skip or B jumps ahead. Point at a trophy, here or on the overview, and its card grows over the others
   with all of its text - what your run did and how to earn it, never cut off - and the line under the cards says the
   same. Then comes the
