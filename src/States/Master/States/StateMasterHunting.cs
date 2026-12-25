@@ -1,5 +1,6 @@
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -119,7 +120,7 @@ public class StateMasterHunting : MasterState
 
 		if (GameStateObserver.LobbyId != AthMaster.OwnLobbyId)
 		{
-			Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode, null, false));
+			Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, Gamemode, null, LobbyPurpose.Hunt));
 
 			return;
 		}
@@ -133,6 +134,12 @@ public class StateMasterHunting : MasterState
 	public override void OnStopRequested()
 	{
 		Stop();
+	}
+
+	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>
+	public override void OnAdjustUiRequested()
+	{
+		AthMaster.Services.AdjustUi.Open();
 	}
 
 	/// <summary>The game closing ends the hunt the way leaving its lobby does: the run is kept for a resume.</summary>

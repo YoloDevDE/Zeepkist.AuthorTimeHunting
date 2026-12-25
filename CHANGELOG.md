@@ -7,7 +7,9 @@ These are patch notes, not commit messages. They are read on the mod page by peo
 thing, so write for a player: what they will see, what they can now do, and what it feels like. Group them under
 headings, lead with the big one, keep the internals out of it.
 
-## 3.0.0 - The Overhaul
+## 3.0.0
+
+**The Overhaul**
 
 Author Time Hunting started as a chat bot. You typed a command, the mod typed back, and you read your hunt in the same
 little box the lobby was arguing in. Every version since has been an attempt to say more in a place that was never built
@@ -17,6 +19,14 @@ This one stops trying. ATH now draws its own game.
 
 ### A game, not a command
 
+- **A fresh start for everyone.** The first start of 3.0 opens a welcome window in the main menu, once the game has
+  loaded, with Epic's shimmer and sound behind it for a moment: the mod's picture, ATH OVERHAUL, what is new, a thank
+  you and greetings from Hi Im Yolo. Everyone starts from zero: your History, your trophies, a run left behind, your
+  saved
+  gamemodes and every ATH setting from before move once into a folder called pre-3.0 next to ATH's files in
+  Zeepkist's Mods folder. ATH never reads it again, and every setting starts at its default.
+- **No more debug panel.** The ATH Debug window and its entry in the top bar are gone, along with the made-up players
+  it could add to a Community Medal Hunt.
 - **A hunt on the main menu.** Author Time Hunting sits on the game's own Play Game screen, directly under Zeepkist
   Online, which gives up half its row for it - in the mod's own purple, with the mod's own picture on it, so the one
   button on that screen that is not the game's own says so. One click opens the mod's menu, with every mode, setting and
@@ -30,7 +40,9 @@ This one stops trying. ATH now draws its own game.
   The menu fades in as it opens, and every page and card slides in from the right as it comes on screen.
 - **A menu in columns, like a console game.** The menu spreads over most of the screen instead of a narrow column in
   the middle. The pages stand in a rail on the left - Quickstart, Play, History, Settings, Exit Menu - and the one
-  under the pointer or the controller shows a card beside it that says what it is. Click it or press A to go in; the
+  under the pointer or the controller shows a card beside it that says what it is. When the menu opens, no row is picked
+  yet
+  and no card shows, until you point at one. Click it or press A to go in; the
   controller then starts at the top of the page. On Play, Singleplayer, Multiplayer and Customize Gamemode come
   first, then the categories of the one you point at, each with a card of its own, then the modes of the category, then
   a card with a picture, what the mode is about and all its rules. Click a mode
@@ -42,10 +54,14 @@ This one stops trying. ATH now draws its own game.
   Normal, Classic and
   the Author Time Hunting category show the mod's own picture on their card.
 - **History in columns.** The runs stand in a list with a card beside it that shows the one you point at: what it
-  came to and the rules it ran by. Press a run for its recap: Trophies, Overview and Levels on the left, the part
-  you point at on the right. The controller reaches all of it, A on a level opens it, and B steps back one part at a
-  time. Opening a recap no longer throws you back to the start of the menu. Each run shows the medal it hunted - a
-  bronze run counts bronzes, not author times - and a button on top sorts the list by date or by the most medals.
+  came to and the rules it ran by. Press a run for its recap, all on one page like the recap after a run: its
+  numbers, a bar of its levels, its stats and its trophies. Press the bar for every level with the highest medal it
+  earned, a trophy for the levels it was earned on, a level for its detail. The trophies and the stats stand rarest
+  first, then the ones earned on the most levels, then by name - the old records card of earlier runs is gone. The
+  controller reaches all of it without falling off the page, and only B steps back, one step at a time. Opening a recap
+  no longer throws you back to the start of the menu. Each run shows
+  the medal it hunted - a bronze run counts bronzes, not author times - and a button on top sorts the list by date or
+  by the most medals.
 - **Turning ATH off asks first.** Untick ATH enabled in the settings and a prompt asks whether you are sure, since the
   menu closes and only the game's General Mod Settings bring ATH back.
 - **A softer look.** The menu has a font of its own, Barlow Semi Condensed, in place of the flat typewriter letters -
@@ -61,9 +77,9 @@ This one stops trying. ATH now draws its own game.
   A server only counts as down after three tries a second apart, so one lost answer does not lock you out. When GTR is
   down, the hunts that pick their levels by
   their records - World Record, Apex, Expert, Unbeaten ATs and Uncharted Territory - wait for it; the others draw from
-  your local playlists as before. The Status window lists GTR, its record upload, Steam and Zeepkist's
-  own server - with the real ping of the connection while the game is connected to it, otherwise whether its machine
-  answers a ping. The bar at the bottom of the menu shows GTR, Steam and Zeepkist.
+  your local playlists as before. The bar at the bottom of the menu shows GTR, Steam and Zeepkist - with the real
+  ping of the connection while the game is connected to it, otherwise whether its machine answers a ping. The old
+  Status, Welcome, Help and Lobby Monitor windows are gone: the menu says all of it now.
 - **Menu tiles that feel like a game.** Every tile has its own symbol, a colored stripe down its edge and its name in
   capitals. Under the pointer or the controller it grows a little, its edge lights up and an arrow points the way.
   Quickstart is filled in green, so the button to just start is the first thing you see - and it starts only once
@@ -123,7 +139,7 @@ This one stops trying. ATH now draws its own game.
   player's medals - names in their chat colors,
   every time with the medal it earns, and for a few seconds after a run arrows for the places it won or lost, the time
   it gained and the medal it climbed to - and the moments in the chat. Everyone with the mod, the host included, gets
-  the hunt as a singleplayer hunt feels: the race timer counting
+  the hunt as a singleplayer hunt feels: the Stopwatch counting
   down to the medal with the start lights, the finish verdict and the medal sounds, beeps through the last ten seconds
   of the clock and of a snipe window, the Level Summary after every level - with the team's medals and the hunt's clock,
   and a level the team took counts as yours - and
@@ -228,7 +244,7 @@ This one stops trying. ATH now draws its own game.
   rule code and stays gray otherwise, and pointing at it shows the code it would use, so nothing is pasted by
   mistake. Press it anyway and you get the game's "Blargh" and a red note that the code is invalid. Codes from
   earlier betas no longer read, since a hunt can now end on medals and levels at once.
-- **The medal you hunt is the medal you see.** In an Apex hunt the race timer, the finish, the Level Card, the Run Bar's
+- **The medal you hunt is the medal you see.** In an Apex hunt the Stopwatch, the finish, the Level Card, the Run Bar's
   medal counts, the loading screen, the next level's preview, the leaderboard and the results show the apex medal where
   the author medal used to be, and the medal one below it takes gold's place: beat the expert medal and you skip on for
   free. Expert hunts skip free on the author time, world record hunts on the apex medal. The world record has no medal
@@ -278,7 +294,8 @@ This one stops trying. ATH now draws its own game.
 
 - **Resume a run.** Quitting to the menu, losing the connection or even a crash no longer throws an hour away. ATH
   keeps the run as you drive it, and every time you come to the main menu or into a lobby - your own or someone
-  else's - a popup asks: **Unfinished run - Resume, Stop or Later?** The same question waits on the Play page until
+  else's - a popup asks: **Unfinished run - Resume, Stop, Trash or Later?** The same question waits on the Play page
+  until
   you answer it. Resume opens a fresh lobby with a start window of its own: the level you left, big, with your
   attempts, crashes, best time and time spent on it, then the run so far - levels, medals, skips, free skips left - and
   the time you have left. Then it puts you back on that level, with your medals, skips, attempts
@@ -286,21 +303,24 @@ This one stops trying. ATH now draws its own game.
   you had already driven too, so a saved playlist still has the whole run. From someone else's lobby it leaves
   first and gives the game a moment before opening the new one. Should the level you left not come back, it stays in
   the run as broken, its time still on the clock, and the hunt goes on. Stop puts the run in your history, marked as
-  aborted. A new hunt only starts once the old one is resumed or stopped.
-- **A clear question.** Resume, Stop and Later stand side by side, and the line under them says in full what the one
+  aborted, and shows its recap. Trash, held, throws it away: it never reaches the history, and its trophies and stats
+  count for nothing. A new hunt only starts once the old one is resumed, stopped or trashed.
+- **A clear question.** Resume, Stop, Trash and Later stand side by side, and the line under them says in full what the
+  one
   you point at does. The line about the run reads in gray instead of bright white, and one level is "1 level".
 - **Overtime.** This one is new, and it changes how a hunt ends: when the clock hits zero in the middle of a run,
   the hunt is no longer over on the spot. You are in **overtime**, like a tied game in Rocket League - the clock says
   OVERTIME, the Run Bar and the Level Card glow orange, and the run you are on still counts. Finish it under the author
   time and the medal is yours. The moment the author time is out of reach, or you respawn, the hunt is over - the race
-  timer stops and says RUN OVER, and your next respawn brings up the recap. The last minute ticks like an analog
+  timer stops and says RUN OVER, and your next respawn brings up the recap - or going into photo mode instead.
+  Photo mode in overtime ends the run like a respawn. The last minute ticks like an analog
   clock - every quarter second, a firmer tick on each whole second, barely there at first and louder the closer it
   gets to zero - and the last ten seconds beep once a second on top, so you hear it coming without looking. When
   overtime starts, the beep is held long like a button kept pressed, with an air horn over it. Broken and
   Pause are off in overtime - they would hand back time the run does not have any more.
 - **No more report in your face.** The run report used to jump into the middle of the screen the moment the clock
   ran out, finish line in sight or not. Now the hunt ends when you are done driving: the game's own gift jingle plays,
-  the race timer says RUN OVER, a finish flag sits in the Run Bar, and the report waits for your respawn. The Run Bar
+  the Stopwatch says RUN OVER, a finish flag sits in the Run Bar, and the report waits for your respawn. The Run Bar
   stays where it is with the clock on zero. Under it, three buttons stay out for
   good: **Recap** opens the full report, **Restart** starts the next hunt, **End** ends this one. Nothing closes on
   its own.
@@ -317,19 +337,23 @@ This one stops trying. ATH now draws its own game.
   like a sun over a screen gone fully dark, until the climax bursts in an octave higher with a white flash, the page
   shaking and rainbow rays turning - and the finale plays on under the cards, timpani left and right, to a last crash.
   A Mythic tier is never announced: until it comes, the bar says the recap is next. A click on a
-  card moves on, Skip or B jumps ahead. Point at a trophy, here or on the overview, and its card grows over the others
+  card moves on. Skip or B jumps straight to the overview once Enable Button to Skip to Recap is on in the
+  settings - off by default, so every trophy gets its moment. Enable Next Tier Button, also off by default, puts
+  a button there that brings the next tier on at once. Point at a trophy, here or on the overview, and its card
+  grows over the others
   with all of its text - what your run did and how to earn it, never cut off - and the line under the cards says the
   same. Then comes the
   overview, everything on one page that fits a 1080p screen: **Result** (the medals counting up), **Time & Effort**,
-  **Rules** and **Records** side by side, every trophy as a card under them, and a card with all your **Levels**, a
-  block in each one's color. No scrollbars anywhere; on a small screen the page still scrolls with the wheel or the
+  and **Rules** side by side, a card with all your **Levels** under them, a block in each one's color, then your
+  stats, and every trophy as a card below them. No scrollbars anywhere; on a small screen the page still scrolls with
+  the wheel or the
   controller. Every card can be pressed, with the mouse or the controller: a trophy opens the levels it was earned
   on, the levels card all of them, and a level its page. B steps back one page at a time. It stays until you press
   **Close**, a respawn too; respawn after closing and it comes back. Beside Close: **Back to Menu** closes it and opens
-  the ATH Menu, **Restart Run** starts the next hunt, and **Exit ATH** ends the hunt and leaves the online lobby for the
-  main menu. The report, from the run or from the History, shows
-  the mode and its code under the headline and the rules as a card of its own - a past run's rules come back from
-  its code.
+  the ATH Menu, **Replay Recap** hands out the trophies once more, **Restart Run** starts the next hunt, and **Exit
+  ATH** ends the hunt and leaves the online lobby for the main menu. The report, from the run or from the
+  History, shows the mode and its code under the headline and the rules as a card of its own - a past run's rules
+  come back from its code.
 - **Trophies have tiers.** Every trophy is Common, Uncommon, Rare, Epic, Legendary or Mythic, and its card says
   which in the tier's color, from gray to red - the rarer, the fewer. Only hunts on random levels earn them, a
   playlist could be picked for them; only 1st Time ATH comes with any hunt. They look GTR up as you arrive on a level,
@@ -345,33 +369,40 @@ This one stops trying. ATH now draws its own game.
     - Epic: **Sky High** (a medal three steps above the goal), **Unbeaten**, **Crushed It** (10% under the author time),
       **Top Gun** (faster than sound), **1st Time ATH** (your very first hunt, with the mod's own picture), **Toboggan**
       (a finish without a wheel) and **Sightseer** (5 minutes in photo mode).
-    - Rare: **Overtime Hero**, **Archaeologist** (a level made more than 5 years ago), **Under Arrest** (three minutes with your arms up), **Marathon** (50 levels),
-      **Daredevil** (a target after 10 crashes on the level), **Wheelie King** (10 seconds on two wheels), **Frequent
+    - Rare: **Overtime Hero**, **Archaeologist** (a level made more than 5 years ago), **Under Arrest** (three minutes
+      with your arms up), **Marathon** (50 levels), **Daredevil** (a target after 10 crashes on the level), **Wheelie
+      King** (10 seconds on two wheels), **Frequent
       Flyer** (5 minutes in the air), and the fun prizes **Hate on First Sight** (a skip within 10 seconds) and
       **Sleeptime** (a break of 5 minutes).
     - Uncommon: **Above and Beyond**, **Pioneer**, **Never Give Up** (30 attempts), **Spotless** (10 clean targets),
       **Fan Club** (3 targets by one author), **Night Owl** (a hunt finished between midnight and 5), **GG EZ** (a
       target on the first attempt), and the fun prizes **I Was Here When It Was Written** (one of your own levels in a
-    fully random hunt), **Stubborn** and **Haunted**.
+      fully random hunt), **Stubborn** and **Haunted**.
     - Common: **Hot Streak** (3 in a row), **Globetrotter** (levels by 10 authors), and the fun prizes Runner-Up, Time
       Sink, Skip Happy, Written Off, Crash Test Dummy, Wheel Collector, **Flatliner** (3 misses in a row) and **Stay
       Hydrated!** (a break of 30 seconds).
 - **Stats.** What nearly every run has is no longer a trophy but a stat, in a row of its own under the trophies:
-  closest and biggest win, quickest target, top speed, nearest miss, tries and time per target, most crashes on one
-  level, longest airtime, distance driven, the surfaces you drove on and how much of your time each took, and how long
-  you spent on 4, 3, 2 or 1 wheels. The records say it plainer too: Fewest Tries, Most Time on One Level, Tries per
-  Target.
+  closest and biggest win, quickest target, top speed, nearest miss, tries and time per target, the target with the
+  fewest tries, the time wasted on levels you skipped for a penalty, the author whose levels came up the most, most
+  crashes on one level, longest airtime, distance driven, the surfaces you drove on and how much of your time each
+  took, and how long you spent on 4, 3, 2 or 1 wheels. The old records card is gone: the stats row says all of it,
+  with room for long level names.
 - **Duel Mode is coming.** The Multiplayer list shows it already, grayed out - sorry Sandals, I know you are waiting.
 - **A trophy collection.** Trophies has its own row in the menu, laid out like a card game's collection: every
   trophy there is as a card of its own size, rarest first - a frame in its tier's color, its name, its symbol big in the
   middle, the tier with a gem the way a trading card shows its rarity, how to earn it and how often you did. Cards you
   have not earned yet are pale, and a Mythic one shows its back until you earn it. A red badge on the row counts the
-  trophies earned since you last looked, and the new ones say NEW on their card. The trophies of the runs already in
+  trophies earned since you last looked, and the new ones say NEW on their card. During a hunt the badge waits until
+  its recap has handed the trophies out, so the menu spoils nothing. Under the trophies stand your stats over every
+  hunt: what they add up to - hunts, levels, targets, attempts, time driven, crashes, distance - and the best any of
+  them did - the best hunt, the closest and biggest win, top speed and longest airtime. The trophies of the runs already
+  in
   your History are counted from the start. Every trophy has its own symbol, on its recap card too, so you know it at a
   glance. Point at a card and it stands big on the right, its text in full. The recap hands out its trophies on the
   same cards, with what your run did in place of how to earn it, and the pictures of the levels it was earned on
   beside the symbol.
-- **Credits.** A Credits row in the menu names Zeepkist's developer, its musician and its audio engine, justMaki for the ATH thumbnail and Thundernerd and Akane for GTR, and says where
+- **Credits.** A Credits row in the menu names Zeepkist's developer, its musician and its audio engine, justMaki for the
+  ATH thumbnail and Thundernerd and Akane for GTR, and says where
   the icons, the font and the code ATH stands on come from. It also
   says how the mod is made - with the help of Claude, an AI - and that not one picture, icon or graphic in it is
   AI-generated.
@@ -424,11 +455,17 @@ This one stops trying. ATH now draws its own game.
   now, and its rules on the Play page let you change them per hunt. In their place: sounds on or off, their volume,
   and a button that deletes every recorded run for a fresh start.
 - **Level Summary with Up Next.** Between levels, the level you just played and the one up next stand side by side
-  as two cards with an arrow between them - the next one with its author and gold times and a "Prepare yourself!".
+  as two cards with an arrow between them, not too big, in the middle of the screen - the next one with its author and
+  gold times and a "Prepare yourself!".
   Under them the medal counts, then the run so far. Everything fades in together, then one thing after another with a
-  short pause between: the stamp, the medal counted in, and the clock. The medals sit in the
-  middle, the time left under them. Both cards are rounded on every corner, and the level's picture shows through the
-  text panel more.
+  short pause between: the stamp, landing with a short thud like a drum, the medal counted in, and the clock. It has
+  a sound setting of its own, Summary Stamp. The medals sit in the
+  middle, the time left under them. Both cards are rounded on every corner and show the level's whole picture across
+  their top, the text on a solid panel under it. The stamp on the picture says how the level ended, so the text does
+  not say it again; values stand big and in color beside small gray labels, and the attempts, crashes and time spent
+  share one line. Every level in the run so far shows the medal you took on it, in a column of its own, under headings
+  for Level,
+  Status, Highest Medal, Attempts and Time spent.
 - **A sound for every medal.** Taking the author time plays a soft chord rolled up an octave, a new gold a shorter
   one - once per finish, however often you respawn after it. Quiet and dry, so the hundredth one does not grate.
 - **The Run Bar cheers along.** A new author medal turns its count green for a moment and lets it settle back - once
@@ -470,15 +507,23 @@ This one stops trying. ATH now draws its own game.
 - **When the level came out.** The Level Card shows the day a level went up on the workshop and how long ago that
   is - "2024-03-12 (2 years ago)" - under the author. Levels from your own playlists have no date to show.
 - **One card for the level.** The splits now fold out under the Level Card instead of sitting in a window of their
-  own - a line sets them apart, and a small Show/Hide button next to their heading folds them out or away. The card
-  grows and shrinks with them, no scrollbar, and can be dragged anywhere and stays where you put it. The level's
-  whole picture sits at the right end of the header, fading out to the left under its name, author and date. Under
-  them stand the medals, fastest first, each time in its medal's color, and "You" with your best run. "You" starts
+  own, and a small Show/Hide button next to their heading folds them out or away. The card is one shape of three
+  blocks against the right edge, each as wide as it needs: the level - its name, author, date, attempts and time
+  spent, with its whole picture beside them - then the medals, then the splits. It grows and shrinks with them, no
+  scrollbar, and can be dragged anywhere and stays where you put it. A button beside the attempts switches the
+  layout: Full, Compact - the picture tucks away and the medals drop their differences - or Auto, which is Full
+  while you stand and after every respawn, and Compact once you have been driving for a moment and a half. The card
+  shrinks toward its edge, and Mirror Level Card in the settings turns it around for the left side of the screen. Its
+  buttons only show while the mouse is in use, and when time runs short the whole shape glows, not just its top.
+  Under the level stand the medals, fastest time
+  first, each time in its medal's color, and "You" with your best run. "You" starts
   at the bottom and climbs above every medal it beats, and each beaten medal gets a check. Once you have a time,
   every medal shows how far your best run is from it: green by how much you beat it, orange by how much you still
   need. A button beside Medals switches what the card lists: From Minimum - every medal from the one a free skip
   needs up, the ones the hunt does not need smaller and gray - Relevant, Next, Adjacent, All or None. HUD in the
-  settings has the same choice. The whole card is a little smaller than before.
+  settings has the same choice. The whole card is a little smaller than before. Hide the Level Card and the same
+  medals move into the game's live ranking instead, each with its picture and time, sorted in among the players.
+  Only your screen shows them - nothing of it goes to the server.
 - **The Skip button shows why.** Instead of "Free (AT)" it shows the medal that made the skip free, a blue Supercoin
   for a free skip, a red skull for a penalty skip and a white one when the skip would end the run. It looks like a
   button now, rises under the pointer and takes the controller, and a penalty reads in the clock's digital digits.
@@ -564,8 +609,31 @@ This one stops trying. ATH now draws its own game.
   of their button. Close and Exit Menu are a plain X.
 - **Half the drawer.** The buttons are half the size they were. They are pressed a handful of times an hour and they
   were covering a third of the screen to be available for it.
+- **Adjust UI.** First on the Play page, above Singleplayer, as a button under HUD in the settings, and on the Start
+  Window. It starts no hunt: a window holds every HUD setting, and a made-up hunt on the level you drive shows each
+  change on the Run Bar and the Level Card. Its Simulate buttons, side by side like a stream deck, respawn you so
+  the start lights count down like on any attempt, and switch on Low Time, Skip Ends Run, Last Minute, Last 10 Seconds,
+  Overtime, a Break, Gold Taken
+  and Author Taken, so you see and hear how the HUD does when it counts. The made-up clock really counts down from
+  where the button puts it, warns and sounds the way a hunt's does - the warning tones, the last minute's clockwork,
+  the last ten seconds' beeps - and starts over from there when it reaches zero. Preview Recap shows a recap to look at,
+  Mythic left out so it
+  stays a surprise, and there it only has Close Recap. Preview Level Summary shows the summary between two
+  levels for the level you are on, with a made-up run so far under it; a click or Escape closes it. From the main menu
+  Adjust UI opens a private lobby with
+  day-long rounds, and Done takes you back to the main menu. In a lobby or a hunt it opens right there, and Done
+  closes it. On the Start Window it stops the Autostart countdown, and Done brings the window back with the countdown
+  starting over.
+- **The HUD settings in four parts.** Under HUD in the settings and in Adjust UI, the Stopwatch - the race timer
+  ATH draws in the middle - the Checkpoint Splits, the Run Bar and the Level Card each have a heading of their own. Each
+  starts with a
+  switch that turns it off completely, the same as the ATH dropdown in the top bar, which now has the Stopwatch too
+  and remembers what you switched off. Each has a Scale, which makes the whole thing bigger or smaller, and a Font,
+  which only changes its text; the Stopwatch now has an Offset X and Y as well. Each part ends in a Reset button that
+  puts only its own settings back to their defaults.
 - **Put the Run Bar where you want it.** Under HUD in the settings - ATH's own and the game's mod settings alike - a
-  little screen shows every place the bar can take, each in the shape it takes there - click one. A lying bar hugs the
+  little screen shows every place the bar can take, each in the shape it takes there - click one. Point at it outside
+  a hunt and a made-up Run Bar shows on screen where it would be, so you see your pick at once. A lying bar hugs the
   top or bottom edge, a standing one the left or right edge: one band with the timeline along the edge, and on it the
   medals with their counts beside them, the clock, Skip with its cost and Broken. The Run Controls come out of it under
   the clock as a tab of the same band, with bigger buttons. The standing band is slim - only as wide as a medal count
@@ -580,7 +648,7 @@ This one stops trying. ATH now draws its own game.
 - **Settings that say what they do.** Point at any setting in the ATH Menu, or move the controller onto it, and a
   card on the right says what it does - the same words as the game's mod settings, for every setting alike.
 - **Settings in tabs.** The settings and the gamemode setup each sit in a folder with tabs - General, Sound, HUD,
-  Community and Backend; Players, Levels and Gameplay. The open tab grows into the folder, the others
+  Community and Developer; Players, Levels and Gameplay. The open tab grows into the folder, the others
   stand behind it. Click one, or flip through them with LB and RB on the controller or Q and E on the keyboard - the
   hint bar at the bottom shows them as soon as a page has tabs, and the controller never stops on a tab itself.
   Start Hunt and the Gamemode block stay under the folder of the setup. The game's mod settings show ATH in the same
@@ -621,12 +689,19 @@ This one stops trying. ATH now draws its own game.
   only grows a word for them when they differ from the defaults, so every code shared so far still means the same.
 - **Tidier settings.** The start lights' tuning, Live Times, the Casual playlist, Save Playlist on Run End and the
   two help buttons left the settings - and no empty heading is left behind in the game's mod settings, and the Lobby
-  Name lives in the gamemode setup only. The Backend group warns
-  before you touch it. Every setting is one that turns something on - Enable Sound, never Disable.
+  Name lives in the gamemode setup only. The Developer tab warns
+  before you touch the server addresses. Every setting is one that turns something on - Enable Sound, never Disable.
+- **Debug Logs.** A new switch in the Developer tab, off by default. Off, ATH writes only its warnings and errors
+  into the BepInEx log; on, it writes everything it does, so a problem can be traced when you send the log along.
 - **A real break.** Pause now puts up a Break Screen over the whole game: the level's picture, its times, your
   attempts, the time left and your splits. Nothing can be driven behind it - not by you, and not by a level that
   drives itself, so an AFK map cannot finish while you are away. Resume counts down from three, which does not cost
   you any time, and the level starts over with a fresh attempt. Pause only works while a level is being raced.
+  The break opens with the game's own pause menu over the level's picture, Pause turned into Resume, so the
+  settings are one click away. Close it and the Break Screen is there; Escape brings the menu back. And opening the
+  settings during a level takes a break by itself, so nothing finishes behind them - the time in the menus goes back
+  on the clock. In the ATH Menu a break puts Resume wide over the run's controls, with the focus on it, and pressing
+  it closes the menu for the countdown.
 
 ### Between levels
 
@@ -682,6 +757,9 @@ This one stops trying. ATH now draws its own game.
   records and the medals it was hunting.
 
 ### Fixed
+
+- **A gold you never skipped is not a gold skip.** A level that ends the run on gold, without a skip, now says
+  Incomplete instead of Gold-Skipped.
 
 - **Time Wasted means time wasted.** The recap's Time Wasted only counts the time on levels you penalty skipped in
   the end. A level you beat, or skipped for free, was worth its time.
@@ -787,13 +865,10 @@ This one stops trying. ATH now draws its own game.
 - The mod's panels are back at the game's own text size. They had been drawn a third smaller than everything around
   them, which was a squint you should not have needed.
 - Every setting in the menu, where settings go - the same ones, with the same names, as the game's mod settings.
-- The ATH dropdown in the top bar has two parts, UI and Settings, with real checkboxes: show and hide every window and
-  flip every on/off setting in one click. Above them, "Quickstart Hunt" starts classic ATH straight away, without
+- The ATH dropdown in the top bar shows and hides the Run Bar and the Level Card with real checkboxes; the settings
+  live in the ATH Menu. Above that, "Quickstart Hunt" starts classic ATH straight away, without
   opening the menu first - it is there whenever no hunt is running - and "Challenge History" opens the menu right on
   every hunt this machine has recorded.
-- A status screen for when a level will not load and you want to know whose fault it is.
-- A Lobby Monitor under ATH > UI: a small window with the lobby's name, its players out of how many fit, and whether
-  it is public or private - live, so a change shows the moment the server sends it.
 - The button icons are Kenney's Game Icons (CC0), with Bootstrap Icons (MIT) where Kenney has no symbol and for the
   trophies' symbols.
 - Every ATH window is slightly see-through, so the race stays visible behind it.

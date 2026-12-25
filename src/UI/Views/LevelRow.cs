@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Gamemodes;
 using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Views;
@@ -10,7 +11,7 @@ public class LevelRow
 {
 	public LevelRow(int index, string uid, string name, string author, string status, Color32 statusColour,
 		string attempts, string duration, string targetTime, string skipTime, string personalBest,
-		string authorDelta, string crashes, string wheelsLost)
+		string authorDelta, string crashes, string wheelsLost, HuntMedal? medal)
 	{
 		Index = index;
 		Uid = uid;
@@ -24,6 +25,7 @@ public class LevelRow
 		SkipTime = skipTime;
 		Crashes = crashes;
 		WheelsLost = wheelsLost;
+		Medal = medal;
 		Title = $"{name}  ({author})";
 		ByAuthor = $"by {author}";
 		StatusUpper = status?.ToUpperInvariant();
@@ -55,6 +57,9 @@ public class LevelRow
 
 	public string Crashes { get; }
 	public string WheelsLost { get; }
+
+	/// <summary>The best medal the personal best earned, or null for none.</summary>
+	public HuntMedal? Medal { get; }
 
 	public LevelRow Renumbered(int index)
 	{

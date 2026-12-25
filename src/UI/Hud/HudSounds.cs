@@ -11,6 +11,7 @@ using FMODSyntax;
 using FMODUnity;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
+using Random = System.Random;
 
 namespace AuthorTimeHunting.UI.Hud;
 
@@ -191,6 +192,27 @@ public class HudSounds : IDisposable
 
 	private const int _cymbalSeed = 7;
 
+	/// <summary>
+	///     The stamp on the level summary: a low thud dropping in pitch, under a knock of noise, gone in a moment.
+	/// </summary>
+	private const float _stampSeconds = 0.2f;
+
+	private const float _stampHighHz = 160f;
+
+	private const float _stampLowHz = 60f;
+
+	private const float _stampDrop = 40f;
+
+	private const float _stampDecay = 28f;
+
+	private const float _knockDecay = 180f;
+
+	private const float _knockLoudness = 0.5f;
+
+	private const int _knockSeed = 11;
+
+	private const float _stampVolume = 0.6f;
+
 	/// <summary>The samples of one cycle of the buzz, worked out once per note and then only read.</summary>
 	private const int _cycleSamples = 1024;
 
@@ -326,6 +348,9 @@ public class HudSounds : IDisposable
 	/// </summary>
 	private static bool _auditioning;
 
+	/// <summary>Where the Mythic reveal is playing, so a skip can stop it.</summary>
+	private readonly List<Channel> _mythicChannels = [];
+
 	/// <summary>What plays each sound, for <see cref="Preview" />.</summary>
 	private readonly Dictionary<AthSound, Action> _previews;
 
@@ -342,37 +367,16 @@ public class HudSounds : IDisposable
 
 	private Sound _clockLow;
 
-	private Sound _commonReveal;
-
-	private Sound _epicReveal;
-
 	private Sound _clockwork;
+
+	private Sound _commonReveal;
 
 	/// <summary>Where the beeps are played, through <see cref="_softener" />.</summary>
 	private ChannelGroup _countdown;
 
 	private Sound _criticalSkip;
 
-	/// <summary>The Mythic reveal's parts, made the first time it plays: it is long, and most runs never need it.</summary>
-	private Sound _mythicPedal;
-
-	private Sound _mythicBrass;
-
-	private Sound _mythicChoir;
-
-	private Sound _mythicLeft;
-
-	private Sound _mythicRight;
-
-	private Sound _mythicClimax;
-
-	private bool _mythicMade;
-
-	/// <summary>The Mythic reveal's music being composed off the main thread, started with the first sound.</summary>
-	private Task<MythicWaves> _mythicWaves;
-
-	/// <summary>Where the Mythic reveal is playing, so a skip can stop it.</summary>
-	private readonly List<Channel> _mythicChannels = [];
+	private Sound _epicReveal;
 
 	private Sound _freeSkip;
 
@@ -391,10 +395,30 @@ public class HudSounds : IDisposable
 
 	private Sound _missed;
 
+	private Sound _mythicBrass;
+
+	private Sound _mythicChoir;
+
+	private Sound _mythicClimax;
+
+	private Sound _mythicLeft;
+
+	private bool _mythicMade;
+
+	/// <summary>The Mythic reveal's parts, made the first time it plays: it is long, and most runs never need it.</summary>
+	private Sound _mythicPedal;
+
+	private Sound _mythicRight;
+
+	/// <summary>The Mythic reveal's music being composed off the main thread, started with the first sound.</summary>
+	private Task<MythicWaves> _mythicWaves;
+
 	private Sound _rareReveal;
 
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
+
+	private Sound _stamp;
 
 	private Sound _tick;
 
@@ -421,6 +445,7 @@ public class HudSounds : IDisposable
 			[AthSound.GoldCollected] = Gold,
 			[AthSound.AuthorCollected] = Author,
 			[AthSound.StartLights] = StartLights,
+			[AthSound.SummaryStamp] = Stamp,
 			[AthSound.SummaryChime] = Chime,
 			[AthSound.SummaryTick] = Tick,
 			[AthSound.SnipeTick] = SnipeTick,
@@ -449,6 +474,7 @@ public class HudSounds : IDisposable
 		Release(_lastSkip);
 		Release(_halfTime);
 		Release(_criticalSkip);
+		Release(_stamp);
 		Release(_chime);
 		Release(_tick);
 		Release(_warning);
@@ -478,6 +504,7 @@ public class HudSounds : IDisposable
 		_lastSkip = default;
 		_halfTime = default;
 		_criticalSkip = default;
+		_stamp = default;
 		_chime = default;
 		_tick = default;
 		_warning = default;
@@ -624,7 +651,10 @@ public class HudSounds : IDisposable
 		PlayGame(AthSound.LegendaryReveal, AudioEvents.TrainHornBase.Path, camera.transform);
 	}
 
-	/// <summary>A Mythic tier coming up in the recap: the opening of "Also sprach Zarathustra", climax at <see cref="MythicClimaxSeconds" />.</summary>
+	/// <summary>
+	///     A Mythic tier coming up in the recap: the opening of "Also sprach Zarathustra", climax at
+	///     <see cref="MythicClimaxSeconds" />.
+	/// </summary>
 	public void MythicReveal()
 	{
 		Make();
@@ -660,6 +690,13 @@ public class HudSounds : IDisposable
 	{
 		Make();
 		Play(AthSound.FreeSkip, _freeSkip, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>The stamp with how the level ended landing on the level summary.</summary>
+	public void Stamp()
+	{
+		Make();
+		Play(AthSound.SummaryStamp, _stamp, default, _ownPitch, _stampVolume, _now);
 	}
 
 	/// <summary>A medal counted in on the level summary.</summary>
@@ -804,6 +841,7 @@ public class HudSounds : IDisposable
 		_lastSkip = Clip(_lastSkipNotes);
 		_halfTime = Clip(_halfTimeNotes);
 		_criticalSkip = Horn(_criticalSkipNotes);
+		_stamp = Clip(StampWave());
 		_chime = Clip(_chimeNotes);
 		_tick = Clip(TickNotes());
 		_warning = Pips(_warningPips);
@@ -816,6 +854,26 @@ public class HudSounds : IDisposable
 		_rareReveal = Clip(_rareNotes);
 		_epicReveal = Clip(_epicNotes);
 		_legendaryReveal = Kazoos(_legendaryNotes);
+	}
+
+	/// <summary>The phase is summed step by step, because the thud keeps dropping in pitch.</summary>
+	private static float[] StampWave()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _stampSeconds)];
+		Random random = new(_knockSeed);
+		float phase = 0f;
+
+		for (int i = 0; i < wave.Length; i++)
+		{
+			float t = (float)i / _sampleRate;
+			float frequency = Mathf.Lerp(_stampLowHz, _stampHighHz, Mathf.Exp(-t * _stampDrop));
+			float knock = _knockLoudness * ((float)random.NextDouble() * 2f - 1f) * Mathf.Exp(-t * _knockDecay);
+
+			phase += 2f * Mathf.PI * frequency / _sampleRate;
+			wave[i] = (Mathf.Sin(phase) * Mathf.Exp(-t * _stampDecay) + knock) * Mathf.Clamp01(t / _attackSeconds);
+		}
+
+		return wave;
 	}
 
 	/// <summary>Quick soft ticks, evenly spaced.</summary>
@@ -1273,7 +1331,7 @@ public class HudSounds : IDisposable
 	/// <summary>A cymbal crash: noise with its low end taken off, dying away slowly.</summary>
 	private static void AddCymbal(float[] wave, float at)
 	{
-		System.Random random = new(_cymbalSeed);
+		Random random = new(_cymbalSeed);
 		int start = Mathf.RoundToInt(at * _sampleRate);
 		float last = 0f;
 

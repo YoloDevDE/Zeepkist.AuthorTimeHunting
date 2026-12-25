@@ -150,7 +150,7 @@ public static class TrophyCard
 	{
 		float text = gui.Style.Layout.TextSize * card.W / Width(gui);
 
-		if (record == null && kind.Tier == TrophyTier.Mythic && !DebugPanel.UnveilMythics)
+		if (record == null && kind.Tier == TrophyTier.Mythic)
 		{
 			DrawBack(gui, card, text, hover);
 			return;

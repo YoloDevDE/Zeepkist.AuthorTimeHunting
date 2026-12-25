@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -54,19 +55,23 @@ public class StateMasterCreatingLobby : MasterState
 	/// <summary>A Community Medal Hunt: its lobby gets the community name and the Lobby Setup.</summary>
 	private readonly bool _multiplayer;
 
+	private readonly LobbyPurpose _purpose;
+
 	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
 	private bool _roundStarted;
 
+	/// <summary><paramref name="gamemode" /> is null when the lobby is for Adjust UI.</summary>
 	public StateMasterCreatingLobby(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
-		bool multiplayer) : base(controller)
+		LobbyPurpose purpose) : base(controller)
 	{
 		_gamemode = gamemode;
 		_resume = resume;
-		_multiplayer = multiplayer;
-		_isPublic = multiplayer && controller.Services.Gamemodes.Setup.Lobby == LobbyKind.Public;
+		_purpose = purpose;
+		_multiplayer = purpose == LobbyPurpose.Community;
+		_isPublic = _multiplayer && controller.Services.Gamemodes.Setup.Lobby == LobbyKind.Public;
 	}
 
 	public override async void Enter()
@@ -76,8 +81,8 @@ public class StateMasterCreatingLobby : MasterState
 
 		AthMaster.Services.Silence.Silence();
 		AthMaster.Services.Loading.Show(_isPublic ? "Opening a public lobby" : "Opening a private lobby");
-		AthMaster.Services.Loading.ShowWelcome(_gamemode, _resume);
 		AthMaster.Services.Loading.Step("Creating lobby");
+		ShowWelcome();
 
 		try
 		{
@@ -129,6 +134,11 @@ public class StateMasterCreatingLobby : MasterState
 		OnStartRequested();
 	}
 
+	public override void OnAdjustUiRequested()
+	{
+		OnStartRequested();
+	}
+
 	public override void OnStopRequested()
 	{
 		AthMaster.Services.LoadingBackdrop.Uncover();
@@ -148,6 +158,17 @@ public class StateMasterCreatingLobby : MasterState
 		AthMaster.Services.Playlist.StartRateLimit();
 		AthMaster.Services.Silence.Restore();
 		AthMaster.Services.Loading.Reveal();
+	}
+
+	/// <summary>The Start Window is for a hunt. Adjust UI has none to welcome the player to.</summary>
+	private void ShowWelcome()
+	{
+		if (_purpose == LobbyPurpose.AdjustUi)
+		{
+			return;
+		}
+
+		AthMaster.Services.Loading.ShowWelcome(_gamemode, _resume);
 	}
 
 	private void HideFromTheRoomList()
@@ -261,6 +282,15 @@ public class StateMasterCreatingLobby : MasterState
 
 		// A Community Hunt's lobby makes its rounds a day long on the Lobby Setup; a lobby of your own does it here.
 		AthMaster.Services.Playlist.UseDayLongRounds();
+
+		if (_purpose == LobbyPurpose.AdjustUi)
+		{
+			AthMaster.Services.LoadingBackdrop.Uncover();
+			AthMaster.Services.Loading.Hide();
+			Controller.TransitionTo(new StateMasterAdjustingUi(AthMaster));
+			return;
+		}
+
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, _gamemode, _resume));
 	}
 }

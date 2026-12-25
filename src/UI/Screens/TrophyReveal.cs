@@ -110,6 +110,17 @@ public class TrophyReveal
 		Show(_tier + 1);
 	}
 
+	/// <summary>Epic's purple behind the cards: a soft glow breathing in and out, and faint rays turning slowly.</summary>
+	public static void DrawShimmer(ImGui gui, ImRect page, float since, float fade)
+	{
+		Color32 colour = TrophyCatalog.ColorOf(TrophyTier.Epic);
+		float breathe = 0.75f + 0.25f * Mathf.Sin(since * 2.2f);
+		float length = new Vector2(page.W, page.H).magnitude * 0.6f;
+
+		DrawRays(gui, page.Center, length, colour, since * 0.6f, fade * 0.5f * breathe, _shimmerRays);
+		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.4f * breathe, colour, fade * breathe);
+	}
+
 	/// <summary>
 	///     The tier on show in the middle of the page. It moves on by itself once it has been held long enough, and
 	///     waits while a card is pointed at, so it can be read.
@@ -486,7 +497,7 @@ public class TrophyReveal
 	{
 		if (tier == TrophyTier.Epic)
 		{
-			DrawShimmer(gui, page, since);
+			DrawShimmer(gui, page, since, UiMotion.Ease(Mathf.Clamp01(since / 0.6f)));
 			return;
 		}
 
@@ -511,18 +522,6 @@ public class TrophyReveal
 		gui.Canvas.Rect(page, new Color32(0, 0, 0, (byte)(150 * dim)));
 		DrawRays(gui, page.Center, length, colour, since, dim, 12);
 		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.45f * pulse * dim, colour, dim);
-	}
-
-	/// <summary>Epic's purple behind the cards: a soft glow breathing in and out, and faint rays turning slowly.</summary>
-	private static void DrawShimmer(ImGui gui, ImRect page, float since)
-	{
-		Color32 colour = TrophyCatalog.ColorOf(TrophyTier.Epic);
-		float fade = UiMotion.Ease(Mathf.Clamp01(since / 0.6f));
-		float breathe = 0.75f + 0.25f * Mathf.Sin(since * 2.2f);
-		float length = new Vector2(page.W, page.H).magnitude * 0.6f;
-
-		DrawRays(gui, page.Center, length, colour, since * 0.6f, fade * 0.5f * breathe, _shimmerRays);
-		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.4f * breathe, colour, fade * breathe);
 	}
 
 	/// <summary>The whole screen dark behind Mythic's cards, the header too; the buttons, drawn later, stay on top.</summary>

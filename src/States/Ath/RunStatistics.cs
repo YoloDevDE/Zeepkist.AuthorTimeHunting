@@ -43,8 +43,6 @@ public class RunStatistics
 
 	public int TotalAttempts => _levels.Sum(level => level.Attempt);
 
-	public int OneShotAuthorTimes => OneShotLevels.Count;
-
 	public List<Level> OneShotLevels => _levels.Where(level => level.TargetAcquired && level.Attempt == 1).ToList();
 
 	/// <summary>The targets taken without a single crash or a wheel lost.</summary>
@@ -274,12 +272,6 @@ public class RunStatistics
 	public double[] WheelTotals => Enumerable.Range(0, 5)
 		.Select(wheels => _levels.Sum(level => level.WheelSeconds[wheels])).ToArray();
 
-	/// <summary>The levels made before <paramref name="before" />, by the date their uid starts with.</summary>
-	public List<Level> LevelsMadeBefore(DateTime before)
-	{
-		return _levels.Where(level => MadeOn(level) < before).ToList();
-	}
-
 	/// <summary>The levels the player made.</summary>
 	public List<Level> OwnLevels => KnownLevels().Where(level => level.Board.MadeByYou).ToList();
 
@@ -342,6 +334,12 @@ public class RunStatistics
 	/// <summary>The levels nobody had a record on, finished.</summary>
 	public List<Level> UnchartedLevels =>
 		KnownLevels().Where(level => level.Board.Uncharted && level.PersonalBestTime >= 0).ToList();
+
+	/// <summary>The levels made before <paramref name="before" />, by the date their uid starts with.</summary>
+	public List<Level> LevelsMadeBefore(DateTime before)
+	{
+		return _levels.Where(level => MadeOn(level) < before).ToList();
+	}
 
 	/// <summary>The levels skipped this soon after arriving, the broken ones aside.</summary>
 	public List<Level> SkippedEarly(double seconds)

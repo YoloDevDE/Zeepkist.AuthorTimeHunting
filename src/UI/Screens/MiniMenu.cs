@@ -277,6 +277,9 @@ public class MiniMenu : IZeepGUIDrawer
 	private static void DrawRunControls(ImGui gui, IHuntRun run, RunHudView view)
 	{
 		float height = gui.GetRowHeight() * _runTileRows;
+
+		ControlPanel.ResumeRow(gui, run, view);
+
 		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), height);
 
 		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, view, _endRunLabel);

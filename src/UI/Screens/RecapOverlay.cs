@@ -58,16 +58,10 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>How long the medal counts take to count up, once the overview is in.</summary>
 	private const float _countSeconds = 1f;
 
-	private const float _buttonWidth = 0.18f;
+	private const float _buttonWidth = 0.15f;
 
 	/// <summary>How many buttons stand side by side under the overview.</summary>
-	private const int _overviewButtons = 5;
-
-	/// <summary>The most trophy cards side by side on the overview.</summary>
-	private const int _overviewColumns = 5;
-
-	/// <summary>How tall the levels card is, in rows.</summary>
-	private const float _levelsRows = 2.6f;
+	private const int _overviewButtons = 6;
 
 	private const string _kicker = "RUN RECAP";
 
@@ -76,11 +70,9 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private static readonly string _spacedTitle = UiScreen.Spaced("AUTHOR TIME HUNTING");
 
-	private readonly UiFadeIn _levelsFade = new(0.9f);
+	private readonly UiFadeIn _levelsFade = new(0.6f);
 
 	private readonly MedalArt _medals;
-
-	private readonly UiFadeIn _recordsFade = new(0.45f);
 
 	private readonly UiFadeIn _resultFade = new(0f);
 
@@ -96,7 +88,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private readonly UiFadeIn _timeFade = new(0.15f);
 
-	private readonly UiFadeIn _trophiesFade = new(0.6f);
+	private readonly UiFadeIn _trophiesFade = new(0.9f);
 
 	/// <summary>The trophy whose levels are open: its card takes the focus back on the overview.</summary>
 	private RunAward _award;
@@ -128,7 +120,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		_medals = medals;
 		_sounds = sounds;
-		_results = new ResultsScreen(medals, sounds);
+		_results = new ResultsScreen(medals);
 		_reveal = new TrophyReveal(sounds);
 	}
 
@@ -264,13 +256,13 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		return _stage switch
 		{
-			RecapStage.Trophies => "Skip",
+			RecapStage.Trophies => SkipAllowed() ? "Skip" : null,
 			RecapStage.Levels => "Back",
 			_ => null
 		};
 	}
 
-	private void DrawAwardRow(ImGui gui, string heading, List<RunAward> awards)
+	private void DrawAwardRow(ImGui gui, string heading, IReadOnlyList<RunAward> awards)
 	{
 		if (awards.Count == 0)
 		{
@@ -278,7 +270,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.9f), heading);
-		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, _overviewColumns, _award, OpenAward);
+		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, _award, OpenAward);
 	}
 
 	/// <summary>
@@ -301,7 +293,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		switch (_stage)
 		{
 			case RecapStage.Trophies:
-				SkipTrophies();
+				SkipTrophiesIfAllowed();
 				return false;
 			case RecapStage.Levels:
 				_results.StepBack();
@@ -407,8 +399,8 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Everything on one page: the result, the time, the rules and the records side by side, the trophies under
-	///     them, then the levels. Every card that leads somewhere can be pressed.
+	///     Everything on one page: the result, the time and the rules side by side, the levels under them, then the
+	///     trophies. Every card that leads somewhere can be pressed.
 	/// </summary>
 	private void DrawOverview(ImGui gui)
 	{
@@ -416,30 +408,25 @@ public class RecapOverlay : IZeepGUIDrawer
 		ImRect upper = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), CardHeight(gui, UpperLines(_report), text));
 
 		DrawUpper(gui, upper, text);
+		DrawLevelsCard(gui);
 		DrawTrophies(gui);
-		DrawLevelsCard(gui, text);
 	}
 
-	/// <summary>The result, the time, the rules and the records, coming in left to right.</summary>
+	/// <summary>The result, the time and the rules, coming in left to right.</summary>
 	private void DrawUpper(ImGui gui, ImRect row, float text)
 	{
 		_resultFade.Begin(gui);
-		DrawResult(gui, UiWidgets.CardColumn(gui, row, 0, 4), text);
+		DrawResult(gui, UiWidgets.CardColumn(gui, row, 0, 3), text);
 		_resultFade.End(gui);
 
 		_timeFade.Begin(gui);
-		DrawRows(gui, Card(gui, UiWidgets.CardColumn(gui, row, 1, 4), "TIME & EFFORT", Color.Style.Text.Section, text),
+		DrawRows(gui, Card(gui, UiWidgets.CardColumn(gui, row, 1, 3), "TIME & EFFORT", Color.Style.Text.Section, text),
 			TimeRows(_report), text);
 		_timeFade.End(gui);
 
 		_rulesFade.Begin(gui);
-		DrawRules(gui, UiWidgets.CardColumn(gui, row, 2, 4), text);
+		DrawRules(gui, UiWidgets.CardColumn(gui, row, 2, 3), text);
 		_rulesFade.End(gui);
-
-		_recordsFade.Begin(gui);
-		DrawRows(gui, Card(gui, UiWidgets.CardColumn(gui, row, 3, 4), "RECORDS", Color.Style.Text.Section, text),
-			RecordRows(_report), text);
-		_recordsFade.End(gui);
 	}
 
 	/// <summary>Who drove, what it came to, and the three counts counting up.</summary>
@@ -501,8 +488,8 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Every trophy as a card, the trophies before the fun prizes, and the run's stats in a row of their own. A
-	///     card opens the levels it was earned on.
+	///     The run's stats in a row of their own, then every trophy as a card. A card opens the levels it was earned
+	///     on.
 	/// </summary>
 	private void DrawTrophies(ImGui gui)
 	{
@@ -515,8 +502,8 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		try
 		{
-			DrawAwardRow(gui, "TROPHIES", _report.Awards.Where(award => award.Kind.Tier != TrophyTier.Stats).ToList());
-			DrawAwardRow(gui, "STATS", _report.Awards.Where(award => award.Kind.Tier == TrophyTier.Stats).ToList());
+			DrawAwardRow(gui, "STATS", _report.Stats);
+			DrawAwardRow(gui, "TROPHIES", _report.Trophies);
 		}
 		finally
 		{
@@ -531,25 +518,16 @@ public class RecapOverlay : IZeepGUIDrawer
 		_award = null;
 	}
 
-	/// <summary>
-	///     The levels as one card across the page: how many, and a block in each one's color. Pressed, it lists
-	///     them all.
-	/// </summary>
-	private void DrawLevelsCard(ImGui gui, float text)
+	/// <summary>The levels as one card across the page. Pressed, it lists them all.</summary>
+	private void DrawLevelsCard(ImGui gui)
 	{
-		ImRect tile = UiMetrics.Row(gui, _levelsRows);
-		float pad = gui.Style.Layout.Spacing * 2f;
-
 		_levelsFade.Begin(gui);
 
 		try
 		{
-			gui.Canvas.Rect(tile, Color.Style.Surface.Panel, tile.H * 0.15f);
-
-			bool pressed = UiWidgets.Clickable(gui, tile);
+			bool pressed = LevelsBar.Draw(gui, UiMetrics.Row(gui, LevelsBar.Rows), _report.Levels);
 
 			RefocusLevels();
-			PaintLevelsCard(gui, tile.WithPadding(pad), text);
 
 			if (pressed)
 			{
@@ -571,35 +549,6 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		_refocusLevels = false;
 		UiFocus.FocusLast();
-	}
-
-	/// <summary>The title and the count on the left, a block for every level on the right.</summary>
-	private void PaintLevelsCard(ImGui gui, ImRect inner, float text)
-	{
-		IReadOnlyList<LevelRow> levels = _report.Levels;
-		ImRect words = new(inner.X, inner.Y, inner.W * 0.3f, inner.H);
-		ImRect strip = new(words.Right, inner.Y + inner.H * 0.25f, inner.W - words.W, inner.H * 0.5f);
-		string count = levels.Count == 1 ? "1 level" : $"{UiNumbers.Text(levels.Count)} levels";
-
-		UiText.Draw(gui, "LEVELS", Color.Style.Text.Section, new ImRect(words.X, words.Center.y, words.W,
-			words.H * 0.5f), text * 0.8f, 0f);
-		UiText.Draw(gui, $"{count}  -  press to list them", Color.Style.Text.Muted,
-			new ImRect(words.X, words.Y, words.W, words.H * 0.5f), text * 0.9f, 0f);
-
-		if (levels.Count == 0)
-		{
-			return;
-		}
-
-		float gap = gui.Style.Layout.Spacing * 0.5f;
-		float width = Mathf.Min(strip.H * 1.6f, (strip.W - gap * (levels.Count - 1)) / levels.Count);
-		float left = strip.Right - levels.Count * (width + gap) + gap;
-
-		for (int i = 0; i < levels.Count; i++)
-		{
-			gui.Canvas.Rect(new ImRect(left + i * (width + gap), strip.Y, width, strip.H), levels[i].StatusColour,
-				strip.H * 0.2f);
-		}
 	}
 
 	private void OpenAward(RunAward award)
@@ -649,13 +598,20 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     While the trophies come: Next tier and Skip, to the overview. After: Back to Menu, Restart Run, Share, Close
-	///     and Exit ATH side by side in the middle. Share is not ready yet, so it is greyed out.
+	///     While the trophies come: Next tier and Skip, to the overview. After: Back to Menu, Replay Recap, Restart
+	///     Run, Share, Close and Exit ATH side by side in the middle. Share is not ready yet, so it is greyed out.
+	///     A recap previewed in Adjust UI belongs to no run, so it only closes.
 	/// </summary>
 	private void DrawButtons(ImGui gui, ImRect row)
 	{
 		float width = row.W * _buttonWidth;
 		float gap = gui.Style.Layout.Spacing * 2f;
+
+		if (Plugin.Instance.Services.AdjustUi.Visible)
+		{
+			DrawCloseOnly(gui, new ImRect(row.Center.x - width * 0.5f, row.Y, width, row.H));
+			return;
+		}
 
 		if (_stage == RecapStage.Trophies)
 		{
@@ -671,7 +627,14 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 1), UiIcon.Restart, "Restart Run",
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 1), UiIcon.Repeat, "Replay Recap",
+			    Color.Style.Action.Resume, _report.Awards.Count > 0))
+		{
+			Show(_run, _report, true);
+			return;
+		}
+
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 2), UiIcon.Restart, "Restart Run",
 			    Color.Style.Action.Restart))
 		{
 			Hide();
@@ -679,25 +642,35 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 2), UiIcon.People, "Share (coming soon)",
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 3), UiIcon.People, "Share (coming soon)",
 			    Color.Style.Action.Skip, false))
 		{
 			Share();
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 3), UiIcon.Exit, "Close", Color.Style.Action.Restart))
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 4), UiIcon.Exit, "Close", Color.Style.Action.Restart))
 		{
 			Hide();
 			return;
 		}
 
-		if (!UiWidgets.IconButton(gui, Slot(row, width, gap, 4), UiIcon.Stop, "Exit ATH", Color.Style.Action.Stop))
+		if (!UiWidgets.IconButton(gui, Slot(row, width, gap, 5), UiIcon.Stop, "Exit ATH", Color.Style.Action.Stop))
 		{
 			return;
 		}
 
 		ExitAth();
+	}
+
+	private void DrawCloseOnly(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Exit, "Close Recap", Color.Style.Action.Restart))
+		{
+			return;
+		}
+
+		Hide();
 	}
 
 	/// <summary>The button at <paramref name="index" /> of the overview's row, the whole row centered.</summary>
@@ -716,19 +689,56 @@ public class RecapOverlay : IZeepGUIDrawer
 		ZeepkistNetwork.Disconnect("Exit ATH");
 	}
 
-	/// <summary>Next tier first, so the focus lands there while no card has come yet, then Skip.</summary>
+	/// <summary>
+	///     Next tier first, so the focus lands there while no card has come yet, then Skip - each only if the
+	///     settings turn it on. Whichever there are stand together in the middle.
+	/// </summary>
 	private void DrawTrophyButtons(ImGui gui, ImRect row, float width, float gap)
 	{
-		ImRect next = new(row.Center.x - gap * 0.5f - width, row.Y, width, row.H);
-		ImRect skip = new(row.Center.x + gap * 0.5f, row.Y, width, row.H);
+		bool next = Plugin.Instance.MyConfig.RecapNextTier.Value;
+		bool skipAllowed = SkipAllowed();
+		int count = (next ? 1 : 0) + (skipAllowed ? 1 : 0);
+		float left = row.Center.x - (count * width + (count - 1) * gap) * 0.5f;
 
-		if (UiWidgets.IconButton(gui, next, UiIcon.Play, "Next tier", Color.Style.Action.Resume))
+		if (next && DrawNextTier(gui, new ImRect(left, row.Y, width, row.H)))
 		{
-			_reveal.Next();
 			return;
 		}
 
+		if (!skipAllowed)
+		{
+			return;
+		}
+
+		ImRect skip = new(next ? left + width + gap : left, row.Y, width, row.H);
+
 		if (!UiWidgets.IconButton(gui, skip, UiIcon.Skip, "Skip to the overview", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		SkipTrophies();
+	}
+
+	private bool DrawNextTier(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Play, "Next tier", Color.Style.Action.Resume))
+		{
+			return false;
+		}
+
+		_reveal.Next();
+		return true;
+	}
+
+	private static bool SkipAllowed()
+	{
+		return Plugin.Instance.MyConfig.RecapSkip.Value;
+	}
+
+	private void SkipTrophiesIfAllowed()
+	{
+		if (!SkipAllowed())
 		{
 			return;
 		}
@@ -778,16 +788,10 @@ public class RecapOverlay : IZeepGUIDrawer
 		return report.Sections.Where(section => section.Title is "TIME" or "EFFORT").SelectMany(section => section.Rows);
 	}
 
-	private static IEnumerable<ReportRow> RecordRows(RunReportView report)
-	{
-		return report.Sections.Where(section => section.Title == "RECORDS").SelectMany(section => section.Rows);
-	}
-
-	/// <summary>The card lines of the fullest card in the upper row: the result, the time, the rules or the records.</summary>
+	/// <summary>The card lines of the fullest card in the upper row: the result, the time or the rules.</summary>
 	private static float UpperLines(RunReportView report)
 	{
-		return Mathf.Max(_resultLines, TimeRows(report).Count(), _modeLines + report.Rules.Count,
-			RecordRows(report).Count());
+		return Mathf.Max(_resultLines, TimeRows(report).Count(), _modeLines + report.Rules.Count);
 	}
 
 	/// <summary>How tall a card of <paramref name="lines" /> card lines is, its title and padding included.</summary>

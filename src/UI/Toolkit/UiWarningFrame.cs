@@ -24,7 +24,7 @@ public static class UiWarningFrame
 	/// <summary>How faint the glow gets at the low point of a blink.</summary>
 	private const float _dimmest = 0.25f;
 
-	public static void Draw(ImGui gui, ImRect rect, float radius, RunHudView view)
+	public static void Draw(ImGui gui, ImRect rect, ImRectRadius radius, RunHudView view)
 	{
 		if (view.Warning == RunWarning.None)
 		{
@@ -64,7 +64,7 @@ public static class UiWarningFrame
 		return Mathf.Lerp(_dimmest, 1f, wave);
 	}
 
-	private static void Ring(ImGui gui, ImRect rect, float radius, float thickness, int ring, Color32 colour,
+	private static void Ring(ImGui gui, ImRect rect, ImRectRadius radius, float thickness, int ring, Color32 colour,
 		float strength)
 	{
 		float inset = thickness * ring;
@@ -72,6 +72,6 @@ public static class UiWarningFrame
 		colour.a = (byte)(colour.a * strength / (ring + 1));
 
 		gui.Canvas.RectOutline(new ImRect(rect.X + inset, rect.Y + inset, rect.W - inset * 2f, rect.H - inset * 2f),
-			colour, thickness, Mathf.Max(0f, radius - inset));
+			colour, thickness, radius - inset);
 	}
 }

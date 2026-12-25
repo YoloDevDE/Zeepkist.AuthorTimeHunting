@@ -41,22 +41,11 @@ public class ResultsScreen
 	/// <summary>How long the medal counts take to count up from zero.</summary>
 	private const float _countSeconds = 1f;
 
-	/// <summary>When the first highlight is turned over: once the medals have counted up.</summary>
-	private const float _awardsDelay = 1.1f;
+	private static readonly float[] _levelWeights = [0.05f, 0.28f, 0.16f, 0.15f, 0.17f, 0.07f, 0.12f];
 
-	/// <summary>The most trophy cards side by side in the menu, beside its left column.</summary>
-	private const int _menuColumns = 3;
-
-	private static readonly float[] _levelWeights = [0.06f, 0.34f, 0.2f, 0.18f, 0.08f, 0.14f];
-
-	private static readonly string[] _levelHeader = ["#", "LEVEL", "BY", "RESULT", "TRIES", "TIME"];
+	private static readonly string[] _levelHeader = ["#", "LEVEL", "BY", "RESULT", "HIGHEST MEDAL", "TRIES", "TIME"];
 
 	private readonly MedalArt _medals;
-
-	private readonly HudSounds _sounds;
-
-	/// <summary>How many highlights have had their cling.</summary>
-	private int _announced;
 
 	/// <summary>The trophy last opened: its card takes the focus back when the trophies show again.</summary>
 	private RunAward _award;
@@ -74,20 +63,19 @@ public class ResultsScreen
 	/// <summary>When the report was put up, which everything that counts up or turns over starts from.</summary>
 	private float _shownAt;
 
-	public ResultsScreen(MedalArt medals, HudSounds sounds)
+	public ResultsScreen(MedalArt medals)
 	{
 		_medals = medals;
-		_sounds = sounds;
 	}
 
 	public AthController ActiveRun { get; set; }
 
 	public bool Visible => _report != null;
 
-	/// <summary>A level's detail or a trophy's levels are open in place of the trophies or the level list.</summary>
+	/// <summary>A level's detail, a trophy's levels or all the levels are open in place of the page.</summary>
 	public bool Drilled => _level != null || _picked != null;
 
-	/// <summary>Without <paramref name="animate" />, everything is already counted up and turned over, without a sound.</summary>
+	/// <summary>Without <paramref name="animate" />, everything is already counted up.</summary>
 	public void Show(RunReportView report, bool animate)
 	{
 		_report = report;
@@ -95,7 +83,6 @@ public class ResultsScreen
 		_picked = null;
 		_returnTo = null;
 		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
-		_announced = animate ? 0 : report.Awards.Count;
 	}
 
 	public void Close()
@@ -180,11 +167,35 @@ public class ResultsScreen
 		DrawLevelList(gui, _picked);
 	}
 
-	/// <summary>The report into the window being drawn: the headline, then the tabs.</summary>
+	/// <summary>The report into the window being drawn: the headline, then the page.</summary>
 	public void Draw(ImGui gui)
 	{
 		DrawHeadline(gui, _report);
-		DrawTabs(gui, _report);
+		DrawPage(gui);
+	}
+
+	/// <summary>
+	///     The run on one page: its numbers, a bar of its levels, its stats and its trophies. A pressed level bar,
+	///     trophy or level opens in place of the page, until B or Back leads back to it.
+	/// </summary>
+	public void DrawPage(ImGui gui)
+	{
+		if (Drilled)
+		{
+			DrawPicked(gui);
+			return;
+		}
+
+		DrawSections(gui, _report.Sections);
+
+		if (LevelsBar.Draw(gui, UiMetrics.Row(gui, LevelsBar.Rows), _report.Levels))
+		{
+			OpenLevels(_report.Levels);
+		}
+
+		DrawAwardRow(gui, "STATS", _report.Stats);
+		DrawAwardRow(gui, "TROPHIES", _report.Trophies);
+		_award = null;
 	}
 
 	/// <summary>Who drove, what it came to, and the three counts on tiles in the middle.</summary>
@@ -252,97 +263,6 @@ public class ResultsScreen
 	{
 		ImTextSettings settings = new(size, 0.5f, 0f, true);
 		gui.Text(text.AsSpan(), in settings, colour);
-	}
-
-	private void DrawTabs(ImGui gui, RunReportView report)
-	{
-		ImRect pane = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetLayoutHeight());
-
-		gui.BeginTabsPane(pane);
-
-		try
-		{
-			DrawTabPages(gui, report);
-		}
-		finally
-		{
-			gui.EndTabsPane();
-		}
-	}
-
-	/// <summary>Highlights only where there are some: a run saved before they were kept has none.</summary>
-	private void DrawTabPages(ImGui gui, RunReportView report)
-	{
-		if (report.Awards.Count > 0 && gui.BeginTab("Trophies".AsSpan()))
-		{
-			DrawAwards(gui);
-			gui.EndTab();
-		}
-
-		if (gui.BeginTab("Overview".AsSpan()))
-		{
-			DrawOverview(gui);
-			gui.EndTab();
-		}
-
-		if (!gui.BeginTab("Levels".AsSpan()))
-		{
-			return;
-		}
-
-		DrawLevels(gui);
-		gui.EndTab();
-	}
-
-	/// <summary>The trophies turning over, and a cling for each one the moment it does. A pressed card opens its levels.</summary>
-	public void DrawAwards(ImGui gui)
-	{
-		if (Drilled)
-		{
-			DrawPicked(gui);
-			return;
-		}
-
-		_returnTo = null;
-
-		int shown = AwardsPanel.Draw(gui, _report.Awards, Time.unscaledTime - _shownAt - _awardsDelay, _menuColumns,
-			_award, OpenAward);
-
-		_award = null;
-
-		if (shown <= _announced)
-		{
-			return;
-		}
-
-		_sounds.Award(_announced);
-		_announced = shown;
-	}
-
-	/// <summary>The run's numbers as cards in two columns.</summary>
-	public void DrawOverview(ImGui gui)
-	{
-		DrawSections(gui, _report.Sections);
-	}
-
-	/// <summary>Every level of the run as a row, or the detail of the one opened.</summary>
-	public void DrawLevels(ImGui gui)
-	{
-		if (_level != null)
-		{
-			DrawLevelDetail(gui, _level);
-			return;
-		}
-
-		IReadOnlyList<LevelRow> levels = _report.Levels;
-
-		if (levels.Count == 0)
-		{
-			UiText.Left(gui, "No levels were played.", UiText.Muted(gui), UiMetrics.Row(gui, 1f));
-			return;
-		}
-
-		DrawLevelList(gui, levels);
 	}
 
 	/// <summary>The cards in two columns, each card going into whichever column is shorter so far.</summary>
@@ -495,6 +415,18 @@ public class ResultsScreen
 		gui.Image(thumbnail, box);
 	}
 
+	/// <summary>The trophies or the stats under their heading, all there at once. A pressed card opens its levels.</summary>
+	private void DrawAwardRow(ImGui gui, string heading, IReadOnlyList<RunAward> awards)
+	{
+		if (awards.Count == 0)
+		{
+			return;
+		}
+
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.9f), heading);
+		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, _award, OpenAward);
+	}
+
 	private void DrawLevelList(ImGui gui, IReadOnlyList<LevelRow> levels)
 	{
 		DrawLevelHeader(gui);
@@ -540,7 +472,7 @@ public class ResultsScreen
 	}
 
 	/// <summary>One level of the run on a tile of its own; the whole tile opens it.</summary>
-	private static bool DrawLevelRow(ImGui gui, LevelRow level)
+	private bool DrawLevelRow(ImGui gui, LevelRow level)
 	{
 		ImRect tile = UiMetrics.Row(gui, _levelRows);
 		float size = gui.Style.Layout.TextSize;
@@ -554,16 +486,34 @@ public class ResultsScreen
 		UiText.Draw(gui, level.Name, Color.Style.Text.LevelName, LevelCell(row, 1), size, 0f);
 		UiText.Draw(gui, level.Author, Color.Style.Text.Muted, LevelCell(row, 2), size, 0f);
 		UiText.Draw(gui, level.Status, level.StatusColour, LevelCell(row, 3), size, 0f);
-		UiText.Draw(gui, level.Attempts, Color.Style.Text.Default, LevelCell(row, 4), size, 1f);
-		UiText.Draw(gui, level.Duration, Color.Style.Text.Default, LevelCell(row, 5), size, 1f);
+		DrawMedal(gui, LevelCell(row, 4), level.Medal, size);
+		UiText.Draw(gui, level.Attempts, Color.Style.Text.Default, LevelCell(row, 5), size, 1f);
+		UiText.Draw(gui, level.Duration, Color.Style.Text.Default, LevelCell(row, 6), size, 1f);
 
 		return clicked;
+	}
+
+	/// <summary>The best medal the level earned, its picture before its name in its color. None without one.</summary>
+	private void DrawMedal(ImGui gui, ImRect cell, HuntMedal? medal, float size)
+	{
+		if (medal == null)
+		{
+			UiText.Draw(gui, "None", Color.Style.Text.Muted, cell, size, 0f);
+			return;
+		}
+
+		float side = cell.H * 0.7f;
+		ImRect icon = new(cell.X, cell.Y + (cell.H - side) * 0.5f, side, side);
+		ImRect name = new(icon.Right + side * 0.3f, cell.Y, cell.W - side * 1.3f, cell.H);
+
+		UiWidgets.Medal(gui, icon, _medals.Of(medal.Value), MedalColours.Of(medal.Value));
+		UiText.Draw(gui, RunSettings.NameOf(medal.Value), MedalColours.Of(medal.Value), name, size, 0f);
 	}
 
 	/// <summary>The words read from the left, the counts from the right.</summary>
 	private static float LevelAlign(int column)
 	{
-		return column >= 4 ? 1f : 0f;
+		return column >= 5 ? 1f : 0f;
 	}
 
 	private static ImRect LevelCell(ImRect row, int column)

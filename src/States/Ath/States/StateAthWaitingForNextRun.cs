@@ -47,6 +47,13 @@ public class StateAthWaitingForNextRun(AthPlayingController phase) : AthState(ph
 			return;
 		}
 
+		if (AthController.Ctx.Overtime)
+		{
+			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered in overtime, the run is over.");
+			phase.RunOut();
+			return;
+		}
+
 		OnRoundStarted();
 	}
 }

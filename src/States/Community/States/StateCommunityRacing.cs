@@ -20,7 +20,6 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 	{
 		LevelScriptableObject level = LevelApi.CurrentLevel;
 
-		Community.Services.FakePlayers.ClearTimes();
 		Ctx.StartLevel(level, Community.RandomLevels.Drawn(level.UID));
 		Community.Leaderboard.NewLevel();
 		Community.Broadcast.LevelStarted();

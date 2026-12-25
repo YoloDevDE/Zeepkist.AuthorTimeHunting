@@ -50,24 +50,23 @@ public class ModServices
 		Medals = new MedalArt(WorldRecordMedal);
 		RaceTime = new RaceTimeDisplay(Sounds, WorldRecordMedal);
 		Toolbar = new AthToolbar(this);
-		DebugToolbar = new AthDebugToolbar(this);
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
 		LevelCard = new LevelCard(Medals);
-		Results = new ResultsScreen(Medals, Sounds);
+		Results = new ResultsScreen(Medals);
 		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
 		Recap = new RecapOverlay(Medals, Sounds);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
 		Watch = new CommunityWatch(GameState);
-		CommunityOverlay = new CommunityOverlay(Watch, Medals, FakePlayers);
+		CommunityOverlay = new CommunityOverlay(Watch, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
+		Overhaul = new OverhaulWindow(Thumbnail);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, CommunityOverlay, LevelSummary, Recap, Break, Help, Welcome, Menu, Status, Debug,
-			Loading, Recovery, ResumePrompt, LobbySetup, LobbyMonitor
+			RunOverlay, LevelCard, AdjustUi, CommunityOverlay, LevelSummary, Recap, Break, Menu, Loading, Recovery,
+			ResumePrompt, LobbySetup, Overhaul
 		]);
-		Debug.Cost = FrameCost;
 		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
@@ -79,7 +78,8 @@ public class ModServices
 
 	public AthToolbar Toolbar { get; }
 
-	public AthDebugToolbar DebugToolbar { get; }
+	/// <summary>The welcome to 3.0, on its first start.</summary>
+	public OverhaulWindow Overhaul { get; }
 
 	public GamemodeRegistry Gamemodes { get; } = new();
 
@@ -87,9 +87,6 @@ public class ModServices
 	public CommunityWatch Watch { get; }
 
 	public CommunityOverlay CommunityOverlay { get; }
-
-	/// <summary>Made-up players from the Debug Panel, for testing a Community Medal Hunt alone.</summary>
-	public FakePlayers FakePlayers { get; } = new();
 
 	/// <summary>The local player's part in a Community Medal Hunt, for the race timer, the summaries and their sounds.</summary>
 	public CommunityRun CommunityRun { get; }
@@ -114,13 +111,11 @@ public class ModServices
 	/// <summary>The popup that offers the run left behind.</summary>
 	public ResumePrompt ResumePrompt { get; } = new();
 
+	/// <summary>The HUD settings beside an Adjust UI hunt.</summary>
+	public AdjustUiWindow AdjustUi { get; } = new();
+
 	/// <summary>The host's window while a Community Medal Hunt's lobby is set up.</summary>
 	public LobbySetupPanel LobbySetup { get; } = new();
-
-	/// <summary>The lobby's name, player count and visibility, live, in a small window.</summary>
-	public LobbyMonitor LobbyMonitor { get; } = new();
-
-	public StatusWindow Status { get; } = new();
 
 	/// <summary>The singleplayer run being hunted, or null. A Community Hunt is never one.</summary>
 	public AthController SoloRun { get; private set; }
@@ -128,8 +123,6 @@ public class ModServices
 	public RunOverlay RunOverlay { get; }
 
 	public LevelCard LevelCard { get; }
-
-	public DebugPanel Debug { get; } = new();
 
 	/// <summary>The drawers above in their timers, as ZeepSDK gets them, and what a frame costs.</summary>
 	public FrameCost FrameCost { get; }
@@ -153,10 +146,24 @@ public class ModServices
 
 	/// <summary>
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
-	///     own menus and pause stay out of the way.
+	///     own menus stay out of the way.
 	/// </summary>
-	public bool ControllerOwned =>
-		Menu.Visible || Break.Visible || ResumePrompt.Visible || Loading.Visible || Recap.Visible;
+	public bool ControllerOwned => KeepsPauseMenuShut || BreakShown;
+
+	/// <summary>
+	///     Whether an ATH screen keeps the game's pause menu shut. The Break Screen lets it open over it, and the Start
+	///     Window lets go while Adjust UI takes its place.
+	/// </summary>
+	public bool KeepsPauseMenuShut =>
+		Menu.Visible || ResumePrompt.Visible || StartWindowShown || Recap.Visible || Overhaul.Visible;
+
+	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
+
+	/// <summary>The Break Screen, while none of the game's menus is open over it.</summary>
+	public bool BreakShown => Break.Visible && !GameStateObserver.IsGamePaused;
+
+	/// <summary>The level's picture behind the game's menus during a break.</summary>
+	public BreakBackdrop Backdrop { get; } = new();
 
 	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
 	public PhotoModeLock PhotoLock { get; } = new();
@@ -167,10 +174,6 @@ public class ModServices
 	public RaceTimeDisplay RaceTime { get; }
 
 	public ResultsScreen Results { get; }
-
-	public WelcomeWindow Welcome { get; } = new();
-
-	public HelpWindow Help { get; } = new();
 
 	public LoadingOverlay Loading { get; }
 
@@ -234,8 +237,6 @@ public class ModServices
 		ShowHunt(run);
 		Stay.ActiveRun = run;
 		Results.ActiveRun = run;
-		Debug.ActiveRun = run;
-		Status.ActiveRun = run;
 		Loading.ActiveRun = run;
 	}
 
@@ -257,10 +258,6 @@ public class ModServices
 	public void CloseMenus()
 	{
 		Menu.Visible = false;
-		Status.Visible = false;
-		Welcome.Visible = false;
-		Help.Visible = false;
-		Debug.Visible = false;
 		ResumePrompt.Hide();
 		Results.Close();
 	}

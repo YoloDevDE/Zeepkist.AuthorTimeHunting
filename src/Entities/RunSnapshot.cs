@@ -15,8 +15,6 @@ public class RunSnapshot
 
 	public RunSettings Settings { get; set; }
 
-	public int TimeAdjustment { get; set; }
-
 	public int FreeSkips { get; set; }
 
 	/// <summary>The levels the run is done with, in the order they were played.</summary>

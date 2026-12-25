@@ -13,7 +13,8 @@ namespace AuthorTimeHunting.UI.Screens;
 /// <summary>
 ///     The ATH Menu's Trophies page: every trophy there is as a <see cref="TrophyCard" />, rarest tier first, laid
 ///     out like a card collection, and on the right the card under the pointer or the focus in big. A mythic trophy
-///     shows its back until it is earned. Opening the page clears the rail's badge.
+///     shows its back until it is earned. Under the trophies, the stats over every hunt. Opening the page clears the
+///     rail's badge.
 /// </summary>
 public class TrophyPage
 {
@@ -32,6 +33,9 @@ public class TrophyPage
 
 	/// <summary>The trophy shown big: the one last under the pointer or the focus.</summary>
 	private TrophyKind _pointed;
+
+	/// <summary>The stats over every hunt in the history, made when the page opens.</summary>
+	private List<RunAward> _stats = [];
 
 	private string _total = "";
 
@@ -53,6 +57,7 @@ public class TrophyPage
 			_tiers.Add(Tier(tier));
 		}
 
+		_stats = CareerStats.From(Plugin.Instance.Services.History.Records);
 		_pointed ??= _tiers[0].Kinds[0];
 		_cabinet.MarkSeen();
 	}
@@ -71,6 +76,8 @@ public class TrophyPage
 			DrawCards(gui, kinds, width);
 		}
 
+		DrawStats(gui, width);
+
 		TrophyCard.Show(gui, new ImRect(view.X + width + gap, view.Y, view.W - width - gap, view.H), _pointed,
 			_cabinet.Of(_pointed.Title), _fresh.Contains(_pointed.Title));
 	}
@@ -82,6 +89,46 @@ public class TrophyPage
 		string header = $"{tier.ToString().ToUpperInvariant()}   {UiNumbers.Text(earned)} / {UiNumbers.Text(kinds.Count)}";
 
 		return (header, TrophyCatalog.ColorOf(tier), kinds);
+	}
+
+	/// <summary>
+	///     The stats over every hunt as cards like a run's stats. The one under the pointer or the focus grows over
+	///     its neighbors, as in the recap.
+	/// </summary>
+	private void DrawStats(ImGui gui, float width)
+	{
+		if (_stats.Count == 0)
+		{
+			return;
+		}
+
+		UiText.Left(gui, "STATS   over every hunt", TrophyCatalog.ColorOf(TrophyTier.Stats), UiMetrics.Row(gui, _headerRows));
+
+		float gap = gui.Style.Layout.Spacing * 3f;
+		float cardWidth = TrophyCard.Width(gui);
+		float cardHeight = TrophyCard.Height(gui);
+		int columns = Mathf.Max(1, Mathf.FloorToInt((width + gap) / (cardWidth + gap)));
+		int rows = (_stats.Count + columns - 1) / columns;
+		ImRect area = gui.AddLayoutRectWithSpacing(width, rows * cardHeight + (rows - 1) * gap);
+		RunAward pointed = null;
+		ImRect pointedRect = default;
+
+		for (int i = 0; i < _stats.Count; i++)
+		{
+			float x = area.X + i % columns * (cardWidth + gap);
+			float top = area.Top - i / columns * (cardHeight + gap);
+			ImRect rect = new(x, top - cardHeight, cardWidth, cardHeight);
+
+			if (TrophyCard.DrawAward(gui, rect, _stats[i], 1f) == CardState.Idle)
+			{
+				continue;
+			}
+
+			pointed = _stats[i];
+			pointedRect = rect;
+		}
+
+		AwardsPanel.Zoom(gui, pointedRect, pointed);
 	}
 
 	/// <summary>The tier's cards at their own size, as many side by side as fit, row after row.</summary>

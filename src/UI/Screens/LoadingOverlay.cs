@@ -66,6 +66,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private const string _rerollLabel = "Reroll";
 
+	private const string _adjustUiLabel = "Adjust UI";
+
 	private const string _rerolling = "Drawing another first level";
 
 	private const string _backLabel = "Back";
@@ -126,6 +128,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private const float _thumbnailAspect = 16f / 9f;
 
+	/// <summary>How much wider the first level's card is than its picture, so both times fit side by side.</summary>
+	private const float _levelCardWidening = 1.3f;
+
 	private const float _levelNameSize = 1.2f;
 
 	private const float _dotsPerSecond = 2f;
@@ -164,6 +169,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	private readonly UiFadeIn _statusFade = new(1.2f);
 
 	private readonly AthImage _thumbnail;
+
+	/// <summary>Set while Adjust UI is open in place of the window.</summary>
+	private bool _adjusting;
 
 	/// <summary>
 	///     Set from the start of a hunt until its first level loads. While set, the podium brings the window up even
@@ -287,6 +295,14 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		{
 			return;
 		}
+
+		if (Plugin.Instance.Services.AdjustUi.Visible)
+		{
+			_adjusting = true;
+			return;
+		}
+
+		ComeBack();
 
 		try
 		{
@@ -416,6 +432,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	{
 		_start.TrySetResult(true);
 		Visible = false;
+		_adjusting = false;
 		_autostartAt = float.PositiveInfinity;
 		_armed = false;
 		_transition = false;
@@ -700,7 +717,10 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_statusFade.End(gui);
 	}
 
-	/// <summary>Start, then Reroll for a new hunt on random levels, then Cancel Run, side by side in the middle.</summary>
+	/// <summary>
+	///     Start, then Reroll for a new hunt on random levels, then Adjust UI and Cancel Run, side by side in the
+	///     middle.
+	/// </summary>
 	private void DrawStartButtons(ImGui gui, ImRect row)
 	{
 		if (!_statusFade.Shown || _start.Task.IsCompleted)
@@ -709,9 +729,10 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		bool reroll = OffersReroll();
-		int count = reroll ? 3 : 2;
+		int count = reroll ? 4 : 3;
 
 		DrawStartNow(gui, Slot(gui, row, 0, count));
+		DrawAdjustUi(gui, Slot(gui, row, count - 2, count));
 		DrawCancel(gui, Slot(gui, row, count - 1, count));
 
 		if (!reroll)
@@ -730,6 +751,33 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		float left = row.Center.x - (width * count + gap * (count - 1)) * 0.5f;
 
 		return new ImRect(left + (width + gap) * index, row.Y, width, row.H);
+	}
+
+	/// <summary>Stops Autostart and opens Adjust UI in place of the window, which comes back after Done.</summary>
+	private void DrawAdjustUi(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Sliders, _adjustUiLabel, Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		Logger.LogInfo("LoadingOverlay: Adjust UI was pressed, the countdown stops.");
+		_autostartAt = float.PositiveInfinity;
+		Plugin.Instance.Services.AdjustUi.Open();
+	}
+
+	/// <summary>Back from Adjust UI: the window takes the focus again and Autostart counts down anew.</summary>
+	private void ComeBack()
+	{
+		if (!_adjusting)
+		{
+			return;
+		}
+
+		_adjusting = false;
+		_focusPending = true;
+		_autostartAt = AutostartAt();
+		UiFocus.Reset();
 	}
 
 	/// <summary>Stops the hunt before it starts and opens the ATH Menu, held so it is not pressed by mistake.</summary>
@@ -909,7 +957,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		float pad = gui.Style.Layout.Spacing * 2f;
 		float words = line * (_cardLabelLines + _cardNameLines + _cardAuthorLines + _cardTimesLines);
 		float pictureHeight = row.H - words - pad * 3f;
-		float width = pictureHeight * _thumbnailAspect + pad * 2f;
+		float width = pictureHeight * _thumbnailAspect * _levelCardWidening + pad * 2f;
 		ImRect card = new(row.Center.x - width * 0.5f, row.Y, width, row.H);
 		UiColumn rows = new(card.WithPadding(pad), line);
 

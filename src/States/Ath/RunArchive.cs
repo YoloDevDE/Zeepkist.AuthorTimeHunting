@@ -3,6 +3,7 @@ using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.UI.Screens;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
@@ -23,7 +24,10 @@ public static class RunArchive
 		SavePlaylistIfConfigured(ath.Ctx);
 	}
 
-	/// <summary>The run left behind goes into the history as aborted, instead of being resumed.</summary>
+	/// <summary>
+	///     The run left behind goes into the history as aborted, instead of being resumed, and its recap opens in the
+	///     ATH Menu.
+	/// </summary>
 	public static void SaveAbandoned(ModServices services)
 	{
 		RunSnapshot saved = services.Snapshots.Saved;
@@ -43,6 +47,15 @@ public static class RunArchive
 		Collect(services, record);
 		services.Snapshots.Clear();
 		SavePlaylistIfConfigured(ctx);
+		services.Menu.ShowRecap(HistoryPage.Report(record));
+	}
+
+	/// <summary>The run left behind is thrown away: it never reaches the history, and its trophies count for nothing.</summary>
+	public static void Trash(ModServices services)
+	{
+		services.Snapshots.Clear();
+		FrogNotification.Info("Run thrown away");
+		Logger.LogInfo("RunArchive: The run left behind was thrown away.");
 	}
 
 	public static string PlayerName()
@@ -97,7 +110,6 @@ public static class RunArchive
 			RanOutOfTime = ctx.IsTimeOver(),
 			Levels = ctx.Levels.Select(ToRecord).ToList(),
 			Awards = RunAwards.Build(ctx).Select(ToRecord).ToList(),
-			Records = RunReportView.BuildRecords(stats).Select(ToRecord).ToList(),
 			TargetName = ctx.Settings.GoalName,
 			Goal = ctx.Settings.Goal.ToString(),
 			SkipMedal = ctx.Settings.SkipMedal.ToString(),
@@ -117,11 +129,6 @@ public static class RunArchive
 			Fun = award.Fun,
 			Colour = RecordColours.ToHex(award.Colour)
 		};
-	}
-
-	private static ReportRowRecord ToRecord(ReportRow row)
-	{
-		return new ReportRowRecord { Label = row.Label, Value = row.Value, Colour = RecordColours.ToHex(row.ValueColour) };
 	}
 
 	private static RunLevelRecord ToRecord(Level level)

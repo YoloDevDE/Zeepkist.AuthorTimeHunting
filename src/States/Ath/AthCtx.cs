@@ -52,7 +52,6 @@ public class AthCtx
 	/// <summary>A run picked back up from its snapshot. The level it was left on waits in <see cref="ResumedLevel" />.</summary>
 	public AthCtx(RunSnapshot saved) : this(saved.Settings)
 	{
-		TimeAdjustment = saved.TimeAdjustment;
 		AvaiableFreeSkips = saved.FreeSkips;
 		Levels.AddRange(saved.Levels.Select(level => new Level(level, Settings.TiesCount)));
 		ResumedLevel = saved.Unfinished == null ? null : new Level(saved.Unfinished, Settings.TiesCount);
@@ -64,8 +63,6 @@ public class AthCtx
 
 	public int PenaltyTimeInMilliseconds { get; }
 
-	/// <summary>Milliseconds added to the run's clock by hand, from the debug panel. Negative takes time away.</summary>
-	public int TimeAdjustment { get; set; }
 
 	public Level CurrentLevel { get; set; }
 
@@ -144,7 +141,7 @@ public class AthCtx
 
 	public TimeSpan GetRemainingTime()
 	{
-		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment + GetAccumulatedTimeBonus() -
+		return TimeSpan.FromMilliseconds(Duration + GetAccumulatedTimeBonus() -
 		                                 (GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime()));
 	}
 
@@ -156,7 +153,7 @@ public class AthCtx
 
 	public TimeSpan GetRemainingTimeWithoutPunishments()
 	{
-		return TimeSpan.FromMilliseconds(Duration + TimeAdjustment + GetAccumulatedTimeBonus() -
+		return TimeSpan.FromMilliseconds(Duration + GetAccumulatedTimeBonus() -
 		                                 GetTotalLevelPlayDuration().TotalMilliseconds);
 	}
 

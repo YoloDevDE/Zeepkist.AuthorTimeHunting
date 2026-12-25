@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -32,21 +33,21 @@ public class StateMasterConnectingToServer : MasterState
 
 	private readonly CancellationTokenSource _cts = new();
 	private readonly Gamemode _gamemode;
-	private readonly bool _multiplayer;
+	private readonly LobbyPurpose _purpose;
 	private readonly RunSnapshot _resume;
 
 	private bool _left;
 
 	/// <summary>
 	///     <paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.
-	///     <paramref name="multiplayer" /> opens a public lobby for a Community Medal Hunt instead.
+	///     <paramref name="gamemode" /> is null when the lobby is for Adjust UI.
 	/// </summary>
 	public StateMasterConnectingToServer(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
-		bool multiplayer) : base(controller)
+		LobbyPurpose purpose) : base(controller)
 	{
 		_gamemode = gamemode;
 		_resume = resume;
-		_multiplayer = multiplayer;
+		_purpose = purpose;
 	}
 
 	public override async void Enter()
@@ -92,6 +93,11 @@ public class StateMasterConnectingToServer : MasterState
 	}
 
 	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnAdjustUiRequested()
 	{
 		OnStartRequested();
 	}
@@ -166,6 +172,6 @@ public class StateMasterConnectingToServer : MasterState
 			return;
 		}
 
-		Controller.TransitionTo(new StateMasterCreatingLobby(AthMaster, _gamemode, _resume, _multiplayer));
+		Controller.TransitionTo(new StateMasterCreatingLobby(AthMaster, _gamemode, _resume, _purpose));
 	}
 }

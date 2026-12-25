@@ -105,6 +105,9 @@ public class AthMenu : IZeepGUIDrawer
 
 	private AthMenuPage _page;
 
+	/// <summary>A row of the rail was pointed at or pressed since the menu opened. Until then none is selected.</summary>
+	private bool _picked;
+
 	/// <summary>B left the page: the next frame puts the focus back on the page's row of the rail.</summary>
 	private bool _refocusRail;
 
@@ -130,6 +133,7 @@ public class AthMenu : IZeepGUIDrawer
 			{
 				_page = AthMenuPage.Root;
 				_entered = false;
+				_picked = false;
 				_play.Reset();
 				UiFocus.Reset();
 				Plugin.Instance.Services.LevelSummary.Hide();
@@ -328,10 +332,13 @@ public class AthMenu : IZeepGUIDrawer
 		UiScreen.Pattern(gui, screen, _pattern.Texture);
 	}
 
-	/// <summary>The picture, darkened to about 85 %. In a lobby only a veil, so the race stays in view.</summary>
+	/// <summary>
+	///     The picture, darkened to about 85 %. In a lobby only a veil, so the race stays in view, and so while the
+	///     made-up Run Bar shows under it.
+	/// </summary>
 	private void DrawBackground(ImGui gui, ImRect screen)
 	{
-		if (GameStateObserver.IsInOnlineLobby)
+		if (GameStateObserver.IsInOnlineLobby || Plugin.Instance.Services.RunOverlay.Previewing)
 		{
 			gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
 
@@ -415,7 +422,7 @@ public class AthMenu : IZeepGUIDrawer
 
 	private void DrawRailRow(ImGui gui, ImRect rail, ImRect rect, AthMenuPage page)
 	{
-		bool selected = RailPage() == page;
+		bool selected = _picked && RailPage() == page;
 		uint id = gui.GetNextControlId();
 		CardState state = UiWidgets.MenuRow(gui, rect, RailLabel(page), RailAccent(page), selected, LeadsOn(page));
 
@@ -443,10 +450,13 @@ public class AthMenu : IZeepGUIDrawer
 		Open(page);
 	}
 
-	/// <summary>How many trophies are new since the collection was last open, in a red dot at the end of its row.</summary>
+	/// <summary>
+	///     How many trophies are new since the collection was last open, in a red dot at the end of its row. Not
+	///     before the run's recap has handed them out, so the dot does not spoil it.
+	/// </summary>
 	private static void DrawBadge(ImGui gui, ImRect rect, AthMenuPage page)
 	{
-		if (page != AthMenuPage.Trophies)
+		if (page != AthMenuPage.Trophies || RecapPending())
 		{
 			return;
 		}
@@ -463,6 +473,13 @@ public class AthMenu : IZeepGUIDrawer
 
 		gui.Canvas.Rect(dot, Color.Style.Status.Alert, size * 0.5f);
 		UiText.Centre(gui, UiNumbers.Text(unseen), Color.Style.Surface.White, dot, gui.Style.Layout.TextSize * 0.8f);
+	}
+
+	private static bool RecapPending()
+	{
+		IHuntRun run = Plugin.Instance.Services.RunOverlay.ActiveRun;
+
+		return run != null && !run.Ctx.RecapShown;
 	}
 
 	private static string RailLabel(AthMenuPage page)
@@ -654,6 +671,8 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>Puts a row of the rail on screen as its card: a page entered before is left, fresh.</summary>
 	private void Open(AthMenuPage page)
 	{
+		_picked = true;
+
 		if (_page == page && !_entered)
 		{
 			return;
@@ -676,6 +695,7 @@ public class AthMenu : IZeepGUIDrawer
 	private void Enter()
 	{
 		_entered = true;
+		_picked = true;
 		_focusPage = true;
 
 		switch (_page)
@@ -774,9 +794,14 @@ public class AthMenu : IZeepGUIDrawer
 		UiFocus.FocusNext();
 	}
 
-	/// <summary>The card of the row on the rail, or the page once it is entered.</summary>
+	/// <summary>The card of the row on the rail, or the page once it is entered. Nothing before a row is picked.</summary>
 	private void DrawPage(ImGui gui)
 	{
+		if (!_picked)
+		{
+			return;
+		}
+
 		if (!_entered)
 		{
 			DrawIsland(gui, RailDetail(gui));
@@ -824,6 +849,9 @@ public class AthMenu : IZeepGUIDrawer
 		}
 
 		float height = gui.GetRowHeight() * _runTileRows;
+
+		ControlPanel.ResumeRow(gui, run, view);
+
 		ImRect row = UiMetrics.CardRow(gui, height);
 
 		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, view, _endRunLabel);

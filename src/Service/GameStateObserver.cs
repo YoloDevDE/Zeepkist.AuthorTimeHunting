@@ -199,6 +199,10 @@ public class GameStateObserver
 
 	private static GameMaster Master => PlayerManager.Instance == null ? null : PlayerManager.Instance.currentMaster;
 
+	/// <summary>Whether one of the game's own menus, like the pause menu or the settings, is open.</summary>
+	public static bool IsGamePaused =>
+		Master != null && Master.pauseMenuHandler != null && Master.pauseMenuHandler.IsPaused;
+
 	/// <summary>How many wheels the player's zeepkist still has, or -1 while there is none.</summary>
 	public static int WheelsLeft
 	{

@@ -30,7 +30,7 @@ public static class ImWindowPlacement
 
 		if (gui.WindowManager.TryFindWindow(windowId) >= 0)
 		{
-			return Resize(gui, windowId, width, height, screen, margin);
+			return Resize(gui, windowId, width, height, screen, margin, KeepsRight(anchor));
 		}
 
 		ImRect placed = anchor switch
@@ -55,16 +55,24 @@ public static class ImWindowPlacement
 
 	/// <summary>
 	///     Imui only takes a movable window's rect the frame it is created, so the new size is written into the
-	///     window's own state. The top edge stays put and the window grows downward.
+	///     window's own state. The top edge stays put and the window grows downward, and toward the side it is not
+	///     anchored to: a window anchored right keeps its right edge.
 	/// </summary>
-	private static ImRect Resize(ImGui gui, uint windowId, float width, float height, ImRect screen, float margin)
+	private static ImRect Resize(ImGui gui, uint windowId, float width, float height, ImRect screen, float margin,
+		bool keepRight)
 	{
 		ImRect existing = gui.WindowManager.GetWindowState(windowId).Rect;
-		ImRect resized = Clamp(new ImRect(existing.X, existing.Top - height, width, height), screen, margin);
+		float x = keepRight ? existing.Right - width : existing.X;
+		ImRect resized = Clamp(new ImRect(x, existing.Top - height, width, height), screen, margin);
 
 		gui.WindowManager.GetWindowState(windowId).Rect = resized;
 
 		return resized;
+	}
+
+	private static bool KeepsRight(ImWindowAnchor anchor)
+	{
+		return anchor is ImWindowAnchor.TopRight or ImWindowAnchor.MiddleRight or ImWindowAnchor.BottomRight;
 	}
 
 	private static ImRect Clamp(ImRect rect, ImRect screen, float margin)

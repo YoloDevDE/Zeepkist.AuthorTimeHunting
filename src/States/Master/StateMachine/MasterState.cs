@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Master.States;
 using AuthorTimeHunting.Util;
@@ -38,7 +39,7 @@ public abstract class MasterState : StateBase
 
 		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
 
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, false));
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
 	}
 
 	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
@@ -59,7 +60,7 @@ public abstract class MasterState : StateBase
 			return;
 		}
 
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, saved, false));
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, saved, LobbyPurpose.Hunt));
 	}
 
 	/// <summary>Outside a lobby, a Community Medal Hunt opens a public lobby of its own.</summary>
@@ -87,6 +88,12 @@ public abstract class MasterState : StateBase
 	{
 	}
 
+	/// <summary>Without a hunt, Adjust UI opens a private lobby of its own, the way a start does.</summary>
+	public virtual void OnAdjustUiRequested()
+	{
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.AdjustUi));
+	}
+
 	/// <summary>ATH is turned off or the game closes, with whatever runs still running.</summary>
 	public virtual void OnShutdown()
 	{
@@ -97,6 +104,6 @@ public abstract class MasterState : StateBase
 	{
 		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
 
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, true));
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Community));
 	}
 }

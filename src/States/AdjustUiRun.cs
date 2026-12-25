@@ -1,0 +1,363 @@
+using System;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Service;
+using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.UI.Hud;
+using AuthorTimeHunting.UI.Views;
+using UnityEngine;
+using ZeepSDK.Level;
+using ZeepSDK.Racing;
+
+namespace AuthorTimeHunting.States;
+
+/// <summary>
+///     The made-up hunt Adjust UI puts on the HUD: the level being driven, on the rules picked on the Play page,
+///     and whatever its buttons simulate. Its clock counts down from where the simulation starts it, sounds the way a
+///     hunt's does, and starts over at zero. Its HUD's buttons do nothing.
+/// </summary>
+public class AdjustUiRun : IHuntRun
+{
+	/// <summary>The medals the made-up hunt can pretend are taken, which stand as a best time on the level.</summary>
+	private const HudSimulation _medals = HudSimulation.GoldTaken | HudSimulation.AuthorTaken;
+
+	/// <summary>The clock's warnings show one at a time, so turning one on turns the others off.</summary>
+	public const HudSimulation ClockWarnings = HudSimulation.LowTime | HudSimulation.SkipEndsRun
+	                                                                 | HudSimulation.LastMinute | HudSimulation.LastTenSeconds
+	                                                                 | HudSimulation.Overtime;
+
+	/// <summary>Where the clock starts without a warning: well into an hour.</summary>
+	private const int _sampleClockMs = 42 * 60000 + 17000;
+
+	/// <summary>The skip's price when the rules have none, so the clock's warnings still have a place to start.</summary>
+	private const int _fallbackPenaltyMs = 300000;
+
+	private const int _lastMinuteMs = 60000;
+
+	private const int _lastTenSecondsMs = 10000;
+
+	/// <summary>How many made-up levels the Level Summary preview stacks under its cards: as many as it ever shows.</summary>
+	private const int _runSoFar = 8;
+
+	/// <summary>What the clock showed last frame, for the sounds that play as it passes a mark.</summary>
+	private int _shownMs;
+
+	/// <summary>How long the clock has run since it last started, in milliseconds.</summary>
+	private double _spentMs;
+
+	public AdjustUiRun(RunSettings settings)
+	{
+		if (settings.PenaltyTimeMs <= 0)
+		{
+			settings.PenaltyTimeMs = _fallbackPenaltyMs;
+		}
+
+		Ctx = new AthCtx(settings);
+		Restart();
+		TakeLevel();
+		RacingApi.LevelLoaded += TakeLevel;
+		RacingApi.PlayerSpawned += OnPlayerSpawned;
+		RacingApi.CrossedFinishLine += OnCrossedFinishLine;
+		RacingApi.Crashed += OnCrashed;
+	}
+
+	public HudSimulation Simulated { get; private set; }
+
+	/// <summary>The time left on the made-up clock, starting over from its start at zero.</summary>
+	public int ClockMs => StartMs - (int)(_spentMs % StartMs);
+
+	private int StartMs => StartOf(Simulated);
+
+	private int PenaltyMs => Ctx.PenaltyTimeInMilliseconds;
+
+	public AthCtx Ctx { get; }
+
+	public bool IsDriving => GameStateObserver.IsRacing;
+
+	public LevelItem Drawn(string levelUid)
+	{
+		return null;
+	}
+
+	public RunHudView Hud()
+	{
+		return RunHudView.Sample(Ctx, Simulated, ClockMs);
+	}
+
+	/// <summary>The level being driven, over a made-up run so far that is gone again once the summary has it.</summary>
+	public LevelSummaryView Summary()
+	{
+		MakeUpRunSoFar();
+
+		LevelSummaryView view = LevelSummaryView.From(Ctx);
+
+		Ctx.Levels.Clear();
+
+		return view;
+	}
+
+	public void SkipLevel()
+	{
+	}
+
+	public void TogglePause()
+	{
+	}
+
+	public void ShowReport()
+	{
+	}
+
+	/// <summary>Respawns the way the game does, so the start lights count down with their beeps like on any attempt.</summary>
+	public void SimulateStartLights()
+	{
+		GameMaster master = PlayerManager.Instance == null ? null : PlayerManager.Instance.currentMaster;
+
+		if (master == null)
+		{
+			return;
+		}
+
+		master.RestartLevel();
+	}
+
+	/// <summary>
+	///     Simulates <paramref name="simulated" /> from now on. A new warning starts the clock at its mark; overtime
+	///     and a medal taken sound right away, the warnings as the clock passes their mark.
+	/// </summary>
+	public void Simulate(HudSimulation simulated, HudSounds sounds)
+	{
+		HudSimulation added = simulated & ~Simulated;
+		bool newClock = (simulated & ClockWarnings) != (Simulated & ClockWarnings);
+
+		bool newMedals = (simulated & _medals) != (Simulated & _medals);
+
+		Simulated = simulated;
+		Announce(added, sounds);
+
+		if (newMedals)
+		{
+			TakeLevel();
+		}
+
+		if (!newClock)
+		{
+			return;
+		}
+
+		Restart();
+	}
+
+	/// <summary>The clock runs on, unless it is on a break or in overtime, and plays what it passes.</summary>
+	public void Tick(HudSounds sounds)
+	{
+		if (Simulated.HasFlag(HudSimulation.Break) || Simulated.HasFlag(HudSimulation.Overtime))
+		{
+			return;
+		}
+
+		_spentMs += Time.unscaledDeltaTime * 1000d;
+
+		int shown = ClockMs;
+		int before = shown > _shownMs ? StartMs + 1 : _shownMs;
+
+		_shownMs = shown;
+		Sound(sounds, before, shown);
+	}
+
+	public void Dispose()
+	{
+		RacingApi.LevelLoaded -= TakeLevel;
+		RacingApi.PlayerSpawned -= OnPlayerSpawned;
+		RacingApi.CrossedFinishLine -= OnCrossedFinishLine;
+		RacingApi.Crashed -= OnCrashed;
+	}
+
+	private static void Announce(HudSimulation added, HudSounds sounds)
+	{
+		if (added.HasFlag(HudSimulation.Overtime))
+		{
+			sounds.Overtime();
+		}
+
+		if (added.HasFlag(HudSimulation.GoldTaken))
+		{
+			sounds.Gold();
+		}
+
+		if (!added.HasFlag(HudSimulation.AuthorTaken))
+		{
+			return;
+		}
+
+		sounds.Author();
+	}
+
+	/// <summary>
+	///     What a hunt's clock plays on the way from <paramref name="before" /> to <paramref name="shown" />: the
+	///     warnings at their marks, the last minute's clockwork and the last ten seconds' beeps.
+	/// </summary>
+	private void Sound(HudSounds sounds, int before, int shown)
+	{
+		if (Passed(before, shown, 2 * PenaltyMs))
+		{
+			sounds.ClockLow();
+		}
+
+		if (Passed(before, shown, PenaltyMs))
+		{
+			sounds.LastSkip();
+		}
+
+		int quarter = (int)Math.Ceiling(shown / 250d);
+
+		if (quarter < (int)Math.Ceiling(before / 250d) && quarter > 0 && quarter <= AthCtx.ClockworkQuarters)
+		{
+			sounds.LastMinuteTick(quarter % 4 == 0, 1f - (float)quarter / AthCtx.ClockworkQuarters);
+		}
+
+		int second = (int)Math.Ceiling(shown / 1000d);
+
+		if (second >= (int)Math.Ceiling(before / 1000d) || second <= 0 || second > _lastTenSecondsMs / 1000)
+		{
+			return;
+		}
+
+		sounds.LastTenSeconds();
+	}
+
+	private static bool Passed(int before, int shown, int mark)
+	{
+		return before > mark && shown <= mark;
+	}
+
+	private int StartOf(HudSimulation simulated)
+	{
+		if (simulated.HasFlag(HudSimulation.LowTime))
+		{
+			return 2 * PenaltyMs;
+		}
+
+		if (simulated.HasFlag(HudSimulation.SkipEndsRun))
+		{
+			return PenaltyMs;
+		}
+
+		if (simulated.HasFlag(HudSimulation.LastMinute))
+		{
+			return _lastMinuteMs;
+		}
+
+		return simulated.HasFlag(HudSimulation.LastTenSeconds) ? _lastTenSecondsMs : _sampleClockMs;
+	}
+
+	private void Restart()
+	{
+		_spentMs = 0d;
+		_shownMs = StartMs + 1;
+	}
+
+	/// <summary>
+	///     The level being driven, fresh, with a best time for the medals simulated as taken. An attempt being driven
+	///     carries on.
+	/// </summary>
+	private void TakeLevel()
+	{
+		LevelScriptableObject loaded = LevelApi.CurrentLevel;
+		bool timing = Ctx.CurrentLevel?.IsTiming == true;
+
+		Ctx.CurrentLevel = loaded == null ? null : new Level(loaded);
+
+		if (Ctx.CurrentLevel == null)
+		{
+			return;
+		}
+
+		Ctx.CurrentLevel.PersonalBestTime = BestFor(Ctx.CurrentLevel);
+
+		if (!timing)
+		{
+			return;
+		}
+
+		Ctx.CurrentLevel.ResumeTiming();
+	}
+
+	/// <summary>A time just inside the author time, between gold and author for gold, or none.</summary>
+	private float BestFor(Level level)
+	{
+		if (Simulated.HasFlag(HudSimulation.AuthorTaken))
+		{
+			return (float)(level.AuthorTime * 0.99d);
+		}
+
+		if (!Simulated.HasFlag(HudSimulation.GoldTaken))
+		{
+			return -1f;
+		}
+
+		return (float)((level.AuthorTime + level.GoldTime) * 0.5d);
+	}
+
+	/// <summary>The level being driven, played as often as the summary stacks levels, each time ending another way.</summary>
+	private void MakeUpRunSoFar()
+	{
+		LevelScriptableObject loaded = LevelApi.CurrentLevel;
+
+		Ctx.Levels.Clear();
+
+		if (loaded == null)
+		{
+			return;
+		}
+
+		for (int i = 0; i < _runSoFar; i++)
+		{
+			Ctx.Levels.Add(MadeUpLevel(loaded, i));
+		}
+	}
+
+	/// <summary>The level ending as the author time, a gold, a free skip or a penalty skip, by turns.</summary>
+	private static Level MadeUpLevel(LevelScriptableObject loaded, int turn)
+	{
+		Level level = new(loaded);
+
+		switch (turn % 4)
+		{
+			case 0:
+				level.PersonalBestTime = (float)(level.AuthorTime * 0.99d);
+				break;
+
+			case 1:
+				level.PersonalBestTime = (float)((level.AuthorTime + level.GoldTime) * 0.5d);
+				break;
+
+			case 2:
+				level.FreeSkipped = true;
+				break;
+
+			default:
+				level.Skipped = true;
+				break;
+		}
+
+		return level;
+	}
+
+	/// <summary>Every spawn is a new attempt, which is what opens a Level Card set to Auto again.</summary>
+	private void OnPlayerSpawned()
+	{
+		Ctx.CurrentLevel?.PauseTiming();
+		Ctx.CurrentLevel?.ResumeTiming();
+	}
+
+	private void OnCrossedFinishLine(float time)
+	{
+		Ctx.CurrentLevel?.PauseTiming();
+	}
+
+	private void OnCrashed(CrashReason reason)
+	{
+		Ctx.CurrentLevel?.PauseTiming();
+	}
+}

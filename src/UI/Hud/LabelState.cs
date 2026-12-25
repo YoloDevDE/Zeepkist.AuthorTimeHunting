@@ -1,4 +1,5 @@
 using TMPro;
+using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Hud;
 
@@ -6,7 +7,7 @@ namespace AuthorTimeHunting.UI.Hud;
 public readonly struct LabelState
 {
 	public LabelState(TextOverflowModes overflow, bool autoSizing, float fontSize, bool wordWrapping,
-		TMP_SpriteAsset spriteAsset, TextAlignmentOptions alignment)
+		TMP_SpriteAsset spriteAsset, TextAlignmentOptions alignment, Vector3 scale, Vector3 position)
 	{
 		Overflow = overflow;
 		AutoSizing = autoSizing;
@@ -14,6 +15,8 @@ public readonly struct LabelState
 		WordWrapping = wordWrapping;
 		SpriteAsset = spriteAsset;
 		Alignment = alignment;
+		Scale = scale;
+		Position = position;
 	}
 
 	public TextOverflowModes Overflow { get; }
@@ -25,4 +28,8 @@ public readonly struct LabelState
 	public TMP_SpriteAsset SpriteAsset { get; }
 
 	public TextAlignmentOptions Alignment { get; }
+
+	public Vector3 Scale { get; }
+
+	public Vector3 Position { get; }
 }

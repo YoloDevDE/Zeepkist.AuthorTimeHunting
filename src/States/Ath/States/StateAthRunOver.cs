@@ -36,4 +36,10 @@ public class StateAthRunOver(AthController controller, bool holdRecap) : AthStat
 	{
 		AthController.ShowRecap();
 	}
+
+	/// <summary>Going into photo mode instead of respawning brings it too.</summary>
+	public override void OnPhotoModeEntered()
+	{
+		AthController.ShowRecap();
+	}
 }

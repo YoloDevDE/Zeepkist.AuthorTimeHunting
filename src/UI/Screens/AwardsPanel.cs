@@ -31,14 +31,14 @@ public static class AwardsPanel
 	///     to <paramref name="open" />; the card of <paramref name="refocus" />, the trophy just come back from, takes
 	///     the focus.
 	/// </summary>
-	public static int Draw(ImGui gui, IReadOnlyList<RunAward> awards, float since, int maxColumns, RunAward refocus,
+	public static int Draw(ImGui gui, IReadOnlyList<RunAward> awards, float since, RunAward refocus,
 		Action<RunAward> open)
 	{
 		float width = gui.GetLayoutWidth();
 		float gap = gui.Style.Layout.Spacing * 3f;
 		float cardWidth = TrophyCard.Width(gui);
 		float cardHeight = TrophyCard.Height(gui);
-		int columns = Columns(width, gap, cardWidth, awards.Count, maxColumns);
+		int columns = Columns(width, gap, cardWidth, awards.Count);
 		int rows = (awards.Count + columns - 1) / columns;
 		ImRect area = gui.AddLayoutRectWithSpacing(width, rows * cardHeight + (rows - 1) * gap);
 		int shown = 0;
@@ -193,10 +193,11 @@ public static class AwardsPanel
 	}
 
 	/// <summary>As many columns as fit, but never more than there are cards.</summary>
-	private static int Columns(float width, float gap, float cardWidth, int count, int maxColumns)
+	/// <summary>As many cards side by side as the width has room for, at least one.</summary>
+	private static int Columns(float width, float gap, float cardWidth, int count)
 	{
 		int fit = Mathf.FloorToInt((width + gap) / (cardWidth + gap));
 
-		return Mathf.Clamp(Mathf.Min(fit, count), 1, maxColumns);
+		return Mathf.Max(1, Mathf.Min(fit, count));
 	}
 }

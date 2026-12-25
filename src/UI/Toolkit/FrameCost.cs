@@ -6,7 +6,7 @@ using ZeepSDK.UI;
 
 namespace AuthorTimeHunting.UI.Toolkit;
 
-/// <summary>What a frame costs, and how much of that is ATH's own drawing - the Debug Panel's performance numbers.</summary>
+/// <summary>What a frame costs, and how much of that is ATH's own drawing.</summary>
 public class FrameCost
 {
 	/// <summary>How much of each new frame goes into the average. Small, so the number settles instead of flickering.</summary>

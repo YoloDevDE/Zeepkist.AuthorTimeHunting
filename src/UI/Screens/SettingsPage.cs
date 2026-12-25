@@ -1,4 +1,4 @@
-using AuthorTimeHunting.UI.Hud;
+using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -26,23 +26,8 @@ public class SettingsPage
 	private const string _nothingPointed = "Point at a setting to read what it does. LB and RB on the controller "
 	                                       + "switch the tabs.";
 
-	private static readonly MedalListMode[] _medalModes =
-	[
-		MedalListMode.FromMinimum, MedalListMode.Relevant, MedalListMode.Next, MedalListMode.Adjacent,
-		MedalListMode.All, MedalListMode.None
-	];
-
-	private static readonly SplitRowMode[] _splitRows =
-		[SplitRowMode.All, SplitRowMode.Adjacent, SplitRowMode.Driven, SplitRowMode.Last, SplitRowMode.None];
-
-	private static readonly SplitColumnMode[] _splitColumns =
-	[
-		SplitColumnMode.Full, SplitColumnMode.Time, SplitColumnMode.Delta, SplitColumnMode.Speed,
-		SplitColumnMode.Compact
-	];
-
 	private static readonly SettingsTab[] _tabs =
-		[SettingsTab.General, SettingsTab.Sound, SettingsTab.Hud, SettingsTab.Community, SettingsTab.Backend];
+		[SettingsTab.General, SettingsTab.Sound, SettingsTab.Hud, SettingsTab.Community, SettingsTab.Developer];
 
 	/// <summary>The settings on the left, what the pointed one does on the right.</summary>
 	private readonly UiDescribedPage _page = new();
@@ -113,14 +98,16 @@ public class SettingsPage
 				SoundControls.Draw(gui, config);
 				return false;
 			case SettingsTab.Hud:
-				DrawHud(gui, config);
+				DrawAdjustUi(gui);
+				HudSettings.Draw(gui, config);
 				return false;
 			case SettingsTab.Community:
 				UiFields.Toggle(gui, "Hide Server Message", config.HideServerMessage);
 				UiFields.Toggle(gui, "Count Manual Levels", config.CountManualLevels);
 				UiFields.Toggle(gui, "Debug Whispers", config.DebugWhispers);
 				return false;
-			case SettingsTab.Backend:
+			case SettingsTab.Developer:
+				UiFields.Toggle(gui, "Debug Logs", config.DebugLogs);
 				Heading(gui, "DO NOT TOUCH! Only if you know what you are doing!");
 				UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl);
 				UiFields.Text(gui, "GTR URL", config.GtrUrl);
@@ -139,6 +126,18 @@ public class SettingsPage
 		};
 	}
 
+	/// <summary>Adjust UI shows a hunt on the HUD while these settings change.</summary>
+	private static void DrawAdjustUi(ImGui gui)
+	{
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Adjust UI",
+			    Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		AthRequests.AdjustUi();
+	}
+
 	private bool DrawGeneral(ImGui gui, PluginConfig config)
 	{
 		DrawEnabled(gui, config);
@@ -147,36 +146,11 @@ public class SettingsPage
 		UiFields.Toggle(gui, "Autostart", config.Autostart);
 		UiFields.Slider(gui, "Autostart Countdown", config.AutostartSeconds, 5, PluginConfig.MinAutostartSeconds,
 			PluginConfig.MaxAutostartSeconds, " s");
+		UiFields.Toggle(gui, "Enable Button to Skip to Recap", config.RecapSkip);
+		UiFields.Toggle(gui, "Enable Next Tier Button", config.RecapNextTier);
 		gui.AddSpacing();
 
 		return DrawReset(gui);
-	}
-
-	/// <summary>The race timer's splits, then where the Run Bar sits and how solid the HUD is.</summary>
-	private static void DrawHud(ImGui gui, PluginConfig config)
-	{
-		UiFields.Toggle(gui, "Checkpoint Splits", config.Splits);
-		config.SplitRows.Value = UiFields.Choice(gui, "Split Rows", config.SplitRows.Value, _splitRows,
-			mode => mode.ToString(), config.SplitRows.Description.Description);
-		config.SplitColumns.Value = UiFields.Choice(gui, "Split Columns", config.SplitColumns.Value, _splitColumns,
-			mode => mode.ToString(), config.SplitColumns.Description.Description);
-		RunBarPicker.Draw(gui, config);
-		UiFields.Number(gui, "Run Bar Offset X", config.RunBarOffsetX, 5, -500, 500);
-		UiFields.Number(gui, "Run Bar Offset Y", config.RunBarOffsetY, 5, -500, 500);
-		UiFields.Slider(gui, "Run Bar Opacity", config.RunBarOpacity, 5, 0, 100, "%");
-		UiFields.Slider(gui, "Level Card Opacity", config.LevelCardOpacity, 5, 0, 100, "%");
-		config.LevelCardMedals.Value = UiFields.Choice(gui, "Level Card Medals", config.LevelCardMedals.Value,
-			_medalModes, MedalModeName, config.LevelCardMedals.Description.Description);
-	}
-
-	private static string MedalModeName(MedalListMode mode)
-	{
-		return mode switch
-		{
-			MedalListMode.FromMinimum => "Minimum",
-			MedalListMode.Adjacent => "Adjacent",
-			_ => mode.ToString()
-		};
 	}
 
 	private static void Heading(ImGui gui, string title)

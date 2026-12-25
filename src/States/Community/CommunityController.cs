@@ -24,7 +24,7 @@ public class CommunityController : StateMachineBase
 	public CommunityController(ModServices services, RunSettings settings)
 	{
 		Services = services;
-		Ctx = new CommunityCtx(settings.ForNewRun(), services.FakePlayers);
+		Ctx = new CommunityCtx(settings.ForNewRun());
 		Broadcast = new CommunityBroadcast(Ctx);
 		Leaderboard = new CommunityLeaderboard(Ctx);
 		Info = new CommunityInfo(Ctx);
@@ -37,7 +37,6 @@ public class CommunityController : StateMachineBase
 		ZeepkistNetwork.LeaderboardUpdated += OnLeaderboardUpdated;
 		MultiplayerApi.PlayerJoined += OnPlayerJoined;
 		services.Watch.Cleared += Broadcast.Resend;
-		services.FakePlayers.Changed += OnLeaderboardUpdated;
 		_behaviour = TickBehaviour.Create(nameof(CommunityController), Tick);
 	}
 
@@ -70,7 +69,6 @@ public class CommunityController : StateMachineBase
 		ZeepkistNetwork.LeaderboardUpdated -= OnLeaderboardUpdated;
 		MultiplayerApi.PlayerJoined -= OnPlayerJoined;
 		Services.Watch.Cleared -= Broadcast.Resend;
-		Services.FakePlayers.Changed -= OnLeaderboardUpdated;
 		Info.Dispose();
 
 		if (_behaviour == null)

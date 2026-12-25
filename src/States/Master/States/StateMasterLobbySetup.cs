@@ -49,6 +49,11 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 		OnStartRequested();
 	}
 
+	public override void OnAdjustUiRequested()
+	{
+		OnStartRequested();
+	}
+
 	/// <summary>Start hunt on the panel: the hunt begins with the rules on the Play page, whoever is in the lobby.</summary>
 	public override void OnCommunityStartRequested()
 	{

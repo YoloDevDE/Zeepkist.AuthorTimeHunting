@@ -1,6 +1,5 @@
 using System;
 using AuthorTimeHunting.Service;
-using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
 using ZeepSDK.UI;
@@ -8,7 +7,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.UI.Screens;
 
-/// <summary>ATH's dropdown in the game's top bar: the ATH Menu, and checkboxes for every window and on/off setting.</summary>
+/// <summary>ATH's dropdown in the game's top bar: the ATH Menu, Quickstart, the History and the HUD's windows.</summary>
 public class AthToolbar : IZeepToolbarDrawer
 {
 	private readonly ModServices _services;
@@ -38,7 +37,6 @@ public class AthToolbar : IZeepToolbarDrawer
 		DrawQuickstart(gui);
 		DrawHistory(gui);
 		DrawUi(gui);
-		DrawSettings(gui);
 	}
 
 	/// <summary>Classic ATH straight away, the same as the menu's Quickstart tile. Gone while a hunt is running.</summary>
@@ -75,39 +73,13 @@ public class AthToolbar : IZeepToolbarDrawer
 			return;
 		}
 
-		_services.RunOverlay.Visible = Item(gui, "Run Bar", _services.RunOverlay.Visible);
-		_services.LevelCard.Visible = Item(gui, "Level Card", _services.LevelCard.Visible);
-		_services.Status.Visible = Item(gui, "Status", _services.Status.Visible);
-		_services.LobbyMonitor.Visible = Item(gui, "Lobby Monitor", _services.LobbyMonitor.Visible);
-		_services.Welcome.Visible = Item(gui, "Welcome", _services.Welcome.Visible);
-		_services.Help.Visible = Item(gui, "Help", _services.Help.Visible);
-
-		gui.EndMenu();
-	}
-
-	private static void DrawSettings(ImGui gui)
-	{
-		if (!gui.BeginMenu("Settings"))
-		{
-			return;
-		}
-
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		Setting(gui, "Checkpoint Splits", config.Splits);
-		Setting(gui, "Save Playlist on Run End", config.SavePlaylistOnRunEnd);
+		config.ShowRunBar.Value = Item(gui, "Run Bar", config.ShowRunBar.Value);
+		config.ShowLevelCard.Value = Item(gui, "Level Card", config.ShowLevelCard.Value);
+		config.ShowStopwatch.Value = Item(gui, "Stopwatch", config.ShowStopwatch.Value);
 
 		gui.EndMenu();
-	}
-
-	private static void Setting(ImGui gui, string label, ConfigEntry<bool> entry)
-	{
-		bool value = entry.Value;
-
-		if (gui.Menu(label.AsSpan(), ref value))
-		{
-			entry.Value = value;
-		}
 	}
 
 	/// <returns>The flipped state when the item was clicked, the given one otherwise.</returns>

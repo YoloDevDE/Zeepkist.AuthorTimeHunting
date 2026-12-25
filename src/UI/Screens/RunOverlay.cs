@@ -59,11 +59,9 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>How long the controls take to slide all the way out, or back in.</summary>
 	private const float _revealSeconds = 0.18f;
 
-	/// <summary>Pixels the pointer has to travel in a frame before it counts as having been moved.</summary>
-	private const float _motionThreshold = 1.5f;
+	/// <summary>How long the made-up bar stays after the pointer has left the place picker.</summary>
+	private const float _previewSeconds = 0.3f;
 
-	/// <summary>How long a still pointer keeps the controls out. Over the bar they stay out regardless.</summary>
-	private const float _restSeconds = 2.5f;
 
 	/// <summary>How long a new author medal's count stays green, and how long it then takes to fade back.</summary>
 	private const float _flashSeconds = 0.85f;
@@ -81,6 +79,9 @@ public class RunOverlay : IZeepGUIDrawer
 
 	private readonly MedalArt _medals;
 
+	/// <summary>Whether the mouse is in use, which brings the controls out. Over the bar they stay out regardless.</summary>
+	private readonly PointerActivity _pointer = new();
+
 	private readonly RunBarRow _row;
 
 	/// <summary>When the author medal count last went up.</summary>
@@ -93,13 +94,11 @@ public class RunOverlay : IZeepGUIDrawer
 
 	private bool _mouseOverWindow;
 
-	private Vector3 _pointer;
+	/// <summary>Until when the made-up bar shows.</summary>
+	private float _previewUntil;
 
 	/// <summary>How far the controls are out: 0 hidden under the bar, 1 all the way out.</summary>
 	private float _reveal;
-
-	/// <summary>When the pointer last moved.</summary>
-	private float _stirred;
 
 	public RunOverlay(MedalArt medals)
 	{
@@ -125,11 +124,14 @@ public class RunOverlay : IZeepGUIDrawer
 
 	public bool Visible { get; set; }
 
+	/// <summary>Whether the made-up bar is up: while its place is being picked and no hunt runs.</summary>
+	public bool Previewing => ActiveRun == null && Time.unscaledTime < _previewUntil;
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
 
-		if (!Visible)
+		if ((!Visible && !Previewing) || !Plugin.Instance.MyConfig.ShowRunBar.Value)
 		{
 			return;
 		}
@@ -168,16 +170,26 @@ public class RunOverlay : IZeepGUIDrawer
 			view.TimeLeft, ClockColour(view), Color.Style.Surface.Track);
 	}
 
+	/// <summary>Puts a made-up bar on screen for a moment, so its place can be picked while it is seen.</summary>
+	public void Preview()
+	{
+		_previewUntil = Time.unscaledTime + _previewSeconds;
+	}
+
 	/// <summary>Fades the bar in whenever a level puts it back on screen.</summary>
 	private void Draw(ImGui gui)
 	{
 		IHuntRun run = ActiveRun;
-		RunHudView view = RunHudView.ForFrame(run);
+		RunHudView view = Previewing ? RunHudView.Preview() : RunHudView.ForFrame(run);
 
 		if (view == null)
 		{
 			return;
 		}
+
+		PluginConfig config = Plugin.Instance.MyConfig;
+		ImStyleLayout layout = UiScale.Push(gui, UiScale.Factor(config.RunBarScale.Value),
+			UiScale.Factor(config.RunBarFont.Value));
 
 		_fade.Begin(gui);
 
@@ -188,6 +200,7 @@ public class RunOverlay : IZeepGUIDrawer
 		finally
 		{
 			_fade.End(gui);
+			gui.Style.Layout = layout;
 		}
 	}
 
@@ -207,7 +220,7 @@ public class RunOverlay : IZeepGUIDrawer
 
 		bool overPills = (layout == RunBarLayout.Vertical && _column.MouseOver)
 		                 || (layout == RunBarLayout.Horizontal && _row.MouseOver);
-		bool wanted = PointerActive() || _mouseOverWindow || _mouseOverArm || overPills || view.Over;
+		bool wanted = _pointer.Active() || _mouseOverWindow || _mouseOverArm || overPills || view.Over;
 
 		_reveal = Mathf.MoveTowards(_reveal, wanted ? 1f : 0f, Time.unscaledDeltaTime / _revealSeconds);
 
@@ -537,21 +550,6 @@ public class RunOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>Whether the pointer has moved lately - the controls' signal.</summary>
-	private bool PointerActive()
-	{
-		Vector3 now = Input.mousePosition;
-		bool moved = (now - _pointer).sqrMagnitude > _motionThreshold * _motionThreshold;
-
-		_pointer = now;
-
-		if (moved)
-		{
-			_stirred = Time.unscaledTime;
-		}
-
-		return Time.unscaledTime - _stirred < _restSeconds;
-	}
-
 	/// <summary>Two rows of text and the timeline, which is all the bar ever is.</summary>
 	private static float BarHeight(ImGui gui)
 	{

@@ -46,6 +46,7 @@ public class Plugin : BaseUnityPlugin
 
 	private void Awake()
 	{
+		ProgressArchive.MoveOnce(Config);
 		MyConfig = new PluginConfig(Config);
 		RunBarPicker.Register(this);
 		ConfigureSettingsTabs();
@@ -150,7 +151,6 @@ public class Plugin : BaseUnityPlugin
 		}
 
 		UIApi.AddToolbarDrawer(Services.Toolbar);
-		UIApi.AddToolbarDrawer(Services.DebugToolbar);
 	}
 
 	private void RemoveDrawers()
@@ -161,7 +161,6 @@ public class Plugin : BaseUnityPlugin
 		}
 
 		UIApi.RemoveToolbarDrawer(Services.Toolbar);
-		UIApi.RemoveToolbarDrawer(Services.DebugToolbar);
 	}
 
 	/// <summary>The game's mod settings show ATH in the same tabs as the ATH Menu's Settings page.</summary>
@@ -171,9 +170,9 @@ public class Plugin : BaseUnityPlugin
 		{
 			builder.Tab("General", "General");
 			builder.Tab("Sound", "Sound");
-			builder.Tab("HUD", "Race Timer", "HUD");
+			builder.Tab("HUD", "Stopwatch", "Checkpoint Splits", "HUD");
 			builder.Tab("Community", "Community");
-			builder.Tab("Backend", "Backend");
+			builder.Tab("Developer", "Developer", "Backend");
 		});
 	}
 

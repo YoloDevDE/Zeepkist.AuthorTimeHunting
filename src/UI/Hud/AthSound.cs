@@ -18,6 +18,7 @@ public enum AthSound
 	GoldCollected,
 	AuthorCollected,
 	StartLights,
+	SummaryStamp,
 	SummaryChime,
 	SummaryTick,
 	SnipeTick,

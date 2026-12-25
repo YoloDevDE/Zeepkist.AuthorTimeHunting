@@ -38,6 +38,12 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode, null));
 	}
 
+	/// <summary>A lobby the player is already in is good enough to set up the HUD in.</summary>
+	public override void OnAdjustUiRequested()
+	{
+		AthMaster.Services.AdjustUi.Open();
+	}
+
 	/// <summary>
 	///     A Community Medal Hunt is set up in the lobby the player hosts, whoever else is in it. In a lobby someone
 	///     else hosts, the player is asked whether to open a new one instead.

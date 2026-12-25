@@ -12,6 +12,11 @@ namespace AuthorTimeHunting;
 /// </summary>
 public class PluginConfig
 {
+	/// <summary>How small and how big a HUD element's Scale and Font can be set, in percent.</summary>
+	public const int MinSizePercent = 50;
+
+	public const int MaxSizePercent = 200;
+
 	/// <summary>The shortest countdown Autostart takes, so the Start Window can still be read.</summary>
 	public const int MinAutostartSeconds = 5;
 
@@ -41,6 +46,14 @@ public class PluginConfig
 			                      + "and each page of the tutorial before it turns.",
 				new AcceptableValueRange<int>(MinAutostartSeconds, MaxAutostartSeconds)));
 
+		RecapSkip = config.Bind("General", "Enable Button to Skip to Recap", false,
+			"While the recap turns over the trophies, a button and B skip straight to the overview. Off, every tier "
+			+ "is revealed.");
+
+		RecapNextTier = config.Bind("General", "Enable Next Tier Button", false,
+			"While the recap turns over the trophies, a button brings the next tier on at once. Off, each tier "
+			+ "takes its time.");
+
 		Sounds = config.Bind("Sound", "Sounds", true,
 			"ATH plays its sounds. Off, it plays none at all.");
 
@@ -54,31 +67,34 @@ public class PluginConfig
 		CasualPlaylist = config.Bind("General", "Casual Playlist", "",
 			"[hidden] The saved playlist a Casual hunt drives, by its file name. Picked on the ATH Menu's Play page.");
 
+		OverhaulWelcomeShown = config.Bind("General", "Overhaul Welcome Shown", false,
+			"[hidden] Whether the window that welcomes you to 3.0 was closed once.");
+
 		SavePlaylistOnRunEnd = config.Bind("General", "Save Playlist on Run End", false,
 			"[hidden] When a run ends, its levels are saved as a playlist of their own, to drive them again.");
 
-		StartLights = config.Bind("Race Timer", "Start Lights", true,
+		StartLights = config.Bind("Stopwatch", "Start Lights", true,
 			"[hidden] Replaces the running time with three lights during the start countdown.");
 
-		StartLightPitch = config.Bind("Race Timer", "Start Light Pitch", -12,
+		StartLightPitch = config.Bind("Stopwatch", "Start Light Pitch", -12,
 			new ConfigDescription("[hidden] Moves the start lights' beep up or down, in semitones.",
 				new AcceptableValueRange<int>(-12, 12)));
 
-		StartLightGoStep = config.Bind("Race Timer", "Start Light Go Step", 7,
+		StartLightGoStep = config.Bind("Stopwatch", "Start Light Go Step", 7,
 			new ConfigDescription("[hidden] How far above the red and amber beep the green beep is, in semitones. "
 			                      + "7 is a fifth, 12 an octave.", new AcceptableValueRange<int>(0, 24)));
 
-		Splits = config.Bind("Race Timer", "Checkpoint Splits", true,
+		Splits = config.Bind("Checkpoint Splits", "Checkpoint Splits", true,
 			"Lists every checkpoint of the level down the left of the screen, with the gap to your best run "
 			+ "on it, instead of the one-second popup the game shows.");
 
-		SplitRows = config.Bind("Race Timer", "Split Rows", SplitRowMode.All,
+		SplitRows = config.Bind("Checkpoint Splits", "Split Rows", SplitRowMode.All,
 			"Which checkpoints the splits list. All: every one, seven at a time around the car, and the finish. "
 			+ "Adjacent: only the one driven last, the one you drive at and the next. Driven: only the ones this "
 			+ "attempt has driven. Last: only the one driven last, big. None: no checkpoints. The first button "
 			+ "beside Splits on the Level Card switches it too.");
 
-		SplitColumns = config.Bind("Race Timer", "Split Columns", SplitColumnMode.Full,
+		SplitColumns = config.Bind("Checkpoint Splits", "Split Columns", SplitColumnMode.Full,
 			"Which numbers the splits show. Full: the time over the one to beat, the difference, the speed over the "
 			+ "one to beat. Time: no speed. Delta: only the difference. Speed: the speed and how far off it is, no "
 			+ "times. Compact: the time over its difference and the speed over its difference. The second button "
@@ -119,6 +135,44 @@ public class PluginConfig
 			+ "one and the one it has. All: every medal. "
 			+ "None: only your time. The button beside Medals on the card switches it too.");
 
+		RunBarScale = SizeSetting(config, "Run Bar Scale", "How big the whole Run Bar is, its text included");
+		RunBarFont = SizeSetting(config, "Run Bar Font", "How big the Run Bar's text is, the bar keeping its size");
+		LevelCardScale = SizeSetting(config, "Level Card Scale", "How big the whole Level Card is, its text included");
+		LevelCardFont = SizeSetting(config, "Level Card Font",
+			"How big the Level Card's text is, its rows keeping their size");
+		StopwatchScale = SizeSetting(config, "Stopwatch Scale", "How big the Stopwatch in the middle is");
+		StopwatchFont = SizeSetting(config, "Stopwatch Font", "How big the Stopwatch's text is");
+
+		StopwatchOffsetX = config.Bind("Stopwatch", "Stopwatch Offset X", 0,
+			new ConfigDescription("Moves the Stopwatch from its place, in pixels. More is further right.",
+				new AcceptableValueRange<int>(-500, 500)));
+
+		StopwatchOffsetY = config.Bind("Stopwatch", "Stopwatch Offset Y", 0,
+			new ConfigDescription("Moves the Stopwatch from its place, in pixels. More is further down.",
+				new AcceptableValueRange<int>(-500, 500)));
+
+		ShowStopwatch = config.Bind("Stopwatch", "Show Stopwatch", true,
+			"ATH's Stopwatch in the middle during a hunt: the time with the medals to beat under it. Off, the game "
+			+ "shows its own race timer.");
+
+		ShowRunBar = config.Bind("HUD", "Show Run Bar", true,
+			"The Run Bar during a hunt: the clock, the score and the buttons. The ATH dropdown in the top bar "
+			+ "switches it too.");
+
+		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
+			"The Level Card during a hunt: the level, its medals and your splits. The ATH dropdown in the top bar "
+			+ "switches it too.");
+
+		MirrorLevelCard = config.Bind("HUD", "Mirror Level Card", false,
+			"The Level Card as its mirror image, for the left side of the screen: its blocks flush left, the picture "
+			+ "at the left, and the card growing and shrinking from its left edge.");
+
+		LevelCardLayout = config.Bind("HUD", "Level Card Layout", UI.Hud.LevelCardLayout.Auto,
+			"How much the Level Card shows. Full: the level's picture beside its name, and how far your best run is "
+			+ "from each medal. Compact: the picture tucked away and the medals narrower. Auto: Full while you stand, "
+			+ "after a respawn too, and Compact once you have been driving for a moment. The button beside Attempts "
+			+ "on the card switches it too.");
+
 		CountManualLevels = config.Bind("Community", "Count Manual Levels", true,
 			"A level the host adds to the playlist and skips to by hand joins the Community Medal Hunt like a random "
 			+ "level. Off: the hunt moves the lobby on to its own next level.");
@@ -134,6 +188,10 @@ public class PluginConfig
 
 		DebugWhispers = config.Bind("Community", "Debug Whispers", false,
 			"The host gets a copy of every private message the hunt sends to a player, marked [Debug].");
+
+		DebugLogs = config.Bind("Developer", "Debug Logs", false,
+			"Writes everything ATH does into the BepInEx log, not only its warnings and errors. Turn it on when "
+			+ "something goes wrong and send the log along with what happened.");
 
 		GraphQlUrl = config.Bind("Backend", "GraphQL URL", "https://graphql.zeepki.st/",
 			"Where ATH asks GTR for levels and records. Only change it if you know what you are doing.");
@@ -160,9 +218,17 @@ public class PluginConfig
 
 	public ConfigEntry<int> AutostartSeconds { get; }
 
+	public ConfigEntry<bool> RecapSkip { get; }
+
+	public ConfigEntry<bool> RecapNextTier { get; }
+
 	public ConfigEntry<string> CasualPlaylist { get; }
 
+	public ConfigEntry<bool> OverhaulWelcomeShown { get; }
+
 	public ConfigEntry<bool> SavePlaylistOnRunEnd { get; }
+
+	public ConfigEntry<bool> DebugLogs { get; }
 
 	public ConfigEntry<string> GraphQlUrl { get; }
 
@@ -196,6 +262,32 @@ public class PluginConfig
 
 	public ConfigEntry<MedalListMode> LevelCardMedals { get; }
 
+	public ConfigEntry<LevelCardLayout> LevelCardLayout { get; }
+
+	public ConfigEntry<bool> MirrorLevelCard { get; }
+
+	public ConfigEntry<int> RunBarScale { get; }
+
+	public ConfigEntry<int> RunBarFont { get; }
+
+	public ConfigEntry<int> LevelCardScale { get; }
+
+	public ConfigEntry<int> LevelCardFont { get; }
+
+	public ConfigEntry<int> StopwatchScale { get; }
+
+	public ConfigEntry<int> StopwatchFont { get; }
+
+	public ConfigEntry<int> StopwatchOffsetX { get; }
+
+	public ConfigEntry<int> StopwatchOffsetY { get; }
+
+	public ConfigEntry<bool> ShowStopwatch { get; }
+
+	public ConfigEntry<bool> ShowRunBar { get; }
+
+	public ConfigEntry<bool> ShowLevelCard { get; }
+
 	public ConfigEntry<bool> CountManualLevels { get; }
 
 	public ConfigEntry<bool> HideServerMessage { get; }
@@ -209,6 +301,14 @@ public class PluginConfig
 	public SoundSetting Sound(AthSound sound)
 	{
 		return _sounds[sound];
+	}
+
+	/// <summary>A HUD element's Scale or Font, in percent of its own size.</summary>
+	private static ConfigEntry<int> SizeSetting(ConfigFile config, string key, string what)
+	{
+		return config.Bind("HUD", key, 100,
+			new ConfigDescription($"{what}, in percent. Adjust UI shows it live.",
+				new AcceptableValueRange<int>(MinSizePercent, MaxSizePercent)));
 	}
 
 	/// <summary>Every sound, grouped by what it has to say, the way docs/SOUNDS.md lists them.</summary>
@@ -267,6 +367,8 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.StartLights, "MISC", "Start Lights",
 				"The start countdown of every attempt: beep, beep, a step higher on go."),
 			new SoundSetting(config, AthSound.RunOver, "MISC", "Run Over", "The whole run is over: the game's own gift jingle."),
+			new SoundSetting(config, AthSound.SummaryStamp, "MISC", "Summary Stamp",
+				"The stamp with how the level ended lands on the Level Summary: a short dull thud, like a drum."),
 			new SoundSetting(config, AthSound.SummaryTick, "MISC", "Summary Tick",
 				"The clock counting on the Level Summary: quick soft ticks."),
 			new SoundSetting(config, AthSound.SnipeTick, "MISC", "Snipe Tick",

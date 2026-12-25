@@ -180,6 +180,15 @@ public static class TrophyCatalog
 	public static readonly TrophyKind TimePerTarget = new("TIME PER TARGET", TrophyTier.Stats, UiIcon.History,
 		"How long a target took you, on average, from arriving on the level", false);
 
+	public static readonly TrophyKind FewestTries = new("FEWEST TRIES", TrophyTier.Stats, UiIcon.Check,
+		"The target that took you the fewest attempts", false);
+
+	public static readonly TrophyKind TimeWasted = new("TIME WASTED", TrophyTier.Stats, UiIcon.Skull,
+		"The time you spent on levels you skipped for a penalty", false);
+
+	public static readonly TrophyKind MostPlayedAuthor = new("MOST PLAYED AUTHOR", TrophyTier.Stats, UiIcon.People,
+		"The mapper whose levels came up the most", false);
+
 	public static readonly TrophyKind MostCrashes =
 		new("MOST CRASHES", TrophyTier.Stats, UiIcon.Octagon, "The level you crashed on the most", false);
 
@@ -195,6 +204,30 @@ public static class TrophyCatalog
 	public static readonly TrophyKind LongestAirtime = new("LONGEST AIRTIME", TrophyTier.Stats, UiIcon.Feather,
 		"Your longest time in the air in one go, all wheels off the ground", false);
 
+	public static readonly TrophyKind Hunts =
+		new("HUNTS", TrophyTier.Stats, UiIcon.Flag, "Every hunt you played, aborted ones too", false);
+
+	public static readonly TrophyKind LevelsPlayed =
+		new("LEVELS PLAYED", TrophyTier.Stats, UiIcon.Playlist, "Every level of every hunt", false);
+
+	public static readonly TrophyKind TargetsTaken =
+		new("TARGETS TAKEN", TrophyTier.Stats, UiIcon.Trophy, "Every target you took, in every hunt", false);
+
+	public static readonly TrophyKind TotalAttempts =
+		new("ATTEMPTS", TrophyTier.Stats, UiIcon.Restart, "Every attempt you drove, in every hunt", false);
+
+	public static readonly TrophyKind TimeDriven =
+		new("TIME DRIVEN", TrophyTier.Stats, UiIcon.Alarm, "How long you drove, over every hunt", false);
+
+	public static readonly TrophyKind TotalCrashes =
+		new("CRASHES", TrophyTier.Stats, UiIcon.Cone, "Every crash, in every hunt", false);
+
+	public static readonly TrophyKind TotalDistance =
+		new("TOTAL DISTANCE", TrophyTier.Stats, UiIcon.Rulers, "How far you drove, over every hunt", false);
+
+	public static readonly TrophyKind BestHunt =
+		new("BEST HUNT", TrophyTier.Stats, UiIcon.Award, "The most targets you took in one hunt", false);
+
 	public static readonly IReadOnlyList<TrophyKind> All =
 	[
 		Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia,
@@ -203,8 +236,8 @@ public static class TrophyCatalog
 		Overtime, Archaeologist, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateOnFirstSight, Sleeptime,
 		AboveGoal, Pioneer, NeverGiveUp, Spotless, FanClub, NightOwl, GgEz, OwnMap, Stubborn, Haunted,
 		Streak, Globetrotter, RunnerUp, TimeSink, SkipHappy, WrittenOff, Crashes, Wheels, Flatliner, StayHydrated,
-		ClosestWin, BiggestWin, Speedrun, TopSpeed, SoClose, TriesPerTarget, TimePerTarget, MostCrashes, LongestAirtime,
-		Distance, SurfacesDriven, OnWheels
+		ClosestWin, BiggestWin, Speedrun, TopSpeed, SoClose, TriesPerTarget, TimePerTarget, FewestTries, TimeWasted,
+		MostPlayedAuthor, MostCrashes, LongestAirtime, Distance, SurfacesDriven, OnWheels
 	];
 
 	/// <summary>Every trophy the collection shows and counts: all of them, the stats aside.</summary>

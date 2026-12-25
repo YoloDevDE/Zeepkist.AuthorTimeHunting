@@ -4,6 +4,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using TMPro;
 using UnityEngine;
@@ -173,7 +174,8 @@ public class RaceTimeDisplay : IDisposable
 		}
 	}
 
-	private bool IsActive => ActiveRun?.Ctx.CurrentLevel != null;
+	/// <summary>A hunt is on a level, and the Stopwatch is switched on.</summary>
+	private bool IsActive => ActiveRun?.Ctx.CurrentLevel != null && Plugin.Instance.MyConfig.ShowStopwatch.Value;
 
 	private string AuthorCell => Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _authorHex, _plainHex);
 
@@ -264,18 +266,19 @@ public class RaceTimeDisplay : IDisposable
 
 		Borrow(label);
 
-		int stage = ActiveRun.IsDriving ? Stage(master.currentLevelPhysicsTime, level.TimeAuthor) : _noLights;
+		float physicsTime = master.currentLevelPhysicsTime;
+		int stage = ActiveRun.IsDriving ? Stage(physicsTime, level.TimeAuthor) : _noLights;
 		double elapsed = Hold(Elapsed(player));
 
 		Announce(stage);
-		Rearm(master.currentLevelPhysicsTime);
-		Signal(stage, master.currentLevelPhysicsTime);
+		Rearm(physicsTime);
+		Signal(stage, physicsTime);
 		double target = ActiveRun.Ctx.CurrentLevel.TargetTime;
 		double skip = ActiveRun.Ctx.CurrentLevel.SkipTime;
 
 		Mourn(elapsed, target);
 
-		label.text = Compose(stage, master.currentLevelPhysicsTime, elapsed, skip, target);
+		label.text = Compose(stage, physicsTime, elapsed, skip, target);
 
 		Judge(player);
 	}
@@ -694,6 +697,22 @@ public class RaceTimeDisplay : IDisposable
 	{
 		Adopt(label);
 		Dress(label);
+		Size(label);
+	}
+
+	/// <summary>
+	///     The label as big and as far from its place as the Stopwatch's settings say, every frame so a change shows
+	///     at once.
+	/// </summary>
+	private void Size(TMP_Text label)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+		LabelState original = _borrowed[label];
+		Vector3 offset = new(config.StopwatchOffsetX.Value, -config.StopwatchOffsetY.Value, 0f);
+
+		label.fontSize = original.FontSize * _fontScale * UiScale.Factor(config.StopwatchFont.Value);
+		label.transform.localScale = original.Scale * UiScale.Factor(config.StopwatchScale.Value);
+		label.transform.localPosition = original.Position + offset;
 	}
 
 	private void Adopt(TMP_Text label)
@@ -704,7 +723,8 @@ public class RaceTimeDisplay : IDisposable
 		}
 
 		_borrowed[label] = new LabelState(label.overflowMode, label.enableAutoSizing, label.fontSize,
-			label.enableWordWrapping, label.spriteAsset, label.alignment);
+			label.enableWordWrapping, label.spriteAsset, label.alignment, label.transform.localScale,
+			label.transform.localPosition);
 
 		label.overflowMode = TextOverflowModes.Overflow;
 
@@ -713,8 +733,6 @@ public class RaceTimeDisplay : IDisposable
 		label.enableAutoSizing = false;
 
 		label.alignment = TextAlignmentOptions.Top;
-
-		label.fontSize *= _fontScale;
 	}
 
 	/// <summary>
@@ -740,6 +758,8 @@ public class RaceTimeDisplay : IDisposable
 			entry.Key.enableWordWrapping = entry.Value.WordWrapping;
 			entry.Key.spriteAsset = entry.Value.SpriteAsset;
 			entry.Key.alignment = entry.Value.Alignment;
+			entry.Key.transform.localScale = entry.Value.Scale;
+			entry.Key.transform.localPosition = entry.Value.Position;
 		}
 
 		_borrowed.Clear();

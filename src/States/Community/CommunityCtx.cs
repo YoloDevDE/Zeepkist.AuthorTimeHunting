@@ -25,8 +25,6 @@ public class CommunityCtx
 	/// <summary>Every player's chat color as last seen, so it stays on the board and in the messages after they leave.</summary>
 	private readonly Dictionary<ulong, Color> _chatColors = new();
 
-	private readonly FakePlayers _fakes;
-
 	/// <summary>The best time of each player with the medal on the level being raced, by Steam id.</summary>
 	private readonly Dictionary<ulong, float> _levelTimes = new();
 
@@ -67,10 +65,9 @@ public class CommunityCtx
 	/// <summary>The leaderboard as the level started: a time already on it belongs to the level before.</summary>
 	private Dictionary<ulong, float> _staleTimes = new();
 
-	public CommunityCtx(RunSettings settings, FakePlayers fakes)
+	public CommunityCtx(RunSettings settings)
 	{
 		Settings = settings;
-		_fakes = fakes;
 		FreeSkips = settings.FreeSkips;
 	}
 
@@ -130,8 +127,8 @@ public class CommunityCtx
 
 	public int LevelMedalists => _medalists.Count;
 
-	/// <summary>Everyone in the lobby, the Debug Panel's fake players included.</summary>
-	public int LobbySize => ZeepkistNetwork.PlayerList.Count + _fakes.Players.Count;
+	/// <summary>Everyone in the lobby.</summary>
+	public int LobbySize => ZeepkistNetwork.PlayerList.Count;
 
 	/// <summary>
 	///     How many players need the medal before a quota moves the lobby on: a set number, or a share of the lobby
@@ -407,11 +404,6 @@ public class CommunityCtx
 	/// <summary>A player's chat color: as they have it while here, as last seen once they left, white if never seen.</summary>
 	public Color ChatColorOf(ulong steamId)
 	{
-		if (_fakes.Has(steamId))
-		{
-			return _fakes.ColorOf(steamId);
-		}
-
 		ZeepkistNetworkPlayer player = ZeepkistNetwork.PlayerList.FirstOrDefault(listed => listed.SteamID == steamId);
 
 		if (player != null)
@@ -462,12 +454,10 @@ public class CommunityCtx
 			                                                                        TargetTime));
 	}
 
-	/// <summary>The lobby's times, and the fake players' who drove one.</summary>
-	private List<LeaderboardItem> Leaderboard()
+	/// <summary>The lobby's times.</summary>
+	private static List<LeaderboardItem> Leaderboard()
 	{
-		List<LeaderboardItem> board = ZeepkistNetwork.Leaderboard ?? [];
-
-		return board.Concat(_fakes.Players.Where(player => player.Time > 0f)).ToList();
+		return (ZeepkistNetwork.Leaderboard ?? []).ToList();
 	}
 
 	private void FollowLevel(bool racing)

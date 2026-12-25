@@ -258,7 +258,7 @@ public class Level
 			return Status switch
 			{
 				LevelStatus.Target => "Completed",
-				LevelStatus.Second => "Gold-Skipped",
+				LevelStatus.Second => Skipped ? "Gold-Skipped" : "Incomplete",
 				LevelStatus.Free => "Free-Skipped",
 				LevelStatus.Broken => "Broken",
 				LevelStatus.Failed => "Failed",
@@ -325,6 +325,12 @@ public class Level
 
 		return ladder.Where(step => step.Time > 0d && Reaches(PersonalBestTime, step.Time))
 			.Select(step => (HuntMedal?)step.Medal).FirstOrDefault();
+	}
+
+	/// <summary>Whether the best run so far earns a medal of <paramref name="time" />, ties as the hunt counts them.</summary>
+	public bool BestReaches(double time)
+	{
+		return PersonalBestTime >= 0 && Reaches(PersonalBestTime, time);
 	}
 
 	/// <summary>Whether the best run so far is faster than <paramref name="time" />, a time the hunt is not after.</summary>

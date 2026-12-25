@@ -51,8 +51,6 @@ public class CommunityOverlay : IZeepGUIDrawer
 	/// <summary>What a time column says for a player without one.</summary>
 	private const string _noTime = "-";
 
-	private readonly FakePlayers _fakes;
-
 	private readonly MedalArt _medals;
 
 	private readonly CommunityWatch _watch;
@@ -61,11 +59,10 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	private bool _mouseOverWindow;
 
-	public CommunityOverlay(CommunityWatch watch, MedalArt medals, FakePlayers fakes)
+	public CommunityOverlay(CommunityWatch watch, MedalArt medals)
 	{
 		_watch = watch;
 		_medals = medals;
-		_fakes = fakes;
 	}
 
 	public bool Visible { get; set; } = true;
@@ -277,15 +274,10 @@ public class CommunityOverlay : IZeepGUIDrawer
 		DrawPlayer(gui, message, players[localRank], localRank + 1, live);
 	}
 
-	/// <summary>The lobby's players, and the Debug Panel's fake players.</summary>
+	/// <summary>The lobby's players.</summary>
 	private IEnumerable<TeamRow> Rows()
 	{
-		IEnumerable<TeamRow> fakes = _fakes.Players.Select(fake => new TeamRow
-		{
-			SteamId = fake.SteamID, Name = fake.Username, NameColor = _fakes.ColorOf(fake.SteamID), Best = fake.Time
-		});
-
-		return ZeepkistNetwork.PlayerList.Select(RowOf).Concat(fakes);
+		return ZeepkistNetwork.PlayerList.Select(RowOf);
 	}
 
 	/// <summary>One player's row; the player's own sits on a lighter band.</summary>

@@ -161,6 +161,9 @@ public static class RunAwards
 		AddSoClose(awards, stats, goal);
 		AddTriesPerTarget(awards, stats);
 		AddTimePerTarget(awards, stats);
+		AddFewestTries(awards, stats);
+		AddTimeWasted(awards, stats);
+		AddMostPlayedAuthor(awards, stats);
 		AddMostCrashes(awards, stats);
 		AddLongestAirtime(awards, stats);
 		AddDistance(awards, stats);
@@ -491,6 +494,46 @@ public static class RunAwards
 
 		awards.Add(new RunAward(TrophyCatalog.TimePerTarget, time.ToFormattedString(), "per target", "", [],
 			TrophyCatalog.ColorOf(TrophyTier.Stats)));
+	}
+
+	private static void AddFewestTries(List<RunAward> awards, RunStatistics stats)
+	{
+		Level level = stats.EasiestBeatenLevel;
+
+		if (level == null)
+		{
+			return;
+		}
+
+		awards.Add(OnLevel(TrophyCatalog.FewestTries, UiNumbers.Text(level.Attempt),
+			level.Attempt == 1 ? "attempt for one target" : "attempts for one target", level,
+			TrophyCatalog.ColorOf(TrophyTier.Stats)));
+	}
+
+	private static void AddTimeWasted(List<RunAward> awards, RunStatistics stats)
+	{
+		TimeSpan time = stats.TotalTimeWasted;
+
+		if (time <= TimeSpan.Zero)
+		{
+			return;
+		}
+
+		awards.Add(new RunAward(TrophyCatalog.TimeWasted, time.ToFormattedString(), "on levels skipped for a penalty", "",
+			Uids(stats.PenaltySkippedLevels), TrophyCatalog.ColorOf(TrophyTier.Stats)));
+	}
+
+	private static void AddMostPlayedAuthor(List<RunAward> awards, RunStatistics stats)
+	{
+		(string author, List<Level> levels) = stats.HauntingAuthor;
+
+		if (levels == null)
+		{
+			return;
+		}
+
+		awards.Add(new RunAward(TrophyCatalog.MostPlayedAuthor, $"{UiNumbers.Text(levels.Count)}x", "levels, all by",
+			author, Uids(levels), TrophyCatalog.ColorOf(TrophyTier.Stats)));
 	}
 
 	private static void AddMostCrashes(List<RunAward> awards, RunStatistics stats)

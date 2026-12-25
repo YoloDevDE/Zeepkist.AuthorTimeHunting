@@ -98,7 +98,6 @@ public class RunSnapshotService
 			PlayerName = RunArchive.PlayerName(),
 			GamemodeId = run.Gamemode.Id,
 			Settings = ctx.Settings,
-			TimeAdjustment = ctx.TimeAdjustment,
 			FreeSkips = ctx.AvaiableFreeSkips,
 			Levels = ctx.Levels.Where(level => level != unfinished).Select(ToSnapshot).ToList(),
 			Unfinished = unfinished == null ? null : ToSnapshot(unfinished),

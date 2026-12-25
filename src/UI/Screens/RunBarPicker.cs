@@ -65,6 +65,7 @@ public static class RunBarPicker
 		ImRect screen = new(value.X, value.Top - screenHeight, value.W, screenHeight);
 
 		UiFields.Describe(gui, row, _label, config.RunBarLayout.Description.Description);
+		PreviewIfPointed(gui, row);
 
 		UiText.Left(gui, _label, Color.Style.Text.Muted, new ImRect(labelRect.X, labelRect.Top - line, labelRect.W,
 			line));
@@ -81,6 +82,17 @@ public static class RunBarPicker
 
 		UiText.Centre(gui, Caption(gui, area, config), Color.Style.Text.Default,
 			new ImRect(value.X, value.Y, value.W, line), gui.Style.Layout.TextSize);
+	}
+
+	/// <summary>While the pointer is on the picker, the Run Bar shows where it would be, made up if no hunt runs.</summary>
+	private static void PreviewIfPointed(ImGui gui, ImRect row)
+	{
+		if (!row.Contains(gui.Input.MousePosition))
+		{
+			return;
+		}
+
+		Plugin.Instance.Services?.RunOverlay.Preview();
 	}
 
 	/// <summary>The mod settings window is not one of ATH's, so the theme is read for it first.</summary>

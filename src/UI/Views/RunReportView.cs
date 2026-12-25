@@ -60,6 +60,12 @@ public class RunReportView
 	/// <summary>The run's rules, row by row. Empty for the match history and runs saved before codes.</summary>
 	public IReadOnlyList<ReportRow> Rules { get; private set; } = [];
 
+	/// <summary>The trophies the run earned, without its stats, in the order <see cref="Sorted" /> gives.</summary>
+	public IReadOnlyList<RunAward> Trophies => Sorted(Awards.Where(award => award.Kind.Tier != TrophyTier.Stats));
+
+	/// <summary>The run's stats, the bests nearly every run has, in the order <see cref="Sorted" /> gives.</summary>
+	public IReadOnlyList<RunAward> Stats => Sorted(Awards.Where(award => award.Kind.Tier == TrophyTier.Stats));
+
 	public static RunReportView From(AthCtx ctx)
 	{
 		return From(ctx, null);
@@ -94,8 +100,7 @@ public class RunReportView
 				[
 					new ReportRow("Levels Played", ctx.Levels.Count.ToString()),
 					new ReportRow("Attempts", stats.TotalAttempts.ToString())
-				]),
-				new ReportSection("RECORDS", BuildRecords(stats))
+				])
 			],
 			Levels = BuildLevels(ctx.Levels),
 			Awards = RunAwards.Build(ctx)
@@ -155,8 +160,7 @@ public class RunReportView
 					new ReportRow("Levels Played", record.LevelsPlayed.ToString()),
 					new ReportRow("Attempts", record.TotalAttempts.ToString()),
 					new ReportRow("Gamemode", ModeText(record))
-				]),
-				.. RecordsSection(record.Records)
+				])
 			],
 			Levels = BuildLevels(levels),
 			Awards = (record.Awards ?? []).Select(ToAward).ToList()
@@ -192,20 +196,11 @@ public class RunReportView
 		return this;
 	}
 
-	/// <summary>The RECORDS card as it was saved, or none for a run saved before it was kept.</summary>
-	private static ReportSection[] RecordsSection(List<ReportRowRecord> rows)
+	/// <summary>The rarest tier first, then the ones earned on the most levels, then by name.</summary>
+	private static List<RunAward> Sorted(IEnumerable<RunAward> awards)
 	{
-		if (rows == null || rows.Count == 0)
-		{
-			return [];
-		}
-
-		return [new ReportSection("RECORDS", rows.Select(ToRow).ToList())];
-	}
-
-	private static ReportRow ToRow(ReportRowRecord row)
-	{
-		return new ReportRow(row.Label, row.Value, RecordColours.FromHex(row.Colour, Color.Style.Text.Default));
+		return awards.OrderByDescending(award => award.Kind.Tier).ThenByDescending(award => award.LevelUids.Count)
+			.ThenBy(award => award.Title).ToList();
 	}
 
 	private static RunAward ToAward(RunAwardRecord award)
@@ -289,7 +284,8 @@ public class RunReportView
 				finished ? TimeFormatter.FormatTime(level.PersonalBest) : null,
 				finished ? TimeFormatter.FormatDelta(level.PersonalBest - target) : null,
 				level.Crashes.ToString(),
-				level.WheelsLost.ToString());
+				level.WheelsLost.ToString(),
+				MedalOf(level.Medal));
 		}
 
 		return rows;
@@ -378,40 +374,6 @@ public class RunReportView
 		return rows;
 	}
 
-	public static ReportRow[] BuildRecords(RunStatistics stats)
-	{
-		List<ReportRow> rows =
-		[
-			new("First-Try Targets", stats.OneShotAuthorTimes.ToString(), Color.Style.Status.Positive),
-			new("Tries per Target", stats.AverageAttemptsPerAuthorTime.ToString("F1")),
-			new("Time per Target", stats.AverageTimePerAuthorTime.ToFormattedString()),
-			new("Time Wasted", stats.TotalTimeWasted.ToFormattedString(), Color.Style.Status.Bad)
-		];
-
-		if (stats.BiggestTimeSink != null)
-		{
-			rows.Add(new ReportRow("Most Time on One Level",
-				$"{stats.BiggestTimeSink.Name} ({stats.BiggestTimeSink.GetPlayDuration().ToFormattedString()})",
-				Color.Style.Status.Bad));
-		}
-
-		if (stats.EasiestBeatenLevel != null)
-		{
-			rows.Add(new ReportRow("Fewest Tries",
-				$"{stats.EasiestBeatenLevel.Name} ({stats.EasiestBeatenLevel.Attempt} attempts)",
-				Color.Style.Status.Positive));
-		}
-
-		(string author, List<Level> levels) = stats.HauntingAuthor;
-
-		if (levels != null && levels.Count > 0)
-		{
-			rows.Add(new ReportRow("This Author Haunted You", $"{author} ({levels.Count}x)", Color.Style.Text.AuthorName));
-		}
-
-		return rows.ToArray();
-	}
-
 	private static LevelRow ToRow(Level level, int index)
 	{
 		bool finished = level.PersonalBestTime >= 0;
@@ -430,7 +392,19 @@ public class RunReportView
 			finished ? TimeFormatter.FormatTime(level.PersonalBestTime) : null,
 			finished ? TimeFormatter.FormatDelta(delta) : null,
 			UiNumbers.Text(level.Crashes),
-			UiNumbers.Text(level.WheelsLost));
+			UiNumbers.Text(level.WheelsLost),
+			level.BestMedal());
+	}
+
+	/// <summary>A saved medal by its name, or null for none or for a run saved before medals were kept.</summary>
+	private static HuntMedal? MedalOf(string name)
+	{
+		if (!Enum.TryParse(name, out HuntMedal medal))
+		{
+			return null;
+		}
+
+		return medal;
 	}
 
 	private static Color32 StatusColour(string status)
@@ -438,7 +412,7 @@ public class RunReportView
 		return status switch
 		{
 			"Completed" => Color.Zeepkist.Medal.AuthorText,
-			"Gold-Skipped" => Color.Zeepkist.Medal.Gold,
+			"Gold-Skipped" or "Incomplete" => Color.Zeepkist.Medal.Gold,
 			"Free-Skipped" => Color.Style.Status.FreeSkip,
 			"Broken" => Color.Style.Status.Warning,
 			"Failed" => Color.Style.Status.Penalty,

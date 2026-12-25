@@ -3,7 +3,8 @@ using System;
 namespace AuthorTimeHunting.Commands;
 
 /// <summary>
-///     What the UI asks the run to do: start, resume, stop, restart, or write the level off as broken.
+///     What the UI asks the run to do: start, resume, stop, restart, write the level off as broken, or
+///     adjust the UI.
 ///     The master state machine listens, since only it knows whether a run exists.
 /// </summary>
 public static class AthRequests
@@ -24,6 +25,9 @@ public static class AthRequests
 	public static event Action RestartRequested;
 
 	public static event Action SkipBrokenRequested;
+
+	/// <summary>Open Adjust UI: over the hunt there is, or in a lobby of its own.</summary>
+	public static event Action AdjustUiRequested;
 
 	public static void Start()
 	{
@@ -58,5 +62,10 @@ public static class AthRequests
 	public static void SkipBroken()
 	{
 		SkipBrokenRequested?.Invoke();
+	}
+
+	public static void AdjustUi()
+	{
+		AdjustUiRequested?.Invoke();
 	}
 }

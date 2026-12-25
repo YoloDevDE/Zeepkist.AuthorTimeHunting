@@ -91,7 +91,7 @@ public static class ControlPanel
 			    view.Paused ? "Resume" : "Pause",
 			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, CanPause(view)))
 		{
-			run.TogglePause();
+			TogglePauseFromMenu(run, view);
 		}
 
 		ImRect restart = Tile(gui, strip, 3);
@@ -110,6 +110,40 @@ public static class ControlPanel
 		{
 			AthRequests.Stop();
 		}
+	}
+
+	/// <summary>
+	///     During a break, Resume wide over the five tiles, so it is the first thing on the page and takes the
+	///     focus. Nothing otherwise.
+	/// </summary>
+	public static void ResumeRow(ImGui gui, IHuntRun run, RunHudView view)
+	{
+		if (!view.Paused)
+		{
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Resume", Color.Style.Action.Resume,
+			    CanPause(view)))
+		{
+			return;
+		}
+
+		TogglePauseFromMenu(run, view);
+	}
+
+	/// <summary>Pauses, or ends the break the way the Break Screen does: counting down first.</summary>
+	public static void TogglePause(IHuntRun run)
+	{
+		BreakScreen breakScreen = Plugin.Instance.Services.Break;
+
+		if (breakScreen.Visible)
+		{
+			breakScreen.Resume();
+			return;
+		}
+
+		run.TogglePause();
 	}
 
 	/// <summary>Five tiles of the given height, centered in the row.</summary>
@@ -159,6 +193,17 @@ public static class ControlPanel
 	///     Pause while the clock counts, Resume while it is paused - for a player who may act on the hunt, under rules
 	///     that allow a pause.
 	/// </summary>
+	/// <summary>Like <see cref="TogglePause" />, and a break ending closes the ATH Menu to show its countdown.</summary>
+	private static void TogglePauseFromMenu(IHuntRun run, RunHudView view)
+	{
+		if (view.Paused)
+		{
+			Plugin.Instance.Services.Menu.Visible = false;
+		}
+
+		TogglePause(run);
+	}
+
 	public static bool CanPause(RunHudView view)
 	{
 		return view.Controls && view.PauseAllowed && (Counting(view) || view.Paused);

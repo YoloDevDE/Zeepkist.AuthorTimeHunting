@@ -268,6 +268,121 @@ public class RunHudView
 		return created == null ? null : TimeFormatter.Ago(created.Value);
 	}
 
+	/// <summary>
+	///     A made-up hunt halfway through an hour, for the Run Bar to show while its place is being picked in the
+	///     settings. Its buttons do nothing.
+	/// </summary>
+	public static RunHudView Preview()
+	{
+		return new RunHudView
+		{
+			HasLevel = true,
+			Running = true,
+			Timed = true,
+			TimeLeft = TimeFormatter.FormatDuration(42 * 60000 + 17000),
+			TimeColour = Color.Style.Status.Positive,
+			Minute = MinuteOf(3600000d),
+			AuthorMedals = 7,
+			GoldMedals = 2,
+			Penalties = 1,
+			NextSkip = NextSkipLabel(SkipKind.FreeSkip, 0, false),
+			NextSkipKind = SkipKind.FreeSkip,
+			SkipCostColour = SkipTypeColour(SkipKind.FreeSkip),
+			LevelDuration = _placeholder,
+			LevelName = _placeholder,
+			Author = _placeholder,
+			TargetTime = _placeholder,
+			TargetName = "Author Time",
+			SkipTime = _placeholder,
+			SkipName = "Gold",
+			Goal = HuntMedal.Author,
+			SkipMedal = HuntMedal.Gold
+		};
+	}
+
+	/// <summary>
+	///     Adjust UI's made-up hunt: <see cref="Preview" />'s numbers on the level being driven, its attempt live
+	///     while it is driven, its clock at <paramref name="clockMs" /> and whatever is <paramref name="simulated" />.
+	/// </summary>
+	public static RunHudView Sample(AthCtx ctx, HudSimulation simulated, int clockMs)
+	{
+		RunHudView view = Preview();
+		Level level = ctx.CurrentLevel;
+
+		if (level != null)
+		{
+			view.Running = level.IsTiming;
+			view.LevelName = level.Name;
+			view.Author = level.Author;
+			view.TargetTime = TimeFormatter.FormatTime(level.TargetTime);
+			view.SkipTime = TimeFormatter.FormatTime(level.SkipTime);
+			view.LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds);
+		}
+
+		view.Simulate(simulated);
+		view.SimulateClock(simulated, clockMs, ctx.PenaltyTimeInMilliseconds);
+
+		return view;
+	}
+
+	/// <summary>A break stops the clock and a medal taken is owned.</summary>
+	private void Simulate(HudSimulation simulated)
+	{
+		Paused = simulated.HasFlag(HudSimulation.Break);
+		Running = Running && !Paused;
+		TargetOwned = simulated.HasFlag(HudSimulation.AuthorTaken);
+		SkipOwned = TargetOwned || simulated.HasFlag(HudSimulation.GoldTaken);
+	}
+
+	/// <summary>
+	///     The clock warns the way a hunt's does at the time it shows: yellow once a skip would leave too little,
+	///     red once the next skip ends the run, then the last ten seconds. Overtime is a word. A break dims it.
+	/// </summary>
+	private void SimulateClock(HudSimulation simulated, int clockMs, int penaltyMs)
+	{
+		if (simulated.HasFlag(HudSimulation.Overtime))
+		{
+			Overtime = true;
+			Warn(RunWarning.Overtime, 0, Color.Style.Status.Danger);
+			EndRunOnSkip();
+			return;
+		}
+
+		Color32 dimmed = Paused ? Color.Style.Text.Muted : Color.Style.Status.Positive;
+
+		Warn(RunWarning.None, clockMs, dimmed);
+
+		if (clockMs <= penaltyMs)
+		{
+			RunWarning warning = clockMs <= _finalSeconds * 1000d ? RunWarning.FinalSeconds : RunWarning.EndsRun;
+
+			Warn(warning, clockMs, Paused ? dimmed : Color.Style.Status.Danger);
+			EndRunOnSkip();
+			return;
+		}
+
+		if (clockMs > 2 * penaltyMs)
+		{
+			return;
+		}
+
+		Warn(RunWarning.ShortTime, clockMs, Paused ? dimmed : Color.Style.Status.Warning);
+	}
+
+	private void Warn(RunWarning warning, int timeLeftMs, Color32 colour)
+	{
+		Warning = warning;
+		TimeLeft = TimeFormatter.FormatDuration(timeLeftMs);
+		TimeColour = colour;
+	}
+
+	private void EndRunOnSkip()
+	{
+		NextSkipKind = SkipKind.EndsRun;
+		NextSkip = NextSkipLabel(SkipKind.EndsRun, 0, false);
+		SkipCostColour = SkipTypeColour(SkipKind.EndsRun);
+	}
+
 	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
 	private static RunHudView Waiting(AthCtx ctx, TimeSpan clock, double budget, bool timed, bool controls)
 	{

@@ -3,10 +3,15 @@ using BepInEx.Logging;
 
 namespace AuthorTimeHunting.Util;
 
-/// <summary>Static front for the plugin's BepInEx log source.</summary>
+/// <summary>
+///     Static front for the plugin's BepInEx log source. Warnings and errors are always written, the rest only with
+///     Debug Logs on.
+/// </summary>
 public static class Logger
 {
 	private static ManualLogSource _logSource;
+
+	private static bool Verbose => Plugin.Instance?.MyConfig?.DebugLogs.Value == true;
 
 	public static void Initialize(ManualLogSource logSource)
 	{
@@ -15,11 +20,21 @@ public static class Logger
 
 	public static void LogDebug(string message)
 	{
+		if (!Verbose)
+		{
+			return;
+		}
+
 		_logSource?.LogDebug(message);
 	}
 
 	public static void LogInfo(string message)
 	{
+		if (!Verbose)
+		{
+			return;
+		}
+
 		_logSource?.LogInfo(message);
 	}
 

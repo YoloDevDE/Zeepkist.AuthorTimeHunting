@@ -7,5 +7,5 @@ public enum SettingsTab
 	Sound,
 	Hud,
 	Community,
-	Backend
+	Developer
 }

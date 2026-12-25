@@ -20,7 +20,8 @@ namespace AuthorTimeHunting.UI.Hud;
 ///     ATH's buttons in the game's own pause menu, above Continue, each in its action's color: the ATH Menu always,
 ///     then during a run Quick Reset, Pause, Restart and End Hunt as icons side by side - the last two act only once
 ///     held - then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running
-///     while the menu is open; Skip and Pause hand that time back.
+///     while the menu is open; Skip and Pause hand that time back, and so do the settings, which open on a break.
+///     During a break the menu opens over the level's picture, and Pause turns into Resume.
 /// </summary>
 public class PauseMenuButtons
 {
@@ -73,11 +74,53 @@ public class PauseMenuButtons
 		{
 			Add(menu);
 			Refresh();
+			ShowBackdrop(menu);
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"PauseMenuButtons: Could not show the ATH buttons: {e.Message}\n{e.StackTrace}");
 		}
+	}
+
+	/// <summary>
+	///     The settings are about to open: a run that can pause takes its break first, so nothing is driven or
+	///     finished behind them. Photo mode closes the menus it opens over, so it has to come before the settings.
+	/// </summary>
+	public void OnSettings()
+	{
+		RunHudView view = RunHudView.ForFrame(ActiveRun);
+
+		if (view == null || !CanPause(view))
+		{
+			return;
+		}
+
+		Pause();
+	}
+
+	/// <summary>Closes the game's pause menu, when the break ends with it still open.</summary>
+	public void Close()
+	{
+		if (_menu == null || !_menu.IsOpen)
+		{
+			return;
+		}
+
+		_menu.Close(true);
+	}
+
+	/// <summary>Opens the game's pause menu over the break, which has Resume in it.</summary>
+	public void OpenOverBreak()
+	{
+		PauseMenuUI menu = _menu != null ? _menu : Object.FindObjectOfType<PauseMenuUI>(true);
+
+		if (menu == null)
+		{
+			Logger.LogWarning("PauseMenuButtons: No pause menu to open over the break.");
+			return;
+		}
+
+		menu.Open(true);
 	}
 
 	/// <summary>Takes the buttons out of the pause menu, when ATH is turned off.</summary>
@@ -156,7 +199,9 @@ public class PauseMenuButtons
 
 		_skip.disabled = !ControlPanel.Racing(view);
 		_broken.disabled = !ControlPanel.Counting(view);
-		_pause.disabled = !ControlPanel.Counting(view) || !view.PauseAllowed;
+		_pause.disabled = !view.Paused && !CanPause(view);
+		GameButtons.Icon(_pause, view.Paused ? UiIcon.Play : UiIcon.Pause);
+		GameButtons.Paint(_pause, view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause);
 		_restart.disabled = !view.Controls;
 		_end.disabled = !view.Controls;
 		ShowQuickReset();
@@ -394,16 +439,28 @@ public class PauseMenuButtons
 	private IHuntRun LeaveWithRefund()
 	{
 		IHuntRun run = Leave();
+
+		Refund(run);
+
+		return run;
+	}
+
+	/// <summary>The time the menu was open goes back on the clock, if the clock ran.</summary>
+	private void Refund(IHuntRun run)
+	{
 		Level level = run?.Ctx.CurrentLevel;
 
 		if (level == null || !_clockRan)
 		{
-			return run;
+			return;
 		}
 
 		level.Refund(DateTime.Now - _openedAt);
+	}
 
-		return run;
+	private static bool CanPause(RunHudView view)
+	{
+		return ControlPanel.Counting(view) && view.PauseAllowed && !view.Paused;
 	}
 
 	/// <summary>Closes the pause menu and opens the ATH Menu in its place.</summary>
@@ -424,9 +481,31 @@ public class PauseMenuButtons
 		AthRequests.SkipBroken();
 	}
 
+	/// <summary>
+	///     Closes the menu first, so the game's menu stack holds it only once when the break opens it again over
+	///     photo mode.
+	/// </summary>
 	private void Pause()
 	{
-		LeaveWithRefund()?.TogglePause();
+		IHuntRun run = LeaveWithRefund();
+
+		if (run == null)
+		{
+			return;
+		}
+
+		ControlPanel.TogglePause(run);
+	}
+
+	/// <summary>The level's picture behind the menu during a break.</summary>
+	private void ShowBackdrop(PauseMenuUI menu)
+	{
+		if (ActiveRun?.Ctx.IsPaused != true)
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.Backdrop.Show(menu, LevelThumbnails.Get(ActiveRun.Ctx.CurrentLevel?.LevelUid));
 	}
 
 	private void Restart()

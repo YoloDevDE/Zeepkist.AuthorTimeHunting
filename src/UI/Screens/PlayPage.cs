@@ -41,6 +41,11 @@ public class PlayPage
 		"A hunt of your own, in a private lobby: the Author Time Hunt, the other medals, special pools of levels and "
 		+ "your playlists.";
 
+	private const string _adjustUiDescription =
+		"Set up the HUD while you drive: where the Run Bar and the Level Card sit, how big they and the Stopwatch "
+		+ "are, and how big their text is. A made-up hunt shows every change. Outside a lobby it opens a private one "
+		+ "of its own, and Done takes you back to the main menu.";
+
 	private const string _customizeDescription =
 		"Build a gamemode of your own, rule by rule, or start one you saved before.";
 
@@ -104,7 +109,8 @@ public class PlayPage
 
 	private static readonly SetupTab[] _setupTabs = [SetupTab.Players, SetupTab.Levels, SetupTab.Gameplay];
 
-	private static readonly PlayKind[] _kinds = [PlayKind.Singleplayer, PlayKind.Multiplayer, PlayKind.Customize];
+	private static readonly PlayKind[] _kinds =
+		[PlayKind.AdjustUi, PlayKind.Singleplayer, PlayKind.Multiplayer, PlayKind.Customize];
 
 	private static readonly LevelAdvance[] _advances =
 		[LevelAdvance.SnipeWindow, LevelAdvance.FixedTimer, LevelAdvance.Quota, LevelAdvance.Manual];
@@ -394,15 +400,23 @@ public class PlayPage
 
 		ImRect row = UiMetrics.ButtonRow(gui);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Play, "Resume",
+		ImRect trash = UiWidgets.Column(gui, row, 2, 3);
+
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Play, "Resume",
 			    Color.Style.Action.Resume))
 		{
 			AthRequests.Resume();
 		}
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Stop, "Stop", Color.Style.Action.Stop))
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 3), UiIcon.Stop, "Stop", Color.Style.Action.Stop))
 		{
 			RunArchive.SaveAbandoned(services);
+		}
+
+		if (UiHold.Button(gui, trash, "Hold Trash to throw the run away: no History, no trophies, no stats",
+			    () => UiWidgets.IconButton(gui, trash, UiIcon.Trash, "Trash", Color.Style.Action.Stop)))
+		{
+			RunArchive.Trash(services);
 		}
 
 		gui.AddSpacing();
@@ -545,7 +559,7 @@ public class PlayPage
 
 	/// <summary>
 	///     A kind. Under the pointer or the focus its categories show; A or right moves on to its selected one. B on
-	///     a category comes back here.
+	///     a category comes back here. Adjust UI has no categories: the card describes it, and a press opens it.
 	/// </summary>
 	private void DrawKind(ImGui gui, GamemodeRegistry registry, ImRect column, ImRect rect, PlayKind kind)
 	{
@@ -559,6 +573,12 @@ public class PlayPage
 			return;
 		}
 
+		if (kind == PlayKind.AdjustUi)
+		{
+			PointAdjustUi(gui, state);
+			return;
+		}
+
 		ChooseKind(gui, registry, kind);
 
 		if (state != CardState.Pressed)
@@ -567,6 +587,24 @@ public class PlayPage
 		}
 
 		_refocusCategory = true;
+	}
+
+	private void PointAdjustUi(ImGui gui, CardState state)
+	{
+		Show(KindKey(PlayKind.AdjustUi), () => AdjustUiDetail(gui));
+
+		if (state != CardState.Pressed)
+		{
+			return;
+		}
+
+		AthRequests.AdjustUi();
+	}
+
+	private static ModeDetail AdjustUiDetail(ImGui gui)
+	{
+		return new ModeDetail(KindKey(PlayKind.AdjustUi), KindName(PlayKind.AdjustUi), _adjustUiDescription, null,
+			KindAccent(PlayKind.AdjustUi), (square, colour) => UiIcons.Draw(gui, square, UiIcon.Sliders, colour));
 	}
 
 	/// <summary>The selected kind is where a step left out of the categories lands, and where B puts the focus back.</summary>
@@ -609,16 +647,25 @@ public class PlayPage
 	{
 		return kind switch
 		{
+			PlayKind.AdjustUi => "Adjust UI",
 			PlayKind.Multiplayer => "Multiplayer",
 			PlayKind.Customize => "Customize Gamemode",
 			_ => "Singleplayer"
 		};
 	}
 
-	/// <summary>Singleplayer wears the author purple of the hunt the mod is named for, the others the page's accent.</summary>
+	/// <summary>
+	///     Singleplayer wears the author purple of the hunt the mod is named for, Adjust UI the green of a go, the
+	///     others the page's accent.
+	/// </summary>
 	private static Color32 KindAccent(PlayKind kind)
 	{
-		return kind == PlayKind.Singleplayer ? Color.Zeepkist.Medal.Author : Color.Style.Action.Skip;
+		return kind switch
+		{
+			PlayKind.Singleplayer => Color.Zeepkist.Medal.Author,
+			PlayKind.AdjustUi => Color.Style.Action.Resume,
+			_ => Color.Style.Action.Skip
+		};
 	}
 
 	/// <summary>What the kinds' card says, with the mod's picture for the hunts of your own.</summary>

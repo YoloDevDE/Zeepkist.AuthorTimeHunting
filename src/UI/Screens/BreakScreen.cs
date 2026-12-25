@@ -55,7 +55,7 @@ public class BreakScreen : IZeepGUIDrawer
 
 		AthController run = _run;
 
-		if (run == null)
+		if (run == null || GameStateObserver.IsGamePaused)
 		{
 			return;
 		}
@@ -82,6 +82,18 @@ public class BreakScreen : IZeepGUIDrawer
 	{
 		_run = null;
 		_resumeAt = 0f;
+	}
+
+	/// <summary>Counts down, then the run goes on. The clock stays paused through the countdown.</summary>
+	public void Resume()
+	{
+		if (_resumeAt > 0f)
+		{
+			return;
+		}
+
+		_resumeAt = Time.unscaledTime + _countdownSeconds;
+		Logger.LogInfo("BreakScreen: Resume pressed, counting down.");
 	}
 
 	private void Draw(ImGui gui, AthController run)
@@ -250,8 +262,7 @@ public class BreakScreen : IZeepGUIDrawer
 			return;
 		}
 
-		_resumeAt = Time.unscaledTime + _countdownSeconds;
-		Logger.LogInfo("BreakScreen: Resume pressed, counting down.");
+		Resume();
 	}
 
 	private void DrawCountdown(ImGui gui)

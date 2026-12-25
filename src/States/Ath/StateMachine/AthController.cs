@@ -148,6 +148,8 @@ public class AthController : StateMachineBase, IHuntRun
 		Services.LevelCard.Visible = false;
 		Services.PhotoLock.Hold();
 		Services.Break.Show(this);
+		RunHudView.Clear();
+		Services.PauseMenu.OpenOverBreak();
 		Logger.LogInfo("AthStateMachine: Run paused.");
 	}
 
@@ -161,6 +163,9 @@ public class AthController : StateMachineBase, IHuntRun
 
 		Ctx.EndBreak();
 		Services.Break.Hide();
+		Services.PauseMenu.Close();
+		Services.Backdrop.Hide();
+		RunHudView.Clear();
 		Services.PhotoLock.Release();
 		Services.RunOverlay.Visible = true;
 		Services.LevelCard.Visible = true;

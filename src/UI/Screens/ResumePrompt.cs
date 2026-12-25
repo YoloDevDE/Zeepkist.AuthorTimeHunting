@@ -44,10 +44,11 @@ public class ResumePrompt : IZeepGUIDrawer
 	private const float _padding = 1.5f;
 
 	private const string _resumeCaption = "Pick up where you left off.";
-	private const string _stopCaption = "Ends the run and keeps it in History.";
+	private const string _stopCaption = "Ends the run, keeps it in History and shows its recap.";
+	private const string _trashCaption = "Hold to throw the run away: no History, no trophies, no stats.";
 	private const string _laterCaption = "Asks again on the next menu or lobby.";
 
-	private const int _choices = 3;
+	private const int _choices = 4;
 
 	private static readonly string _title = UiScreen.Spaced("UNFINISHED RUN");
 
@@ -200,15 +201,17 @@ public class ResumePrompt : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Resume filled, as the choice that says "start here", Stop and Later beside it. Returns what the one
-	///     pointed at does.
+	///     Resume filled, as the choice that says "start here", Stop, Trash and Later beside it. Trash only acts once
+	///     held. Returns what the one pointed at does.
 	/// </summary>
 	private string DrawChoices(ImGui gui, ModServices services, ImRect row)
 	{
 		ImRect resume = UiWidgets.Column(gui, row, 0, _choices);
 		ImRect stop = UiWidgets.Column(gui, row, 1, _choices);
-		ImRect later = UiWidgets.Column(gui, row, 2, _choices);
-		string caption = Pointed(gui, stop, _stopCaption) ?? Pointed(gui, later, _laterCaption) ?? _resumeCaption;
+		ImRect trash = UiWidgets.Column(gui, row, 2, _choices);
+		ImRect later = UiWidgets.Column(gui, row, 3, _choices);
+		string caption = Pointed(gui, stop, _stopCaption) ?? Pointed(gui, trash, _trashCaption)
+			?? Pointed(gui, later, _laterCaption) ?? _resumeCaption;
 
 		if (UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume", Color.Style.Action.Resume))
 		{
@@ -220,6 +223,13 @@ public class ResumePrompt : IZeepGUIDrawer
 		{
 			_offered = false;
 			RunArchive.SaveAbandoned(services);
+		}
+
+		if (UiHold.Button(gui, trash, "Hold Trash to throw the run away",
+			    () => UiWidgets.ActionButton(gui, trash, UiIcon.Trash, "Trash", Color.Style.Action.Stop, true)))
+		{
+			_offered = false;
+			RunArchive.Trash(services);
 		}
 
 		if (UiWidgets.ActionButton(gui, later, UiIcon.Hourglass, "Later", Color.Style.Action.Skip, true))

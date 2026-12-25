@@ -23,6 +23,7 @@ public class AthMasterController : StateMachineBase
 		AthRequests.RestartRequested += OnRestartRequested;
 		AthRequests.StopRequested += OnStopRequested;
 		AthRequests.SkipBrokenRequested += OnSkipBrokenRequested;
+		AthRequests.AdjustUiRequested += OnAdjustUiRequested;
 		services.GameState.LocationChanged += OnLocationChanged;
 	}
 
@@ -62,6 +63,7 @@ public class AthMasterController : StateMachineBase
 		AthRequests.RestartRequested -= OnRestartRequested;
 		AthRequests.StopRequested -= OnStopRequested;
 		AthRequests.SkipBrokenRequested -= OnSkipBrokenRequested;
+		AthRequests.AdjustUiRequested -= OnAdjustUiRequested;
 		Services.GameState.LocationChanged -= OnLocationChanged;
 		StopGracefully();
 	}
@@ -99,6 +101,11 @@ public class AthMasterController : StateMachineBase
 	private void OnSkipBrokenRequested()
 	{
 		Current?.OnSkipBrokenRequested();
+	}
+
+	private void OnAdjustUiRequested()
+	{
+		Current?.OnAdjustUiRequested();
 	}
 
 	private void OnLocationChanged()
