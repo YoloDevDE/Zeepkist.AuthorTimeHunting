@@ -174,6 +174,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	public void Hide()
 	{
+		_sounds.StopMythic();
 		_report = null;
 		_run = null;
 		_sharing = false;
@@ -300,7 +301,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		switch (_stage)
 		{
 			case RecapStage.Trophies:
-				ShowOverview();
+				SkipTrophies();
 				return false;
 			case RecapStage.Levels:
 				_results.StepBack();
@@ -732,6 +733,13 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
+		SkipTrophies();
+	}
+
+	/// <summary>Straight to the overview, and a Mythic reveal's music stops with the trophies.</summary>
+	private void SkipTrophies()
+	{
+		_sounds.StopMythic();
 		ShowOverview();
 	}
 

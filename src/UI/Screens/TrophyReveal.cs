@@ -26,7 +26,7 @@ public class TrophyReveal
 	/// <summary>How long a tier stays once its last card has come.</summary>
 	private const float _holdSeconds = 3.5f;
 
-	/// <summary>How long a Legendary or Mythic tier's spotlight plays before its cards come.</summary>
+	/// <summary>How long a Legendary tier's spotlight plays before its cards come.</summary>
 	private const float _spotlightSeconds = 1.4f;
 
 	private const int _maxColumns = 6;
@@ -46,11 +46,9 @@ public class TrophyReveal
 	private const float _rayHalfWidth = 4f;
 
 	/// <summary>
-	///     Mythic's entrance: how long the page stays black and silent before the fanfare, how long the white flash
-	///     after it takes to fade, and how long and how far the page shakes, as a share of the row.
+	///     Mythic's entrance, on the climax of its music: how long the white flash takes to fade, and how long and how
+	///     far the page shakes, as a share of the row.
 	/// </summary>
-	private const float _hushSeconds = 0.8f;
-
 	private const float _flashSeconds = 0.35f;
 
 	private const float _shakeSeconds = 0.5f;
@@ -107,6 +105,7 @@ public class TrophyReveal
 
 	public void Next()
 	{
+		StopMythicIntro();
 		Show(_tier + 1);
 	}
 
@@ -125,7 +124,7 @@ public class TrophyReveal
 		TrophyTier tier = awards[0].Kind.Tier;
 		float progress = (Time.unscaledTime - _shownAt - _held) / TierSeconds(tier, awards.Count);
 		float since = Time.unscaledTime - _shownAt - Hush(tier);
-		float cards = since - (Special(tier) ? _spotlightSeconds : 0f);
+		float cards = since - CardsDelay(tier);
 
 		if (progress >= 1f)
 		{
@@ -135,7 +134,7 @@ public class TrophyReveal
 
 		if (since < 0f)
 		{
-			gui.Canvas.Rect(page, new Color32(0, 0, 0, 235));
+			DrawSunrise(gui, page, (Time.unscaledTime - _shownAt) / Hush(tier));
 			return;
 		}
 
@@ -177,13 +176,29 @@ public class TrophyReveal
 		PlayTierSound(_tiers[_tier][0].Kind.Tier);
 	}
 
+	/// <summary>Leaving a Mythic tier before its climax stops its music; after the climax it may ring out.</summary>
+	private void StopMythicIntro()
+	{
+		if (Done || _tiers[_tier][0].Kind.Tier != TrophyTier.Mythic)
+		{
+			return;
+		}
+
+		if (Time.unscaledTime - _shownAt >= HudSounds.MythicClimaxSeconds)
+		{
+			return;
+		}
+
+		_sounds.StopMythic();
+	}
+
 	/// <summary>Each tier comes in with a sound of its own, grander the rarer it is.</summary>
 	private void PlayTierSound(TrophyTier tier)
 	{
 		switch (tier)
 		{
 			case TrophyTier.Mythic:
-				_sounds.MythicReveal(_hushSeconds);
+				_sounds.MythicReveal();
 				return;
 			case TrophyTier.Legendary:
 				_sounds.LegendaryReveal();
@@ -206,9 +221,7 @@ public class TrophyReveal
 	/// <summary>How long a tier stays: its spotlight, its cards coming one after another, and the hold after them.</summary>
 	private static float TierSeconds(TrophyTier tier, int cards)
 	{
-		float spotlight = Special(tier) ? _spotlightSeconds : 0f;
-
-		return Hush(tier) + spotlight + _stepSeconds * (cards - 1) + _appearSeconds + _holdSeconds;
+		return Hush(tier) + CardsDelay(tier) + _stepSeconds * (cards - 1) + _appearSeconds + _holdSeconds;
 	}
 
 	private void Hold()
@@ -260,10 +273,30 @@ public class TrophyReveal
 		return _tiers[_tier + 1][0].Kind.Tier.ToString().ToUpperInvariant();
 	}
 
-	/// <summary>The silence before a tier: only Mythic waits for its fanfare in the dark.</summary>
+	/// <summary>The wait before a tier: only Mythic waits in the dark, for the climax of its music.</summary>
 	private static float Hush(TrophyTier tier)
 	{
-		return tier == TrophyTier.Mythic ? _hushSeconds : 0f;
+		return tier == TrophyTier.Mythic ? HudSounds.MythicClimaxSeconds : 0f;
+	}
+
+	/// <summary>How long a tier's cards wait once it is on: Legendary's spotlight first, Mythic's come on the climax.</summary>
+	private static float CardsDelay(TrophyTier tier)
+	{
+		return tier == TrophyTier.Legendary ? _spotlightSeconds : 0f;
+	}
+
+	/// <summary>
+	///     Mythic's intro while its music builds: the page dark, and the tier's color rising from the bottom like a
+	///     sun, <paramref name="rise" /> going from 0 to 1 up to the climax.
+	/// </summary>
+	private static void DrawSunrise(ImGui gui, ImRect page, float rise)
+	{
+		float risen = Mathf.Clamp01(rise);
+		Vector2 sun = new(page.Center.x, page.Y + page.H * 0.5f * risen);
+
+		gui.Canvas.Rect(page, new Color32(0, 0, 0, 235));
+		DrawGlow(gui, sun, Mathf.Min(page.W, page.H) * (0.1f + 0.35f * risen), TrophyCatalog.ColorOf(TrophyTier.Mythic),
+			0.3f + 0.7f * risen);
 	}
 
 	/// <summary>The page shaking as Mythic bursts in, calming down in half a second; every other tier stands still.</summary>

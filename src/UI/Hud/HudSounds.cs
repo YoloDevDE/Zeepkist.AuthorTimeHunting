@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using FMOD;
@@ -128,22 +129,46 @@ public class HudSounds : IDisposable
 	private const float _kazooVibratoDepth = 0.012f;
 
 	/// <summary>
-	///     The drums under the Mythic fanfare, timed to it: a timpani hit as it starts, a roll from the second run of
-	///     quick notes up to the last chord, and a hit with a cymbal crash on that chord.
+	///     The Mythic reveal, after the opening of Richard Strauss' "Also sprach Zarathustra", whose notes are in the
+	///     public domain: an organ swelling, three phrases of a slowly rising trumpet, a chord turning between major
+	///     and minor and timpani left and right, then the climax the cards come on. Seconds from its start.
 	/// </summary>
-	private const float _drumsSeconds = 3.4f;
+	public const float MythicClimaxSeconds = 25.7f;
 
-	private const float _rollStart = 1.05f;
+	private const float _mythicSeconds = 31f;
+
+	/// <summary>The organ under it all: its low C, how long it takes to swell in, and how long to die away at the end.</summary>
+	private const float _pedalHz = 32.7f;
+
+	private const float _pedalSwellSeconds = 5f;
+
+	private const float _pedalReleaseSeconds = 2.5f;
+
+	/// <summary>How loud each part plays against the others.</summary>
+	private const float _pedalVolume = 0.5f;
+
+	private const float _trumpetVolume = 0.8f;
+
+	private const float _choirVolume = 0.55f;
+
+	/// <summary>How far left and right the two timpani stand: -1 is all left, 1 all right.</summary>
+	private const float _timpaniPan = 0.8f;
+
+	/// <summary>The two timpani of the phrases, a fourth apart, and how long the roll before the climax lasts.</summary>
+	private const float _lowTimpaniHz = 49f;
+
+	private const float _highTimpaniHz = 65.41f;
+
+	private const float _climaxRollSeconds = 1.5f;
 
 	private const float _rollGap = 0.045f;
 
-	private const int _rollHits = 10;
+	/// <summary>When in a phrase its chord comes, and when its timpani start.</summary>
+	private const float _chordAt = 5.2f;
 
-	private const float _crashAt = 1.5f;
+	private const float _timpaniAt = 6.6f;
 
-	/// <summary>The timpani: tuned to the fanfare's G, how long a hit rings and how fast it dies.</summary>
-	private const float _timpaniHz = 98f;
-
+	/// <summary>How long a timpani hit rings and how fast it dies.</summary>
 	private const float _timpaniSeconds = 1.4f;
 
 	private const float _timpaniDecay = 3.5f;
@@ -180,17 +205,24 @@ public class HudSounds : IDisposable
 	/// <summary>The choir's singers, each tuned a few cents off the note, so together they sound like a crowd.</summary>
 	private static readonly float[] _choirCents = [-14f, -5f, 5f, 13f];
 
-	/// <summary>
-	///     A king walking in: three quick G's up to a held C, three quick E's up to a held G, the chords under the held
-	///     notes.
-	/// </summary>
-	private static readonly Tone[] _fanfareNotes =
-	[
-		new(392f, 0f, 0.13f), new(392f, 0.15f, 0.13f), new(392f, 0.3f, 0.13f),
-		new(523.25f, 0.45f, 0.55f), new(392f, 0.45f, 0.55f), new(329.63f, 0.45f, 0.55f),
-		new(659.25f, 1.05f, 0.13f), new(659.25f, 1.2f, 0.13f), new(659.25f, 1.35f, 0.13f),
-		new(783.99f, 1.5f, 1.3f), new(659.25f, 1.5f, 1.3f), new(523.25f, 1.5f, 1.3f), new(261.63f, 1.5f, 1.3f)
-	];
+	/// <summary>When each of the Mythic reveal's three phrases starts.</summary>
+	private static readonly float[] _phraseStarts = [1.5f, 10.5f, 19.5f];
+
+	/// <summary>The trumpet of a phrase: C, G and the high C, each held, relative to the phrase.</summary>
+	private static readonly Tone[] _trumpetCall = [new(261.63f, 0f, 1.5f), new(392f, 1.6f, 1.5f), new(523.25f, 3.2f, 2f)];
+
+	/// <summary>The timpani of a phrase, low and high in turn, coming quicker and quicker, relative to their start.</summary>
+	private static readonly float[] _timpaniHits = [0f, 0.45f, 0.85f, 1.2f, 1.5f, 1.75f, 1.95f, 2.12f, 2.27f];
+
+	/// <summary>C major spread over three octaves, with its third, which a minor chord takes a semitone down.</summary>
+	private static readonly float[] _chordRoot = [130.81f, 196f, 261.63f, 392f, 523.25f];
+
+	private static readonly float[] _majorThirds = [329.63f, 659.25f];
+
+	private static readonly float[] _minorThirds = [311.13f, 622.25f];
+
+	/// <summary>The last phrase's chord before the climax: F major.</summary>
+	private static readonly float[] _subdominant = [174.61f, 220f, 349.23f, 440f, 523.25f, 698.46f];
 
 	/// <summary>The Common tier: two soft bell notes, a fifth apart.</summary>
 	private static readonly Tone[] _commonNotes = [new(1046.5f, 0f, 0.5f), new(1568f, 0.1f, 0.7f)];
@@ -304,9 +336,23 @@ public class HudSounds : IDisposable
 
 	private Sound _criticalSkip;
 
-	private Sound _drums;
+	/// <summary>The Mythic reveal's parts, made the first time it plays: it is long, and most runs never need it.</summary>
+	private Sound _mythicPedal;
 
-	private Sound _fanfare;
+	private Sound _mythicBrass;
+
+	private Sound _mythicChoir;
+
+	private Sound _mythicLeft;
+
+	private Sound _mythicRight;
+
+	private Sound _mythicClimax;
+
+	private bool _mythicMade;
+
+	/// <summary>Where the Mythic reveal is playing, so a skip can stop it.</summary>
+	private readonly List<Channel> _mythicChannels = [];
 
 	private Sound _freeSkip;
 
@@ -364,7 +410,7 @@ public class HudSounds : IDisposable
 			[AthSound.RareReveal] = RareReveal,
 			[AthSound.EpicReveal] = EpicReveal,
 			[AthSound.LegendaryReveal] = LegendaryReveal,
-			[AthSound.MythicReveal] = () => MythicReveal(0f),
+			[AthSound.MythicReveal] = MythicReveal,
 			[AthSound.RunOver] = RunOver,
 			[AthSound.MenuHover] = MenuHover,
 			[AthSound.MenuClick] = MenuClick,
@@ -390,8 +436,12 @@ public class HudSounds : IDisposable
 		Release(_missed);
 		Release(_heldBeep);
 		Release(_airhorn);
-		Release(_fanfare);
-		Release(_drums);
+		Release(_mythicPedal);
+		Release(_mythicBrass);
+		Release(_mythicChoir);
+		Release(_mythicLeft);
+		Release(_mythicRight);
+		Release(_mythicClimax);
 		Release(_commonReveal);
 		Release(_uncommonReveal);
 		Release(_rareReveal);
@@ -415,8 +465,13 @@ public class HudSounds : IDisposable
 		_missed = default;
 		_heldBeep = default;
 		_airhorn = default;
-		_fanfare = default;
-		_drums = default;
+		_mythicPedal = default;
+		_mythicBrass = default;
+		_mythicChoir = default;
+		_mythicLeft = default;
+		_mythicRight = default;
+		_mythicClimax = default;
+		_mythicMade = false;
 		_commonReveal = default;
 		_uncommonReveal = default;
 		_rareReveal = default;
@@ -533,15 +588,29 @@ public class HudSounds : IDisposable
 		PlayGame(AthSound.LegendaryReveal, AudioEvents.TrainHornBase.Path, camera.transform);
 	}
 
-	/// <summary>
-	///     A Mythic tier coming up in the recap, after <paramref name="hushSeconds" /> of silence: a choir of kazoos
-	///     blaring a fanfare over timpani, a roll and a cymbal crash.
-	/// </summary>
-	public void MythicReveal(float hushSeconds)
+	/// <summary>A Mythic tier coming up in the recap: the opening of "Also sprach Zarathustra", climax at <see cref="MythicClimaxSeconds" />.</summary>
+	public void MythicReveal()
 	{
 		Make();
-		Play(AthSound.MythicReveal, _fanfare, default, _ownPitch, _kazooVolume, hushSeconds);
-		Play(AthSound.MythicReveal, _drums, default, _ownPitch, _fullVolume, hushSeconds);
+		MakeMythic();
+		StopMythic();
+		_mythicChannels.Add(Play(AthSound.MythicReveal, _mythicPedal, default, _ownPitch, _pedalVolume, _now));
+		_mythicChannels.Add(Play(AthSound.MythicReveal, _mythicBrass, default, _ownPitch, _trumpetVolume, _now));
+		_mythicChannels.Add(Play(AthSound.MythicReveal, _mythicChoir, default, _ownPitch, _choirVolume, _now));
+		_mythicChannels.Add(Play(AthSound.MythicReveal, _mythicLeft, default, _ownPitch, _fullVolume, _now, -_timpaniPan));
+		_mythicChannels.Add(Play(AthSound.MythicReveal, _mythicRight, default, _ownPitch, _fullVolume, _now, _timpaniPan));
+		_mythicChannels.Add(Play(AthSound.MythicReveal, _mythicClimax, default, _ownPitch, _fullVolume, _now));
+	}
+
+	/// <summary>Stops the Mythic reveal, for a recap skipped or closed while it plays.</summary>
+	public void StopMythic()
+	{
+		foreach (Channel channel in _mythicChannels.Where(channel => channel.hasHandle()))
+		{
+			channel.stop();
+		}
+
+		_mythicChannels.Clear();
 	}
 
 	public void Gold()
@@ -705,8 +774,6 @@ public class HudSounds : IDisposable
 		_missed = Pips(_missedPips);
 		_heldBeep = Pips([new Tone(_beepHz, 0f, _heldBeepSeconds)]);
 		_airhorn = Blasts(_airhornBlasts);
-		_fanfare = Kazoos(_fanfareNotes);
-		_drums = Drums();
 		_commonReveal = Clip(_commonNotes);
 		_uncommonReveal = Clip(_uncommonNotes);
 		_rareReveal = Clip(_rareNotes);
@@ -745,31 +812,41 @@ public class HudSounds : IDisposable
 		return Root() * Semitones(Plugin.Instance.MyConfig.StartLightGoStep.Value);
 	}
 
+	private static Channel Play(AthSound which, Sound sound, ChannelGroup group, float pitch, float volume,
+		float delaySeconds)
+	{
+		return Play(which, sound, group, pitch, volume, delaySeconds, 0f);
+	}
+
 	/// <summary>
 	///     Started paused so the volume is on it before its first sample is heard, which is the difference between
-	///     a beep and a beep with a click in front of it.
+	///     a beep and a beep with a click in front of it. <paramref name="pan" /> -1 is all left, 1 all right. Gives
+	///     back where it plays, or none when it does not.
 	/// </summary>
-	private static void Play(AthSound which, Sound sound, ChannelGroup group, float pitch, float volume,
-		float delaySeconds)
+	private static Channel Play(AthSound which, Sound sound, ChannelGroup group, float pitch, float volume,
+		float delaySeconds, float pan)
 	{
 		float loudness = Volume(which) * volume;
 
 		if (!sound.hasHandle() || loudness <= 0f)
 		{
-			return;
+			return default;
 		}
 
 		RESULT result = RuntimeManager.CoreSystem.playSound(sound, group, true, out Channel channel);
 
 		if (result != RESULT.OK)
 		{
-			return;
+			return default;
 		}
 
 		channel.setVolume(loudness);
 		channel.setPitch(pitch);
+		channel.setPan(pan);
 		Delay(channel, delaySeconds);
 		channel.setPaused(false);
+
+		return channel;
 	}
 
 	/// <summary>Holds a channel back by its delay on FMOD's own clock, so a phrase keeps its rhythm.</summary>
@@ -987,25 +1064,116 @@ public class HudSounds : IDisposable
 		return Clip(wave);
 	}
 
-	private static Sound Drums()
+	private void MakeMythic()
 	{
-		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _drumsSeconds)];
-
-		AddTimpani(wave, 0f, 1f);
-
-		for (int hit = 0; hit < _rollHits; hit++)
+		if (_mythicMade)
 		{
-			AddTimpani(wave, _rollStart + hit * _rollGap, Mathf.Lerp(0.25f, 0.8f, (float)hit / _rollHits));
+			return;
 		}
 
-		AddTimpani(wave, _crashAt, 1f);
-		AddCymbal(wave, _crashAt);
+		_mythicMade = true;
+		_mythicPedal = Pedal();
+		_mythicBrass = Horn(TrumpetNotes().Concat(ChordNotes()).ToArray());
+		_mythicChoir = Kazoos(ChordNotes());
+		_mythicLeft = Timpani(0, _lowTimpaniHz);
+		_mythicRight = Timpani(1, _highTimpaniHz);
+		_mythicClimax = Climax();
+	}
+
+	/// <summary>The trumpet's call in every phrase, and its high C held over the climax.</summary>
+	private static Tone[] TrumpetNotes()
+	{
+		IEnumerable<Tone> calls = _phraseStarts.SelectMany(start =>
+			_trumpetCall.Select(note => new Tone(note.Frequency, start + note.Start, note.Seconds)));
+
+		return calls.Append(new Tone(523.25f, MythicClimaxSeconds, _mythicSeconds - MythicClimaxSeconds - 1f)).ToArray();
+	}
+
+	/// <summary>
+	///     The chord of each phrase: major turning minor, then minor turning major, then F major leading into the
+	///     climax's C major, held to the end.
+	/// </summary>
+	private static Tone[] ChordNotes()
+	{
+		float first = _phraseStarts[0] + _chordAt;
+		float second = _phraseStarts[1] + _chordAt;
+		float third = _phraseStarts[2] + _chordAt;
+		float held = _mythicSeconds - MythicClimaxSeconds - 1f;
+
+		return Chord(_chordRoot.Concat(_majorThirds), first, 0.5f)
+			.Concat(Chord(_chordRoot.Concat(_minorThirds), first + 0.5f, 1.6f))
+			.Concat(Chord(_chordRoot.Concat(_minorThirds), second, 0.5f))
+			.Concat(Chord(_chordRoot.Concat(_majorThirds), second + 0.5f, 1.6f))
+			.Concat(Chord(_subdominant, third, MythicClimaxSeconds - third))
+			.Concat(Chord(_chordRoot.Concat(_majorThirds), MythicClimaxSeconds, held)).ToArray();
+	}
+
+	private static IEnumerable<Tone> Chord(IEnumerable<float> notes, float start, float seconds)
+	{
+		return notes.Select(frequency => new Tone(frequency, start, seconds));
+	}
+
+	/// <summary>The organ's low C and its octaves, swelling in from silence, held, and dying away at the end.</summary>
+	private static Sound Pedal()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _mythicSeconds)];
+
+		for (int i = 0; i < wave.Length; i++)
+		{
+			float t = (float)i / _sampleRate;
+			float phase = 2f * Mathf.PI * _pedalHz * t;
+			float swell = Mathf.Clamp01(Mathf.Min(t / _pedalSwellSeconds, (_mythicSeconds - t) / _pedalReleaseSeconds));
+
+			wave[i] = swell * (Mathf.Sin(phase) + 0.7f * Mathf.Sin(phase * 2f) + 0.4f * Mathf.Sin(phase * 4f));
+		}
+
+		return Clip(wave);
+	}
+
+	/// <summary>
+	///     One of the two timpani of the phrases: the first two phrases end on them, low and high in turn, so this one
+	///     plays every other hit, starting with the <paramref name="first" />.
+	/// </summary>
+	private static Sound Timpani(int first, float frequency)
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _mythicSeconds)];
+
+		foreach (float start in _phraseStarts.Take(2))
+		{
+			AddTimpaniTurns(wave, start + _timpaniAt, first, frequency);
+		}
+
+		return Clip(wave);
+	}
+
+	private static void AddTimpaniTurns(float[] wave, float start, int first, float frequency)
+	{
+		for (int hit = first; hit < _timpaniHits.Length; hit += 2)
+		{
+			AddTimpani(wave, start + _timpaniHits[hit], frequency, Mathf.Lerp(0.6f, 1f, (float)hit / _timpaniHits.Length));
+		}
+	}
+
+	/// <summary>The climax: a timpani roll growing into it, then a big hit and a cymbal crash on it.</summary>
+	private static Sound Climax()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _mythicSeconds)];
+		int hits = Mathf.RoundToInt(_climaxRollSeconds / _rollGap);
+		float rollStart = MythicClimaxSeconds - _climaxRollSeconds;
+
+		for (int hit = 0; hit < hits; hit++)
+		{
+			AddTimpani(wave, rollStart + hit * _rollGap, _highTimpaniHz, Mathf.Lerp(0.15f, 0.7f, (float)hit / hits));
+		}
+
+		AddTimpani(wave, MythicClimaxSeconds, _highTimpaniHz, 1f);
+		AddCymbal(wave, MythicClimaxSeconds);
 
 		return Clip(wave);
 	}
 
 	/// <summary>One timpani hit: a low note with the drum's own uneven overtones, a touch sharp as it is struck.</summary>
-	private static void AddTimpani(float[] wave, float at, float loudness)
+	private static void AddTimpani(float[] wave, float at, float frequency, float loudness)
 	{
 		int start = Mathf.RoundToInt(at * _sampleRate);
 		int samples = Mathf.Min(Mathf.CeilToInt(_timpaniSeconds * _sampleRate), wave.Length - start);
@@ -1013,7 +1181,7 @@ public class HudSounds : IDisposable
 		for (int i = 0; i < samples; i++)
 		{
 			float t = (float)i / _sampleRate;
-			float phase = 2f * Mathf.PI * _timpaniHz * (1f + 0.04f * Mathf.Exp(-t * 20f)) * t;
+			float phase = 2f * Mathf.PI * frequency * (1f + 0.04f * Mathf.Exp(-t * 20f)) * t;
 			float body = Mathf.Sin(phase) + 0.5f * Mathf.Sin(phase * 1.5f) + 0.25f * Mathf.Sin(phase * 1.98f);
 
 			wave[start + i] += loudness * body * Mathf.Exp(-t * _timpaniDecay) * Mathf.Clamp01(t / _attackSeconds);
