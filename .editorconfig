@@ -27,6 +27,10 @@ indent_size = 2
 indent_style = space
 indent_size = 2
 
+# The release notes go to mod.io and Discord as they are, where a line break in a sentence breaks the line.
+[CHANGELOG.md]
+max_line_length = off
+
 [*.{xml,csproj,props,targets}]
 indent_style = space
 indent_size = 4
