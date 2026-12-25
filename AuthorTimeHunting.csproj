@@ -23,8 +23,8 @@
 
     <!-- The Absolute Oiia trophy's own picture, in place of its symbol. Without the file, the card shows the symbol. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\absolute-oiia.jpg" LogicalName="AuthorTimeHunting.AbsoluteOiia.jpg"
-                          Condition="Exists('assets\absolute-oiia.jpg')"/>
+        <EmbeddedResource Include="assets\media\absolute-oiia.jpg" LogicalName="AuthorTimeHunting.AbsoluteOiia.jpg"
+                          Condition="Exists('assets\media\absolute-oiia.jpg')"/>
     </ItemGroup>
 
     <!-- The menu's font: Barlow Semi Condensed, SIL Open Font License (see assets/fonts/OFL.txt). -->
