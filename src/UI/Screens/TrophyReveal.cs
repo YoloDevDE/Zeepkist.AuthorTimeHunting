@@ -45,6 +45,18 @@ public class TrophyReveal
 	/// <summary>Half a ray's width, in degrees.</summary>
 	private const float _rayHalfWidth = 4f;
 
+	/// <summary>
+	///     Mythic's entrance: how long the page stays black and silent before the fanfare, how long the white flash
+	///     after it takes to fade, and how long and how far the page shakes, as a share of the row.
+	/// </summary>
+	private const float _hushSeconds = 0.8f;
+
+	private const float _flashSeconds = 0.35f;
+
+	private const float _shakeSeconds = 0.5f;
+
+	private const float _shakeRows = 0.25f;
+
 	/// <summary>How many rays Epic's shimmer turns behind its cards: fewer and fainter than a spotlight's.</summary>
 	private const int _shimmerRays = 8;
 
@@ -111,9 +123,9 @@ public class TrophyReveal
 
 		List<RunAward> awards = _tiers[_tier];
 		TrophyTier tier = awards[0].Kind.Tier;
-		float since = Time.unscaledTime - _shownAt;
+		float progress = (Time.unscaledTime - _shownAt - _held) / TierSeconds(tier, awards.Count);
+		float since = Time.unscaledTime - _shownAt - Hush(tier);
 		float cards = since - (Special(tier) ? _spotlightSeconds : 0f);
-		float progress = (since - _held) / TierSeconds(tier, awards.Count);
 
 		if (progress >= 1f)
 		{
@@ -121,15 +133,23 @@ public class TrophyReveal
 			return;
 		}
 
-		int columns = Columns(gui, page, awards.Count);
-		ImRect grid = Grid(gui, page, awards.Count, columns);
-		ImRect heading = new(page.X, grid.Top, page.W, gui.GetRowHeight() * _headingRows);
+		if (since < 0f)
+		{
+			gui.Canvas.Rect(page, new Color32(0, 0, 0, 235));
+			return;
+		}
+
+		ImRect stage = Shaken(gui, page, tier, since);
+		int columns = Columns(gui, stage, awards.Count);
+		ImRect grid = Grid(gui, stage, awards.Count, columns);
+		ImRect heading = new(stage.X, grid.Top, stage.W, gui.GetRowHeight() * _headingRows);
 
 		_pointed = null;
 		DrawSpotlight(gui, page, tier, since);
 		DrawHeading(gui, heading, awards, since);
 		Announce(DrawCards(gui, grid, awards, cards, columns));
-		DrawFoot(gui, page, grid, tier, progress);
+		DrawFoot(gui, stage, grid, tier, progress);
+		DrawFlash(gui, page, tier, since);
 		AwardsPanel.Zoom(gui, _pointedRect, _pointed);
 		Hold();
 
@@ -163,7 +183,7 @@ public class TrophyReveal
 		switch (tier)
 		{
 			case TrophyTier.Mythic:
-				_sounds.MythicReveal();
+				_sounds.MythicReveal(_hushSeconds);
 				return;
 			case TrophyTier.Legendary:
 				_sounds.LegendaryReveal();
@@ -188,7 +208,7 @@ public class TrophyReveal
 	{
 		float spotlight = Special(tier) ? _spotlightSeconds : 0f;
 
-		return spotlight + _stepSeconds * (cards - 1) + _appearSeconds + _holdSeconds;
+		return Hush(tier) + spotlight + _stepSeconds * (cards - 1) + _appearSeconds + _holdSeconds;
 	}
 
 	private void Hold()
@@ -238,6 +258,36 @@ public class TrophyReveal
 		}
 
 		return _tiers[_tier + 1][0].Kind.Tier.ToString().ToUpperInvariant();
+	}
+
+	/// <summary>The silence before a tier: only Mythic waits for its fanfare in the dark.</summary>
+	private static float Hush(TrophyTier tier)
+	{
+		return tier == TrophyTier.Mythic ? _hushSeconds : 0f;
+	}
+
+	/// <summary>The page shaking as Mythic bursts in, calming down in half a second; every other tier stands still.</summary>
+	private static ImRect Shaken(ImGui gui, ImRect page, TrophyTier tier, float since)
+	{
+		if (tier != TrophyTier.Mythic || since >= _shakeSeconds)
+		{
+			return page;
+		}
+
+		float reach = gui.GetRowHeight() * _shakeRows * (1f - since / _shakeSeconds);
+
+		return new ImRect(page.X + Mathf.Sin(since * 90f) * reach, page.Y + Mathf.Cos(since * 70f) * reach, page.W, page.H);
+	}
+
+	/// <summary>The white flash Mythic bursts in with, fading out over the cards.</summary>
+	private static void DrawFlash(ImGui gui, ImRect page, TrophyTier tier, float since)
+	{
+		if (tier != TrophyTier.Mythic || since >= _flashSeconds)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(page, new Color32(255, 255, 255, (byte)(200 * (1f - since / _flashSeconds))));
 	}
 
 	private static bool Special(TrophyTier tier)
@@ -371,8 +421,16 @@ public class TrophyReveal
 		float pulse = 1f + Mathf.Sin(since * 3f) * 0.06f;
 		float length = new Vector2(page.W, page.H).magnitude;
 
+		if (tier == TrophyTier.Mythic)
+		{
+			gui.Canvas.Rect(page, new Color32(0, 0, 0, 190));
+			DrawRainbowRays(gui, page.Center, length, since);
+			DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.45f * pulse, colour, 1f);
+			return;
+		}
+
 		gui.Canvas.Rect(page, new Color32(0, 0, 0, (byte)(150 * dim)));
-		DrawRays(gui, page.Center, length, colour, since, dim, tier == TrophyTier.Mythic ? 18 : 12);
+		DrawRays(gui, page.Center, length, colour, since, dim, 12);
 		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.45f * pulse * dim, colour, dim);
 	}
 
@@ -386,6 +444,25 @@ public class TrophyReveal
 
 		DrawRays(gui, page.Center, length, colour, since * 0.6f, fade * 0.5f * breathe, _shimmerRays);
 		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.4f * breathe, colour, fade * breathe);
+	}
+
+	/// <summary>Mythic's rays: every one its own color, all of them turning through the rainbow.</summary>
+	private static void DrawRainbowRays(ImGui gui, Vector2 center, float length, float since)
+	{
+		const int count = 18;
+		float half = _rayHalfWidth * Mathf.Deg2Rad;
+
+		for (int i = 0; i < count; i++)
+		{
+			float angle = (since * _raySpeed * 1.5f + i * 360f / count) * Mathf.Deg2Rad;
+			Color ray = Color.HSVToRGB(Mathf.Repeat((float)i / count + since * 0.15f, 1f), 0.75f, 1f);
+
+			ray.a = 0.22f;
+			_corners[0] = center;
+			_corners[1] = center + new Vector2(Mathf.Cos(angle - half), Mathf.Sin(angle - half)) * length;
+			_corners[2] = center + new Vector2(Mathf.Cos(angle + half), Mathf.Sin(angle + half)) * length;
+			gui.Canvas.ConvexFill(_corners, ray);
+		}
 	}
 
 	private static void DrawRays(ImGui gui, Vector2 center, float length, Color32 colour, float since, float dim,

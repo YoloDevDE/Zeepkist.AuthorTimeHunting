@@ -311,8 +311,9 @@ This one stops trying. ATH now draws its own game.
   waits, so you can read it. Legendary and Mythic come in a spotlight: the screen goes dark and the tier's color turns
   behind the cards in rays. Every tier comes in with a sound of its own, grander the rarer it is: soft bells for
   Common, a run of bells for Rare, three big climbing chords and a purple shimmer behind the cards for Epic, a kazoo
-  choir holding one big chord with the game's own train horn for Legendary, and for Mythic the kazoos blare a
-  fanfare, as if a king walked in. A click on a
+  choir holding one big chord with the game's own train horn for Legendary, and Mythic waits in silence and the dark,
+  then bursts in with a white flash, the page shaking and rainbow rays turning, as kazoos blare a fanfare over
+  timpani, a drum roll and a cymbal crash, as if a king walked in. A click on a
   card moves on, Skip or B jumps ahead. Point at a trophy, here or on the overview, and its card grows over the others
   with all of its text - what your run did and how to earn it, never cut off - and the line under the cards says the
   same. Then comes the

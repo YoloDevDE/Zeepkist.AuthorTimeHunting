@@ -262,7 +262,8 @@ public class PluginConfig
 				"The Legendary trophies come up in the recap: a kazoo choir holding one big chord, and the game's own "
 				+ "train horn."),
 			new SoundSetting(config, AthSound.MythicReveal, "SUCCESS", "Mythic Reveal",
-				"A Mythic tier comes up in the recap: a choir of kazoos blares a fanfare, as if a king walked in."),
+				"A Mythic tier comes up in the recap: a moment of silence, then a choir of kazoos blares a fanfare over "
+				+ "timpani and a cymbal crash, as if a king walked in."),
 			new SoundSetting(config, AthSound.StartLights, "MISC", "Start Lights",
 				"The start countdown of every attempt: beep, beep, a step higher on go."),
 			new SoundSetting(config, AthSound.RunOver, "MISC", "Run Over", "The whole run is over: the game's own gift jingle."),

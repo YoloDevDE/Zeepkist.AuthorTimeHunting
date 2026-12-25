@@ -127,6 +127,34 @@ public class HudSounds : IDisposable
 
 	private const float _kazooVibratoDepth = 0.012f;
 
+	/// <summary>
+	///     The drums under the Mythic fanfare, timed to it: a timpani hit as it starts, a roll from the second run of
+	///     quick notes up to the last chord, and a hit with a cymbal crash on that chord.
+	/// </summary>
+	private const float _drumsSeconds = 3.4f;
+
+	private const float _rollStart = 1.05f;
+
+	private const float _rollGap = 0.045f;
+
+	private const int _rollHits = 10;
+
+	private const float _crashAt = 1.5f;
+
+	/// <summary>The timpani: tuned to the fanfare's G, how long a hit rings and how fast it dies.</summary>
+	private const float _timpaniHz = 98f;
+
+	private const float _timpaniSeconds = 1.4f;
+
+	private const float _timpaniDecay = 3.5f;
+
+	/// <summary>The cymbal: how loud against a full timpani hit, how fast it dies, and the noise it is made of.</summary>
+	private const float _cymbalLoudness = 0.6f;
+
+	private const float _cymbalDecay = 2.2f;
+
+	private const int _cymbalSeed = 7;
+
 	/// <summary>The samples of one cycle of the buzz, worked out once per note and then only read.</summary>
 	private const int _cycleSamples = 1024;
 
@@ -276,6 +304,8 @@ public class HudSounds : IDisposable
 
 	private Sound _criticalSkip;
 
+	private Sound _drums;
+
 	private Sound _fanfare;
 
 	private Sound _freeSkip;
@@ -334,7 +364,7 @@ public class HudSounds : IDisposable
 			[AthSound.RareReveal] = RareReveal,
 			[AthSound.EpicReveal] = EpicReveal,
 			[AthSound.LegendaryReveal] = LegendaryReveal,
-			[AthSound.MythicReveal] = MythicReveal,
+			[AthSound.MythicReveal] = () => MythicReveal(0f),
 			[AthSound.RunOver] = RunOver,
 			[AthSound.MenuHover] = MenuHover,
 			[AthSound.MenuClick] = MenuClick,
@@ -361,6 +391,7 @@ public class HudSounds : IDisposable
 		Release(_heldBeep);
 		Release(_airhorn);
 		Release(_fanfare);
+		Release(_drums);
 		Release(_commonReveal);
 		Release(_uncommonReveal);
 		Release(_rareReveal);
@@ -385,6 +416,7 @@ public class HudSounds : IDisposable
 		_heldBeep = default;
 		_airhorn = default;
 		_fanfare = default;
+		_drums = default;
 		_commonReveal = default;
 		_uncommonReveal = default;
 		_rareReveal = default;
@@ -501,11 +533,15 @@ public class HudSounds : IDisposable
 		PlayGame(AthSound.LegendaryReveal, AudioEvents.TrainHornBase.Path, camera.transform);
 	}
 
-	/// <summary>A Mythic tier coming up in the recap: a choir of kazoos blaring a fanfare.</summary>
-	public void MythicReveal()
+	/// <summary>
+	///     A Mythic tier coming up in the recap, after <paramref name="hushSeconds" /> of silence: a choir of kazoos
+	///     blaring a fanfare over timpani, a roll and a cymbal crash.
+	/// </summary>
+	public void MythicReveal(float hushSeconds)
 	{
 		Make();
-		Play(AthSound.MythicReveal, _fanfare, default, _ownPitch, _kazooVolume, _now);
+		Play(AthSound.MythicReveal, _fanfare, default, _ownPitch, _kazooVolume, hushSeconds);
+		Play(AthSound.MythicReveal, _drums, default, _ownPitch, _fullVolume, hushSeconds);
 	}
 
 	public void Gold()
@@ -670,6 +706,7 @@ public class HudSounds : IDisposable
 		_heldBeep = Pips([new Tone(_beepHz, 0f, _heldBeepSeconds)]);
 		_airhorn = Blasts(_airhornBlasts);
 		_fanfare = Kazoos(_fanfareNotes);
+		_drums = Drums();
 		_commonReveal = Clip(_commonNotes);
 		_uncommonReveal = Clip(_uncommonNotes);
 		_rareReveal = Clip(_rareNotes);
@@ -948,6 +985,56 @@ public class HudSounds : IDisposable
 		}
 
 		return Clip(wave);
+	}
+
+	private static Sound Drums()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _drumsSeconds)];
+
+		AddTimpani(wave, 0f, 1f);
+
+		for (int hit = 0; hit < _rollHits; hit++)
+		{
+			AddTimpani(wave, _rollStart + hit * _rollGap, Mathf.Lerp(0.25f, 0.8f, (float)hit / _rollHits));
+		}
+
+		AddTimpani(wave, _crashAt, 1f);
+		AddCymbal(wave, _crashAt);
+
+		return Clip(wave);
+	}
+
+	/// <summary>One timpani hit: a low note with the drum's own uneven overtones, a touch sharp as it is struck.</summary>
+	private static void AddTimpani(float[] wave, float at, float loudness)
+	{
+		int start = Mathf.RoundToInt(at * _sampleRate);
+		int samples = Mathf.Min(Mathf.CeilToInt(_timpaniSeconds * _sampleRate), wave.Length - start);
+
+		for (int i = 0; i < samples; i++)
+		{
+			float t = (float)i / _sampleRate;
+			float phase = 2f * Mathf.PI * _timpaniHz * (1f + 0.04f * Mathf.Exp(-t * 20f)) * t;
+			float body = Mathf.Sin(phase) + 0.5f * Mathf.Sin(phase * 1.5f) + 0.25f * Mathf.Sin(phase * 1.98f);
+
+			wave[start + i] += loudness * body * Mathf.Exp(-t * _timpaniDecay) * Mathf.Clamp01(t / _attackSeconds);
+		}
+	}
+
+	/// <summary>A cymbal crash: noise with its low end taken off, dying away slowly.</summary>
+	private static void AddCymbal(float[] wave, float at)
+	{
+		System.Random random = new(_cymbalSeed);
+		int start = Mathf.RoundToInt(at * _sampleRate);
+		float last = 0f;
+
+		for (int i = start; i < wave.Length; i++)
+		{
+			float t = (float)(i - start) / _sampleRate;
+			float noise = (float)random.NextDouble() * 2f - 1f;
+
+			wave[i] += _cymbalLoudness * (noise - last) * Mathf.Exp(-t * _cymbalDecay);
+			last = noise;
+		}
 	}
 
 	/// <summary>A choir of kazoos: every note sung by each singer of <see cref="_choirCents" />.</summary>
