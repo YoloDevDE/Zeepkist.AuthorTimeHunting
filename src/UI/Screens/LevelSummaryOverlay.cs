@@ -81,8 +81,10 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	/// <summary>The lines of text under a card's picture, its title included.</summary>
 	private const float _cardLines = 9f;
 
-	/// <summary>The two cards and their text, a little smaller than the column, in its middle.</summary>
-	private const float _cardScale = 0.85f;
+	/// <summary>The two cards, smaller than the column, in its middle, and their text against the theme's.</summary>
+	private const float _cardScale = 0.68f;
+
+	private const float _cardTextScale = 0.8f;
 
 	/// <summary>How much of the row the arrow between the two cards takes.</summary>
 	private const float _arrowWidth = 0.06f;
@@ -164,6 +166,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private IHuntRun _run;
 
+	/// <summary>How far the stack of levels is scrolled down, in pixels.</summary>
+	private float _scroll;
+
 	private float _shownAt;
 
 	/// <summary>Whether the stamp's thud has sounded, once per summary.</summary>
@@ -209,6 +214,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_view = run.Summary();
 		_next = null;
 		_shownAt = Time.unscaledTime;
+		_scroll = 0f;
 		_chimed = false;
 		_stamped = false;
 		_ticked = false;
@@ -219,6 +225,26 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_view = null;
 		_run = null;
 		_next = null;
+	}
+
+	/// <summary>
+	///     The card of the level just played: its picture, how it went, and the stamp with how it ended, pressed
+	///     <paramref name="press" /> of the way down. Also for a level looked back on, its stamp already down.
+	/// </summary>
+	public void DrawCard(ImGui gui, ImRect card, LevelSummaryView view, float text, float press)
+	{
+		InCard(gui, card, () =>
+		{
+			DrawBackdrop(gui, card, view.Uid);
+			DrawSummary(gui, card, view, text);
+		});
+		DrawStamp(gui, card, view, text, press);
+	}
+
+	/// <summary>How tall a card is: its picture, then its lines.</summary>
+	public static float CardHeight(ImGui gui, float text, float width)
+	{
+		return width / _pictureAspect + _cardLines * text * _cardLine * _cardText + Padding(gui) * 2f;
 	}
 
 	private void Draw(ImGui gui, LevelSummaryView view)
@@ -252,7 +278,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText, body.Row(_titleSize), text * _titleSize);
 		body.Space(_titleGap);
 
-		float cardText = text * _cardScale;
+		float cardText = text * _cardTextScale;
 		float width = body.Width * _cardScale;
 		ImRect row = body.Row(CardHeight(gui, cardText, CardWidth(width)) / (text * _lineHeight));
 		ImRect cards = new(row.Center.x - width * 0.5f, row.Y, width, row.H);
@@ -277,12 +303,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect between = new(row.X + card, row.Y, arrow, row.H);
 		ImRect next = new(row.X + card + arrow, row.Y, card, row.H);
 
-		InCard(gui, summary, () =>
-		{
-			DrawBackdrop(gui, summary, view.Uid);
-			DrawSummary(gui, summary, view, text);
-		});
-		DrawStamp(gui, summary, view, text);
+		DrawCard(gui, summary, view, text, UiMotion.Ease(Progress(_stampAt, _stampSeconds)));
 
 		DrawArrow(gui, between);
 		InCard(gui, next, () =>
@@ -337,7 +358,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	///     shrinking into place like one pressed onto paper. A broken level's picture is dimmed under it, and its time
 	///     came back.
 	/// </summary>
-	private void DrawStamp(ImGui gui, ImRect card, LevelSummaryView view, float text)
+	private void DrawStamp(ImGui gui, ImRect card, LevelSummaryView view, float text, float press)
 	{
 		if (view.Verdict == null)
 		{
@@ -348,8 +369,6 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		{
 			gui.Canvas.Rect(Picture(card), Color.Style.Surface.Shade, card.H * _cardRadius);
 		}
-
-		float press = UiMotion.Ease(Progress(_stampAt, _stampSeconds));
 
 		if (press <= 0f)
 		{
@@ -486,12 +505,6 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	private static float CardWidth(float width)
 	{
 		return width * (1f - _arrowWidth) * 0.5f;
-	}
-
-	/// <summary>How tall a card is: its picture, then its lines.</summary>
-	private static float CardHeight(ImGui gui, float text, float width)
-	{
-		return width / _pictureAspect + _cardLines * text * _cardLine * _cardText + Padding(gui) * 2f;
 	}
 
 	private static float Padding(ImGui gui)
@@ -701,12 +714,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		return count == 0 ? Color.Style.Text.Muted : colour;
 	}
 
-	/// <summary>The run so far: a stack of its levels, the one just played laid on top.</summary>
+	/// <summary>The run so far: a stack of all its levels, the one just played laid on top.</summary>
 	private void DrawRun(ImGui gui, UiColumn body, LevelSummaryView view, float text)
 	{
 		UiText.Draw(gui, _runTitle, Color.Style.Text.Muted, body.Row(0.8f), text * 0.8f, 0f);
 		DrawColumnHeaders(gui, body.Row(0.8f), text);
-		DrawStack(gui, body, view.Recent, text);
+		DrawStack(gui, body, view.Levels, text);
 	}
 
 	/// <summary>A heading over each column of the stack cards, where the cards put that column.</summary>
@@ -724,30 +737,67 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The level just played on top, set apart, then as many of the ones before it as the column still has room
-	///     for. A card drawn past the bottom of the screen is not clipped by anything - there is no window here.
+	///     The level just played on top, set apart, then every one before it, in the rest of the column above the
+	///     button hints. The wheel and the right stick scroll the list, and a hint says so while it holds more than it
+	///     shows; what leaves the column is cut off.
 	/// </summary>
-	private void DrawStack(ImGui gui, UiColumn column, IReadOnlyList<LevelRow> recent, float text)
+	private void DrawStack(ImGui gui, UiColumn column, IReadOnlyList<LevelRow> levels, float text)
 	{
-		if (recent.Count == 0)
+		if (levels.Count == 0)
 		{
 			return;
 		}
 
-		float tile = text * _lineHeight * (_tileRows + _tileGap);
+		ImRect screen = UiScreen.Full(gui);
+		ImRect rest = column.Rest();
+		float floor = Mathf.Max(rest.Y, screen.Y + ButtonHints.Height(gui));
+		ImRect area = new(rest.X, floor, rest.W, Mathf.Max(0f, rest.Top - floor));
+		float height = text * _lineHeight * (_tileRows + _stackGap + (levels.Count - 1) * (_tileRows + _tileGap));
 
-		DrawLatest(gui, column.Row(_tileRows), recent[0], text);
-		column.Space(_stackGap);
+		_scroll = Mathf.Clamp(_scroll + UiScroll.Pull(gui), 0f, Mathf.Max(0f, height - area.H));
+		DrawScrollHint(gui, screen, height > area.H);
 
-		foreach (LevelRow level in recent.Skip(1))
+		UiColumn list = new(new ImRect(area.X, area.Top + _scroll - height, area.W, height), text * _lineHeight);
+
+		gui.Canvas.PushClipRect(area);
+
+		try
 		{
-			if (column.Rest().H < tile)
+			DrawLatest(gui, list.Row(_tileRows), levels[0], text);
+			list.Space(_stackGap);
+			DrawOlder(gui, list, area, levels, text);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
+	}
+
+	private static void DrawScrollHint(ImGui gui, ImRect screen, bool scrolls)
+	{
+		if (!scrolls)
+		{
+			return;
+		}
+
+		ButtonHints.DrawScroll(gui, screen);
+	}
+
+	/// <summary>The levels before the one just played, skipping those scrolled out of <paramref name="area" />.</summary>
+	private void DrawOlder(ImGui gui, UiColumn list, ImRect area, IReadOnlyList<LevelRow> levels, float text)
+	{
+		foreach (LevelRow level in levels.Skip(1))
+		{
+			ImRect row = list.Row(_tileRows);
+
+			list.Space(_tileGap);
+
+			if (row.Y > area.Top || row.Top < area.Y)
 			{
 				continue;
 			}
 
-			DrawTile(gui, column.Row(_tileRows), level, text);
-			column.Space(_tileGap);
+			DrawTile(gui, row, level, text);
 		}
 	}
 

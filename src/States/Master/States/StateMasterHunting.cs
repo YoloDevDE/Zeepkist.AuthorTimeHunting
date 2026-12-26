@@ -56,7 +56,8 @@ public class StateMasterHunting : MasterState
 		}
 
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.TimeLeftText.enabled = false;
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled = false;
+		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled =
+			Plugin.Instance.MyConfig.ShowGameLevelName.Value;
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.ChatUI.ClearChat();
 		AthMaster.Services.Results.Close();
 		AthMaster.Services.Recap.Hide();
@@ -189,7 +190,8 @@ public class StateMasterHunting : MasterState
 	private void OnRoundStarted()
 	{
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.TimeLeftText.enabled = false;
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled = false;
+		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled =
+			Plugin.Instance.MyConfig.ShowGameLevelName.Value;
 	}
 
 	private void Stop()

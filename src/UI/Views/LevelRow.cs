@@ -29,7 +29,8 @@ public class LevelRow
 		Title = $"{name}  ({author})";
 		ByAuthor = $"by {author}";
 		StatusUpper = status?.ToUpperInvariant();
-		BestWithDelta = personalBest == null ? null : $"{personalBest}   ({authorDelta})";
+		PersonalBest = personalBest;
+		TargetDelta = authorDelta;
 	}
 
 	public int Index { get; private set; }
@@ -40,7 +41,10 @@ public class LevelRow
 
 	public string StatusUpper { get; }
 
-	public string BestWithDelta { get; }
+	/// <summary>The best run, and how far it was from the target, "-0.451"; both null when never finished.</summary>
+	public string PersonalBest { get; }
+
+	public string TargetDelta { get; }
 
 	public string Uid { get; }
 

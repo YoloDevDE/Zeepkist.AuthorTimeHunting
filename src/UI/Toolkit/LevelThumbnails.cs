@@ -11,7 +11,8 @@ namespace AuthorTimeHunting.UI.Toolkit;
 
 /// <summary>
 ///     Level thumbnails, as something a drawer can ask for without waiting. A level the game does not know yet -
-///     still downloading, say - has no thumbnail, so it is asked again a little later rather than given up on.
+///     still downloading, say - has no thumbnail, so it is asked again a little later rather than given up on. The
+///     game's own adventure levels carry theirs as a sprite, which the game's thumbnail manager never sees.
 /// </summary>
 public static class LevelThumbnails
 {
@@ -27,6 +28,9 @@ public static class LevelThumbnails
 	/// <summary>When a level that had no thumbnail may be asked again.</summary>
 	private static readonly Dictionary<string, float> _retryAt = new();
 
+	/// <summary>The levels already looked for among the adventure levels and not found there.</summary>
+	private static readonly HashSet<string> _notAdventure = [];
+
 	public static Texture2D Get(string levelUid)
 	{
 		if (string.IsNullOrEmpty(levelUid) || ThumbnailManager.Instance == null)
@@ -37,6 +41,15 @@ public static class LevelThumbnails
 		if (_loaded.TryGetValue(levelUid, out Texture2D cached))
 		{
 			return cached;
+		}
+
+		Texture2D adventure = AdventureThumbnail(levelUid);
+
+		if (adventure != null)
+		{
+			_loaded[levelUid] = adventure;
+
+			return adventure;
 		}
 
 		if (ThumbnailManager.Instance.TryGetLevelThumbnail(levelUid, out Texture2D ready) && ready != null)
@@ -78,6 +91,75 @@ public static class LevelThumbnails
 		{
 			Logger.LogWarning($"LevelThumbnails: Could not read the thumbnail of '{levelName}' from '{folder}': {e.Message}");
 		}
+	}
+
+	/// <summary>The picture an adventure level carries, cut out of its atlas; null for any other level.</summary>
+	private static Texture2D AdventureThumbnail(string levelUid)
+	{
+		if (_notAdventure.Contains(levelUid))
+		{
+			return null;
+		}
+
+		List<LevelScriptableObject> adventure = AdventureLevels();
+
+		if (adventure == null)
+		{
+			return null;
+		}
+
+		LevelScriptableObject level = adventure.FirstOrDefault(each => each != null && each.UID == levelUid);
+
+		if (level == null || level.Thumbsprite == null)
+		{
+			_notAdventure.Add(levelUid);
+			return null;
+		}
+
+		return CutOut(level.Thumbsprite);
+	}
+
+	/// <summary>The game's adventure levels, or null until the game has them.</summary>
+	private static List<LevelScriptableObject> AdventureLevels()
+	{
+		if (PlayerManager.Instance == null || PlayerManager.Instance.allAdventureLevelsSO == null)
+		{
+			return null;
+		}
+
+		return PlayerManager.Instance.allAdventureLevelsSO.Levels;
+	}
+
+	/// <summary>
+	///     The sprite as a texture of its own at its own size: a blit cuts it out of the atlas it may share, and
+	///     ReadPixels takes it back off the GPU.
+	/// </summary>
+	private static Texture2D CutOut(Sprite sprite)
+	{
+		Rect area = sprite.textureRect;
+		Texture source = sprite.texture;
+		int width = Mathf.RoundToInt(area.width);
+		int height = Mathf.RoundToInt(area.height);
+		Vector2 scale = new(area.width / source.width, area.height / source.height);
+		Vector2 offset = new(area.x / source.width, area.y / source.height);
+		Texture2D copy = new(width, height, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+		RenderTexture buffer = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+		RenderTexture previous = RenderTexture.active;
+
+		try
+		{
+			Graphics.Blit(source, buffer, scale, offset);
+			RenderTexture.active = buffer;
+			copy.ReadPixels(new Rect(0f, 0f, width, height), 0, 0);
+			copy.Apply();
+		}
+		finally
+		{
+			RenderTexture.active = previous;
+			RenderTexture.ReleaseTemporary(buffer);
+		}
+
+		return copy;
 	}
 
 	private static async Task LoadAsync(string levelUid)

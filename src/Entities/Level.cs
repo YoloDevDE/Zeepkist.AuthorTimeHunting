@@ -21,6 +21,9 @@ public class Level
 	/// <summary>The fastest the attempt being driven has gone.</summary>
 	private double _attemptTopSpeedKmh;
 
+	/// <summary>Whether the attempt being driven has steered, braked or put the arms up.</summary>
+	private bool _attemptTouched;
+
 	/// <summary>How long the zeepkist has been on exactly two wheels in this go.</summary>
 	private double _twoWheelsFor;
 
@@ -72,6 +75,9 @@ public class Level
 		ClockAtTargetMs = saved.ClockAtTargetMs;
 		FinishedWithoutWheels = saved.FinishedWithoutWheels;
 		RioluFinish = saved.RioluFinish;
+		HandsFreeFinish = saved.HandsFreeFinish;
+		Checkpoints = saved.Checkpoints;
+		InvalidFinish = saved.InvalidFinish;
 		AirSeconds = saved.AirSeconds;
 		LongestTwoWheelSeconds = saved.LongestTwoWheelSeconds;
 		DistanceMeters = saved.DistanceMeters;
@@ -136,6 +142,15 @@ public class Level
 
 	/// <summary>A finish on this level beat the world record without ever going faster than 20 km/h.</summary>
 	public bool RioluFinish { get; private set; }
+
+	/// <summary>A finish on this level came from an attempt that never steered, braked or put the arms up.</summary>
+	public bool HandsFreeFinish { get; private set; }
+
+	/// <summary>The finish was crossed on this level with a checkpoint missed, on a level that has any.</summary>
+	public bool InvalidFinish { get; private set; }
+
+	/// <summary>How many checkpoints the level has, the finish not counted; -1 until it was driven.</summary>
+	public int Checkpoints { get; private set; } = -1;
 
 	/// <summary>All the time the zeepkist spent in the air on this level, and the longest on exactly two wheels.</summary>
 	public double AirSeconds { get; private set; }
@@ -206,6 +221,9 @@ public class Level
 
 	/// <summary>A gold time faster than the author time, like a gold of 0: no time can earn the medals in order.</summary>
 	public bool HasImpossibleMedals => GoldTime < AuthorTime;
+
+	/// <summary>No time to hunt for: an old level saved before its medal times were kept, say.</summary>
+	public bool HasNoTarget => TargetTime <= 0d;
 
 	public bool TargetAcquired => Status == LevelStatus.Target;
 	public bool SecondAcquired => Status is LevelStatus.Second or LevelStatus.Target;
@@ -399,6 +417,7 @@ public class Level
 	public void SealAttempt()
 	{
 		_attemptTopSpeedKmh = 0d;
+		_attemptTouched = false;
 		BestSplits = BestSplits.Best(AttemptSplits);
 		AttemptSplits = SplitSet.Empty;
 	}
@@ -429,6 +448,7 @@ public class Level
 		_twoWheelsFor = sample.GroundedWheels == 2 ? _twoWheelsFor + seconds : 0d;
 		LongestTwoWheelSeconds = Math.Max(LongestTwoWheelSeconds, _twoWheelsFor);
 		_attemptTopSpeedKmh = Math.Max(_attemptTopSpeedKmh, sample.SpeedKmh);
+		_attemptTouched |= sample.Touched;
 		AirSeconds += sample.Airborne ? seconds : 0d;
 		DistanceMeters += sample.SpeedKmh / 3.6d * seconds;
 		WheelSeconds[Math.Min(Math.Max(sample.GroundedWheels, 0), 4)] += seconds;
@@ -436,12 +456,25 @@ public class Level
 		TrackSurfaces(sample.Surfaces, seconds);
 	}
 
-	/// <summary>A finish with every checkpoint: how many wheels were left, and whether it was a Riolu.</summary>
+	/// <summary>A finish with every checkpoint: how many wheels were left, whether it was a Riolu, and hands-free.</summary>
 	public void NoteFinish(float time, int wheelsLeft)
 	{
+		HandsFreeFinish |= !_attemptTouched;
 		FinishedWithoutWheels |= wheelsLeft == 0;
 		RioluFinish |= Board != null && Board.WorldRecordTime > 0f && time < Board.WorldRecordTime &&
 		               time > _rioluMinSeconds && _attemptTopSpeedKmh <= _rioluTopKmh;
+	}
+
+	/// <summary>The finish crossed with a checkpoint missed. A level without checkpoints cannot miss one.</summary>
+	public void NoteInvalidFinish(int checkpoints)
+	{
+		InvalidFinish |= checkpoints > 0;
+	}
+
+	/// <summary>The level's checkpoints as the game counts them while it is driven.</summary>
+	public void NoteCheckpoints(int count)
+	{
+		Checkpoints = Math.Max(Checkpoints, count);
 	}
 
 	public void RegisterWheelLost()

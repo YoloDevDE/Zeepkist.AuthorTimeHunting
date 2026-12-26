@@ -4,10 +4,11 @@ using AuthorTimeHunting.Util;
 namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
-///     The run came to its end. It is saved and recapped, but the hunt stays: the Run Bar keeps its zero, with
-///     the recap, a restart and the end of the hunt held out under it until one of them is chosen.
+///     The run came to its end. It is saved and recapped at once, the car on the track or not, but the hunt stays:
+///     the Run Bar keeps its zero, with the recap, a restart and the end of the hunt held out under it until one of
+///     them is chosen.
 /// </summary>
-public class StateAthRunOver(AthController controller, bool holdRecap) : AthState(controller)
+public class StateAthRunOver(AthController controller) : AthState(controller)
 {
 	public override void Enter()
 	{
@@ -22,12 +23,6 @@ public class StateAthRunOver(AthController controller, bool holdRecap) : AthStat
 		RunArchive.Save(AthController);
 		AthController.Services.Sounds.RunOver();
 		Logger.LogInfo("StateAthRunOver: The run is over, the hunt waits for a restart or an end.");
-
-		if (holdRecap)
-		{
-			return;
-		}
-
 		AthController.ShowRecap();
 	}
 

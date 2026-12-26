@@ -14,6 +14,9 @@ namespace AuthorTimeHunting.UI.Views;
 /// </summary>
 public static class TrophyCatalog
 {
+	public static readonly TrophyKind FlawlessRun = new("FLAWLESS RUN", TrophyTier.Mythic, UiIcon.Trophy,
+		"Take every level of a hunt, 25 or more, without a single skip - broken levels aside", false);
+
 	public static readonly TrophyKind Yahtzee = new("YAHTZEE", TrophyTier.Mythic, UiIcon.Dice,
 		"5 levels in a row with a world record, an Apex, an Expert, an Author and a Gold - in any order", false);
 
@@ -32,6 +35,15 @@ public static class TrophyCatalog
 	public static readonly TrophyKind JackOfAllTraitsTwo = new("JACK OF ALL TRAITS II", TrophyTier.Mythic,
 		UiIcon.LayersFull, "Drive on every surface in one hunt, each kind of ice on its own", false);
 
+	public static readonly TrophyKind NewBest = new("NEW PB", TrophyTier.Legendary, UiIcon.Award,
+		"Take more targets than ever before under the same rules", false);
+
+	public static readonly TrophyKind StreakFive =
+		new("HOT STREAK V", TrophyTier.Legendary, UiIcon.Lightning, "Take 25 targets in a row", false);
+
+	public static readonly TrophyKind CheckpointCounterFive = new("CHECKPOINT COUNTER V", TrophyTier.Legendary,
+		UiIcon.Flag, "Finish a level with 50 checkpoints or more", false);
+
 	public static readonly TrophyKind JackOfAllTraits = new("JACK OF ALL TRAITS", TrophyTier.Legendary, UiIcon.Layers,
 		"Drive on every surface in one hunt: tarmac, grass, sand, soap, wood, mud and ice", false);
 
@@ -44,11 +56,23 @@ public static class TrophyCatalog
 	public static readonly TrophyKind Purist = new("PURIST", TrophyTier.Legendary, UiIcon.Shield,
 		"Take 15 targets or more and never skip or write a level off", false);
 
+	public static readonly TrophyKind StreakFour =
+		new("HOT STREAK IV", TrophyTier.Epic, UiIcon.Lightning, "Take 15 targets in a row", false);
+
+	public static readonly TrophyKind CheckpointCounterFour = new("CHECKPOINT COUNTER IV", TrophyTier.Epic, UiIcon.Flag,
+		"Finish a level with 20 checkpoints or more", false);
+
 	public static readonly TrophyKind SkyHigh =
 		new("SKY HIGH", TrophyTier.Epic, UiIcon.Cloud, "Beat a medal 3 steps above the hunt's goal", false);
 
 	public static readonly TrophyKind Unbeaten =
 		new("UNBEATEN", TrophyTier.Epic, UiIcon.Gem, "Beat an author time nobody had beaten", false);
+
+	public static readonly TrophyKind StreakThree =
+		new("HOT STREAK III", TrophyTier.Rare, UiIcon.Lightning, "Take 7 targets in a row", false);
+
+	public static readonly TrophyKind CheckpointCounterThree = new("CHECKPOINT COUNTER III", TrophyTier.Rare,
+		UiIcon.Flag, "Finish a level with 15 checkpoints or more", false);
 
 	public static readonly TrophyKind Overtime =
 		new("OVERTIME HERO", TrophyTier.Rare, UiIcon.Alarm, "Take a target after the clock ran out", false);
@@ -57,7 +81,7 @@ public static class TrophyCatalog
 		"Take a target by a thousandth of a second or less", false);
 
 	public static readonly TrophyKind CrushedIt = new("CRUSHED IT", TrophyTier.Epic, UiIcon.Hammer,
-		"Take a target at least 10% faster than the author time", false);
+		"Take a target at least 20% faster than the author time", false);
 
 	public static readonly TrophyKind TopGun = new("TOP GUN", TrophyTier.Epic, UiIcon.Jet,
 		"Break the sound barrier: drive faster than 1235 km/h", false);
@@ -70,6 +94,9 @@ public static class TrophyCatalog
 
 	public static readonly TrophyKind Sightseer = new("SIGHTSEER", TrophyTier.Epic, UiIcon.Binoculars,
 		"Spend 5 minutes in photo mode in one hunt, outside an ATH Pause", false);
+
+	public static readonly TrophyKind NoHands = new("NO HANDS IS CRAZY", TrophyTier.Epic, UiIcon.Feather,
+		"Finish a level without touching anything: no steering, no brake, no arms up", false);
 
 	public static readonly TrophyKind Toboggan = new("TOBOGGAN", TrophyTier.Epic, UiIcon.Snow,
 		"Finish a level with no wheel left", false);
@@ -100,6 +127,18 @@ public static class TrophyCatalog
 
 	public static readonly TrophyKind HateOnFirstSight = new("HATE ON FIRST SIGHT", TrophyTier.Rare, UiIcon.Heartbreak,
 		"Skip a level within 10 seconds of arriving on it", true);
+
+	public static readonly TrophyKind StreakTwo =
+		new("HOT STREAK II", TrophyTier.Uncommon, UiIcon.Lightning, "Take 5 targets in a row", false);
+
+	public static readonly TrophyKind WorthIt = new("WORTH IT", TrophyTier.Rare, UiIcon.Skip,
+		"Spend a free skip on a long level: an author time of 1:30 or more", false) { Sticker = UiMedal.Supercoin };
+
+	public static readonly TrophyKind CheckpointCounterTwo = new("CHECKPOINT COUNTER II", TrophyTier.Uncommon,
+		UiIcon.Flag, "Finish a level with 10 checkpoints or more", false);
+
+	public static readonly TrophyKind AnyPercent = new("ANY%", TrophyTier.Uncommon, UiIcon.Wider,
+		"Cross the finish with a checkpoint missed - it counts for nothing, but it was fast", false);
 
 	public static readonly TrophyKind AboveGoal =
 		new("ABOVE AND BEYOND", TrophyTier.Uncommon, UiIcon.Rocket, "Beat a medal above the hunt's goal", false);
@@ -136,6 +175,9 @@ public static class TrophyCatalog
 
 	public static readonly TrophyKind GgEz =
 		new("GG EZ", TrophyTier.Uncommon, UiIcon.One, "Take a target on the first attempt", false);
+
+	public static readonly TrophyKind CheckpointCounter = new("CHECKPOINT COUNTER", TrophyTier.Common, UiIcon.Flag,
+		"Finish a level with 5 checkpoints or more", false);
 
 	public static readonly TrophyKind Streak =
 		new("HOT STREAK", TrophyTier.Common, UiIcon.Lightning, "Take 3 targets in a row", false);
@@ -189,6 +231,15 @@ public static class TrophyCatalog
 	public static readonly TrophyKind MostPlayedAuthor = new("MOST PLAYED AUTHOR", TrophyTier.Stats, UiIcon.People,
 		"The mapper whose levels came up the most", false);
 
+	public static readonly TrophyKind TotalCheckpoints =
+		new("CHECKPOINTS", TrophyTier.Stats, UiIcon.Flag, "Every checkpoint of every level in this hunt", false);
+
+	public static readonly TrophyKind MostCheckpoints =
+		new("MOST CHECKPOINTS", TrophyTier.Stats, UiIcon.Flag, "The level with the most checkpoints", false);
+
+	public static readonly TrophyKind FewestCheckpoints =
+		new("FEWEST CHECKPOINTS", TrophyTier.Stats, UiIcon.Flag, "The level with the fewest checkpoints", false);
+
 	public static readonly TrophyKind MostCrashes =
 		new("MOST CRASHES", TrophyTier.Stats, UiIcon.Octagon, "The level you crashed on the most", false);
 
@@ -230,14 +281,19 @@ public static class TrophyCatalog
 
 	public static readonly IReadOnlyList<TrophyKind> All =
 	[
-		Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia,
-		JackOfAllTraits, JacksonFive, BigThree, PhotoFinish, Purist, Comeback,
-		SkyHigh, Unbeaten, CrushedIt, TopGun, FirstHunt, Toboggan, Sightseer,
+		FlawlessRun, Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia,
+		JackOfAllTraits, JacksonFive, BigThree, PhotoFinish, Purist, Comeback, NewBest, StreakFive,
+		CheckpointCounterFive,
+		SkyHigh, Unbeaten, CrushedIt, TopGun, FirstHunt, NoHands, Toboggan, Sightseer, StreakFour, CheckpointCounterFour,
 		Overtime, Archaeologist, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateOnFirstSight, Sleeptime,
+		StreakThree, CheckpointCounterThree, WorthIt,
 		AboveGoal, Pioneer, NeverGiveUp, Spotless, FanClub, NightOwl, GgEz, OwnMap, Stubborn, Haunted,
+		StreakTwo, CheckpointCounterTwo, AnyPercent,
 		Streak, Globetrotter, RunnerUp, TimeSink, SkipHappy, WrittenOff, Crashes, Wheels, Flatliner, StayHydrated,
+		CheckpointCounter,
 		ClosestWin, BiggestWin, Speedrun, TopSpeed, SoClose, TriesPerTarget, TimePerTarget, FewestTries, TimeWasted,
-		MostPlayedAuthor, MostCrashes, LongestAirtime, Distance, SurfacesDriven, OnWheels
+		MostPlayedAuthor, MostCrashes, LongestAirtime, Distance, SurfacesDriven, OnWheels, TotalCheckpoints,
+		MostCheckpoints, FewestCheckpoints
 	];
 
 	/// <summary>Every trophy the collection shows and counts: all of them, the stats aside.</summary>

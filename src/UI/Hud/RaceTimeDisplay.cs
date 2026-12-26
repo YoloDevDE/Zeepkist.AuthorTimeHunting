@@ -160,6 +160,9 @@ public class RaceTimeDisplay : IDisposable
 		_behaviour.Bind(this);
 	}
 
+	/// <summary>The medal pictures and the check, for any text of the game that should show them.</summary>
+	public MedalSpriteAsset Medals => _medals;
+
 	public IHuntRun ActiveRun
 	{
 		get;

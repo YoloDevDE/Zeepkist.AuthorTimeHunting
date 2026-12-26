@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.UI.Hud;
 
-/// <summary>Which checkpoints the splits list, as the first button beside them steps through them.</summary>
+/// <summary>Which checkpoints the splits list, as the Level Card options pick them.</summary>
 public enum SplitRowMode
 {
 	/// <summary>Every checkpoint, seven at a time around the car, and the finish.</summary>

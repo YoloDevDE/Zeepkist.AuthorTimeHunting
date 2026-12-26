@@ -499,6 +499,11 @@ public class PlayPage
 	{
 		PlayKind kind = Kind(registry);
 
+		if (kind == PlayKind.AdjustUi)
+		{
+			return [];
+		}
+
 		if (kind != PlayKind.Customize)
 		{
 			return registry.Groups.Where(group => group.Multiplayer == (kind == PlayKind.Multiplayer))
@@ -589,8 +594,11 @@ public class PlayPage
 		_refocusCategory = true;
 	}
 
+	/// <summary>Adjust UI becomes the picked kind, so the kind picked before lets go and its categories go away.</summary>
 	private void PointAdjustUi(ImGui gui, CardState state)
 	{
+		_kind = PlayKind.AdjustUi;
+		_category = null;
 		Show(KindKey(PlayKind.AdjustUi), () => AdjustUiDetail(gui));
 
 		if (state != CardState.Pressed)
@@ -817,6 +825,11 @@ public class PlayPage
 	/// <returns>True when a pressed mode can start right away.</returns>
 	private bool DrawModes(ImGui gui, GamemodeRegistry registry, UiColumn rows)
 	{
+		if (Kind(registry) == PlayKind.AdjustUi)
+		{
+			return false;
+		}
+
 		string category = Category(registry);
 
 		if (category == _customKey)
@@ -852,6 +865,12 @@ public class PlayPage
 	{
 		if (_shown != null)
 		{
+			return _shown;
+		}
+
+		if (Kind(registry) == PlayKind.AdjustUi)
+		{
+			_shown = AdjustUiDetail(gui);
 			return _shown;
 		}
 

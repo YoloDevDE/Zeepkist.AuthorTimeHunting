@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Hud;
@@ -28,12 +29,15 @@ public class RankingRow
 
 	public Color Colour { get; }
 
-	/// <summary>Whether the row shows a position: players with a time do, medals do not.</summary>
+	/// <summary>Whether the row shows its position: a player's place or medal, a medal its picture or check.</summary>
 	public bool Ranked { get; }
 
 	public double Sort { get; }
 
 	public bool IsEmpty => SteamId == 0UL && Name == "";
+
+	/// <summary>Who the row is, wherever it stands: a player by Steam id, a medal by its name.</summary>
+	public string Id => SteamId != 0UL ? SteamId.ToString(CultureInfo.InvariantCulture) : Name;
 
 	/// <summary>The row as the game drew it, sorted by <paramref name="sort" />.</summary>
 	public static RankingRow Of(GUI_OnlineLeaderboardPosition row, double sort)

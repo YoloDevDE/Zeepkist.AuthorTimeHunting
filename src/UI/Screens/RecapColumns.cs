@@ -17,6 +17,11 @@ public class RecapColumns
 	/// <summary>How much of the page's width the left column takes.</summary>
 	private const float _sideShare = 0.26f;
 
+	/// <summary>How tall Back is in the left column, in rows, and how much of the column's width it takes.</summary>
+	private const float _backRows = 1.4f;
+
+	private const float _backShare = 0.5f;
+
 	private readonly ResultsScreen _results;
 
 	/// <summary>How tall the page was last frame, so the menu scrolls as far as it reaches.</summary>
@@ -62,10 +67,13 @@ public class RecapColumns
 		ImRect area = gui.AddLayoutRect(gui.GetLayoutWidth(), Mathf.Max(gui.GetLayoutHeight(), _contentHeight));
 
 		DrawSide(gui, side);
-		DrawContent(gui, new ImRect(side.Right + gap, area.Y, area.Right - side.Right - gap, area.H));
+		DrawContent(gui, new ImRect(side.Right + gap, area.Y, area.Right - side.Right - gap, area.H), view.Top);
 	}
 
-	/// <summary>When and what the run was and what it came to.</summary>
+	/// <summary>
+	///     When and what the run was and what it came to, Share, and Back while a level or a trophy's levels are open:
+	///     they stay here while the page scrolls.
+	/// </summary>
 	private void DrawSide(ImGui gui, ImRect side)
 	{
 		UiColumn rows = new(side, gui.GetRowHeight());
@@ -75,13 +83,44 @@ public class RecapColumns
 			text * 1.4f, 0f);
 		UiText.Draw(gui, _report.Kicker, Color.Style.Text.Muted, rows.Row(1f), text, 0f);
 		UiText.Draw(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, rows.Row(1.2f), text * 1.2f, 0f);
+		rows.Space(1f);
+		DrawShare(gui, rows.Row(_backRows));
+		rows.Space(0.4f);
+		DrawBack(gui, rows.Row(_backRows));
+	}
+
+	/// <summary>Shares the run as a picture and a Discord text, the way Share on the recap after a run does.</summary>
+	private void DrawShare(ImGui gui, ImRect row)
+	{
+		if (!UiWidgets.IconButton(gui, new ImRect(row.X, row.Y, row.W * _backShare, row.H), UiIcon.People, "Share",
+			    Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.Recap.SharePast(_report);
+	}
+
+	private void DrawBack(ImGui gui, ImRect row)
+	{
+		if (!_results.Drilled)
+		{
+			return;
+		}
+
+		if (!UiWidgets.BackButton(gui, new ImRect(row.X, row.Y, row.W * _backShare, row.H)))
+		{
+			return;
+		}
+
+		_results.StepBack();
 	}
 
 	/// <summary>
 	///     The page in its own column, which scrolls with the menu while the left column stays. The d-pad does not
 	///     leave it; B does.
 	/// </summary>
-	private void DrawContent(ImGui gui, ImRect content)
+	private void DrawContent(ImGui gui, ImRect content, float viewTop)
 	{
 		UiFocus.Fence(content);
 		gui.Layout.Push(ImAxis.Vertical, content);
@@ -89,7 +128,7 @@ public class RecapColumns
 		try
 		{
 			FocusContent();
-			_results.DrawPage(gui);
+			_results.DrawPage(gui, viewTop);
 			_contentHeight = gui.Layout.GetContentRect().H;
 		}
 		finally

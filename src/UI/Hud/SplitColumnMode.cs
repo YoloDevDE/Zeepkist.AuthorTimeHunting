@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.UI.Hud;
 
-/// <summary>Which numbers the splits show for a checkpoint, as the second button beside them steps through them.</summary>
+/// <summary>Which numbers the splits show for a checkpoint, as the Level Card options pick them.</summary>
 public enum SplitColumnMode
 {
 	/// <summary>The time over the one to beat, the difference, the speed over the one to beat.</summary>

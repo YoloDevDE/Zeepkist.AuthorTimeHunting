@@ -108,6 +108,7 @@ public class SettingsPage
 				return false;
 			case SettingsTab.Developer:
 				UiFields.Toggle(gui, "Debug Logs", config.DebugLogs);
+				DevModeSettings.Draw(gui);
 				Heading(gui, "DO NOT TOUCH! Only if you know what you are doing!");
 				UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl);
 				UiFields.Text(gui, "GTR URL", config.GtrUrl);

@@ -36,23 +36,41 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 
 	/// <summary>
 	///     Queues the next level first, so a level written off right away still has one to skip to, then writes
-	///     the level off the way the Broken button does when its medals cannot be earned in order.
+	///     the level off the way the Broken button does when it has no time to hunt or its medals cannot be earned
+	///     in order.
 	/// </summary>
 	private async Task StartRoundAsync()
 	{
 		await AddLevelAsync();
 
 		Level level = AthController.Ctx.CurrentLevel;
+		string reason = WriteOffReason(level);
 
-		if (level == null || !level.HasImpossibleMedals)
+		if (reason == null)
 		{
 			return;
 		}
 
 		Logger.LogWarning(
-			$"StateAthWaitingForFirstRun: '{level.Name}' has gold {level.GoldTime} under author {level.AuthorTime}, writing it off as broken.");
-		FrogNotification.Warn("Gold is faster than the author time - skipped as broken", 4f);
+			$"StateAthWaitingForFirstRun: '{level.Name}' (author {level.AuthorTime}, gold {level.GoldTime}): {reason}, writing it off as broken.");
+		FrogNotification.Warn($"{reason} - skipped as broken", 4f);
 		AthRequests.SkipBroken();
+	}
+
+	/// <summary>Why the level cannot be hunted, or null when it can.</summary>
+	private static string WriteOffReason(Level level)
+	{
+		if (level == null)
+		{
+			return null;
+		}
+
+		if (level.HasNoTarget)
+		{
+			return "This level has no medal times";
+		}
+
+		return level.HasImpossibleMedals ? "Gold is faster than the author time" : null;
 	}
 
 	/// <summary>Asks GTR about the level once, on arrival, before the player's own runs can change its record.</summary>

@@ -80,7 +80,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		if (AthController.Ctx.Overtime)
 		{
-			phase.RunOutUntilRespawn();
+			phase.RunOut();
 			return;
 		}
 
@@ -115,6 +115,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		_worstFrame = Mathf.Max(_worstFrame, Time.unscaledDeltaTime);
 		AthController.Ctx.CurrentLevel.TrackSplits(GameStateObserver.CurrentSplits);
 		AthController.Ctx.CurrentLevel.TrackDriving(GameStateObserver.CurrentDriving, Time.deltaTime);
+		AthController.Ctx.CurrentLevel.NoteCheckpoints(GameStateObserver.CheckpointCount);
 
 		if (AthController.Ctx.Overtime)
 		{
@@ -151,9 +152,14 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 	}
 
-	/// <summary>A finish with a checkpoint missed counts for nothing, but stops the clock where the rules say so.</summary>
+	/// <summary>
+	///     A finish with a checkpoint missed counts for nothing but ANY%, and stops the clock where the rules say
+	///     so.
+	/// </summary>
 	private void CrossedWithoutCheckpoints()
 	{
+		AthController.Ctx.CurrentLevel.NoteInvalidFinish(GameStateObserver.CheckpointCount);
+
 		if (AthController.Ctx.Settings.FinishPause != FinishPause.FinishLine)
 		{
 			Logger.LogInfo(
@@ -184,14 +190,14 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		if (!AthController.Ctx.Settings.Overtime)
 		{
 			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out and the mode has no overtime, the run is over.");
-			phase.RunOutUntilRespawn();
+			phase.RunOut();
 			return;
 		}
 
 		if (TargetGone())
 		{
 			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out past the author time, the run is over.");
-			phase.RunOutUntilRespawn();
+			phase.RunOut();
 			return;
 		}
 
@@ -209,7 +215,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		Logger.LogInfo("StateAthWaitingForFinish: The target is out of reach in overtime, the run is over.");
-		phase.RunOutUntilRespawn();
+		phase.RunOut();
 	}
 
 	private bool TargetGone()

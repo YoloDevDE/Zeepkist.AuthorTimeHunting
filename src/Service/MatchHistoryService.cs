@@ -16,13 +16,13 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class MatchHistoryService
 {
-	/// <summary>The file's name in the mod's storage, without its extension.</summary>
-	private const string _name = "history";
-
 	/// <summary>Where the history was kept before it moved into the mod's storage.</summary>
 	private const string _legacyFileName = "AuthorTimeHunting.history.json";
 
 	private const int _maxRecords = 200;
+
+	/// <summary>The file's name in the mod's storage, without its extension.</summary>
+	private readonly string _name = Developer.File("history");
 
 	private readonly IModStorage _storage;
 

@@ -1,6 +1,7 @@
 ﻿using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
+using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Screens;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -46,8 +47,9 @@ public class Plugin : BaseUnityPlugin
 
 	private void Awake()
 	{
+		Developer.Load(this);
 		ProgressArchive.MoveOnce(Config);
-		MyConfig = new PluginConfig(Config);
+		MyConfig = new PluginConfig(Developer.Config(Config));
 		RunBarPicker.Register(this);
 		ConfigureSettingsTabs();
 		InitializeHarmony();
@@ -55,11 +57,26 @@ public class Plugin : BaseUnityPlugin
 		Logger.LogInfo($"Plugin {MyPluginInfo.PLUGIN_GUID} is loaded!");
 	}
 
+	private void Update()
+	{
+		FollowEnabled();
+		SampleFrameCost();
+		LiveRankingMedals.Refresh();
+		RankingMotion.Animate();
+	}
+
+	private void OnDestroy()
+	{
+		TurnOff();
+		_harmony?.UnpatchSelf();
+		_harmony = null;
+	}
+
 	/// <summary>
 	///     The setting is followed here rather than when it changes, because it can be changed from inside one of
 	///     the windows that turning ATH off takes away.
 	/// </summary>
-	private void Update()
+	private void FollowEnabled()
 	{
 		bool enabled = MyConfig.Enabled.Value;
 
@@ -75,13 +92,6 @@ public class Plugin : BaseUnityPlugin
 		}
 
 		TurnOff();
-	}
-
-	private void OnDestroy()
-	{
-		TurnOff();
-		_harmony?.UnpatchSelf();
-		_harmony = null;
 	}
 
 	private void TurnOn()
@@ -141,6 +151,17 @@ public class Plugin : BaseUnityPlugin
 		Services = null;
 
 		Logger.LogInfo("ATH is off.");
+	}
+
+	/// <summary>Only measured while Devmode shows the numbers.</summary>
+	private void SampleFrameCost()
+	{
+		if (Services == null || !Developer.ShowDebugInfo)
+		{
+			return;
+		}
+
+		Services.FrameCost.Sample();
 	}
 
 	private void AddDrawers()

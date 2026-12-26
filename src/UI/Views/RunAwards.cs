@@ -75,8 +75,32 @@ public static class RunAwards
 
 	private const int _globetrotterAuthors = 10;
 
+	/// <summary>How long a level's author time is, in seconds, for a free skip on it to be worth it.</summary>
+	private const double _worthItSeconds = 90d;
+
+	/// <summary>How many targets a flawless run needs, every level of it taken.</summary>
+	private const int _flawlessTargets = 25;
+
 	/// <summary>A level made this many years ago is a find.</summary>
 	private const int _archaeologyYears = 5;
+
+	/// <summary>A share that rounds to nothing yet is not nothing: it was driven, just a little.</summary>
+	private const string _underOnePercent = "<1%";
+
+	/// <summary>The hot streaks, each with the targets in a row it needs - like killstreaks.</summary>
+	private static readonly (int Targets, TrophyKind Kind)[] _streaks =
+	[
+		(25, TrophyCatalog.StreakFive), (15, TrophyCatalog.StreakFour), (7, TrophyCatalog.StreakThree),
+		(5, TrophyCatalog.StreakTwo), (3, TrophyCatalog.Streak)
+	];
+
+	/// <summary>The checkpoint counters, each with the checkpoints a finished level needs for it.</summary>
+	private static readonly (int Checkpoints, TrophyKind Kind)[] _checkpointCounters =
+	[
+		(50, TrophyCatalog.CheckpointCounterFive), (20, TrophyCatalog.CheckpointCounterFour),
+		(15, TrophyCatalog.CheckpointCounterThree), (10, TrophyCatalog.CheckpointCounterTwo),
+		(5, TrophyCatalog.CheckpointCounter)
+	];
 
 	public static IReadOnlyList<RunAward> Build(AthCtx ctx)
 	{
@@ -101,6 +125,8 @@ public static class RunAwards
 
 	private static void AddTrophies(List<RunAward> awards, RunStatistics stats, AthCtx ctx, string goal)
 	{
+		AddFlawlessRun(awards, stats);
+		AddNewBest(awards, ctx);
 		AddYahtzee(awards, stats);
 		AddHitman(awards, stats);
 		AddJackOfAllTraits(awards, stats);
@@ -114,6 +140,10 @@ public static class RunAwards
 		AddOvertime(awards, ctx, goal);
 		AddCrushedIt(awards, stats);
 		AddTopGun(awards, stats);
+		AddNoHands(awards, stats);
+		AddCheckpointCounter(awards, stats);
+		AddWorthIt(awards, stats);
+		AddAnyPercent(awards, stats);
 		AddToboggan(awards, stats);
 		AddSightseer(awards, ctx);
 		AddComeback(awards, stats);
@@ -169,6 +199,9 @@ public static class RunAwards
 		AddDistance(awards, stats);
 		AddSurfaces(awards, stats);
 		AddOnWheels(awards, stats);
+		AddTotalCheckpoints(awards, stats);
+		AddMostCheckpoints(awards, stats);
+		AddFewestCheckpoints(awards, stats);
 	}
 
 	private static void AddYahtzee(List<RunAward> awards, RunStatistics stats)
@@ -233,7 +266,7 @@ public static class RunAwards
 	/// <summary>The very first hunt, wherever and however it was played: the collection has nothing yet.</summary>
 	private static void AddFirstHunt(List<RunAward> awards)
 	{
-		if (Plugin.Instance.Services.Trophies.Of(TrophyCatalog.FirstHunt.Title) != null)
+		if (Plugin.Instance.Services.Trophies.Records.Any(record => record.Title == TrophyCatalog.FirstHunt.Title))
 		{
 			return;
 		}
@@ -369,6 +402,45 @@ public static class RunAwards
 	}
 
 	/// <summary>The share on all four wheels big, and every other number of wheels under it.</summary>
+	private static void AddTotalCheckpoints(List<RunAward> awards, RunStatistics stats)
+	{
+		int checkpoints = stats.TotalCheckpoints;
+
+		if (checkpoints <= 0)
+		{
+			return;
+		}
+
+		awards.Add(new RunAward(TrophyCatalog.TotalCheckpoints, UiNumbers.Text(checkpoints),
+			"checkpoints on the levels of this hunt", "", [], TrophyCatalog.ColorOf(TrophyTier.Stats)));
+	}
+
+	private static void AddMostCheckpoints(List<RunAward> awards, RunStatistics stats)
+	{
+		Level level = stats.MostCheckpoints;
+
+		if (level == null || level.Checkpoints <= 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevel(TrophyCatalog.MostCheckpoints, UiNumbers.Text(level.Checkpoints), "checkpoints on one level",
+			level, TrophyCatalog.ColorOf(TrophyTier.Stats)));
+	}
+
+	private static void AddFewestCheckpoints(List<RunAward> awards, RunStatistics stats)
+	{
+		Level level = stats.FewestCheckpoints;
+
+		if (level == null)
+		{
+			return;
+		}
+
+		awards.Add(OnLevel(TrophyCatalog.FewestCheckpoints, UiNumbers.Text(level.Checkpoints),
+			"checkpoints on one level", level, TrophyCatalog.ColorOf(TrophyTier.Stats)));
+	}
+
 	private static void AddOnWheels(List<RunAward> awards, RunStatistics stats)
 	{
 		double[] wheels = stats.WheelTotals;
@@ -586,6 +658,61 @@ public static class RunAwards
 		awards.Add(OnLevels(TrophyCatalog.PhotoFinish, "targets taken by a thousandth or less", "", levels));
 	}
 
+	private static void AddNoHands(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.HandsFreeLevels;
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.NoHands, "levels finished without touching anything", "", levels));
+	}
+
+	/// <summary>
+	///     Every checkpoint counter up to the biggest the hunt reached, each on the levels finished for it, so no tier
+	///     of it is missing from the collection.
+	/// </summary>
+	private static void AddCheckpointCounter(List<RunAward> awards, RunStatistics stats)
+	{
+		foreach ((int checkpoints, TrophyKind kind) in _checkpointCounters)
+		{
+			List<Level> levels = stats.FinishedWithCheckpoints(checkpoints);
+
+			if (levels.Count == 0)
+			{
+				continue;
+			}
+
+			awards.Add(OnLevels(kind, $"levels finished with {checkpoints} checkpoints or more", "", levels));
+		}
+	}
+
+	private static void AddAnyPercent(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.InvalidFinishes;
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.AnyPercent, "finishes with a checkpoint missed", "", levels));
+	}
+
+	private static void AddWorthIt(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.LongFreeSkips(_worthItSeconds);
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.WorthIt, "long levels skipped for free", "", levels));
+	}
+
 	private static void AddCrushedIt(List<RunAward> awards, RunStatistics stats)
 	{
 		List<Level> levels = stats.CrushedLevels;
@@ -595,7 +722,7 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.CrushedIt, "targets 10% under the author time", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.CrushedIt, "targets 20% under the author time", "", levels));
 	}
 
 	private static void AddTopGun(List<RunAward> awards, RunStatistics stats)
@@ -745,17 +872,46 @@ public static class RunAwards
 			Uids(levels), Color.Style.Status.Positive));
 	}
 
+	/// <summary>
+	///     Every hot streak up to the longest the hunt reached, so no tier of it is missing from the collection.
+	/// </summary>
 	private static void AddStreak(List<RunAward> awards, RunStatistics stats)
 	{
 		List<Level> streak = stats.LongestAuthorStreak;
 
-		if (streak.Count < _habit)
+		foreach ((int targets, TrophyKind kind) in _streaks)
+		{
+			if (streak.Count < targets)
+			{
+				continue;
+			}
+
+			awards.Add(new RunAward(kind, UiNumbers.Text(streak.Count), "levels taken in a row", "", Uids(streak),
+				TrophyCatalog.ColorOf(kind.Tier)));
+		}
+	}
+
+	private static void AddNewBest(List<RunAward> awards, AthCtx ctx)
+	{
+		if (!ctx.NewBest)
 		{
 			return;
 		}
 
-		awards.Add(new RunAward(TrophyCatalog.Streak, UiNumbers.Text(streak.Count), "levels taken in a row", "", Uids(streak),
-			Color.Style.Status.Positive));
+		awards.Add(new RunAward(TrophyCatalog.NewBest, UiNumbers.Text(ctx.AuthorMedals),
+			"targets - more than ever under these rules", "", [], TrophyCatalog.ColorOf(TrophyTier.Legendary)));
+	}
+
+	private static void AddFlawlessRun(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.FlawlessLevels;
+
+		if (levels.Count < _flawlessTargets)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.FlawlessRun, "levels taken, not one skipped", "", levels));
 	}
 
 	/// <summary>The closest target taken, and the one beaten by the most when that is another level.</summary>
@@ -998,7 +1154,14 @@ public static class RunAwards
 
 	private static string Percent(double share)
 	{
-		return $"{Math.Round(share * 100d).ToString(CultureInfo.InvariantCulture)}%";
+		double percent = Math.Round(share * 100d);
+
+		if (percent == 0d && share > 0d)
+		{
+			return _underOnePercent;
+		}
+
+		return $"{percent.ToString(CultureInfo.InvariantCulture)}%";
 	}
 
 	/// <summary>Seconds as minutes and seconds, the way the clock reads.</summary>

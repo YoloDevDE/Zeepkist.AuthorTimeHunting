@@ -24,7 +24,7 @@ public class TrophyReveal
 	private const float _appearSeconds = 0.35f;
 
 	/// <summary>How long a tier stays once its last card has come.</summary>
-	private const float _holdSeconds = 3.5f;
+	private const float _holdSeconds = 2f;
 
 	/// <summary>How long a Legendary tier's spotlight plays before its cards come.</summary>
 	private const float _spotlightSeconds = 1.4f;
@@ -36,8 +36,8 @@ public class TrophyReveal
 	/// <summary>The heading's rows: the tier's name and the count under it.</summary>
 	private const float _headingRows = 3.2f;
 
-	/// <summary>The rows under the cards: the trophy's line, what comes next with its bar, and the tiers' dots.</summary>
-	private const float _footRows = 5f;
+	/// <summary>The rows under the cards: what comes next with its bar, and the tiers' dots.</summary>
+	private const float _footRows = 2.8f;
 
 	/// <summary>How fast the spotlight's rays turn, in degrees a second.</summary>
 	private const float _raySpeed = 12f;
@@ -66,17 +66,6 @@ public class TrophyReveal
 
 	/// <summary>How many cards of the tier on show have had their cling.</summary>
 	private int _announced;
-
-	/// <summary>How long a card of the tier on show was pointed at: the tier waits that much longer.</summary>
-	private float _held;
-
-	/// <summary>The card under the pointer or the focus this frame, and where it is; null for none.</summary>
-	private RunAward _pointed;
-
-	private ImRect _pointedRect;
-
-	/// <summary>A card of the tier on show was pressed this frame: the next tier comes.</summary>
-	private bool _pressed;
 
 	private float _shownAt;
 
@@ -122,8 +111,9 @@ public class TrophyReveal
 	}
 
 	/// <summary>
-	///     The tier on show in the middle of the page. It moves on by itself once it has been held long enough, and
-	///     waits while a card is pointed at, so it can be read.
+	///     The tier on show in the middle of the page. It moves on by itself once it has been held long enough. The
+	///     cards only show: a mouse resting on one or the focus cannot hold the reveal up - the overview is for
+	///     reading them.
 	/// </summary>
 	public void Draw(ImGui gui, ImRect page)
 	{
@@ -134,7 +124,7 @@ public class TrophyReveal
 
 		List<RunAward> awards = _tiers[_tier];
 		TrophyTier tier = awards[0].Kind.Tier;
-		float progress = (Time.unscaledTime - _shownAt - _held) / TierSeconds(tier, awards.Count);
+		float progress = (Time.unscaledTime - _shownAt) / TierSeconds(tier, awards.Count);
 		float since = Time.unscaledTime - _shownAt - Hush(tier);
 		float cards = since - CardsDelay(tier);
 
@@ -155,21 +145,11 @@ public class TrophyReveal
 		ImRect grid = Grid(gui, stage, awards.Count, columns);
 		ImRect heading = new(stage.X, grid.Top, stage.W, gui.GetRowHeight() * _headingRows);
 
-		_pointed = null;
 		DrawSpotlight(gui, page, tier, since);
 		DrawHeading(gui, heading, awards, since);
 		Announce(DrawCards(gui, grid, awards, cards, columns));
 		DrawFoot(gui, stage, grid, tier, progress);
 		DrawFlash(gui, page, tier, since);
-		AwardsPanel.Zoom(gui, _pointedRect, _pointed);
-		Hold();
-
-		if (!_pressed)
-		{
-			return;
-		}
-
-		Next();
 	}
 
 	private void Show(int tier)
@@ -177,8 +157,6 @@ public class TrophyReveal
 		_tier = tier;
 		_shownAt = Time.unscaledTime;
 		_announced = 0;
-		_held = 0f;
-		_pressed = false;
 
 		if (Done)
 		{
@@ -258,36 +236,23 @@ public class TrophyReveal
 		return HudSounds.MythicFinalHitSeconds - HudSounds.MythicClimaxSeconds + _holdSeconds;
 	}
 
-	private void Hold()
-	{
-		if (_pointed == null)
-		{
-			return;
-		}
-
-		_held += Time.unscaledDeltaTime;
-	}
-
-	/// <summary>Under the cards: the line of the card pointed at, what comes next with a bar filling up to it, the dots.</summary>
+	/// <summary>Under the cards: what comes next with a bar filling up to it, and the dots.</summary>
 	private void DrawFoot(ImGui gui, ImRect page, ImRect grid, TrophyTier tier, float progress)
 	{
 		float row = gui.GetRowHeight();
 		float gap = gui.Style.Layout.Spacing * 2f;
-		float infoHeight = AwardsPanel.InfoHeight(gui);
-		ImRect info = new(page.X, grid.Y - gap - infoHeight, page.W, infoHeight);
-		ImRect next = new(page.X, info.Y - gap - row, page.W, row);
+		ImRect next = new(page.X, grid.Y - gap - row, page.W, row);
 
-		AwardsPanel.DrawInfo(gui, info, _pointed);
 		DrawNext(gui, next, grid.W, tier, progress);
 		DrawDots(gui, page, next.Y - gap);
 	}
 
-	/// <summary>What comes after this tier, and a bar under it filling up until it does. Held while a card is pointed at.</summary>
+	/// <summary>What comes after this tier, and a bar under it filling up until it does.</summary>
 	private void DrawNext(ImGui gui, ImRect rect, float width, TrophyTier tier, float progress)
 	{
 		float text = gui.Style.Layout.TextSize;
 		float thickness = text * 0.35f;
-		string label = _pointed != null ? "HELD WHILE YOU READ" : $"NEXT: {NextName()}";
+		string label = $"NEXT: {NextName()}";
 		ImRect words = new(rect.X, rect.Y + thickness * 2f, rect.W, rect.H - thickness * 2f);
 		ImRect track = new(rect.Center.x - width * 0.5f, rect.Y, width, thickness);
 
@@ -449,11 +414,7 @@ public class TrophyReveal
 			float x = grid.X + i % columns * (width + gap);
 			float top = grid.Top - i / columns * (height + gap);
 			ImRect rect = new(x, top - height, width, height);
-			CardState state = TrophyCard.DrawAward(gui, rect, awards[i], UiMotion.Ease(appear));
-
-			_pressed |= state == CardState.Pressed;
-			_pointed = state == CardState.Idle ? _pointed : awards[i];
-			_pointedRect = state == CardState.Idle ? _pointedRect : rect;
+			TrophyCard.DrawStill(gui, rect, awards[i], UiMotion.Ease(appear));
 		}
 
 		return shown;

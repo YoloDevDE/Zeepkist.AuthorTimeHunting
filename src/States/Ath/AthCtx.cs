@@ -79,6 +79,15 @@ public class AthCtx
 
 	public int AvaiableFreeSkips { get; set; }
 
+	/// <summary>
+	///     Whether the run took more targets than any finished run before it under the same rules, worked out once
+	///     as it is archived - before it is in the history to compare with.
+	/// </summary>
+	public bool NewBest { get; set; }
+
+	/// <summary>A Devmode cheat touched the run: it stays out of the real history and trophies.</summary>
+	public bool Cheated { get; set; }
+
 	public bool IsPaused { get; private set; }
 
 	/// <summary>The longest ATH Pause of the run, in seconds.</summary>

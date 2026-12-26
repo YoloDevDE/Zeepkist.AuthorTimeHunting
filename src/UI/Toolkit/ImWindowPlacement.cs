@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Imui.Core;
 using UnityEngine;
 
@@ -17,10 +18,17 @@ public enum ImWindowAnchor
 
 /// <summary>
 ///     Places an Imui window the first time it appears and then only sizes it, so a window the player dragged
-///     somewhere stays where they put it while it grows and shrinks with what it holds.
+///     somewhere stays where they put it while it grows and shrinks with what it holds. A window the screen's edge
+///     pushed aside - the ZeepSDK top bar sliding in - goes back once there is room again.
 /// </summary>
 public static class ImWindowPlacement
 {
+	/// <summary>Where each window would be with the whole screen to itself, before it is kept on the screen.</summary>
+	private static readonly Dictionary<uint, ImRect> _wanted = new();
+
+	/// <summary>Where each window was put last, so a rect that differs from it was dragged there.</summary>
+	private static readonly Dictionary<uint, ImRect> _placed = new();
+
 	public static ImRect PlaceAutoSized(ImGui gui, ReadOnlySpan<char> title, float width, float height,
 		ImWindowAnchor anchor)
 	{
@@ -56,18 +64,35 @@ public static class ImWindowPlacement
 	/// <summary>
 	///     Imui only takes a movable window's rect the frame it is created, so the new size is written into the
 	///     window's own state. The top edge stays put and the window grows downward, and toward the side it is not
-	///     anchored to: a window anchored right keeps its right edge.
+	///     anchored to: a window anchored right keeps its right edge. It is sized from where it wants to be, not from
+	///     where the screen's edge last pushed it.
 	/// </summary>
 	private static ImRect Resize(ImGui gui, uint windowId, float width, float height, ImRect screen, float margin,
 		bool keepRight)
 	{
-		ImRect existing = gui.WindowManager.GetWindowState(windowId).Rect;
-		float x = keepRight ? existing.Right - width : existing.X;
-		ImRect resized = Clamp(new ImRect(x, existing.Top - height, width, height), screen, margin);
+		ImRect wanted = Wanted(windowId, gui.WindowManager.GetWindowState(windowId).Rect);
+		float x = keepRight ? wanted.Right - width : wanted.X;
+		ImRect sized = new(x, wanted.Top - height, width, height);
+		ImRect resized = Clamp(sized, screen, margin);
 
+		_wanted[windowId] = sized;
+		_placed[windowId] = resized;
 		gui.WindowManager.GetWindowState(windowId).Rect = resized;
 
 		return resized;
+	}
+
+	/// <summary>Where the window wants to be: where it was dragged, or else where it was before it was pushed.</summary>
+	private static ImRect Wanted(uint windowId, ImRect existing)
+	{
+		bool moved = !_placed.TryGetValue(windowId, out ImRect placed) || placed != existing;
+
+		if (moved || !_wanted.TryGetValue(windowId, out ImRect wanted))
+		{
+			return existing;
+		}
+
+		return wanted;
 	}
 
 	private static bool KeepsRight(ImWindowAnchor anchor)

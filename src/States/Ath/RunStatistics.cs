@@ -28,7 +28,7 @@ public class RunStatistics
 	/// <summary>How close a photo finish is, in milliseconds, and how far under the author time a crushed one is.</summary>
 	private const int _photoFinishMs = 1;
 
-	private const double _crushedShare = 0.9;
+	private const double _crushedShare = 0.8;
 
 	/// <summary>A Yahtzee's best medals, one level each, in any order.</summary>
 	private static readonly IReadOnlyList<HuntMedal?> _yahtzee =
@@ -182,6 +182,13 @@ public class RunStatistics
 		}
 	}
 
+	/// <summary>
+	///     Every target the hunt took, as long as it skipped no level - a broken one aside. The level the hunt ended
+	///     on, neither taken nor skipped, does not spoil it. Empty once a skip did.
+	/// </summary>
+	public List<Level> FlawlessLevels =>
+		_levels.Any(level => level.Skipped && !level.LevelBroken) ? [] : BeatenLevels();
+
 	/// <summary>The fastest any checkpoint was driven through on the level's reference run, and on which level.</summary>
 	public (Level Level, double Speed) TopSpeed =>
 		_levels.Select(level => (Level: level, Speed: FastestCheckpoint(level)))
@@ -249,6 +256,21 @@ public class RunStatistics
 
 	/// <summary>The levels a world record was beaten on without ever going faster than 20 km/h.</summary>
 	public List<Level> RioluLevels => _levels.Where(level => level.RioluFinish).ToList();
+
+	/// <summary>Every checkpoint of every level the hunt drove.</summary>
+	public int TotalCheckpoints => CountedCheckpoints().Sum(level => level.Checkpoints);
+
+	public Level MostCheckpoints => CountedCheckpoints().OrderByDescending(level => level.Checkpoints).FirstOrDefault();
+
+	/// <summary>The level with the fewest checkpoints, once there are two levels to tell apart.</summary>
+	public Level FewestCheckpoints =>
+		CountedCheckpoints().Count < 2 ? null : CountedCheckpoints().OrderBy(level => level.Checkpoints).First();
+
+	/// <summary>The levels whose finish was crossed with a checkpoint missed.</summary>
+	public List<Level> InvalidFinishes => _levels.Where(level => level.InvalidFinish).ToList();
+
+	/// <summary>The levels finished without steering, braking or the arms up on the way.</summary>
+	public List<Level> HandsFreeLevels => _levels.Where(level => level.HandsFreeFinish).ToList();
 
 	public double TotalAirSeconds => _levels.Sum(level => level.AirSeconds);
 
@@ -334,6 +356,18 @@ public class RunStatistics
 	/// <summary>The levels nobody had a record on, finished.</summary>
 	public List<Level> UnchartedLevels =>
 		KnownLevels().Where(level => level.Board.Uncharted && level.PersonalBestTime >= 0).ToList();
+
+	/// <summary>The levels a free skip was spent on with an author time of at least <paramref name="seconds" />.</summary>
+	public List<Level> LongFreeSkips(double seconds)
+	{
+		return _levels.Where(level => level.FreeSkipped && level.AuthorTime >= seconds).ToList();
+	}
+
+	/// <summary>The levels finished with at least <paramref name="checkpoints" /> checkpoints on them.</summary>
+	public List<Level> FinishedWithCheckpoints(int checkpoints)
+	{
+		return _levels.Where(level => level.PersonalBestTime >= 0 && level.Checkpoints >= checkpoints).ToList();
+	}
 
 	/// <summary>The levels made before <paramref name="before" />, by the date their uid starts with.</summary>
 	public List<Level> LevelsMadeBefore(DateTime before)
@@ -424,5 +458,11 @@ public class RunStatistics
 	private List<Level> BeatenLevels()
 	{
 		return _levels.Where(level => level.TargetAcquired).ToList();
+	}
+
+	/// <summary>The levels whose checkpoints were counted while they were driven.</summary>
+	private List<Level> CountedCheckpoints()
+	{
+		return _levels.Where(level => level.Checkpoints >= 0).ToList();
 	}
 }

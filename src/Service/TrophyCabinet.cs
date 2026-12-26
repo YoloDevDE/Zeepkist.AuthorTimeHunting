@@ -13,10 +13,10 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class TrophyCabinet
 {
-	/// <summary>The file's name in the mod's storage, without its extension.</summary>
-	private const string _name = "trophies";
-
 	private readonly MatchHistoryService _history;
+
+	/// <summary>The file's name in the mod's storage, without its extension.</summary>
+	private readonly string _name = Developer.File("trophies");
 
 	private readonly IModStorage _storage;
 
@@ -34,9 +34,24 @@ public class TrophyCabinet
 	public int Unseen => Records.Count(record => record.Count > record.Seen);
 
 	/// <summary>The trophy called <paramref name="title" />, or null while no run has earned it.</summary>
+	/// <summary>The trophy's record, or null while it is not earned. Devmode can show every trophy as earned.</summary>
 	public TrophyRecord Of(string title)
 	{
-		return Records.FirstOrDefault(record => record.Title == title);
+		TrophyRecord record = Records.FirstOrDefault(record => record.Title == title);
+
+		if (record != null || !Developer.ShowAllTrophies)
+		{
+			return record;
+		}
+
+		return new TrophyRecord
+		{
+			Title = title,
+			Count = 1,
+			Seen = 1,
+			FirstEarned = DateTime.Today,
+			LastEarned = DateTime.Today
+		};
 	}
 
 	/// <summary>Counts one run's trophies, each once however often the run earned it.</summary>

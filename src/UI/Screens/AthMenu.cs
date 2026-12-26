@@ -49,6 +49,9 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>How tall a row of the rail is, in rows.</summary>
 	private const float _railRows = 1.6f;
 
+	/// <summary>The room between Resume Run and the rows under it, in rows, so it stands apart.</summary>
+	private const float _resumeGap = 1f;
+
 	/// <summary>How much of the page's width the card that describes a row of the rail takes.</summary>
 	private const float _islandShare = 0.42f;
 
@@ -69,6 +72,12 @@ public class AthMenu : IZeepGUIDrawer
 	[
 		AthMenuPage.Root, AthMenuPage.Play, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.Settings,
 		AthMenuPage.Credits, AthMenuPage.Exit
+	];
+
+	/// <summary>The rows under Resume Run while a hunt runs: no new hunt to start, and Resume Run closes the menu.</summary>
+	private static readonly AthMenuPage[] _runRailPages =
+	[
+		AthMenuPage.Root, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.Settings, AthMenuPage.Credits
 	];
 
 	private readonly AthImage _background;
@@ -149,7 +158,7 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		UiTheme.Read(gui);
 
-		if (!Visible)
+		if (!Visible || Plugin.Instance.Services.Recap.Sharing)
 		{
 			return;
 		}
@@ -275,7 +284,7 @@ public class AthMenu : IZeepGUIDrawer
 			DrawHeader(gui, screen);
 			DrawRail(gui, screen);
 			DrawPageClipped(gui, screen);
-			PlayerBar.Draw(gui, Bar(gui, screen));
+			PlayerBar.Draw(gui, Bar(gui, screen), true);
 			UiScroll.Wheel(gui, screen);
 			UiScroll.Stick(gui);
 			ButtonHints.Draw(gui, screen, _entered ? "Back" : null, "Close");
@@ -325,28 +334,22 @@ public class AthMenu : IZeepGUIDrawer
 		Visible = false;
 	}
 
-	/// <summary>The background with the faint hex grid over it.</summary>
-	private void DrawBackdrop(ImGui gui, ImRect screen)
-	{
-		DrawBackground(gui, screen);
-		UiScreen.Pattern(gui, screen, _pattern.Texture);
-	}
-
 	/// <summary>
-	///     The picture, darkened to about 85 %. In a lobby only a veil, so the race stays in view, and so while the
-	///     made-up Run Bar shows under it.
+	///     The picture, darkened to about 85 %, with the faint hex grid over it. In a lobby only a veil and the grid,
+	///     so the race stays in view, and so while the made-up Run Bar shows under it.
 	/// </summary>
-	private void DrawBackground(ImGui gui, ImRect screen)
+	private void DrawBackdrop(ImGui gui, ImRect screen)
 	{
 		if (GameStateObserver.IsInOnlineLobby || Plugin.Instance.Services.RunOverlay.Previewing)
 		{
 			gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+			UiScreen.Pattern(gui, screen, _pattern.Texture);
 
 			return;
 		}
 
-		UiScreen.Picture(gui, screen, _background.Texture);
-		gui.Canvas.Rect(screen, Color.Style.Surface.Dim);
+		UiScreen.MenuBackdrop(gui, screen, _background.Texture, _pattern.Texture);
+		UiScreen.Credit(gui, screen);
 	}
 
 	/// <summary>The title at the top left with the version under it, and Back at the right on a deep page.</summary>
@@ -407,17 +410,57 @@ public class AthMenu : IZeepGUIDrawer
 
 	/// <summary>
 	///     The pages, one row each, top down. Pointing at a row shows its card; a press enters its page, which then
-	///     holds the menu until Back, B or a press on another row.
+	///     holds the menu until Back, B or a press on another row. While a hunt runs, Resume Run stands on top.
 	/// </summary>
 	private void DrawRail(ImGui gui, ImRect screen)
 	{
 		ImRect rail = Rail(gui, screen);
 		UiColumn rows = new(rail, gui.GetRowHeight());
 
-		foreach (AthMenuPage page in _railPages)
+		DrawResume(gui, rows);
+
+		foreach (AthMenuPage page in RunActive() ? _runRailPages : _railPages)
 		{
 			DrawRailRow(gui, rail, rows.Row(_railRows), page);
 		}
+	}
+
+	/// <summary>
+	///     Resume Run, apart from the rows under it: back to the hunt at once - the menu closes, and a paused hunt
+	///     goes on.
+	/// </summary>
+	private void DrawResume(ImGui gui, UiColumn rows)
+	{
+		IHuntRun run = Plugin.Instance.Services.RunOverlay.ActiveRun;
+
+		if (run == null)
+		{
+			return;
+		}
+
+		ImRect rect = rows.Row(_railRows);
+
+		rows.Space(_resumeGap);
+
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Play, "Resume Run", Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		Visible = false;
+		ResumeIfPaused(run);
+	}
+
+	private static void ResumeIfPaused(IHuntRun run)
+	{
+		RunHudView view = RunHudView.ForFrame(run);
+
+		if (view == null || !view.Paused || !ControlPanel.CanPause(view))
+		{
+			return;
+		}
+
+		ControlPanel.TogglePause(run);
 	}
 
 	private void DrawRailRow(ImGui gui, ImRect rail, ImRect rect, AthMenuPage page)

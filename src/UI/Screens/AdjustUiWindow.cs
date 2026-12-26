@@ -150,7 +150,8 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 	/// <summary>
 	///     The simulate buttons, side by side like a stream deck: the start lights once, then each state of the hunt
-	///     on and off, lit while it is on, each with the sound a hunt plays for it.
+	///     on and off, lit while it is on, each with the sound a hunt plays for it. Under them the recap and the Level
+	///     Summary to look at.
 	/// </summary>
 	private void DrawDeck(ImGui gui)
 	{
@@ -176,6 +177,26 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 			DrawSimulation(gui, UiWidgets.CardColumn(gui, row, slot % _deckColumns, _deckColumns), _deck[i]);
 		}
+
+		DrawPreviews(gui, UiMetrics.CardRow(gui, height));
+	}
+
+	/// <summary>The recap and the Level Summary, two wide tiles in a color of their own: they show, not simulate.</summary>
+	private void DrawPreviews(ImGui gui, ImRect row)
+	{
+		if (UiWidgets.IconTile(gui, UiWidgets.CardColumn(gui, row, 0, 2), UiIcon.Trophy, "Preview Recap",
+			    Color.Style.Action.Restart, true))
+		{
+			Plugin.Instance.Services.Recap.Show(null, SampleReport(), true);
+		}
+
+		if (!UiWidgets.IconTile(gui, UiWidgets.CardColumn(gui, row, 1, 2), UiIcon.Layers, "Preview Level Summary",
+			    Color.Style.Action.Restart, true))
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.LevelSummary.Show(_sample);
 	}
 
 	private void DrawSimulation(ImGui gui, ImRect rect, (HudSimulation Simulation, UiIcon Icon, string Label) button)
@@ -275,30 +296,13 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>
-	///     What the window is for, the simulate buttons, the HUD settings, then a recap and a Level Summary to look
-	///     at, and Done.
-	/// </summary>
+	/// <summary>What the window is for, the simulate and preview buttons, the HUD settings, and Done.</summary>
 	private void DrawContent(ImGui gui)
 	{
 		UiText.Paragraph(gui, _intro, Color.Style.Text.Muted);
 		DrawDeck(gui);
 		HudSettings.Draw(gui, Plugin.Instance.MyConfig);
 		gui.AddSpacing();
-
-		ImRect previews = UiMetrics.ButtonRow(gui);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, previews, 0, 2), UiIcon.Trophy, "Preview Recap",
-			    Color.Style.Action.Resume))
-		{
-			Plugin.Instance.Services.Recap.Show(null, SampleReport(), true);
-		}
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, previews, 1, 2), UiIcon.Layers, "Preview Level Summary",
-			    Color.Style.Action.Resume))
-		{
-			Plugin.Instance.Services.LevelSummary.Show(_sample);
-		}
 
 		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Check, "Done", Color.Style.Action.Stop))
 		{

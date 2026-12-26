@@ -16,6 +16,9 @@ public static class UiScroll
 	/// <summary>The text lines a notch adds to Imui's own half line.</summary>
 	private const float _extraLines = 3f;
 
+	/// <summary>Imui's own half line a notch, for a list Imui does not scroll.</summary>
+	private const float _imuiLines = 0.5f;
+
 	/// <summary>How many text lines a second the right stick scrolls, leaned all the way.</summary>
 	private const float _stickLines = 45f;
 
@@ -61,6 +64,30 @@ public static class UiScroll
 		Vector2 offset = gui.GetScrollOffset();
 
 		gui.SetScrollOffset(new Vector2(offset.x, offset.y - lean * line * _stickLines * Time.unscaledDeltaTime));
+	}
+
+	/// <summary>
+	///     How far the wheel and the right stick move a list this frame, down positive, for a list painted on the
+	///     canvas outside any Imui scroll area. The wheel moves as far as it does in a menu's scroll area.
+	/// </summary>
+	public static float Pull(ImGui gui)
+	{
+		float line = gui.TextDrawer.GetLineHeightFromFontSize(gui.Style.Layout.TextSize);
+		ImMouseEvent wheel = gui.Input.MouseEvent;
+		float lean = RightStick();
+		float pull = 0f;
+
+		if (wheel.Type == ImMouseEventType.Scroll)
+		{
+			pull += wheel.Delta.y * line * (_extraLines + _imuiLines);
+		}
+
+		if (Mathf.Abs(lean) >= _deadZone)
+		{
+			pull -= lean * line * _stickLines * Time.unscaledDeltaTime;
+		}
+
+		return pull;
 	}
 
 	/// <summary>How far the right stick leans up, -1 to 1. 0 when the controller used last is no gamepad.</summary>

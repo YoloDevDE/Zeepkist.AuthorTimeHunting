@@ -14,6 +14,9 @@ public static class UiScreen
 	/// <summary>Above every Imui window, below its popups.</summary>
 	public const int Order = 1 << 16;
 
+	/// <summary>Who made the menu's background picture, wherever it shows.</summary>
+	public const string BackgroundCredit = "Background art: Yannic Geurts, Steelpan Interactive";
+
 	private const float _columnFraction = 0.62f;
 	private const float _minColumn = 520f;
 	private const float _maxColumn = 1100f;
@@ -24,6 +27,9 @@ public static class UiScreen
 	private const float _wideFraction = 0.9f;
 
 	private const float _maxWide = 1760f;
+
+	/// <summary>How big the background's credit is, against the theme's text.</summary>
+	private const float _creditSize = 0.7f;
 
 	public static ImRect Full(ImGui gui)
 	{
@@ -73,6 +79,36 @@ public static class UiScreen
 			new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + (screen.H - height) * 0.5f, width, height));
 
 		gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+	}
+
+	/// <summary>
+	///     The ATH Menu's backdrop in <paramref name="rect" />: its picture darkened to about 85 %, the faint hex grid
+	///     over it. Nothing spills past the rect.
+	/// </summary>
+	public static void MenuBackdrop(ImGui gui, ImRect rect, Texture2D picture, Texture2D tile)
+	{
+		gui.Canvas.PushClipRect(rect);
+
+		try
+		{
+			Picture(gui, rect, picture);
+			gui.Canvas.Rect(rect, Color.Style.Surface.Dim);
+			Pattern(gui, rect, tile);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
+	}
+
+	/// <summary>Who made the menu's background picture, small and gray in the bottom right corner of the screen.</summary>
+	public static void Credit(ImGui gui, ImRect screen)
+	{
+		float size = gui.Style.Layout.TextSize * _creditSize;
+		float margin = UiMetrics.Margin(gui) * 0.5f;
+		ImRect corner = new(screen.X + margin, screen.Y + margin, screen.W - margin * 2f, size * 1.5f);
+
+		UiText.Draw(gui, BackgroundCredit, Color.Style.Text.Muted, corner, size, 1f);
 	}
 
 	/// <summary>A small tile repeated over the whole rect, in the faint pattern tint. Nothing until it has loaded.</summary>

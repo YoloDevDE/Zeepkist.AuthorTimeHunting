@@ -112,6 +112,7 @@ public class RecoveryOverlay : IZeepGUIDrawer
 		float top = screen.Y + screen.H * 0.5f + line * 2f;
 
 		UiScreen.Picture(gui, screen, _background.Texture);
+		UiScreen.Credit(gui, screen);
 
 		UiColumn column = new(new ImRect(screen.X, screen.Y, screen.W, top - screen.Y), line);
 

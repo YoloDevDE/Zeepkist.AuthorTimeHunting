@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
@@ -9,6 +10,7 @@ using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
+using Imui.Rendering;
 using Imui.Style;
 using UnityEngine;
 using ZeepkistClient;
@@ -41,8 +43,26 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private const float _titleSize = 1.6f;
 
-	/// <summary>The card lines the RESULT card needs: name, headline, a gap and the counts.</summary>
-	private const float _resultLines = 5.4f;
+	/// <summary>How much of the result card's height the NEW PB stamp takes.</summary>
+	private const float _stampShare = 0.42f;
+
+	/// <summary>
+	///     When the NEW PB stamp lands, once the counts have counted up, how long it takes, how much bigger it starts,
+	///     and how far it leans, in degrees - pressed on by hand, not set by a machine.
+	/// </summary>
+	private const float _stampAt = _countSeconds + 0.2f;
+
+	private const float _stampSeconds = 0.25f;
+
+	private const float _stampGrow = 1.6f;
+
+	private const float _stampTilt = 12f;
+
+	/// <summary>
+	///     The card lines the RESULT card needs: name, headline, a gap, the counts and the trophies by
+	///     tier.
+	/// </summary>
+	private const float _resultLines = 6.6f;
 
 	/// <summary>The card lines the mode and the code take above the rules.</summary>
 	private const float _modeLines = 2.3f;
@@ -65,10 +85,22 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private const string _kicker = "RUN RECAP";
 
+	/// <summary>How long after it comes up the recap cannot be closed, unless the settings let it be skipped.</summary>
+	private const float _lockedSeconds = 5f;
+
+	private const string _lockedHint =
+		"The recap plays through. To skip it, turn on \"Enable Button to Skip to Recap\" in the ATH settings.";
+
 	/// <summary>The page lines the title and the kicker take.</summary>
 	private const float _headerLines = _titleSize + 1.2f;
 
 	private static readonly string _spacedTitle = UiScreen.Spaced("AUTHOR TIME HUNTING");
+
+	/// <summary>
+	///     The orange gold ink of the NEW PB stamp, warmer than the gold medal so the two are not taken for each
+	///     other.
+	/// </summary>
+	private static readonly Color32 _bestColour = new(255, 160, 20, 255);
 
 	private readonly UiFadeIn _levelsFade = new(0.6f);
 
@@ -93,10 +125,30 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>The trophy whose levels are open: its card takes the focus back on the overview.</summary>
 	private RunAward _award;
 
+	/// <summary>Whether the NEW PB stamp's thud has sounded, once per recap.</summary>
+	private bool _bestStamped;
+
 	/// <summary>The stage just changed: its first widget takes the focus.</summary>
 	private bool _focusPage;
 
+	/// <summary>
+	///     The recap that was up when a past run was shared from the history, and its run, to put back once the
+	///     picture is saved. Both null when none was.
+	/// </summary>
+	private RunReportView _heldReport;
+
+	private IHuntRun _heldRun;
+
 	private bool _mouseOverWindow;
+
+	/// <summary>
+	///     Whether the run earned NEW PB, the best of its rules when it was driven. Adjust UI's Preview Recap always
+	///     has it, so the stamp can be seen without driving one.
+	/// </summary>
+	private bool _newBest;
+
+	/// <summary>When the recap came up, which the lock on closing it counts from.</summary>
+	private float _openedAt;
 
 	/// <summary>The levels card was where the levels were opened from, so it takes the focus back.</summary>
 	private bool _refocusLevels;
@@ -111,6 +163,9 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>Whether the overview is drawn alone, without buttons, for the frames until its picture is taken.</summary>
 	private bool _sharing;
 
+	/// <summary>Whether the recap only came up to share a past run, and goes again once its picture is saved.</summary>
+	private bool _sharingPast;
+
 	/// <summary>When the overview came in, which the counts count up from.</summary>
 	private float _shownAt;
 
@@ -120,17 +175,20 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		_medals = medals;
 		_sounds = sounds;
-		_results = new ResultsScreen(medals);
+		_results = new ResultsScreen(medals, true);
 		_reveal = new TrophyReveal(sounds);
 	}
 
 	public bool Visible => _report != null;
 
+	/// <summary>Whether the picture of a run is being drawn and saved: nothing else may cover it meanwhile.</summary>
+	public bool Sharing => _sharing;
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
 
-		if (_report == null || Plugin.Instance.Services.Menu.Visible)
+		if (_report == null || (Plugin.Instance.Services.Menu.Visible && !_sharing))
 		{
 			return;
 		}
@@ -154,14 +212,31 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		_run = run;
 		_report = report;
+		_newBest = Plugin.Instance.Services.AdjustUi.Visible
+		           || report.Awards.Any(award => award.Title == TrophyCatalog.NewBest.Title);
+		_bestStamped = false;
 		_results.Show(report, false);
 		_stage = animate && report.Awards.Count > 0 ? RecapStage.Trophies : RecapStage.Overview;
 		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
+		_openedAt = _shownAt;
 		_reveal.Start(report.Awards);
 		_award = null;
 		_refocusLevels = false;
 		_focusPage = true;
 		UiFocus.Reset();
+	}
+
+	/// <summary>
+	///     Shares a past run from the history: the recap comes up just long enough to save its picture, over the ATH
+	///     Menu, and the recap that was up before is put back.
+	/// </summary>
+	public void SharePast(RunReportView report)
+	{
+		_heldReport = _report;
+		_heldRun = _run;
+		_sharingPast = true;
+		Show(null, report, false);
+		Share();
 	}
 
 	public void Hide()
@@ -235,20 +310,36 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
+		if (_sharing)
+		{
+			PaintShared(gui, screen, page);
+			return;
+		}
+
 		gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
 		DrawHeader(gui, screen);
 		DrawPageClipped(gui, page);
-
-		if (_sharing)
-		{
-			_shareCard = Pixels(gui, page);
-			return;
-		}
 
 		DrawButtons(gui, Buttons(gui, screen, page));
 		ButtonHints.Draw(gui, screen, CancelWord(), "Close");
 		UiScroll.Wheel(gui, page);
 		UiScroll.Stick(gui);
+	}
+
+	/// <summary>
+	///     The picture a run is shared as, from the page up to the top of the screen: over the ATH Menu's backdrop,
+	///     its credit in the corner.
+	/// </summary>
+	private void PaintShared(ImGui gui, ImRect screen, ImRect page)
+	{
+		ModServices services = Plugin.Instance.Services;
+		ImRect picture = new(page.X, page.Y, page.W, screen.Top - page.Y);
+
+		UiScreen.MenuBackdrop(gui, screen, services.MenuBackground.Texture, services.MenuPattern.Texture);
+		DrawHeader(gui, screen);
+		DrawPageClipped(gui, page);
+		UiScreen.Credit(gui, picture);
+		_shareCard = ShareCapture.Pixels(gui, picture);
 	}
 
 	/// <summary>What B does on this stage, for the button hints: nothing on the overview, where Escape closes.</summary>
@@ -275,25 +366,33 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	/// <summary>
 	///     Escape closes the recap. B skips the trophies, steps back out of the levels, and on the overview closes
-	///     it. True when the recap was closed.
+	///     it. While the recap is locked, both only say how to skip it. True when the recap was closed.
 	/// </summary>
 	private bool Cancel()
 	{
-		if (Input.GetKeyDown(KeyCode.Escape))
+		bool escape = Input.GetKeyDown(KeyCode.Escape);
+
+		if (!escape && !UiFocus.Cancelled)
+		{
+			return false;
+		}
+
+		if (Locked())
+		{
+			FrogNotification.Info(_lockedHint, 4f);
+			return false;
+		}
+
+		if (escape)
 		{
 			Hide();
 			return true;
 		}
 
-		if (!UiFocus.Cancelled)
-		{
-			return false;
-		}
-
 		switch (_stage)
 		{
 			case RecapStage.Trophies:
-				SkipTrophiesIfAllowed();
+				SkipTrophies();
 				return false;
 			case RecapStage.Levels:
 				_results.StepBack();
@@ -363,6 +462,12 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private void DrawStage(ImGui gui, ImRect page)
 	{
+		if (_sharing)
+		{
+			DrawShareCard(gui, page);
+			return;
+		}
+
 		switch (_stage)
 		{
 			case RecapStage.Trophies:
@@ -412,6 +517,36 @@ public class RecapOverlay : IZeepGUIDrawer
 		DrawTrophies(gui);
 	}
 
+	/// <summary>
+	///     The picture a run is shared as, drawn for it and never scrolled: the result, the time and the rules, the
+	///     levels, and every trophy and stat as a small calling card under them, all on one page. The player bar on
+	///     top says who drove it, so the result keeps only its counts. Nothing fades in: the picture is taken a
+	///     couple of frames after it is first drawn.
+	/// </summary>
+	private void DrawShareCard(ImGui gui, ImRect page)
+	{
+		float text = gui.Style.Layout.TextSize;
+		float gap = UiMetrics.Gap(gui) * 2f;
+		float barHeight = PlayerBar.Height(gui);
+		float upperHeight = CardHeight(gui, UpperLines(_report), text);
+		float levelsHeight = gui.GetRowHeight() * LevelsBar.Rows;
+		ImRect bar = new(page.X, page.Top - barHeight, page.W, barHeight);
+		ImRect upper = new(page.X, bar.Y - gap - upperHeight, page.W, upperHeight);
+		ImRect levels = new(page.X, upper.Y - gap - levelsHeight, page.W, levelsHeight);
+
+		ImRect result = UiWidgets.CardColumn(gui, upper, 0, 3);
+
+		PlayerBar.Draw(gui, bar, false);
+		DrawCounts(gui, Card(gui, result, "RESULT", Color.Zeepkist.Medal.AuthorText, text), text * _cardText);
+		DrawBestStamp(gui, result);
+		DrawRows(gui, Card(gui, UiWidgets.CardColumn(gui, upper, 1, 3), "TIME & EFFORT", Color.Style.Text.Section, text),
+			TimeRows(_report), text);
+		DrawRules(gui, UiWidgets.CardColumn(gui, upper, 2, 3), text);
+		LevelsBar.Draw(gui, levels, _report.Levels);
+		AwardChips.Draw(gui, new ImRect(page.X, page.Y, page.W, levels.Y - gap - page.Y),
+			[.. _report.Trophies, .. _report.Stats]);
+	}
+
 	/// <summary>The result, the time and the rules, coming in left to right.</summary>
 	private void DrawUpper(ImGui gui, ImRect row, float text)
 	{
@@ -435,10 +570,80 @@ public class RecapOverlay : IZeepGUIDrawer
 		UiColumn card = Card(gui, rect, "RESULT", Color.Zeepkist.Medal.AuthorText, text);
 		float size = text * _cardText;
 
+		DrawBestStamp(gui, rect);
+
 		Left(gui, _report.PlayerName, Color.Style.Text.Strong, card.Row(1.4f), size * 1.4f);
 		Left(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, card.Row(1.2f), size * 1.2f);
 		card.Space(0.6f);
+		DrawCounts(gui, card, size);
+	}
 
+	/// <summary>
+	///     A round rubber stamp in orange gold ink in the top right corner of the result, NEW PB in two rings, when the
+	///     run is the best of its rules so far. Once the counts are up it lands, shrinking into place with a thud like
+	///     the Level Summary's stamp, leaning as if pressed by hand.
+	/// </summary>
+	private void DrawBestStamp(ImGui gui, ImRect result)
+	{
+		float press = UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _shownAt - _stampAt) / _stampSeconds));
+
+		if (!_newBest || press <= 0f)
+		{
+			return;
+		}
+
+		float rest = result.H * _stampShare;
+		float side = rest * Mathf.Lerp(_stampGrow, 1f, press);
+		float pad = gui.Style.Layout.Spacing * 2f;
+		Vector2 centre = new(result.Right - pad - rest * 0.5f, result.Top - pad - rest * 0.5f);
+		ImRect stamp = new(centre.x - side * 0.5f, centre.y - side * 0.5f, side, side);
+		ImRect inner = stamp.WithPadding(side * 0.1f);
+		Color32 ink = Faded(_bestColour, press);
+		int first = gui.MeshBuffer.VerticesCount;
+
+		gui.Canvas.RectOutline(stamp, ink, side * 0.06f, side * 0.5f);
+		gui.Canvas.RectOutline(inner, ink, side * 0.025f, inner.H * 0.5f);
+		UiText.Centre(gui, "NEW", ink, new ImRect(stamp.X, centre.y + side * 0.1f, side, side * 0.2f), side * 0.15f);
+		UiText.Centre(gui, "PB", ink, new ImRect(stamp.X, centre.y - side * 0.24f, side, side * 0.34f), side * 0.32f);
+		Tilt(gui, first, centre, _stampTilt);
+		ThudBest(press);
+	}
+
+	/// <summary>The stamp's thud, once, as it lands - not while the picture of the run is taken.</summary>
+	private void ThudBest(float press)
+	{
+		if (_bestStamped || _sharing || press < 1f)
+		{
+			return;
+		}
+
+		_bestStamped = true;
+		_sounds.PersonalBest();
+	}
+
+	/// <summary>
+	///     Turns everything drawn since <paramref name="first" /> around <paramref name="centre" />,
+	///     counterclockwise.
+	/// </summary>
+	private static void Tilt(ImGui gui, int first, Vector2 centre, float degrees)
+	{
+		ImMeshBuffer buffer = gui.MeshBuffer;
+		float cos = Mathf.Cos(degrees * Mathf.Deg2Rad);
+		float sin = Mathf.Sin(degrees * Mathf.Deg2Rad);
+
+		for (int i = first; i < buffer.VerticesCount; i++)
+		{
+			float x = buffer.Vertices[i].Position.x - centre.x;
+			float y = buffer.Vertices[i].Position.y - centre.y;
+
+			buffer.Vertices[i].Position.x = centre.x + x * cos - y * sin;
+			buffer.Vertices[i].Position.y = centre.y + x * sin + y * cos;
+		}
+	}
+
+	/// <summary>The three counts counting up, and the trophies by tier under them.</summary>
+	private void DrawCounts(ImGui gui, UiColumn card, float size)
+	{
 		ImRect counts = card.Row(2.2f);
 
 		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 0, 3), _medals.Of(_report.Goal),
@@ -447,6 +652,24 @@ public class RecapOverlay : IZeepGUIDrawer
 			Counted(_report.GoldMedals), Color.Zeepkist.Medal.Gold);
 		UiWidgets.IconCount(gui, UiWidgets.Column(gui, counts, 2, 3), UiIcon.Skull, Counted(_report.Penalties),
 			Color.Style.Status.Penalty);
+		DrawTierCounts(gui, card.Row(1.2f), size);
+	}
+
+	/// <summary>How many trophies the run earned of each tier, the rarest first, each in its tier's color.</summary>
+	private void DrawTierCounts(ImGui gui, ImRect row, float size)
+	{
+		float x = row.X;
+		float gap = UiText.Width(gui, "   ", size);
+
+		foreach (IGrouping<TrophyTier, RunAward> tier in _report.Trophies.GroupBy(award => award.Kind.Tier)
+			         .OrderByDescending(tier => tier.Key))
+		{
+			string count = $"{tier.Count()} {tier.Key.ToString().ToUpperInvariant()}";
+			float width = UiText.Width(gui, count, size);
+
+			UiText.Draw(gui, count, TrophyCatalog.ColorOf(tier.Key), new ImRect(x, row.Y, width, row.H), size, 0f);
+			x += width + gap;
+		}
 	}
 
 	/// <summary>The mode in its color and its code, then the rules row by row.</summary>
@@ -599,7 +822,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	/// <summary>
 	///     While the trophies come: Next tier and Skip, to the overview. After: Back to Menu, Replay Recap, Restart
-	///     Run, Share, Close and Exit ATH side by side in the middle. Share is not ready yet, so it is greyed out.
+	///     Run, Share, Close and Exit ATH side by side in the middle.
 	///     A recap previewed in Adjust UI belongs to no run, so it only closes.
 	/// </summary>
 	private void DrawButtons(ImGui gui, ImRect row)
@@ -642,8 +865,7 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 3), UiIcon.People, "Share (coming soon)",
-			    Color.Style.Action.Skip, false))
+		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 3), UiIcon.People, "Share", Color.Style.Action.Skip))
 		{
 			Share();
 			return;
@@ -736,14 +958,18 @@ public class RecapOverlay : IZeepGUIDrawer
 		return Plugin.Instance.MyConfig.RecapSkip.Value;
 	}
 
-	private void SkipTrophiesIfAllowed()
+	/// <summary>
+	///     Whether B and Escape are kept from ending the recap: while the trophies come and in its first seconds, so
+	///     it is not missed by accident. The setting to skip lifts it.
+	/// </summary>
+	private bool Locked()
 	{
-		if (!SkipAllowed())
+		if (SkipAllowed())
 		{
-			return;
+			return false;
 		}
 
-		SkipTrophies();
+		return _stage == RecapStage.Trophies || Time.unscaledTime - _openedAt < _lockedSeconds;
 	}
 
 	/// <summary>Straight to the overview, and a Mythic reveal's music stops with the trophies.</summary>
@@ -753,23 +979,60 @@ public class RecapOverlay : IZeepGUIDrawer
 		ShowOverview();
 	}
 
-	/// <summary>Copies the Discord text, then draws the overview alone until its picture is saved.</summary>
+	/// <summary>
+	///     Draws the overview alone until its picture is saved and in the clipboard with its Discord text. The note
+	///     that says so waits for the picture, so it is not in it.
+	/// </summary>
 	private void Share()
 	{
-		GUIUtility.systemCopyBuffer = ShareText.Of(_report);
-		FrogNotification.Success("Discord text copied, saving the picture");
+		string text = ShareText.Of(_report);
 
 		_sharing = true;
 		_shownAt = float.NegativeInfinity;
-		Plugin.Instance.StartCoroutine(ShareCapture.Save(() => _shareCard, () => _sharing = false));
+		Plugin.Instance.StartCoroutine(ShareCapture.Save(() => _shareCard, text, Shared));
 	}
 
-	private static RectInt Pixels(ImGui gui, ImRect rect)
+	/// <summary>
+	///     The picture is taken. A past run shared from the history makes way for the recap that was up
+	///     before.
+	/// </summary>
+	private void Shared(bool copied)
 	{
-		float scale = gui.Canvas.ScreenScale;
+		_sharing = false;
+		NoteShared(copied);
 
-		return new RectInt(Mathf.RoundToInt(rect.X * scale), Mathf.RoundToInt(rect.Y * scale),
-			Mathf.RoundToInt(rect.W * scale), Mathf.RoundToInt(rect.H * scale));
+		if (!_sharingPast)
+		{
+			return;
+		}
+
+		_sharingPast = false;
+		Hide();
+		PutBackHeld();
+	}
+
+	/// <summary>What is in the clipboard now: the picture with its text, or the text alone.</summary>
+	private static void NoteShared(bool copied)
+	{
+		if (!copied)
+		{
+			FrogNotification.Success("Discord text copied", 4f);
+			return;
+		}
+
+		FrogNotification.Success("Picture copied - paste it in Discord", 4f);
+	}
+
+	private void PutBackHeld()
+	{
+		if (_heldReport == null)
+		{
+			return;
+		}
+
+		Show(_heldRun, _heldReport, false);
+		_heldReport = null;
+		_heldRun = null;
 	}
 
 	private static void DrawRows(ImGui gui, UiColumn card, IEnumerable<ReportRow> rows, float text)

@@ -638,6 +638,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		float middle = screen.Y + screen.H * 0.5f;
 
 		UiScreen.Picture(gui, screen, _background.Texture);
+		UiScreen.Credit(gui, screen);
 		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText,
 			new ImRect(screen.X, middle, screen.W, line * _titleLines), text * _titleLines);
 		UiText.Centre(gui, _status + Dots(), Color.Style.Text.Strong, new ImRect(screen.X, middle - line, screen.W, line),

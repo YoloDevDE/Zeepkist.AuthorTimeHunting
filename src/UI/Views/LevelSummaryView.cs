@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
@@ -17,8 +18,6 @@ namespace AuthorTimeHunting.UI.Views;
 /// </summary>
 public class LevelSummaryView
 {
-	private const int _recentLevels = 8;
-
 	private LevelSummaryView()
 	{
 	}
@@ -59,8 +58,8 @@ public class LevelSummaryView
 	public string Crashes { get; private set; }
 	public string TimeHere { get; private set; }
 
-	/// <summary>The last levels of the run, newest first, like a stack each level is laid on top of.</summary>
-	public IReadOnlyList<LevelRow> Recent { get; private set; }
+	/// <summary>Every level of the run, newest first, like a stack each level is laid on top of.</summary>
+	public IReadOnlyList<LevelRow> Levels { get; private set; }
 
 	public int AuthorMedals { get; private set; }
 	public int GoldMedals { get; private set; }
@@ -124,7 +123,7 @@ public class LevelSummaryView
 			Uid = level.LevelUid,
 			ByAuthor = $"by {level.Author}",
 			Status = status,
-			Verdict = VerdictOf(status, ctx.Settings),
+			Verdict = VerdictOf(status, ctx.Settings.SkipName),
 			StatusColour = RunReportView.StatusColour(level),
 			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
 			TargetName = ctx.Settings.GoalName,
@@ -133,7 +132,7 @@ public class LevelSummaryView
 			Attempts = UiNumbers.Text(level.Attempt),
 			Crashes = UiNumbers.Text(level.Crashes),
 			TimeHere = level.GetPlayDuration().ToFormattedString(),
-			Recent = Tail(ctx.Levels),
+			Levels = NewestFirst(ctx.Levels),
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
@@ -160,13 +159,66 @@ public class LevelSummaryView
 		return view;
 	}
 
+	/// <summary>
+	///     A level of a run looked back on, as the summary's card shows it: what it was and how it went, without the
+	///     run's counts around it.
+	/// </summary>
+	public static LevelSummaryView FromRow(LevelRow row, RunReportView report)
+	{
+		LevelStatus status = StatusOf(row.Status);
+		LevelSummaryView view = new()
+		{
+			Name = row.Name,
+			Uid = row.Uid,
+			ByAuthor = row.ByAuthor,
+			Status = status,
+			Verdict = VerdictOf(status, RunSettings.NameOf(report.SkipMedal)),
+			StatusColour = row.StatusColour,
+			TargetTime = row.TargetTime,
+			TargetName = report.TargetName,
+			Goal = report.Goal,
+			SkipMedal = report.SkipMedal,
+			Attempts = row.Attempts,
+			Crashes = row.Crashes,
+			TimeHere = row.Duration
+		};
+
+		if (row.PersonalBest == null)
+		{
+			return view;
+		}
+
+		bool beaten = row.TargetDelta.StartsWith("-");
+
+		view.Best = row.PersonalBest;
+		view.TargetDeltaLabel = report.TargetName + (beaten ? " beaten by" : " missed by");
+		view.TargetDelta = row.TargetDelta;
+		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
+
+		return view;
+	}
+
+	/// <summary>How a stored level ended, from the word the history keeps for it.</summary>
+	private static LevelStatus StatusOf(string status)
+	{
+		return status switch
+		{
+			"Completed" => LevelStatus.Target,
+			"Gold-Skipped" or "Incomplete" => LevelStatus.Second,
+			"Free-Skipped" => LevelStatus.Free,
+			"Broken" => LevelStatus.Broken,
+			"Failed" => LevelStatus.Failed,
+			_ => LevelStatus.Unknown
+		};
+	}
+
 	/// <summary>A skip is named after the medal that earned it, since that is not always gold.</summary>
-	private static string VerdictOf(LevelStatus status, RunSettings settings)
+	private static string VerdictOf(LevelStatus status, string skipName)
 	{
 		return status switch
 		{
 			LevelStatus.Target => "SUCCESS",
-			LevelStatus.Second => settings.SkipName.ToUpperInvariant() + " SKIP",
+			LevelStatus.Second => skipName.ToUpperInvariant() + " SKIP",
 			LevelStatus.Free => "FREE SKIP",
 			LevelStatus.Failed => "FAILED",
 			LevelStatus.Broken => "BROKEN",
@@ -174,22 +226,15 @@ public class LevelSummaryView
 		};
 	}
 
-	private static LevelRow[] Tail(IReadOnlyList<Level> levels)
+	private static LevelRow[] NewestFirst(IReadOnlyList<Level> levels)
 	{
 		if (levels == null || levels.Count == 0)
 		{
 			return [];
 		}
 
-		int first = Math.Max(0, levels.Count - _recentLevels);
-		List<Level> recent = new(levels.Count - first);
-
-		for (int i = levels.Count - 1; i >= first; i--)
-		{
-			recent.Add(levels[i]);
-		}
-
-		LevelRow[] rows = RunReportView.BuildLevels(recent);
+		List<Level> newest = levels.Reverse().ToList();
+		LevelRow[] rows = RunReportView.BuildLevels(newest);
 
 		for (int i = 0; i < rows.Length; i++)
 		{

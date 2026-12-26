@@ -35,13 +35,15 @@ public static class PlayerBar
 		return gui.GetRowHeight() * _rows;
 	}
 
-	public static void Draw(ImGui gui, ImRect rect)
+	/// <summary>The bar in <paramref name="rect" />; <paramref name="health" /> adds the servers' state at its right end.</summary>
+	public static void Draw(ImGui gui, ImRect rect, bool health)
 	{
 		float pad = UiMetrics.Gap(gui);
 		float row = gui.GetRowHeight();
 		ImRect inner = rect.WithPadding(pad * 0.5f);
 		ImRect picture = inner.TakeLeft(inner.H, pad, out ImRect rest);
-		ImRect health = rest.TakeRight(Mathf.Min(rest.W * 0.25f, row * 8f), pad, out ImRect words);
+		float healthWidth = health ? Mathf.Min(rest.W * 0.25f, row * 8f) : 0f;
+		ImRect servers = rest.TakeRight(healthWidth, health ? pad : 0f, out ImRect words);
 		ImRect upper = new(words.X, words.Center.y, words.W, words.H * 0.5f);
 		ImRect lower = new(words.X, words.Y, words.W, words.H * 0.5f);
 		MedalTally tally = Tally();
@@ -51,7 +53,13 @@ public static class PlayerBar
 		DrawPicture(gui, picture);
 		DrawName(gui, upper);
 		DrawMedals(gui, lower, tally);
-		DrawHealth(gui, health);
+
+		if (!health)
+		{
+			return;
+		}
+
+		DrawHealth(gui, servers);
 	}
 
 	/// <summary>The Steam profile picture in an author-purple frame; the author medal while Steam has not sent it.</summary>

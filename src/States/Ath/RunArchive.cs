@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Service;
@@ -15,8 +16,18 @@ public static class RunArchive
 {
 	public static void Save(AthController ath)
 	{
-		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName,
-			ath.Services.Gamemodes.CodeOf(ath.Ctx.Settings), PlayerName(), DateTime.Now);
+		string code = ath.Services.Gamemodes.CodeOf(ath.Ctx.Settings);
+
+		ath.Ctx.NewBest = BeatsHistory(ath.Ctx, code, ath.Services.History.Records);
+
+		if (ath.Ctx.Cheated && !Developer.FreshProfile)
+		{
+			Logger.LogInfo("RunArchive: A Devmode cheat touched the run, so it stays out of the history.");
+			ath.Services.Snapshots.Clear();
+			return;
+		}
+
+		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, code, PlayerName(), DateTime.Now);
 
 		ath.Services.History.Add(record);
 		Collect(ath.Services, record);
@@ -56,6 +67,31 @@ public static class RunArchive
 		services.Snapshots.Clear();
 		FrogNotification.Info("Run thrown away");
 		Logger.LogInfo("RunArchive: The run left behind was thrown away.");
+	}
+
+	/// <summary>
+	///     Whether the run took more targets than every finished run in the history under the same rules - the same
+	///     rule code, or the same target for runs older than codes. None for a run that took no target.
+	/// </summary>
+	private static bool BeatsHistory(AthCtx ctx, string code, IReadOnlyList<RunRecord> records)
+	{
+		if (ctx.AuthorMedals == 0)
+		{
+			return false;
+		}
+
+		return records.Where(record => !record.Aborted && SameRules(record, code, ctx.Settings.GoalName))
+			.All(record => record.AuthorMedals < ctx.AuthorMedals);
+	}
+
+	private static bool SameRules(RunRecord record, string code, string goalName)
+	{
+		if (string.IsNullOrEmpty(code))
+		{
+			return string.IsNullOrEmpty(record.RuleCode) && record.TargetName == goalName;
+		}
+
+		return record.RuleCode == code;
 	}
 
 	public static string PlayerName()

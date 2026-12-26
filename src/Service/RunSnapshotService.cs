@@ -16,7 +16,7 @@ namespace AuthorTimeHunting.Service;
 public class RunSnapshotService
 {
 	/// <summary>The file's name in the mod's storage, without its extension.</summary>
-	private const string _name = "resume";
+	private readonly string _name = Developer.File("resume");
 
 	private readonly IModStorage _storage;
 
@@ -141,6 +141,9 @@ public class RunSnapshotService
 			Surfaces = level.Surfaces.ToList(),
 			FinishedWithoutWheels = level.FinishedWithoutWheels,
 			RioluFinish = level.RioluFinish,
+			HandsFreeFinish = level.HandsFreeFinish,
+			Checkpoints = level.Checkpoints,
+			InvalidFinish = level.InvalidFinish,
 			AirSeconds = level.AirSeconds,
 			LongestTwoWheelSeconds = level.LongestTwoWheelSeconds,
 			DistanceMeters = level.DistanceMeters,

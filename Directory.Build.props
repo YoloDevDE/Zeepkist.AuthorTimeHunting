@@ -27,6 +27,9 @@
         -->
         <MinVerTagPrefix>v</MinVerTagPrefix>
 
+        <!-- Local test of the next build. Remove before the v3.0.1 tag. -->
+        <MinVerVersionOverride>3.0.1</MinVerVersionOverride>
+
         <!-- Required for file:line stack traces -->
         <DebugSymbols>true</DebugSymbols>
         <DebugType>portable</DebugType>

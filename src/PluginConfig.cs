@@ -47,8 +47,9 @@ public class PluginConfig
 				new AcceptableValueRange<int>(MinAutostartSeconds, MaxAutostartSeconds)));
 
 		RecapSkip = config.Bind("General", "Enable Button to Skip to Recap", false,
-			"While the recap turns over the trophies, a button and B skip straight to the overview. Off, every tier "
-			+ "is revealed.");
+			"While the recap turns over the trophies, a button and B skip straight to the overview, and Escape closes "
+			+ "the recap at any time. Off, every tier is revealed, and the recap cannot be closed for its first "
+			+ "seconds.");
 
 		RecapNextTier = config.Bind("General", "Enable Next Tier Button", false,
 			"While the recap turns over the trophies, a button brings the next tier on at once. Off, each tier "
@@ -91,14 +92,14 @@ public class PluginConfig
 		SplitRows = config.Bind("Checkpoint Splits", "Split Rows", SplitRowMode.All,
 			"Which checkpoints the splits list. All: every one, seven at a time around the car, and the finish. "
 			+ "Adjacent: only the one driven last, the one you drive at and the next. Driven: only the ones this "
-			+ "attempt has driven. Last: only the one driven last, big. None: no checkpoints. The first button "
-			+ "beside Splits on the Level Card switches it too.");
+			+ "attempt has driven. Last: only the one driven last, big. None: no checkpoints. The Level Card's "
+			+ "Options switch it too.");
 
 		SplitColumns = config.Bind("Checkpoint Splits", "Split Columns", SplitColumnMode.Full,
 			"Which numbers the splits show. Full: the time over the one to beat, the difference, the speed over the "
 			+ "one to beat. Time: no speed. Delta: only the difference. Speed: the speed and how far off it is, no "
-			+ "times. Compact: the time over its difference and the speed over its difference. The second button "
-			+ "beside Splits on the Level Card switches it too.");
+			+ "times. Compact: the time over its difference and the speed over its difference. The Level Card's "
+			+ "Options switch it too.");
 
 		RunBarLayout = config.Bind("HUD", "Run Bar Layout", UI.Toolkit.RunBarLayout.Horizontal,
 			"The Run Bar's shape: a bar along the top or bottom edge, a column down the left or right side, or an L "
@@ -133,7 +134,7 @@ public class PluginConfig
 			+ "does not need grayed out. Relevant: only from the free skip's medal to the target. Next: only the next "
 			+ "medal your best run has not beaten. Adjacent: only the medals right around your best run, the next "
 			+ "one and the one it has. All: every medal. "
-			+ "None: only your time. The button beside Medals on the card switches it too.");
+			+ "None: only your time. The Level Card's Options switch it too.");
 
 		RunBarScale = SizeSetting(config, "Run Bar Scale", "How big the whole Run Bar is, its text included");
 		RunBarFont = SizeSetting(config, "Run Bar Font", "How big the Run Bar's text is, the bar keeping its size");
@@ -163,15 +164,26 @@ public class PluginConfig
 			"The Level Card during a hunt: the level, its medals and your splits. The ATH dropdown in the top bar "
 			+ "switches it too.");
 
+		ShowLevelCardMedals = config.Bind("HUD", "Show Level Card Medals", true,
+			"The medals on the Level Card, between the level and your splits. Off, the card shows only those two; the "
+			+ "medals stay in the game's live ranking.");
+
+		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
+			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "
+			+ "Card says it alone. Takes effect on the next level.");
+
+		ShortRankingMedalNames = config.Bind("HUD", "Short Medal Names in Ranking", false,
+			"The medals in the game's live ranking by two letters - AT, EX, WR - instead of their full names.");
+
 		MirrorLevelCard = config.Bind("HUD", "Mirror Level Card", false,
-			"The Level Card as its mirror image, for the left side of the screen: its blocks flush left, the picture "
+			"The Level Card as its mirror image, for the left side of the screen: its islands flush left, the picture "
 			+ "at the left, and the card growing and shrinking from its left edge.");
 
 		LevelCardLayout = config.Bind("HUD", "Level Card Layout", UI.Hud.LevelCardLayout.Auto,
 			"How much the Level Card shows. Full: the level's picture beside its name, and how far your best run is "
 			+ "from each medal. Compact: the picture tucked away and the medals narrower. Auto: Full while you stand, "
-			+ "after a respawn too, and Compact once you have been driving for a moment. The button beside Attempts "
-			+ "on the card switches it too.");
+			+ "after a respawn too, and Compact once you have been driving for a moment. The Level Card's "
+			+ "Options switch it too.");
 
 		CountManualLevels = config.Bind("Community", "Count Manual Levels", true,
 			"A level the host adds to the playlist and skips to by hand joins the Community Medal Hunt like a random "
@@ -288,6 +300,12 @@ public class PluginConfig
 
 	public ConfigEntry<bool> ShowLevelCard { get; }
 
+	public ConfigEntry<bool> ShowLevelCardMedals { get; }
+
+	public ConfigEntry<bool> ShortRankingMedalNames { get; }
+
+	public ConfigEntry<bool> ShowGameLevelName { get; }
+
 	public ConfigEntry<bool> CountManualLevels { get; }
 
 	public ConfigEntry<bool> HideServerMessage { get; }
@@ -336,6 +354,9 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.FreeSkip, "SUCCESS", "Free Skip",
 				"A skip that costs nothing - on the skip medal, with a free skip, or with no clock: three quick light "
 				+ "notes up."),
+			new SoundSetting(config, AthSound.TargetSkip, "SUCCESS", "Target Skip",
+				"Moving on from a level whose target you took, by Skip or by Quick Reset: a quick bright run up to the "
+				+ "octave."),
 			new SoundSetting(config, AthSound.HalfTime, "INFO", "Half Time",
 				"The run clock drops to half its start time, once per run: two calm notes up."),
 			new SoundSetting(config, AthSound.LowTime, "INFO", "Low Time",
@@ -359,8 +380,8 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.EpicReveal, "SUCCESS", "Epic Reveal",
 				"The Epic trophies come up in the recap: three big chords climbing to the top, with a sparkle."),
 			new SoundSetting(config, AthSound.LegendaryReveal, "SUCCESS", "Legendary Reveal",
-				"The Legendary trophies come up in the recap: a kazoo choir holding one big chord, and the game's own "
-				+ "train horn."),
+				"The Legendary trophies come up in the recap: a trumpet fanfare over timpani, a roll and a cymbal "
+				+ "crash, the game's own kazoos quietly behind it."),
 			new SoundSetting(config, AthSound.MythicReveal, "SUCCESS", "Mythic Reveal",
 				"A Mythic tier comes up in the recap: the opening of Strauss' \"Also sprach Zarathustra\" - an organ, the "
 				+ "trumpet climbing, chords turning major and minor, timpani left and right - for half a minute."),
@@ -369,6 +390,9 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.RunOver, "MISC", "Run Over", "The whole run is over: the game's own gift jingle."),
 			new SoundSetting(config, AthSound.SummaryStamp, "MISC", "Summary Stamp",
 				"The stamp with how the level ended lands on the Level Summary: a short dull thud, like a drum."),
+			new SoundSetting(config, AthSound.PersonalBest, "SUCCESS", "New PB",
+				"The NEW PB stamp lands on the recap: the stamp's thud over a timpani, then a bell ring and a sparkle of "
+				+ "high notes running up."),
 			new SoundSetting(config, AthSound.SummaryTick, "MISC", "Summary Tick",
 				"The clock counting on the Level Summary: quick soft ticks."),
 			new SoundSetting(config, AthSound.SnipeTick, "MISC", "Snipe Tick",

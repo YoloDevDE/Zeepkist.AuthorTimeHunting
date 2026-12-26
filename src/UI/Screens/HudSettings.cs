@@ -97,6 +97,7 @@ public static class HudSettings
 	{
 		Heading(gui, "LEVEL CARD");
 		UiFields.Toggle(gui, "Show Level Card", config.ShowLevelCard);
+		UiFields.Toggle(gui, "Show Level Card Medals", config.ShowLevelCardMedals);
 		UiFields.Toggle(gui, "Mirror Level Card", config.MirrorLevelCard);
 		UiFields.Slider(gui, "Level Card Scale", config.LevelCardScale, 5, _minPercent, _maxPercent, "%");
 		UiFields.Slider(gui, "Level Card Font", config.LevelCardFont, 5, _minPercent, _maxPercent, "%");
@@ -105,10 +106,13 @@ public static class HudSettings
 			_cardLayouts, layout => layout.ToString(), config.LevelCardLayout.Description.Description);
 		config.LevelCardMedals.Value = UiFields.Choice(gui, "Level Card Medals", config.LevelCardMedals.Value,
 			_medalModes, MedalModeName, config.LevelCardMedals.Description.Description);
+		UiFields.Toggle(gui, "Short Medal Names in Ranking", config.ShortRankingMedalNames);
+		UiFields.Toggle(gui, "Show Game Level Name", config.ShowGameLevelName);
 		DrawReset(gui, "Reset Level Card",
 		[
-			config.ShowLevelCard, config.MirrorLevelCard, config.LevelCardScale, config.LevelCardFont,
-			config.LevelCardOpacity, config.LevelCardLayout, config.LevelCardMedals
+			config.ShowLevelCard, config.ShowLevelCardMedals, config.MirrorLevelCard, config.LevelCardScale, config.LevelCardFont,
+			config.LevelCardOpacity, config.LevelCardLayout, config.LevelCardMedals, config.ShortRankingMedalNames,
+			config.ShowGameLevelName
 		]);
 	}
 

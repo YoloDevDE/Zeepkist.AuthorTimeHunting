@@ -61,6 +61,24 @@ public class MedalArt : IDisposable
 		_copies.Clear();
 	}
 
+	public Texture2D Of(UiMedal medal)
+	{
+		return medal switch
+		{
+			UiMedal.Author => Author,
+			UiMedal.Gold => Gold,
+			UiMedal.Silver => Silver,
+			UiMedal.Bronze => Bronze,
+			UiMedal.Expert => Expert,
+			UiMedal.Apex => Apex,
+			UiMedal.WorldRecord => WorldRecord,
+			UiMedal.Supercoin => Supercoin,
+			UiMedal.Coin => Coin,
+			UiMedal.Coin1 => Coin1,
+			_ => Skull
+		};
+	}
+
 	public Texture2D Of(HuntMedal medal)
 	{
 		return medal switch

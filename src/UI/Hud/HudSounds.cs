@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -106,9 +107,6 @@ public class HudSounds : IDisposable
 
 	private const float _vibratoHz = 5.5f;
 
-	/// <summary>The kazoo choir is the loudest thing a recap says.</summary>
-	private const float _kazooVolume = 0.7f;
-
 	/// <summary>
 	///     A kazoo's buzz: how many harmonics it has, where the hum through the membrane is loudest and how wide that
 	///     is, and how hard the buzz is clipped.
@@ -191,6 +189,28 @@ public class HudSounds : IDisposable
 	private const float _cymbalDecay = 2.2f;
 
 	private const int _cymbalSeed = 7;
+
+	/// <summary>
+	///     The drums under the Legendary fanfare, timed to it: a timpani hit as it starts, a roll up to the last
+	///     chord, and a hit with a cymbal crash on that chord. The timpani is the G.
+	/// </summary>
+	private const float _fanfareDrumsSeconds = 3.4f;
+
+	private const float _fanfareRollStart = 0.91f;
+
+	private const int _fanfareRollHits = 10;
+
+	private const float _fanfareCrashAt = 1.36f;
+
+	/// <summary>How loud the kazoos behind the Legendary fanfare are against its trumpets: an accompaniment.</summary>
+	private const float _fanfareKazooLoudness = 0.3f;
+
+	private const float _fanfareTimpaniHz = 98f;
+
+	/// <summary>How long the NEW PB sound is, and how loud its timpani is against the stamp's thud.</summary>
+	private const float _personalBestSeconds = 1.6f;
+
+	private const float _personalBestTimpani = 0.7f;
 
 	/// <summary>
 	///     The stamp on the level summary: a low thud dropping in pitch, under a knock of noise, gone in a moment.
@@ -289,11 +309,28 @@ public class HudSounds : IDisposable
 		new(1046.5f, 0.72f, 2f), new(2093f, 0.9f, 1.2f), new(2637.02f, 0.96f, 1.2f), new(3135.96f, 1.02f, 1.4f)
 	];
 
-	/// <summary>The Legendary tier: a kazoo choir holding C major, spread wide - a harmony without a tune.</summary>
+	/// <summary>
+	///     The Legendary tier's fanfare on two trumpets: G, C, E up to a held G, then E, G up to a held high C, the
+	///     second trumpet a third or a fifth under the held notes.
+	/// </summary>
 	private static readonly Tone[] _legendaryNotes =
 	[
-		new(130.81f, 0f, 2.4f), new(261.63f, 0f, 2.4f), new(329.63f, 0f, 2.4f), new(392f, 0f, 2.4f),
-		new(523.25f, 0f, 2.4f)
+		new(392f, 0f, 0.14f), new(523.25f, 0.16f, 0.14f), new(659.25f, 0.32f, 0.14f),
+		new(783.99f, 0.48f, 0.5f), new(659.25f, 0.48f, 0.5f),
+		new(659.25f, 1f, 0.16f), new(783.99f, 1.18f, 0.16f),
+		new(1046.5f, 1.36f, 1.3f), new(783.99f, 1.36f, 1.3f), new(659.25f, 1.36f, 1.3f)
+	];
+
+	/// <summary>
+	///     The game's own kazoo note blocks behind the trumpets, quiet: C major under the first held note, and again
+	///     with the octave under the last. When each note starts, in order. Kazoo_01 is the note blocks' lowest,
+	///     taken as C, a semitone a step.
+	/// </summary>
+	private static readonly (float At, string Path)[] _fanfareKazoos =
+	[
+		(0.48f, AudioEvents.Kazoo_01.Path), (0.48f, AudioEvents.Kazoo_05.Path), (0.48f, AudioEvents.Kazoo_08.Path),
+		(1.36f, AudioEvents.Kazoo_01.Path), (1.36f, AudioEvents.Kazoo_05.Path), (1.36f, AudioEvents.Kazoo_08.Path),
+		(1.36f, AudioEvents.Kazoo_13.Path)
 	];
 
 	/// <summary>The medal getting tight: two short pips, the way a radar detector first speaks up.</summary>
@@ -322,6 +359,25 @@ public class HudSounds : IDisposable
 	/// <summary>A skip that costs nothing: three quick light notes up, over before the next level loads.</summary>
 	private static readonly Tone[] _freeSkipNotes =
 		[new(1318.51f, 0f, 0.12f), new(1661.22f, 0.06f, 0.12f), new(1975.53f, 0.12f, 0.3f)];
+
+	/// <summary>
+	///     Moving on with the target taken: a quick bright run up C major to the octave, the top note left to
+	///     ring.
+	/// </summary>
+	private static readonly Tone[] _targetSkipNotes =
+	[
+		new(1046.5f, 0f, 0.12f), new(1318.51f, 0.05f, 0.12f), new(1567.98f, 0.1f, 0.12f), new(2093f, 0.15f, 0.45f)
+	];
+
+	/// <summary>
+	///     The NEW PB stamp after its thud: a bell ring, two notes like the summary's chime but longer, then a
+	///     sparkle of high notes running up over it.
+	/// </summary>
+	private static readonly Tone[] _personalBestNotes =
+	[
+		new(1567.98f, 0.08f, 1.2f), new(2093f, 0.1f, 1.4f), new(2637.02f, 0.25f, 0.2f), new(3135.96f, 0.3f, 0.2f),
+		new(3951.07f, 0.35f, 0.2f), new(4186.01f, 0.4f, 0.6f), new(5274.04f, 0.45f, 0.5f)
+	];
 
 	/// <summary>A medal counted in on the level summary: two high bell notes, a ring rather than a fanfare.</summary>
 	private static readonly Tone[] _chimeNotes = [new(1567.98f, 0f, 0.7f), new(2093f, 0.04f, 0.9f)];
@@ -388,6 +444,8 @@ public class HudSounds : IDisposable
 
 	private Sound _lastSkip;
 
+	private Sound _legendaryDrums;
+
 	private Sound _legendaryReveal;
 
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
@@ -413,12 +471,16 @@ public class HudSounds : IDisposable
 	/// <summary>The Mythic reveal's music being composed off the main thread, started with the first sound.</summary>
 	private Task<MythicWaves> _mythicWaves;
 
+	private Sound _personalBest;
+
 	private Sound _rareReveal;
 
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
 
 	private Sound _stamp;
+
+	private Sound _targetSkip;
 
 	private Sound _tick;
 
@@ -439,6 +501,7 @@ public class HudSounds : IDisposable
 			[AthSound.MedalTight] = Warning,
 			[AthSound.PenaltySkip] = PenaltySkip,
 			[AthSound.FreeSkip] = FreeSkip,
+			[AthSound.TargetSkip] = TargetSkip,
 			[AthSound.HalfTime] = HalfTime,
 			[AthSound.LowTime] = ClockLow,
 			[AthSound.Overtime] = Overtime,
@@ -446,6 +509,7 @@ public class HudSounds : IDisposable
 			[AthSound.AuthorCollected] = Author,
 			[AthSound.StartLights] = StartLights,
 			[AthSound.SummaryStamp] = Stamp,
+			[AthSound.PersonalBest] = PersonalBest,
 			[AthSound.SummaryChime] = Chime,
 			[AthSound.SummaryTick] = Tick,
 			[AthSound.SnipeTick] = SnipeTick,
@@ -469,12 +533,14 @@ public class HudSounds : IDisposable
 		Release(_author);
 		Release(_gold);
 		Release(_freeSkip);
+		Release(_targetSkip);
 		Release(_clockLow);
 		Release(_clockwork);
 		Release(_lastSkip);
 		Release(_halfTime);
 		Release(_criticalSkip);
 		Release(_stamp);
+		Release(_personalBest);
 		Release(_chime);
 		Release(_tick);
 		Release(_warning);
@@ -492,6 +558,7 @@ public class HudSounds : IDisposable
 		Release(_uncommonReveal);
 		Release(_rareReveal);
 		Release(_epicReveal);
+		Release(_legendaryDrums);
 		Release(_legendaryReveal);
 		ReleaseCountdown();
 
@@ -499,12 +566,14 @@ public class HudSounds : IDisposable
 		_author = default;
 		_gold = default;
 		_freeSkip = default;
+		_targetSkip = default;
 		_clockLow = default;
 		_clockwork = default;
 		_lastSkip = default;
 		_halfTime = default;
 		_criticalSkip = default;
 		_stamp = default;
+		_personalBest = default;
 		_chime = default;
 		_tick = default;
 		_warning = default;
@@ -523,6 +592,7 @@ public class HudSounds : IDisposable
 		_uncommonReveal = default;
 		_rareReveal = default;
 		_epicReveal = default;
+		_legendaryDrums = default;
 		_legendaryReveal = default;
 	}
 
@@ -633,13 +703,15 @@ public class HudSounds : IDisposable
 	}
 
 	/// <summary>
-	///     A Legendary tier coming up in the recap: the kazoo choir's chord and the game's own train horn. The horn
-	///     is a sound in the world, so it is played at the camera, where the listener is.
+	///     A Legendary tier coming up in the recap: a trumpet fanfare over timpani, a roll and a cymbal crash, the
+	///     game's own kazoos quietly behind it. The kazoos are sounds in the world, so they play at the camera, where
+	///     the listener is - without one, there are none.
 	/// </summary>
 	public void LegendaryReveal()
 	{
 		Make();
-		Play(AthSound.LegendaryReveal, _legendaryReveal, default, _ownPitch, _kazooVolume, _now);
+		Play(AthSound.LegendaryReveal, _legendaryReveal, default, _ownPitch, _trumpetVolume, _now);
+		Play(AthSound.LegendaryReveal, _legendaryDrums, default, _ownPitch, _fullVolume, _now);
 
 		Camera camera = Camera.main;
 
@@ -648,7 +720,7 @@ public class HudSounds : IDisposable
 			return;
 		}
 
-		PlayGame(AthSound.LegendaryReveal, AudioEvents.TrainHornBase.Path, camera.transform);
+		Plugin.Instance.StartCoroutine(PlayFanfare(camera.transform));
 	}
 
 	/// <summary>
@@ -690,6 +762,20 @@ public class HudSounds : IDisposable
 	{
 		Make();
 		Play(AthSound.FreeSkip, _freeSkip, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>Moving on from a level whose target was taken.</summary>
+	public void TargetSkip()
+	{
+		Make();
+		Play(AthSound.TargetSkip, _targetSkip, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>The NEW PB stamp landing on the recap.</summary>
+	public void PersonalBest()
+	{
+		Make();
+		Play(AthSound.PersonalBest, _personalBest, default, _ownPitch, _stampVolume, _now);
 	}
 
 	/// <summary>The stamp with how the level ended landing on the level summary.</summary>
@@ -836,12 +922,14 @@ public class HudSounds : IDisposable
 		_author = Clip(_authorNotes);
 		_gold = Clip(_goldNotes);
 		_freeSkip = Clip(_freeSkipNotes);
+		_targetSkip = Clip(_targetSkipNotes);
 		_clockLow = Clip(_clockLowNotes);
 		_clockwork = Clip(_clockworkNotes);
 		_lastSkip = Clip(_lastSkipNotes);
 		_halfTime = Clip(_halfTimeNotes);
 		_criticalSkip = Horn(_criticalSkipNotes);
 		_stamp = Clip(StampWave());
+		_personalBest = Clip(PersonalBestWave());
 		_chime = Clip(_chimeNotes);
 		_tick = Clip(TickNotes());
 		_warning = Pips(_warningPips);
@@ -853,10 +941,28 @@ public class HudSounds : IDisposable
 		_uncommonReveal = Clip(_uncommonNotes);
 		_rareReveal = Clip(_rareNotes);
 		_epicReveal = Clip(_epicNotes);
-		_legendaryReveal = Kazoos(_legendaryNotes);
+		_legendaryDrums = FanfareDrums();
+		_legendaryReveal = Horn(_legendaryNotes);
 	}
 
 	/// <summary>The phase is summed step by step, because the thud keeps dropping in pitch.</summary>
+	/// <summary>The NEW PB stamp: the summary stamp's thud with a timpani under it, then its bells.</summary>
+	private static float[] PersonalBestWave()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _personalBestSeconds)];
+		float[] thud = StampWave();
+
+		for (int i = 0; i < thud.Length; i++)
+		{
+			wave[i] += thud[i];
+		}
+
+		AddTimpani(wave, 0f, _fanfareTimpaniHz, _personalBestTimpani);
+		Mix(wave, _personalBestNotes);
+
+		return wave;
+	}
+
 	private static float[] StampWave()
 	{
 		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _stampSeconds)];
@@ -1039,7 +1145,13 @@ public class HudSounds : IDisposable
 	/// </summary>
 	private static void PlayGame(AthSound which, string path, Transform at)
 	{
-		float volume = Share(which);
+		PlayGame(which, path, at, 1f);
+	}
+
+	/// <summary>Like the other, <paramref name="loudness" /> as loud: for a game sound that only accompanies.</summary>
+	private static void PlayGame(AthSound which, string path, Transform at, float loudness)
+	{
+		float volume = Share(which) * loudness;
 
 		if (volume <= 0f)
 		{
@@ -1312,6 +1424,28 @@ public class HudSounds : IDisposable
 		AddCymbal(wave, at);
 	}
 
+	/// <summary>
+	///     The Legendary fanfare's drums: a hit, a roll that swells up to the last chord, and a hit with a crash on
+	///     it.
+	/// </summary>
+	private static Sound FanfareDrums()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _fanfareDrumsSeconds)];
+
+		AddTimpani(wave, 0f, _fanfareTimpaniHz, 1f);
+
+		for (int hit = 0; hit < _fanfareRollHits; hit++)
+		{
+			AddTimpani(wave, _fanfareRollStart + hit * _rollGap, _fanfareTimpaniHz,
+				Mathf.Lerp(0.25f, 0.8f, (float)hit / _fanfareRollHits));
+		}
+
+		AddTimpani(wave, _fanfareCrashAt, _fanfareTimpaniHz, 1f);
+		AddCymbal(wave, _fanfareCrashAt);
+
+		return Clip(wave);
+	}
+
 	/// <summary>One timpani hit: a low note with the drum's own uneven overtones, a touch sharp as it is struck.</summary>
 	private static void AddTimpani(float[] wave, float at, float frequency, float loudness)
 	{
@@ -1345,10 +1479,22 @@ public class HudSounds : IDisposable
 		}
 	}
 
-	/// <summary>A choir of kazoos: every note sung by each singer of <see cref="_choirCents" />.</summary>
-	private static Sound Kazoos(Tone[] notes)
+	/// <summary>The kazoos behind the fanfare, each when its note comes; the notes of a chord start together.</summary>
+	private static IEnumerator PlayFanfare(Transform listener)
 	{
-		return Clip(KazooWave(notes));
+		float started = Time.unscaledTime;
+
+		foreach ((float at, string path) in _fanfareKazoos)
+		{
+			float wait = started + at - Time.unscaledTime;
+
+			if (wait > 0f)
+			{
+				yield return new WaitForSecondsRealtime(wait);
+			}
+
+			PlayGame(AthSound.LegendaryReveal, path, listener, _fanfareKazooLoudness);
+		}
 	}
 
 	private static float[] KazooWave(Tone[] notes)

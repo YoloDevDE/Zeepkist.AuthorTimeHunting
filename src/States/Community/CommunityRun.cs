@@ -174,6 +174,7 @@ public class CommunityRun : IHuntRun
 		}
 
 		Ctx.CurrentLevel.TrackSplits(GameStateObserver.CurrentSplits);
+		Ctx.CurrentLevel.NoteCheckpoints(GameStateObserver.CheckpointCount);
 	}
 
 	/// <summary>What the message says of the level and the hunt: the team taking the level, overtime, the end.</summary>

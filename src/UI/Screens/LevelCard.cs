@@ -10,7 +10,6 @@ using AuthorTimeHunting.UI.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
-using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
 using Imui.Rendering;
@@ -23,10 +22,11 @@ namespace AuthorTimeHunting.UI.Screens;
 
 /// <summary>
 ///     The Level Card: the level being hunted, top right where the game writes the level name until the player
-///     drags it elsewhere. One shape of three blocks, flush right: the level's name, who made it and when, the
-///     attempts and the time spent, with its picture beside them; the medals, fastest first, with your best run among
-///     them where it stands; and the <see cref="SplitsPanel" />. Each block is as wide as it needs. Compact tucks the
-///     picture away and narrows the medals; Auto is Compact while an attempt is being driven.
+///     drags it elsewhere. Islands one under the other, flush right, each in a frame of its own: the level's name,
+///     who made it and when, the attempts and the time spent, with its picture beside them; the
+///     <see cref="LevelCardOptions" /> while open; the medals, fastest first, with your best run among them where it
+///     stands; and the <see cref="SplitsPanel" />. Each island is as wide as it needs. Compact tucks the picture
+///     away and narrows the medals; Auto is Compact while an attempt is being driven.
 /// </summary>
 public class LevelCard : IZeepGUIDrawer
 {
@@ -45,11 +45,8 @@ public class LevelCard : IZeepGUIDrawer
 	/// <summary>How long the picture takes to tuck away or come out, in seconds.</summary>
 	private const float _compactSeconds = 0.25f;
 
-	/// <summary>
-	///     How deep the strip along a seam between two blocks is, in rows, where no Warning Frame is drawn: as deep
-	///     as the frame's glow.
-	/// </summary>
-	private const float _seamRows = 0.25f;
+	/// <summary>The room between two islands, in rows.</summary>
+	private const float _gapRows = 0.3f;
 
 	/// <summary>How long an attempt has to have been driven before Auto turns the card Compact, in seconds.</summary>
 	private const float _autoDelaySeconds = 1.5f;
@@ -80,11 +77,9 @@ public class LevelCard : IZeepGUIDrawer
 
 	private const string _splitsLabel = "Splits";
 
-	private const string _show = "Show";
+	private const string _optionsLabel = "Options";
 
-	private const string _hide = "Hide";
-
-	/// <summary>How big the word on the Show/Hide button is, as a multiple of the theme's text.</summary>
+	/// <summary>How big the word on the Options button is, as a multiple of the theme's text.</summary>
 	private const float _toggleSize = 0.85f;
 
 	/// <summary>What a block is taken to need, in rows, before it has been drawn once.</summary>
@@ -95,10 +90,12 @@ public class LevelCard : IZeepGUIDrawer
 
 	private readonly MedalArt _medals;
 
-	/// <summary>Whether the mouse is in use: the card's buttons only show while it is.</summary>
+	private readonly LevelCardOptions _options = new();
+
+	/// <summary>Whether the mouse is in use: the Options button only shows while it is.</summary>
 	private readonly PointerActivity _pointer = new();
 
-	/// <summary>Whether the buttons show this frame: the mouse is in use or over the card.</summary>
+	/// <summary>Whether the Options button shows this frame: the mouse is in use or over the card.</summary>
 	private bool _buttons;
 
 	/// <summary>How far the card is toward Compact: 0 all out, 1 tucked away.</summary>
@@ -180,24 +177,27 @@ public class LevelCard : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The window as big as the three blocks together, its own back and padding gone: the blocks are its look,
-	///     painted in the color the window would have.
+	///     The window as big as the islands together, its own back and padding gone: the islands are its look,
+	///     painted in the color the window would have. The options close once the mouse rests away from the card.
 	/// </summary>
 	private void DrawScaled(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		float opacity = Plugin.Instance.MyConfig.LevelCardOpacity.Value / 100f;
 		Color32 back = UiWindow.Back(gui, opacity);
 		float compact = Compact(ctx);
+
+		_buttons = _pointer.Active() || _mouseOverWindow;
+		_options.Open &= _buttons;
+
 		Vector2 header = HeaderSize(gui, compact);
-		float medals = MedalsWidth(gui, compact);
-		float splits = SplitsWidth(gui);
-		float width = Mathf.Max(header.x, Mathf.Max(medals, splits));
-		float height = header.y + Measured(gui, _medalsHeight) + Measured(gui, _splitsHeight)
+		Vector2 options = OptionsSize(gui);
+		float medals = MedalsShown() ? MedalsWidth(gui, compact) : 0f;
+		float splits = SplitsShown() ? SplitsWidth(gui) : 0f;
+		float width = Mathf.Max(Mathf.Max(header.x, options.x), Mathf.Max(medals, splits));
+		float height = Stacked(gui, [header.y, options.y, MedalsHeight(gui), SplitsHeight(gui)])
 		               + ImWindow.GetTitleBarHeight(gui);
 		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height,
 			Mirrored() ? ImWindowAnchor.TopLeft : ImWindowAnchor.TopRight);
-
-		_buttons = _pointer.Active() || _mouseOverWindow;
 		ImStyleWindow style = UiWindow.Translucent(gui, opacity);
 
 		RunBarBand.Bare(gui);
@@ -214,7 +214,7 @@ public class LevelCard : IZeepGUIDrawer
 
 		try
 		{
-			DrawBlocks(gui, view, ctx, back, header, medals, splits);
+			DrawIslands(gui, view, ctx, back, header, medals, splits);
 		}
 		finally
 		{
@@ -238,102 +238,130 @@ public class LevelCard : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The header, the medals and the splits, one under the other against the right edge, or the left when
-	///     mirrored. A corner is round where the block sticks out past its neighbor, square where the shape goes on.
+	///     The header, the options, the medals and the splits, one under the other against the right edge, or the
+	///     left when mirrored, a gap between each. A hidden island leaves no gap.
 	/// </summary>
-	private void DrawBlocks(ImGui gui, RunHudView view, AthCtx ctx, Color32 back, Vector2 header, float medals,
+	private void DrawIslands(ImGui gui, RunHudView view, AthCtx ctx, Color32 back, Vector2 header, float medals,
 		float splits)
 	{
 		ImRect area = gui.Layout.GetBoundsRect();
-		float radius = RunBarBand.Radius(gui);
 		ImRect top = new(Flush(area, header.x), area.Top - header.y, header.x, header.y);
-		ImRect middle = new(Flush(area, medals), top.Y - Measured(gui, _medalsHeight), medals,
-			Measured(gui, _medalsHeight));
-		ImRect bottom = new(Flush(area, splits), middle.Y - Measured(gui, _splitsHeight), splits,
-			Measured(gui, _splitsHeight));
 
-		ImRectRadius topCorners = Corners(0f, Corner(header.x > medals, radius), 0f);
-		ImRectRadius middleCorners = Corners(Corner(medals > header.x, radius), Corner(medals > splits, radius), 0f);
-		ImRectRadius bottomCorners = Corners(Corner(splits > medals, radius), radius, radius);
-
-		gui.Canvas.Rect(top, back, topCorners);
-		gui.Canvas.Rect(middle, back, middleCorners);
-		gui.Canvas.Rect(bottom, back, bottomCorners);
-		DrawWarning(gui, view, top, topCorners, default, middle);
-		DrawWarning(gui, view, middle, middleCorners, top, bottom);
-		DrawWarning(gui, view, bottom, bottomCorners, middle, default);
-
+		DrawIsland(gui, view, back, top);
 		DrawHeader(gui, view, ctx.CurrentLevel, top);
-		_medalsHeight = DrawBlock(gui, middle, () => DrawMedals(gui, view, ctx.CurrentLevel));
-		_splitsHeight = DrawBlock(gui, bottom, () => DrawSplits(gui, ctx));
+
+		float next = DrawOptions(gui, view, back, area, top.Y - Gap(gui));
+
+		next = DrawMedalsIsland(gui, view, ctx.CurrentLevel, back, area, next, medals);
+		DrawSplitsIsland(gui, view, ctx, back, area, next, splits);
 	}
 
-	/// <summary>
-	///     The Warning Frame along the block's edges, but not where it meets the block above or below it, so the
-	///     three blocks glow as one outline.
-	/// </summary>
-	private static void DrawWarning(ImGui gui, RunHudView view, ImRect block, ImRectRadius corners, ImRect above,
-		ImRect below)
+	/// <summary>The island's back and its Warning Frame, round at every corner.</summary>
+	private static void DrawIsland(ImGui gui, RunHudView view, Color32 back, ImRect island)
 	{
-		float band = gui.GetRowHeight() * _seamRows;
-		ImRect middle = new(block.X, block.Y + band, block.W, block.H - band * 2f);
-		List<ImRect> visible = [middle];
+		float radius = RunBarBand.Radius(gui);
 
-		visible.AddRange(Outside(new ImRect(block.X, block.Top - band, block.W, band), above, band));
-		visible.AddRange(Outside(new ImRect(block.X, block.Y, block.W, band), below, band));
-
-		foreach (ImRect clip in visible.Where(clip => clip.W > 0f && clip.H > 0f))
-		{
-			gui.Canvas.PushClipRect(clip);
-			UiWarningFrame.Draw(gui, block, corners, view);
-			gui.Canvas.PopClipRect();
-		}
+		gui.Canvas.Rect(island, back, radius);
+		UiWarningFrame.Draw(gui, island, radius, view);
 	}
 
-	/// <summary>
-	///     The parts of <paramref name="strip" /> left and right of where <paramref name="neighbor" /> covers it, the
-	///     covered part narrowed by <paramref name="edge" /> at both ends so the glow up the sides goes on unbroken.
-	/// </summary>
-	private static List<ImRect> Outside(ImRect strip, ImRect neighbor, float edge)
+	/// <summary>The options under the header while open. Says where the next island starts.</summary>
+	private float DrawOptions(ImGui gui, RunHudView view, Color32 back, ImRect area, float top)
 	{
-		float left = Mathf.Max(strip.X, neighbor.X) + edge;
-		float right = Mathf.Min(strip.Right, neighbor.Right) - edge;
+		Vector2 size = OptionsSize(gui);
 
-		if (neighbor.W <= 0f || right <= left)
+		if (size.y <= 0f)
 		{
-			return [strip];
+			return top;
 		}
 
-		return
-		[
-			new ImRect(strip.X, strip.Y, left - strip.X, strip.H),
-			new ImRect(right, strip.Y, strip.Right - right, strip.H)
-		];
+		ImRect island = new(Flush(area, size.x), top - size.y, size.x, size.y);
+
+		DrawIsland(gui, view, back, island);
+		_options.Draw(gui, island.WithPadding(BlockPad(gui)));
+
+		return island.Y - Gap(gui);
 	}
 
-	private static float Corner(bool round, float radius)
+	/// <summary>The medals while shown. Says where the next island starts.</summary>
+	private float DrawMedalsIsland(ImGui gui, RunHudView view, Level level, Color32 back, ImRect area, float top,
+		float width)
 	{
-		return round ? radius : 0f;
+		if (!MedalsShown())
+		{
+			return top;
+		}
+
+		float height = MedalsHeight(gui);
+		ImRect island = new(Flush(area, width), top - height, width, height);
+
+		DrawIsland(gui, view, back, island);
+		_medalsHeight = DrawBlock(gui, island, () => DrawMedals(gui, view, level));
+
+		return island.Y - Gap(gui);
 	}
 
-	/// <summary>Where a block of <paramref name="width" /> starts: against the right edge, or the left when mirrored.</summary>
+	/// <summary>The splits while shown.</summary>
+	private void DrawSplitsIsland(ImGui gui, RunHudView view, AthCtx ctx, Color32 back, ImRect area, float top,
+		float width)
+	{
+		if (!SplitsShown())
+		{
+			return;
+		}
+
+		float height = SplitsHeight(gui);
+		ImRect island = new(Flush(area, width), top - height, width, height);
+
+		DrawIsland(gui, view, back, island);
+		_splitsHeight = DrawBlock(gui, island, () => DrawSplits(gui, ctx));
+	}
+
+	/// <summary>How big the options are while open, or nothing.</summary>
+	private Vector2 OptionsSize(ImGui gui)
+	{
+		return _options.Open ? _options.Size(gui, BlockPad(gui)) : Vector2.zero;
+	}
+
+	private static bool MedalsShown()
+	{
+		return Plugin.Instance.MyConfig.ShowLevelCardMedals.Value;
+	}
+
+	private static bool SplitsShown()
+	{
+		return Plugin.Instance.MyConfig.Splits.Value;
+	}
+
+	/// <summary>How tall the medals are as last drawn, or nothing while they are hidden.</summary>
+	private float MedalsHeight(ImGui gui)
+	{
+		return MedalsShown() ? Measured(gui, _medalsHeight) : 0f;
+	}
+
+	/// <summary>How tall the splits are as last drawn, or nothing while they are hidden.</summary>
+	private float SplitsHeight(ImGui gui)
+	{
+		return SplitsShown() ? Measured(gui, _splitsHeight) : 0f;
+	}
+
+	/// <summary>The islands' heights together with a gap between each two; a hidden one is 0 and leaves no gap.</summary>
+	private static float Stacked(ImGui gui, float[] heights)
+	{
+		float[] shown = heights.Where(height => height > 0f).ToArray();
+
+		return shown.Sum() + Gap(gui) * (shown.Length - 1);
+	}
+
+	private static float Gap(ImGui gui)
+	{
+		return gui.GetRowHeight() * _gapRows;
+	}
+
+	/// <summary>Where an island of <paramref name="width" /> starts: against the right edge, or the left when mirrored.</summary>
 	private static float Flush(ImRect area, float width)
 	{
 		return Mirrored() ? area.X : area.Right - width;
-	}
-
-	/// <summary>
-	///     A block's corners by side: the two on the side the blocks step on, top and bottom, and the bottom one on
-	///     the side they stand flush against. The top one there is always square.
-	/// </summary>
-	private static ImRectRadius Corners(float topStep, float bottomStep, float bottomFlush)
-	{
-		if (Mirrored())
-		{
-			return new ImRectRadius(0f, topStep, bottomStep, bottomFlush);
-		}
-
-		return new ImRectRadius(topStep, 0f, bottomFlush, bottomStep);
 	}
 
 	private static bool Mirrored()
@@ -439,24 +467,15 @@ public class LevelCard : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The medals the Medals button picks, by time, fastest first, then your best run: as long as it beats none of
-	///     them, at the bottom; once it does, right above the fastest one it beats, which shows its check.
+	///     The medals the options pick, by time, fastest first, then your best run: as long as it beats none of them,
+	///     at the bottom; once it does, right above the fastest one it beats, which shows its check.
 	/// </summary>
 	private void DrawMedals(ImGui gui, RunHudView view, Level level)
 	{
-		ConfigEntry<MedalListMode> mode = Plugin.Instance.MyConfig.LevelCardMedals;
-		ImRect heading = UiMetrics.Row(gui, 1f);
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), _medalsLabel);
 
-		UiWidgets.Heading(gui, heading, _medalsLabel);
-
-		string label = ModeName(mode.Value);
-
-		if (Toggle(gui, ButtonAt(gui, heading, heading.Right, label), label))
-		{
-			mode.Value = Next(mode.Value);
-		}
-
-		List<(HuntMedal Medal, double Time)> medals = MedalLadder.Listed(level, view, mode.Value);
+		List<(HuntMedal Medal, double Time)> medals =
+			MedalLadder.Listed(level, view, Plugin.Instance.MyConfig.LevelCardMedals.Value);
 		int you = medals.FindIndex(medal => MedalLadder.Beaten(level, medal.Time));
 		List<Action> rows = medals.Select(medal => (Action)(() => DrawMedal(gui, view, level, medal.Medal, medal.Time,
 			MedalLadder.Beaten(level, medal.Time)))).ToList();
@@ -464,16 +483,6 @@ public class LevelCard : IZeepGUIDrawer
 		rows.Insert(you < 0 ? medals.Count : you, () => DrawYou(gui, level));
 		rows.ForEach(row => row());
 		gui.AddSpacing();
-	}
-
-	private static string ModeName(MedalListMode mode)
-	{
-		return mode switch
-		{
-			MedalListMode.FromMinimum => "From Minimum",
-			MedalListMode.Adjacent => "Adjacent",
-			_ => mode.ToString()
-		};
 	}
 
 	/// <summary>
@@ -578,59 +587,11 @@ public class LevelCard : IZeepGUIDrawer
 		       + gui.Style.Layout.InnerSpacing * 2f;
 	}
 
-	/// <summary>A row that folds the splits out or away, and the splits under it while they are out.</summary>
-	private void DrawSplits(ImGui gui, AthCtx ctx)
+	/// <summary>The splits under their heading.</summary>
+	private static void DrawSplits(ImGui gui, AthCtx ctx)
 	{
-		ConfigEntry<bool> shown = Plugin.Instance.MyConfig.Splits;
-		ImRect row = UiMetrics.Row(gui, 1f);
-
-		UiWidgets.Heading(gui, row, _splitsLabel);
-
-		string label = shown.Value ? _hide : _show;
-		ImRect fold = ButtonAt(gui, row, row.Right, label);
-
-		if (Toggle(gui, fold, label))
-		{
-			shown.Value = !shown.Value;
-		}
-
-		if (!shown.Value)
-		{
-			return;
-		}
-
-		DrawSplitModes(gui, row, fold.X - gui.Style.Layout.InnerSpacing);
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), _splitsLabel);
 		SplitsPanel.Draw(gui, ctx);
-	}
-
-	/// <summary>Left of Hide: the button that steps through which checkpoints show, then through which numbers.</summary>
-	private void DrawSplitModes(ImGui gui, ImRect row, float right)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		string columnLabel = config.SplitColumns.Value.ToString();
-		string rowLabel = config.SplitRows.Value.ToString();
-		ImRect columns = ButtonAt(gui, row, right, columnLabel);
-		ImRect rows = ButtonAt(gui, row, columns.X - gui.Style.Layout.InnerSpacing, rowLabel);
-
-		if (Toggle(gui, rows, rowLabel))
-		{
-			config.SplitRows.Value = Next(config.SplitRows.Value);
-		}
-
-		if (!Toggle(gui, columns, columnLabel))
-		{
-			return;
-		}
-
-		config.SplitColumns.Value = Next(config.SplitColumns.Value);
-	}
-
-	/// <summary>The mode after this one, round from the last to the first.</summary>
-	private static T Next<T>(T mode) where T : Enum
-	{
-		int count = Enum.GetValues(typeof(T)).Length;
-
-		return (T)Enum.ToObject(typeof(T), (Convert.ToInt32(mode) + 1) % count);
 	}
 
 	/// <summary>Where a small button with the label goes in the row, its right edge at <paramref name="right" />.</summary>
@@ -647,39 +608,38 @@ public class LevelCard : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A small button on a heading's row: folds the splits out or away, or steps through a mode. Not there while
-	///     the mouse rests and is not over the card.
+	///     The button that opens or closes the options, lit while they are open. Not there while the mouse rests and
+	///     is not over the card.
 	/// </summary>
-	private bool Toggle(ImGui gui, ImRect button, string label)
+	private void DrawOptionsButton(ImGui gui, ImRect button)
 	{
 		if (!_buttons)
 		{
-			return false;
+			return;
 		}
-
-		float size = gui.Style.Layout.TextSize * _toggleSize;
 
 		uint id = gui.GetNextControlId();
 		bool clicked = gui.InvisibleButton(id, button);
-		Color32 back = gui.IsControlHovered(id) ? Color.Style.Surface.ButtonHovered : Color.Style.Surface.Button;
+		Color32 hovered = gui.IsControlHovered(id) ? Color.Style.Surface.ButtonHovered : Color.Style.Surface.Button;
 
-		gui.Canvas.Rect(button, back, button.H * 0.3f);
-		UiText.Centre(gui, label, Color.Style.Text.Default, button, size);
+		gui.Canvas.Rect(button, _options.Open ? Color.Style.Action.Skip : hovered, button.H * 0.3f);
+		UiText.Centre(gui, _optionsLabel, _options.Open ? Color.Style.Surface.White : Color.Style.Text.Default, button,
+			gui.Style.Layout.TextSize * _toggleSize);
 
-		return clicked;
+		if (!clicked)
+		{
+			return;
+		}
+
+		_options.Open = !_options.Open;
 	}
 
-	/// <summary>The attempts, the stopwatch and the time spent, and at the right the button that steps the layout.</summary>
+	/// <summary>The attempts, the stopwatch and the time spent, and at the right the Options button.</summary>
 	private void DrawEffort(ImGui gui, RunHudView view, ImRect effort)
 	{
-		ConfigEntry<LevelCardLayout> layout = Plugin.Instance.MyConfig.LevelCardLayout;
-		string mode = layout.Value.ToString();
-		ImRect button = ButtonAt(gui, effort, effort.Right, mode);
+		ImRect button = ButtonAt(gui, effort, effort.Right, _optionsLabel);
 
-		if (Toggle(gui, button, mode))
-		{
-			layout.Value = Next(layout.Value);
-		}
+		DrawOptionsButton(gui, button);
 
 		ImRect row = new(effort.X, effort.Y, button.X - effort.X - gui.Style.Layout.InnerSpacing, effort.H);
 		float size = gui.Style.Layout.TextSize;
@@ -729,7 +689,7 @@ public class LevelCard : IZeepGUIDrawer
 
 	/// <summary>
 	///     How wide the medals are: the medal, its time, the check and the difference, or in Compact without the
-	///     difference. Never narrower than their heading and its button.
+	///     difference.
 	/// </summary>
 	private static float MedalsWidth(ImGui gui, float compact)
 	{
@@ -738,30 +698,15 @@ public class LevelCard : IZeepGUIDrawer
 		float time = UiText.Width(gui, _noTime, size);
 		float check = gui.GetRowHeight() * 0.7f;
 		float diff = (gap + UiText.Width(gui, _widestDiff, size)) * (1f - compact);
-		float heading = UiText.Width(gui, _medalsLabel, size) + gap
-		                                                      + ButtonWidth(gui,
-			                                                      ModeName(Plugin.Instance.MyConfig.LevelCardMedals.Value));
 
-		return Mathf.Max(Lead(gui) + time + gap + check + diff, heading) + BlockPad(gui) * 2f;
+		return Lead(gui) + time + gap + check + diff + BlockPad(gui) * 2f;
 	}
 
-	/// <summary>How wide the splits are while out, or just their heading and its buttons.</summary>
+	/// <summary>How wide the splits are: their columns, never narrower than their heading.</summary>
 	private static float SplitsWidth(ImGui gui)
 	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		float gap = gui.Style.Layout.InnerSpacing;
-		float heading = UiText.Width(gui, _splitsLabel, gui.Style.Layout.TextSize) + gap * 2f;
+		float heading = UiText.Width(gui, _splitsLabel, gui.Style.Layout.TextSize);
 
-		if (!config.Splits.Value)
-		{
-			return heading + ButtonWidth(gui, _show) + BlockPad(gui) * 2f;
-		}
-
-		float buttons = ButtonWidth(gui, config.SplitRows.Value.ToString()) + gap
-		                                                                    + ButtonWidth(gui,
-			                                                                    config.SplitColumns.Value.ToString()) + gap +
-		                                                                    ButtonWidth(gui, _hide);
-
-		return Mathf.Max(SplitsPanel.Width(gui), heading + buttons) + BlockPad(gui) * 2f;
+		return Mathf.Max(SplitsPanel.Width(gui), heading) + BlockPad(gui) * 2f;
 	}
 }

@@ -1,3 +1,5 @@
+using AuthorTimeHunting.UI.Toolkit;
+using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -17,11 +19,19 @@ public class LoadingBackdrop
 	/// <summary>How much of the picture's brightness is kept under the game's white spinner.</summary>
 	private const float _brightness = 0.4f;
 
+	/// <summary>The credit's size and its distance from the corner, in the loading screen's own units.</summary>
+	private const float _creditSize = 18f;
+
+	private const float _creditMargin = 12f;
+
 	private readonly AthImage _picture;
 
 	private GameObject _backdrop;
 
 	private bool _covering;
+
+	/// <summary>The credit beside the picture, gone with it.</summary>
+	private GameObject _credit;
 
 	public LoadingBackdrop(AthImage picture)
 	{
@@ -56,7 +66,13 @@ public class LoadingBackdrop
 			Object.Destroy(_backdrop);
 		}
 
+		if (_credit != null)
+		{
+			Object.Destroy(_credit);
+		}
+
 		_backdrop = null;
+		_credit = null;
 	}
 
 	/// <summary>
@@ -87,6 +103,7 @@ public class LoadingBackdrop
 		int index = BackIndex(loading);
 
 		_backdrop = Build(loading, index);
+		_credit = Credit(_backdrop.transform, loading.GetComponentInChildren<TMP_Text>(true));
 		Logger.LogInfo($"LoadingBackdrop: On '{loading.name}' at child {index} of {loading.childCount}.");
 	}
 
@@ -117,6 +134,38 @@ public class LoadingBackdrop
 
 		return rect != null && rect.anchorMin == Vector2.zero && rect.anchorMax == Vector2.one
 		       && child.GetComponent<Graphic>() != null;
+	}
+
+	/// <summary>
+	///     Who made the picture, small and gray in the bottom right corner, in the font of the loading screen's own
+	///     text. None when the loading screen has no text to borrow the font from.
+	/// </summary>
+	private static GameObject Credit(Transform backdrop, TMP_Text template)
+	{
+		if (template == null)
+		{
+			return null;
+		}
+
+		GameObject credit = new("ATH Background Credit", typeof(RectTransform), typeof(TextMeshProUGUI));
+		RectTransform rect = credit.GetComponent<RectTransform>();
+		TextMeshProUGUI text = credit.GetComponent<TextMeshProUGUI>();
+
+		credit.transform.SetParent(backdrop.parent, false);
+		credit.transform.SetSiblingIndex(backdrop.GetSiblingIndex() + 1);
+		rect.anchorMin = new Vector2(1f, 0f);
+		rect.anchorMax = new Vector2(1f, 0f);
+		rect.pivot = new Vector2(1f, 0f);
+		rect.anchoredPosition = new Vector2(-_creditMargin, _creditMargin);
+		rect.sizeDelta = new Vector2(1000f, _creditSize * 1.5f);
+		text.font = template.font;
+		text.fontSize = _creditSize;
+		text.alignment = TextAlignmentOptions.BottomRight;
+		text.color = Color.gray;
+		text.raycastTarget = false;
+		text.text = UiScreen.BackgroundCredit;
+
+		return credit;
 	}
 
 	private GameObject Build(Transform loading, int index)

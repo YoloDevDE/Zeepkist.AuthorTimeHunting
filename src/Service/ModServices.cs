@@ -53,7 +53,7 @@ public class ModServices
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
 		LevelCard = new LevelCard(Medals);
-		Results = new ResultsScreen(Medals);
+		Results = new ResultsScreen(Medals, false);
 		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
 		Recap = new RecapOverlay(Medals, Sounds);
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
@@ -65,7 +65,7 @@ public class ModServices
 		Overhaul = new OverhaulWindow(Thumbnail);
 		FrameCost = new FrameCost([
 			RunOverlay, LevelCard, AdjustUi, CommunityOverlay, LevelSummary, Recap, Break, Menu, Loading, Recovery,
-			ResumePrompt, LobbySetup, Overhaul
+			ResumePrompt, LobbySetup, Overhaul, DevOverlay
 		]);
 		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
@@ -80,6 +80,9 @@ public class ModServices
 
 	/// <summary>The welcome to 3.0, on its first start.</summary>
 	public OverhaulWindow Overhaul { get; }
+
+	/// <summary>The debug numbers Devmode shows in the top left corner.</summary>
+	public DevOverlay DevOverlay { get; } = new();
 
 	public GamemodeRegistry Gamemodes { get; } = new();
 

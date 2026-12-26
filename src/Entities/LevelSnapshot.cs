@@ -35,6 +35,9 @@ public class LevelSnapshot
 	public List<string> Surfaces { get; set; } = [];
 	public bool FinishedWithoutWheels { get; set; }
 	public bool RioluFinish { get; set; }
+	public bool HandsFreeFinish { get; set; }
+	public int Checkpoints { get; set; } = -1;
+	public bool InvalidFinish { get; set; }
 	public double AirSeconds { get; set; }
 	public double LongestTwoWheelSeconds { get; set; }
 	public double DistanceMeters { get; set; }

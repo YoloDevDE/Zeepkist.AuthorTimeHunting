@@ -51,14 +51,22 @@ public class GraphQLService
 	}
 
 	/// <summary>
-	///     A batch of random levels from the pool, each with the times its pool is about. Pools that need the world
-	///     record or the medals keep only the levels that have them, so a batch can come back smaller than asked.
+	///     A batch of random levels from the pool, each with the times its pool is about. A level with nothing to hunt
+	///     is left out, and pools that need the world record or the medals keep only the levels that have them, so a
+	///     batch can come back smaller than asked.
 	/// </summary>
 	public async Task<List<LevelItem>> GetRandomLevelsAsync(LevelPool pool)
 	{
-		List<LevelItem> levels = await GetRandomLevelsAsync(RecordBounds(pool));
+		List<LevelItem> fetched = await GetRandomLevelsAsync(RecordBounds(pool));
 
-		if (levels == null || pool == LevelPool.Any || pool == LevelPool.NoRecords)
+		if (fetched == null)
+		{
+			return null;
+		}
+
+		List<LevelItem> levels = fetched.Where(Huntable).ToList();
+
+		if (pool == LevelPool.Any || pool == LevelPool.NoRecords)
 		{
 			return levels;
 		}
@@ -158,6 +166,15 @@ public class GraphQLService
 			LevelPool.WithMedals => level.ApexTime > 0f && level.ExpertTime > 0f && level.WorldRecordTime > 0f,
 			_ => true
 		};
+	}
+
+	/// <summary>
+	///     Whether GTR's times leave something to hunt: an author time, and a gold no faster than it. A level without
+	///     them would only be written off as broken on arrival.
+	/// </summary>
+	private static bool Huntable(LevelItem level)
+	{
+		return level.ValidationTimeAuthor > 0f && level.ValidationTimeGold >= level.ValidationTimeAuthor;
 	}
 
 	private async Task<List<LevelItem>> GetRandomLevelsAsync(string recordBounds)

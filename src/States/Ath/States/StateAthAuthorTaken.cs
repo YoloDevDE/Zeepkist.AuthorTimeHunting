@@ -32,7 +32,7 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 
 	/// <summary>
 	///     An author time taken in overtime, or the one that brings in the targets or levels the hunt ends after, is
-	///     the run's last: leaving the level ends the run.
+	///     the run's last: leaving the level ends the run. Any other is left for the next level with the target skip.
 	/// </summary>
 	public override void OnRoundEnded()
 	{
@@ -42,6 +42,7 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 			return;
 		}
 
+		AthController.Services.Sounds.TargetSkip();
 		Controller.InvokeFinish();
 	}
 

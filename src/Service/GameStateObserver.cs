@@ -34,6 +34,9 @@ public class GameStateObserver
 	/// <summary>How fast a zeepkist turns around itself before ZeepStyle plays its "oiia", in degrees a second.</summary>
 	private const float _oiiaDegreesPerSecond = 600f;
 
+	/// <summary>How far the wheels may turn, in degrees, before a hands-free attempt counts as steered.</summary>
+	private const float _handsFreeDegrees = 0.5f;
+
 	private TickBehaviour _behaviour;
 	private bool _lastIsRacing;
 	private bool _lastKnownStateValid;
@@ -246,9 +249,11 @@ public class GameStateObserver
 			float spin = Mathf.Abs(car.GetLocalAngularVelocity().y) * Mathf.Rad2Deg;
 			bool armsUp = car.currentZeepkistState != _flyingState && car.GetArmsUpHeld();
 			int grounded = car.GetWheels().Count(wheel => wheel != null && wheel.enabled && wheel.IsGrounded());
+			float speedKmh = car.GetRB().velocity.magnitude * _speedToKmh;
+			bool touched = SteerDegrees(car, speedKmh) > _handsFreeDegrees || car.GetBrakeHeld() || car.GetArmsUpHeld();
 
-			return new DrivingSample(car.GetRB().velocity.magnitude * _speedToKmh, armsUp, grounded,
-				grounded == 0 && spin >= _oiiaDegreesPerSecond, GameSurfaces.UnderWheels(car));
+			return new DrivingSample(speedKmh, armsUp, grounded,
+				grounded == 0 && spin >= _oiiaDegreesPerSecond, GameSurfaces.UnderWheels(car), touched);
 		}
 	}
 
@@ -370,6 +375,16 @@ public class GameStateObserver
 		}
 
 		return replay.velocities[index];
+	}
+
+	/// <summary>
+	///     How far the player turns the wheels, in degrees: the car's smoothed steering times the angle its steering
+	///     allows at this speed. The slip catch the game turns them by on its own is left out.
+	/// </summary>
+	private static float SteerDegrees(New_ControlCar car, float speedKmh)
+	{
+		return car.steeringModules.Where(module => module != null)
+			.Select(module => Mathf.Abs(car.lerpedSteering * module.LerpSteerAngle(speedKmh))).DefaultIfEmpty(0f).Max();
 	}
 
 	private static void Raise(Action raise, string eventName)

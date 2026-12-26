@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.UI.Views;
 using AuthorTimeHunting.Util;
@@ -24,6 +25,12 @@ public static class AwardsPanel
 
 	/// <summary>The most pictures a card shows; past that the last place says how many more there are.</summary>
 	private const int _maxPictures = 4;
+
+	/// <summary>
+	///     The card A opened big with the controller, null for none. The pointer zooms a card by resting on it, but
+	///     the focus passing over cards would keep covering their neighbors.
+	/// </summary>
+	private static RunAward _zoomed;
 
 	/// <summary>
 	///     Draws every card that has started to appear <paramref name="since" /> seconds after the recap opened, and
@@ -65,7 +72,7 @@ public static class AwardsPanel
 			pointed = state == CardState.Idle ? pointed : awards[i];
 			pointedRect = state == CardState.Idle ? pointedRect : rect;
 
-			if (state != CardState.Pressed || awards[i].LevelUids.Count == 0)
+			if (state != CardState.Pressed || !LeadsOn(awards[i]) || awards[i].LevelUids.Count == 0)
 			{
 				continue;
 			}
@@ -74,7 +81,7 @@ public static class AwardsPanel
 		}
 
 		DrawInfo(gui, gui.AddLayoutRectWithSpacing(width, InfoHeight(gui)), pointed);
-		Zoom(gui, pointedRect, pointed);
+		Zoom(gui, pointedRect, pointed, awards);
 
 		return shown;
 	}
@@ -109,15 +116,43 @@ public static class AwardsPanel
 		UiText.Draw(gui, run, Color.Style.Text.Strong, lower, text * 0.9f, 0.5f);
 	}
 
-	/// <summary>The trophy under the pointer or the focus big over its card, if there is one.</summary>
-	public static void Zoom(ImGui gui, ImRect rect, RunAward award)
+	/// <summary>
+	///     The trophy of <paramref name="awards" /> big over its card: the one under the pointer, or with the
+	///     controller the one A opened, as long as the focus stays on it. A page with several rows of cards asks each
+	///     row, and only the row holding the card A opened can close it.
+	/// </summary>
+	public static void Zoom(ImGui gui, ImRect rect, RunAward pointed, IReadOnlyList<RunAward> awards)
 	{
-		if (award == null)
+		if (pointed != _zoomed && awards.Contains(_zoomed))
+		{
+			_zoomed = null;
+		}
+
+		RunAward big = UiFocus.PadInUse ? _zoomed : pointed;
+
+		if (big == null || !awards.Contains(big))
 		{
 			return;
 		}
 
-		TrophyCard.ShowAward(gui, rect, award);
+		TrophyCard.ShowAward(gui, rect, big);
+	}
+
+	/// <summary>
+	///     A press on a card. With the controller the first A opens it big and the next leads on; a click leads on
+	///     at once. Says whether it leads on.
+	/// </summary>
+	public static bool LeadsOn(RunAward award)
+	{
+		if (UiFocus.PadInUse && _zoomed != award)
+		{
+			_zoomed = award;
+			return false;
+		}
+
+		_zoomed = null;
+
+		return true;
 	}
 
 	/// <summary>

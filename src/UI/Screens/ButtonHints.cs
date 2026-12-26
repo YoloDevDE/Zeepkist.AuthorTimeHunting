@@ -65,6 +65,18 @@ public static class ButtonHints
 		}
 	}
 
+	/// <summary>
+	///     Only the scroll hint, for a list painted outside any window, where no focus or hotkey of a window applies:
+	///     the right stick or the mouse wheel, whichever was used last.
+	/// </summary>
+	public static void DrawScroll(ImGui gui, ImRect screen)
+	{
+		PromptArt art = Plugin.Instance.Services.Prompts;
+		Texture2D icon = UiFocus.PadInUse ? art.RightStick : art.Wheel;
+
+		DrawBar(gui, screen, [([icon], "Scroll")]);
+	}
+
 	private static void DrawBar(ImGui gui, ImRect screen, List<(Texture2D[] Icons, string Word)> hints)
 	{
 		float size = gui.Style.Layout.TextSize * 0.9f;

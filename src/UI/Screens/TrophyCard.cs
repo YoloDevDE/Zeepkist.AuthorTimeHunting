@@ -120,6 +120,16 @@ public static class TrophyCard
 		return pointed ? CardState.Hovered : CardState.Idle;
 	}
 
+	/// <summary>A run's trophy that only shows, coming in by <paramref name="appear" />: no pointer or focus takes it.</summary>
+	public static void DrawStill(ImGui gui, ImRect rect, RunAward award, float appear)
+	{
+		float rise = -rect.H * _rise * (1f - appear);
+		int firstVertex = gui.MeshBuffer.VerticesCount;
+
+		PaintAward(gui, new ImRect(rect.X, rect.Y + rise, rect.W, rect.H), award, 0f);
+		FadeIn(gui, firstVertex, appear);
+	}
+
 	/// <summary>
 	///     A run's trophy under the pointer or the focus, big over <paramref name="anchor" />, its card, and over
 	///     everything else on screen, with all of its text: what the run did and how to earn it.
@@ -343,7 +353,10 @@ public static class TrophyCard
 		return face;
 	}
 
-	/// <summary>The art box: the tier's color as a glow behind the trophy's symbol, or the trophy's own picture.</summary>
+	/// <summary>
+	///     The art box: the tier's color as a glow behind the trophy's symbol or its sticker, or the trophy's own
+	///     picture.
+	/// </summary>
 	private static void DrawArt(ImGui gui, ImRect rect, TrophyKind kind, Color32 tier, float radius)
 	{
 		Texture2D picture = kind.Art?.Texture;
@@ -356,12 +369,20 @@ public static class TrophyCard
 
 		float size = Mathf.Min(rect.W, rect.H);
 		float side = size * 0.62f;
+		ImRect square = new(rect.Center.x - side * 0.5f, rect.Center.y - side * 0.5f, side, side);
 
 		gui.Canvas.Rect(rect, Faded(tier, 0.14f), radius);
 		gui.Canvas.Circle(rect.Center, size * 0.42f, Faded(tier, 0.1f));
 		gui.Canvas.Circle(rect.Center, size * 0.3f, Faded(tier, 0.1f));
-		UiIcons.Draw(gui, new ImRect(rect.Center.x - side * 0.5f, rect.Center.y - side * 0.5f, side, side), kind.Icon,
-			tier);
+
+		if (kind.Sticker != null)
+		{
+			UiWidgets.Medal(gui, square, Plugin.Instance.Services.Medals.Of(kind.Sticker.Value),
+				Color.Style.Surface.White);
+			return;
+		}
+
+		UiIcons.Draw(gui, square, kind.Icon, tier);
 	}
 
 	/// <summary>The picture as large as fits in the art box, in the middle of it, its shape kept.</summary>

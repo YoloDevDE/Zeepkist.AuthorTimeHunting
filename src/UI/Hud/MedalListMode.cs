@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.UI.Hud;
 
-/// <summary>Which medals the Level Card lists, as its Medals button steps through them.</summary>
+/// <summary>Which medals the Level Card lists, as the Level Card options and the HUD settings pick them.</summary>
 public enum MedalListMode
 {
 	/// <summary>From the medal a free skip needs up, the ones the hunt does not need grayed out.</summary>

@@ -5,13 +5,15 @@ namespace AuthorTimeHunting.Entities;
 /// <summary>What the player's zeepkist does in one frame, as far as the trophies care.</summary>
 public class DrivingSample
 {
-	public DrivingSample(double speedKmh, bool armsUp, int groundedWheels, bool spinning, IReadOnlyList<string> surfaces)
+	public DrivingSample(double speedKmh, bool armsUp, int groundedWheels, bool spinning, IReadOnlyList<string> surfaces,
+		bool touched)
 	{
 		GroundedWheels = groundedWheels;
 		Surfaces = surfaces;
 		SpeedKmh = speedKmh;
 		ArmsUp = armsUp;
 		Spinning = spinning;
+		Touched = touched;
 	}
 
 	public double SpeedKmh { get; }
@@ -29,4 +31,7 @@ public class DrivingSample
 
 	/// <summary>The surfaces under the wheels, by the names GameSurfaces gives them.</summary>
 	public IReadOnlyList<string> Surfaces { get; }
+
+	/// <summary>Whether the player turns the wheels more than a hair, brakes or holds the arms up.</summary>
+	public bool Touched { get; }
 }

@@ -33,7 +33,7 @@ public abstract class StateAthPhase : AthState
 	{
 		if (Phase.HasRunOut)
 		{
-			Controller.TransitionTo(new StateAthRunOver(AthController, Phase.HoldsRecap));
+			Controller.TransitionTo(new StateAthRunOver(AthController));
 			return;
 		}
 
