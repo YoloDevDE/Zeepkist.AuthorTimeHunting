@@ -64,7 +64,7 @@ public class RecapColumns
 		ImRect view = gui.Layout.GetBoundsRect();
 		float gap = UiMetrics.Gap(gui) * 2f;
 		ImRect side = new(view.X, view.Y, view.W * _sideShare, view.H);
-		ImRect area = gui.AddLayoutRect(gui.GetLayoutWidth(), Mathf.Max(gui.GetLayoutHeight(), _contentHeight));
+		ImRect area = gui.AddLayoutRect(UiScroll.SteadyWidth(gui), Mathf.Max(gui.GetLayoutHeight(), _contentHeight));
 
 		DrawSide(gui, side);
 		DrawContent(gui, new ImRect(side.Right + gap, area.Y, area.Right - side.Right - gap, area.H), view.Top);

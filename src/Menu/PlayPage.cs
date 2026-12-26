@@ -40,11 +40,6 @@ public class PlayPage
 		"A hunt of your own, in a private lobby: the Author Time Hunt, the other medals, special pools of levels and "
 		+ "your playlists.";
 
-	private const string _adjustUiDescription =
-		"Set up the HUD while you drive: where the Run Bar and the Level Card sit, how big they and the Stopwatch "
-		+ "are, and how big their text is. A made-up hunt shows every change. Outside a lobby it opens a private one "
-		+ "of its own, and Done takes you back to the main menu.";
-
 	private const string _customizeDescription =
 		"Build a gamemode of your own, rule by rule, or start one you saved before.";
 
@@ -109,7 +104,7 @@ public class PlayPage
 	private static readonly SetupTab[] _setupTabs = [SetupTab.Players, SetupTab.Levels, SetupTab.Gameplay];
 
 	private static readonly PlayKind[] _kinds =
-		[PlayKind.AdjustUi, PlayKind.Singleplayer, PlayKind.Multiplayer, PlayKind.Customize];
+		[PlayKind.Singleplayer, PlayKind.Multiplayer, PlayKind.Customize];
 
 	private static readonly LevelAdvance[] _advances =
 		[LevelAdvance.SnipeWindow, LevelAdvance.FixedTimer, LevelAdvance.Quota, LevelAdvance.Manual];
@@ -498,11 +493,6 @@ public class PlayPage
 	{
 		PlayKind kind = Kind(registry);
 
-		if (kind == PlayKind.AdjustUi)
-		{
-			return [];
-		}
-
 		if (kind != PlayKind.Customize)
 		{
 			return registry.Groups.Where(group => group.Multiplayer == (kind == PlayKind.Multiplayer))
@@ -563,7 +553,7 @@ public class PlayPage
 
 	/// <summary>
 	///     A kind. Under the pointer or the focus its categories show; A or right moves on to its selected one. B on
-	///     a category comes back here. Adjust UI has no categories: the card describes it, and a press opens it.
+	///     a category comes back here.
 	/// </summary>
 	private void DrawKind(ImGui gui, GamemodeRegistry registry, ImRect column, ImRect rect, PlayKind kind)
 	{
@@ -577,12 +567,6 @@ public class PlayPage
 			return;
 		}
 
-		if (kind == PlayKind.AdjustUi)
-		{
-			PointAdjustUi(gui, state);
-			return;
-		}
-
 		ChooseKind(gui, registry, kind);
 
 		if (state != CardState.Pressed)
@@ -591,27 +575,6 @@ public class PlayPage
 		}
 
 		_refocusCategory = true;
-	}
-
-	/// <summary>Adjust UI becomes the picked kind, so the kind picked before lets go and its categories go away.</summary>
-	private void PointAdjustUi(ImGui gui, CardState state)
-	{
-		_kind = PlayKind.AdjustUi;
-		_category = null;
-		Show(KindKey(PlayKind.AdjustUi), () => AdjustUiDetail(gui));
-
-		if (state != CardState.Pressed)
-		{
-			return;
-		}
-
-		AthRequests.AdjustUi();
-	}
-
-	private static ModeDetail AdjustUiDetail(ImGui gui)
-	{
-		return new ModeDetail(KindKey(PlayKind.AdjustUi), KindName(PlayKind.AdjustUi), _adjustUiDescription, null,
-			KindAccent(PlayKind.AdjustUi), (square, colour) => UiIcons.Draw(gui, square, UiIcon.Sliders, colour));
 	}
 
 	/// <summary>The selected kind is where a step left out of the categories lands, and where B puts the focus back.</summary>
@@ -654,7 +617,6 @@ public class PlayPage
 	{
 		return kind switch
 		{
-			PlayKind.AdjustUi => "Adjust UI",
 			PlayKind.Multiplayer => "Multiplayer",
 			PlayKind.Customize => "Customize Gamemode",
 			_ => "Singleplayer"
@@ -662,15 +624,13 @@ public class PlayPage
 	}
 
 	/// <summary>
-	///     Singleplayer wears the author purple of the hunt the mod is named for, Adjust UI the green of a go, the
-	///     others the page's accent.
+	///     Singleplayer wears the author purple of the hunt the mod is named for, the others the page's accent.
 	/// </summary>
 	private static Color32 KindAccent(PlayKind kind)
 	{
 		return kind switch
 		{
 			PlayKind.Singleplayer => Color.Zeepkist.Medal.Author,
-			PlayKind.AdjustUi => Color.Style.Action.Resume,
 			_ => Color.Style.Action.Skip
 		};
 	}
@@ -824,11 +784,6 @@ public class PlayPage
 	/// <returns>True when a pressed mode can start right away.</returns>
 	private bool DrawModes(ImGui gui, GamemodeRegistry registry, UiColumn rows)
 	{
-		if (Kind(registry) == PlayKind.AdjustUi)
-		{
-			return false;
-		}
-
 		string category = Category(registry);
 
 		if (category == _customKey)
@@ -864,12 +819,6 @@ public class PlayPage
 	{
 		if (_shown != null)
 		{
-			return _shown;
-		}
-
-		if (Kind(registry) == PlayKind.AdjustUi)
-		{
-			_shown = AdjustUiDetail(gui);
 			return _shown;
 		}
 

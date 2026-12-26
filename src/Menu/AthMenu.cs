@@ -32,7 +32,7 @@ public class AthMenu : IZeepGUIDrawer
 
 	private const string _endRunLabel = "End Run";
 
-	/// <summary>The mode Quickstart, /ath start and the top bar start without asking.</summary>
+	/// <summary>The mode Quickstart, /ath start and the menu bar start without asking.</summary>
 	private const string _quickstartId = "normal";
 
 	/// <summary>The cards side by side in a row of the Play page's setup.</summary>
@@ -44,6 +44,16 @@ public class AthMenu : IZeepGUIDrawer
 	private const string _author = "Hi Im Yolo";
 
 	private const float _bylineSize = 1.2f;
+
+	private const string _menuBarWarning = "Recommended: put ZeepSDK's menu bar on a key - F3, like in Trackmania. "
+	                                       + "Mod settings > ZeepSDK > Toggle Menu Bar Key.";
+
+	/// <summary>How tall the line under the version is while it warns, in rows, and how big its text is.</summary>
+	private const float _warningRows = 1f;
+
+	private const float _warningSize = 0.85f;
+
+	private const string _setKeyLabel = "Set on F3?";
 
 	/// <summary>How much of the menu's width the rail of pages takes.</summary>
 	private const float _railShare = 0.17f;
@@ -72,14 +82,15 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>The rows of the rail, top down.</summary>
 	private static readonly AthMenuPage[] _railPages =
 	[
-		AthMenuPage.Root, AthMenuPage.Play, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.Settings,
-		AthMenuPage.Credits, AthMenuPage.Exit
+		AthMenuPage.Root, AthMenuPage.Play, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.HudEditor,
+		AthMenuPage.Settings, AthMenuPage.Credits, AthMenuPage.Exit
 	];
 
 	/// <summary>The rows under Resume Run while a hunt runs: no new hunt to start, and Resume Run closes the menu.</summary>
 	private static readonly AthMenuPage[] _runRailPages =
 	[
-		AthMenuPage.Root, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.Settings, AthMenuPage.Credits
+		AthMenuPage.Root, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.HudEditor, AthMenuPage.Settings,
+		AthMenuPage.Credits
 	];
 
 	private readonly AthImage _background;
@@ -215,14 +226,6 @@ public class AthMenu : IZeepGUIDrawer
 		Enter();
 	}
 
-	/// <summary>Opens the menu straight on its History page.</summary>
-	public void ShowHistory()
-	{
-		Visible = true;
-		Open(AthMenuPage.History);
-		Enter();
-	}
-
 	/// <summary>Opens the menu straight on a run's recap. Its Back leads to History.</summary>
 	public void ShowRecap(RunReportView report)
 	{
@@ -354,19 +357,62 @@ public class AthMenu : IZeepGUIDrawer
 		UiScreen.Credit(gui, screen);
 	}
 
-	/// <summary>The title at the top left with the version under it, and Back at the right on a deep page.</summary>
+	/// <summary>
+	///     The title at the top left with the version under it, and Back at the right on a deep page. Under the
+	///     version, in yellow, a warning while ZeepSDK's menu bar has no key.
+	/// </summary>
 	private void DrawHeader(ImGui gui, ImRect screen)
 	{
 		ImRect header = Header(gui, screen);
 		float text = gui.Style.Layout.TextSize;
+		float warningHeight = WarningHeight(gui);
 		float crumbHeight = gui.GetRowHeight() * 1.3f;
-		ImRect crumb = new(header.X, header.Y, header.W, crumbHeight);
-		ImRect title = new(header.X, crumb.Top, header.W, header.H - crumbHeight);
+		ImRect warning = new(header.X, header.Y, header.W, warningHeight);
+		ImRect crumb = new(header.X, warning.Top, header.W, crumbHeight);
+		ImRect title = new(header.X, crumb.Top, header.W, header.H - crumbHeight - warningHeight);
 
 		UiText.Draw(gui, _title, Color.Zeepkist.Medal.AuthorText, title, text * _titleSize, 0f);
 		DrawByline(gui, title, text);
 		UiText.Left(gui, $"Version {MyPluginInfo.PLUGIN_VERSION}", Color.Style.Text.Muted, crumb);
 		Back(gui, crumb);
+		DrawMenuBarWarning(gui, warning, text);
+	}
+
+	/// <summary>
+	///     The warning, and at its right a button that puts the menu bar on F3. Only the mouse reaches it: the
+	///     controller's focus skips it, since a key is set with a keyboard anyway.
+	/// </summary>
+	private static void DrawMenuBarWarning(ImGui gui, ImRect rect, float text)
+	{
+		if (ZeepSdkMenuBar.HasKey)
+		{
+			return;
+		}
+
+		float size = text * _warningSize;
+		float buttonWidth = UiText.Width(gui, _setKeyLabel, size) + rect.H * 2f;
+		ImRect button = new(rect.Right - buttonWidth, rect.Y, buttonWidth, rect.H);
+		ImRect words = new(rect.X, rect.Y, rect.W - buttonWidth - UiMetrics.Gap(gui), rect.H);
+
+		UiText.Draw(gui, _menuBarWarning, Color.Style.Status.Warning, words, size, 0f);
+
+		if (!UiWidgets.Button(gui, button, _setKeyLabel))
+		{
+			return;
+		}
+
+		ZeepSdkMenuBar.SetKey(KeyCode.F3);
+	}
+
+	/// <summary>The room the menu bar warning takes under the version: a row while it warns, none otherwise.</summary>
+	private static float WarningHeight(ImGui gui)
+	{
+		if (ZeepSdkMenuBar.HasKey)
+		{
+			return 0f;
+		}
+
+		return gui.GetRowHeight() * _warningRows;
 	}
 
 	/// <summary>"by" and the mod's maker in their own color, right after the title.</summary>
@@ -534,6 +580,7 @@ public class AthMenu : IZeepGUIDrawer
 			AthMenuPage.Play => "Play",
 			AthMenuPage.History => "History",
 			AthMenuPage.Trophies => "Trophies",
+			AthMenuPage.HudEditor => "HUD Editor",
 			AthMenuPage.Settings => "Settings",
 			AthMenuPage.Credits => "Credits",
 			AthMenuPage.Exit => "Exit Menu",
@@ -545,7 +592,7 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		return page switch
 		{
-			AthMenuPage.Root => Color.Style.Action.Resume,
+			AthMenuPage.Root or AthMenuPage.HudEditor => Color.Style.Action.Resume,
 			AthMenuPage.Exit => Color.Style.Action.Stop,
 			_ => Color.Zeepkist.Medal.Author
 		};
@@ -558,6 +605,7 @@ public class AthMenu : IZeepGUIDrawer
 			AthMenuPage.Play => UiIcon.Flag,
 			AthMenuPage.History => UiIcon.Hourglass,
 			AthMenuPage.Trophies => UiIcon.Trophy,
+			AthMenuPage.HudEditor => UiIcon.Sliders,
 			AthMenuPage.Settings => UiIcon.Gear,
 			AthMenuPage.Credits => UiIcon.Info,
 			AthMenuPage.Exit => UiIcon.Exit,
@@ -575,6 +623,9 @@ public class AthMenu : IZeepGUIDrawer
 			                       + "full recap.",
 			AthMenuPage.Trophies => "Every trophy there is, how to earn it and how often you did. Only hunts on random "
 			                        + "levels earn them. The mythic ones stay hidden until you earn them.",
+			AthMenuPage.HudEditor => "Set up the HUD while you drive: click the Run Bar, the Level Card, the Medals, the "
+			                         + "Splits or the Stopwatch to move it, size it and choose what it shows. A made-up "
+			                         + "hunt shows every change. Outside a lobby it opens a private one of its own.",
 			AthMenuPage.Settings => "What the mod shows, where it sits and how loud it is.",
 			AthMenuPage.Credits => "Where the icons and the code the mod stands on come from, and how it was made.",
 			AthMenuPage.Exit => "Closes this menu. A running hunt keeps going.",
@@ -645,7 +696,7 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		return page switch
 		{
-			AthMenuPage.Exit => false,
+			AthMenuPage.Exit or AthMenuPage.HudEditor => false,
 			AthMenuPage.Root => RunActive(),
 			_ => true
 		};
@@ -691,12 +742,19 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A click or A on a row of the rail: Exit Menu closes, Quickstart waits for its hold, every other row enters
-	///     its page.
+	///     A click or A on a row of the rail: HUD Editor opens it, Exit Menu closes, Quickstart waits for its hold,
+	///     every other row enters its page.
 	/// </summary>
 	private void Press(AthMenuPage page)
 	{
 		Open(page);
+
+		if (page == AthMenuPage.HudEditor)
+		{
+			AthRequests.AdjustUi();
+
+			return;
+		}
 
 		if (page == AthMenuPage.Exit)
 		{
@@ -1011,7 +1069,7 @@ public class AthMenu : IZeepGUIDrawer
 	private static ImRect Header(ImGui gui, ImRect screen)
 	{
 		ImRect span = Span(screen);
-		float height = gui.GetRowHeight() * (_titleSize * 1.6f + 1.3f);
+		float height = gui.GetRowHeight() * (_titleSize * 1.6f + 1.3f) + WarningHeight(gui);
 
 		return new ImRect(span.X, screen.Top - UiMetrics.Margin(gui) * 2f - height, span.W, height);
 	}

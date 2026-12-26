@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Service;
 using Imui.Controls;
 using Imui.Core;
@@ -7,7 +8,10 @@ using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Menu;
 
-/// <summary>ATH's dropdown in the game's top bar: the ATH Menu, Quickstart, the History and the HUD's windows.</summary>
+/// <summary>
+///     ATH's dropdown in the game's menu bar: the ATH Menu, which opens from anywhere and leads to everything else, the
+///     HUD Editor, and the HUD's windows, with the Simulate window while the HUD Editor is open.
+/// </summary>
 public class AthToolbar : IZeepToolbarDrawer
 {
 	private readonly ModServices _services;
@@ -34,36 +38,27 @@ public class AthToolbar : IZeepToolbarDrawer
 	private void DrawItems(ImGui gui)
 	{
 		_services.Menu.Visible = Item(gui, "ATH Menu", _services.Menu.Visible);
-		DrawQuickstart(gui);
-		DrawHistory(gui);
+		DrawHudEditor(gui);
 		DrawUi(gui);
 	}
 
-	/// <summary>Classic ATH straight away, the same as the menu's Quickstart tile. Gone while a hunt is running.</summary>
-	private void DrawQuickstart(ImGui gui)
+	/// <summary>The HUD Editor on and off, while it is open or can open on the level: off closes it like its X.</summary>
+	private void DrawHudEditor(ImGui gui)
 	{
-		if (_services.SoloRun != null)
+		bool open = _services.AdjustUi.Visible;
+
+		if ((!open && !AdjustUiWindow.OpensInLevel) || Item(gui, "HUD Editor", open) == open)
 		{
 			return;
 		}
 
-		if (!gui.Menu("Quickstart Hunt".AsSpan()))
+		if (open)
 		{
+			_services.AdjustUi.Finish();
 			return;
 		}
 
-		_services.Menu.Quickstart();
-	}
-
-	/// <summary>The menu, opened on every hunt this machine has recorded.</summary>
-	private void DrawHistory(ImGui gui)
-	{
-		if (!gui.Menu("Challenge History".AsSpan()))
-		{
-			return;
-		}
-
-		_services.Menu.ShowHistory();
+		AthRequests.AdjustUi();
 	}
 
 	private void DrawUi(ImGui gui)
@@ -82,8 +77,20 @@ public class AthToolbar : IZeepToolbarDrawer
 		config.ShowStopwatch.Value = Item(gui, "Stopwatch", config.ShowStopwatch.Value);
 
 		DrawQuickEdit(gui);
+		DrawSimulate(gui);
 
 		gui.EndMenu();
+	}
+
+	/// <summary>The Simulate window on and off, only while the HUD Editor is open.</summary>
+	private void DrawSimulate(ImGui gui)
+	{
+		if (!_services.AdjustUi.Visible)
+		{
+			return;
+		}
+
+		_services.HudSimulate.Shown = Item(gui, "Simulate", _services.HudSimulate.Shown);
 	}
 
 	/// <summary>Quick Edit, only while a hunt is on the HUD.</summary>

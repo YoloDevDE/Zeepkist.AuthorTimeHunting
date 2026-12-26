@@ -48,6 +48,21 @@ public static class UiScroll
 	}
 
 	/// <summary>
+	///     The width of the scroll area as if its vertical bar showed, whether it does or not. Content as wide as the
+	///     whole area makes Imui add a horizontal bar beside the vertical one, which takes height, which drops the
+	///     vertical bar, and so on every frame: the page shakes.
+	/// </summary>
+	public static float SteadyWidth(ImGui gui)
+	{
+		if ((gui.GetCurrentScope<ImScrollState>().State & ImScrollStateFlag.VerBarVisible) != 0)
+		{
+			return gui.GetLayoutWidth();
+		}
+
+		return gui.GetLayoutWidth() - (int)(gui.Style.Scroll.Size + gui.Style.Scroll.VMargin.Horizontal);
+	}
+
+	/// <summary>
 	///     Scrolls by the right stick of the controller used last, faster the further it leans. Call inside the scroll
 	///     area, before it ends, on a screen that has the controller.
 	/// </summary>

@@ -1,5 +1,7 @@
 using System;
+using System.Linq;
 using AuthorTimeHunting.LevelCard;
+using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -12,15 +14,14 @@ namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
 ///     One HUD window's settings for Quick Edit: its switch, its place, its offsets, how big and solid it is, its
-///     theme, and then what it shows; and the HUD's theme and the Stopwatch, which belong to no window.
+///     theme, and then what it shows; the Stopwatch's and the Game Level Name's; and those of the whole HUD, which
+///     belong to no window.
 /// </summary>
 public static class HudWindowEditor
 {
 	private const int _minPercent = PluginConfig.MinSizePercent;
 
 	private const int _maxPercent = PluginConfig.MaxSizePercent;
-
-	private const int _maxOffset = 500;
 
 	private const string _lightThemeWarning = "ATH is mostly tested on dark themes, so this one may look off in "
 	                                          + "places. Other themes will be tuned later.";
@@ -34,6 +35,8 @@ public static class HudWindowEditor
 	private static readonly LevelCardLayout[] _cardLayouts =
 		[LevelCardLayout.Auto, LevelCardLayout.Full, LevelCardLayout.Compact];
 
+	private static readonly LevelCardLayout[] _medalsLayouts = [LevelCardLayout.Full, LevelCardLayout.Compact];
+
 	private static readonly CardOrientation[] _orientations =
 		[CardOrientation.Auto, CardOrientation.Horizontal, CardOrientation.Vertical];
 
@@ -41,6 +44,12 @@ public static class HudWindowEditor
 	[
 		MedalListMode.FromMinimum, MedalListMode.Relevant, MedalListMode.Next, MedalListMode.Adjacent,
 		MedalListMode.All, MedalListMode.None
+	];
+
+	private static readonly LiveRankingMode[] _rankingModes =
+	[
+		LiveRankingMode.DoNothing, LiveRankingMode.TurnOff, LiveRankingMode.FromMinimum, LiveRankingMode.Relevant,
+		LiveRankingMode.Next, LiveRankingMode.Adjacent, LiveRankingMode.All
 	];
 
 	private static readonly MedalLabelMode[] _medalLabels =
@@ -73,6 +82,19 @@ public static class HudWindowEditor
 
 	public static void Draw(ImGui gui, HudTarget target)
 	{
+		switch (target)
+		{
+			case HudTarget.Stopwatch:
+				DrawStopwatch(gui);
+				return;
+			case HudTarget.GameLevelName:
+				Check(gui, "Show", Shown(target));
+				return;
+			case HudTarget.LiveRanking:
+				DrawLiveRanking(gui);
+				return;
+		}
+
 		PluginConfig config = Plugin.Instance.MyConfig;
 		HudWindow window = Window(target);
 
@@ -80,9 +102,9 @@ public static class HudWindowEditor
 		Group(gui, "Place");
 		UiFields.Resettable(gui, PlaceEntries(window), () => DrawPlace(gui, target, window));
 		UiFields.Resettable(gui, [window.OffsetX],
-			() => UiFields.Drag(gui, "Offset X", window.OffsetX, 5, -_maxOffset, _maxOffset));
+			() => UiFields.Drag(gui, "Offset X", window.OffsetX, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
 		UiFields.Resettable(gui, [window.OffsetY],
-			() => UiFields.Drag(gui, "Offset Y", window.OffsetY, 5, -_maxOffset, _maxOffset));
+			() => UiFields.Drag(gui, "Offset Y", window.OffsetY, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
 		Group(gui, "Size");
 		UiFields.Resettable(gui, [window.Scale],
 			() => UiFields.Slider(gui, "Scale", window.Scale, 5, _minPercent, _maxPercent, "%"));
@@ -109,31 +131,49 @@ public static class HudWindowEditor
 		}
 	}
 
-	/// <summary>The Stopwatch in the middle, which is no window of its own to pick: its switch, offsets and size.</summary>
-	public static void DrawStopwatch(ImGui gui)
+	/// <summary>
+	///     The settings of the whole HUD: its theme over ZeepSDK's, which every window takes unless it overrides it
+	///     too.
+	/// </summary>
+	public static void DrawAllHud(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		Group(gui, "Stopwatch");
-		Check(gui, "Show Stopwatch", config.ShowStopwatch);
+		Group(gui, "Theme");
+		Check(gui, "Override ZeepSDK Theme", config.HudThemeOverride);
+		DrawHudTheme(gui, config);
+	}
+
+	/// <summary>Every setting <see cref="Draw" /> and <see cref="DrawAllHud" /> show, for Reset All HUD.</summary>
+	public static ConfigEntryBase[] AllEntries()
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+		ConfigEntryBase[] windows = Enum.GetValues(typeof(HudTarget)).Cast<HudTarget>().SelectMany(Entries).ToArray();
+
+		return [config.HudThemeOverride, config.HudTheme, .. windows];
+	}
+
+	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch, offsets and size.</summary>
+	private static void DrawStopwatch(ImGui gui)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		Check(gui, "Show", config.ShowStopwatch);
+		Group(gui, "Place");
 		UiFields.Resettable(gui, [config.StopwatchOffsetX],
-			() => UiFields.Drag(gui, "Offset X", config.StopwatchOffsetX, 5, -_maxOffset, _maxOffset));
+			() => UiFields.Drag(gui, "Offset X", config.StopwatchOffsetX, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
 		UiFields.Resettable(gui, [config.StopwatchOffsetY],
-			() => UiFields.Drag(gui, "Offset Y", config.StopwatchOffsetY, 5, -_maxOffset, _maxOffset));
+			() => UiFields.Drag(gui, "Offset Y", config.StopwatchOffsetY, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
+		Group(gui, "Size");
 		UiFields.Resettable(gui, [config.StopwatchScale],
 			() => UiFields.Slider(gui, "Scale", config.StopwatchScale, 5, _minPercent, _maxPercent, "%"));
 		UiFields.Resettable(gui, [config.StopwatchFont],
 			() => UiFields.Slider(gui, "Font", config.StopwatchFont, 5, _minPercent, _maxPercent, "%"));
 	}
 
-	/// <summary>The HUD's own theme over ZeepSDK's, which every window takes unless it overrides it too.</summary>
-	public static void DrawHudTheme(ImGui gui)
+	/// <summary>The HUD's own theme, while it overrides ZeepSDK's.</summary>
+	private static void DrawHudTheme(ImGui gui, PluginConfig config)
 	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-
-		Group(gui, "HUD Theme");
-		Check(gui, "Override ZeepSDK Theme", config.HudThemeOverride);
-
 		if (!config.HudThemeOverride.Value)
 		{
 			return;
@@ -147,34 +187,83 @@ public static class HudWindowEditor
 	public static ConfigEntryBase[] Entries(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
+		if (target == HudTarget.GameLevelName)
+		{
+			return [config.ShowGameLevelName];
+		}
+
+		if (target == HudTarget.LiveRanking)
+		{
+			return [config.LiveRanking, config.ShortRankingMedalNames];
+		}
+
+		if (target == HudTarget.Stopwatch)
+		{
+			return
+			[
+				config.ShowStopwatch, config.StopwatchOffsetX, config.StopwatchOffsetY, config.StopwatchScale,
+				config.StopwatchFont
+			];
+		}
+
 		ConfigEntryBase[] own = target switch
 		{
 			HudTarget.RunBar => [],
 			HudTarget.LevelCard =>
 			[
 				config.LevelCardLayout, config.LevelCardOrientation, config.ShowLevelCardName,
-				config.ShowLevelCardAuthor, config.ShowLevelCardAge, config.ShowLevelCardThumbnail, config.ShowGameLevelName,
+				config.ShowLevelCardAuthor, config.ShowLevelCardAge, config.ShowLevelCardThumbnail,
 				config.LevelCardMirrorHorizontal, config.LevelCardMirrorVertical
 			],
 			HudTarget.Medals =>
 			[
 				config.MedalsLayout, config.LevelCardMedals, config.MedalLabels, config.MedalColors, config.MedalTimes,
-				config.ShortRankingMedalNames,
 				config.MedalsMirrorHorizontal, config.MedalsMirrorVertical
 			],
-			_ => [config.SplitRows, config.SplitColumns, config.SplitsMirrorHorizontal, config.SplitsMirrorVertical]
+			_ =>
+			[
+				config.SplitRows, config.SplitColumns, config.SplitsMaxCheckpoints, config.SplitsMirrorHorizontal,
+				config.SplitsMirrorVertical
+			]
 		};
 
 		return [Shown(target), .. Window(target).Entries, .. own];
 	}
 
-	/// <summary>The window's name, for headings: "Run Bar", "Medals".</summary>
+	/// <summary>The window's name, for headings: "Run Bar", "Medals", "Stopwatch".</summary>
 	public static string Name(HudTarget target)
 	{
-		return Window(target).Name;
+		return target switch
+		{
+			HudTarget.Stopwatch => "Stopwatch",
+			HudTarget.GameLevelName => "Game Level Name",
+			HudTarget.LiveRanking => "Live Ranking",
+			_ => Window(target).Name
+		};
 	}
 
-	private static HudWindow Window(HudTarget target)
+	/// <summary>Whether a drag can move the element: the HUD windows and the Stopwatch, not the game's level name or live ranking.</summary>
+	public static bool Movable(HudTarget target)
+	{
+		return target is not (HudTarget.GameLevelName or HudTarget.LiveRanking);
+	}
+
+	/// <summary>The offsets a drag moves: the Stopwatch's, or the HUD window's.</summary>
+	public static (ConfigEntry<int> X, ConfigEntry<int> Y) Offsets(HudTarget target)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		if (target == HudTarget.Stopwatch)
+		{
+			return (config.StopwatchOffsetX, config.StopwatchOffsetY);
+		}
+
+		HudWindow window = Window(target);
+
+		return (window.OffsetX, window.OffsetY);
+	}
+
+	public static HudWindow Window(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
@@ -187,6 +276,18 @@ public static class HudWindowEditor
 		};
 	}
 
+	/// <summary>Whether the window shows at all: its switch, or for the live ranking anything but Turn Off.</summary>
+	public static bool IsOn(HudTarget target)
+	{
+		if (target == HudTarget.LiveRanking)
+		{
+			return Plugin.Instance.MyConfig.LiveRanking.Value != LiveRankingMode.TurnOff;
+		}
+
+		return Shown(target).Value;
+	}
+
+	/// <summary>The switch that shows the window at all.</summary>
 	private static ConfigEntry<bool> Shown(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -196,6 +297,8 @@ public static class HudWindowEditor
 			HudTarget.RunBar => config.ShowRunBar,
 			HudTarget.LevelCard => config.ShowLevelCard,
 			HudTarget.Medals => config.ShowLevelCardMedals,
+			HudTarget.Stopwatch => config.ShowStopwatch,
+			HudTarget.GameLevelName => config.ShowGameLevelName,
 			_ => config.Splits
 		};
 	}
@@ -227,7 +330,7 @@ public static class HudWindowEditor
 	/// <summary>A warning under a theme picked that is not a dark one, which ATH has mostly been tested on.</summary>
 	private static void DrawThemeWarning(ImGui gui, ZeepStyle style)
 	{
-		if (style is ZeepStyle.Dark or ZeepStyle.DarkTouch)
+		if (style is ZeepStyle.Dark or ZeepStyle.DarkTouch or ZeepStyle.Orange)
 		{
 			return;
 		}
@@ -255,19 +358,27 @@ public static class HudWindowEditor
 		Check(gui, "Author", config.ShowLevelCardAuthor);
 		Check(gui, "Age", config.ShowLevelCardAge);
 		Check(gui, "Thumbnail", config.ShowLevelCardThumbnail);
-		Check(gui, "Game Level Name", config.ShowGameLevelName);
 		DrawMirror(gui, config.LevelCardMirrorHorizontal, config.LevelCardMirrorVertical);
+	}
+
+	/// <summary>What ATH does to the game's live ranking, and how its medals are named.</summary>
+	private static void DrawLiveRanking(ImGui gui)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		Group(gui, "Content");
+		Choice(gui, "Medals", config.LiveRanking, _rankingModes, RankingModeName);
+		Check(gui, "Short Medal Names", config.ShortRankingMedalNames);
 	}
 
 	private static void DrawMedals(ImGui gui, PluginConfig config)
 	{
 		Group(gui, "Content");
-		Choice(gui, "Layout", config.MedalsLayout, _cardLayouts, layout => layout.ToString());
+		Choice(gui, "Layout", config.MedalsLayout, _medalsLayouts, layout => layout.ToString());
 		Choice(gui, "List", config.LevelCardMedals, _medalModes, MedalModeName);
 		Choice(gui, "Labels", config.MedalLabels, _medalLabels, LabelModeName);
 		Choice(gui, "Colors", config.MedalColors, _medalColors, mode => mode.ToString());
 		Choice(gui, "Times", config.MedalTimes, _medalTimes, TimeModeName);
-		Check(gui, "Short Names in Ranking", config.ShortRankingMedalNames);
 		DrawMirror(gui, config.MedalsMirrorHorizontal, config.MedalsMirrorVertical);
 	}
 
@@ -276,6 +387,9 @@ public static class HudWindowEditor
 		Group(gui, "Content");
 		Choice(gui, "Rows", config.SplitRows, _splitRows, mode => mode.ToString());
 		Choice(gui, "Numbers", config.SplitColumns, _splitColumns, mode => mode.ToString());
+		UiFields.Resettable(gui, [config.SplitsMaxCheckpoints],
+			() => UiFields.Slider(gui, "Max Checkpoints", config.SplitsMaxCheckpoints, 1,
+				PluginConfig.MinSplitsCheckpoints, PluginConfig.MaxSplitsCheckpoints, ""));
 		DrawMirror(gui, config.SplitsMirrorHorizontal, config.SplitsMirrorVertical);
 	}
 
@@ -322,6 +436,17 @@ public static class HudWindowEditor
 		return mode switch
 		{
 			MedalListMode.FromMinimum => "Minimum",
+			_ => mode.ToString()
+		};
+	}
+
+	private static string RankingModeName(LiveRankingMode mode)
+	{
+		return mode switch
+		{
+			LiveRankingMode.DoNothing => "Do Nothing",
+			LiveRankingMode.TurnOff => "Turn Off",
+			LiveRankingMode.FromMinimum => "Minimum",
 			_ => mode.ToString()
 		};
 	}

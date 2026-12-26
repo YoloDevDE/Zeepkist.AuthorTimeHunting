@@ -65,7 +65,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private const string _rerollLabel = "Reroll";
 
-	private const string _adjustUiLabel = "Adjust UI";
+	private const string _adjustUiLabel = "HUD Editor";
 
 	private const string _rerolling = "Drawing another first level";
 
@@ -763,7 +763,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		Logger.LogInfo("LoadingOverlay: Adjust UI was pressed, the countdown stops.");
 		_autostartAt = float.PositiveInfinity;
-		Plugin.Instance.Services.AdjustUi.Open();
+		Plugin.Instance.Services.AdjustUi.Open(backToMenu: false);
 	}
 
 	/// <summary>Back from Adjust UI: the window takes the focus again and Autostart counts down anew.</summary>

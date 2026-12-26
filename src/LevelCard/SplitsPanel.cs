@@ -25,11 +25,8 @@ public static class SplitsPanel
 	/// <summary>How big the column heads and the grey numbers under the others are, against the theme's text.</summary>
 	private const float _smallSize = 0.8f;
 
-	/// <summary>How many checkpoints are on screen at once. A level with more shows the part around the car.</summary>
-	private const int _visibleCheckpoints = 7;
-
-	/// <summary>How many checkpoints already driven stay above the one being driven at.</summary>
-	private const int _behind = 4;
+	/// <summary>How many checkpoints still to come stay under the one being driven at, while there is room.</summary>
+	private const int _ahead = 2;
 
 	/// <summary>How tall a checkpoint's row is, in rows: room for a number and the grey one under it.</summary>
 	private const float _stackedRows = 1.5f;
@@ -99,9 +96,9 @@ public static class SplitsPanel
 	}
 
 	/// <summary>
-	///     The rows to show, as indexes into the checkpoints with the finish last. All shows seven around the car and
+	///     The rows to show, as indexes into the checkpoints with the finish last. All shows Max Checkpoints Shown around the car and
 	///     the finish; Adjacent the one driven last, the one driven at and the next; Driven the driven ones, the last
-	///     seven, and the finish once it is driven; Last only the one driven last, or the finish once through.
+	///     as many as Max Checkpoints Shown, and the finish once it is driven; Last only the one driven last, or the finish once through.
 	/// </summary>
 	private static List<int> Shown(SplitRowMode mode, int checkpoints, int driven)
 	{
@@ -111,9 +108,9 @@ public static class SplitsPanel
 		return mode switch
 		{
 			SplitRowMode.Adjacent => Range(current - 1, current + 1, checkpoints),
-			SplitRowMode.Driven => Range(Mathf.Max(0, driven - _visibleCheckpoints), driven - 1, checkpoints),
+			SplitRowMode.Driven => Range(Mathf.Max(0, driven - Visible()), driven - 1, checkpoints),
 			SplitRowMode.Last => Range(Mathf.Max(0, driven - 1), Mathf.Max(0, driven - 1), checkpoints),
-			_ => [.. Range(first, Mathf.Min(checkpoints, first + _visibleCheckpoints) - 1, checkpoints - 1), checkpoints]
+			_ => [.. Range(first, Mathf.Min(checkpoints, first + Visible()) - 1, checkpoints - 1), checkpoints]
 		};
 	}
 
@@ -140,12 +137,22 @@ public static class SplitsPanel
 	/// </summary>
 	private static int First(int checkpoints)
 	{
-		if (checkpoints <= _visibleCheckpoints)
+		int visible = Visible();
+
+		if (checkpoints <= visible)
 		{
 			return 0;
 		}
 
-		return Mathf.Clamp(GameStateObserver.CurrentSplits.Count - _behind, 0, checkpoints - _visibleCheckpoints);
+		int behind = Mathf.Max(0, visible - 1 - _ahead);
+
+		return Mathf.Clamp(GameStateObserver.CurrentSplits.Count - behind, 0, checkpoints - visible);
+	}
+
+	/// <summary>How many checkpoints are on screen at once, as Max Checkpoints Shown says.</summary>
+	private static int Visible()
+	{
+		return Plugin.Instance.MyConfig.SplitsMaxCheckpoints.Value;
 	}
 
 	/// <summary>The checkpoint's number, then the columns the mode shows, each with its head and its widest value.</summary>

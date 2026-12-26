@@ -35,6 +35,14 @@ public static class HudPicker
 
 	private const float _columnLength = 0.22f;
 
+	private const string _priorityHint = "Right click to set priority: windows in the same place line up by it, "
+	                                     + "1 first.";
+
+	/// <summary>How big the priority hint is, against the theme's text, and how many rows it may take.</summary>
+	private const float _hintSize = 0.8f;
+
+	private const float _hintRows = 2f;
+
 	private static readonly (HudLayout Layout, HudVertical Vertical, HudHorizontal Horizontal)[] _places = (
 		from HudLayout layout in Enum.GetValues(typeof(HudLayout))
 		from HudVertical vertical in Enum.GetValues(typeof(HudVertical))
@@ -54,8 +62,9 @@ public static class HudPicker
 	}
 
 	/// <summary>
-	///     The label, the little screen as wide as a setting's value and at most a few rows tall, and under it the
-	///     name of the place. <paramref name="pointed" /> runs while the pointer is on it.
+	///     The label, the little screen as wide as a setting's value and at most a few rows tall, under it the name of
+	///     the place, and for a window with a priority how to set it. <paramref name="pointed" /> runs while the
+	///     pointer is on it.
 	/// </summary>
 	public static void Draw(ImGui gui, HudWindow window, Action pointed)
 	{
@@ -64,8 +73,11 @@ public static class HudPicker
 		float line = gui.GetRowHeight();
 		float screenHeight = Mathf.Min((full - labelWidth) * 9f / 16f, line * _screenRows);
 		float screenWidth = screenHeight * 16f / 9f;
+		float hint = window.Priority == null ? 0f : line * _hintRows;
 
-		ImRect row = gui.AddLayoutRectWithSpacing(full, screenHeight + line);
+		ImRect row = gui.AddLayoutRectWithSpacing(full, screenHeight + line + hint);
+		DrawPriorityHint(gui, new ImRect(row.X + labelWidth, row.Y, row.W - labelWidth, hint));
+		row = new ImRect(row.X, row.Y + hint, row.W, row.H - hint);
 		ImRect labelRect = row.TakeLeft(labelWidth, out ImRect value);
 		ImRect screen = new(value.X, value.Top - screenHeight, screenWidth, screenHeight);
 
@@ -87,6 +99,17 @@ public static class HudPicker
 
 		UiText.Centre(gui, Caption(gui, area, window), Color.Style.Text.Default,
 			new ImRect(value.X, value.Y, screenWidth, line), gui.Style.Layout.TextSize);
+	}
+
+	/// <summary>How a right click sets the priority and what it does, under the caption.</summary>
+	private static void DrawPriorityHint(ImGui gui, ImRect rect)
+	{
+		if (rect.H <= 0f)
+		{
+			return;
+		}
+
+		UiText.Wrapped(gui, _priorityHint, Color.Style.Text.Muted, rect, gui.Style.Layout.TextSize * _hintSize);
 	}
 
 	/// <summary>

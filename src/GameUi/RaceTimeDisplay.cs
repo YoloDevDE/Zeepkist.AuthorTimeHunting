@@ -136,6 +136,9 @@ public class RaceTimeDisplay : IDisposable
 	/// </summary>
 	private bool _grinding;
 
+	/// <summary>The game's label the Stopwatch is drawn in, while it is.</summary>
+	private TMP_Text _label;
+
 	/// <summary>How the chase last sounded, so each step is played once as it is entered.</summary>
 	private int _lastPace = _paceSafe;
 
@@ -164,6 +167,9 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>The medal pictures and the check, for any text of the game that should show them.</summary>
 	public MedalSpriteAsset Medals => _medals;
+
+	/// <summary>The game's label the Stopwatch is drawn in, or null while it is not shown.</summary>
+	public TMP_Text Label => _label;
 
 	public IHuntRun ActiveRun
 	{
@@ -270,6 +276,7 @@ public class RaceTimeDisplay : IDisposable
 		}
 
 		Borrow(label);
+		_label = label;
 
 		float physicsTime = master.currentLevelPhysicsTime;
 		int stage = ActiveRun.IsDriving ? Stage(physicsTime, level.TimeAuthor) : _noLights;
@@ -749,6 +756,7 @@ public class RaceTimeDisplay : IDisposable
 		_verdict.Restore();
 		_banner.Hide();
 		_sprites = false;
+		_label = null;
 
 		foreach (KeyValuePair<TMP_Text, LabelState> entry in _borrowed)
 		{

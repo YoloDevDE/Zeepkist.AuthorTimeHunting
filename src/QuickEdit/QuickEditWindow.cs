@@ -15,13 +15,25 @@ namespace AuthorTimeHunting.QuickEdit;
 /// <summary>
 ///     Quick Edit: a window in the middle of the screen that sets up the HUD one window at a time. Choose UI Element,
 ///     then a click on a HUD window shows its settings, named after it and framed white on the screen, so each change
-///     is seen as it is made. Done goes back to choosing; the close button ends it.
+///     is seen as it is made. Back goes back to choosing; the close button ends it. In the HUD Editor it is always
+///     choosing, so a click on any HUD window shows its settings.
 /// </summary>
 public class QuickEditWindow : IZeepGUIDrawer
 {
 	private const string _windowTitle = "Quick Edit";
 
-	private const string _choosingText = "Click a HUD element: the Run Bar, the Level Card, the Medals or the Splits.";
+	private const string _choosingText = "Click a HUD element: the Run Bar, the Level Card, the Medals, the Splits, "
+	                                     + "the Stopwatch, the game's level name or its live ranking.";
+
+	private const string _allHudPage = "All HUD";
+
+	/// <summary>Imui's name for the carousel's dropdown.</summary>
+	private const string _pagesMenu = "HUD Pages";
+
+	/// <summary>How wide each carousel arrow is, in row heights.</summary>
+	private const float _carouselArrowWidth = 1.4f;
+
+	private const string _resetHudHint = "Hold Reset All HUD to put the whole HUD back";
 
 	private const string _nothingPointed = "Point at a setting to read what it does.";
 
@@ -41,25 +53,37 @@ public class QuickEditWindow : IZeepGUIDrawer
 
 	private const float _maxHeightShare = 0.9f;
 
+	/// <summary>Whether Choose UI Element was pressed and the next click on a HUD window picks it.</summary>
+	private bool _choosing;
+
 	private float _contentHeight;
 
 	/// <summary>The setting the pointer was on last, whose description shows under the settings.</summary>
 	private string _described;
 
-	/// <summary>Whether a HUD window has been picked and its settings show.</summary>
-	private bool _editing;
-
 	private bool _mouseOverWindow;
 
 	public HudTarget Target { get; private set; }
 
-	/// <summary>Whether the next click on a HUD window picks it.</summary>
-	public bool Choosing { get; private set; }
+	/// <summary>Whether a HUD window has been picked and its settings show.</summary>
+	public bool Editing { get; private set; }
 
-	/// <summary>Whether the window of its own is open; in Adjust UI its content shows there instead.</summary>
+	/// <summary>Whether the next click on a HUD window picks it: after Choose UI Element, and always in the HUD Editor.</summary>
+	public bool Choosing => _choosing || Plugin.Instance.Services.AdjustUi.Picks;
+
+	/// <summary>Whether the picked HUD element follows a drag: while its settings show, if it can move.</summary>
+	public bool Moves => Edits(Target) && HudWindowEditor.Movable(Target);
+
+	/// <summary>How many pages the carousel has: All HUD and every HUD window.</summary>
+	private static int PageCount => Enum.GetValues(typeof(HudTarget)).Length + 1;
+
+	/// <summary>The page shown: 0 for All HUD, else the picked window's, one past its place in the list.</summary>
+	private int Page => Editing ? (int)Target + 1 : 0;
+
+	/// <summary>Whether the window of its own is open; in the HUD Editor its content shows there instead.</summary>
 	public bool Visible { get; private set; }
 
-	/// <summary>Whether the window can open: only while a hunt is on the HUD, and not in Adjust UI, which holds it.</summary>
+	/// <summary>Whether the window can open: only while a hunt is on the HUD, and not in the HUD Editor, which holds it.</summary>
 	public bool CanOpen
 	{
 		get
@@ -105,8 +129,8 @@ public class QuickEditWindow : IZeepGUIDrawer
 		}
 
 		Visible = true;
-		Choosing = false;
-		_editing = false;
+		_choosing = false;
+		Editing = false;
 		_contentHeight = 0f;
 	}
 
@@ -114,54 +138,52 @@ public class QuickEditWindow : IZeepGUIDrawer
 	public void Pick(HudTarget target)
 	{
 		Target = target;
-		Choosing = false;
-		_editing = true;
+		_choosing = false;
+		Editing = true;
 		_described = null;
 		_contentHeight = 0f;
 	}
 
-	/// <summary>Closes the window, or ends Quick Edit inside Adjust UI as that closes.</summary>
+	/// <summary>Closes the window, or ends Quick Edit inside the HUD Editor as that closes.</summary>
 	public void Close()
 	{
 		Visible = false;
-		Choosing = false;
-		_editing = false;
+		_choosing = false;
+		Editing = false;
 	}
 
-	/// <summary>Whether the settings of <paramref name="target" /> show, here or in Adjust UI, which frames it white.</summary>
+	/// <summary>Whether the settings of <paramref name="target" /> show, here or in the HUD Editor, framed white.</summary>
 	public bool Edits(HudTarget target)
 	{
 		bool shown = Visible || Plugin.Instance.Services.AdjustUi.Visible;
 
-		return shown && _editing && Target == target;
+		return shown && Editing && Target == target;
 	}
 
 	/// <summary>
-	///     The picked window's settings; or the button that starts choosing one, with the HUD's theme and the
-	///     Stopwatch under it; or while choosing, how.
+	///     The carousel, then the picked window's settings; or the button that starts choosing one, with
+	///     the settings of the whole HUD and Reset All HUD under it; or while choosing, how.
 	/// </summary>
 	public void DrawPanel(ImGui gui)
 	{
-		if (_editing)
+		DrawCarousel(gui);
+
+		if (Editing)
 		{
 			DrawSettings(gui);
 			return;
 		}
 
-		if (Choosing)
+		if (_choosing)
 		{
 			DrawChoosing(gui);
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Bullseye, "Choose UI Element",
-			    Color.Style.Action.Resume))
-		{
-			Choosing = true;
-		}
-
-		HudWindowEditor.DrawHudTheme(gui);
-		HudWindowEditor.DrawStopwatch(gui);
+		DrawChoose(gui);
+		HudWindowEditor.DrawAllHud(gui);
+		gui.AddSpacing();
+		DrawResetAllHud(gui);
 	}
 
 	/// <summary>
@@ -194,7 +216,7 @@ public class QuickEditWindow : IZeepGUIDrawer
 			height);
 		bool open = true;
 		ImStyleWindow style = UiWindow.Translucent(gui);
-		string title = _editing ? HudWindowEditor.Name(Target) : _windowTitle;
+		string title = Editing ? HudWindowEditor.Name(Target) : _windowTitle;
 		bool began = gui.BeginWindow(title, ref open, ref _mouseOverWindow, rect, _windowFlags);
 
 		gui.Style.Window = style;
@@ -238,7 +260,158 @@ public class QuickEditWindow : IZeepGUIDrawer
 	/// </summary>
 	private float DrawNarrowed(ImGui gui)
 	{
-		return UiBlock.Draw(gui, gui.GetLayoutWidth() - gui.Style.Layout.InnerSpacing, () => DrawPanel(gui));
+		float width = gui.GetLayoutWidth() - gui.Style.Layout.InnerSpacing;
+
+		return DrawAboveBack(gui, () => UiBlock.Draw(gui, width, () => DrawPanel(gui)));
+	}
+
+	/// <summary>
+	///     Draws <paramref name="content" /> in the window being drawn, and while a HUD window is picked, Back over the
+	///     bottom of it, where it stays while the rest scrolls; the content is cut off above it. Says how tall the
+	///     content came out.
+	/// </summary>
+	public float DrawAboveBack(ImGui gui, Func<float> content)
+	{
+		if (!Editing)
+		{
+			return content();
+		}
+
+		ImRect window = gui.GetWindowContentRect();
+		float button = UiMetrics.ButtonHeight(gui);
+		float footer = button + gui.Style.Layout.Spacing;
+		float height;
+
+		gui.Canvas.PushClipRect(new ImRect(window.X, window.Y + footer, window.W, window.H - footer));
+
+		try
+		{
+			height = content();
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
+
+		DrawBack(gui, new ImRect(window.X, window.Y, window.W - gui.Style.Layout.InnerSpacing, button));
+
+		return height;
+	}
+
+	/// <summary>
+	///     The carousel on top: arrows either side of the page shown, which go round All HUD and every HUD window in
+	///     turn, switched-off ones too, since those cannot be clicked on the screen. A click on the page's name drops
+	///     down every page to pick one.
+	/// </summary>
+	private void DrawCarousel(ImGui gui)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		float arrow = row.H * _carouselArrowWidth;
+		ImRect name = new(row.X + arrow + UiMetrics.Gap(gui), row.Y, row.W - (arrow + UiMetrics.Gap(gui)) * 2f, row.H);
+		bool previous = UiWidgets.Button(gui, new ImRect(row.X, row.Y, arrow, row.H), "<");
+		bool next = UiWidgets.Button(gui, new ImRect(row.Right - arrow, row.Y, arrow, row.H), ">");
+
+		DrawPages(gui, name);
+
+		if (previous)
+		{
+			Turn(-1);
+			return;
+		}
+
+		if (!next)
+		{
+			return;
+		}
+
+		Turn(1);
+	}
+
+	/// <summary>The page's name as a dropdown of every page, the shown one marked.</summary>
+	private void DrawPages(ImGui gui, ImRect rect)
+	{
+		uint id = gui.GetNextControlId();
+
+		if (!ImDropdown.BeginDropdown(gui, id, PageName(Page).AsSpan(), rect, _pagesMenu.AsSpan()))
+		{
+			return;
+		}
+
+		try
+		{
+			ListPages(gui);
+		}
+		finally
+		{
+			gui.EndDropdown();
+		}
+	}
+
+	private void ListPages(ImGui gui)
+	{
+		int shown = Page;
+
+		for (int page = 0; page < PageCount; page++)
+		{
+			if (!gui.Menu(PageName(page).AsSpan(), page == shown))
+			{
+				continue;
+			}
+
+			gui.CloseDropdown();
+			ShowPage(page);
+		}
+	}
+
+	/// <summary>"All HUD" for page 0, else the window's name, with "(off)" while it is switched off.</summary>
+	private static string PageName(int page)
+	{
+		if (page == 0)
+		{
+			return _allHudPage;
+		}
+
+		HudTarget target = (HudTarget)(page - 1);
+		string name = HudWindowEditor.Name(target);
+
+		return HudWindowEditor.IsOn(target) ? name : $"{name} (off)";
+	}
+
+	/// <summary>Turns the carousel <paramref name="step" /> pages on, All HUD being the page before the Run Bar.</summary>
+	private void Turn(int step)
+	{
+		ShowPage((Page + step + PageCount) % PageCount);
+	}
+
+	/// <summary>All HUD for page 0, else the settings of its HUD window.</summary>
+	private void ShowPage(int page)
+	{
+		if (page == 0)
+		{
+			Editing = false;
+			_contentHeight = 0f;
+			return;
+		}
+
+		Pick((HudTarget)(page - 1));
+	}
+
+	/// <summary>Choose UI Element; in the HUD Editor, which is always choosing, what to click instead.</summary>
+	private void DrawChoose(ImGui gui)
+	{
+		if (Plugin.Instance.Services.AdjustUi.Visible)
+		{
+			UiText.Paragraph(gui, _choosingText, Color.Style.Text.Default);
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Bullseye, "Choose UI Element",
+			    Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		_choosing = true;
 	}
 
 	/// <summary>What to click, and Cancel.</summary>
@@ -251,10 +424,13 @@ public class QuickEditWindow : IZeepGUIDrawer
 			return;
 		}
 
-		Choosing = false;
+		_choosing = false;
 	}
 
-	/// <summary>The window's settings, a button that puts them all back, and Done, which goes back to choosing.</summary>
+	/// <summary>
+	///     The window's settings, a button that puts them all back, and room at the end for Back, which stands over
+	///     it at the bottom of the window.
+	/// </summary>
 	private void DrawSettings(ImGui gui)
 	{
 		UiFields.Pointed = null;
@@ -263,13 +439,18 @@ public class QuickEditWindow : IZeepGUIDrawer
 		gui.AddSpacing();
 		DrawDescription(gui);
 		DrawResetAll(gui);
+		UiMetrics.ButtonRow(gui);
+	}
 
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Check, "Done", Color.Style.Action.Stop))
+	/// <summary>Back, at the bottom of the window whatever the scroll, which goes back to choosing.</summary>
+	private void DrawBack(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Back, "Back", Color.Style.Action.Restart))
 		{
 			return;
 		}
 
-		_editing = false;
+		Editing = false;
 		_contentHeight = 0f;
 	}
 
@@ -284,13 +465,32 @@ public class QuickEditWindow : IZeepGUIDrawer
 
 	private void DrawResetAll(ImGui gui)
 	{
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Restart, "Reset All",
-			    Color.Style.Action.Restart))
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Restart,
+			    $"Reset {HudWindowEditor.Name(Target)}", Color.Style.Action.Stop))
 		{
 			return;
 		}
 
-		foreach (ConfigEntryBase entry in HudWindowEditor.Entries(Target))
+		Reset(HudWindowEditor.Entries(Target));
+	}
+
+	/// <summary>Puts every HUD setting back, held so a stray click cannot undo a whole setup.</summary>
+	private static void DrawResetAllHud(ImGui gui)
+	{
+		ImRect rect = UiMetrics.ButtonRow(gui);
+
+		if (!UiHold.Button(gui, rect, _resetHudHint,
+			    () => UiWidgets.IconButton(gui, rect, UiIcon.Restart, "Reset All HUD", Color.Style.Action.Stop)))
+		{
+			return;
+		}
+
+		Reset(HudWindowEditor.AllEntries());
+	}
+
+	private static void Reset(ConfigEntryBase[] entries)
+	{
+		foreach (ConfigEntryBase entry in entries)
 		{
 			entry.BoxedValue = entry.DefaultValue;
 		}

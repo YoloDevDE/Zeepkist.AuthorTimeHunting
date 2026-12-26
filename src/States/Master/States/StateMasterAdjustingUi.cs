@@ -1,25 +1,19 @@
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
-using UnityEngine.SceneManagement;
-using ZeepkistClient;
 
 namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
-///     Adjust UI in the private lobby ATH opened for it, its rounds a day long and no hunt in it. Done goes back to
-///     the main menu.
+///     The HUD Editor in the private lobby ATH opened for it, its rounds a day long and no hunt in it. Go Back to
+///     Main Menu stays in the lobby, which is then one like any other the player hosts.
 /// </summary>
 public class StateMasterAdjustingUi(AthMasterController controller) : MasterState(controller)
 {
-	private const string _mainMenuScene = "3D_MainMenu";
-
-	private const string _reason = "Author Time Hunting is done adjusting the UI";
-
 	public override void Enter()
 	{
 		AthMaster.Services.AdjustUi.Finished += GoBack;
-		AthMaster.Services.AdjustUi.Open();
+		AthMaster.Services.AdjustUi.Open(backToMenu: true);
 	}
 
 	public override void Exit()
@@ -46,15 +40,13 @@ public class StateMasterAdjustingUi(AthMasterController controller) : MasterStat
 
 	public override void OnAdjustUiRequested()
 	{
-		AthMaster.Services.AdjustUi.Open();
+		AthMaster.Services.AdjustUi.Open(backToMenu: true);
 	}
 
-	/// <summary>The lobby was only for Adjust UI, so it is left the way the game leaves one for its menu.</summary>
+	/// <summary>The HUD Editor is done; the lobby stays, and a hunt started from the ATH Menu takes it over.</summary>
 	private void GoBack()
 	{
-		Logger.LogInfo("StateMasterAdjustingUi: Done, back to the main menu.");
+		Logger.LogInfo("StateMasterAdjustingUi: Done, back to the ATH Menu in the lobby.");
 		AthMaster.FollowGame();
-		ZeepkistNetwork.Disconnect(_reason);
-		SceneManager.LoadScene(_mainMenuScene);
 	}
 }

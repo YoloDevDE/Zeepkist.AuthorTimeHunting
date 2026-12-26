@@ -71,7 +71,8 @@ public class ModServices
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
 		FrameCost = new FrameCost([
-			QuickEditPicker, RunOverlay, LevelCard, AdjustUi, QuickEdit, CommunityOverlay, LevelSummary, Recap, Break, Menu,
+			QuickEditPicker, RunOverlay, LevelCard, AdjustUi, HudSimulate, QuickEdit, CommunityOverlay, LevelSummary, Recap,
+			Break, Menu,
 			Loading, Recovery, ResumePrompt, LobbySetup, Overhaul, DevOverlay
 		]);
 		CommunityRun = new CommunityRun(this);
@@ -121,8 +122,11 @@ public class ModServices
 	/// <summary>The popup that offers the run left behind.</summary>
 	public ResumePrompt ResumePrompt { get; } = new();
 
-	/// <summary>The HUD settings beside an Adjust UI hunt.</summary>
+	/// <summary>The HUD Editor: the HUD settings beside a made-up hunt.</summary>
 	public AdjustUiWindow AdjustUi { get; } = new();
+
+	/// <summary>The Simulate window beside the HUD Editor.</summary>
+	public HudSimulateWindow HudSimulate { get; } = new();
 
 	/// <summary>One HUD window's settings, opened by the Edit button on it.</summary>
 	public QuickEditWindow QuickEdit { get; } = new();

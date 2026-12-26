@@ -29,9 +29,9 @@ public class SettingsPage
 	                                       + "switch the tabs.";
 
 	private const string _hudText = "The HUD has many settings that only make sense while you see them work, so it "
-	                                + "is set up in Adjust UI: a made-up hunt on the level you are on, buttons that "
-	                                + "simulate what a hunt comes to, and Quick Edit to click each HUD element and set "
-	                                + "it up. During a hunt, Quick Edit is also in the ATH dropdown's UI menu. The "
+	                                + "is set up in the HUD Editor: a made-up hunt on the level you are on, buttons "
+	                                + "that simulate what a hunt comes to, and Quick Edit to click each HUD element and "
+	                                + "set it up. During a hunt, Quick Edit is also in the ATH dropdown's UI menu. The "
 	                                + "game's mod settings list the same HUD settings, always in step with these.";
 
 	private static readonly SettingsTab[] _tabs =
@@ -139,7 +139,7 @@ public class SettingsPage
 	{
 		UiText.Paragraph(gui, _hudText, Color.Style.Text.Default);
 
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Adjust UI",
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Open HUD Editor",
 			    Color.Style.Action.Resume))
 		{
 			return;
@@ -158,6 +158,7 @@ public class SettingsPage
 			PluginConfig.MaxAutostartSeconds, " s");
 		UiFields.Toggle(gui, "Enable Button to Skip to Recap", config.RecapSkip);
 		UiFields.Toggle(gui, "Enable Next Tier Button", config.RecapNextTier);
+		UiFields.Key(gui, "HUD Editor Key", config.HudEditorKey);
 		gui.AddSpacing();
 
 		return DrawReset(gui);

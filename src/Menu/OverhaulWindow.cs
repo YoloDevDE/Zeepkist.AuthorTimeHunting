@@ -70,7 +70,7 @@ public class OverhaulWindow : IZeepGUIDrawer
 	private const string _oldProgress = "Your old History, trophies and settings are not gone: they were moved into "
 	                                    + "the pre-3.0 folder next to ATH's files in Zeepkist's Mods folder.";
 
-	private const string _tip = "Tip: Adjust UI, first on the Play page, sets the HUD up the way you like it.";
+	private const string _tip = "Tip: the HUD Editor, in the ATH menu above Settings, sets the HUD up the way you like it.";
 
 	private const string _thanks = "Thank you to everyone who played ATH, tested the betas and reported bugs. Thank "
 	                               + "you for your patience and your support. Have fun hunting!";

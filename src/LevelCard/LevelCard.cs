@@ -533,10 +533,12 @@ public class LevelCard : IZeepGUIDrawer
 		return gui.GetRowHeight() * (name + author + age + 1f);
 	}
 
-	/// <summary>How wide the name, the author and the attempts may be.</summary>
+	/// <summary>How wide the name, the author and the attempts may be, grown and shrunk with the card's Scale.</summary>
 	private static float TextWidth(ImGui gui)
 	{
-		return UiMetrics.Width(gui, _widthFraction, _minWidth * _scale, _maxWidth * _scale);
+		float scale = _scale * UiScale.Factor(Plugin.Instance.MyConfig.LevelCardWindow.Scale.Value);
+
+		return UiMetrics.Width(gui, _widthFraction * scale, _minWidth * scale, _maxWidth * scale);
 	}
 
 	/// <summary>The attempts, and the stopwatch and the time spent.</summary>

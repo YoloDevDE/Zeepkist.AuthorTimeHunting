@@ -77,7 +77,7 @@ public class StateMasterCommunityHunt : MasterState
 	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>
 	public override void OnAdjustUiRequested()
 	{
-		AthMaster.Services.AdjustUi.Open();
+		AthMaster.Services.AdjustUi.Open(backToMenu: true);
 	}
 
 	public override void OnStopRequested()

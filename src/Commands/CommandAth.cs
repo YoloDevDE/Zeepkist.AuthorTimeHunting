@@ -4,7 +4,7 @@ using ZeepSDK.ChatCommands;
 namespace AuthorTimeHunting.Commands;
 
 /// <summary>
-///     The mod's front door: /ath shows or hides the ATH window, exactly like the top bar's ATH entry.
+///     The mod's front door: /ath shows or hides the ATH window, exactly like the menu bar's ATH entry.
 /// </summary>
 public class CommandAth : ILocalChatCommand
 {

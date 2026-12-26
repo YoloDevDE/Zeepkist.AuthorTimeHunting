@@ -19,7 +19,7 @@ public enum ImWindowAnchor
 /// <summary>
 ///     Places an Imui window the first time it appears and then only sizes it, so a window the player dragged
 ///     somewhere stays where they put it while it grows and shrinks with what it holds. A window the screen's edge
-///     pushed aside - the ZeepSDK top bar sliding in - goes back once there is room again.
+///     pushed aside - the ZeepSDK menu bar sliding in - goes back once there is room again.
 /// </summary>
 public static class ImWindowPlacement
 {

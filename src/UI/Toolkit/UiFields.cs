@@ -19,8 +19,14 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// </summary>
 public static class UiFields
 {
+	private const string _pressKey = "Press a key";
+
 	/// <summary>Whether each disabled part drawn now is disabled: the rows inside the innermost decide.</summary>
 	private static readonly Stack<bool> _disabled = new();
+
+	/// <summary>Every key of the keyboard, without mouse buttons and controllers.</summary>
+	private static readonly KeyCode[] _keyboardKeys = Enum.GetValues(typeof(KeyCode)).Cast<KeyCode>()
+		.Where(key => key != KeyCode.None && key < KeyCode.Mouse0).ToArray();
 
 	/// <summary>The <see cref="Drag" /> field the held mouse button is moving, or 0.</summary>
 	private static uint _dragged;
@@ -30,6 +36,11 @@ public static class UiFields
 
 	private static float _dragPixels;
 
+	/// <summary>The key field that waits for a key, and the last frame it waited or took one.</summary>
+	private static uint _takingKey;
+
+	private static int _keyFrame = -1;
+
 	/// <summary>The described row under the pointer or the focus this frame, or null. The page clears it each frame.</summary>
 	public static (string Label, string Description)? Pointed { get; set; }
 
@@ -38,6 +49,9 @@ public static class UiFields
 	///     passes over them. Their description still shows.
 	/// </summary>
 	public static bool Disabled => _disabled.Contains(true);
+
+	/// <summary>Whether a key field waits for a key or just took one, so hotkeys hold still meanwhile.</summary>
+	public static bool TakingKey => Time.frameCount - _keyFrame <= 1;
 
 	/// <summary>Grays out the rows up to <see cref="EndDisabled" /> while <paramref name="disabled" />.</summary>
 	public static void BeginDisabled(ImGui gui, bool disabled)
@@ -98,6 +112,38 @@ public static class UiFields
 		{
 			entry.Value = value;
 		}
+	}
+
+	/// <summary>
+	///     A label and a button with the key on it. A click waits for the next key pressed and takes it; Escape keeps
+	///     the key there was, Backspace takes none.
+	/// </summary>
+	public static void Key(ImGui gui, string label, ConfigEntry<KeyCode> entry)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+		uint id = gui.GetNextControlId();
+		bool waiting = _takingKey == id && TakingKey;
+
+		Register(id, row);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, entry.Description.Description);
+		UiSounds.Add(id);
+
+		if (gui.Button(id, (waiting ? _pressKey : entry.Value.ToString()).AsSpan(), valueRect) || UiFocus.Accepted(id))
+		{
+			_takingKey = waiting ? 0 : id;
+			_keyFrame = waiting ? -1 : Time.frameCount;
+			return;
+		}
+
+		if (!waiting)
+		{
+			return;
+		}
+
+		_keyFrame = Time.frameCount;
+		TakeKey(entry);
 	}
 
 	public static void Number(ImGui gui, string label, ConfigEntry<int> entry, int step, int min, int max)
@@ -500,6 +546,26 @@ public static class UiFields
 		{
 			entry.BoxedValue = entry.DefaultValue;
 		}
+	}
+
+	/// <summary>The key pressed this frame into <paramref name="entry" />, which ends the waiting.</summary>
+	private static void TakeKey(ConfigEntry<KeyCode> entry)
+	{
+		KeyCode pressed = _keyboardKeys.FirstOrDefault(Input.GetKeyDown);
+
+		if (pressed == KeyCode.None)
+		{
+			return;
+		}
+
+		_takingKey = 0;
+
+		if (pressed == KeyCode.Escape)
+		{
+			return;
+		}
+
+		entry.Value = pressed == KeyCode.Backspace ? KeyCode.None : pressed;
 	}
 
 	private static void Register(uint id, ImRect rect)

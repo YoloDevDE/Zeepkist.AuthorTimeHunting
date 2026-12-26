@@ -14,16 +14,16 @@ namespace AuthorTimeHunting.Menu;
 /// </summary>
 public class HudSettingsNotice : IZeepSettingsDrawer
 {
-	private const string _text = "The HUD is best set up in Adjust UI, where every change shows on a made-up hunt as "
-	                             + "you make it: ATH Menu > Settings > HUD, or the button below. The settings under "
-	                             + "it are the same ones Adjust UI changes, kept in step with ATH's own.";
+	private const string _text = "The HUD is best set up in the HUD Editor, where every change shows on a made-up "
+	                             + "hunt as you make it: ATH Menu > Settings > HUD, or the button below. The settings "
+	                             + "under it are the same ones the HUD Editor changes, kept in step with ATH's own.";
 
 	public void Draw(ImGui gui, ZeepSettingsDrawContext context)
 	{
 		UiTheme.Read(gui);
 		UiText.Paragraph(gui, _text, Color.Style.Status.Warning);
 
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Open Adjust UI",
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Open HUD Editor",
 			    Color.Style.Action.Resume))
 		{
 			return;

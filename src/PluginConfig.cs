@@ -2,9 +2,11 @@
 using System.Linq;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
+using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Sound;
 using BepInEx.Configuration;
+using UnityEngine;
 
 namespace AuthorTimeHunting;
 
@@ -23,6 +25,14 @@ public class PluginConfig
 	public const int MinAutostartSeconds = 5;
 
 	public const int MaxAutostartSeconds = 600;
+
+	/// <summary>How far a HUD window or the Stopwatch may move from its place, in pixels, either way.</summary>
+	public const int MaxOffset = 6000;
+
+	/// <summary>The fewest and the most checkpoints the splits show at once.</summary>
+	public const int MinSplitsCheckpoints = 1;
+
+	public const int MaxSplitsCheckpoints = 20;
 
 	private readonly Dictionary<AthSound, SoundSetting> _sounds;
 
@@ -57,6 +67,9 @@ public class PluginConfig
 			"While the recap turns over the trophies, a button brings the next tier on at once. Off, each tier "
 			+ "takes its time.");
 
+		HudEditorKey = config.Bind("General", "HUD Editor Key", KeyCode.KeypadPlus,
+			"The key that opens the HUD Editor from anywhere, and closes it again like its X. None: no key.");
+
 		Sounds = config.Bind("Sound", "Sounds", true,
 			"ATH plays its sounds. Off, it plays none at all.");
 
@@ -89,13 +102,18 @@ public class PluginConfig
 
 		Splits = config.Bind("Checkpoint Splits", "Checkpoint Splits", true,
 			"The Splits card during a hunt: every checkpoint of the level with the gap to your best run on it, "
-			+ "instead of the one-second popup the game shows. The ATH dropdown in the top bar switches it too.");
+			+ "instead of the one-second popup the game shows. The ATH dropdown in the menu bar switches it too.");
 
 		SplitRows = config.Bind("Checkpoint Splits", "Split Rows", SplitRowMode.All,
-			"Which checkpoints the splits list. All: every one, seven at a time around the car, and the finish. "
+			"Which checkpoints the splits list. All: every one, Max Checkpoints Shown at a time around the car, and the finish. "
 			+ "Adjacent: only the one driven last, the one you drive at and the next. Driven: only the ones this "
 			+ "attempt has driven. Last: only the one driven last, big. None: no checkpoints. Quick Edit "
 			+ "switches it too.");
+
+		SplitsMaxCheckpoints = config.Bind("Checkpoint Splits", "Max Checkpoints Shown", 5,
+			new ConfigDescription("Max number of checkpoints shown at the same time. A level with more shows the "
+			                      + "ones around the car. Quick Edit sets it too.",
+				new AcceptableValueRange<int>(MinSplitsCheckpoints, MaxSplitsCheckpoints)));
 
 		SplitColumns = config.Bind("Checkpoint Splits", "Split Columns", SplitColumnMode.Full,
 			"Which numbers the splits show. Full: the time over the one to beat, the difference, the speed over the "
@@ -117,11 +135,11 @@ public class PluginConfig
 
 		RunBarOffsetX = config.Bind("HUD", "Run Bar Offset X", 0,
 			new ConfigDescription("Moves the Run Bar from its place, in pixels. More is further right.",
-				new AcceptableValueRange<int>(-500, 500)));
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 
 		RunBarOffsetY = config.Bind("HUD", "Run Bar Offset Y", 0,
 			new ConfigDescription("Moves the Run Bar from its place, in pixels. More is further down.",
-				new AcceptableValueRange<int>(-500, 500)));
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 
 		RunBarOpacity = config.Bind("HUD", "Run Bar Opacity", 82,
 			new ConfigDescription("How solid the Run Bar's background is, in percent: 100 hides the race behind it, "
@@ -168,7 +186,7 @@ public class PluginConfig
 		HudThemeOverride = config.Bind("HUD", "Override ZeepSDK Theme", true,
 			"Draws the Run Bar, the Level Card, the Medals and the Splits in HUD Theme instead of ZeepSDK's theme. Each "
 			+ "of them can still override it with a theme of its own.");
-		HudTheme = config.Bind("HUD", "HUD Theme", ZeepStyle.Dark,
+		HudTheme = config.Bind("HUD", "HUD Theme", ZeepStyle.Orange,
 			"The theme the HUD is drawn in while Override ZeepSDK Theme is on.");
 		LevelCardWindow = BindWindow(config, "Level Card");
 		MedalsWindow = BindWindow(config, "Medals");
@@ -188,31 +206,36 @@ public class PluginConfig
 
 		StopwatchOffsetX = config.Bind("Stopwatch", "Stopwatch Offset X", 0,
 			new ConfigDescription("Moves the Stopwatch from its place, in pixels. More is further right.",
-				new AcceptableValueRange<int>(-500, 500)));
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 
 		StopwatchOffsetY = config.Bind("Stopwatch", "Stopwatch Offset Y", 0,
 			new ConfigDescription("Moves the Stopwatch from its place, in pixels. More is further down.",
-				new AcceptableValueRange<int>(-500, 500)));
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 
 		ShowStopwatch = config.Bind("Stopwatch", "Show Stopwatch", true,
 			"ATH's Stopwatch in the middle during a hunt: the time with the medals to beat under it. Off, the game "
 			+ "shows its own race timer.");
 
 		ShowRunBar = config.Bind("HUD", "Show Run Bar", true,
-			"The Run Bar during a hunt: the clock, the score and the buttons. The ATH dropdown in the top bar "
+			"The Run Bar during a hunt: the clock, the score and the buttons. The ATH dropdown in the menu bar "
 			+ "switches it too.");
 
 		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
 			"The Level Card during a hunt: the level, who made it, your attempts and the time spent on it. The ATH "
-			+ "dropdown in the top bar switches it too.");
+			+ "dropdown in the menu bar switches it too.");
 
 		ShowLevelCardMedals = config.Bind("HUD", "Show Level Card Medals", true,
 			"The Medals card during a hunt: the level's medals and your best run among them. Off, the medals stay in "
-			+ "the game's live ranking. The ATH dropdown in the top bar switches it too.");
+			+ "the game's live ranking. The ATH dropdown in the menu bar switches it too.");
 
 		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
 			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "
-			+ "Card says it alone. Takes effect on the next level.");
+			+ "Card says it alone. Takes effect on the next level, and at once in the HUD Editor.");
+
+		LiveRanking = config.Bind("HUD", "Live Ranking", LiveRankingMode.FromMinimum,
+			"What ATH does to the game's live ranking during a hunt. Do Nothing: the game's ranking as it is. Turn "
+			+ "Off: no ranking. The others merge the level's medals in among the players, picked like the Medals "
+			+ "card's List. Quick Edit sets it too.");
 
 		ShortRankingMedalNames = config.Bind("HUD", "Short Medal Names in Ranking", false,
 			"The medals in the game's live ranking by two letters - AT, EX, WR - instead of their full names.");
@@ -222,10 +245,15 @@ public class PluginConfig
 			+ "while you stand, after a respawn too, and Compact once you have been driving for a moment. Quick Edit "
 			+ "switches it too.");
 
-		MedalsLayout = config.Bind("HUD", "Medals Layout", LevelCard.LevelCardLayout.Auto,
+		MedalsLayout = config.Bind("HUD", "Medals Layout", LevelCard.LevelCardLayout.Full,
 			"How much the Medals show. Full: how far your best run is from each medal. Compact: that left out while "
-			+ "the times show. Auto: Full while you stand, after a respawn too, and Compact once you have been driving "
-			+ "for a moment. Quick Edit switches it too.");
+			+ "the times show. Quick Edit switches it too.");
+
+		// The Medals have no Auto any more: one saved with it shows Full.
+		if (MedalsLayout.Value == LevelCard.LevelCardLayout.Auto)
+		{
+			MedalsLayout.Value = LevelCard.LevelCardLayout.Full;
+		}
 
 		CountManualLevels = config.Bind("Community", "Count Manual Levels", true,
 			"A level the host adds to the playlist and skips to by hand joins the Community Medal Hunt like a random "
@@ -276,6 +304,8 @@ public class PluginConfig
 
 	public ConfigEntry<bool> RecapNextTier { get; }
 
+	public ConfigEntry<KeyCode> HudEditorKey { get; }
+
 	public ConfigEntry<string> CasualPlaylist { get; }
 
 	public ConfigEntry<bool> OverhaulWelcomeShown { get; }
@@ -299,6 +329,10 @@ public class PluginConfig
 	public ConfigEntry<SplitRowMode> SplitRows { get; }
 
 	public ConfigEntry<SplitColumnMode> SplitColumns { get; }
+
+	public ConfigEntry<int> SplitsMaxCheckpoints { get; }
+
+	public ConfigEntry<LiveRankingMode> LiveRanking { get; }
 
 	public ConfigEntry<HudLayout> RunBarLayout { get; }
 
@@ -420,10 +454,10 @@ public class PluginConfig
 			$"Where the {name} sits between the left and the right. Quick Edit picks it.");
 		ConfigEntry<int> offsetX = config.Bind("HUD", $"{name} Offset X", 0,
 			new ConfigDescription($"Moves the {name} from its place, in pixels. More is further right.",
-				new AcceptableValueRange<int>(-500, 500)));
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 		ConfigEntry<int> offsetY = config.Bind("HUD", $"{name} Offset Y", 0,
 			new ConfigDescription($"Moves the {name} from its place, in pixels. More is further down.",
-				new AcceptableValueRange<int>(-500, 500)));
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 		ConfigEntry<int> opacity = config.Bind("HUD", $"{name} Opacity", 82,
 			new ConfigDescription($"How solid the {name}'s background is, in percent: 100 hides the race behind it, "
 			                      + "0 leaves only the text.", new AcceptableValueRange<int>(0, 100)));
@@ -459,7 +493,7 @@ public class PluginConfig
 	private static ConfigEntry<int> SizeSetting(ConfigFile config, string key, string what)
 	{
 		return config.Bind("HUD", key, 100,
-			new ConfigDescription($"{what}, in percent. Adjust UI shows it live.",
+			new ConfigDescription($"{what}, in percent. The HUD Editor shows it live.",
 				new AcceptableValueRange<int>(MinSizePercent, MaxSizePercent)));
 	}
 

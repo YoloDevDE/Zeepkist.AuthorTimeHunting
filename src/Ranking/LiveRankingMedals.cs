@@ -18,7 +18,8 @@ namespace AuthorTimeHunting.Ranking;
 ///     The Level Card's medals as rows of the game's live ranking: its picture where a player's place goes - a check
 ///     once your best beats it - its name and its time, sorted in among the players by time. Your own row shows the
 ///     best medal you have instead of your place, your name in your chat color, and a blank time until you have one.
-///     Only this screen shows them - the lobby, its leaderboard and the server never hear of them.
+///     Only this screen shows them - the lobby, its leaderboard and the server never hear of them. Live Ranking picks
+///     the medals, leaves the ranking alone, or turns it off for the hunt.
 /// </summary>
 public static class LiveRankingMedals
 {
@@ -43,6 +44,13 @@ public static class LiveRankingMedals
 	/// <summary>The medals the ranking shows, as <see cref="Key" /> writes them.</summary>
 	private static string _merged = "";
 
+	/// <summary>Whether Turn Off took the rows away, so they come back once it no longer does.</summary>
+	private static bool _hidden;
+
+	/// <summary>Whether Live Ranking is on Turn Off while a hunt is on the HUD.</summary>
+	private static bool TurnedOff => Plugin.Instance.Services?.RunOverlay.ActiveRun != null
+	                                 && Plugin.Instance.MyConfig.LiveRanking.Value == LiveRankingMode.TurnOff;
+
 	/// <summary>Rewrites the rows the game has just filled, the medals merged in. A player pushed past the last row goes.</summary>
 	public static void Merge(OnlineGameplayUI ui, List<GUI_OnlineLeaderboardPosition> rows,
 		GUI_OnlineLeaderboardPosition yours)
@@ -54,6 +62,12 @@ public static class LiveRankingMedals
 		_rows = rows;
 		_yours = yours;
 		_merged = Key(medals);
+
+		if (TurnedOff)
+		{
+			HideRows();
+			return;
+		}
 
 		if (medals.Count == 0)
 		{
@@ -82,7 +96,71 @@ public static class LiveRankingMedals
 	/// </summary>
 	public static void Refresh()
 	{
+		if (TurnedOff)
+		{
+			HideRows();
+			return;
+		}
+
+		ShowRows();
+
 		if (_ui == null || !_ui.isActiveAndEnabled || Key(Medals(View())) == _merged)
+		{
+			return;
+		}
+
+		_ui.DrawSmallLeaderboard(_rows, _yours);
+	}
+
+	/// <summary>The ranking's rows while it shows, for Quick Edit's frame; none while it is off or not drawn.</summary>
+	public static IEnumerable<RectTransform> ShownRows()
+	{
+		if (_rows == null || _hidden || _ui == null || !_ui.isActiveAndEnabled)
+		{
+			return [];
+		}
+
+		return _rows.Where(row => row != null && row.gameObject.activeInHierarchy)
+			.Select(row => (RectTransform)row.transform);
+	}
+
+	/// <summary>Takes every row away, yours too, which the game brings back each time it draws.</summary>
+	private static void HideRows()
+	{
+		if (_rows == null)
+		{
+			return;
+		}
+
+		foreach (GUI_OnlineLeaderboardPosition row in _rows.Where(row => row != null))
+		{
+			row.gameObject.SetActive(false);
+		}
+
+		if (_yours != null)
+		{
+			_yours.gameObject.SetActive(false);
+		}
+
+		_hidden = true;
+	}
+
+	/// <summary>Brings the rows Turn Off took away back, and has the game draw them anew.</summary>
+	private static void ShowRows()
+	{
+		if (!_hidden || _rows == null)
+		{
+			return;
+		}
+
+		_hidden = false;
+
+		foreach (GUI_OnlineLeaderboardPosition row in _rows.Where(row => row != null))
+		{
+			row.gameObject.SetActive(true);
+		}
+
+		if (_ui == null)
 		{
 			return;
 		}
@@ -103,15 +181,30 @@ public static class LiveRankingMedals
 		return RunHudView.ForFrame(run);
 	}
 
-	/// <summary>The medals the Level Card's Medals button picks, or none without a view.</summary>
+	/// <summary>The medals Live Ranking picks, or none without a view or while it leaves the ranking alone.</summary>
 	private static List<(HuntMedal Medal, double Time)> Medals(RunHudView view)
 	{
-		if (view == null)
+		MedalListMode mode = ListMode(Plugin.Instance.MyConfig.LiveRanking.Value);
+
+		if (view == null || mode == MedalListMode.None)
 		{
 			return [];
 		}
 
-		return MedalLadder.Listed(Level(), view, Plugin.Instance.MyConfig.LevelCardMedals.Value);
+		return MedalLadder.Listed(Level(), view, mode);
+	}
+
+	private static MedalListMode ListMode(LiveRankingMode mode)
+	{
+		return mode switch
+		{
+			LiveRankingMode.FromMinimum => MedalListMode.FromMinimum,
+			LiveRankingMode.Relevant => MedalListMode.Relevant,
+			LiveRankingMode.Next => MedalListMode.Next,
+			LiveRankingMode.Adjacent => MedalListMode.Adjacent,
+			LiveRankingMode.All => MedalListMode.All,
+			_ => MedalListMode.None
+		};
 	}
 
 	private static Level Level()

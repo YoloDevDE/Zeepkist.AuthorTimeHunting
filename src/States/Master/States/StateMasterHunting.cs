@@ -140,7 +140,7 @@ public class StateMasterHunting : MasterState
 	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>
 	public override void OnAdjustUiRequested()
 	{
-		AthMaster.Services.AdjustUi.Open();
+		AthMaster.Services.AdjustUi.Open(backToMenu: true);
 	}
 
 	/// <summary>The game closing ends the hunt the way leaving its lobby does: the run is kept for a resume.</summary>

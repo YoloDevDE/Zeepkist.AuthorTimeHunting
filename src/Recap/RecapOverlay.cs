@@ -826,7 +826,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>
 	///     While the trophies come: Next tier and Skip, to the overview. After: Back to Menu, Replay Recap, Restart
 	///     Run, Share, Close and Exit ATH side by side in the middle.
-	///     A recap previewed in Adjust UI belongs to no run, so it only closes.
+	///     A recap previewed in Adjust UI belongs to no run, so it only shares and closes.
 	/// </summary>
 	private void DrawButtons(ImGui gui, ImRect row)
 	{
@@ -835,7 +835,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		if (Plugin.Instance.Services.AdjustUi.Visible)
 		{
-			DrawCloseOnly(gui, new ImRect(row.Center.x - width * 0.5f, row.Y, width, row.H));
+			DrawPreviewButtons(gui, row, width, gap);
 			return;
 		}
 
@@ -888,9 +888,20 @@ public class RecapOverlay : IZeepGUIDrawer
 		ExitAth();
 	}
 
-	private void DrawCloseOnly(ImGui gui, ImRect rect)
+	/// <summary>Share and Close Recap side by side in the middle, for a recap previewed in Adjust UI.</summary>
+	private void DrawPreviewButtons(ImGui gui, ImRect row, float width, float gap)
 	{
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Exit, "Close Recap", Color.Style.Action.Restart))
+		float left = row.Center.x - width - gap * 0.5f;
+
+		if (UiWidgets.IconButton(gui, new ImRect(left, row.Y, width, row.H), UiIcon.People, "Share",
+			    Color.Style.Action.Skip))
+		{
+			Share();
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, new ImRect(left + width + gap, row.Y, width, row.H), UiIcon.Exit,
+			    "Close Recap", Color.Style.Action.Restart))
 		{
 			return;
 		}

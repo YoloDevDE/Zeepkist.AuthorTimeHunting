@@ -91,8 +91,31 @@ public class TrophyPage
 			return;
 		}
 
-		DrawHeader(gui, width);
+		float header = UiMetrics.ButtonHeight(gui);
+		float band = header + gui.Style.Layout.Spacing;
 
+		gui.AddLayoutRectWithSpacing(width, header);
+		gui.Canvas.PushClipRect(new ImRect(view.X, view.Y, view.W, view.H - band));
+
+		try
+		{
+			DrawGrid(gui, width);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
+
+		DrawHeader(gui, new ImRect(view.X, view.Top - header, width, header));
+
+		ImRect side = new(view.X + width + gap, view.Y, view.W - width - gap, view.H);
+
+		TrophyCard.Show(gui, side, _pointed, _cabinet.Of(_pointed.Title), _fresh.Contains(_pointed.Title));
+	}
+
+	/// <summary>Every tier's cards under its name, then the stats; cut off under the header, which stays on top.</summary>
+	private void DrawGrid(ImGui gui, float width)
+	{
 		foreach ((string header, Color32 color, List<TrophyKind> kinds) in _tiers)
 		{
 			UiText.Left(gui, header, color, UiMetrics.Row(gui, _headerRows));
@@ -100,16 +123,14 @@ public class TrophyPage
 		}
 
 		DrawStats(gui, width);
-
-		ImRect side = new(view.X + width + gap, view.Y, view.W - width - gap, view.H);
-
-		TrophyCard.Show(gui, side, _pointed, _cabinet.Of(_pointed.Title), _fresh.Contains(_pointed.Title));
 	}
 
-	/// <summary>How many trophies are collected, and at the right Share once there is one to show.</summary>
-	private void DrawHeader(ImGui gui, float width)
+	/// <summary>
+	///     How many trophies are collected, and at the right Share once there is one to show: at the top of the page
+	///     whatever the scroll.
+	/// </summary>
+	private void DrawHeader(ImGui gui, ImRect row)
 	{
-		ImRect row = gui.AddLayoutRectWithSpacing(width, UiMetrics.ButtonHeight(gui));
 		float button = row.W * _shareButtonShare;
 
 		UiText.Left(gui, _total, Color.Style.Text.Muted, new ImRect(row.X, row.Y, row.W - button, row.H));

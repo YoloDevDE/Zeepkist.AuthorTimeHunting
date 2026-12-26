@@ -49,7 +49,7 @@ public static class TrophyCatalog
 	public static readonly TrophyKind JacksonFive = new("THE JACKSON 5", TrophyTier.Legendary, UiIcon.Five,
 		"Beat 5 world records in one hunt, each held by a different player", false);
 
-	public static readonly TrophyKind BigThree = new("THE BIG 3", TrophyTier.Legendary, UiIcon.Three,
+	public static readonly TrophyKind BigThree = new("THE BIG 3", TrophyTier.Mythic, UiIcon.Three,
 		"Beat Kernkob, justMaki and ZOMAN on a level all three have a time on", false);
 
 	public static readonly TrophyKind Purist = new("PURIST", TrophyTier.Legendary, UiIcon.Shield,
@@ -280,8 +280,8 @@ public static class TrophyCatalog
 
 	public static readonly IReadOnlyList<TrophyKind> All =
 	[
-		FlawlessRun, Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia,
-		JackOfAllTraits, JacksonFive, BigThree, PhotoFinish, Purist, Comeback, NewBest, StreakFive,
+		FlawlessRun, Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia, BigThree,
+		JackOfAllTraits, JacksonFive, PhotoFinish, Purist, Comeback, NewBest, StreakFive,
 		CheckpointCounterFive,
 		SkyHigh, Unbeaten, CrushedIt, TopGun, FirstHunt, NoHands, Toboggan, Sightseer, StreakFour, CheckpointCounterFour,
 		Overtime, Archaeologist, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateOnFirstSight, Sleeptime,
