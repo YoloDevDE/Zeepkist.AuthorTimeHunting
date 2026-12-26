@@ -19,6 +19,21 @@ headings, lead with the big one, keep the internals out of it.
   Pictures, under Author Time Hunting. Past runs in the history have the same Share button. **Share Collection** on the
   Trophies page shares your whole collection at once: how far it is, tier by tier, and every trophy you earned as a
   small card. A Mythic is shared as "???", so its name stays a secret.
+- **Quick Edit** sets up the HUD one window at a time - inside the HUD Editor, and during a hunt also in the ATH
+  dropdown's UI menu: Choose UI Element, then click the Run Bar, the Level Card, the Medals, the Splits, the Stopwatch
+  or the game's level name on the screen. In the HUD Editor there is no button to press first: a click on any part of
+  the HUD picks it, also while another one is being set up. A **carousel** on top turns through All HUD and every part
+  of the HUD, the ones switched off too, which cannot be clicked; a click on its middle drops all of them down to pick
+  one. A small window in the middle shows its settings - place, offsets, scale, font, opacity and what it shows - with a
+  white frame around the window being changed, so every change shows on it right away. The settings come in groups -
+  Place, Size, Content, Mirror - a choice of many options opens as a dropdown, and what the setting under the pointer
+  does is written under them. Back, which stays at the bottom of the window while the settings scroll, goes back to
+  choosing. **All HUD** holds the HUD's theme and **Reset All HUD**, which, held, puts the whole HUD back.
+- **Drag the HUD**: in the HUD Editor, press on any part of the HUD and drag it anywhere on the screen right away - the
+  press picks it too. The offsets now go up to 6000 pixels either way, so a window can really go anywhere.
+- **HUD Editor Key**, Numpad + by default: opens the HUD Editor on a level and closes it again. The ATH dropdown in the
+  menu bar has it on a level too. Set the key in the General settings - click it, then press the new one; Backspace
+  takes it away.
 - **NEW PB**, a new Legendary trophy for a run that takes more targets than any before it under the same rules. Its
   result gets a rubber stamp, pressed on once the counts are up with a sound of its own - a thud, a timpani, a bell and
   a sparkle - on the recap and on the shared picture.
@@ -38,21 +53,6 @@ headings, lead with the big one, keep the internals out of it.
   time of 1:30 or more.
 - **Target Skip**, a new sound: moving on from a level whose target you took, by Skip or by Quick Reset, plays a quick
   bright run up to the octave. It has its own switch and volume in the sound settings, like every sound.
-- **Quick Edit** sets up the HUD one window at a time - inside the HUD Editor, and during a hunt also in the ATH
-  dropdown's UI menu: Choose UI Element, then click the Run Bar, the Level Card, the Medals, the Splits, the Stopwatch
-  or the game's level name on the screen. In the HUD Editor there is no button to press first: a click on any part of
-  the HUD picks it, also while another one is being set up. A **carousel** on top turns through All HUD and every part
-  of the HUD, the ones switched off too, which cannot be clicked; a click on its middle drops all of them down to pick
-  one. A small window in the middle shows its settings - place, offsets, scale, font, opacity and what it shows - with a
-  white frame around the window being changed, so every change shows on it right away. The settings come in groups -
-  Place, Size, Content, Mirror - a choice of many options opens as a dropdown, and what the setting under the pointer
-  does is written under them. Back, which stays at the bottom of the window while the settings scroll, goes back to
-  choosing. **All HUD** holds the HUD's theme and **Reset All HUD**, which, held, puts the whole HUD back.
-- **HUD Editor Key**, Numpad + by default: opens the HUD Editor on a level and closes it again. The ATH dropdown in the
-  menu bar has it on a level too. Set the key in the General settings - click it, then press the new one; Backspace
-  takes it away.
-- **Drag the HUD**: in the HUD Editor, press on any part of the HUD and drag it anywhere on the screen right away - the
-  press picks it too. The offsets now go up to 6000 pixels either way, so a window can really go anywhere.
 - **New Medals options**: their own Layout (Full, Compact - the Level Card's only moves its picture now), Labels (the
   medal's picture, its name, its short name, or the picture with one of them), Colors (each medal in its own color, or
   white for the medals the hunt needs and gray for the rest), Times (the time and the difference, only one of them, or
@@ -70,6 +70,21 @@ headings, lead with the big one, keep the internals out of it.
 
 ### Changed
 
+- **Adjust UI is now the HUD Editor**, a row of its own in the ATH Menu, right above Settings, instead of a card on the
+  Play page. During a hunt, the green Close HUD Editor at its bottom closes it and the hunt goes on; otherwise Go Back
+  to Main Menu takes you to the ATH Menu and keeps the lobby. The X closes it and opens nothing else, so a hunt set up
+  in between goes on right where it was, and a note says the HUD is saved. The dash beside the X folds the window down,
+  so the HUD behind it can be seen. It holds the Quick Edit; the simulate and preview buttons have a **Simulate** window
+  of their own beside it, which its X or the ATH dropdown's UI menu puts away and brings back. The HUD tab of the
+  settings only opens it now, since the HUD is best set up while it is seen. The HUD tab in the game's mod settings says
+  so too, with a button that opens it, over the same settings.
+- **The Level Card, the Medals and the Splits are three windows now**, each in a frame of its own with its own place,
+  offsets, scale, font and opacity. They are placed like the Run Bar, on the same little screen: in a corner, as a bar
+  along the edge or as a column down the side. Windows in a corner stand one under the other, a bar goes on beside them
+  and a column below them - so the Medals can sit next to the Level Card or under it. A right click on a place steps the
+  window's priority from 1 to 5: 1 stands nearest the edge. The little screen of places says so under it. The Run Bar
+  counts too - windows in its place go after it instead of under it. All three start top right, as before. The ATH
+  dropdown in the menu bar switches each on and off.
 - **ZeepSDK's menu bar** holds the ATH Menu, the HUD Editor and the HUD now; Quickstart and Challenge History are gone
   from it, since the ATH Menu opens from anywhere. While the menu bar has no key, the ATH Menu says under its version
   that F3 is recommended, like in Trackmania, with a button that sets it.
@@ -99,13 +114,6 @@ headings, lead with the big one, keep the internals out of it.
 - You are in the in-game leaderboard during a hunt from the start, in your chat color, with `--:--.---` until you have a
   time. Where your place would be, it shows the best medal you have, and every medal you have beaten gets a green check
   instead of its picture - so each medal shows once, and it is clear what you just got.
-- **The Level Card, the Medals and the Splits are three windows now**, each in a frame of its own with its own place,
-  offsets, scale, font and opacity. They are placed like the Run Bar, on the same little screen, instead of being
-  dragged around: in a corner, as a bar along the edge or as a column down the side. Windows in a corner stand one under
-  the other, a bar goes on beside them and a column below them - so the Medals can sit next to the Level Card or under
-  it. A right click on a place steps the window's priority from 1 to 5: 1 stands nearest the edge. The little screen of
-  places says so under it. The Run Bar counts too - windows in its place go after it instead of under it. All three
-  start top right, as before. The ATH dropdown in the menu bar switches each on and off.
 - **A vertical Level Card**: the picture above the words. Orientation picks it, or on Auto the card turns vertical by
   itself while it stands in a column down the side.
 - **HUD themes.** Override ZeepSDK Theme, on by default, draws the Run Bar, the Level Card, the Medals and the Splits in
@@ -113,14 +121,6 @@ headings, lead with the big one, keep the internals out of it.
   of them can override that again with its own theme in Quick Edit. A theme other than a dark one shows a note: ATH is
   mostly tested on dark themes, and the others will be tuned later.
 - **The Level Card's name, author, age and thumbnail** can each be switched off; the card shrinks to what is left.
-- **Adjust UI is now the HUD Editor**, a row of its own in the ATH Menu, right above Settings, instead of a card on the
-  Play page. During a hunt, the green Close HUD Editor at its bottom closes it and the hunt goes on; otherwise Go Back
-  to Main Menu takes you to the ATH Menu and keeps the lobby. The X closes it and opens nothing else, so a hunt set up
-  in between goes on right where it was, and a note says the HUD is saved. The dash beside the X folds the window down,
-  so the HUD behind it can be seen. It holds the Quick Edit; the simulate and preview buttons have a **Simulate** window
-  of their own beside it, which its X or the ATH dropdown's UI menu puts away and brings back. The HUD tab of the
-  settings only opens it now, since the HUD is best set up while it is seen. The HUD tab in the game's mod settings says
-  so too, with a button that opens it, over the same settings.
 - **Share Collection** stays at the top of the Trophies page while the trophies scroll.
 - **Resume Run** on top of the ATH Menu while a hunt runs, set apart from the rest: one press and you are back in the
   hunt, a paused one going on. Play, Quickstart and Exit Menu are gone from the menu until the hunt is over.
@@ -137,8 +137,6 @@ headings, lead with the big one, keep the internals out of it.
   a color of their own, instead of at the bottom of the settings.
 - **Game Level Name**, clicked in the HUD Editor or turned to in its carousel, brings back the game's own line with the
   level's name over its leaderboard, for a Level Card moved elsewhere. Off by default, so the name is not there twice.
-- **Show Level Card Medals** in the HUD settings hides just the medals on the Level Card, keeping the level and your
-  splits.
 
 ### Fixed
 
