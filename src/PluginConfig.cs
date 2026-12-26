@@ -1,7 +1,8 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
-using AuthorTimeHunting.UI.Hud;
-using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.LevelCard;
+using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Sound;
 using BepInEx.Configuration;
 
 namespace AuthorTimeHunting;
@@ -101,7 +102,7 @@ public class PluginConfig
 			+ "times. Compact: the time over its difference and the speed over its difference. The Level Card's "
 			+ "Options switch it too.");
 
-		RunBarLayout = config.Bind("HUD", "Run Bar Layout", UI.Toolkit.RunBarLayout.Horizontal,
+		RunBarLayout = config.Bind("HUD", "Run Bar Layout", RunBar.RunBarLayout.Horizontal,
 			"The Run Bar's shape: a bar along the top or bottom edge, a column down the left or right side, or an L "
 			+ "around a corner.");
 
@@ -179,7 +180,7 @@ public class PluginConfig
 			"The Level Card as its mirror image, for the left side of the screen: its islands flush left, the picture "
 			+ "at the left, and the card growing and shrinking from its left edge.");
 
-		LevelCardLayout = config.Bind("HUD", "Level Card Layout", UI.Hud.LevelCardLayout.Auto,
+		LevelCardLayout = config.Bind("HUD", "Level Card Layout", LevelCard.LevelCardLayout.Auto,
 			"How much the Level Card shows. Full: the level's picture beside its name, and how far your best run is "
 			+ "from each medal. Compact: the picture tucked away and the medals narrower. Auto: Full while you stand, "
 			+ "after a respawn too, and Compact once you have been driving for a moment. The Level Card's "

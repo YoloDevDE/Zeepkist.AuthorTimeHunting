@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Util;
 using BepInEx.Configuration;
 using Imui.Controls;

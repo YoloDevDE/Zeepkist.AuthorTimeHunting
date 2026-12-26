@@ -1,15 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Community;
+using AuthorTimeHunting.Developer;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.GameUi;
+using AuthorTimeHunting.History;
+using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.Recap;
+using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Sound;
+using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath.StateMachine;
-using AuthorTimeHunting.States.Community;
-using AuthorTimeHunting.UI.Hud;
-using AuthorTimeHunting.UI.Screens;
+using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
-using AuthorTimeHunting.UI.Views;
 using ZeepSDK.Controls;
 using ZeepSDK.Storage;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -52,7 +58,7 @@ public class ModServices
 		Toolbar = new AthToolbar(this);
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
-		LevelCard = new LevelCard(Medals);
+		LevelCard = new LevelCard.LevelCard(Medals);
 		Results = new ResultsScreen(Medals, false);
 		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
 		Recap = new RecapOverlay(Medals, Sounds);
@@ -125,7 +131,7 @@ public class ModServices
 
 	public RunOverlay RunOverlay { get; }
 
-	public LevelCard LevelCard { get; }
+	public LevelCard.LevelCard LevelCard { get; }
 
 	/// <summary>The drawers above in their timers, as ZeepSDK gets them, and what a frame costs.</summary>
 	public FrameCost FrameCost { get; }

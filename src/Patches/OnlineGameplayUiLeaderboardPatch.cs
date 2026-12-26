@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using AuthorTimeHunting.UI.Hud;
+using AuthorTimeHunting.Ranking;
 using HarmonyLib;
 using Logger = AuthorTimeHunting.Util.Logger;
 

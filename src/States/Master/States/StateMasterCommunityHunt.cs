@@ -1,7 +1,7 @@
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
-using AuthorTimeHunting.States.Community;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepSDK.ChatCommands;

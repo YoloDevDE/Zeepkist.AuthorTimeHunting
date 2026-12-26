@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -8,7 +9,7 @@ namespace AuthorTimeHunting.States.Ath.States;
 /// <summary>
 ///     The author time is beaten and the level is over. It stays drivable with the clock and the counters
 ///     stopped. With Quick Reset the next respawn moves the hunt on, unless the player chose to stay. Nothing is
-///     announced here - <see cref="UI.Hud.FinishVerdict" /> already says it.
+///     announced here - <see cref="FinishVerdict" /> already says it.
 /// </summary>
 public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, phase.Ath)
 {

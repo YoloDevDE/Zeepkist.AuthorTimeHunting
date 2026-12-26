@@ -1,4 +1,4 @@
-using AuthorTimeHunting.States.Community;
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Util;
 using HarmonyLib;
 using TMPro;

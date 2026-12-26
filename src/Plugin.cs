@@ -1,8 +1,9 @@
 ﻿using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Developer;
+using AuthorTimeHunting.Ranking;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
-using AuthorTimeHunting.UI.Hud;
-using AuthorTimeHunting.UI.Screens;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using BepInEx;
@@ -47,9 +48,9 @@ public class Plugin : BaseUnityPlugin
 
 	private void Awake()
 	{
-		Developer.Load(this);
+		Developer.Developer.Load(this);
 		ProgressArchive.MoveOnce(Config);
-		MyConfig = new PluginConfig(Developer.Config(Config));
+		MyConfig = new PluginConfig(Developer.Developer.Config(Config));
 		RunBarPicker.Register(this);
 		ConfigureSettingsTabs();
 		InitializeHarmony();
@@ -156,7 +157,7 @@ public class Plugin : BaseUnityPlugin
 	/// <summary>Only measured while Devmode shows the numbers.</summary>
 	private void SampleFrameCost()
 	{
-		if (Services == null || !Developer.ShowDebugInfo)
+		if (Services == null || !Developer.Developer.ShowDebugInfo)
 		{
 			return;
 		}

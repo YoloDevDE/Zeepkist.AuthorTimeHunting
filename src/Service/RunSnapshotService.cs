@@ -16,7 +16,7 @@ namespace AuthorTimeHunting.Service;
 public class RunSnapshotService
 {
 	/// <summary>The file's name in the mod's storage, without its extension.</summary>
-	private readonly string _name = Developer.File("resume");
+	private readonly string _name = Developer.Developer.File("resume");
 
 	private readonly IModStorage _storage;
 

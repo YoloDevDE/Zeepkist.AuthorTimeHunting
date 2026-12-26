@@ -1,0 +1,74 @@
+using System.Diagnostics;
+using AuthorTimeHunting.Patches;
+using Imui.Core;
+using UnityEngine;
+using ZeepSDK.UI;
+
+namespace AuthorTimeHunting.Developer;
+
+/// <summary>
+///     A drawer wrapped so the time its drawing takes can be read: on average, and at its worst lately. While the
+///     game's Tab leaderboard is up, it draws nothing, so the leaderboard is not covered.
+/// </summary>
+public class TimedDrawer : IZeepGUIDrawer
+{
+	/// <summary>How much of each new frame goes into the average. Small, so the number settles instead of flickering.</summary>
+	private const float _smoothing = 0.05f;
+
+	/// <summary>How long the worst frame is held before a new one is looked for.</summary>
+	private const float _peakSeconds = 1f;
+
+	private readonly IZeepGUIDrawer _inner;
+
+	private readonly Stopwatch _stopwatch = new();
+
+	private float _peak;
+
+	private float _peakSince;
+
+	public TimedDrawer(IZeepGUIDrawer inner)
+	{
+		_inner = inner;
+		Name = inner.GetType().Name;
+	}
+
+	public string Name { get; }
+
+	public float AverageMs { get; private set; }
+
+	public float PeakMs { get; private set; }
+
+	public void OnZeepGUI(ImGui gui)
+	{
+		if (OnlineTabLeaderboardOpenPatch.Showing)
+		{
+			return;
+		}
+
+		_stopwatch.Restart();
+
+		try
+		{
+			_inner.OnZeepGUI(gui);
+		}
+		finally
+		{
+			Record((float)_stopwatch.Elapsed.TotalMilliseconds);
+		}
+	}
+
+	private void Record(float milliseconds)
+	{
+		AverageMs += (milliseconds - AverageMs) * _smoothing;
+		_peak = Mathf.Max(_peak, milliseconds);
+
+		if (Time.unscaledTime - _peakSince < _peakSeconds)
+		{
+			return;
+		}
+
+		PeakMs = _peak;
+		_peak = 0f;
+		_peakSince = Time.unscaledTime;
+	}
+}

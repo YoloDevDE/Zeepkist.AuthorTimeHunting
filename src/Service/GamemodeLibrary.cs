@@ -12,7 +12,7 @@ namespace AuthorTimeHunting.Service;
 public class GamemodeLibrary
 {
 	/// <summary>The file's name in the mod's storage, without its extension.</summary>
-	private readonly string _name = Developer.File("gamemodes");
+	private readonly string _name = Developer.Developer.File("gamemodes");
 
 	private readonly List<SavedGamemode> _saved;
 

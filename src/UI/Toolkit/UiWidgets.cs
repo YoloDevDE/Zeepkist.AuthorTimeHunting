@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
-using AuthorTimeHunting.UI.Views;
+using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;

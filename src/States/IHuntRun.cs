@@ -1,6 +1,7 @@
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Recap;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.States.Ath;
-using AuthorTimeHunting.UI.Views;
 
 namespace AuthorTimeHunting.States;
 

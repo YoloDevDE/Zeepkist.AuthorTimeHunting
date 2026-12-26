@@ -1,0 +1,1059 @@
+using System;
+using System.Collections.Generic;
+using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.History;
+using AuthorTimeHunting.Recap;
+using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Service;
+using AuthorTimeHunting.States;
+using AuthorTimeHunting.Trophies;
+using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.Util;
+using Imui.Controls;
+using Imui.Core;
+using Imui.Style;
+using UnityEngine;
+using ZeepSDK.UI;
+using Logger = AuthorTimeHunting.Util.Logger;
+
+namespace AuthorTimeHunting.Menu;
+
+/// <summary>
+///     The mod's front door: what /ath opens. A console game's menu in columns over most of the screen: the rail of
+///     pages on the left, the page under it to the right, the player bar and the button hints at the bottom.
+///     No page opens a scrollable of its own - Imui's would land on top of the header.
+/// </summary>
+public class AthMenu : IZeepGUIDrawer
+{
+	private const string _windowTitle = "Author Time Hunting";
+
+	private const string _title = "AUTHOR TIME HUNTING";
+
+	private const string _endRunLabel = "End Run";
+
+	/// <summary>The mode Quickstart, /ath start and the top bar start without asking.</summary>
+	private const string _quickstartId = "normal";
+
+	/// <summary>The cards side by side in a row of the Play page's setup.</summary>
+	private const int _modeColumns = 4;
+
+	private const float _titleSize = 2f;
+
+	/// <summary>Who made the mod, named after the title.</summary>
+	private const string _author = "Hi Im Yolo";
+
+	private const float _bylineSize = 1.2f;
+
+	/// <summary>How much of the menu's width the rail of pages takes.</summary>
+	private const float _railShare = 0.17f;
+
+	/// <summary>How tall a row of the rail is, in rows.</summary>
+	private const float _railRows = 1.6f;
+
+	/// <summary>The room between Resume Run and the rows under it, in rows, so it stands apart.</summary>
+	private const float _resumeGap = 1f;
+
+	/// <summary>How much of the page's width the card that describes a row of the rail takes.</summary>
+	private const float _islandShare = 0.42f;
+
+	/// <summary>
+	///     Taller than the same five tiles in the run bar's drawer, which are sized to keep the
+	///     drawer out of the way. Here they are the whole page.
+	/// </summary>
+	private const float _runTileRows = 2.6f;
+
+	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing | ImWindowFlag.NoMoving |
+	                                          ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton;
+
+	/// <summary>Hi Im Yolo's own color, #00f8ad.</summary>
+	private static readonly Color32 _authorColor = new(0, 248, 173, 255);
+
+	/// <summary>The rows of the rail, top down.</summary>
+	private static readonly AthMenuPage[] _railPages =
+	[
+		AthMenuPage.Root, AthMenuPage.Play, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.Settings,
+		AthMenuPage.Credits, AthMenuPage.Exit
+	];
+
+	/// <summary>The rows under Resume Run while a hunt runs: no new hunt to start, and Resume Run closes the menu.</summary>
+	private static readonly AthMenuPage[] _runRailPages =
+	[
+		AthMenuPage.Root, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.Settings, AthMenuPage.Credits
+	];
+
+	private readonly AthImage _background;
+
+	private readonly HistoryColumns _history = new();
+
+	/// <summary>The menu fades in as it opens.</summary>
+	private readonly UiFadeIn _opening = new(0f);
+
+	/// <summary>A page or a card slides in as it comes on screen.</summary>
+	private readonly UiSlideIn _paging = new();
+
+	private readonly AthImage _pattern;
+
+	private readonly PlayPage _play = new(_modeColumns);
+
+	/// <summary>The cards that describe the rows of the rail, by the row's name, made on first sight.</summary>
+	private readonly Dictionary<string, ModeDetail> _railDetails = new();
+
+	/// <summary>A run's recap: one picked in History, or the one just over.</summary>
+	private readonly RecapColumns _recap;
+
+	private readonly SettingsPage _settings = new();
+
+	private readonly TrophyPage _trophies = new();
+
+	/// <summary>The row of the rail was pressed: its page is on screen and holds the menu, not its card.</summary>
+	private bool _entered;
+
+	/// <summary>A page was just entered: the next frame puts the focus on its first widget.</summary>
+	private bool _focusPage;
+
+	private bool _mouseOverWindow;
+
+	private AthMenuPage _page;
+
+	/// <summary>A row of the rail was pointed at or pressed since the menu opened. Until then none is selected.</summary>
+	private bool _picked;
+
+	/// <summary>B left the page: the next frame puts the focus back on the page's row of the rail.</summary>
+	private bool _refocusRail;
+
+	/// <summary>The page or card on screen last frame, so a new one slides in.</summary>
+	private string _shownPage;
+
+	public AthMenu(AthImage background, AthImage pattern, ResultsScreen recap)
+	{
+		_background = background;
+		_pattern = pattern;
+		_recap = new RecapColumns(recap);
+	}
+
+	public bool Visible
+	{
+		get;
+		set
+		{
+			bool wasVisible = field;
+			field = value;
+
+			if (value && !wasVisible)
+			{
+				_page = AthMenuPage.Root;
+				_entered = false;
+				_picked = false;
+				_play.Reset();
+				UiFocus.Reset();
+				Plugin.Instance.Services.LevelSummary.Hide();
+				Plugin.Instance.Services.Health.Refresh();
+			}
+		}
+	}
+
+	/// <summary>A page under a page: the setup, the playlists or a recap. Back leads up to the page it came from.</summary>
+	private bool Deep => _page == AthMenuPage.Recap || (_page == AthMenuPage.Play && _play.CanGoBack);
+
+	public void OnZeepGUI(ImGui gui)
+	{
+		UiTheme.Read(gui);
+
+		if (!Visible || Plugin.Instance.Services.Recap.Sharing)
+		{
+			return;
+		}
+
+		if (Input.GetKeyDown(KeyCode.Escape))
+		{
+			Visible = false;
+
+			return;
+		}
+
+		UiFont.Push(gui);
+
+		try
+		{
+			Draw(gui);
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"AthMenu: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
+			Visible = false;
+		}
+		finally
+		{
+			UiFont.Pop(gui);
+		}
+	}
+
+	public void Toggle()
+	{
+		Visible = !Visible;
+	}
+
+	public void Quickstart()
+	{
+		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
+		Gamemode main = registry.Resolve(_quickstartId);
+
+		if (main != null)
+		{
+			registry.Pick(main);
+		}
+
+		Start();
+	}
+
+	/// <summary>Opens the menu straight on its Play page.</summary>
+	public void ShowPlay()
+	{
+		Visible = true;
+		_page = AthMenuPage.Play;
+		Enter();
+	}
+
+	/// <summary>Opens the menu straight on its History page.</summary>
+	public void ShowHistory()
+	{
+		Visible = true;
+		Open(AthMenuPage.History);
+		Enter();
+	}
+
+	/// <summary>Opens the menu straight on a run's recap. Its Back leads to History.</summary>
+	public void ShowRecap(RunReportView report)
+	{
+		Visible = true;
+		Open(AthMenuPage.Recap);
+		_recap.Open(report, Plugin.Instance.Services.SoloRun);
+		Enter();
+	}
+
+	private void Draw(ImGui gui)
+	{
+		ImRect screen = UiScreen.Full(gui);
+		ImStyleWindow previous = gui.Style.Window;
+
+		Fullscreen(gui, screen);
+		_opening.Begin(gui);
+
+		try
+		{
+			DrawWindow(gui, screen);
+		}
+		finally
+		{
+			gui.Style.Window = previous;
+			_opening.End(gui);
+		}
+	}
+
+	/// <summary>
+	///     Turns the window into the screen: no border, no rounded corners, and padding that leaves exactly the page
+	///     area right of the rail, under the header and over the player bar, to the layout.
+	/// </summary>
+	private static void Fullscreen(ImGui gui, ImRect screen)
+	{
+		ImRect page = Page(gui, screen);
+
+		gui.Style.Window.Box.BackColor = Color.clear;
+		gui.Style.Window.Box.BorderThickness = 0f;
+		gui.Style.Window.Box.BorderRadius = 0f;
+		gui.Style.Window.ContentPadding.Left = page.X - screen.X;
+		gui.Style.Window.ContentPadding.Right = screen.Right - page.Right;
+		gui.Style.Window.ContentPadding.Top = screen.Top - page.Top;
+		gui.Style.Window.ContentPadding.Bottom = page.Y - screen.Y;
+	}
+
+	private void DrawWindow(ImGui gui, ImRect screen)
+	{
+		bool open = true;
+
+		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, screen, _windowFlags))
+		{
+			return;
+		}
+
+		UiFocus.Begin(gui);
+
+		try
+		{
+			Cancel(gui, screen);
+			DrawBackdrop(gui, screen);
+			DrawHeader(gui, screen);
+			DrawRail(gui, screen);
+			DrawPageClipped(gui, screen);
+			PlayerBar.Draw(gui, Bar(gui, screen), true);
+			UiScroll.Wheel(gui, screen);
+			UiScroll.Stick(gui);
+			ButtonHints.Draw(gui, screen, _entered ? "Back" : null, "Close");
+		}
+		finally
+		{
+			UiFocus.End(gui);
+			gui.EndWindow();
+		}
+	}
+
+	/// <summary>
+	///     B: steps back a column on the Play page or in the recap, else out of the page to its row on the rail, and
+	///     from the rail closes the menu.
+	/// </summary>
+	private void Cancel(ImGui gui, ImRect screen)
+	{
+		LeaveByRail(gui, screen);
+
+		if (!UiFocus.Cancelled)
+		{
+			return;
+		}
+
+		if (_page == AthMenuPage.Play && _play.StepBack())
+		{
+			return;
+		}
+
+		if (_page == AthMenuPage.Recap && _recap.StepBack())
+		{
+			return;
+		}
+
+		if (_page == AthMenuPage.Settings && _settings.Dismiss())
+		{
+			return;
+		}
+
+		if (_entered)
+		{
+			StepOut();
+
+			return;
+		}
+
+		Visible = false;
+	}
+
+	/// <summary>
+	///     The picture, darkened to about 85 %, with the faint hex grid over it. In a lobby only a veil and the grid,
+	///     so the race stays in view, and so while the made-up Run Bar shows under it.
+	/// </summary>
+	private void DrawBackdrop(ImGui gui, ImRect screen)
+	{
+		if (GameStateObserver.IsInOnlineLobby || Plugin.Instance.Services.RunOverlay.Previewing)
+		{
+			gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+			UiScreen.Pattern(gui, screen, _pattern.Texture);
+
+			return;
+		}
+
+		UiScreen.MenuBackdrop(gui, screen, _background.Texture, _pattern.Texture);
+		UiScreen.Credit(gui, screen);
+	}
+
+	/// <summary>The title at the top left with the version under it, and Back at the right on a deep page.</summary>
+	private void DrawHeader(ImGui gui, ImRect screen)
+	{
+		ImRect header = Header(gui, screen);
+		float text = gui.Style.Layout.TextSize;
+		float crumbHeight = gui.GetRowHeight() * 1.3f;
+		ImRect crumb = new(header.X, header.Y, header.W, crumbHeight);
+		ImRect title = new(header.X, crumb.Top, header.W, header.H - crumbHeight);
+
+		UiText.Draw(gui, _title, Color.Zeepkist.Medal.AuthorText, title, text * _titleSize, 0f);
+		DrawByline(gui, title, text);
+		UiText.Left(gui, $"Version {MyPluginInfo.PLUGIN_VERSION}", Color.Style.Text.Muted, crumb);
+		Back(gui, crumb);
+	}
+
+	/// <summary>"by" and the mod's maker in their own color, right after the title.</summary>
+	private static void DrawByline(ImGui gui, ImRect title, float text)
+	{
+		float gap = UiMetrics.Gap(gui);
+		float size = text * _bylineSize;
+		float byLeft = title.X + UiText.Width(gui, _title, text * _titleSize) + gap * 2f;
+		float byWidth = UiText.Width(gui, "by", size);
+		float nameLeft = byLeft + byWidth + gap;
+
+		UiText.Draw(gui, "by", Color.Style.Text.Muted, new ImRect(byLeft, title.Y, byWidth, title.H), size, 0f);
+		UiText.Draw(gui, _author, _authorColor, new ImRect(nameLeft, title.Y, title.Right - nameLeft, title.H), size,
+			0f);
+	}
+
+	private string Breadcrumb()
+	{
+		return _page switch
+		{
+			AthMenuPage.Play => PlayBreadcrumb(),
+			AthMenuPage.History => "History",
+			AthMenuPage.Recap => "History  /  Run Recap",
+			AthMenuPage.Settings => "Settings",
+			_ => RailLabel(_page)
+		};
+	}
+
+	private string PlayBreadcrumb()
+	{
+		if (_play.PickingPlaylist)
+		{
+			return "Play  /  Pick a Playlist";
+		}
+
+		return _play.Customizing ? "Play  /  Create Your Own" : "Play";
+	}
+
+	private static string RootLabel()
+	{
+		return RunActive() ? "Current Hunt" : "Quickstart";
+	}
+
+	/// <summary>
+	///     The pages, one row each, top down. Pointing at a row shows its card; a press enters its page, which then
+	///     holds the menu until Back, B or a press on another row. While a hunt runs, Resume Run stands on top.
+	/// </summary>
+	private void DrawRail(ImGui gui, ImRect screen)
+	{
+		ImRect rail = Rail(gui, screen);
+		UiColumn rows = new(rail, gui.GetRowHeight());
+
+		DrawResume(gui, rows);
+
+		foreach (AthMenuPage page in RunActive() ? _runRailPages : _railPages)
+		{
+			DrawRailRow(gui, rail, rows.Row(_railRows), page);
+		}
+	}
+
+	/// <summary>
+	///     Resume Run, apart from the rows under it: back to the hunt at once - the menu closes, and a paused hunt
+	///     goes on.
+	/// </summary>
+	private void DrawResume(ImGui gui, UiColumn rows)
+	{
+		IHuntRun run = Plugin.Instance.Services.RunOverlay.ActiveRun;
+
+		if (run == null)
+		{
+			return;
+		}
+
+		ImRect rect = rows.Row(_railRows);
+
+		rows.Space(_resumeGap);
+
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Play, "Resume Run", Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		Visible = false;
+		ResumeIfPaused(run);
+	}
+
+	private static void ResumeIfPaused(IHuntRun run)
+	{
+		RunHudView view = RunHudView.ForFrame(run);
+
+		if (view == null || !view.Paused || !ControlPanel.CanPause(view))
+		{
+			return;
+		}
+
+		ControlPanel.TogglePause(run);
+	}
+
+	private void DrawRailRow(ImGui gui, ImRect rail, ImRect rect, AthMenuPage page)
+	{
+		bool selected = _picked && RailPage() == page;
+		uint id = gui.GetNextControlId();
+		CardState state = UiWidgets.MenuRow(gui, rect, RailLabel(page), RailAccent(page), selected, LeadsOn(page));
+
+		DrawBadge(gui, rect, page);
+		Refocus(selected, rail);
+		HoldToQuickstart(gui, rect, id, page, state);
+
+		if (state == CardState.Idle)
+		{
+			return;
+		}
+
+		if (state == CardState.Pressed)
+		{
+			Press(page);
+
+			return;
+		}
+
+		if (_entered)
+		{
+			return;
+		}
+
+		Open(page);
+	}
+
+	/// <summary>
+	///     How many trophies are new since the collection was last open, in a red dot at the end of its row. Not
+	///     before the run's recap has handed them out, so the dot does not spoil it.
+	/// </summary>
+	private static void DrawBadge(ImGui gui, ImRect rect, AthMenuPage page)
+	{
+		if (page != AthMenuPage.Trophies || RecapPending())
+		{
+			return;
+		}
+
+		int unseen = Plugin.Instance.Services.Trophies.Unseen;
+
+		if (unseen == 0)
+		{
+			return;
+		}
+
+		float size = rect.H * 0.55f;
+		ImRect dot = new(rect.Right - size - UiMetrics.Gap(gui), rect.Y + (rect.H - size) * 0.5f, size, size);
+
+		gui.Canvas.Rect(dot, Color.Style.Status.Alert, size * 0.5f);
+		UiText.Centre(gui, UiNumbers.Text(unseen), Color.Style.Surface.White, dot, gui.Style.Layout.TextSize * 0.8f);
+	}
+
+	private static bool RecapPending()
+	{
+		IHuntRun run = Plugin.Instance.Services.RunOverlay.ActiveRun;
+
+		return run != null && !run.Ctx.RecapShown;
+	}
+
+	private static string RailLabel(AthMenuPage page)
+	{
+		return page switch
+		{
+			AthMenuPage.Play => "Play",
+			AthMenuPage.History => "History",
+			AthMenuPage.Trophies => "Trophies",
+			AthMenuPage.Settings => "Settings",
+			AthMenuPage.Credits => "Credits",
+			AthMenuPage.Exit => "Exit Menu",
+			_ => RootLabel()
+		};
+	}
+
+	private static Color32 RailAccent(AthMenuPage page)
+	{
+		return page switch
+		{
+			AthMenuPage.Root => Color.Style.Action.Resume,
+			AthMenuPage.Exit => Color.Style.Action.Stop,
+			_ => Color.Zeepkist.Medal.Author
+		};
+	}
+
+	private static UiIcon RailIcon(AthMenuPage page)
+	{
+		return page switch
+		{
+			AthMenuPage.Play => UiIcon.Flag,
+			AthMenuPage.History => UiIcon.Hourglass,
+			AthMenuPage.Trophies => UiIcon.Trophy,
+			AthMenuPage.Settings => UiIcon.Gear,
+			AthMenuPage.Credits => UiIcon.Info,
+			AthMenuPage.Exit => UiIcon.Exit,
+			_ => RunActive() ? UiIcon.Stopwatch : UiIcon.Play
+		};
+	}
+
+	private static string RailDescription(AthMenuPage page)
+	{
+		return page switch
+		{
+			AthMenuPage.Play => "Every way to hunt: the Author Time Hunt and its variants, the other medals, special "
+			                    + "level pools, your playlists and the Community Medal Hunt. Or build your own.",
+			AthMenuPage.History => "Every hunt this machine has recorded, newest first. Open it and pick a run for its "
+			                       + "full recap.",
+			AthMenuPage.Trophies => "Every trophy there is, how to earn it and how often you did. Only hunts on random "
+			                        + "levels earn them. The mythic ones stay hidden until you earn them.",
+			AthMenuPage.Settings => "What the mod shows, where it sits and how loud it is.",
+			AthMenuPage.Credits => "Where the icons and the code the mod stands on come from, and how it was made.",
+			AthMenuPage.Exit => "Closes this menu. A running hunt keeps going.",
+			_ => RootDescription()
+		};
+	}
+
+	private static string RootDescription()
+	{
+		if (RunActive())
+		{
+			return "The hunt that is running. Open it for its buttons: skip, report a broken level, pause, restart or "
+			       + "end the run.";
+		}
+
+		return "An hour of random levels, straight away: the Author Time Hunt as it plays by default. Hold it to start.";
+	}
+
+	/// <summary>The card of the row on the rail, made the first time that row is pointed at.</summary>
+	private ModeDetail RailDetail(ImGui gui)
+	{
+		string label = RailLabel(_page);
+
+		if (_railDetails.TryGetValue(label, out ModeDetail cached))
+		{
+			return cached;
+		}
+
+		ModeDetail detail = NewRailDetail(gui, _page, label);
+
+		_railDetails[label] = detail;
+
+		return detail;
+	}
+
+	/// <summary>A row's card. Quickstart lists the rules it starts with.</summary>
+	private static ModeDetail NewRailDetail(ImGui gui, AthMenuPage page, string label)
+	{
+		UiIcon icon = RailIcon(page);
+
+		return new ModeDetail(label, label, RailDescription(page), RailRules(page), RailAccent(page),
+			(square, colour) => UiIcons.Draw(gui, square, icon, colour));
+	}
+
+	private static RunSettings RailRules(AthMenuPage page)
+	{
+		if (page != AthMenuPage.Root || RunActive())
+		{
+			return null;
+		}
+
+		return Plugin.Instance.Services.Gamemodes.Resolve(_quickstartId)?.CreateSettings();
+	}
+
+	private static bool RunActive()
+	{
+		return Plugin.Instance.Services.RunOverlay.ActiveRun != null;
+	}
+
+	/// <summary>The rail's row of the page on screen: a recap belongs to History.</summary>
+	private AthMenuPage RailPage()
+	{
+		return _page == AthMenuPage.Recap ? AthMenuPage.History : _page;
+	}
+
+	/// <summary>Whether right on the row enters its page. Exit Menu closes and Quickstart starts a hunt, so they wait for A.</summary>
+	private static bool LeadsOn(AthMenuPage page)
+	{
+		return page switch
+		{
+			AthMenuPage.Exit => false,
+			AthMenuPage.Root => RunActive(),
+			_ => true
+		};
+	}
+
+	/// <summary>
+	///     The page's row is where a step left out of the page lands, and where the focus goes back to when B asked
+	///     for it.
+	/// </summary>
+	private void Refocus(bool selected, ImRect rail)
+	{
+		if (!selected)
+		{
+			return;
+		}
+
+		UiFocus.Entry(rail);
+
+		if (!_refocusRail)
+		{
+			return;
+		}
+
+		_refocusRail = false;
+		UiFocus.FocusLast();
+	}
+
+	/// <summary>Quickstart starts a hunt only once held, so a stray click on the top row cannot.</summary>
+	private void HoldToQuickstart(ImGui gui, ImRect rect, uint id, AthMenuPage page, CardState state)
+	{
+		if (page != AthMenuPage.Root || RunActive())
+		{
+			return;
+		}
+
+		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, "Hold Quickstart to start a hunt",
+			    UiHold.QuickstartSeconds))
+		{
+			return;
+		}
+
+		Quickstart();
+	}
+
+	/// <summary>
+	///     A click or A on a row of the rail: Exit Menu closes, Quickstart waits for its hold, every other row enters
+	///     its page.
+	/// </summary>
+	private void Press(AthMenuPage page)
+	{
+		Open(page);
+
+		if (page == AthMenuPage.Exit)
+		{
+			Visible = false;
+
+			return;
+		}
+
+		if (page == AthMenuPage.Root && !RunActive())
+		{
+			return;
+		}
+
+		Enter();
+	}
+
+	/// <summary>Puts a row of the rail on screen as its card: a page entered before is left, fresh.</summary>
+	private void Open(AthMenuPage page)
+	{
+		_picked = true;
+
+		if (_page == page && !_entered)
+		{
+			return;
+		}
+
+		if (_page == AthMenuPage.Recap)
+		{
+			_recap.Close();
+		}
+
+		_play.Reset();
+		_page = page;
+		_entered = false;
+	}
+
+	/// <summary>
+	///     Shows the page in place of its card, with the focus on its first widget. History reads the records again,
+	///     Trophies counts them again.
+	/// </summary>
+	private void Enter()
+	{
+		_entered = true;
+		_picked = true;
+		_focusPage = true;
+
+		switch (_page)
+		{
+			case AthMenuPage.History:
+				_history.Refresh();
+				return;
+			case AthMenuPage.Trophies:
+				_trophies.Refresh();
+				return;
+		}
+	}
+
+	/// <summary>Back and B: up from a deep page, else out of the page to its card, with the focus on its row.</summary>
+	private void StepOut()
+	{
+		if (Deep)
+		{
+			GoBack();
+
+			return;
+		}
+
+		Leave();
+	}
+
+	/// <summary>Out of the page to its card, with the focus on the page's row of the rail.</summary>
+	private void Leave()
+	{
+		if (_page == AthMenuPage.Recap)
+		{
+			_recap.Close();
+			_page = AthMenuPage.History;
+		}
+
+		_entered = false;
+		_refocusRail = true;
+		_play.Reset();
+	}
+
+	/// <summary>
+	///     Left out of a page lands the focus on the page's own row of the rail, which leaves the page the way B does.
+	/// </summary>
+	private void LeaveByRail(ImGui gui, ImRect screen)
+	{
+		if (!_entered || !UiFocus.MovedInto(Rail(gui, screen)))
+		{
+			return;
+		}
+
+		Leave();
+	}
+
+	/// <summary>The page right of the rail, cut off at its edges so nothing scrolls over the header or the player bar.</summary>
+	private void DrawPageClipped(ImGui gui, ImRect screen)
+	{
+		gui.Canvas.PushClipRect(PageClip(gui, screen));
+		SlideInNewPage();
+		_paging.Begin(gui);
+
+		try
+		{
+			FocusPage();
+			DrawPage(gui);
+		}
+		finally
+		{
+			_paging.End(gui);
+			gui.Canvas.PopClipRect();
+		}
+	}
+
+	/// <summary>Another page, another column of the Play page, or another row's card: it slides in.</summary>
+	private void SlideInNewPage()
+	{
+		string shown = $"{Breadcrumb()} {_entered}";
+
+		if (shown == _shownPage)
+		{
+			return;
+		}
+
+		_shownPage = shown;
+		_paging.Restart();
+	}
+
+	/// <summary>Puts the focus on the first widget of a page just entered.</summary>
+	private void FocusPage()
+	{
+		if (!_focusPage)
+		{
+			return;
+		}
+
+		_focusPage = false;
+		UiFocus.FocusNext();
+	}
+
+	/// <summary>The card of the row on the rail, or the page once it is entered. Nothing before a row is picked.</summary>
+	private void DrawPage(ImGui gui)
+	{
+		if (!_picked)
+		{
+			return;
+		}
+
+		if (!_entered)
+		{
+			DrawIsland(gui, RailDetail(gui));
+
+			return;
+		}
+
+		switch (_page)
+		{
+			case AthMenuPage.Play:
+				DrawPlay(gui);
+				return;
+			case AthMenuPage.History:
+				DrawHistory(gui);
+				return;
+			case AthMenuPage.Recap:
+				DrawRecap(gui);
+				return;
+			case AthMenuPage.Trophies:
+				_trophies.Draw(gui);
+				return;
+			case AthMenuPage.Settings:
+				DrawSettings(gui);
+				return;
+			case AthMenuPage.Credits:
+				CreditsPage.Draw(gui);
+				return;
+			default:
+				DrawRoot(gui);
+				return;
+		}
+	}
+
+	/// <summary>The running hunt's five buttons. Its card once the hunt is over.</summary>
+	private void DrawRoot(ImGui gui)
+	{
+		IHuntRun run = Plugin.Instance.Services.RunOverlay.ActiveRun;
+		RunHudView view = RunHudView.ForFrame(run);
+
+		if (view == null)
+		{
+			DrawIsland(gui, RailDetail(gui));
+
+			return;
+		}
+
+		float height = gui.GetRowHeight() * _runTileRows;
+
+		ControlPanel.ResumeRow(gui, run, view);
+
+		ImRect row = UiMetrics.CardRow(gui, height);
+
+		ControlPanel.Buttons(gui, ControlPanel.Centred(gui, row, height), run, view, _endRunLabel);
+	}
+
+	/// <summary>A card at the top left of the page that describes the row on the rail. The row itself acts.</summary>
+	private static void DrawIsland(ImGui gui, ModeDetail detail)
+	{
+		ImRect view = gui.Layout.GetBoundsRect();
+
+		ModeDetailCard.Draw(gui, new ImRect(view.X, view.Y, view.W * _islandShare, view.H), detail, null);
+	}
+
+	private void DrawPlay(ImGui gui)
+	{
+		if (!_play.Draw(gui))
+		{
+			return;
+		}
+
+		Visible = false;
+		_play.Start();
+	}
+
+	private void DrawHistory(ImGui gui)
+	{
+		RunReportView picked = _history.Draw(gui);
+
+		if (picked == null)
+		{
+			return;
+		}
+
+		_recap.Open(picked, Plugin.Instance.Services.SoloRun);
+		_page = AthMenuPage.Recap;
+		_focusPage = true;
+	}
+
+	/// <summary>A past run's recap. Its Play Level closes the recap to load the level, and the menu with it.</summary>
+	private void DrawRecap(ImGui gui)
+	{
+		_recap.Draw(gui);
+
+		if (_recap.Visible)
+		{
+			return;
+		}
+
+		Visible = false;
+	}
+
+	private void DrawSettings(ImGui gui)
+	{
+		if (!_settings.Draw(gui))
+		{
+			return;
+		}
+
+		Open(AthMenuPage.History);
+		Enter();
+	}
+
+	private void Start()
+	{
+		Visible = false;
+		AthRequests.Start();
+	}
+
+	/// <summary>Back at the right end of the breadcrumb, on an entered page only. The controller has B for it.</summary>
+	private void Back(ImGui gui, ImRect crumb)
+	{
+		if (!_entered)
+		{
+			return;
+		}
+
+		float height = UiMetrics.ButtonHeight(gui);
+		float width = UiWidgets.BackWidth(gui, height);
+		ImRect rect = new(crumb.Right - width, crumb.Y + (crumb.H - height) * 0.5f, width, height);
+
+		if (!UiWidgets.BackButton(gui, rect))
+		{
+			return;
+		}
+
+		StepOut();
+	}
+
+	/// <summary>Up from a deep page: on the Play page from the playlists or the setup a step back, from a recap to History.</summary>
+	private void GoBack()
+	{
+		if (_page == AthMenuPage.Recap)
+		{
+			_recap.Close();
+			_page = AthMenuPage.History;
+			_history.Refocus();
+
+			return;
+		}
+
+		_play.GoBack();
+	}
+
+	/// <summary>The menu's own width, centered on the screen.</summary>
+	private static ImRect Span(ImRect screen)
+	{
+		float width = UiScreen.Wide(screen);
+
+		return new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y, width, screen.H);
+	}
+
+	private static ImRect Header(ImGui gui, ImRect screen)
+	{
+		ImRect span = Span(screen);
+		float height = gui.GetRowHeight() * (_titleSize * 1.6f + 1.3f);
+
+		return new ImRect(span.X, screen.Top - UiMetrics.Margin(gui) * 2f - height, span.W, height);
+	}
+
+	private static ImRect Bar(ImGui gui, ImRect screen)
+	{
+		ImRect span = Span(screen);
+
+		return new ImRect(span.X, screen.Y + ButtonHints.Height(gui), span.W, PlayerBar.Height(gui));
+	}
+
+	/// <summary>Between the header and the player bar, a gap from each: where the rail and the page sit.</summary>
+	private static ImRect Body(ImGui gui, ImRect screen)
+	{
+		float gap = UiMetrics.Gap(gui) * 2f;
+		ImRect span = Span(screen);
+		float bottom = Bar(gui, screen).Top + gap;
+
+		return new ImRect(span.X, bottom, span.W, Header(gui, screen).Y - gap - bottom);
+	}
+
+	private static ImRect Rail(ImGui gui, ImRect screen)
+	{
+		ImRect body = Body(gui, screen);
+
+		return new ImRect(body.X, body.Y, body.W * _railShare, body.H);
+	}
+
+	private static ImRect Page(ImGui gui, ImRect screen)
+	{
+		ImRect body = Body(gui, screen);
+		float left = Rail(gui, screen).Right + UiMetrics.Gap(gui) * 3f;
+
+		return new ImRect(left, body.Y, body.Right - left, body.H);
+	}
+
+	/// <summary>The page with room for the focus ring around its edge.</summary>
+	private static ImRect PageClip(ImGui gui, ImRect screen)
+	{
+		ImRect page = Page(gui, screen);
+		float gap = UiMetrics.Gap(gui);
+
+		return new ImRect(page.X - gap, page.Y - gap, page.W + gap * 2f, page.H + gap * 2f);
+	}
+}

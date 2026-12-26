@@ -1,4 +1,4 @@
-using AuthorTimeHunting.UI.Views;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;

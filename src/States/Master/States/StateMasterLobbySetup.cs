@@ -1,5 +1,5 @@
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Service;
-using AuthorTimeHunting.States.Community;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;

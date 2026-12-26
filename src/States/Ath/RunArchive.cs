@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.History;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
-using AuthorTimeHunting.UI.Screens;
-using AuthorTimeHunting.UI.Views;
+using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
 
@@ -20,7 +20,7 @@ public static class RunArchive
 
 		ath.Ctx.NewBest = BeatsHistory(ath.Ctx, code, ath.Services.History.Records);
 
-		if (ath.Ctx.Cheated && !Developer.FreshProfile)
+		if (ath.Ctx.Cheated && !Developer.Developer.FreshProfile)
 		{
 			Logger.LogInfo("RunArchive: A Devmode cheat touched the run, so it stays out of the history.");
 			ath.Services.Snapshots.Clear();
