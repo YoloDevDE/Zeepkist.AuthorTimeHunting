@@ -78,7 +78,7 @@ ICONS = [
     ("Three", "3-circle-fill"),
     ("Shield", "shield-fill-check"),
     ("Cloud", "cloud-sun-fill"),
-    ("Five", "5-circle-fill"),
+    ("Star", "star-fill"),
     ("Jet", "airplane-fill"),
     ("ArmsUp", "person-arms-up"),
     ("Tornado", "tornado"),

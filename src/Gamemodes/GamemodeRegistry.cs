@@ -243,7 +243,7 @@ public class GamemodeRegistry
 					"Beat the world record on random levels. The hardest hunt there is.", "Beat the world record.",
 					UiIcon.None, Hunt(HuntMedal.WorldRecord, LevelPool.WithMedals)),
 				new Gamemode("apex", "Apex", "Apex",
-					"Beat the apex medal on random levels - the top medal, past the author time.", "Beat the apex medal.",
+					"Beat the apex medal on random levels - the top medal, past the expert medal.", "Beat the apex medal.",
 					UiIcon.None, Hunt(HuntMedal.Apex, LevelPool.WithMedals)),
 				new Gamemode("expert", "Expert", "Expert",
 					"Beat the expert medal on random levels - a step past the author time.", "Beat the expert medal.",

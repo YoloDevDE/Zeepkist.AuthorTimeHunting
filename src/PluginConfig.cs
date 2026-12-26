@@ -68,7 +68,7 @@ public class PluginConfig
 			+ "takes its time.");
 
 		HudEditorKey = config.Bind("General", "HUD Editor Key", KeyCode.KeypadPlus,
-			"The key that opens the HUD Editor from anywhere, and closes it again like its X. None: no key.");
+			"The key that opens the HUD Editor while you are on a level, and closes it again like its X. None: no key.");
 
 		Sounds = config.Bind("Sound", "Sounds", true,
 			"ATH plays its sounds. Off, it plays none at all.");
@@ -146,7 +146,7 @@ public class PluginConfig
 			                      + "0 leaves only the text.", new AcceptableValueRange<int>(0, 100)));
 
 		LevelCardMedals = config.Bind("HUD", "Level Card Medals", MedalListMode.FromMinimum,
-			"Which medals the Level Card lists. From Minimum: from the medal a free skip needs up, the ones the hunt "
+			"Which medals the Medals card lists. From Minimum: from the medal a free skip needs up, the ones the hunt "
 			+ "does not need grayed out. Relevant: only from the free skip's medal to the target. Next: only the next "
 			+ "medal your best run has not beaten. Adjacent: only the medals right around your best run, the next "
 			+ "one and the one it has. All: every medal. "
@@ -225,8 +225,8 @@ public class PluginConfig
 			+ "dropdown in the menu bar switches it too.");
 
 		ShowLevelCardMedals = config.Bind("HUD", "Show Level Card Medals", true,
-			"The Medals card during a hunt: the level's medals and your best run among them. Off, the medals stay in "
-			+ "the game's live ranking. The ATH dropdown in the menu bar switches it too.");
+			"The Medals card during a hunt: the level's medals and your best run among them. Off, the game's live "
+			+ "ranking can still show them, as Live Ranking says. The ATH dropdown in the menu bar switches it too.");
 
 		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
 			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "

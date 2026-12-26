@@ -16,11 +16,11 @@ public class RunStatistics
 
 	private const int _hauntingAuthorMinimumLevels = 2;
 
-	/// <summary>How many world records taken from one player make a hitman.</summary>
-	private const int _hitmanRecords = 3;
+	/// <summary>How many world records taken from one player make a BOUNTY HUNTER.</summary>
+	private const int _bountyRecords = 4;
 
-	/// <summary>How many players' world records make a Jackson 5.</summary>
-	private const int _jacksonFive = 5;
+	/// <summary>How many players' world records make a KLEPTOMANCY.</summary>
+	private const int _kleptomancyRecords = 5;
 
 	/// <summary>How many targets by one author make a fan.</summary>
 	private const int _fanClubLevels = 3;
@@ -198,10 +198,10 @@ public class RunStatistics
 	public List<Level> WorldRecordLevels => KnownLevels()
 		.Where(level => !level.Board.HeldByYou && level.BestBeats(level.Board.WorldRecordTime)).ToList();
 
-	/// <summary>The player whose world records the run took most of, three at least.</summary>
+	/// <summary>The player whose world records the run took most of, four at least.</summary>
 	public (string Holder, List<Level> Levels) MostRobbedHolder =>
 		WorldRecordLevels.GroupBy(level => level.Board.WorldRecordHolderId)
-			.Where(group => group.Count() >= _hitmanRecords).OrderByDescending(group => group.Count())
+			.Where(group => group.Count() >= _bountyRecords).OrderByDescending(group => group.Count())
 			.Select(group => (Holder: group.First().Board.WorldRecordHolder, Levels: group.ToList())).FirstOrDefault();
 
 	/// <summary>The first Yahtzee of the run, broken levels left out, or none.</summary>
@@ -219,14 +219,14 @@ public class RunStatistics
 	}
 
 	/// <summary>One world record from each of 5 different players or more, or none when fewer were robbed.</summary>
-	public List<Level> JacksonFiveLevels
+	public List<Level> KleptomancyLevels
 	{
 		get
 		{
 			List<Level> levels = WorldRecordLevels.GroupBy(level => level.Board.WorldRecordHolderId)
 				.Select(holder => holder.First()).ToList();
 
-			return levels.Count >= _jacksonFive ? levels : [];
+			return levels.Count >= _kleptomancyRecords ? levels : [];
 		}
 	}
 
@@ -308,7 +308,7 @@ public class RunStatistics
 	public List<Level> PhotoFinishLevels =>
 		BeatenLevels().Where(level => Math.Round(TargetMargin(level) * 1000d) <= _photoFinishMs).ToList();
 
-	/// <summary>The targets taken at least a tenth faster than the author time.</summary>
+	/// <summary>The targets taken at least a fifth faster than the author time.</summary>
 	public List<Level> CrushedLevels => BeatenLevels()
 		.Where(level => level.AuthorTime > 0d && level.PersonalBestTime <= level.AuthorTime * _crushedShare).ToList();
 

@@ -19,8 +19,8 @@ public static class TrophyCatalog
 	public static readonly TrophyKind Yahtzee = new("YAHTZEE", TrophyTier.Mythic, UiIcon.Dice,
 		"5 levels in a row with a world record, an Apex, an Expert, an Author and a Gold - in any order", false);
 
-	public static readonly TrophyKind Hitman = new("WR HITMAN", TrophyTier.Mythic, UiIcon.Thief,
-		"Take 3 world records or more from the same player", false);
+	public static readonly TrophyKind BountyHunter = new("BOUNTY HUNTER", TrophyTier.Mythic, UiIcon.Thief,
+		"Take 4 world records or more from the same player in one hunt", false);
 
 	public static readonly TrophyKind AbsoluteOiia = new("ABSOLUTE OIIA", TrophyTier.Mythic, UiIcon.Tornado,
 		"SPIN SPIN SPIN SPIN SPIN SPIN: spin in the air for 60 seconds in one hunt", true)
@@ -46,8 +46,8 @@ public static class TrophyCatalog
 	public static readonly TrophyKind JackOfAllTraits = new("JACK OF ALL TRAITS", TrophyTier.Legendary, UiIcon.Layers,
 		"Drive on every surface in one hunt: tarmac, grass, sand, soap, wood, mud and ice", false);
 
-	public static readonly TrophyKind JacksonFive = new("THE JACKSON 5", TrophyTier.Legendary, UiIcon.Five,
-		"Beat 5 world records in one hunt, each held by a different player", false);
+	public static readonly TrophyKind Kleptomancy = new("KLEPTOMANCY", TrophyTier.Legendary, UiIcon.Star,
+		"Steal 5 world records or more in one hunt, each from a different player", false);
 
 	public static readonly TrophyKind BigThree = new("THE BIG 3", TrophyTier.Mythic, UiIcon.Three,
 		"Beat Kernkob, justMaki and ZOMAN on a level all three have a time on", false);
@@ -280,8 +280,8 @@ public static class TrophyCatalog
 
 	public static readonly IReadOnlyList<TrophyKind> All =
 	[
-		FlawlessRun, Yahtzee, Hitman, JackOfAllTraitsTwo, Riolu, AbsoluteOiia, BigThree,
-		JackOfAllTraits, JacksonFive, PhotoFinish, Purist, Comeback, NewBest, StreakFive,
+		FlawlessRun, Yahtzee, BountyHunter, JackOfAllTraitsTwo, Riolu, AbsoluteOiia, BigThree,
+		JackOfAllTraits, Kleptomancy, PhotoFinish, Purist, Comeback, NewBest, StreakFive,
 		CheckpointCounterFive,
 		SkyHigh, Unbeaten, CrushedIt, TopGun, FirstHunt, NoHands, Toboggan, Sightseer, StreakFour, CheckpointCounterFour,
 		Overtime, Archaeologist, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateOnFirstSight, Sleeptime,
@@ -302,7 +302,11 @@ public static class TrophyCatalog
 	/// <summary>The titles trophies were stored under before they were renamed, and their names now.</summary>
 	private static readonly Dictionary<string, string> _renamed = new()
 	{
-		["UNCHARTED"] = "PIONEER", ["RECORD THIEF"] = "WR HITMAN", ["FIRST TRY"] = "GG EZ"
+		["UNCHARTED"] = "PIONEER",
+		["RECORD THIEF"] = "BOUNTY HUNTER",
+		["WR HITMAN"] = "BOUNTY HUNTER",
+		["FIRST TRY"] = "GG EZ",
+		["THE JACKSON 5"] = "KLEPTOMANCY"
 	};
 
 	/// <summary>The trophy a stored run calls <paramref name="title" />; one no longer handed out stays common.</summary>

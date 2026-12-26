@@ -128,10 +128,10 @@ public static class RunAwards
 		AddFlawlessRun(awards, stats);
 		AddNewBest(awards, ctx);
 		AddYahtzee(awards, stats);
-		AddHitman(awards, stats);
+		AddBountyHunter(awards, stats);
 		AddJackOfAllTraits(awards, stats);
 		AddRiolu(awards, stats);
-		AddJacksonFive(awards, stats);
+		AddKleptomancy(awards, stats);
 		AddBigThree(awards, stats);
 		AddPhotoFinish(awards, stats);
 		AddPurist(awards, stats);
@@ -239,7 +239,7 @@ public static class RunAwards
 			TrophyCatalog.ColorOf(kind.Tier)));
 	}
 
-	private static void AddHitman(List<RunAward> awards, RunStatistics stats)
+	private static void AddBountyHunter(List<RunAward> awards, RunStatistics stats)
 	{
 		(string holder, List<Level> levels) = stats.MostRobbedHolder;
 
@@ -248,19 +248,19 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Hitman, "world records taken from", holder, levels));
+		awards.Add(OnLevels(TrophyCatalog.BountyHunter, "world records taken from", holder, levels));
 	}
 
-	private static void AddJacksonFive(List<RunAward> awards, RunStatistics stats)
+	private static void AddKleptomancy(List<RunAward> awards, RunStatistics stats)
 	{
-		List<Level> levels = stats.JacksonFiveLevels;
+		List<Level> levels = stats.KleptomancyLevels;
 
 		if (levels.Count == 0)
 		{
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.JacksonFive, "players robbed of a world record", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Kleptomancy, "players robbed of a world record", "", levels));
 	}
 
 	/// <summary>The very first hunt, wherever and however it was played: the collection has nothing yet.</summary>

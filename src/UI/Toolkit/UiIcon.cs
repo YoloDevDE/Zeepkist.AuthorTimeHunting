@@ -48,7 +48,7 @@ public enum UiIcon
 	Three,
 	Shield,
 	Cloud,
-	Five,
+	Star,
 	Jet,
 	ArmsUp,
 	Tornado,

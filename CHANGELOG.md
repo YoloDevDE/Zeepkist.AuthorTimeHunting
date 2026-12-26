@@ -26,6 +26,7 @@ headings, lead with the big one, keep the internals out of it.
   wheels never turned more than half a degree.
 - **A new Mythic trophy.** How to earn it stays a secret - like every Mythic, it shows itself once you have it.
 - **One trophy moved up to Mythic.** Which one stays a secret too.
+- **One Mythic has a new name and asks for more.** Which one? You know the drill.
 - **HOT STREAK** has tiers now, like killstreaks: 3 targets in a row for Common, 5 for Uncommon, 7 for Rare, 15 for Epic
   and 25 for Legendary. A long streak earns every tier up to it, so none is missing from the collection.
 - **CHECKPOINT COUNTER**, five new trophies for finishing a level with many checkpoints: 5 for Common, 10 for Uncommon,
@@ -79,6 +80,8 @@ headings, lead with the big one, keep the internals out of it.
   can be skipped and closed at any time.
 - **Legendary trophies** are revealed to a fanfare now: two trumpets over timpani, a drum roll and a cymbal crash, with
   the game's own kazoos quietly behind them - in place of the held chord and the train horn.
+- **THE JACKSON 5 is now KLEPTOMANCY**, with a star: steal 5 world records or more in one hunt, each from a different
+  player. The ones you earned keep counting.
 - **CRUSHED IT** is harder: a target now has to be at least 20% under the author time, up from 10%.
 - The next trophy tier comes 1.5 seconds sooner.
 - While the trophies come, their cards only show: a mouse resting on one no longer holds the reveal up or zooms it in.
