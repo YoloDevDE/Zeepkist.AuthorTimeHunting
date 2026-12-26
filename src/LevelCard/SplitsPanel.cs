@@ -14,7 +14,7 @@ using UnityEngine;
 namespace AuthorTimeHunting.LevelCard;
 
 /// <summary>
-///     The run so far, checkpoint by checkpoint, folded out under the <see cref="LevelCard" />. Which checkpoints
+///     The run so far, checkpoint by checkpoint, in the Splits window of the <see cref="LevelCard" />. Which checkpoints
 ///     and which numbers it shows, the two Split settings say. A number of this attempt has the one it is measured
 ///     against under it in the same cell, small and grey: <see cref="Level.ReferenceSplits" />, not the game's live
 ///     reference, which a setting can point at somebody else's run. Its width is measured from the widest thing each
@@ -73,12 +73,23 @@ public static class SplitsPanel
 		float scale = rows == SplitRowMode.Last ? _lastScale : 1f;
 		float[] widths = Widths(gui, columns, scale);
 
+		bool flipped = Flipped();
+		List<int> shown = Shown(rows, splits.Count - 1, Driven(ctx));
+
 		DrawHeader(gui, columns, widths);
 
-		foreach (int index in Shown(rows, splits.Count - 1, Driven(ctx)))
+		if (flipped)
 		{
-			DrawRule(gui, index == splits.Count - 1 && rows != SplitRowMode.Last);
+			shown.Reverse();
+		}
+
+		foreach (int index in shown)
+		{
+			bool finish = index == splits.Count - 1 && rows != SplitRowMode.Last;
+
+			DrawRule(gui, finish && !flipped);
 			DrawRow(gui, splits[index], columns, widths, scale);
+			DrawRule(gui, finish && flipped);
 		}
 	}
 
@@ -171,7 +182,7 @@ public static class SplitsPanel
 		gui.Canvas.Rect(new ImRect(row.X, row.Y, row.W, 1f), Color.Style.Surface.Outline);
 	}
 
-	/// <summary>The rule that sets the finish apart from the checkpoints above it.</summary>
+	/// <summary>The rule that sets the finish apart from the checkpoints, above it or, flipped, under it.</summary>
 	private static void DrawRule(ImGui gui, bool finish)
 	{
 		if (!finish)
@@ -192,7 +203,8 @@ public static class SplitsPanel
 		if (split.Live)
 		{
 			gui.Canvas.Rect(row, Color.Style.Surface.Track);
-			gui.Canvas.Rect(new ImRect(row.X - 6f, row.Y, 3f, row.H), Color.Style.Text.Yours);
+			gui.Canvas.Rect(new ImRect(Mirrored() ? row.Right + 3f : row.X - 6f, row.Y, 3f, row.H),
+				Color.Style.Text.Yours);
 		}
 
 		gui.Style.Layout.TextSize = text * scale;
@@ -274,11 +286,32 @@ public static class SplitsPanel
 		return column == 0 ? 0f : 1f;
 	}
 
+	/// <summary>The column's cell in the row, counted from the left, or from the right while mirrored.</summary>
 	private static ImRect Cell(ImGui gui, ImRect row, float[] widths, int column)
 	{
-		float x = row.X + widths.Take(column).Sum() + Gap(gui) * column;
+		float along = widths.Take(column).Sum() + Gap(gui) * column;
 
-		return new ImRect(x, row.Y, widths[column], row.H);
+		if (Mirrored())
+		{
+			return new ImRect(row.Right - along - widths[column], row.Y, widths[column], row.H);
+		}
+
+		return new ImRect(row.X + along, row.Y, widths[column], row.H);
+	}
+
+	private static bool Mirrored()
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		return config.SplitsWindow.Mirrored(config.SplitsMirrorHorizontal);
+	}
+
+	/// <summary>Whether the rows go from the bottom up, the finish at the top.</summary>
+	private static bool Flipped()
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		return config.SplitsWindow.Flipped(config.SplitsMirrorVertical);
 	}
 
 	/// <summary>Each column as wide as its widest value or its head, at the given size.</summary>

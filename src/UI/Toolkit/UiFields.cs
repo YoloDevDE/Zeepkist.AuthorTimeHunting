@@ -6,6 +6,7 @@ using AuthorTimeHunting.Util;
 using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
+using Imui.IO.Events;
 using Imui.Style;
 using UnityEngine;
 
@@ -20,6 +21,14 @@ public static class UiFields
 {
 	/// <summary>Whether each disabled part drawn now is disabled: the rows inside the innermost decide.</summary>
 	private static readonly Stack<bool> _disabled = new();
+
+	/// <summary>The <see cref="Drag" /> field the held mouse button is moving, or 0.</summary>
+	private static uint _dragged;
+
+	/// <summary>Where the pointer was last frame, and how far it has gone since the last step.</summary>
+	private static float _dragLast;
+
+	private static float _dragPixels;
 
 	/// <summary>The described row under the pointer or the focus this frame, or null. The page clears it each frame.</summary>
 	public static (string Label, string Description)? Pointed { get; set; }
@@ -101,6 +110,48 @@ public static class UiFields
 		}
 
 		entry.Value = value;
+	}
+
+	/// <summary>
+	///     A label and a number field: hold the mouse button on it and slide left or right to move the value in steps
+	///     of <paramref name="step" />, of one while Ctrl is held; double-click it to type the value. With the
+	///     controller, left and right move it by <paramref name="step" />.
+	/// </summary>
+	public static void Drag(ImGui gui, string label, ConfigEntry<int> entry, int step, int min, int max)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect field);
+		uint id = gui.GetNextControlId();
+
+		Register(id, row);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, entry.Description.Description);
+
+		int value = Mathf.Clamp(Dragged(gui, id, field, entry.Value, step) + UiFocus.Nudge(id) * step, min, max);
+
+		value = DrawNumber(gui, id, field, value, step, min, max);
+		DrawArrows(gui, id, field);
+
+		if (value == entry.Value)
+		{
+			return;
+		}
+
+		entry.Value = value;
+	}
+
+	/// <summary>
+	///     A row <paramref name="draw" /> lays out, narrowed by a button at its right that puts
+	///     <paramref name="entries" /> back to their defaults. The button only shows while one of them differs.
+	/// </summary>
+	public static void Resettable(ImGui gui, ConfigEntryBase[] entries, Action draw)
+	{
+		float width = gui.GetLayoutWidth();
+		float button = UiMetrics.ButtonHeight(gui);
+		ImRect cursor = gui.AddLayoutRect(width, 0f);
+
+		UiBlock.Draw(gui, width - button - gui.Style.Layout.InnerSpacing, draw);
+		DrawReset(gui, new ImRect(cursor.Right - button, cursor.Top - button, button, button), entries);
 	}
 
 	/// <summary>
@@ -196,6 +247,38 @@ public static class UiFields
 	}
 
 	/// <summary>
+	///     A label and a dropdown with the chosen option on it, for more options than fit side by side. A click opens
+	///     the list; with the controller, left and right move the choice.
+	/// </summary>
+	public static T Dropdown<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
+		string description)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+		uint id = gui.GetNextControlId();
+		int chosen = Math.Max(0, options.ToList().IndexOf(value));
+		int picked = Mathf.Clamp(chosen + UiFocus.Nudge(id), 0, options.Count - 1);
+
+		Register(id, row);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, description);
+
+		if (!ImDropdown.BeginDropdown(gui, id, name(options[chosen]).AsSpan(), valueRect, label.AsSpan()))
+		{
+			return options[picked];
+		}
+
+		try
+		{
+			return options[Listed(gui, options, name, chosen, picked)];
+		}
+		finally
+		{
+			gui.EndDropdown();
+		}
+	}
+
+	/// <summary>
 	///     A label and its options side by side, any number of them filled. Each option is a button of its own, so the
 	///     controller moves between them and A presses one.
 	/// </summary>
@@ -277,6 +360,148 @@ public static class UiFields
 	}
 
 	/// <summary>Puts a row in the controller's reach, unless it is grayed out.</summary>
+	/// <summary>The open dropdown's options, the chosen one marked. Says the one clicked, or <paramref name="picked" />.</summary>
+	private static int Listed<T>(ImGui gui, IReadOnlyList<T> options, Func<T, string> name, int chosen, int picked)
+	{
+		int clicked = picked;
+
+		for (int index = 0; index < options.Count; index++)
+		{
+			if (!gui.Menu(name(options[index]).AsSpan(), index == chosen))
+			{
+				continue;
+			}
+
+			clicked = index;
+			gui.CloseDropdown();
+		}
+
+		return clicked;
+	}
+
+	/// <summary>
+	///     The value while the mouse button held on <paramref name="field" /> slides it: as many pixels as the pointer
+	///     goes, right up and left down, a whole step at a time on the steps' grid. The press is kept from Imui's own field,
+	///     which only gets the double-click that starts typing. Letting go ends it.
+	/// </summary>
+	private static int Dragged(ImGui gui, uint id, ImRect field, int value, int step)
+	{
+		if (gui.IsControlActive(id))
+		{
+			return value;
+		}
+
+		ImMouseEvent press = gui.Input.MouseEvent;
+		Vector2 pointer = gui.Input.MousePosition;
+		bool single = press.Type == ImMouseEventType.Down && press.LeftButton && press.Count < 2;
+
+		if (!Disabled && single && field.Contains(pointer))
+		{
+			_dragged = id;
+			_dragLast = pointer.x;
+			_dragPixels = 0f;
+			gui.Input.UseMouseEvent();
+			return value;
+		}
+
+		if (_dragged != id)
+		{
+			return value;
+		}
+
+		if (!Input.GetMouseButton(0))
+		{
+			_dragged = 0;
+			return value;
+		}
+
+		gui.Input.UseMouseEvent();
+		_dragPixels += pointer.x - _dragLast;
+		_dragLast = pointer.x;
+
+		int size = Fine() ? 1 : step;
+		int steps = (int)(_dragPixels / size);
+
+		_dragPixels -= steps * size;
+
+		return Stepped(value, steps, size);
+	}
+
+	/// <summary>The value <paramref name="steps" /> steps on, the first one landing on the steps' grid.</summary>
+	private static int Stepped(int value, int steps, int step)
+	{
+		if (steps == 0)
+		{
+			return value;
+		}
+
+		float cells = value / (float)step;
+		int grid = (steps > 0 ? Mathf.FloorToInt(cells) : Mathf.CeilToInt(cells)) * step;
+
+		return grid + steps * step;
+	}
+
+	private static bool Fine()
+	{
+		return Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+	}
+
+	/// <summary>Imui's number field with the value in its middle, between the arrows. Says the value typed into it.</summary>
+	private static int DrawNumber(ImGui gui, uint id, ImRect field, int value, int step, int min, int max)
+	{
+		ImAlignment alignment = gui.Style.TextEdit.Alignment;
+		int typed = value;
+
+		gui.Style.TextEdit.Alignment = new ImAlignment(0.5f, 0.5f);
+
+		try
+		{
+			ImNumericEdit.NumericEdit(gui, id, ref typed, field, "0".AsSpan(), step, min, max,
+				ImNumericEditFlag.Slider);
+
+			return typed;
+		}
+		finally
+		{
+			gui.Style.TextEdit.Alignment = alignment;
+		}
+	}
+
+	/// <summary>Arrows at the field's ends, which say it slides, while the value is not being typed.</summary>
+	private static void DrawArrows(ImGui gui, uint id, ImRect field)
+	{
+		if (gui.IsControlActive(id))
+		{
+			return;
+		}
+
+		Color32 colour = _dragged == id ? Color.Style.Text.Strong : Color.Style.Text.Muted;
+		float size = gui.Style.Layout.TextSize;
+		float arrow = field.H;
+
+		UiText.Centre(gui, "<", colour, new ImRect(field.X, field.Y, arrow, field.H), size);
+		UiText.Centre(gui, ">", colour, new ImRect(field.Right - arrow, field.Y, arrow, field.H), size);
+	}
+
+	/// <summary>The button that puts the entries back, while one of them differs from its default.</summary>
+	private static void DrawReset(ImGui gui, ImRect button, ConfigEntryBase[] entries)
+	{
+		if (entries.All(entry => Equals(entry.BoxedValue, entry.DefaultValue)))
+		{
+			return;
+		}
+
+		if (!UiWidgets.GlyphButton(gui, button, UiIcon.Restart, Color.Style.Action.Restart, !Disabled))
+		{
+			return;
+		}
+
+		foreach (ConfigEntryBase entry in entries)
+		{
+			entry.BoxedValue = entry.DefaultValue;
+		}
+	}
+
 	private static void Register(uint id, ImRect rect)
 	{
 		if (Disabled)

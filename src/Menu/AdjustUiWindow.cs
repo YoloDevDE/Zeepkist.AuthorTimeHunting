@@ -25,14 +25,17 @@ public class AdjustUiWindow : IZeepGUIDrawer
 {
 	private const string _windowTitle = "Adjust UI";
 
-	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoResizing;
+	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing;
 
 	private const float _widthFraction = 0.26f;
 	private const float _minWidth = 420f;
 	private const float _maxWidth = 640f;
 
-	/// <summary>How much of the screen's height the window takes; the settings scroll inside it.</summary>
+	/// <summary>How much of the screen's height the window may take at most.</summary>
 	private const float _heightShare = 0.8f;
+
+	/// <summary>How tall the window is taken to be before it has been drawn once, in rows.</summary>
+	private const float _fallbackRows = 12f;
 
 	/// <summary>How many simulate buttons stand in a row, and how tall they are, in buttons.</summary>
 	private const int _deckColumns = 4;
@@ -42,8 +45,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>How many made-up cards Preview Recap hands out of each tier.</summary>
 	private const int _cardsPerTier = 5;
 
-	private const string _intro = "Drive, and set the HUD up as you go. The Run Bar and the Level Card show a made-up "
-	                              + "hunt on the level you are on.";
+	private const string _intro = "Drive, and see how the HUD answers. The Run Bar and the Level Card show a made-up "
+	                              + "hunt on the level you are on; Quick Edit below sets each of them up.";
+
+	private const string _quickEditHeading = "QUICK EDIT";
+
+	private const float _headingRows = 0.85f;
 
 	private static readonly (HudSimulation Simulation, UiIcon Icon, string Label)[] _deck =
 	[
@@ -61,6 +68,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	private IHuntRun _hunt;
 
 	private bool _levelCardShown;
+
+	/// <summary>Whether the window is folded down to one button, so the HUD behind it can be seen.</summary>
+	private bool _minimized;
+
+	/// <summary>How tall the content came out last frame; the window is sized to it.</summary>
+	private float _contentHeight;
 
 	private bool _mouseOverWindow;
 
@@ -96,7 +109,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		try
 		{
-			Draw(gui);
+			DrawWithoutBar(gui);
 		}
 		catch (Exception e)
 		{
@@ -124,6 +137,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		_sample = new AdjustUiRun(services.Gamemodes.ForRun().CreateSettings());
 		services.ShowHunt(_sample);
 		services.LevelCard.Visible = true;
+		_minimized = false;
 		Visible = true;
 		Logger.LogInfo("AdjustUiWindow: Opened.");
 	}
@@ -139,6 +153,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		ModServices services = Plugin.Instance.Services;
 
 		Visible = false;
+		services.QuickEdit.Close();
 		services.LevelSummary.Hide();
 		_sample.Dispose();
 		_sample = null;
@@ -270,10 +285,30 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		Close();
 	}
 
+	/// <summary>
+	///     The window without a scroll bar: one coming and going would change the width the content is laid out in,
+	///     and with it the height, every frame. The mouse wheel still scrolls a window the screen is too small for.
+	/// </summary>
+	private void DrawWithoutBar(ImGui gui)
+	{
+		float bar = gui.Style.Scroll.Size;
+
+		gui.Style.Scroll.Size = 0f;
+
+		try
+		{
+			Draw(gui);
+		}
+		finally
+		{
+			gui.Style.Scroll.Size = bar;
+		}
+	}
+
 	private void Draw(ImGui gui)
 	{
 		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
-		float height = gui.Canvas.SafeScreenRect.H * _heightShare;
+		float height = _minimized ? MinimizedHeight(gui) : FullHeight(gui);
 		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height,
 			ImWindowAnchor.MiddleLeft);
 		bool open = true;
@@ -289,27 +324,90 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		try
 		{
-			DrawContent(gui);
+			_contentHeight = UiBlock.Draw(gui, gui.GetLayoutWidth() - gui.Style.Layout.InnerSpacing,
+				() => DrawContent(gui));
 		}
 		finally
 		{
 			gui.EndWindow();
 		}
-	}
 
-	/// <summary>What the window is for, the simulate and preview buttons, the HUD settings, and Done.</summary>
-	private void DrawContent(ImGui gui)
-	{
-		UiText.Paragraph(gui, _intro, Color.Style.Text.Muted);
-		DrawDeck(gui);
-		HudSettings.Draw(gui, Plugin.Instance.MyConfig);
-		gui.AddSpacing();
-
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Check, "Done", Color.Style.Action.Stop))
+		if (open)
 		{
 			return;
 		}
 
+		Finish();
+	}
+
+	/// <summary>As tall as what it held last frame, never more than most of the screen.</summary>
+	private float FullHeight(ImGui gui)
+	{
+		return Mathf.Min(UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows),
+			gui.Canvas.SafeScreenRect.H * _heightShare);
+	}
+
+	/// <summary>Tall enough for the one button the minimized window shows.</summary>
+	private static float MinimizedHeight(ImGui gui)
+	{
+		float button = UiMetrics.ButtonHeight(gui) + gui.Style.Layout.Spacing;
+
+		return button + UiMetrics.WindowChrome(gui) + UiMetrics.Slack(gui);
+	}
+
+	/// <summary>
+	///     Minimize, what the window is for, the simulate and preview buttons, Quick Edit under its heading, and
+	///     Exit. Minimized, only the button that brings it all back.
+	/// </summary>
+	private void DrawContent(ImGui gui)
+	{
+		if (_minimized)
+		{
+			DrawExpand(gui);
+			return;
+		}
+
+		DrawMinimize(gui);
+		UiText.Paragraph(gui, _intro, Color.Style.Text.Muted);
+		DrawDeck(gui);
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), _quickEditHeading);
+		Plugin.Instance.Services.QuickEdit.DrawPanel(gui);
+		gui.AddSpacing();
+
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Exit, "Exit Adjust UI",
+			    Color.Style.Action.Stop))
+		{
+			return;
+		}
+
+		Finish();
+	}
+
+	private void DrawMinimize(ImGui gui)
+	{
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Minimize", Color.Style.Text.Default))
+		{
+			return;
+		}
+
+		_minimized = true;
+	}
+
+	private void DrawExpand(ImGui gui)
+	{
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Show Adjust UI",
+			    Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		_minimized = false;
+	}
+
+	/// <summary>Done or the close button: the hunt goes back, and whoever opened the window decides where that goes.</summary>
+	private void Finish()
+	{
 		Close();
 		Finished?.Invoke();
 	}

@@ -36,6 +36,21 @@ headings, lead with the big one, keep the internals out of it.
   author time of 1:30 or more.
 - **Target Skip**, a new sound: moving on from a level whose target you took, by Skip or by Quick Reset, plays a
   quick bright run up to the octave. It has its own switch and volume in the sound settings, like every sound.
+- **Quick Edit** sets up the HUD one window at a time - inside Adjust UI, and during a hunt also in the ATH
+  dropdown's UI menu: Choose UI
+  Element, then click the Run Bar, the Level Card, the Medals or the Splits on the screen. A small window in the
+  middle shows its settings - place, offsets, scale, font, opacity and what it shows - with a white frame around the
+  window being changed, so every change shows on it right away. The settings come in groups - Place, Size, Content,
+  Mirror - a choice of many options opens as a dropdown, and what the setting under the pointer does is written
+  under them. Done goes back to choosing. The HUD's theme and the Stopwatch are set up there too. Quick Edit replaces the Level Card's Options button.
+- **New Medals options**: their own Layout (Auto, Full, Compact - the Level Card's only moves its picture now), Labels (the medal's picture, its name, its short name, or the picture with one of them),
+  Colors (each medal in its own color, or white for the medals the hunt needs and gray for the rest), Times (the time
+  and the difference, only one of them, or none). Your row shows your name where it fits, else "PB".
+- **Mirror Horizontal and Mirror Vertical** for the Level Card, the Medals and the Splits: On, Off, or Auto, which
+  mirrors a window on the left side of the screen left to right and one at the bottom top to bottom.
+- **Offsets are dragged now**: hold the mouse button on the field and slide left or right, in steps of 5, or of 1
+  while Ctrl is held - the value moves as many pixels as the mouse. A double-click types the value. Every HUD setting has a
+  reset button beside it while it differs from its default, and Quick Edit has Reset All.
 - **Devmode** for the mod's author, under Developer in the settings, only on his own Steam account: debug numbers,
   every trophy for a moment to look at or share, run cheats that keep the run out of the history, and a fresh
   profile that starts ATH as for a new user while the real progress stays untouched.
@@ -65,12 +80,24 @@ headings, lead with the big one, keep the internals out of it.
 - You are in the in-game leaderboard during a hunt from the start, in your chat color, with `--:--.---` until you
   have a time. Where your place would be, it shows the best medal you have, and every medal you have beaten gets a
   green check instead of its picture - so each medal shows once, and it is clear what you just got.
-- **The Level Card is made of islands now**, like the Run Bar: the level, the medals and the splits each stand in a
-  frame of their own, with a gap between them. A hidden part leaves no gap.
-- **One Options button** on the Level Card replaces its row of mode buttons. It opens the options as an island of
-  their own: the layout, Mirror, and the medals and splits as checkboxes, each with its choices under it while
-  ticked - which medals to list, which checkpoints and which numbers the splits show. Mirror is new here: it puts
-  the card on the left side of the screen.
+- **The Level Card, the Medals and the Splits are three windows now**, each in a frame of its own with its own
+  place, offsets, scale, font and opacity. They are placed like the Run Bar, on the same little screen, instead of
+  being dragged around: in a corner, as a bar along the edge or as a column down the side. Windows in a corner stand
+  one under the other, a bar goes on beside them and a column below them - so the Medals can sit next to the Level
+  Card or under it. A right click on a place steps the window's priority from 1 to 5: 1 stands nearest the edge.
+  The Run Bar counts too - windows in its place go after it instead of under it. All three start top right, as before. The ATH dropdown in the top bar switches each on
+  and off.
+- **A vertical Level Card**: the picture above the words. Orientation picks it, or on Auto the card turns vertical by
+  itself while it stands in a column down the side.
+- **HUD themes.** Override ZeepSDK Theme, on by default, draws the Run Bar, the Level Card, the Medals and the
+  Splits in a theme of their own - Dark unless you pick another of ZeepSDK's themes. Each of them can override that
+  again with its own theme in Quick Edit. A theme other than a dark one shows a note: ATH is mostly tested on dark
+  themes, and the others will be tuned later.
+- **The Level Card's name, author, age and thumbnail** can each be switched off; the card shrinks to what is left.
+- **Adjust UI** can be closed with the X in its title bar, like Done, and folded down to one button with Minimize,
+  so the HUD behind it can be seen. It holds the simulate and preview buttons and Quick Edit in one window. The HUD
+  tab of the settings only opens it now, since the HUD is best set up while it is seen. The HUD tab in the game's
+  mod settings says so too, with a button that opens Adjust UI, over the same settings.
 - **Resume Run** on top of the ATH Menu while a hunt runs, set apart from the rest: one press and you are back in
   the hunt, a paused one going on. Play, Quickstart and Exit Menu are gone from the menu until the hunt is over.
 - A level opened in a recap or the history is a small recap of its own now: its card as the Level Summary shows it,

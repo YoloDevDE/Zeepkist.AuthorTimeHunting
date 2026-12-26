@@ -62,6 +62,19 @@ public static class PlayerBar
 		DrawHealth(gui, servers);
 	}
 
+	/// <summary>The player's name in the lobby, else on Steam.</summary>
+	public static string PlayerName()
+	{
+		string name = ZeepkistNetwork.LocalPlayer?.Username;
+
+		if (!string.IsNullOrEmpty(name))
+		{
+			return name;
+		}
+
+		return SteamClient.IsValid ? SteamClient.Name : "Player";
+	}
+
 	/// <summary>The Steam profile picture in an author-purple frame; the author medal while Steam has not sent it.</summary>
 	private static void DrawPicture(ImGui gui, ImRect rect)
 	{
@@ -87,18 +100,6 @@ public static class PlayerBar
 		UiText.Draw(gui, best, Color.Style.Text.Muted, rect, text, 1f);
 		UiText.Draw(gui, PlayerName().ToUpperInvariant(), Color.Style.Text.Strong,
 			new ImRect(rect.X, rect.Y, rect.W - bestWidth, rect.H), text * 1.3f, 0f);
-	}
-
-	private static string PlayerName()
-	{
-		string name = ZeepkistNetwork.LocalPlayer?.Username;
-
-		if (!string.IsNullOrEmpty(name))
-		{
-			return name;
-		}
-
-		return SteamClient.IsValid ? SteamClient.Name : "Player";
 	}
 
 	/// <summary>The most author medals one finished Author Time Hunt took, or nothing before the first one.</summary>

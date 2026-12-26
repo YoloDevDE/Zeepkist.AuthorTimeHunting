@@ -28,6 +28,12 @@ public class SettingsPage
 	private const string _nothingPointed = "Point at a setting to read what it does. LB and RB on the controller "
 	                                       + "switch the tabs.";
 
+	private const string _hudText = "The HUD has many settings that only make sense while you see them work, so it "
+	                                + "is set up in Adjust UI: a made-up hunt on the level you are on, buttons that "
+	                                + "simulate what a hunt comes to, and Quick Edit to click each HUD element and set "
+	                                + "it up. During a hunt, Quick Edit is also in the ATH dropdown's UI menu. The "
+	                                + "game's mod settings list the same HUD settings, always in step with these.";
+
 	private static readonly SettingsTab[] _tabs =
 		[SettingsTab.General, SettingsTab.Sound, SettingsTab.Hud, SettingsTab.Community, SettingsTab.Developer];
 
@@ -101,7 +107,6 @@ public class SettingsPage
 				return false;
 			case SettingsTab.Hud:
 				DrawAdjustUi(gui);
-				HudSettings.Draw(gui, config);
 				return false;
 			case SettingsTab.Community:
 				UiFields.Toggle(gui, "Hide Server Message", config.HideServerMessage);
@@ -129,9 +134,11 @@ public class SettingsPage
 		};
 	}
 
-	/// <summary>Adjust UI shows a hunt on the HUD while these settings change.</summary>
+	/// <summary>Why the HUD is set up in Adjust UI only, and the button that opens it.</summary>
 	private static void DrawAdjustUi(ImGui gui)
 	{
+		UiText.Paragraph(gui, _hudText, Color.Style.Text.Default);
+
 		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Adjust UI",
 			    Color.Style.Action.Resume))
 		{

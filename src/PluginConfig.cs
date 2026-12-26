@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.LevelCard;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Sound;
 using BepInEx.Configuration;
@@ -87,22 +88,22 @@ public class PluginConfig
 			                      + "7 is a fifth, 12 an octave.", new AcceptableValueRange<int>(0, 24)));
 
 		Splits = config.Bind("Checkpoint Splits", "Checkpoint Splits", true,
-			"Lists every checkpoint of the level down the left of the screen, with the gap to your best run "
-			+ "on it, instead of the one-second popup the game shows.");
+			"The Splits card during a hunt: every checkpoint of the level with the gap to your best run on it, "
+			+ "instead of the one-second popup the game shows. The ATH dropdown in the top bar switches it too.");
 
 		SplitRows = config.Bind("Checkpoint Splits", "Split Rows", SplitRowMode.All,
 			"Which checkpoints the splits list. All: every one, seven at a time around the car, and the finish. "
 			+ "Adjacent: only the one driven last, the one you drive at and the next. Driven: only the ones this "
-			+ "attempt has driven. Last: only the one driven last, big. None: no checkpoints. The Level Card's "
-			+ "Options switch it too.");
+			+ "attempt has driven. Last: only the one driven last, big. None: no checkpoints. Quick Edit "
+			+ "switches it too.");
 
 		SplitColumns = config.Bind("Checkpoint Splits", "Split Columns", SplitColumnMode.Full,
 			"Which numbers the splits show. Full: the time over the one to beat, the difference, the speed over the "
 			+ "one to beat. Time: no speed. Delta: only the difference. Speed: the speed and how far off it is, no "
-			+ "times. Compact: the time over its difference and the speed over its difference. The Level Card's "
-			+ "Options switch it too.");
+			+ "times. Compact: the time over its difference and the speed over its difference. Quick Edit "
+			+ "switches it too.");
 
-		RunBarLayout = config.Bind("HUD", "Run Bar Layout", RunBar.RunBarLayout.Horizontal,
+		RunBarLayout = config.Bind("HUD", "Run Bar Layout", RunBar.HudLayout.Horizontal,
 			"The Run Bar's shape: a bar along the top or bottom edge, a column down the left or right side, or an L "
 			+ "around a corner.");
 
@@ -126,22 +127,62 @@ public class PluginConfig
 			new ConfigDescription("How solid the Run Bar's background is, in percent: 100 hides the race behind it, "
 			                      + "0 leaves only the text.", new AcceptableValueRange<int>(0, 100)));
 
-		LevelCardOpacity = config.Bind("HUD", "Level Card Opacity", 82,
-			new ConfigDescription("How solid the Level Card's background is, in percent: 100 hides the race behind "
-			                      + "it, 0 leaves only the text.", new AcceptableValueRange<int>(0, 100)));
-
 		LevelCardMedals = config.Bind("HUD", "Level Card Medals", MedalListMode.FromMinimum,
 			"Which medals the Level Card lists. From Minimum: from the medal a free skip needs up, the ones the hunt "
 			+ "does not need grayed out. Relevant: only from the free skip's medal to the target. Next: only the next "
 			+ "medal your best run has not beaten. Adjacent: only the medals right around your best run, the next "
 			+ "one and the one it has. All: every medal. "
-			+ "None: only your time. The Level Card's Options switch it too.");
+			+ "None: only your time. Quick Edit switches it too.");
+
+		ShowLevelCardName = config.Bind("HUD", "Show Level Card Name", true,
+			"The level's name on the Level Card. Quick Edit switches it too.");
+		ShowLevelCardAuthor = config.Bind("HUD", "Show Level Card Author", true,
+			"Who made the level, on the Level Card. Quick Edit switches it too.");
+		ShowLevelCardAge = config.Bind("HUD", "Show Level Card Age", true,
+			"The day the level went up and how long ago that is, on the Level Card. Quick Edit switches it too.");
+		ShowLevelCardThumbnail = config.Bind("HUD", "Show Level Card Thumbnail", true,
+			"The level's picture on the Level Card. Quick Edit switches it too.");
+
+		LevelCardOrientation = config.Bind("HUD", "Level Card Orientation", CardOrientation.Auto,
+			"How the Level Card lays out. Horizontal: the picture beside the words. Vertical: the picture above them. "
+			+ "Auto: Vertical while the card stands in a column down the side, Horizontal anywhere else. Quick Edit "
+			+ "switches it too.");
+
+		MedalLabels = config.Bind("HUD", "Medal Labels", MedalLabelMode.Icon,
+			"What stands before a medal's time on the Medals card: its picture, its name (Author Time), its short name "
+			+ "(AT), or the picture with one of them. Quick Edit switches it too.");
+
+		MedalColors = config.Bind("HUD", "Medal Colors", MedalColorMode.Color,
+			"How the Medals card colors a medal's name and time. Color: in the medal's own color. Shades: white for "
+			+ "the medals the hunt needs, gray for the rest. Quick Edit switches it too.");
+
+		MedalTimes = config.Bind("HUD", "Medal Times", MedalTimeMode.TimeAndDelta,
+			"Which numbers the Medals card shows: the medal's time and how far your best run is from it, only one of "
+			+ "the two, or none. Quick Edit switches it too.");
 
 		RunBarScale = SizeSetting(config, "Run Bar Scale", "How big the whole Run Bar is, its text included");
 		RunBarFont = SizeSetting(config, "Run Bar Font", "How big the Run Bar's text is, the bar keeping its size");
-		LevelCardScale = SizeSetting(config, "Level Card Scale", "How big the whole Level Card is, its text included");
-		LevelCardFont = SizeSetting(config, "Level Card Font",
-			"How big the Level Card's text is, its rows keeping their size");
+		RunBarWindow = new HudWindow("Run Bar", RunBarLayout, RunBarVertical, RunBarHorizontal, RunBarOffsetX, RunBarOffsetY,
+			RunBarScale, RunBarFont, RunBarOpacity, null, BindThemeOverride(config, "Run Bar"),
+			BindTheme(config, "Run Bar"));
+		HudThemeOverride = config.Bind("HUD", "Override ZeepSDK Theme", true,
+			"Draws the Run Bar, the Level Card, the Medals and the Splits in HUD Theme instead of ZeepSDK's theme. Each "
+			+ "of them can still override it with a theme of its own.");
+		HudTheme = config.Bind("HUD", "HUD Theme", ZeepStyle.Dark,
+			"The theme the HUD is drawn in while Override ZeepSDK Theme is on.");
+		LevelCardWindow = BindWindow(config, "Level Card");
+		MedalsWindow = BindWindow(config, "Medals");
+		SplitsWindow = BindWindow(config, "Splits");
+		LevelCardMirrorHorizontal = BindMirror(config, "Level Card", "Horizontal",
+			"the picture at the left and the words at the right");
+		LevelCardMirrorVertical = BindMirror(config, "Level Card", "Vertical",
+			"in the Vertical orientation, the picture under the words");
+		MedalsMirrorHorizontal = BindMirror(config, "Medals", "Horizontal", "the medal at the right, the numbers before it");
+		MedalsMirrorVertical =
+			BindMirror(config, "Medals", "Vertical", "the slowest medal at the top, the fastest at the bottom");
+		SplitsMirrorHorizontal = BindMirror(config, "Splits", "Horizontal", "the checkpoint's number in the rightmost column");
+		SplitsMirrorVertical =
+			BindMirror(config, "Splits", "Vertical", "the finish at the top, the first checkpoint at the bottom");
 		StopwatchScale = SizeSetting(config, "Stopwatch Scale", "How big the Stopwatch in the middle is");
 		StopwatchFont = SizeSetting(config, "Stopwatch Font", "How big the Stopwatch's text is");
 
@@ -162,12 +203,12 @@ public class PluginConfig
 			+ "switches it too.");
 
 		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
-			"The Level Card during a hunt: the level, its medals and your splits. The ATH dropdown in the top bar "
-			+ "switches it too.");
+			"The Level Card during a hunt: the level, who made it, your attempts and the time spent on it. The ATH "
+			+ "dropdown in the top bar switches it too.");
 
 		ShowLevelCardMedals = config.Bind("HUD", "Show Level Card Medals", true,
-			"The medals on the Level Card, between the level and your splits. Off, the card shows only those two; the "
-			+ "medals stay in the game's live ranking.");
+			"The Medals card during a hunt: the level's medals and your best run among them. Off, the medals stay in "
+			+ "the game's live ranking. The ATH dropdown in the top bar switches it too.");
 
 		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
 			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "
@@ -176,15 +217,15 @@ public class PluginConfig
 		ShortRankingMedalNames = config.Bind("HUD", "Short Medal Names in Ranking", false,
 			"The medals in the game's live ranking by two letters - AT, EX, WR - instead of their full names.");
 
-		MirrorLevelCard = config.Bind("HUD", "Mirror Level Card", false,
-			"The Level Card as its mirror image, for the left side of the screen: its islands flush left, the picture "
-			+ "at the left, and the card growing and shrinking from its left edge.");
-
 		LevelCardLayout = config.Bind("HUD", "Level Card Layout", LevelCard.LevelCardLayout.Auto,
-			"How much the Level Card shows. Full: the level's picture beside its name, and how far your best run is "
-			+ "from each medal. Compact: the picture tucked away and the medals narrower. Auto: Full while you stand, "
-			+ "after a respawn too, and Compact once you have been driving for a moment. The Level Card's "
-			+ "Options switch it too.");
+			"How much the Level Card shows. Full: the level's picture. Compact: the picture tucked away. Auto: Full "
+			+ "while you stand, after a respawn too, and Compact once you have been driving for a moment. Quick Edit "
+			+ "switches it too.");
+
+		MedalsLayout = config.Bind("HUD", "Medals Layout", LevelCard.LevelCardLayout.Auto,
+			"How much the Medals show. Full: how far your best run is from each medal. Compact: that left out while "
+			+ "the times show. Auto: Full while you stand, after a respawn too, and Compact once you have been driving "
+			+ "for a moment. Quick Edit switches it too.");
 
 		CountManualLevels = config.Bind("Community", "Count Manual Levels", true,
 			"A level the host adds to the playlist and skips to by hand joins the Community Medal Hunt like a random "
@@ -259,7 +300,7 @@ public class PluginConfig
 
 	public ConfigEntry<SplitColumnMode> SplitColumns { get; }
 
-	public ConfigEntry<RunBarLayout> RunBarLayout { get; }
+	public ConfigEntry<HudLayout> RunBarLayout { get; }
 
 	public ConfigEntry<HudVertical> RunBarVertical { get; }
 
@@ -271,21 +312,56 @@ public class PluginConfig
 
 	public ConfigEntry<int> RunBarOpacity { get; }
 
-	public ConfigEntry<int> LevelCardOpacity { get; }
-
 	public ConfigEntry<MedalListMode> LevelCardMedals { get; }
+
+	public ConfigEntry<bool> ShowLevelCardName { get; }
+
+	public ConfigEntry<bool> ShowLevelCardAuthor { get; }
+
+	public ConfigEntry<bool> ShowLevelCardAge { get; }
+
+	public ConfigEntry<bool> ShowLevelCardThumbnail { get; }
+
+	public ConfigEntry<CardOrientation> LevelCardOrientation { get; }
+
+	public ConfigEntry<MedalLabelMode> MedalLabels { get; }
+
+	public ConfigEntry<MedalColorMode> MedalColors { get; }
+
+	public ConfigEntry<MedalTimeMode> MedalTimes { get; }
+
 
 	public ConfigEntry<LevelCardLayout> LevelCardLayout { get; }
 
-	public ConfigEntry<bool> MirrorLevelCard { get; }
+	public ConfigEntry<LevelCardLayout> MedalsLayout { get; }
+
+	public ConfigEntry<MirrorMode> LevelCardMirrorHorizontal { get; }
+
+	public ConfigEntry<MirrorMode> LevelCardMirrorVertical { get; }
+
+	public ConfigEntry<MirrorMode> MedalsMirrorHorizontal { get; }
+
+	public ConfigEntry<MirrorMode> MedalsMirrorVertical { get; }
+
+	public ConfigEntry<MirrorMode> SplitsMirrorHorizontal { get; }
+
+	public ConfigEntry<MirrorMode> SplitsMirrorVertical { get; }
 
 	public ConfigEntry<int> RunBarScale { get; }
 
 	public ConfigEntry<int> RunBarFont { get; }
 
-	public ConfigEntry<int> LevelCardScale { get; }
+	public ConfigEntry<bool> HudThemeOverride { get; }
 
-	public ConfigEntry<int> LevelCardFont { get; }
+	public ConfigEntry<ZeepStyle> HudTheme { get; }
+
+	public HudWindow RunBarWindow { get; }
+
+	public HudWindow LevelCardWindow { get; }
+
+	public HudWindow MedalsWindow { get; }
+
+	public HudWindow SplitsWindow { get; }
 
 	public ConfigEntry<int> StopwatchScale { get; }
 
@@ -323,6 +399,63 @@ public class PluginConfig
 	}
 
 	/// <summary>A HUD element's Scale or Font, in percent of its own size.</summary>
+	/// <summary>
+	///     A Level Card window's settings, under its name: its place, top right like the game's level name, its
+	///     offsets, its Scale and Font and its Opacity.
+	/// </summary>
+	private static HudWindow BindWindow(ConfigFile config, string name)
+	{
+		ConfigEntry<HudLayout> layout = config.Bind("HUD", $"{name} Place", HudLayout.Corner,
+			$"Which way the {name} lines up. Corner: in the corner, windows there one under the other. Horizontal: "
+			+ "along the top or bottom edge, beside what is in the corner. Vertical: down the side, past what is in the "
+			+ "corner. Quick Edit picks it.");
+		ConfigEntry<int> priority = config.Bind("HUD", $"{name} Priority", 3,
+			new ConfigDescription($"Where the {name} goes among the windows in the same place: 1 first, 5 last. Equal "
+			                      + "ones go in the order Level Card, Medals, Splits. A right click on the place in "
+			                      + "Quick Edit steps it.",
+				new AcceptableValueRange<int>(HudWindow.TopPriority, HudWindow.LowestPriority)));
+		ConfigEntry<HudVertical> vertical = config.Bind("HUD", $"{name} Vertical", HudVertical.Top,
+			$"Where the {name} sits between the top and the bottom. Quick Edit picks it.");
+		ConfigEntry<HudHorizontal> horizontal = config.Bind("HUD", $"{name} Horizontal", HudHorizontal.Right,
+			$"Where the {name} sits between the left and the right. Quick Edit picks it.");
+		ConfigEntry<int> offsetX = config.Bind("HUD", $"{name} Offset X", 0,
+			new ConfigDescription($"Moves the {name} from its place, in pixels. More is further right.",
+				new AcceptableValueRange<int>(-500, 500)));
+		ConfigEntry<int> offsetY = config.Bind("HUD", $"{name} Offset Y", 0,
+			new ConfigDescription($"Moves the {name} from its place, in pixels. More is further down.",
+				new AcceptableValueRange<int>(-500, 500)));
+		ConfigEntry<int> opacity = config.Bind("HUD", $"{name} Opacity", 82,
+			new ConfigDescription($"How solid the {name}'s background is, in percent: 100 hides the race behind it, "
+			                      + "0 leaves only the text.", new AcceptableValueRange<int>(0, 100)));
+
+		return new HudWindow(name, layout, vertical, horizontal, offsetX, offsetY,
+			SizeSetting(config, $"{name} Scale", $"How big the whole {name} is, its text included"),
+			SizeSetting(config, $"{name} Font", $"How big the {name}'s text is, its rows keeping their size"), opacity,
+			priority, BindThemeOverride(config, name), BindTheme(config, name));
+	}
+
+	private static ConfigEntry<bool> BindThemeOverride(ConfigFile config, string name)
+	{
+		return config.Bind("HUD", $"{name} Theme Override", false,
+			$"Draws the {name} in a theme of its own instead of the HUD's or ZeepSDK's. Quick Edit switches it too.");
+	}
+
+	private static ConfigEntry<ZeepStyle> BindTheme(ConfigFile config, string name)
+	{
+		return config.Bind("HUD", $"{name} Theme", ZeepStyle.Dark,
+			$"The theme the {name} is drawn in while it overrides. Quick Edit picks it too.");
+	}
+
+	/// <summary>Whether a window reads as its mirror image along one axis; Auto follows its place.</summary>
+	private static ConfigEntry<MirrorMode> BindMirror(ConfigFile config, string name, string axis, string mirrored)
+	{
+		string auto = axis == "Horizontal" ? "on the left side of the screen" : "at the bottom of the screen";
+
+		return config.Bind("HUD", $"{name} Mirror {axis}", MirrorMode.Auto,
+			$"The {name} as its mirror image: {mirrored}. Auto: mirrored while it stands {auto}. Quick Edit switches it "
+			+ "too.");
+	}
+
 	private static ConfigEntry<int> SizeSetting(ConfigFile config, string key, string what)
 	{
 		return config.Bind("HUD", key, 100,

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -10,12 +11,14 @@ using ZeepSDK.Settings;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The settings' little screen for placing the Run Bar: every place it can take, drawn in the shape it takes
-///     there - a lying bar, a standing column, a corner square. One click picks the layout and the place together.
+///     The little screen for placing a HUD window: every place it can take, drawn in the shape it takes there - a
+///     lying bar, a standing column, a corner square. One click picks the layout and the place together; a right
+///     click picks it too and steps the window's priority, which the picked place shows.
 /// </summary>
-public static class RunBarPicker
+public static class HudPicker
 {
-	private const string _label = "Run Bar";
+	/// <summary>How tall the little screen may get, in rows, whatever its width.</summary>
+	private const float _screenRows = 6f;
 
 	/// <summary>How much of the little screen's height its edge keeps free around the places.</summary>
 	private const float _padding = 0.06f;
@@ -32,42 +35,44 @@ public static class RunBarPicker
 
 	private const float _columnLength = 0.22f;
 
-	private static readonly (RunBarLayout Layout, HudVertical Vertical, HudHorizontal Horizontal)[] _places = (
-		from RunBarLayout layout in Enum.GetValues(typeof(RunBarLayout))
+	private static readonly (HudLayout Layout, HudVertical Vertical, HudHorizontal Horizontal)[] _places = (
+		from HudLayout layout in Enum.GetValues(typeof(HudLayout))
 		from HudVertical vertical in Enum.GetValues(typeof(HudVertical))
 		from HudHorizontal horizontal in Enum.GetValues(typeof(HudHorizontal))
 		where RunBarPlacement.Allows(layout, vertical, horizontal)
 		select (layout, vertical, horizontal)).ToArray();
 
-	/// <summary>
-	///     Puts the little screen into ZeepSDK's mod settings too, in the row of the layout. The two halves of the
-	///     place draw nothing there, since the screen already sets them.
-	/// </summary>
+	/// <summary>Puts the little screen of every HUD window into ZeepSDK's mod settings too.</summary>
 	public static void Register(Plugin plugin)
 	{
 		PluginConfig config = plugin.MyConfig;
 
-		SettingsApi.SetConfigEntryDrawer(plugin, config.RunBarLayout, (gui, context, entry) => DrawInSettings(gui, config));
-		SettingsApi.SetConfigEntryDrawer(plugin, config.RunBarVertical, (gui, context, entry) => { });
-		SettingsApi.SetConfigEntryDrawer(plugin, config.RunBarHorizontal, (gui, context, entry) => { });
+		Register(plugin, config.RunBarWindow, () => Plugin.Instance.Services?.RunOverlay.Preview());
+		Register(plugin, config.LevelCardWindow, () => { });
+		Register(plugin, config.MedalsWindow, () => { });
+		Register(plugin, config.SplitsWindow, () => { });
 	}
 
-	/// <summary>The label, the little screen as wide as a setting's value, and under it the name of the place.</summary>
-	public static void Draw(ImGui gui, PluginConfig config)
+	/// <summary>
+	///     The label, the little screen as wide as a setting's value and at most a few rows tall, and under it the
+	///     name of the place. <paramref name="pointed" /> runs while the pointer is on it.
+	/// </summary>
+	public static void Draw(ImGui gui, HudWindow window, Action pointed)
 	{
 		float full = gui.GetLayoutWidth();
 		float labelWidth = UiMetrics.LabelWidth(full);
-		float screenHeight = (full - labelWidth) * 9f / 16f;
 		float line = gui.GetRowHeight();
+		float screenHeight = Mathf.Min((full - labelWidth) * 9f / 16f, line * _screenRows);
+		float screenWidth = screenHeight * 16f / 9f;
 
 		ImRect row = gui.AddLayoutRectWithSpacing(full, screenHeight + line);
 		ImRect labelRect = row.TakeLeft(labelWidth, out ImRect value);
-		ImRect screen = new(value.X, value.Top - screenHeight, value.W, screenHeight);
+		ImRect screen = new(value.X, value.Top - screenHeight, screenWidth, screenHeight);
 
-		UiFields.Describe(gui, row, _label, config.RunBarLayout.Description.Description);
-		PreviewIfPointed(gui, row);
+		UiFields.Describe(gui, row, window.Name, window.Layout.Description.Description);
+		RunIfPointed(gui, row, pointed);
 
-		UiText.Left(gui, _label, Color.Style.Text.Muted, new ImRect(labelRect.X, labelRect.Top - line, labelRect.W,
+		UiText.Left(gui, window.Name, Color.Style.Text.Muted, new ImRect(labelRect.X, labelRect.Top - line, labelRect.W,
 			line));
 
 		gui.Canvas.Rect(Grown(screen), Color.Style.Surface.Outline, line * 0.3f);
@@ -75,54 +80,95 @@ public static class RunBarPicker
 
 		ImRect area = Shrunk(screen, screen.H * _padding);
 
-		foreach ((RunBarLayout layout, HudVertical vertical, HudHorizontal horizontal) in _places)
+		foreach ((HudLayout layout, HudVertical vertical, HudHorizontal horizontal) in _places)
 		{
-			DrawPlace(gui, Shape(area, layout, vertical, horizontal), config, layout, vertical, horizontal);
+			DrawPlace(gui, Shape(area, layout, vertical, horizontal), window, layout, vertical, horizontal);
 		}
 
-		UiText.Centre(gui, Caption(gui, area, config), Color.Style.Text.Default,
-			new ImRect(value.X, value.Y, value.W, line), gui.Style.Layout.TextSize);
+		UiText.Centre(gui, Caption(gui, area, window), Color.Style.Text.Default,
+			new ImRect(value.X, value.Y, screenWidth, line), gui.Style.Layout.TextSize);
 	}
 
-	/// <summary>While the pointer is on the picker, the Run Bar shows where it would be, made up if no hunt runs.</summary>
-	private static void PreviewIfPointed(ImGui gui, ImRect row)
+	/// <summary>
+	///     The window's little screen in its layout's row of ZeepSDK's mod settings. The two halves of the place draw
+	///     nothing there, since the screen already sets them.
+	/// </summary>
+	private static void Register(Plugin plugin, HudWindow window, Action pointed)
+	{
+		SettingsApi.SetConfigEntryDrawer(plugin, window.Layout, (gui, context, entry) => DrawInSettings(gui, window,
+			pointed));
+		SettingsApi.SetConfigEntryDrawer(plugin, window.Vertical, (gui, context, entry) => { });
+		SettingsApi.SetConfigEntryDrawer(plugin, window.Horizontal, (gui, context, entry) => { });
+	}
+
+	private static void RunIfPointed(ImGui gui, ImRect row, Action pointed)
 	{
 		if (!row.Contains(gui.Input.MousePosition))
 		{
 			return;
 		}
 
-		Plugin.Instance.Services?.RunOverlay.Preview();
+		pointed();
 	}
 
 	/// <summary>The mod settings window is not one of ATH's, so the theme is read for it first.</summary>
-	private static void DrawInSettings(ImGui gui, PluginConfig config)
+	private static void DrawInSettings(ImGui gui, HudWindow window, Action pointed)
 	{
 		UiTheme.Read(gui);
-		Draw(gui, config);
+		Draw(gui, window, pointed);
 	}
 
 	/// <summary>One place as a button: ATH's purple while picked, lighter under the pointer.</summary>
-	private static void DrawPlace(ImGui gui, ImRect shape, PluginConfig config, RunBarLayout layout,
+	private static void DrawPlace(ImGui gui, ImRect shape, HudWindow window, HudLayout layout,
 		HudVertical vertical, HudHorizontal horizontal)
 	{
 		uint id = gui.GetNextControlId();
 		UiFocus.Register(id, shape);
 		bool clicked = gui.InvisibleButton(id, shape) || UiFocus.Accepted(id);
-		bool picked = Picked(config, layout, vertical, horizontal);
+		bool picked = Picked(window, layout, vertical, horizontal);
 		float radius = Mathf.Min(shape.W, shape.H) * 0.35f;
+
+		bool pointed = shape.Contains(gui.Input.MousePosition);
+		bool stepped = window.Priority != null && pointed && Input.GetMouseButtonDown(1);
 
 		gui.Canvas.Rect(Grown(shape), Color.Style.Surface.Outline, radius);
 		gui.Canvas.Rect(shape, Fill(gui, id, picked), radius);
+		DrawPriority(gui, shape, window, picked);
 
-		if (!clicked)
+		if (!clicked && !stepped)
 		{
 			return;
 		}
 
-		config.RunBarLayout.Value = layout;
-		config.RunBarVertical.Value = vertical;
-		config.RunBarHorizontal.Value = horizontal;
+		window.Layout.Value = layout;
+		window.Vertical.Value = vertical;
+		window.Horizontal.Value = horizontal;
+		StepPriority(window, stepped);
+	}
+
+	/// <summary>The picked place's priority on it, for a window that has one.</summary>
+	private static void DrawPriority(ImGui gui, ImRect shape, HudWindow window, bool picked)
+	{
+		if (!picked || window.Priority == null)
+		{
+			return;
+		}
+
+		UiText.Centre(gui, UiNumbers.Text(window.Priority.Value), Color.Style.Surface.White, shape,
+			Mathf.Min(shape.W, shape.H) * 0.8f);
+	}
+
+	/// <summary>A right click steps the priority on, from the lowest back to the top.</summary>
+	private static void StepPriority(HudWindow window, bool stepped)
+	{
+		if (!stepped)
+		{
+			return;
+		}
+
+		int next = window.Priority.Value + 1;
+
+		window.Priority.Value = next > HudWindow.LowestPriority ? HudWindow.TopPriority : next;
 	}
 
 	private static Color32 Fill(ImGui gui, uint id, bool picked)
@@ -135,18 +181,17 @@ public static class RunBarPicker
 		return gui.IsControlHovered(id) ? Color.Style.Surface.ButtonHovered : Color.Style.Surface.Button;
 	}
 
-	private static bool Picked(PluginConfig config, RunBarLayout layout, HudVertical vertical,
-		HudHorizontal horizontal)
+	private static bool Picked(HudWindow window, HudLayout layout, HudVertical vertical, HudHorizontal horizontal)
 	{
-		return config.RunBarLayout.Value == layout
-		       && RunBarPlacement.Row(layout, config.RunBarVertical.Value) == vertical
-		       && RunBarPlacement.Column(layout, config.RunBarHorizontal.Value) == horizontal;
+		return window.Layout.Value == layout
+		       && RunBarPlacement.Row(layout, window.Vertical.Value) == vertical
+		       && RunBarPlacement.Column(layout, window.Horizontal.Value) == horizontal;
 	}
 
 	/// <summary>The name of the place under the pointer, or of the one picked while the pointer is elsewhere.</summary>
-	private static string Caption(ImGui gui, ImRect area, PluginConfig config)
+	private static string Caption(ImGui gui, ImRect area, HudWindow window)
 	{
-		foreach ((RunBarLayout layout, HudVertical vertical, HudHorizontal horizontal) in _places)
+		foreach ((HudLayout layout, HudVertical vertical, HudHorizontal horizontal) in _places)
 		{
 			if (!Shape(area, layout, vertical, horizontal).Contains(gui.Input.MousePosition))
 			{
@@ -156,14 +201,14 @@ public static class RunBarPicker
 			return Name(layout, vertical, horizontal);
 		}
 
-		RunBarLayout picked = config.RunBarLayout.Value;
+		HudLayout picked = window.Layout.Value;
 
-		return Name(picked, RunBarPlacement.Row(picked, config.RunBarVertical.Value),
-			RunBarPlacement.Column(picked, config.RunBarHorizontal.Value));
+		return Name(picked, RunBarPlacement.Row(picked, window.Vertical.Value),
+			RunBarPlacement.Column(picked, window.Horizontal.Value));
 	}
 
 	/// <summary>"Corner - Top Right", or "Horizontal - Top" for the middle of an edge.</summary>
-	private static string Name(RunBarLayout layout, HudVertical vertical, HudHorizontal horizontal)
+	private static string Name(HudLayout layout, HudVertical vertical, HudHorizontal horizontal)
 	{
 		if (vertical == HudVertical.Middle)
 		{
@@ -178,13 +223,13 @@ public static class RunBarPicker
 		return layout + " - " + vertical + " " + horizontal;
 	}
 
-	private static ImRect Shape(ImRect area, RunBarLayout layout, HudVertical vertical, HudHorizontal horizontal)
+	private static ImRect Shape(ImRect area, HudLayout layout, HudVertical vertical, HudHorizontal horizontal)
 	{
 		switch (layout)
 		{
-			case RunBarLayout.Corner:
+			case HudLayout.Corner:
 				return Corner(area, vertical, horizontal);
-			case RunBarLayout.Vertical:
+			case HudLayout.Vertical:
 				return Column(area, vertical, horizontal);
 			default:
 				return Bar(area, vertical, horizontal);

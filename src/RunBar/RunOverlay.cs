@@ -1,5 +1,6 @@
 using System;
 using AuthorTimeHunting.LevelCard;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -123,12 +124,19 @@ public class RunOverlay : IZeepGUIDrawer
 
 	public bool Visible { get; set; }
 
+	/// <summary>
+	///     How much room the bar takes with the Run Controls all the way out, so nothing has to move when they come;
+	///     nothing while it is not on screen. The Level Card's windows sharing its place go after it.
+	/// </summary>
+	public Vector2 Footprint { get; private set; }
+
 	/// <summary>Whether the made-up bar is up: while its place is being picked and no hunt runs.</summary>
 	public bool Previewing => ActiveRun == null && Time.unscaledTime < _previewUntil;
 
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
+		Footprint = Vector2.zero;
 
 		if ((!Visible && !Previewing) || !Plugin.Instance.MyConfig.ShowRunBar.Value)
 		{
@@ -175,7 +183,7 @@ public class RunOverlay : IZeepGUIDrawer
 		_previewUntil = Time.unscaledTime + _previewSeconds;
 	}
 
-	/// <summary>Fades the bar in whenever a level puts it back on screen.</summary>
+	/// <summary>Fades the bar in whenever a level puts it back on screen, in its theme, Scale and Font.</summary>
 	private void Draw(ImGui gui)
 	{
 		IHuntRun run = ActiveRun;
@@ -187,9 +195,9 @@ public class RunOverlay : IZeepGUIDrawer
 		}
 
 		PluginConfig config = Plugin.Instance.MyConfig;
-		ImStyleLayout layout = UiScale.Push(gui, UiScale.Factor(config.RunBarScale.Value),
-			UiScale.Factor(config.RunBarFont.Value));
+		ImStyleSheet previous = HudTheme.Push(gui, config.RunBarWindow);
 
+		UiScale.Push(gui, UiScale.Factor(config.RunBarScale.Value), UiScale.Factor(config.RunBarFont.Value));
 		_fade.Begin(gui);
 
 		try
@@ -199,7 +207,7 @@ public class RunOverlay : IZeepGUIDrawer
 		finally
 		{
 			_fade.End(gui);
-			gui.Style.Layout = layout;
+			HudTheme.Pop(gui, previous);
 		}
 	}
 
@@ -210,25 +218,31 @@ public class RunOverlay : IZeepGUIDrawer
 	private void DrawWindow(ImGui gui, IHuntRun run, RunHudView view)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
-		RunBarLayout layout = config.RunBarLayout.Value;
+		HudLayout layout = config.RunBarLayout.Value;
 		HudVertical vertical = RunBarPlacement.Row(layout, config.RunBarVertical.Value);
 		HudHorizontal horizontal = RunBarPlacement.Column(layout, config.RunBarHorizontal.Value);
 
-		_mouseOverWindow = _mouseOverWindow && layout == RunBarLayout.Corner;
-		_mouseOverArm = _mouseOverArm && layout == RunBarLayout.Corner;
+		_mouseOverWindow = _mouseOverWindow && layout == HudLayout.Corner;
+		_mouseOverArm = _mouseOverArm && layout == HudLayout.Corner;
 
-		bool overPills = (layout == RunBarLayout.Vertical && _column.MouseOver)
-		                 || (layout == RunBarLayout.Horizontal && _row.MouseOver);
+		bool overPills = (layout == HudLayout.Vertical && _column.MouseOver)
+		                 || (layout == HudLayout.Horizontal && _row.MouseOver);
 		bool wanted = _pointer.Active() || _mouseOverWindow || _mouseOverArm || overPills || view.Over;
 
 		_reveal = Mathf.MoveTowards(_reveal, wanted ? 1f : 0f, Time.unscaledDeltaTime / _revealSeconds);
+		Footprint = layout switch
+		{
+			HudLayout.Vertical => RunBarColumn.Footprint(gui),
+			HudLayout.Corner => CornerFootprint(gui),
+			_ => RunBarRow.Footprint(gui)
+		};
 
 		switch (layout)
 		{
-			case RunBarLayout.Vertical:
+			case HudLayout.Vertical:
 				_column.Draw(gui, run, view, vertical, horizontal, _reveal, AuthorColour(gui, view.AuthorMedals));
 				return;
-			case RunBarLayout.Corner:
+			case HudLayout.Corner:
 				DrawCorner(gui, run, view, vertical, horizontal);
 				return;
 			default:
@@ -257,6 +271,17 @@ public class RunOverlay : IZeepGUIDrawer
 		DrawSideArm(gui, run, view, side, vertical == HudVertical.Bottom, drawer, skips);
 	}
 
+	/// <summary>The L's two arms together: the one along the edge, and the skips and the Run Controls under it.</summary>
+	private static Vector2 CornerFootprint(ImGui gui)
+	{
+		float edge = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth) * (1f - _skipShare);
+		float bar = BarHeight(gui) + Chrome(gui);
+		float drawer = ControlPanel.DrawerHeight(gui) + gui.Style.Layout.Spacing;
+		float side = gui.GetRowHeight() * 2f + drawer + Chrome(gui);
+
+		return new Vector2(Mathf.Max(edge, ArmWidth(gui)), bar + gui.Style.Layout.Spacing + side);
+	}
+
 	private void DrawEdgeArm(ImGui gui, RunHudView view, ImRect rect, bool left)
 	{
 		if (!BeginBar(gui, rect))
@@ -267,6 +292,7 @@ public class RunOverlay : IZeepGUIDrawer
 		try
 		{
 			UiWarningFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, view);
+			QuickEditFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, HudTarget.RunBar);
 			DrawArm(gui, view, gui.AddLayoutRect(gui.GetLayoutWidth(), BarHeight(gui)), left);
 		}
 		finally
@@ -286,6 +312,7 @@ public class RunOverlay : IZeepGUIDrawer
 		try
 		{
 			UiWarningFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, view);
+			QuickEditFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, HudTarget.RunBar);
 			ImRect content = LayoutBar(gui, bottom, drawer, skips);
 
 			DrawSkips(gui, view, content);

@@ -8,6 +8,7 @@ using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Sound;
@@ -70,8 +71,8 @@ public class ModServices
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
 		FrameCost = new FrameCost([
-			RunOverlay, LevelCard, AdjustUi, CommunityOverlay, LevelSummary, Recap, Break, Menu, Loading, Recovery,
-			ResumePrompt, LobbySetup, Overhaul, DevOverlay
+			QuickEditPicker, RunOverlay, LevelCard, AdjustUi, QuickEdit, CommunityOverlay, LevelSummary, Recap, Break, Menu,
+			Loading, Recovery, ResumePrompt, LobbySetup, Overhaul, DevOverlay
 		]);
 		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
@@ -122,6 +123,12 @@ public class ModServices
 
 	/// <summary>The HUD settings beside an Adjust UI hunt.</summary>
 	public AdjustUiWindow AdjustUi { get; } = new();
+
+	/// <summary>One HUD window's settings, opened by the Edit button on it.</summary>
+	public QuickEditWindow QuickEdit { get; } = new();
+
+	/// <summary>Picks the HUD window Quick Edit sets up, before any HUD window takes the click.</summary>
+	public QuickEditPicker QuickEditPicker { get; } = new();
 
 	/// <summary>The host's window while a Community Medal Hunt's lobby is set up.</summary>
 	public LobbySetupPanel LobbySetup { get; } = new();

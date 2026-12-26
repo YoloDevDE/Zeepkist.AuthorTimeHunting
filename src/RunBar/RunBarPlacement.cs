@@ -10,9 +10,9 @@ namespace AuthorTimeHunting.RunBar;
 public static class RunBarPlacement
 {
 	/// <summary>The row the layout puts the bar in. Only a column can stand in the middle; the others go to the top.</summary>
-	public static HudVertical Row(RunBarLayout layout, HudVertical vertical)
+	public static HudVertical Row(HudLayout layout, HudVertical vertical)
 	{
-		if (layout == RunBarLayout.Vertical || vertical != HudVertical.Middle)
+		if (layout == HudLayout.Vertical || vertical != HudVertical.Middle)
 		{
 			return vertical;
 		}
@@ -21,9 +21,9 @@ public static class RunBarPlacement
 	}
 
 	/// <summary>The column the layout puts the bar in. Only a bar can sit in the center; the others go to the right.</summary>
-	public static HudHorizontal Column(RunBarLayout layout, HudHorizontal horizontal)
+	public static HudHorizontal Column(HudLayout layout, HudHorizontal horizontal)
 	{
-		if (layout == RunBarLayout.Horizontal || horizontal != HudHorizontal.Center)
+		if (layout == HudLayout.Horizontal || horizontal != HudHorizontal.Center)
 		{
 			return horizontal;
 		}
@@ -31,7 +31,7 @@ public static class RunBarPlacement
 		return HudHorizontal.Right;
 	}
 
-	public static bool Allows(RunBarLayout layout, HudVertical vertical, HudHorizontal horizontal)
+	public static bool Allows(HudLayout layout, HudVertical vertical, HudHorizontal horizontal)
 	{
 		return Row(layout, vertical) == vertical && Column(layout, horizontal) == horizontal;
 	}

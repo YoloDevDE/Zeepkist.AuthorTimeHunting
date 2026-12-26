@@ -1,4 +1,5 @@
-﻿using AuthorTimeHunting.Commands;
+﻿using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Developer;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.RunBar;
@@ -51,7 +52,7 @@ public class Plugin : BaseUnityPlugin
 		Developer.Developer.Load(this);
 		ProgressArchive.MoveOnce(Config);
 		MyConfig = new PluginConfig(Developer.Developer.Config(Config));
-		RunBarPicker.Register(this);
+		HudPicker.Register(this);
 		ConfigureSettingsTabs();
 		InitializeHarmony();
 
@@ -185,14 +186,17 @@ public class Plugin : BaseUnityPlugin
 		UIApi.RemoveToolbarDrawer(Services.Toolbar);
 	}
 
-	/// <summary>The game's mod settings show ATH in the same tabs as the ATH Menu's Settings page.</summary>
+	/// <summary>
+	///     The game's mod settings show ATH in the same tabs as the ATH Menu's Settings page, the HUD tab under a note
+	///     that points to Adjust UI.
+	/// </summary>
 	private void ConfigureSettingsTabs()
 	{
 		SettingsApi.ConfigureModSettingsTabs(this, builder =>
 		{
 			builder.Tab("General", "General");
 			builder.Tab("Sound", "Sound");
-			builder.Tab("HUD", "Stopwatch", "Checkpoint Splits", "HUD");
+			builder.Tab("HUD").Drawer(new HudSettingsNotice()).Sections("Stopwatch", "Checkpoint Splits", "HUD");
 			builder.Tab("Community", "Community");
 			builder.Tab("Developer", "Developer", "Backend");
 		});

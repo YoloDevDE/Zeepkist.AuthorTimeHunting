@@ -1,0 +1,352 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.Util;
+using Imui.Controls;
+using Imui.Core;
+using Imui.Rendering;
+using UnityEngine;
+
+namespace AuthorTimeHunting.LevelCard;
+
+/// <summary>
+///     The Medals card's rows: the medals the settings pick, fastest first, with your best run among them where it
+///     stands. Each row is the medal's label, its time, a check once beaten and how far your best run is from it, as
+///     the Labels, Times and Colors settings say; mirrored, the row reads from the right.
+/// </summary>
+public class MedalsCard
+{
+	/// <summary>The widest difference a medal shows, which Compact leaves out.</summary>
+	private const string _widestDiff = "+00:00.000";
+
+	private const string _noTime = "--:--.---";
+
+	/// <summary>What your row says when your name does not fit where the medals' labels go.</summary>
+	private const string _personalBest = "PB";
+
+	/// <summary>How big a medal the hunt does not need is, against a needed one.</summary>
+	private const float _unneededShare = 0.82f;
+
+	/// <summary>How big the check is, against its row.</summary>
+	private const float _checkShare = 0.7f;
+
+	/// <summary>Every medal a level can have a time for; the labels' column is as wide as the widest of their words.</summary>
+	private static readonly HuntMedal[] _labeled =
+	[
+		HuntMedal.WorldRecord, HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver,
+		HuntMedal.Bronze
+	];
+
+	private readonly MedalArt _medals;
+
+	public MedalsCard(MedalArt medals)
+	{
+		_medals = medals;
+	}
+
+	/// <summary>
+	///     How wide the rows are: the label, the time, the check and the difference, as far as they show. Compact
+	///     leaves the difference out while the time shows.
+	/// </summary>
+	public static float Width(ImGui gui, float compact)
+	{
+		float gap = Gap(gui);
+		float time = ShowsTime() ? TimeWidth(gui) + gap : 0f;
+
+		return LabelWidth(gui) + gap + time + CheckWidth(gui) + (gap + DeltaWidth(gui, 1f)) * DeltaShare(compact);
+	}
+
+	/// <summary>
+	///     The medals the settings pick, by time, fastest first, then your best run: as long as it beats none of them,
+	///     at the bottom; once it does, right above the fastest one it beats, which shows its check.
+	/// </summary>
+	public void Draw(ImGui gui, RunHudView view, Level level, float compact)
+	{
+		List<(HuntMedal Medal, double Time)> medals =
+			MedalLadder.Listed(level, view, Plugin.Instance.MyConfig.LevelCardMedals.Value);
+		int you = medals.FindIndex(medal => MedalLadder.Beaten(level, medal.Time));
+		List<Action> rows = medals.Select(medal => (Action)(() => DrawMedal(gui, view, level, medal.Medal, medal.Time,
+			compact))).ToList();
+
+		rows.Insert(you < 0 ? medals.Count : you, () => DrawYou(gui, level));
+
+		if (Flipped())
+		{
+			rows.Reverse();
+		}
+
+		rows.ForEach(row => row());
+		gui.AddSpacing();
+	}
+
+	/// <summary>
+	///     A medal's label, its time, a check once beaten, and once you have a time, how far your best run is from it:
+	///     green where it is faster, orange where it still has to get there. A medal above the target, which the hunt
+	///     does not need, is smaller and gray.
+	/// </summary>
+	private void DrawMedal(ImGui gui, RunHudView view, Level level, HuntMedal medal, double time, float compact)
+	{
+		bool needed = RunSettings.LadderIndex(medal) >= RunSettings.LadderIndex(view.Goal);
+		bool beaten = MedalLadder.Beaten(level, time);
+		float share = needed ? 1f : _unneededShare;
+		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight() * share);
+		float size = gui.Style.Layout.TextSize * share;
+		float gap = Gap(gui);
+		float x = row.X + LabelWidth(gui) + gap;
+		Color32 colour = TextColour(medal, needed);
+
+		DrawLabel(gui, row, medal, needed, colour, size);
+
+		if (ShowsTime())
+		{
+			Line(gui, TimeFormatter.FormatTime(time), colour, Placed(row, x, TimeWidth(gui)), size);
+			x += TimeWidth(gui) + gap;
+		}
+
+		float check = row.H * _checkShare;
+
+		ImRect checkColumn = Placed(row, x, check);
+
+		DrawCheck(gui, new ImRect(checkColumn.X, row.Center.y - check * 0.5f, check, check), beaten);
+		DrawDiff(gui, level, time, beaten && needed, needed,
+			Placed(row, x + check + gap, DeltaWidth(gui, share)), size, DeltaShare(compact));
+	}
+
+	/// <summary>The medal's picture and its words, as the Labels setting picks them.</summary>
+	private void DrawLabel(ImGui gui, ImRect row, HuntMedal medal, bool needed, Color32 colour, float size)
+	{
+		MedalLabelMode mode = Plugin.Instance.MyConfig.MedalLabels.Value;
+		float icon = ShowsIcon(mode) ? row.H : 0f;
+		float textLeft = row.X + (ShowsIcon(mode) ? icon + gui.Style.Layout.InnerSpacing : 0f);
+		string text = LabelText(mode, medal);
+
+		DrawIcon(gui, Placed(row, row.X, icon), medal, needed);
+
+		if (text.Length == 0)
+		{
+			return;
+		}
+
+		Line(gui, text, colour, Placed(row, textLeft, row.X + LabelWidth(gui) - textLeft), size);
+	}
+
+	/// <summary>The medal's picture in its color, under the card's color half over while the hunt does not need it.</summary>
+	private void DrawIcon(ImGui gui, ImRect rect, HuntMedal medal, bool needed)
+	{
+		if (rect.W <= 0f)
+		{
+			return;
+		}
+
+		UiWidgets.Medal(gui, rect, _medals.Of(medal), needed ? MedalColours.Of(medal) : Color.Style.Text.Muted);
+
+		if (needed)
+		{
+			return;
+		}
+
+		Color32 back = UiWindow.Back(gui, 1f);
+
+		gui.Canvas.Rect(rect, new Color32(back.r, back.g, back.b, 150));
+	}
+
+	private static void DrawCheck(ImGui gui, ImRect rect, bool beaten)
+	{
+		if (!beaten)
+		{
+			return;
+		}
+
+		UiIcons.Draw(gui, rect, UiIcon.Check, Color.Style.Status.Positive);
+	}
+
+	/// <summary>
+	///     Your best run against the medal's time: "-1.234" in green, "+0.567" in orange, gray for a medal the hunt
+	///     does not need. Nothing without a time, while the Times setting leaves it out, or while Compact hides it.
+	/// </summary>
+	private static void DrawDiff(ImGui gui, Level level, double time, bool ahead, bool needed, ImRect rect, float size,
+		float shown)
+	{
+		if (level == null || level.PersonalBestTime < 0 || shown <= 0f)
+		{
+			return;
+		}
+
+		Line(gui, TimeFormatter.FormatDelta(level.PersonalBestTime - time), DiffColour(ahead, needed), rect, size);
+	}
+
+	private static Color32 DiffColour(bool ahead, bool needed)
+	{
+		if (!needed)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		return ahead ? Color.Style.Status.Positive : Color.Style.Status.Overtime;
+	}
+
+	/// <summary>
+	///     Your name where the medals' labels go, or "PB" when it does not fit there, and your best run after it while
+	///     the Times setting shows any numbers.
+	/// </summary>
+	private static void DrawYou(ImGui gui, Level level)
+	{
+		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight());
+		float size = gui.Style.Layout.TextSize;
+		float label = LabelWidth(gui);
+		float timeLeft = row.X + label + Gap(gui);
+
+		Line(gui, YouLabel(gui, label), Color.Style.Text.Yours, Placed(row, row.X, label), size);
+
+		if (Plugin.Instance.MyConfig.MedalTimes.Value == MedalTimeMode.None)
+		{
+			return;
+		}
+
+		Line(gui, BestTime(level), Color.Style.Text.Yours, Placed(row, timeLeft, row.Right - timeLeft), size);
+	}
+
+	private static string YouLabel(ImGui gui, float width)
+	{
+		string name = PlayerBar.PlayerName();
+
+		return UiText.Width(gui, name, gui.Style.Layout.TextSize) <= width ? name : _personalBest;
+	}
+
+	private static string BestTime(Level level)
+	{
+		if (level == null || level.PersonalBestTime < 0)
+		{
+			return _noTime;
+		}
+
+		return TimeFormatter.FormatTime(level.PersonalBestTime);
+	}
+
+	/// <summary>The medal's words in its own color, or as the Shades say: white while the hunt needs it, gray otherwise.</summary>
+	private static Color32 TextColour(HuntMedal medal, bool needed)
+	{
+		if (!needed)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		if (Plugin.Instance.MyConfig.MedalColors.Value == MedalColorMode.Shades)
+		{
+			return Color.Style.Text.Strong;
+		}
+
+		return MedalColours.Of(medal);
+	}
+
+	/// <summary>
+	///     How wide the labels' column is: the picture, the widest medal word, or both, and never too narrow for
+	///     "PB".
+	/// </summary>
+	private static float LabelWidth(ImGui gui)
+	{
+		MedalLabelMode mode = Plugin.Instance.MyConfig.MedalLabels.Value;
+		float size = gui.Style.Layout.TextSize;
+		float icon = ShowsIcon(mode) ? gui.GetRowHeight() : 0f;
+		float words = _labeled.Max(medal => UiText.Width(gui, LabelText(mode, medal), size));
+		float between = icon > 0f && words > 0f ? gui.Style.Layout.InnerSpacing : 0f;
+
+		return Mathf.Max(icon + between + words, UiText.Width(gui, _personalBest, size));
+	}
+
+	private static string LabelText(MedalLabelMode mode, HuntMedal medal)
+	{
+		return mode switch
+		{
+			MedalLabelMode.IconAndName or MedalLabelMode.Name => RunSettings.NameOf(medal),
+			MedalLabelMode.IconAndAbbreviation or MedalLabelMode.Abbreviation => RunSettings.LabelOf(medal),
+			_ => ""
+		};
+	}
+
+	private static bool ShowsIcon(MedalLabelMode mode)
+	{
+		return mode is MedalLabelMode.IconAndName or MedalLabelMode.IconAndAbbreviation or MedalLabelMode.Icon;
+	}
+
+	private static bool ShowsTime()
+	{
+		MedalTimeMode mode = Plugin.Instance.MyConfig.MedalTimes.Value;
+
+		return mode is MedalTimeMode.TimeAndDelta or MedalTimeMode.Time;
+	}
+
+	/// <summary>
+	///     How far the difference is out: not at all while the Times setting leaves it out, and only Compact's share
+	///     of it while the time shows beside it.
+	/// </summary>
+	private static float DeltaShare(float compact)
+	{
+		return Plugin.Instance.MyConfig.MedalTimes.Value switch
+		{
+			MedalTimeMode.TimeAndDelta => 1f - compact,
+			MedalTimeMode.Delta => 1f,
+			_ => 0f
+		};
+	}
+
+	private static float TimeWidth(ImGui gui)
+	{
+		return UiText.Width(gui, _noTime, gui.Style.Layout.TextSize);
+	}
+
+	private static float DeltaWidth(ImGui gui, float share)
+	{
+		return UiText.Width(gui, _widestDiff, gui.Style.Layout.TextSize * share);
+	}
+
+	private static float CheckWidth(ImGui gui)
+	{
+		return gui.GetRowHeight() * _checkShare;
+	}
+
+	private static float Gap(ImGui gui)
+	{
+		return gui.Style.Layout.InnerSpacing * 2f;
+	}
+
+	private static bool Mirrored()
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		return config.MedalsWindow.Mirrored(config.MedalsMirrorHorizontal);
+	}
+
+	/// <summary>Whether the rows go slowest first, from the bottom up.</summary>
+	private static bool Flipped()
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		return config.MedalsWindow.Flipped(config.MedalsMirrorVertical);
+	}
+
+	/// <summary>A piece of the row from <paramref name="x" /> on, measured from the right edge instead while mirrored.</summary>
+	private static ImRect Placed(ImRect row, float x, float width)
+	{
+		if (!Mirrored())
+		{
+			return new ImRect(x, row.Y, width, row.H);
+		}
+
+		return new ImRect(row.Right - (x - row.X) - width, row.Y, width, row.H);
+	}
+
+	/// <summary>One line of text that gives way with an ellipsis; against the right edge while mirrored.</summary>
+	private static void Line(ImGui gui, string text, Color32 colour, ImRect rect, float size)
+	{
+		float alignX = Mirrored() ? 1f : 0f;
+		ImTextSettings settings = new(size, alignX, 0.5f, false, ImTextOverflow.Ellipsis);
+
+		gui.Text(text.AsSpan(), in settings, colour, rect);
+	}
+}

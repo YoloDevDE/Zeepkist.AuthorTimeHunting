@@ -1,14 +1,14 @@
 namespace AuthorTimeHunting.LevelCard;
 
-/// <summary>How much the Level Card shows: all of it, the narrow card, or the narrow card only while driving.</summary>
+/// <summary>How much a Level Card window shows: all of it, the narrow window, or the narrow window only while driving.</summary>
 public enum LevelCardLayout
 {
-	/// <summary>Everything while no attempt is being driven, the narrow card while one is.</summary>
+	/// <summary>Everything while no attempt is being driven, the narrow window while one is.</summary>
 	Auto,
 
-	/// <summary>The level's picture beside its name, and how far your best run is from each medal.</summary>
+	/// <summary>The Level Card's picture, the Medals' differences.</summary>
 	Full,
 
-	/// <summary>The picture tucked away and the medals without their differences.</summary>
+	/// <summary>The Level Card's picture tucked away, the Medals without their differences.</summary>
 	Compact
 }

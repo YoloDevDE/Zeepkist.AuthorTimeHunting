@@ -1,3 +1,4 @@
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using Imui.Controls;
@@ -32,6 +33,12 @@ public class RunBarRow
 	}
 
 	public bool MouseOver => _mouseOver;
+
+	/// <summary>How much room the band takes with the tab all the way out, so nothing has to move when it comes.</summary>
+	public static Vector2 Footprint(ImGui gui)
+	{
+		return new Vector2(BodyWidth(gui), BodyHeight(gui) + RunBarBand.TabSize(gui).y);
+	}
 
 	/// <summary>
 	///     The band against the edge and on the side the settings pick. <paramref name="reveal" /> is how far the
@@ -95,6 +102,7 @@ public class RunBarRow
 
 		gui.Canvas.Rect(body, back, RunBarBand.Radius(gui));
 		UiWarningFrame.Draw(gui, body, RunBarBand.Radius(gui), view);
+		QuickEditFrame.Draw(gui, body, RunBarBand.Radius(gui), HudTarget.RunBar);
 		UiWidgets.Timeline(gui, new ImRect(body.X + pad, bottom ? body.Y + pad : body.Top - pad - strip,
 			body.W - pad * 2f, strip), view.Timeline, view.Minute);
 

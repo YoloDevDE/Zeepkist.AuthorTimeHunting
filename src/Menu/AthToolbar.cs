@@ -77,9 +77,24 @@ public class AthToolbar : IZeepToolbarDrawer
 
 		config.ShowRunBar.Value = Item(gui, "Run Bar", config.ShowRunBar.Value);
 		config.ShowLevelCard.Value = Item(gui, "Level Card", config.ShowLevelCard.Value);
+		config.ShowLevelCardMedals.Value = Item(gui, "Medals", config.ShowLevelCardMedals.Value);
+		config.Splits.Value = Item(gui, "Splits", config.Splits.Value);
 		config.ShowStopwatch.Value = Item(gui, "Stopwatch", config.ShowStopwatch.Value);
 
+		DrawQuickEdit(gui);
+
 		gui.EndMenu();
+	}
+
+	/// <summary>Quick Edit, only while a hunt is on the HUD.</summary>
+	private void DrawQuickEdit(ImGui gui)
+	{
+		if (!_services.QuickEdit.CanOpen || !gui.Menu("Quick Edit".AsSpan()))
+		{
+			return;
+		}
+
+		_services.QuickEdit.Open();
 	}
 
 	/// <returns>The flipped state when the item was clicked, the given one otherwise.</returns>
