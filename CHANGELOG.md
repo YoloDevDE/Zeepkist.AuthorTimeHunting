@@ -43,7 +43,6 @@ headings, lead with the big one, keep the internals out of it.
 
 ### Fixed
 
-- The history no longer shakes on a single level.
 - Level Card Scale now scales the picture too.
 - Adventure levels show their thumbnails.
 - Random hunts skip levels without a real author time.
