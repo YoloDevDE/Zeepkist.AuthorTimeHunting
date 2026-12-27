@@ -20,7 +20,7 @@ headings, lead with the big one, keep the internals out of it.
 - **HUD Editor Key** - Numpad + opens and closes the HUD Editor on a level.
 - **New trophies** - NEW PB, NO HANDS IS CRAZY, ANY%, WORTH IT and the CHECKPOINT COUNTER tiers.
 - **HOT STREAK tiers** - from 3 targets in a row up to 25.
-- **Mythics** - one new, one moved up, one renamed and harder. Which ones? You know the drill.
+- **Mythics** - a new one, one more trophy moved up to Mythic, and one renamed and buffed to make sure it really is Mythic.
 - **New recap stats** - CHECKPOINTS, MOST and FEWEST CHECKPOINTS.
 - **Target Skip sound** - plays when you move on from a level you took.
 - **More HUD options** - Medals layout, labels, colors and times, Max Checkpoints Shown for the Splits, mirroring.
