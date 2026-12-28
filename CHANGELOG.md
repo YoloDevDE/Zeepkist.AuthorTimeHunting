@@ -22,6 +22,8 @@ headings, lead with the big one, keep the internals out of it.
 - **Your own numbers** - click the number next to a slider of your gamemode and type any value. The rule code carries it.
 - **Extra Penalty** - a skip can also cost a medal's time on that level, or a share of the time left or of the whole hunt.
 - **Unbeaten Medal** - hunt levels on which nobody has the author time, gold, silver or bronze yet.
+- **Beaten Medal** - hunt levels on which somebody already has the medal you pick, from the world record to bronze. It replaces the With medals pool.
+- **Medals in the lists** - every list of medals shows their pictures.
 - **Broken Levels** - a hunt that ends after a number of levels can count the ones you report as broken.
 - **Reset buttons** - every rule of your gamemode goes back to its preset with one click, or all of them at once.
 - **Save your gamemode** - ATH asks before you leave rules you have not saved.
@@ -60,7 +62,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Invalid runs** - when another mod adds a level to a hunt on random levels, the run is invalid and earns no trophies.
 - **Open, Closed or Separate Lobby** - pick on the Play page who can join your multiplayer hunt. Separate Lobby is still to come.
 - **Custom Gamemodes** - all your saved gamemodes in one list on the Play page, with Create Gamemode on top and no submenus.
-- **Level pools** - now called Any, No records, Unbeaten Medal and With medals.
+- **Level pools** - now called Any, No records, Unbeaten Medal and Beaten Medal.
 - **Hunt Ends After** - now called Time reached, X Medals, X Levels and No Limit.
 - **Pause at Finish** - the options are now called Finish (Any%) and Finish + All CPs.
 - **Switches** - a setting that is on or off is one switch now: blue is on, gray is off. Three choices or more are a list, for your gamemode too.

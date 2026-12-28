@@ -78,6 +78,12 @@ public static class RuleNumbers
 		settings => Array.IndexOf(RunSettings.UnbeatenMedals, settings.UnbeatenMedal) + 1,
 		(settings, value) => settings.UnbeatenMedal = RunSettings.UnbeatenMedals[value - 1]);
 
+	/// <summary>The beaten medal's place in <see cref="RunSettings.BeatenMedals" />, left out for the apex medal.</summary>
+	public static readonly RuleNumber BeatenMedal = new('W', [2], RunSettings.BeatenMedals.Length, "",
+		settings => settings.RandomPlaylist && settings.Pool == LevelPool.Beaten,
+		settings => Array.IndexOf(RunSettings.BeatenMedals, settings.BeatenMedal) + 1,
+		(settings, value) => settings.BeatenMedal = RunSettings.BeatenMedals[value - 1]);
+
 	/// <summary>1 when levels reported as broken count for the hunt's end.</summary>
 	public static readonly RuleNumber EndCountsBroken = new('E', [], 1, "", settings => settings.EndLevels > 0,
 		settings => settings.EndCountsBroken ? 1 : 0, (settings, _) => settings.EndCountsBroken = true);
@@ -104,7 +110,7 @@ public static class RuleNumbers
 	[
 		TimeLimit, Penalty, TimeGain, TimeCap, FreeSkips, EndTargets, EndLevels, Rerolls, Attempts, SnipeWindow,
 		LevelTime, LevelTimeCap, QuotaShare, QuotaPlayers, UnbeatenMedal, EndCountsBroken, PenaltyMedal,
-		PenaltyOfTimeLeft, PenaltyOfHuntTime
+		PenaltyOfTimeLeft, PenaltyOfHuntTime, BeatenMedal
 	];
 
 	private static bool CostsExtra(RunSettings settings, PenaltyExtra extra)

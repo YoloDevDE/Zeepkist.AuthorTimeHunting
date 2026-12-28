@@ -11,6 +11,6 @@ public enum LevelPool
 	/// <summary>Levels whose world record is still slower than <see cref="RunSettings.UnbeatenMedal" />.</summary>
 	Unbeaten,
 
-	/// <summary>Levels the backend has calculated apex and expert medals for, and that have a world record.</summary>
-	WithMedals
+	/// <summary>Levels somebody has <see cref="RunSettings.BeatenMedal" /> on.</summary>
+	Beaten
 }

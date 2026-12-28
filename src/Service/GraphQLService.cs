@@ -59,9 +59,9 @@ public class GraphQLService
 	///     is left out, and pools that need the world record or the medals keep only the levels that have them, so a
 	///     batch can come back smaller than asked.
 	/// </summary>
-	public async Task<List<LevelItem>> GetRandomLevelsAsync(LevelPool pool, HuntMedal unbeatenMedal)
+	public async Task<List<LevelItem>> GetRandomLevelsAsync(LevelPool pool, HuntMedal poolMedal)
 	{
-		List<LevelItem> fetched = await GetRandomLevelsAsync(RecordBounds(pool));
+		List<LevelItem> fetched = await GetRandomLevelsAsync(RecordBounds(pool, poolMedal));
 
 		if (fetched == null)
 		{
@@ -77,7 +77,7 @@ public class GraphQLService
 
 		await AddRecordTimesAsync(levels);
 
-		List<LevelItem> kept = levels.Where(level => Keeps(pool, unbeatenMedal, level)).ToList();
+		List<LevelItem> kept = levels.Where(level => Keeps(pool, poolMedal, level)).ToList();
 		Logger.LogInfo($"{kept.Count} of {levels.Count} levels fit the pool {pool}.");
 
 		return kept;
@@ -193,23 +193,24 @@ public class GraphQLService
 		return times.Count == _bigThree.Length ? times : new Dictionary<string, float>();
 	}
 
-	private static string RecordBounds(LevelPool pool)
+	private static string RecordBounds(LevelPool pool, HuntMedal poolMedal)
 	{
 		return pool switch
 		{
 			LevelPool.NoRecords => "pMaxRecords: 0",
 			LevelPool.Unbeaten => "pMinRecords: 1",
-			LevelPool.WithMedals => $"pMinRecords: {_minRecordsForMedals}",
+			LevelPool.Beaten when poolMedal is HuntMedal.Apex or HuntMedal.Expert => $"pMinRecords: {_minRecordsForMedals}",
+			LevelPool.Beaten => "pMinRecords: 1",
 			_ => ""
 		};
 	}
 
-	private static bool Keeps(LevelPool pool, HuntMedal unbeatenMedal, LevelItem level)
+	private static bool Keeps(LevelPool pool, HuntMedal poolMedal, LevelItem level)
 	{
 		return pool switch
 		{
-			LevelPool.Unbeaten => Unbeaten(level, level.TimeOf(unbeatenMedal)),
-			LevelPool.WithMedals => level.ApexTime > 0f && level.ExpertTime > 0f && level.WorldRecordTime > 0f,
+			LevelPool.Unbeaten => Unbeaten(level, level.TimeOf(poolMedal)),
+			LevelPool.Beaten => level.WorldRecordTime > 0f && level.WorldRecordTime <= level.TimeOf(poolMedal),
 			_ => true
 		};
 	}

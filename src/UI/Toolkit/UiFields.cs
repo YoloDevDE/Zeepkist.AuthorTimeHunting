@@ -624,7 +624,7 @@ public static class UiFields
 
 		try
 		{
-			return options[Listed(gui, options, name, chosen, picked)];
+			return options[Listed(gui, options, name, picture, chosen, picked)];
 		}
 		finally
 		{
@@ -666,13 +666,14 @@ public static class UiFields
 	}
 
 	/// <summary>The open dropdown's options, the chosen one marked. Says the one clicked, or <paramref name="picked" />.</summary>
-	private static int Listed<T>(ImGui gui, IReadOnlyList<T> options, Func<T, string> name, int chosen, int picked)
+	private static int Listed<T>(ImGui gui, IReadOnlyList<T> options, Func<T, string> name,
+		Func<T, Texture2D> picture, int chosen, int picked)
 	{
 		int clicked = picked;
 
 		for (int index = 0; index < options.Count; index++)
 		{
-			if (!gui.Menu(name(options[index]).AsSpan(), index == chosen))
+			if (!ListRow(gui, options[index], name, picture, index == chosen))
 			{
 				continue;
 			}
@@ -680,6 +681,27 @@ public static class UiFields
 			clicked = index;
 			gui.CloseDropdown();
 		}
+
+		return clicked;
+	}
+
+	/// <summary>One option of an open dropdown, its picture before its name when the options have pictures.</summary>
+	private static bool ListRow<T>(ImGui gui, T option, Func<T, string> name, Func<T, Texture2D> picture, bool chosen)
+	{
+		if (picture == null)
+		{
+			return gui.Menu(name(option).AsSpan(), chosen);
+		}
+
+		float spacing = gui.Style.Layout.InnerSpacing;
+		float side = gui.GetRowHeight();
+
+		gui.Style.Layout.InnerSpacing = spacing + side;
+
+		bool clicked = gui.Menu(name(option).AsSpan(), chosen);
+
+		gui.Style.Layout.InnerSpacing = spacing;
+		BesidePicture(gui, gui.LastControlRect, picture(option));
 
 		return clicked;
 	}

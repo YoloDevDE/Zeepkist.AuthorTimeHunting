@@ -91,7 +91,7 @@ public static class RuleRows
 		{
 			LevelPool.NoRecords => "Random, no records",
 			LevelPool.Unbeaten => $"Random, unbeaten {RunSettings.LabelOf(settings.UnbeatenMedal)}",
-			LevelPool.WithMedals => "Random, with medals",
+			LevelPool.Beaten => $"Random, beaten {RunSettings.LabelOf(settings.BeatenMedal)}",
 			_ => "Random"
 		} + repeats;
 	}

@@ -296,7 +296,7 @@ public class ModServices
 
 		if (pool != LevelPool.Any || !settings.RandomPlaylist)
 		{
-			return new RandomLevelService(GraphQL, LocalLevelCache, pool, settings.UnbeatenMedal);
+			return new RandomLevelService(GraphQL, LocalLevelCache, pool, settings.PoolMedal);
 		}
 
 		RandomLevelService levels = _preparedLevels ?? AnyLevels();

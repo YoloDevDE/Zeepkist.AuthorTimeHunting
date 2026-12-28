@@ -182,10 +182,8 @@ public static class GamemodeRules
 			LevelPool.NoRecords => "Random workshop levels without a single record on GTR.",
 			LevelPool.Unbeaten => "Random workshop levels whose world record on GTR is still slower than "
 			                      + $"{Target(settings.UnbeatenMedal)}.",
-			LevelPool.WithMedals when settings.Goal == HuntMedal.WorldRecord =>
-				"Random workshop levels that GTR has a world record and medals for.",
-			LevelPool.WithMedals => $"Random workshop levels that GTR has {RunSettings.NameOf(settings.Goal).ToLower()} "
-			                        + "medals for.",
+			LevelPool.Beaten => "Random workshop levels on which somebody already has "
+			                    + $"{Target(settings.BeatenMedal)} on GTR.",
 			_ => "Random workshop levels, drops included, none of them longer than a three-minute author time."
 		};
 	}

@@ -26,6 +26,13 @@ public class RunSettings
 	public static readonly HuntMedal[] UnbeatenMedals =
 		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
 
+	/// <summary>The medals a level can be beaten on, in the order of a rule code's number: only add at the end.</summary>
+	public static readonly HuntMedal[] BeatenMedals =
+	[
+		HuntMedal.WorldRecord, HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver,
+		HuntMedal.Bronze
+	];
+
 	/// <summary>The medals every level has a time for, in the order of a rule code's number: only add at the end.</summary>
 	public static readonly HuntMedal[] PenaltyMedals =
 		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
@@ -92,6 +99,12 @@ public class RunSettings
 
 	/// <summary>The medal nobody has beaten yet on the levels of <see cref="LevelPool.Unbeaten" />.</summary>
 	public HuntMedal UnbeatenMedal { get; set; } = HuntMedal.Author;
+
+	/// <summary>The medal somebody already has on the levels of <see cref="LevelPool.Beaten" />.</summary>
+	public HuntMedal BeatenMedal { get; set; } = HuntMedal.Apex;
+
+	/// <summary>The medal <see cref="Pool" /> looks at.</summary>
+	public HuntMedal PoolMedal => Pool == LevelPool.Beaten ? BeatenMedal : UnbeatenMedal;
 
 	/// <summary>Whether the attempt the clock runs out on may still be finished, or the hunt ends on the spot.</summary>
 	public bool Overtime { get; set; } = true;

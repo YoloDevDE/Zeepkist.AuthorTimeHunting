@@ -84,7 +84,7 @@ public class PlayPage
 
 	/// <summary>The level pools step 4 offers, in the order of their cards.</summary>
 	private static readonly LevelPool[] _pools =
-		[LevelPool.Any, LevelPool.NoRecords, LevelPool.Unbeaten, LevelPool.WithMedals];
+		[LevelPool.Any, LevelPool.NoRecords, LevelPool.Unbeaten, LevelPool.Beaten];
 
 	/// <summary>What a playlist does once it is through, in the order of their cards.</summary>
 	private static readonly PlaylistEnd[] _playlistEnds = [PlaylistEnd.EndHunt, PlaylistEnd.StartOver, PlaylistEnd.Missed];
@@ -1782,6 +1782,10 @@ public class PlayPage
 			shown => shown.UnbeatenMedal = Choice(gui, "Unbeaten Medal", shown.UnbeatenMedal, Preset.UnbeatenMedal,
 				RunSettings.UnbeatenMedals, MedalChoiceName, MedalPicture,
 				"For Pool: Unbeaten Medal. The medal nobody has yet. The slower the medal, the rarer such a level."));
+		DrawRows(gui, settings.Pool == LevelPool.Beaten, settings, Copy,
+			shown => shown.BeatenMedal = Choice(gui, "Beaten Medal", shown.BeatenMedal, Preset.BeatenMedal,
+				RunSettings.BeatenMedals, MedalChoiceName, MedalPicture,
+				"For Pool: Beaten Medal. The medal somebody already has, so you know it can be done."));
 		settings.RejectDuplicateLevels = !Choice(gui, "Repeats", !settings.RejectDuplicateLevels,
 			!Preset.RejectDuplicateLevels, _yesNo, allowed => allowed ? "Allowed" : "Never",
 			"For Random levels. Allowed: a level may come up again in the same run. Never: every level of a run is "
@@ -2254,7 +2258,7 @@ public class PlayPage
 		{
 			LevelPool.NoRecords => "No records",
 			LevelPool.Unbeaten => "Unbeaten Medal",
-			LevelPool.WithMedals => "With medals",
+			LevelPool.Beaten => "Beaten Medal",
 			_ => "Any"
 		};
 	}

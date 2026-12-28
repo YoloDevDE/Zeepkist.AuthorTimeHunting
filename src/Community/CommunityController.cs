@@ -35,7 +35,7 @@ public class CommunityController : StateMachineBase
 		Info = new CommunityInfo(Ctx);
 		Lineup = new CommunityLineup(this);
 		RandomLevels = new RandomLevelService(services.GraphQL, services.LocalLevelCache, settings.Pool,
-			settings.UnbeatenMedal);
+			settings.PoolMedal);
 		InitialState = new StateCommunityStarting(this);
 		FinalState = new StateCommunityStopping(this);
 

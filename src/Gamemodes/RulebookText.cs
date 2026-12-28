@@ -113,9 +113,8 @@ public static class RulebookText
 			                       + "records.",
 			LevelPool.Unbeaten => $"ATH picks a **random** workshop level whose {Keyword(settings.UnbeatenMedal)} **nobody "
 			                      + "has beaten** yet.",
-			LevelPool.WithMedals when settings.Goal == HuntMedal.WorldRecord =>
-				"ATH picks a **random** workshop level that has a world record on GTR.",
-			LevelPool.WithMedals => $"ATH picks a **random** workshop level that has {Keyword(settings.Goal)}s on GTR.",
+			LevelPool.Beaten => $"ATH picks a **random** workshop level whose {Keyword(settings.BeatenMedal)} **somebody "
+			                    + "already has** on GTR.",
 			_ => "ATH picks a **random** workshop level with an author time of **00:00 to 03:00**."
 		};
 	}

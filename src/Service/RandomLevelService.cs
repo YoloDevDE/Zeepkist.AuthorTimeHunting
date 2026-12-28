@@ -26,16 +26,16 @@ public class RandomLevelService
 	private readonly GraphQLService _graphQL;
 	private readonly LocalLevelCacheService _localLevelCache;
 	private readonly LevelPool _pool;
-	private readonly HuntMedal _unbeatenMedal;
+	private readonly HuntMedal _poolMedal;
 
-	/// <summary><paramref name="unbeatenMedal" /> is the medal nobody has on the levels of the unbeaten pool.</summary>
+	/// <summary><paramref name="poolMedal" /> is the medal nobody, or somebody, has on the levels of the pool.</summary>
 	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, LevelPool pool,
-		HuntMedal unbeatenMedal)
+		HuntMedal poolMedal)
 	{
 		_graphQL = graphQL;
 		_localLevelCache = localLevelCache;
 		_pool = pool;
-		_unbeatenMedal = unbeatenMedal;
+		_poolMedal = poolMedal;
 	}
 
 	public int CachedCount => CachedLevels.Count;
@@ -181,7 +181,7 @@ public class RandomLevelService
 			return 1;
 		}
 
-		bool rare = _pool == LevelPool.Unbeaten && _unbeatenMedal != HuntMedal.Author;
+		bool rare = _pool == LevelPool.Unbeaten && _poolMedal != HuntMedal.Author;
 
 		return rare ? _rarePoolAttempts : _narrowPoolAttempts;
 	}
@@ -190,7 +190,7 @@ public class RandomLevelService
 	{
 		try
 		{
-			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_pool, _unbeatenMedal);
+			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_pool, _poolMedal);
 
 			if (levels == null || levels.Count == 0)
 			{
