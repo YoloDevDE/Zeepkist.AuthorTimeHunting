@@ -1,13 +1,13 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
-using BepInEx.Configuration;
 using UnityEngine.SceneManagement;
 using ZeepkistClient;
 using ZeepkistNetworking;
@@ -93,7 +93,7 @@ public class StateMasterCreatingLobby : MasterState
 		}
 		catch (Exception e)
 		{
-			Logger.LogError($"StateMasterCreatingLobby: {e.Message}\n{e.StackTrace}");
+			Logger.LogFatal($"StateMasterCreatingLobby: {e.Message}\n{e.StackTrace}");
 			Finish(false);
 		}
 	}
@@ -143,13 +143,13 @@ public class StateMasterCreatingLobby : MasterState
 	{
 		AthMaster.Services.LoadingBackdrop.Uncover();
 		AthMaster.Services.Loading.Hide();
-		FrogNotification.Info("Start cancelled");
+		FrogNotification.Info("Start canceled");
 		AthMaster.FollowGame();
 	}
 
 	/// <summary>
 	///     From the first round on every sound belongs to the hunt, so the game is unmuted here, and the Start
-	///     Window opens over the lobby. <see cref="Exit" /> unmutes too, so a cancelled start never leaves the game
+	///     Window opens over the lobby. <see cref="Exit" /> unmutes too, so a canceled start never leaves the game
 	///     silent.
 	/// </summary>
 	private void OnRoundStarted()
@@ -185,15 +185,6 @@ public class StateMasterCreatingLobby : MasterState
 		ZeepkistNetwork.NetworkClient?.SendPacket(new ChangeLobbyVisibilityPacket { Visiblity = _isPublic });
 	}
 
-	/// <summary>The name set in the settings, or its default when it was left blank.</summary>
-	private static string CommunityLobbyName()
-	{
-		ConfigEntry<string> entry = Plugin.Instance.MyConfig.LobbyName;
-		string name = entry.Value.Trim();
-
-		return name.Length == 0 ? (string)entry.DefaultValue : name;
-	}
-
 	private static bool IsNewLobby(string previousLobbyId)
 	{
 		return GameStateObserver.LobbyId != null && GameStateObserver.LobbyId != previousLobbyId;
@@ -213,6 +204,13 @@ public class StateMasterCreatingLobby : MasterState
 		}
 
 		SceneManager.LoadScene(_gameScene);
+	}
+
+	private string CommunityLobbyName()
+	{
+		GamemodeRegistry gamemodes = AthMaster.Services.Gamemodes;
+
+		return CommunityBroadcast.LobbyName(gamemodes.CodeOf(gamemodes.Setup));
 	}
 
 	private async Task<bool> Create()

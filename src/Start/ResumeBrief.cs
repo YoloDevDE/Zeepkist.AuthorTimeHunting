@@ -116,13 +116,19 @@ public class ResumeBrief
 		gui.Image(picture, rect, true);
 	}
 
-	/// <summary>The time the hunt is after and the one that earns the free skip, each with its medal.</summary>
+	/// <summary>The time the hunt is after and the one that earns the free skip, if there is one, each with its medal.</summary>
 	private void DrawTargets(ImGui gui, ImRect row, Level level)
 	{
 		ImRect target = new(row.X, row.Y, row.W * 0.5f, row.H);
 		ImRect skip = new(row.X + row.W * 0.5f, row.Y, row.W * 0.5f, row.H);
 
 		Target(gui, target, _medals.Of(_settings.Goal), level.TargetTime, Color.Zeepkist.Medal.AuthorText);
+
+		if (!_settings.HasSkipMedal)
+		{
+			return;
+		}
+
 		Target(gui, skip, _medals.Of(_settings.SkipMedal), level.SkipTime, Color.Zeepkist.Medal.Gold);
 	}
 
@@ -157,18 +163,26 @@ public class ResumeBrief
 			levels.Add(_ctx.ResumedLevel);
 		}
 
-		Tile(gui, UiWidgets.Column(gui, row, 0, _runColumns), UiNumbers.Text(levels.Count), "Levels",
+		int columns = _settings.HasSkipMedal ? _runColumns : _runColumns - 1;
+
+		Tile(gui, UiWidgets.Column(gui, row, 0, columns), UiNumbers.Text(levels.Count), "Levels",
 			Color.Style.Text.Strong);
-		Tile(gui, UiWidgets.Column(gui, row, 1, _runColumns),
+		Tile(gui, UiWidgets.Column(gui, row, 1, columns),
 			UiNumbers.Text(levels.Count(level => level.Status == LevelStatus.Target)), _settings.GoalName,
 			Color.Zeepkist.Medal.AuthorText);
-		Tile(gui, UiWidgets.Column(gui, row, 2, _runColumns),
+		Tile(gui, UiWidgets.Column(gui, row, columns - 2, columns), UiNumbers.Text(levels.Count(level => level.Skipped)),
+			"Skips", Color.Style.Status.Penalty);
+		Tile(gui, UiWidgets.Column(gui, row, columns - 1, columns), UiNumbers.Text(_ctx.AvaiableFreeSkips),
+			"Free skips left", Color.Style.Status.FreeSkip);
+
+		if (!_settings.HasSkipMedal)
+		{
+			return;
+		}
+
+		Tile(gui, UiWidgets.Column(gui, row, 2, columns),
 			UiNumbers.Text(levels.Count(level => level.Status == LevelStatus.Second)), _settings.SkipName,
 			Color.Zeepkist.Medal.Gold);
-		Tile(gui, UiWidgets.Column(gui, row, 3, _runColumns), UiNumbers.Text(levels.Count(level => level.Skipped)),
-			"Skips", Color.Style.Status.Penalty);
-		Tile(gui, UiWidgets.Column(gui, row, 4, _runColumns), UiNumbers.Text(_ctx.AvaiableFreeSkips), "Free skips left",
-			Color.Style.Status.FreeSkip);
 	}
 
 	/// <summary>One number big in its color, what it counts small under it.</summary>

@@ -20,6 +20,7 @@ public class HoldButton : MonoBehaviour
 
 	private GenericButton _button;
 
+	/// <summary>What the button does once it was held long enough.</summary>
 	private Action _done;
 
 	private RectTransform _fill;

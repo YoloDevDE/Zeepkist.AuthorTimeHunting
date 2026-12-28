@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
+using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.Service;
 
@@ -19,8 +19,6 @@ public class ServerReplyFilter
 	/// <summary>The server answers in the same second; a line that comes later is someone else's.</summary>
 	private static readonly TimeSpan _window = TimeSpan.FromSeconds(10);
 
-	private static readonly Regex _tags = new("<[^>]*>");
-
 	/// <summary>The answers ATH waits for, by how they start, with when each stops being expected.</summary>
 	private readonly Dictionary<string, DateTime> _expected = new();
 
@@ -32,7 +30,7 @@ public class ServerReplyFilter
 	/// <summary>Whether <paramref name="message" /> is an answer ATH waits for. It is then no longer expected.</summary>
 	public bool Swallows(string message)
 	{
-		string text = _tags.Replace(message, "").Trim();
+		string text = RichText.Plain(message);
 
 		foreach (KeyValuePair<string, DateTime> expected in _expected)
 		{

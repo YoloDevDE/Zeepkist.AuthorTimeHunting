@@ -5,9 +5,6 @@ namespace AuthorTimeHunting.Gamemodes;
 /// <summary>A section of preset cards on the Play page, with a heading and a code prefix the presets share.</summary>
 public class GamemodeGroup
 {
-	/// <summary>The group whose presets start a Community Medal Hunt rather than a hunt of your own.</summary>
-	public const string MultiplayerId = "multiplayer";
-
 	public GamemodeGroup(string id, string name, string description, string codePrefix, List<Gamemode> variants)
 	{
 		Id = id;
@@ -32,5 +29,6 @@ public class GamemodeGroup
 	/// <summary>The modes still to come, shown under the presets grayed out, with nothing to press.</summary>
 	public IReadOnlyList<string> ComingSoon { get; set; } = [];
 
-	public bool Multiplayer => Id == MultiplayerId;
+	/// <summary>Its presets are hunts with a lobby rather than of your own.</summary>
+	public bool Multiplayer { get; set; }
 }

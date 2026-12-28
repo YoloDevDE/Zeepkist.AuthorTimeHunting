@@ -111,8 +111,8 @@ public static class RulebookText
 		{
 			LevelPool.NoRecords => "ATH picks a **random** workshop level that **nobody has driven** yet - no ghosts, no "
 			                       + "records.",
-			LevelPool.UnbeatenAuthor => "ATH picks a **random** workshop level whose author time **nobody has beaten** "
-			                            + "yet.",
+			LevelPool.Unbeaten => $"ATH picks a **random** workshop level whose {Keyword(settings.UnbeatenMedal)} **nobody "
+			                      + "has beaten** yet.",
 			LevelPool.WithMedals when settings.Goal == HuntMedal.WorldRecord =>
 				"ATH picks a **random** workshop level that has a world record on GTR.",
 			LevelPool.WithMedals => $"ATH picks a **random** workshop level that has {Keyword(settings.Goal)}s on GTR.",
@@ -124,8 +124,7 @@ public static class RulebookText
 	public static string Attempts(RunSettings settings)
 	{
 		string ties = GamemodeRules.Ties(settings);
-		string attempts = $"Drive it **as often as you like** - respawning is free. Beat the **{Keyword(settings.Goal)}** "
-		                  + "to win it.";
+		string attempts = $"{Tries(settings)} Beat the **{Keyword(settings.Goal)}** to win it.";
 
 		return ties == null ? attempts : $"{attempts} {ties}";
 	}
@@ -153,7 +152,7 @@ public static class RulebookText
 	{
 		const string intro = "You do not have to win every level.";
 
-		if (!settings.Timed || settings.PenaltyTimeMs <= 0)
+		if (!settings.SkipsCost)
 		{
 			return intro;
 		}
@@ -178,20 +177,20 @@ public static class RulebookText
 		return $"Your **first {settings.FreeSkips} skips** cost nothing. Save them for truly hopeless levels.";
 	}
 
-	public static string MedalSkip(RunSettings settings)
+	public static string ConsolationSkip(RunSettings settings)
 	{
-		return $"If you have **{Keyword(settings.SkipMedal)}**, you move on **for free**.";
+		return $"Missed the target, but you have **{Keyword(settings.SkipMedal)}**? You move on **for free**.";
 	}
 
 	public static string PenaltySkip(RunSettings settings)
 	{
-		return $"Any other skip costs **{Timer(settings.PenaltyTimeMs)}** of your clock.";
+		return $"Any other skip costs **{PenaltyText.Short(settings)}** of your clock.";
 	}
 
 	/// <summary>The skip that ends the hunt: a Penalty Skip the clock cannot pay for, or any skip in overtime.</summary>
 	public static string FinalSkip(RunSettings settings)
 	{
-		string doom = $"With **{Timer(settings.PenaltyTimeMs)}** or less on the clock, a Penalty Skip **ends the hunt**.";
+		string doom = "A Penalty Skip your clock cannot pay for **ends the hunt**.";
 
 		return settings.Overtime ? doom + " So does any skip in overtime." : doom;
 	}
@@ -214,14 +213,14 @@ public static class RulebookText
 	/// <summary>When a Penalty Skip pays off, for a run that has one. Null without.</summary>
 	public static string SkipExample(RunSettings settings)
 	{
-		if (!settings.Timed || settings.PenaltyTimeMs <= 0)
+		if (!settings.SkipsCost)
 		{
 			return null;
 		}
 
 		string stuck = settings.FreeSkips > 0 ? "your Free Skip is gone, you only have bronze." : "you only have bronze.";
 
-		return $"Example: {stuck} A Penalty Skip costs {Timer(settings.PenaltyTimeMs)} - worth it if the level would "
+		return $"Example: {stuck} A Penalty Skip costs {PenaltyText.Short(settings)} - worth it if the level would "
 		       + "take you longer.";
 	}
 
@@ -266,7 +265,7 @@ public static class RulebookText
 
 		string held = settings.Timed ? "stops the clock" : "pauses the hunt";
 
-		return $"**ATH Pause** in the pause menu {held}. The hunt waits until you are back.";
+		return $"**Pause** in the pause menu or on the Run Bar {held}. The hunt waits until you are back.";
 	}
 
 	/// <summary>
@@ -289,6 +288,16 @@ public static class RulebookText
 	public static string Timer(int milliseconds)
 	{
 		return TimeFormatter.FormatDuration(milliseconds);
+	}
+
+	private static string Tries(RunSettings settings)
+	{
+		return settings.AttemptLimit switch
+		{
+			0 => "Drive it **as often as you like** - respawning is free.",
+			1 => "You get **one attempt**. Respawn, and ATH skips the level.",
+			_ => $"You get **{settings.AttemptLimit} attempts**. Respawn after the last, and ATH skips the level."
+		};
 	}
 
 	private static string Cap(RunSettings settings)

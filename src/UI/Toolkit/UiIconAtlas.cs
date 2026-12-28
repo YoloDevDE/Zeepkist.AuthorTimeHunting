@@ -17,7 +17,7 @@ public static class UiIconAtlas
 	private const string _resource = "AuthorTimeHunting.Icons.png";
 
 	/// <summary>How many cells the strip has. One per <see cref="UiIcon" /> except None.</summary>
-	private const int _cells = 75;
+	private static readonly int _cells = Enum.GetValues(typeof(UiIcon)).Length - 1;
 
 	/// <summary>The cells as sprites, for the game's own buttons, made the first time each one is asked for.</summary>
 	private static readonly Dictionary<UiIcon, Sprite> _sprites = new();

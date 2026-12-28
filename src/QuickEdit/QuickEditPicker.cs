@@ -5,8 +5,8 @@ using AuthorTimeHunting.Service;
 using BepInEx.Configuration;
 using Imui.Core;
 using Imui.IO.Events;
-using UnityEngine;
 using TMPro;
+using UnityEngine;
 using ZeepSDK.UI;
 
 namespace AuthorTimeHunting.QuickEdit;
@@ -20,16 +20,16 @@ namespace AuthorTimeHunting.QuickEdit;
 /// </summary>
 public class QuickEditPicker : IZeepGUIDrawer
 {
-	/// <summary>Where each HUD window was drawn this frame, and where last frame, which the pointer is tested against.</summary>
-	private Dictionary<HudTarget, ImRect> _offered = new();
-
-	private Dictionary<HudTarget, ImRect> _shown = new();
-
 	/// <summary>Where the pointer was last while it holds a HUD element to drag it; null while none is held.</summary>
 	private Vector2? _held;
 
+	/// <summary>Where each HUD window was drawn this frame, and where last frame, which the pointer is tested against.</summary>
+	private Dictionary<HudTarget, ImRect> _offered = new();
+
 	/// <summary>What a drag moved the offsets by that did not make a whole pixel yet.</summary>
 	private Vector2 _rest;
+
+	private Dictionary<HudTarget, ImRect> _shown = new();
 
 	/// <summary>The HUD window under the pointer while choosing, or null.</summary>
 	public HudTarget? Hovered { get; private set; }

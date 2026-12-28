@@ -9,8 +9,8 @@ namespace AuthorTimeHunting.Community.States;
 
 /// <summary>
 ///     The lobby races a level. Every new time under the target is a medal; the level advance the host picked
-///     decides when the next level comes. The clock running out ends the hunt - with overtime only once no racer can
-///     still beat the target, or the team takes it.
+///     decides when the next level comes. The clock running out ends the hunt - with overtime only once no attempt
+///     still running can beat the target, or the team takes it.
 /// </summary>
 public class StateCommunityRacing(CommunityController controller) : CommunityState(controller)
 {
@@ -49,7 +49,7 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 			return;
 		}
 
-		Community.Broadcast.Refresh();
+		Community.Broadcast.Refresh(Community.Lineup.Upcoming());
 	}
 
 	/// <summary>
@@ -106,22 +106,26 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 	}
 
 	/// <summary>
-	///     With overtime on, the hunt holds past the clock while a racer can still beat the target. A medal taken in
-	///     overtime is the hunt's last.
+	///     With overtime on, the hunt holds past the clock while an attempt still running can beat the target. A medal
+	///     taken in overtime is the hunt's last.
 	/// </summary>
 	private bool HoldsOvertime()
 	{
-		if (!Ctx.Settings.Overtime || Ctx.LevelTaken || !Ctx.CanStillBeTaken())
+		if (!Ctx.Settings.Overtime || Ctx.LevelTaken)
 		{
 			return false;
 		}
 
 		if (Ctx.Overtime)
 		{
-			return true;
+			return Ctx.HoldsOvertime();
 		}
 
-		Ctx.Overtime = true;
+		if (!Ctx.StartOvertime())
+		{
+			return false;
+		}
+
 		Community.Broadcast.OvertimeStarted();
 
 		return true;

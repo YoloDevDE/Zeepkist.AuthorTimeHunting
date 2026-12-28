@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.Commands;
 
@@ -9,6 +10,7 @@ namespace AuthorTimeHunting.Commands;
 /// </summary>
 public static class AthRequests
 {
+	/// <summary>Start a singleplayer hunt with the rules on the Play page, in a lobby of its own.</summary>
 	public static event Action StartRequested;
 
 	/// <summary>Set up a Community Medal Hunt, or on the Lobby Setup panel start it.</summary>
@@ -20,10 +22,13 @@ public static class AthRequests
 	/// <summary>Carry on with the run a quit or a lost connection left behind.</summary>
 	public static event Action ResumeRequested;
 
+	/// <summary>End what runs: a hunt, a Community Medal Hunt, or the Lobby Setup before one.</summary>
 	public static event Action StopRequested;
 
+	/// <summary>End the running hunt and start a new one, in the same lobby if it is still there.</summary>
 	public static event Action RestartRequested;
 
+	/// <summary>Write the level off as broken: the next one comes, and the time spent goes back on the clock.</summary>
 	public static event Action SkipBrokenRequested;
 
 	/// <summary>Open Adjust UI: over the hunt there is, or in a lobby of its own.</summary>
@@ -31,41 +36,47 @@ public static class AthRequests
 
 	public static void Start()
 	{
-		StartRequested?.Invoke();
+		Ask(StartRequested, nameof(StartRequested));
 	}
 
 	public static void StartCommunity()
 	{
-		CommunityStartRequested?.Invoke();
+		Ask(CommunityStartRequested, nameof(CommunityStartRequested));
 	}
 
 	public static void OpenCommunityLobby()
 	{
-		CommunityLobbyRequested?.Invoke();
+		Ask(CommunityLobbyRequested, nameof(CommunityLobbyRequested));
 	}
 
 	public static void Resume()
 	{
-		ResumeRequested?.Invoke();
+		Ask(ResumeRequested, nameof(ResumeRequested));
 	}
 
 	public static void Stop()
 	{
-		StopRequested?.Invoke();
+		Ask(StopRequested, nameof(StopRequested));
 	}
 
 	public static void Restart()
 	{
-		RestartRequested?.Invoke();
+		Ask(RestartRequested, nameof(RestartRequested));
 	}
 
 	public static void SkipBroken()
 	{
-		SkipBrokenRequested?.Invoke();
+		Ask(SkipBrokenRequested, nameof(SkipBrokenRequested));
 	}
 
 	public static void AdjustUi()
 	{
-		AdjustUiRequested?.Invoke();
+		Ask(AdjustUiRequested, nameof(AdjustUiRequested));
+	}
+
+	private static void Ask(Action request, string name)
+	{
+		Logger.LogInfo($"AthRequests: {name}.");
+		request?.Invoke();
 	}
 }

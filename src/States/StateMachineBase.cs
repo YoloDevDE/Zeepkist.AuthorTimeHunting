@@ -22,11 +22,12 @@ public abstract class StateMachineBase
 
 	public abstract StateBase FinalState { get; }
 
+	/// <summary>The machine has nothing left to do. Whoever started it decides what comes next.</summary>
 	public event Action StateMachineFinished;
 
 	public void Init()
 	{
-		Logger.LogInfo($"StateMachine: Initializing with initial state {InitialState.GetType().Name}");
+		Logger.LogDebug($"StateMachine: Initializing with initial state {InitialState.GetType().Name}");
 		TransitionTo(InitialState);
 	}
 
@@ -79,7 +80,7 @@ public abstract class StateMachineBase
 	{
 		try
 		{
-			Logger.LogInfo(
+			Logger.LogDebug(
 				$"StateMachine: Disposing. Current state: {(CurrentState == null ? "null" : CurrentState.GetType().Name)}");
 
 			if (CurrentState == null)
@@ -99,7 +100,7 @@ public abstract class StateMachineBase
 		}
 		finally
 		{
-			Logger.LogInfo("StateMachine: Disposal complete");
+			Logger.LogDebug("StateMachine: Disposal complete");
 		}
 	}
 
@@ -112,13 +113,13 @@ public abstract class StateMachineBase
 	{
 		if (CurrentState == FinalState)
 		{
-			Logger.LogInfo(
+			Logger.LogDebug(
 				$"StateMachine: Already in final state ({FinalState.GetType().Name}), skipping transition");
 
 			return;
 		}
 
-		Logger.LogInfo($"StateMachine: Transitioning to final state {FinalState.GetType().Name} during disposal");
+		Logger.LogDebug($"StateMachine: Transitioning to final state {FinalState.GetType().Name} during disposal");
 		TransitionTo(FinalState);
 	}
 

@@ -1,7 +1,7 @@
 """Bakes the mod's icons into one PNG strip, flat white on transparent, so the game tints them.
 
 The button symbols are Kenney's Game Icons (CC0, see assets/icons/kenney/LICENSE.txt), chunky and
-drawn as one set. Everything Kenney has no symbol for - the stopwatch, the skull, the flag and the
+drawn as one set. Everything Kenney has no symbol for - the stopwatch, the flag and the
 trophies' own symbols - comes from Bootstrap Icons (MIT, see assets/icons/LICENSE), thickened to
 Kenney's weight.
 
@@ -41,7 +41,7 @@ ICONS = [
     ("Warning", "warning.png"),
     ("Info", "information.png"),
     ("Stopwatch", "stopwatch-fill"),
-    ("Skull", "skull"),  # drawn for ATH, neither set has a skull
+    ("Skull", "emoji-dizzy-fill"),  # only until the game's own skull emote is loaded, neither set has a skull
     ("Check", "checkmark.png"),
     ("Flag", "flag-fill"),
     ("Hourglass", "hourglass-split"),
@@ -109,6 +109,11 @@ ICONS = [
     ("Slow", "hourglass-bottom"),
     ("Pencil", "pencil-fill"),
     ("Museum", "bank"),
+    ("Share", "share-fill"),
+    ("Copy", "copy"),
+    ("HeartArrow", "arrow-through-heart-fill"),
+    ("Cross", "x-lg"),
+    ("Eye", "eye-fill"),
 ]
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and

@@ -12,7 +12,8 @@ namespace AuthorTimeHunting.LevelCard;
 ///     Where the Level Card's windows go, each against the edges its place picks. Windows in a corner stand one after
 ///     the other away from it; a column down the side goes on past them, a bar along the edge goes on beside them. In
 ///     the middle of an edge, a bar lines up side by side and a column one under the other. Windows in the same place
-///     go by their priority, the top one nearest the edge, equal ones in the order they are listed. A window without a priority - the Run Bar - places itself:
+///     go by their priority, the top one nearest the edge, equal ones in the order they are listed. A window without a priority -
+///     the Run Bar - places itself:
 ///     it is only counted, always first, centered in the middle of an edge and against the corner anywhere else. A
 ///     hidden window, 0 in size, takes no room.
 /// </summary>

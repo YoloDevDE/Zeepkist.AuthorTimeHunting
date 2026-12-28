@@ -41,7 +41,7 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 	/// <summary>A lobby the player is already in is good enough to set up the HUD in.</summary>
 	public override void OnAdjustUiRequested()
 	{
-		AthMaster.Services.AdjustUi.Open(backToMenu: true);
+		AthMaster.Services.AdjustUi.Open(true);
 	}
 
 	/// <summary>

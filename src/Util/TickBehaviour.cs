@@ -9,6 +9,7 @@ namespace AuthorTimeHunting.Util;
 /// </summary>
 public class TickBehaviour : MonoBehaviour
 {
+	/// <summary>What runs every frame.</summary>
 	private Action _tick;
 
 	private void Update()

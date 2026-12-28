@@ -45,6 +45,7 @@ public class HudSimulateWindow : IZeepGUIDrawer
 
 	private static readonly (HudSimulation Simulation, UiIcon Icon, string Label)[] _deck =
 	[
+		(HudSimulation.HalfTime, UiIcon.Flag, "Half Time"),
 		(HudSimulation.LowTime, UiIcon.Hourglass, "Low Time"),
 		(HudSimulation.SkipEndsRun, UiIcon.Warning, "Skip Ends Run"),
 		(HudSimulation.LastMinute, UiIcon.Stopwatch, "Last Minute"),

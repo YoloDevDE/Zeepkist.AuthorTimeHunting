@@ -1,28 +1,51 @@
-using System;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.GameUi;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
-using AuthorTimeHunting.Util;
-using Logger = AuthorTimeHunting.Util.Logger;
+using UnityEngine;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
 ///     The author time is beaten and the level is over. It stays drivable with the clock and the counters
-///     stopped. With Quick Reset the next respawn moves the hunt on, unless the player chose to stay. Nothing is
-///     announced here - <see cref="FinishVerdict" /> already says it.
+///     stopped. Autoskip moves the hunt on, by itself or with the next respawn, unless the player chose to stay.
+///     Nothing is announced here - <see cref="FinishVerdict" /> already says it.
 /// </summary>
 public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
+	/// <summary>How long after the finish Autoskip moves on by itself, so the time and the medal are seen.</summary>
+	private const float _successSeconds = 0.5f;
+
+	/// <summary>When Autoskip moves on by itself. Set as the target is taken, so a setting changed later waits for a respawn.</summary>
+	private float _skipAt = float.PositiveInfinity;
+
 	/// <summary>A respawn only respawns: the player stays on this level, or the next one is already on its way.</summary>
 	public bool Staying { get; private set; }
 
-	/// <summary>Quick Reset asked for the next level: the run is leaving this one, nothing on it is driven any more.</summary>
-	public bool MovingOn { get; private set; }
+	/// <summary>Autoskip asked for the next level: the run is leaving this one, nothing on it is driven any more.</summary>
+	public bool MovingOn => phase.MovingOn;
 
 	public override void Enter()
 	{
 		AthController.Ctx.CurrentLevel.Stop();
 		AthController.Services.Stay.Refresh();
+
+		if (Plugin.Instance.MyConfig.Autoskip.Value != AutoskipMode.OnSuccess)
+		{
+			return;
+		}
+
+		_skipAt = Time.unscaledTime + _successSeconds;
+	}
+
+	public override void Update()
+	{
+		if (Time.unscaledTime < _skipAt || IsLastLevel())
+		{
+			return;
+		}
+
+		MoveOn();
 	}
 
 	/// <summary>Keeps the level to drive on: from here a respawn only respawns.</summary>
@@ -47,8 +70,18 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		Controller.InvokeFinish();
 	}
 
-	/// <summary>On the run's last level a respawn ends the run. Otherwise, with Quick Reset, it plays the next level.</summary>
-	public override async void OnPlayerSpawned()
+	public override void OnCrossedFinishLine(float time)
+	{
+		if (!GameStateObserver.AllCheckpointsPassed)
+		{
+			return;
+		}
+
+		AthController.Ctx.CurrentLevel.NoteLaterFinish();
+	}
+
+	/// <summary>On the run's last level a respawn ends the run. Otherwise, with Autoskip, it plays the next level.</summary>
+	public override void OnPlayerSpawned()
 	{
 		if (IsLastLevel())
 		{
@@ -56,23 +89,22 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 			return;
 		}
 
-		if (Staying || MovingOn || !Plugin.Instance.MyConfig.QuickReset.Value)
+		if (Plugin.Instance.MyConfig.Autoskip.Value == AutoskipMode.Disabled)
 		{
 			return;
 		}
 
-		MovingOn = true;
+		MoveOn();
+	}
 
-		try
+	private void MoveOn()
+	{
+		if (Staying)
 		{
-			await PlaylistService.SkipLevel();
+			return;
 		}
-		catch (Exception ex)
-		{
-			Logger.LogError($"StateAthAuthorTaken: Could not move on to the next level: {ex.Message}");
-			FrogNotification.Error("The server did not take the playlist - the hunt was stopped");
-			phase.Fail();
-		}
+
+		phase.MoveOn();
 	}
 
 	private bool IsLastLevel()

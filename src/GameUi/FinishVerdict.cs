@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
@@ -27,7 +28,7 @@ public class FinishVerdict
 
 	private const string _acquired = " acquired!";
 
-	private const string _goldNote = "You can now skip without a penalty!";
+	private const string _goldNote = "You can now use the Consolation Skip!";
 
 	private const string _nextLevel = "to play the next level!";
 
@@ -37,8 +38,11 @@ public class FinishVerdict
 
 	private const string _press = "Press";
 
-	/// <summary>Without Quick Reset a respawn only respawns; ATH Skip in the pause menu is what moves on.</summary>
+	/// <summary>Without Autoskip a respawn only respawns; ATH Skip in the pause menu is what moves on.</summary>
 	private const string _pauseThenSkip = "Pause, then ATH Skip,";
+
+	/// <summary>The same without the hunt's buttons in the pause menu.</summary>
+	private const string _runBarSkip = "Skip on the Run Bar";
 
 	private const string _runOverWord = "RUN OVER";
 
@@ -274,18 +278,22 @@ public class FinishVerdict
 
 	/// <summary>
 	///     What the respawn key does now: the recap once overtime is spent, the next level once the author time is
-	///     taken, another go otherwise. After an author time without Quick Reset a press only respawns, so the
-	///     prompt points to ATH Skip in the pause menu - except in overtime, where a respawn ends the run.
+	///     taken, another go otherwise. After an author time without Autoskip a press only respawns, so the
+	///     prompt points to Skip in the pause menu or on the Run Bar - except in overtime, where a respawn ends the run.
 	/// </summary>
 	private static string Prompt(AthCtx ctx, string key)
 	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
 		if (ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime || ctx.LobbyMovesOn ||
-		    Plugin.Instance.MyConfig.QuickReset.Value)
+		    config.Autoskip.Value != AutoskipMode.Disabled)
 		{
 			return $"<color={_white}>{_press} </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
 		}
 
-		return $"<color={_white}>{_pauseThenSkip} {Action(ctx)}</color>";
+		string skip = config.PauseMenuQuickaccess.Value ? _pauseThenSkip : _runBarSkip;
+
+		return $"<color={_white}>{skip} {Action(ctx)}</color>";
 	}
 
 	/// <summary>In a Community Medal Hunt the lobby moves on, so a respawn is always another go - until the hunt is over.</summary>
@@ -301,7 +309,7 @@ public class FinishVerdict
 			return _seeRecap;
 		}
 
-		return ctx.LastRunMedalStatus == LevelStatus.Target ? _nextLevel : _tryAgain;
+		return ctx.LastRunMedalStatus == LevelStatus.Target || ctx.OnLastAttempt ? _nextLevel : _tryAgain;
 	}
 
 	/// <summary>The key the player has bound to respawn, named the way the game's own prompt names it.</summary>

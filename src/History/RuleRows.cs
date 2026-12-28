@@ -16,8 +16,9 @@ public static class RuleRows
 			new ReportRow("Time gain", TimeGain(settings)),
 			new ReportRow("Ends after", EndsAfter(settings)),
 			new ReportRow("Levels", Levels(settings)),
+			new ReportRow("Attempts", settings.AttemptLimit > 0 ? $"{settings.AttemptLimit} per level" : "unlimited"),
 			new ReportRow("Per skip", PerSkip(settings)),
-			new ReportRow("Free skips", settings.Timed ? settings.FreeSkips.ToString() : "every skip")
+			new ReportRow("Free skips", settings.SkipsCost ? settings.FreeSkips.ToString() : "every skip")
 		];
 	}
 
@@ -54,7 +55,7 @@ public static class RuleRows
 	{
 		if (settings.EndTargets > 0 && settings.EndLevels > 0)
 		{
-			return $"{settings.EndTargets} targets or {settings.EndLevels} levels";
+			return $"{settings.EndTargets} targets or {EndLevels(settings)}";
 		}
 
 		if (settings.EndTargets > 0)
@@ -62,7 +63,12 @@ public static class RuleRows
 			return $"{settings.EndTargets} targets";
 		}
 
-		return settings.EndLevels > 0 ? $"{settings.EndLevels} levels" : "-";
+		return settings.EndLevels > 0 ? EndLevels(settings) : "-";
+	}
+
+	private static string EndLevels(RunSettings settings)
+	{
+		return $"{settings.EndLevels} levels{(settings.EndCountsBroken ? ", broken too" : "")}";
 	}
 
 	private static string Levels(RunSettings settings)
@@ -83,8 +89,8 @@ public static class RuleRows
 
 		return settings.Pool switch
 		{
-			LevelPool.NoRecords => "Random, uncharted",
-			LevelPool.UnbeatenAuthor => "Random, unbeaten",
+			LevelPool.NoRecords => "Random, no records",
+			LevelPool.Unbeaten => $"Random, unbeaten {RunSettings.LabelOf(settings.UnbeatenMedal)}",
 			LevelPool.WithMedals => "Random, with medals",
 			_ => "Random"
 		} + repeats;
@@ -92,11 +98,11 @@ public static class RuleRows
 
 	private static string PerSkip(RunSettings settings)
 	{
-		if (!settings.Timed || settings.PenaltyTimeMs <= 0)
+		if (!settings.SkipsCost)
 		{
 			return "free";
 		}
 
-		return "-" + TimeFormatter.FormatDuration(settings.PenaltyTimeMs);
+		return "-" + PenaltyText.Short(settings);
 	}
 }

@@ -1,14 +1,16 @@
 using System.Diagnostics;
 using AuthorTimeHunting.Patches;
+using AuthorTimeHunting.QuickEdit;
 using Imui.Core;
+using Imui.Style;
 using UnityEngine;
 using ZeepSDK.UI;
 
 namespace AuthorTimeHunting.Developer;
 
 /// <summary>
-///     A drawer wrapped so the time its drawing takes can be read: on average, and at its worst lately. While the
-///     game's Tab leaderboard is up, it draws nothing, so the leaderboard is not covered.
+///     A drawer wrapped so it draws in ATH's theme and the time its drawing takes can be read: on average, and at its
+///     worst lately. While the game's Tab leaderboard is up, it draws nothing, so the leaderboard is not covered.
 /// </summary>
 public class TimedDrawer : IZeepGUIDrawer
 {
@@ -47,12 +49,15 @@ public class TimedDrawer : IZeepGUIDrawer
 
 		_stopwatch.Restart();
 
+		ImStyleSheet previous = HudTheme.Push(gui);
+
 		try
 		{
 			_inner.OnZeepGUI(gui);
 		}
 		finally
 		{
+			HudTheme.Pop(gui, previous);
 			Record((float)_stopwatch.Elapsed.TotalMilliseconds);
 		}
 	}

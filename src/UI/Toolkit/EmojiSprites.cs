@@ -14,6 +14,9 @@ public static class EmojiSprites
 	/// <summary>The skull a penalty is shown with.</summary>
 	public static Sprite Skull => _zeepkist.Glyph("Skull");
 
+	/// <summary>The staring face Sightreading, the hunt with one attempt per level, is shown with.</summary>
+	public static Sprite YannicEyes => _zeepkist.Glyph("YannicEyes");
+
 	/// <summary>The face this mode makes when a run misses the author time.</summary>
 	public static Sprite OhNo => _zeepkist2.Glyph("OhNo");
 

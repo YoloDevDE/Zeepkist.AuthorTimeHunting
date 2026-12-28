@@ -70,7 +70,7 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 	public override void OnStopRequested()
 	{
 		ChatApi.SendMessage("/servermessage remove");
-		FrogNotification.Info("Community Medal Hunt cancelled");
+		FrogNotification.Info("Community Medal Hunt canceled");
 		AthMaster.FollowGame();
 	}
 }

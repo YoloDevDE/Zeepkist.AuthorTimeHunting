@@ -38,7 +38,7 @@ public class StateAthWaitingForExtraLevel(AthPreparingController phase) : AthSta
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"StateAthWaitingForExtraLevel: Could not draw a replacement level: {ex.Message}");
+			Logger.LogFatal($"StateAthWaitingForExtraLevel: Could not draw a replacement level: {ex.Message}");
 			FrogNotification.Error("Could not find another level to play");
 			phase.Fail();
 		}

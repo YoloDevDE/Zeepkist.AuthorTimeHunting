@@ -97,6 +97,7 @@ public static class ColorExtensions
 			Joiner = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
 			Yours = light ? new Color32(0, 85, 160, 255) : new Color32(120, 200, 255, 255);
 			Key = light ? new Color32(170, 70, 0, 255) : new Color32(255, 140, 0, 255);
+			Tag = light ? new Color32(0, 105, 120, 255) : new Color32(52, 173, 188, 255);
 		}
 
 		public Color32 Default { get; }
@@ -122,6 +123,9 @@ public static class ColorExtensions
 
 		/// <summary>A key the player has bound, wherever the mod names one.</summary>
 		public Color32 Key { get; }
+
+		/// <summary>A tag such as where a trophy can be earned.</summary>
+		public Color32 Tag { get; }
 	}
 
 	/// <summary>How a value or an outcome stands: fine, worth a look, or lost.</summary>
@@ -176,6 +180,9 @@ public static class ColorExtensions
 	{
 		public Color32 Skip { get; } = new(46, 104, 168, 255);
 
+		/// <summary>A switch that is off. One that is on has the blue of <see cref="Skip" />.</summary>
+		public Color32 Off { get; } = new(110, 110, 110, 255);
+
 		public Color32 Broken { get; } = new(168, 106, 34, 255);
 
 		public Color32 Pause { get; } = new(140, 118, 26, 255);
@@ -194,6 +201,7 @@ public static class ColorExtensions
 		{
 			Panel = light ? new Color32(244, 245, 248, 230) : new Color32(12, 14, 18, 214);
 			Track = light ? new Color32(0, 0, 0, 30) : new Color32(255, 255, 255, 38);
+			Segment = light ? new Color32(0, 0, 0, 12) : new Color32(255, 255, 255, 12);
 			Backdrop = light ? new Color32(236, 238, 242, 242) : new Color32(8, 9, 12, 242);
 			Veil = light ? new Color32(236, 238, 242, 176) : new Color32(8, 9, 12, 176);
 			Shade = light ? new Color32(236, 238, 242, 208) : new Color32(8, 9, 12, 208);
@@ -211,6 +219,9 @@ public static class ColorExtensions
 		public Color32 Panel { get; }
 
 		public Color32 Track { get; }
+
+		/// <summary>An unlit segment of a digital clock: barely there, so a small clock's digits stay readable.</summary>
+		public Color32 Segment { get; }
 
 		public Color32 White { get; } = new(255, 255, 255, 255);
 

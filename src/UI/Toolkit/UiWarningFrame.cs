@@ -8,8 +8,9 @@ namespace AuthorTimeHunting.UI.Toolkit;
 
 /// <summary>
 ///     The Warning Frame: a glow along the inside of a HUD element's edge, colored by how close the run is to its
-///     end - yellow when time gets short, red once a penalty skip would end the run, blinking red through the last
-///     seconds, orange in overtime. Drawn inward, so a window's clipping cannot cut it off.
+///     end - yellow when time gets short, red once a penalty skip would end the run or while a snipe window is
+///     open, blinking red through the last seconds of either, orange in overtime. Drawn inward, so a window's clipping cannot cut it
+///     off.
 /// </summary>
 public static class UiWarningFrame
 {

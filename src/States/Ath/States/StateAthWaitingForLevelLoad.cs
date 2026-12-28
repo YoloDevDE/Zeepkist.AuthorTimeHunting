@@ -33,7 +33,7 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"StateAthWaitingForLevelLoad: Could not skip a level already taken: {ex.Message}");
+			Logger.LogFatal($"StateAthWaitingForLevelLoad: Could not skip a level already taken: {ex.Message}");
 			FrogNotification.Error("The server did not take the playlist - the hunt was stopped");
 			phase.Fail();
 		}

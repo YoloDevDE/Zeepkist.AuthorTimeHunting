@@ -37,7 +37,7 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"Enter failed: {ex.Message}\nStack trace: {ex.StackTrace}");
+			Logger.LogFatal($"Enter failed: {ex.Message}\nStack trace: {ex.StackTrace}");
 			FrogNotification.Error("Something went wrong while starting the hunt");
 			phase.Fail();
 		}

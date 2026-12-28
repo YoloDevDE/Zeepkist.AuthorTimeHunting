@@ -199,7 +199,7 @@ public static class LevelThumbnails
 	{
 		if (file == null)
 		{
-			Logger.LogInfo($"LevelThumbnails: No thumbnail in the folder of '{levelUid}', asking the game instead.");
+			Logger.LogDebug($"LevelThumbnails: No thumbnail in the folder of '{levelUid}', asking the game instead.");
 			return;
 		}
 
@@ -212,7 +212,7 @@ public static class LevelThumbnails
 		}
 
 		Keep(levelUid, texture);
-		Logger.LogInfo($"LevelThumbnails: Read the thumbnail of '{levelUid}' from its download.");
+		Logger.LogDebug($"LevelThumbnails: Read the thumbnail of '{levelUid}' from its download.");
 	}
 
 	/// <summary>

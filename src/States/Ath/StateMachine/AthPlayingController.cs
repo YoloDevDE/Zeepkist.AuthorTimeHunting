@@ -1,4 +1,7 @@
+using System;
+using System.Threading.Tasks;
 using AuthorTimeHunting.States.Ath.States;
+using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.States.Ath.StateMachine;
 
@@ -17,9 +20,47 @@ public class AthPlayingController : AthPhaseController
 
 	public bool WasSkipped { get; private set; }
 
+	/// <summary>The next level on its way into the playlist. A skip sent before it is in would land on an old level.</summary>
+	public Task NextLevel { get; set; } = Task.CompletedTask;
+
+	/// <summary>ATH asked for the next level: the run is leaving this one.</summary>
+	public bool MovingOn { get; private set; }
+
+	/// <summary>Whether the level is behind the run.</summary>
+	public bool IsOver => CurrentState == FinalState;
+
 	public override StateBase InitialState { get; }
 
 	public override StateBase FinalState { get; }
+
+	/// <summary>Asks for the next level, once it is in the playlist. Asking twice would skip two levels.</summary>
+	public async void MoveOn()
+	{
+		if (MovingOn)
+		{
+			return;
+		}
+
+		MovingOn = true;
+
+		try
+		{
+			await NextLevel;
+
+			if (IsOver)
+			{
+				return;
+			}
+
+			await Ath.Services.Playlist.SkipLevel();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogFatal($"AthPlayingController: Could not move on to the next level: {ex.Message}");
+			FrogNotification.Error("The server did not take the playlist - the hunt was stopped");
+			Fail();
+		}
+	}
 
 	/// <summary>In overtime there is no next level to skip to - leaving the level ends the run.</summary>
 	public void Skip()

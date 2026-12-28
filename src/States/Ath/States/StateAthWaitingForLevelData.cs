@@ -49,7 +49,7 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError(
+			Logger.LogFatal(
 				$"StateAthWaitingForLevelData: Unhandled exception, ending the run: {ex.Message}\nStack trace: {ex.StackTrace}");
 			FrogNotification.Error("Could not process the level - the hunt was stopped");
 			phase.Fail();
@@ -62,7 +62,7 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 
 		if (AthController.Ctx.ConsecutiveBrokenCount >= _maxConsecutiveBrokenLevels)
 		{
-			Logger.LogError(
+			Logger.LogFatal(
 				$"StateAthWaitingForLevelData: {_maxConsecutiveBrokenLevels} levels in a row failed to load, stopping the run.");
 			AthController.Services.Recovery.Hide();
 			FrogNotification.Error("Levels keep failing to load - the hunt was stopped");

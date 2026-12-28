@@ -104,4 +104,10 @@ public static class RuleWords
 		"lightly", "lively", "loudly", "madly", "merrily", "nobly", "playfully", "politely", "promptly", "sharply",
 		"simply"
 	];
+
+	/// <summary>
+	///     The very last word of a code, only when a level gives a limited number of attempts: 1, 2, 3, 5 or 10. None of
+	///     them is the end of a word in another list.
+	/// </summary>
+	public static readonly string[] Attempts = ["once", "twice", "thrice", "fivefold", "tenfold"];
 }

@@ -5,7 +5,6 @@ public enum SettingsTab
 {
 	General,
 	Sound,
-	Hud,
-	Community,
+	Hotkeys,
 	Developer
 }

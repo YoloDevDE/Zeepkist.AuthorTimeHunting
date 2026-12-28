@@ -36,6 +36,9 @@ public class GamemodeRegistry
 	/// <summary>The preset picked last. The <see cref="Setup" /> started from it, and may since have moved away.</summary>
 	public Gamemode Selected { get; private set; }
 
+	/// <summary>The rules of <see cref="Selected" />, which a reset in the setup goes back to.</summary>
+	public RunSettings PresetRules { get; private set; }
+
 	/// <summary>The rules the next run starts with, as the Play page has set them.</summary>
 	public RunSettings Setup { get; private set; }
 
@@ -49,7 +52,7 @@ public class GamemodeRegistry
 			KeepSetupChoices(settings);
 		}
 
-		Selected = preset;
+		Select(preset);
 		Setup = settings;
 	}
 
@@ -122,7 +125,7 @@ public class GamemodeRegistry
 	{
 		KeepSetupChoices(rules);
 		Setup = rules;
-		Selected = Recognize(rules) ?? Selected;
+		Select(Recognize(rules) ?? Selected);
 	}
 
 	/// <summary>
@@ -155,6 +158,12 @@ public class GamemodeRegistry
 		}
 
 		return _presets.FirstOrDefault(mode => IdMatches(mode, trimmed) || CustomIdMatches(mode, trimmed));
+	}
+
+	private void Select(Gamemode preset)
+	{
+		Selected = preset;
+		PresetRules = preset.CreateSettings();
 	}
 
 	/// <summary>The preset itself while its rules hold, so AT stays AT although the default plays the same.</summary>
@@ -203,7 +212,7 @@ public class GamemodeRegistry
 
 	private static List<GamemodeGroup> BuildGroups()
 	{
-		return [AuthorTimeHunting(), MedalHunts(), Special(), Other(), Multiplayer()];
+		return [AuthorTimeHunting(), MedalHunts(), Special(), Other(), OpenLobby(), ClosedLobby(), SeparateLobby()];
 	}
 
 	private static GamemodeGroup AuthorTimeHunting()
@@ -263,16 +272,36 @@ public class GamemodeRegistry
 	private static GamemodeGroup Special()
 	{
 		return new GamemodeGroup("special", "Special",
-			"Hunts on levels picked another way: author times nobody has beaten yet, or levels nobody has a record "
-			+ "on at all.", "",
+			"Hunts with a twist: one attempt per level, author times nobody has beaten yet, or levels nobody has a "
+			+ "record on at all.", "",
 			[
+				new Gamemode("sightreading", "Sightreading", "Sightreading",
+					"Beat the author time at first sight: one attempt per level, no practice, then the next one comes, "
+					+ "medal or not. A miss costs a minute and the level's author time, no skip is free, and the clock "
+					+ "never stops.", "One attempt per level.", UiIcon.None, Sightreading()),
 				new Gamemode("unbeaten", "Unbeaten ATs", "Unbeaten", "Author times nobody has beaten yet. Be the first.",
-					"Author times nobody has beaten.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.UnbeatenAuthor)),
+					"Author times nobody has beaten.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Unbeaten)),
 				new Gamemode("uncharted", "Uncharted Territory", "Uncharted",
 					"Levels with no records at all. No replays, no ghosts, just you and the author time. Warning: some "
 					+ "are challenge levels, some are simply impossible.",
 					"Levels with no records at all.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.NoRecords))
 			]);
+	}
+
+	/// <summary>One attempt a level, no way to skip for free, and nothing but loading stops the clock.</summary>
+	private static RunSettings Sightreading()
+	{
+		return new RunSettings
+		{
+			DurationMs = _hourMs,
+			PenaltyTimeMs = 60000,
+			PenaltyExtra = PenaltyExtra.MedalTime,
+			FreeSkips = 0,
+			SkipStep = 0,
+			AttemptsPerLevel = 1,
+			PauseAllowed = false,
+			FinishPause = FinishPause.Never
+		};
 	}
 
 	private static GamemodeGroup Other()
@@ -286,36 +315,67 @@ public class GamemodeRegistry
 		]);
 	}
 
-	/// <summary>The multiplayer hunts on the default's rules: the way into multiplayer, so the Play page shows them.</summary>
-	private static GamemodeGroup Multiplayer()
+	/// <summary>The multiplayer hunts on the default's rules, in a lobby everyone finds.</summary>
+	private static GamemodeGroup OpenLobby()
 	{
-		return new GamemodeGroup(GamemodeGroup.MultiplayerId, "Multiplayer",
-			"Hunt with the whole lobby, as one team or every player for themselves, in the lobby you host or one the "
-			+ "hunt opens. Only you need the mod.", "",
+		return new GamemodeGroup("open-lobby", "Open Lobby",
+			"Hunt with everyone who wants to join: a lobby the hunt opens shows on the room list.", "",
 			[
-				new Gamemode("community", "Community Medal Hunt", "CommunityMedalHunt",
-					"The whole lobby hunts as one team: one author medal takes the level for everyone, and the end hands "
-					+ "out titles. It runs in the lobby you host, or opens a public one. Only you need the mod.",
-					"The whole lobby as one team.", UiIcon.People, CommunityHunt(MultiplayerMode.LobbyHunt)),
-				new Gamemode("free4all", "Free4All", "Free4All",
-					"Every player for themselves: the author medals of a level score by their times, 10 points for the "
-					+ "fastest, and the most points win. It runs in the lobby you host, or opens a public one. Only you "
-					+ "need the mod.", "Every player for themselves.", UiIcon.People,
-					CommunityHunt(MultiplayerMode.Free4All))
-			]) { ComingSoon = ["Duel Mode (Coming soon, sorry Sandals I know you are waiting :( )"] };
+				CommunityMedalHunt("community", "CommunityMedalHunt", LobbyKind.Public),
+				Free4All("free4all", "Free4All", LobbyKind.Public)
+			]) { Multiplayer = true };
+	}
+
+	/// <summary>The same hunts in a lobby only its room id leads to.</summary>
+	private static GamemodeGroup ClosedLobby()
+	{
+		return new GamemodeGroup("closed-lobby", "Closed Lobby",
+			"Hunt with your friends: a lobby the hunt opens stays off the room list, players join by its room ID.", "",
+			[
+				CommunityMedalHunt("community-closed", "CommunityMedalHuntClosed", LobbyKind.Private),
+				Free4All("free4all-closed", "Free4AllClosed", LobbyKind.Private)
+			]) { Multiplayer = true };
+	}
+
+	/// <summary>The hunts with a lobby for each side, all still to come.</summary>
+	private static GamemodeGroup SeparateLobby()
+	{
+		return new GamemodeGroup("separate-lobby", "Separate Lobby",
+			"Each side in its own lobby, at its own pace on the same levels. Coming soon - sorry Sandals, I know you are "
+			+ "waiting :(", "", []) { Multiplayer = true, ComingSoon = ["Duel Mode (Coming Soon)"] };
+	}
+
+	private static Gamemode CommunityMedalHunt(string id, string code, LobbyKind lobby)
+	{
+		return new Gamemode(id, "Community Medal Hunt", code,
+			"The whole lobby hunts as one team: one author medal takes the level for everyone, and the end hands out "
+			+ "titles. It runs in the lobby you host, or opens one. Only you need the mod.",
+			"The whole lobby as one team.", UiIcon.People, CommunityHunt(MultiplayerMode.LobbyHunt, lobby));
+	}
+
+	private static Gamemode Free4All(string id, string code, LobbyKind lobby)
+	{
+		return new Gamemode(id, "Free4All", code,
+			"Every player for themselves: the author medals of a level score by their times, 10 points for the fastest, "
+			+ "and the most points win. It runs in the lobby you host, or opens one. Only you need the mod.",
+			"Every player for themselves.", UiIcon.People, CommunityHunt(MultiplayerMode.Free4All, lobby));
 	}
 
 	/// <summary>The default's rules for the whole lobby.</summary>
-	private static RunSettings CommunityHunt(MultiplayerMode mode)
+	private static RunSettings CommunityHunt(MultiplayerMode mode, LobbyKind lobby)
 	{
 		RunSettings settings = Hunt(HuntMedal.Author, LevelPool.Any);
 		settings.Multiplayer = true;
 		settings.Mode = mode;
+		settings.Lobby = lobby;
 
 		return settings;
 	}
 
-	/// <summary>The hour every hunt but Classic, Survival and Playlist Run plays: overtime, one free skip, five minutes a skip.</summary>
+	/// <summary>
+	///     The hour every hunt but Classic, Survival, Sightreading and Playlist Run plays: overtime, one free skip, five minutes a
+	///     skip.
+	/// </summary>
 	private static RunSettings Hunt(HuntMedal goal, LevelPool pool)
 	{
 		return new RunSettings { DurationMs = _hourMs, PenaltyTimeMs = _fiveMinutesMs, Goal = goal, Pool = pool };

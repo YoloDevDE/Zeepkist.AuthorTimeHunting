@@ -222,6 +222,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_ticked = false;
 	}
 
+	/// <summary>Another level is up next than the one shown: it is asked for again.</summary>
+	public void RefreshNext()
+	{
+		_next = null;
+	}
+
 	public void Hide()
 	{
 		_view = null;
@@ -270,7 +276,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect screen = UiScreen.Full(gui);
 		float text = gui.Style.Layout.TextSize;
 
-		_next ??= NextLevelView.From(_run);
+		_next ??= _run.Next();
 
 		gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
 
@@ -461,10 +467,21 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.Goal), _next.TargetTime,
 			Color.Zeepkist.Medal.AuthorText, size);
-		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.SkipMedal), _next.SkipTime, Color.Zeepkist.Medal.Gold,
-			size);
+		DrawNextSkip(gui, side, size);
 		side.Space(1f);
 		Left(gui, _prepare, Color.Style.Status.Positive, side.Row(_statusSize), size * _statusSize);
+	}
+
+	/// <summary>The next level's free skip medal, if the hunt has one.</summary>
+	private void DrawNextSkip(ImGui gui, UiColumn side, float size)
+	{
+		if (!_next.HasSkipMedal)
+		{
+			return;
+		}
+
+		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.SkipMedal), _next.SkipTime, Color.Zeepkist.Medal.Gold,
+			size);
 	}
 
 	/// <summary>The card's solid panel, and the level's whole picture across its top. Just the panel without one.</summary>
@@ -542,14 +559,20 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		ImRect row = body.Row(_medalRows);
 		ImRect medals = new(row.X + row.W * (1f - _medalsWidth) * 0.5f, row.Y, row.W * _medalsWidth, row.H);
+		int columns = view.HasSkipMedal ? 3 : 2;
 
-		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, 3), _medals.Of(view.Goal), view.AuthorMedalsBefore,
+		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, columns), _medals.Of(view.Goal), view.AuthorMedalsBefore,
 			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
-		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, 3), _medals.Of(view.SkipMedal), view.GoldMedalsBefore,
-			view.GoldMedals, Color.Zeepkist.Medal.Gold);
-		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, 2, 3), view);
-
+		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, columns - 1, columns), view);
 		DrawClock(gui, body.Row(_scoreSize), view);
+
+		if (!view.HasSkipMedal)
+		{
+			return;
+		}
+
+		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, columns), _medals.Of(view.SkipMedal), view.GoldMedalsBefore,
+			view.GoldMedals, Color.Zeepkist.Medal.Gold);
 	}
 
 	/// <summary>
@@ -570,7 +593,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect face = new(row.X + (row.W - width) * 0.5f, row.Y + (row.H - height) * 0.5f, width, height);
 
 		UiSegments.Draw(gui, face, clock, Color32.Lerp(Color.Style.Text.Default, colour, glow),
-			Color.Style.Surface.Track);
+			Color.Style.Surface.Segment);
 		DrawChange(gui, face, ChangeText(view.TimeChangeMs), colour, eased);
 	}
 
@@ -598,7 +621,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		float x = Mathf.Lerp(face.Right + face.H * 0.4f, face.Center.x - width * 0.5f, eased);
 
 		UiSegments.Draw(gui, new ImRect(x, face.Y + (face.H - height) * 0.5f, width, height), text,
-			Faded(colour, 1f - eased), Faded(Color.Style.Surface.Track, 1f - eased));
+			Faded(colour, 1f - eased), Faded(Color.Style.Surface.Segment, 1f - eased));
 	}
 
 	private static string Clock(double milliseconds)
@@ -641,7 +664,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect face = new(rect.X, rect.Y + (rect.H - height) * 0.5f, UiSegments.Width(digits, height), height);
 
 		UiSegments.Draw(gui, face, digits, Color32.Lerp(Tint(count, colour), Color.Style.Surface.White, glow),
-			Color.Style.Surface.Track);
+			Color.Style.Surface.Segment);
 		DrawChange(gui, face, change, colour, eased);
 	}
 

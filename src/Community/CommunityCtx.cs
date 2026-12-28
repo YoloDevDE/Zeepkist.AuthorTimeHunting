@@ -19,11 +19,20 @@ namespace AuthorTimeHunting.Community;
 /// </summary>
 public class CommunityCtx
 {
+	/// <summary>A run time this far under the one seen before is a new attempt, not a ghost's lag.</summary>
+	private const float _newAttemptSeconds = 0.5f;
+
 	/// <summary>What the first places among a level's medals score on the fixed point table. Every place after scores 1.</summary>
 	private static readonly int[] _fixedPoints = [10, 8, 6, 5, 4, 3, 2];
 
+	/// <summary>How long overtime waits, once nobody can beat the target, for a finish still on its way here.</summary>
+	private static readonly TimeSpan _finishGrace = TimeSpan.FromSeconds(1);
+
 	/// <summary>Every player's chat color as last seen, so it stays on the board and in the messages after they leave.</summary>
 	private readonly Dictionary<ulong, Color> _chatColors = new();
+
+	/// <summary>Who started an attempt after the clock ran out: their times no longer count.</summary>
+	private readonly HashSet<ulong> _lateRacers = [];
 
 	/// <summary>The best time of each player with the medal on the level being raced, by Steam id.</summary>
 	private readonly Dictionary<ulong, float> _levelTimes = new();
@@ -48,17 +57,29 @@ public class CommunityCtx
 
 	private TimeSpan _banked;
 
+	/// <summary>When a racer in overtime could last still beat the target.</summary>
+	private DateTime _beatableAt;
+
 	/// <summary>What time gains put on the clock, and skip penalties took off it.</summary>
 	private int _bonusMs;
 
+	/// <summary>How many levels the host wrote off as broken.</summary>
+	private int _broken;
+
 	/// <summary>The level being raced and what the level pool knew of it, for the medal any time earns on it.</summary>
 	private LevelItem _drawn;
+
+	/// <summary>The attempts that ran as the clock ran out, by Steam id, with the longest run time seen.</summary>
+	private Dictionary<ulong, float> _lastAttempts = new();
 
 	private LevelScriptableObject _level;
 
 	private TimeSpan _levelStartedAt;
 
 	private int _penaltyMs;
+
+	/// <summary>The time of the medal the rules price a skip of the level being raced by, in seconds.</summary>
+	private double _penaltyTime;
 
 	private DateTime? _runningSince;
 
@@ -72,6 +93,9 @@ public class CommunityCtx
 	}
 
 	public RunSettings Settings { get; }
+
+	/// <summary>Something else than ATH added a level to a hunt on random levels: nobody earns trophies in it.</summary>
+	public bool Invalid { get; set; }
 
 	/// <summary>Where the level being raced sits in the lobby's playlist.</summary>
 	public int PlaylistIndex { get; set; }
@@ -112,7 +136,7 @@ public class CommunityCtx
 	public bool Paused { get; set; }
 
 	/// <summary>The clock ran out while a racer could still beat the target: the hunt holds until nobody can.</summary>
-	public bool Overtime { get; set; }
+	public bool Overtime { get; private set; }
 
 	public int FreeSkips { get; private set; }
 
@@ -121,6 +145,12 @@ public class CommunityCtx
 
 	/// <summary>The skips that cost the penalty.</summary>
 	public int Penalties { get; private set; }
+
+	/// <summary>What a penalty skip of the level being raced would cost right now.</summary>
+	public int NextPenaltyMs => Settings.PenaltyAt(_penaltyTime, Remaining.TotalMilliseconds);
+
+	/// <summary>What the last penalty skip cost.</summary>
+	public int LastPenaltyMs { get; private set; }
 
 	/// <summary>The levels the team took: one medal on a level takes it for everyone.</summary>
 	public int TeamScore => _taken.Count;
@@ -176,7 +206,9 @@ public class CommunityCtx
 	/// <summary>Whether the targets or the levels the hunt was set to end after are in. The level being raced counts.</summary>
 	public bool HasReachedEnd =>
 		(Settings.EndTargets > 0 && TeamScore >= Settings.EndTargets)
-		|| (Settings.EndLevels > 0 && LevelsPlayed >= Settings.EndLevels);
+		|| (Settings.EndLevels > 0 && LevelsPlayed + CountedBroken >= Settings.EndLevels);
+
+	private int CountedBroken => Settings.EndCountsBroken ? _broken : 0;
 
 	/// <summary>
 	///     Runs the level's time while <paramref name="racing" />, and the hunt's clock too unless the team has the
@@ -194,6 +226,7 @@ public class CommunityCtx
 		FollowRace(false);
 		_banked = _levelStartedAt;
 		LevelsPlayed--;
+		_broken++;
 	}
 
 	/// <summary><paramref name="drawn" /> is what the level pool knew of the level, or null.</summary>
@@ -210,6 +243,7 @@ public class CommunityCtx
 		TargetTime = RunSettings.TimeOf(Settings.Goal, level, drawn);
 		SkipTime = Settings.HasSkipMedal ? RunSettings.TimeOf(Settings.SkipMedal, level, drawn) : 0d;
 		BonusTime = RunSettings.TimeOf(Settings.BonusMedal, level, drawn);
+		_penaltyTime = Settings.PenaltyMedalTime(level);
 		LevelBest = 0f;
 		LevelBonusPaid = false;
 		SnipeEndsAt = null;
@@ -324,7 +358,8 @@ public class CommunityCtx
 				break;
 			case SkipKind.Penalty:
 				Penalties++;
-				_penaltyMs += Settings.PenaltyTimeMs;
+				LastPenaltyMs = NextPenaltyMs;
+				_penaltyMs += LastPenaltyMs;
 				break;
 		}
 
@@ -436,28 +471,95 @@ public class CommunityCtx
 		return _played.Contains(levelUid);
 	}
 
-	/// <summary>
-	///     Whether a racer on the level can still drive under the target: alive, and the run not past it yet. The
-	///     other players' runs come from their ghosts, the host's own from the race timer.
-	/// </summary>
-	public bool CanStillBeTaken()
+	/// <summary>Starts overtime if an attempt running now can still beat the target. Only these attempts count from here on.</summary>
+	public bool StartOvertime()
 	{
-		if (GameStateObserver.IsRacing && GameStateObserver.RunTime > 0f
-		                               && Reaches(GameStateObserver.RunTime, TargetTime))
+		_lastAttempts = RunTimes();
+		int beatable = _lastAttempts.Values.Count(CanBeatTarget);
+		Logger.LogInfo(
+			$"CommunityCtx: The clock ran out, {beatable} of {_lastAttempts.Count} attempts can still beat the target.");
+
+		if (beatable == 0)
 		{
-			return true;
+			return false;
 		}
 
-		return ZeepkistNetwork.PlayerList.Any(player => player.Zeepkist != null && !player.Zeepkist.isDead
-		                                                                        && player.Zeepkist.displayRuntime > 0f &&
-		                                                                        Reaches(player.Zeepkist.displayRuntime,
-			                                                                        TargetTime));
+		Overtime = true;
+		_beatableAt = DateTime.UtcNow;
+
+		return true;
+	}
+
+	/// <summary>
+	///     Whether overtime goes on: an attempt from before the clock ran out can still beat the target. A crash or a
+	///     respawn ends that attempt.
+	/// </summary>
+	public bool HoldsOvertime()
+	{
+		Dictionary<ulong, float> running = RunTimes();
+
+		_lastAttempts = _lastAttempts.Where(attempt => StillRuns(attempt, running))
+			.ToDictionary(attempt => attempt.Key, attempt => Math.Max(attempt.Value, running[attempt.Key]));
+		_lateRacers.UnionWith(running.Keys.Where(steamId => !_lastAttempts.ContainsKey(steamId)));
+
+		if (_lastAttempts.Values.Any(CanBeatTarget))
+		{
+			_beatableAt = DateTime.UtcNow;
+		}
+
+		return DateTime.UtcNow - _beatableAt < _finishGrace;
 	}
 
 	/// <summary>The lobby's times.</summary>
 	private static List<LeaderboardItem> Leaderboard()
 	{
 		return (ZeepkistNetwork.Leaderboard ?? []).ToList();
+	}
+
+	/// <summary>How long every attempt on the level has been running, by Steam id. Nothing for who crashed or waits.</summary>
+	private static Dictionary<ulong, float> RunTimes()
+	{
+		Dictionary<ulong, float> times = new();
+
+		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
+		{
+			float time = RunTimeOf(player);
+
+			if (time <= 0f)
+			{
+				continue;
+			}
+
+			times[player.SteamID] = time;
+		}
+
+		return times;
+	}
+
+	/// <summary>The other players' run times come from their ghosts, the host's own from the race timer.</summary>
+	private static float RunTimeOf(ZeepkistNetworkPlayer player)
+	{
+		if (player.Zeepkist != null && player.Zeepkist.isDead)
+		{
+			return 0f;
+		}
+
+		if (player.IsLocal)
+		{
+			return GameStateObserver.IsRacing ? (float)GameStateObserver.RunTime : 0f;
+		}
+
+		return player.Zeepkist == null ? 0f : player.Zeepkist.displayRuntime;
+	}
+
+	private static bool StillRuns(KeyValuePair<ulong, float> attempt, Dictionary<ulong, float> running)
+	{
+		return running.TryGetValue(attempt.Key, out float time) && time > attempt.Value - _newAttemptSeconds;
+	}
+
+	private bool CanBeatTarget(float time)
+	{
+		return Reaches(time, TargetTime);
 	}
 
 	private void FollowLevel(bool racing)
@@ -513,10 +615,13 @@ public class CommunityCtx
 		return Settings.TiesCount ? time <= medal : time < medal;
 	}
 
-	/// <summary>A time driven on this level: on the board, and not the one left there from the level before.</summary>
+	/// <summary>
+	///     A time driven on this level: on the board, not the one left there from the level before, and not from an
+	///     attempt that started in overtime.
+	/// </summary>
 	private bool IsFresh(LeaderboardItem entry)
 	{
-		if (entry.SteamID == 0 || entry.Time <= 0f)
+		if (entry.SteamID == 0 || entry.Time <= 0f || _lateRacers.Contains(entry.SteamID))
 		{
 			return false;
 		}

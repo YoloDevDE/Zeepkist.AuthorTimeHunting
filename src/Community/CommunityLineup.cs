@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Start;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
 using ZeepkistNetworking;
@@ -34,6 +35,17 @@ public class CommunityLineup
 	public int NextIndex { get; private set; } = -1;
 
 	private CommunityCtx Ctx => _community.Ctx;
+
+	/// <summary>The next level for the lobby to see, or null while it is still being drawn.</summary>
+	public NextLevelView Upcoming()
+	{
+		if (NextLevel == null || (Ctx.Settings.RandomPlaylist && !IsWaiting()))
+		{
+			return null;
+		}
+
+		return NextLevelView.Of(NextLevel, _community.RandomLevels.Drawn(NextLevel.UID), Ctx.Settings);
+	}
 
 	/// <summary>Whether <paramref name="loaded" /> is the level waiting after the one being raced.</summary>
 	public bool IsNext(LevelScriptableObject loaded)

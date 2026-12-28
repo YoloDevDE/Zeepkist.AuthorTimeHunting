@@ -1,14 +1,19 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Start;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
+using BepInEx.Configuration;
 using UnityEngine;
 using ZeepkistClient;
 using ZeepSDK.Chat;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Community;
 
@@ -19,6 +24,9 @@ namespace AuthorTimeHunting.Community;
 public class CommunityBroadcast
 {
 	private const string _chatName = "ATH";
+
+	/// <summary>How much of the lobby has to vote to skip a level. The server's own default is everyone.</summary>
+	private const int _votePercent = 50;
 
 	/// <summary>How many of the players who took the level the server message names; the rest is a count.</summary>
 	private const int _levelNameCount = 5;
@@ -38,14 +46,26 @@ public class CommunityBroadcast
 
 	private static readonly Color32 _levelName = Color.HudStyle.Text.LevelName;
 
+	/// <summary>What the game takes out of a lobby's name.</summary>
+	private static readonly Regex _notInLobbyName = new(@"['""\\/]");
+
 	private readonly CommunityCtx _ctx;
+
+	private readonly string _ruleCode;
+
+	/// <summary>The details last sent. A message only carries them again once they changed.</summary>
+	private string _lastDetails;
 
 	/// <summary>The server message last sent. Each one is a chat command, so an unchanged one is not sent again.</summary>
 	private string _lastMessage;
 
-	public CommunityBroadcast(CommunityCtx ctx)
+	/// <summary>The championship points are the hunt's, not the lobby's own.</summary>
+	private bool _ownsPoints;
+
+	public CommunityBroadcast(CommunityCtx ctx, string ruleCode)
 	{
 		_ctx = ctx;
+		_ruleCode = ruleCode;
 	}
 
 	/// <summary>
@@ -56,7 +76,10 @@ public class CommunityBroadcast
 	public void Open()
 	{
 		ZeepkistNetwork.CustomLeaderBoard_SetSmallLeaderboardSortingMethod(false);
+		_ownsPoints = true;
 		SyncPoints();
+		OpenVotes();
+		NameLobby();
 
 		if (_ctx.Settings.IsFree4All)
 		{
@@ -69,6 +92,28 @@ public class CommunityBroadcast
 		     + "One medal takes the level for the whole team.");
 	}
 
+	/// <summary>
+	///     Every player's championship points back to zero after the hunt. Only once: what the lobby scores afterwards
+	///     is its own.
+	/// </summary>
+	public void ResetPoints()
+	{
+		if (!_ownsPoints)
+		{
+			return;
+		}
+
+		_ownsPoints = false;
+
+		if (!ZeepkistNetwork.IsMasterClient)
+		{
+			return;
+		}
+
+		ZeepkistNetwork.ResetChampionshipPoints(false);
+		Logger.LogInfo("CommunityBroadcast: The hunt's points are off the leaderboard.");
+	}
+
 	/// <summary>Takes the hunt's message down.</summary>
 	public void Close()
 	{
@@ -79,7 +124,7 @@ public class CommunityBroadcast
 			return;
 		}
 
-		SendServerMessage("/servermessage remove");
+		SendCommand("/servermessage remove");
 	}
 
 	/// <summary>
@@ -89,12 +134,41 @@ public class CommunityBroadcast
 	public void Resend()
 	{
 		_lastMessage = null;
+		_lastDetails = null;
 	}
 
-	/// <summary>Sends the server message again if anything on it has changed.</summary>
-	public void Refresh()
+	/// <summary>
+	///     The name for a multiplayer hunt's lobby: the one in the settings, or its default when that is blank, and the
+	///     rule code behind it, so the room list says what is played.
+	/// </summary>
+	public static string LobbyName(string ruleCode)
 	{
-		CommunityMessage message = new()
+		return $"{BaseLobbyName()} - {ruleCode}";
+	}
+
+	/// <summary>The hunt as it stands, hidden, for a player who joined after its details were last sent.</summary>
+	public string Hidden(NextLevelView next)
+	{
+		return Current(next).Hidden();
+	}
+
+	/// <summary>
+	///     Sends the server message again if anything on it has changed, with the details only when they did.
+	///     <paramref name="next" /> is the level up next, or null.
+	/// </summary>
+	public void Refresh(NextLevelView next)
+	{
+		CommunityMessage message = Current(next);
+		string details = message.Details();
+
+		message.Brief = details == _lastDetails;
+		_lastDetails = details;
+		ShowMessage(message.Write());
+	}
+
+	private CommunityMessage Current(NextLevelView next)
+	{
+		return new CommunityMessage
 		{
 			Goal = _ctx.LevelGoal,
 			TargetTime = _ctx.TargetTime,
@@ -108,10 +182,14 @@ public class CommunityBroadcast
 			NextLevel = TimeToNextLevel(),
 			Paused = _ctx.Paused,
 			NextSkip = _ctx.NextSkip(),
-			PenaltyMs = _ctx.Settings.PenaltyTimeMs,
+			PenaltyMs = _ctx.NextPenaltyMs,
 			Golds = _ctx.Golds,
 			Penalties = _ctx.Penalties,
 			LevelMedalists = _ctx.LevelMedalistIds,
+			FixedPlaylist = !_ctx.Settings.RandomPlaylist,
+			Invalid = _ctx.Invalid,
+			RuleCode = _ruleCode,
+			Next = next,
 			Leaders = LevelLines(),
 			LevelNumber = _ctx.LevelCount,
 			HasSkipMedal = _ctx.Settings.HasSkipMedal,
@@ -122,21 +200,26 @@ public class CommunityBroadcast
 			Free4All = _ctx.Settings.IsFree4All,
 			Points = Points()
 		};
-
-		ShowMessage(message.Write());
 	}
 
+	/// <summary>Every level starts with a whole message, so whoever missed one is right again.</summary>
 	public void LevelStarted()
 	{
+		Resend();
 		SyncPoints();
-		Chat($"{CommunityMessage.Tinted(_dim, $"Level {_ctx.LevelCount}")} "
-		     + $"<b>{CommunityMessage.Tinted(_levelName, _ctx.LevelName)}</b> - {Medal(_ctx.LevelGoal)} "
-		     + TimeFormatter.FormatTime(_ctx.TargetTime));
+		LevelChat($"{CommunityMessage.Tinted(_dim, $"Level {_ctx.LevelCount}")} "
+		          + $"<b>{CommunityMessage.Tinted(_levelName, _ctx.LevelName)}</b> - {Medal(_ctx.LevelGoal)} "
+		          + TimeFormatter.FormatTime(_ctx.TargetTime));
 	}
 
 	/// <summary>A player who joins mid-hunt keeps the medals or points of an earlier visit.</summary>
 	public void PlayerJoined(ZeepkistNetworkPlayer player)
 	{
+		if (!_ownsPoints)
+		{
+			return;
+		}
+
 		ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(player.SteamID, ScoreOf(player.SteamID), 0, false);
 	}
 
@@ -155,11 +238,11 @@ public class CommunityBroadcast
 
 		if (opensSnipe && _ctx.Settings.SnipeSeconds > 0)
 		{
-			Chat($"{taken} - {CommunityMessage.Tinted(_alert, $"{_ctx.Settings.SnipeSeconds} s to snipe")}");
+			LevelChat($"{taken} - {CommunityMessage.Tinted(_alert, $"{_ctx.Settings.SnipeSeconds} s to snipe")}");
 			return;
 		}
 
-		Chat($"{taken} {CommunityMessage.Tinted(_dim, TakenNote(score))}");
+		LevelChat($"{taken} {CommunityMessage.Tinted(_dim, TakenNote(score))}");
 	}
 
 	/// <summary>Puts a Free4All level's points on the leaderboard and says who scored what. Nothing for a level nobody took.</summary>
@@ -177,12 +260,19 @@ public class CommunityBroadcast
 				_ctx.PointsFor(place, standings.Count), false);
 		}
 
-		Chat($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", ScoredNames(standings, standings.Count))}");
+		LevelChat($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", ScoredNames(standings, standings.Count))}");
 	}
 
-	public void NextLevel()
+	/// <summary>Names the level up next in the chat: the server takes no server message until it is raced.</summary>
+	public void NextLevel(NextLevelView next)
 	{
-		Chat("Next level");
+		if (next == null)
+		{
+			LevelChat("Preparing next map");
+			return;
+		}
+
+		LevelChat(CommunityMessage.PreparingNext(next));
 	}
 
 	/// <summary>Says what leaving a level without the target cost the team. A level the team took says nothing.</summary>
@@ -191,28 +281,28 @@ public class CommunityBroadcast
 		switch (kind)
 		{
 			case SkipKind.Gold:
-				Chat($"Skipped for free - the team has the {_ctx.Settings.SkipName}");
+				LevelChat($"Consolation Skip - free, the team has the {_ctx.Settings.SkipName}");
 				break;
 			case SkipKind.FreeSkip:
-				Chat($"Free skip used - {_ctx.FreeSkips} left");
+				LevelChat($"Free skip used - {_ctx.FreeSkips} left");
 				break;
 			case SkipKind.Penalty:
-				Chat($"Skipped - {_ctx.Settings.PenaltyTimeMs / 1000} s off the clock");
+				LevelChat($"Skipped - {_ctx.LastPenaltyMs / 1000} s off the clock");
 				break;
 			case SkipKind.None:
-				Chat("Skipped");
+				LevelChat("Skipped");
 				break;
 		}
 	}
 
 	public void BonusPaid()
 	{
-		Chat($"{RunSettings.NameOf(_ctx.Settings.BonusMedal)} taken - time back on the clock");
+		LevelChat($"{RunSettings.NameOf(_ctx.Settings.BonusMedal)} taken - time back on the clock");
 	}
 
 	public void OvertimeStarted()
 	{
-		Chat("Time is up - overtime while someone can still beat the target");
+		Chat("Time is up - overtime for the runs still going. A respawn ends yours");
 	}
 
 	public void Broken()
@@ -239,7 +329,9 @@ public class CommunityBroadcast
 		Chat($"<b>Hunt over</b> - {ResultText()}{titled}");
 		ShowMessage(new CommunityMessage
 		{
-			Result = $"{_ctx.LevelsPlayed} levels played",
+			Result = $"{_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")} played",
+			RuleCode = _ruleCode,
+			LevelMedalists = _ctx.LevelMedalistIds,
 			TeamScore = _ctx.TeamScore,
 			Goal = _ctx.Settings.Goal,
 			Leaders = leaders,
@@ -336,14 +428,14 @@ public class CommunityBroadcast
 	{
 		if (!_ctx.Settings.IsFree4All)
 		{
-			return $"the team took <b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed} levels";
+			return $"the team took <b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")}";
 		}
 
 		CommunityScore winner = _ctx.Standings(1).FirstOrDefault();
 
 		if (winner == null)
 		{
-			return $"nobody scored in {_ctx.LevelsPlayed} levels";
+			return $"nobody scored in {_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")}";
 		}
 
 		return $"{PlayerName(winner.SteamId, winner.Name)} wins with <b>{winner.Points}</b> points";
@@ -442,12 +534,53 @@ public class CommunityBroadcast
 		}
 	}
 
+	/// <summary>A line about the level, which ATH's own HUD shows too: a player with the mod need not read it.</summary>
+	private static void LevelChat(string message)
+	{
+		Chat(CommunityMessage.LevelChatMark + message);
+	}
+
 	private static void Chat(string message)
 	{
+		Logger.LogInfo($"CommunityBroadcast: {RichText.Plain(message)}");
 		ZeepkistNetwork.SendCustomChatMessage(true, 0, CommunityMessage.Tinted(_text, message), _chatName);
 	}
 
-	private static void SendServerMessage(string command)
+	private static string BaseLobbyName()
+	{
+		ConfigEntry<string> entry = Plugin.Instance.MyConfig.LobbyName;
+		string name = _notInLobbyName.Replace(entry.Value, "").Trim();
+
+		return name.Length == 0 ? (string)entry.DefaultValue : name;
+	}
+
+	/// <summary>Puts this hunt's code into the name of a lobby ATH opened. Any other lobby keeps the name its host gave it.</summary>
+	private void NameLobby()
+	{
+		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
+
+		if (lobby?.Name == null || !lobby.Name.StartsWith(BaseLobbyName()))
+		{
+			return;
+		}
+
+		lobby.UpdateName(LobbyName(_ruleCode));
+		Logger.LogInfo($"CommunityBroadcast: The lobby is named '{lobby.Name}'.");
+	}
+
+	/// <summary>Lets the lobby vote a level away with the game's own vote skip, which the server counts.</summary>
+	private static void OpenVotes()
+	{
+		if (!Plugin.Instance.MyConfig.EnableVoteSkip.Value)
+		{
+			return;
+		}
+
+		SendCommand("/vs on");
+		SendCommand($"/vs % {_votePercent}");
+	}
+
+	private static void SendCommand(string command)
 	{
 		if (!GameStateObserver.IsInOnlineLobby)
 		{
@@ -480,6 +613,6 @@ public class CommunityBroadcast
 		}
 
 		_lastMessage = message;
-		SendServerMessage($"/servermessage white 0 {message}");
+		SendCommand($"/servermessage white 0 {message}");
 	}
 }

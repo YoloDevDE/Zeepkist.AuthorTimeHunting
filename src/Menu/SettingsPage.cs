@@ -1,6 +1,3 @@
-using AuthorTimeHunting.Commands;
-using AuthorTimeHunting.Developer;
-using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -9,7 +6,7 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.Menu;
 
-/// <summary>The Settings page both ATH menus share: every entry of the plugin's config and the reset.</summary>
+/// <summary>The Settings page both ATH menus share: the settings, the switch that turns ATH off and the reset.</summary>
 public class SettingsPage
 {
 	/// <summary>How long the reset button waits for the second click that makes it delete.</summary>
@@ -17,8 +14,6 @@ public class SettingsPage
 
 	/// <summary>How wide the prompt before turning ATH off is, in rows.</summary>
 	private const float _promptRows = 30f;
-
-	private const float _headingRows = 0.85f;
 
 	private const string _resetLabel = "Reset All Progress";
 
@@ -28,21 +23,15 @@ public class SettingsPage
 	private const string _nothingPointed = "Point at a setting to read what it does. LB and RB on the controller "
 	                                       + "switch the tabs.";
 
-	private const string _hudText = "The HUD has many settings that only make sense while you see them work, so it "
-	                                + "is set up in the HUD Editor: a made-up hunt on the level you are on, buttons "
-	                                + "that simulate what a hunt comes to, and Quick Edit to click each HUD element and "
-	                                + "set it up. During a hunt, Quick Edit is also in the ATH dropdown's UI menu. The "
-	                                + "game's mod settings list the same HUD settings, always in step with these.";
-
 	private static readonly SettingsTab[] _tabs =
-		[SettingsTab.General, SettingsTab.Sound, SettingsTab.Hud, SettingsTab.Community, SettingsTab.Developer];
+		[SettingsTab.General, SettingsTab.Sound, SettingsTab.Hotkeys, SettingsTab.Developer];
 
 	/// <summary>The settings on the left, what the pointed one does on the right.</summary>
 	private readonly UiDescribedPage _page = new();
 
 	private readonly UiTabs _tabBar = new();
 
-	/// <summary>ATH enabled was unticked: the page asks first, since turning off closes the menu.</summary>
+	/// <summary>ATH was switched to Disabled: the page asks first, since turning off closes the menu.</summary>
 	private bool _confirmingOff;
 
 	/// <summary>The prompt just opened: its first button takes the focus.</summary>
@@ -88,7 +77,7 @@ public class SettingsPage
 	/// <summary>The tabs, then the settings of the open one in the folder under them.</summary>
 	private bool DrawSettings(ImGui gui, PluginConfig config)
 	{
-		_tab = _tabBar.Begin(gui, _tabs, _tab, TabName);
+		_tab = _tabBar.Begin(gui, _tabs, _tab, tab => tab.ToString());
 
 		bool reset = DrawTab(gui, config);
 
@@ -97,83 +86,27 @@ public class SettingsPage
 		return reset;
 	}
 
-	/// <summary>The settings of the open tab. Only General resets the progress.</summary>
+	/// <summary>The settings of the open tab. Only General turns ATH off and resets the progress.</summary>
 	private bool DrawTab(ImGui gui, PluginConfig config)
 	{
-		switch (_tab)
-		{
-			case SettingsTab.Sound:
-				SoundControls.Draw(gui, config);
-				return false;
-			case SettingsTab.Hud:
-				DrawAdjustUi(gui);
-				return false;
-			case SettingsTab.Community:
-				UiFields.Toggle(gui, "Hide Server Message", config.HideServerMessage);
-				UiFields.Toggle(gui, "Count Manual Levels", config.CountManualLevels);
-				UiFields.Toggle(gui, "Debug Whispers", config.DebugWhispers);
-				return false;
-			case SettingsTab.Developer:
-				UiFields.Toggle(gui, "Debug Logs", config.DebugLogs);
-				DevModeSettings.Draw(gui);
-				Heading(gui, "DO NOT TOUCH! Only if you know what you are doing!");
-				UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl);
-				UiFields.Text(gui, "GTR URL", config.GtrUrl);
-				return false;
-			default:
-				return DrawGeneral(gui, config);
-		}
-	}
+		SettingsRows.Draw(gui, _tab);
 
-	private static string TabName(SettingsTab tab)
-	{
-		return tab switch
+		if (_tab != SettingsTab.General)
 		{
-			SettingsTab.Hud => "HUD",
-			_ => tab.ToString()
-		};
-	}
-
-	/// <summary>Why the HUD is set up in Adjust UI only, and the button that opens it.</summary>
-	private static void DrawAdjustUi(ImGui gui)
-	{
-		UiText.Paragraph(gui, _hudText, Color.Style.Text.Default);
-
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Open HUD Editor",
-			    Color.Style.Action.Resume))
-		{
-			return;
+			return false;
 		}
 
-		AthRequests.AdjustUi();
-	}
-
-	private bool DrawGeneral(ImGui gui, PluginConfig config)
-	{
+		UiFields.Group(gui, "MOD");
 		DrawEnabled(gui, config);
-		UiFields.Toggle(gui, "Quick Reset", config.QuickReset);
-		UiFields.Toggle(gui, "Show Tutorial", config.ShowTutorial);
-		UiFields.Toggle(gui, "Autostart", config.Autostart);
-		UiFields.Slider(gui, "Autostart Countdown", config.AutostartSeconds, 5, PluginConfig.MinAutostartSeconds,
-			PluginConfig.MaxAutostartSeconds, " s");
-		UiFields.Toggle(gui, "Enable Button to Skip to Recap", config.RecapSkip);
-		UiFields.Toggle(gui, "Enable Next Tier Button", config.RecapNextTier);
-		UiFields.Key(gui, "HUD Editor Key", config.HudEditorKey);
-		gui.AddSpacing();
 
 		return DrawReset(gui);
 	}
 
-	private static void Heading(ImGui gui, string title)
-	{
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), title);
-	}
-
-	/// <summary>Unticking it does not turn ATH off yet: it opens the prompt that asks first.</summary>
+	/// <summary>Disabled does not turn ATH off yet: it opens the prompt that asks first.</summary>
 	private void DrawEnabled(ImGui gui, PluginConfig config)
 	{
-		if (UiFields.Toggle(gui, "ATH enabled", config.Enabled.Value, config.Enabled.Description.Description))
+		if (UiFields.Switch(gui, SettingsRows.EnabledLabel, config.Enabled.Value,
+			    config.Enabled.Description.Description))
 		{
 			return;
 		}
@@ -192,8 +125,8 @@ public class SettingsPage
 		float pad = UiMetrics.Gap(gui) * 2f;
 		float width = Mathf.Min(view.W, gui.GetRowHeight() * _promptRows);
 		float text = gui.Style.Layout.TextSize;
-		string message = "Are you sure? The menu will close, and ATH stays off until you turn it on again in the "
-		                 + "General Mod Settings.";
+		string message = "Are you sure? The menu will close, and ATH stays off until you enable it again in the "
+		                 + "game's mod settings.";
 		float words = UiText.WrappedHeight(gui, message, text, width - pad * 2f);
 		float button = UiMetrics.ButtonHeight(gui);
 		float title = gui.GetRowHeight() * 1.6f;
@@ -243,8 +176,6 @@ public class SettingsPage
 	/// <summary>Deletes every recorded run. The first click only arms it; the second, within a few seconds, deletes.</summary>
 	private bool DrawReset(ImGui gui)
 	{
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), "PROGRESS");
-
 		bool armed = Time.unscaledTime < _resetArmedUntil;
 		string label = armed ? "Click again to delete every run" : _resetLabel;
 		ImRect button = UiMetrics.ButtonRow(gui);

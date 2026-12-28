@@ -8,7 +8,9 @@ using Imui.Controls;
 using Imui.Core;
 using Imui.IO.Events;
 using Imui.Style;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace AuthorTimeHunting.UI.Toolkit;
 
@@ -20,6 +22,18 @@ namespace AuthorTimeHunting.UI.Toolkit;
 public static class UiFields
 {
 	private const string _pressKey = "Press a key";
+
+	/// <summary>How tall a group's heading is, in rows.</summary>
+	private const float _groupRows = 0.85f;
+
+	/// <summary>How wide the number after a slider is, in heights of its row.</summary>
+	private const float _numberRows = 4f;
+
+	/// <summary>The most options a row shows side by side; one with more opens as a dropdown.</summary>
+	private const int _maxSideBySide = 2;
+
+	/// <summary>How wide a switch is, in heights of its row.</summary>
+	private const float _switchRows = 1.3f;
 
 	/// <summary>Whether each disabled part drawn now is disabled: the rows inside the innermost decide.</summary>
 	private static readonly Stack<bool> _disabled = new();
@@ -40,6 +54,11 @@ public static class UiFields
 	private static uint _takingKey;
 
 	private static int _keyFrame = -1;
+
+	/// <summary>The number field being typed in, and what is typed so far.</summary>
+	private static uint _numberField;
+
+	private static string _numberText = "";
 
 	/// <summary>The described row under the pointer or the focus this frame, or null. The page clears it each frame.</summary>
 	public static (string Label, string Description)? Pointed { get; set; }
@@ -64,6 +83,55 @@ public static class UiFields
 	{
 		gui.EndReadOnly();
 		_disabled.Pop();
+	}
+
+	/// <summary>A small heading over the rows of one group.</summary>
+	public static void Group(ImGui gui, string title)
+	{
+		gui.AddSpacing();
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, _groupRows), title);
+	}
+
+	/// <summary>
+	///     A label and a switch: blue and Enabled, or gray and Disabled. A click or A flips it; with the controller,
+	///     left is off and right is on.
+	/// </summary>
+	public static bool Switch(ImGui gui, string label, bool value, string description)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		float gap = gui.Style.Layout.InnerSpacing;
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W) - gap, gap, out ImRect valueRect);
+		ImRect track = valueRect.TakeLeft(row.H * _switchRows, gui.Style.Layout.InnerSpacing * 2f, out ImRect word);
+		uint id = gui.GetNextControlId();
+
+		Register(id, row);
+		UiSounds.Add(id);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, description);
+
+		bool pressed = gui.InvisibleButton(id, valueRect) || UiFocus.Accepted(id);
+		int nudge = UiFocus.Nudge(id);
+
+		DrawSwitch(gui, track, value);
+		UiText.Left(gui, value ? "Enabled" : "Disabled", Disabled ? Color.Style.Text.Muted : Color.Style.Text.Default, word);
+
+		if (nudge != 0)
+		{
+			return nudge > 0;
+		}
+
+		return pressed && !Disabled ? !value : value;
+	}
+
+	/// <summary>Whether the hotkey was pressed this frame, and not into a text field or to become a hotkey itself.</summary>
+	public static bool Pressed(ImGui gui, ConfigEntry<KeyCode> hotkey)
+	{
+		if (hotkey.Value == KeyCode.None || !Input.GetKeyDown(hotkey.Value))
+		{
+			return false;
+		}
+
+		return !TakingKey && !UiFocus.Typing(gui) && !TypingInGame();
 	}
 
 	public static void Toggle(ImGui gui, string label, ConfigEntry<bool> entry)
@@ -192,12 +260,32 @@ public static class UiFields
 	/// </summary>
 	public static void Resettable(ImGui gui, ConfigEntryBase[] entries, Action draw)
 	{
+		if (!Resettable(gui, entries.Any(entry => !Equals(entry.BoxedValue, entry.DefaultValue)), draw))
+		{
+			return;
+		}
+
+		foreach (ConfigEntryBase entry in entries)
+		{
+			entry.BoxedValue = entry.DefaultValue;
+		}
+	}
+
+	/// <summary>
+	///     A row <paramref name="draw" /> lays out, narrowed by a reset button at its right that only shows while the
+	///     row is <paramref name="changed" />. Says whether it was pressed.
+	/// </summary>
+	public static bool Resettable(ImGui gui, bool changed, Action draw)
+	{
 		float width = gui.GetLayoutWidth();
 		float button = UiMetrics.ButtonHeight(gui);
 		ImRect cursor = gui.AddLayoutRect(width, 0f);
 
 		UiBlock.Draw(gui, width - button - gui.Style.Layout.InnerSpacing, draw);
-		DrawReset(gui, new ImRect(cursor.Right - button, cursor.Top - button, button, button), entries);
+
+		return changed && !Disabled && UiWidgets.GlyphButton(gui,
+			new ImRect(cursor.Right - button, cursor.Top - button, button, button), UiIcon.Restart,
+			Color.Style.Action.Restart, true);
 	}
 
 	/// <summary>
@@ -218,6 +306,38 @@ public static class UiFields
 		entry.Value = moved;
 
 		return true;
+	}
+
+	/// <summary>
+	///     A slider with a switch before it, grayed out while the switch is off. With the controller, A flips the switch
+	///     and left and right move the slider. Says whether it moved or was switched on.
+	/// </summary>
+	public static bool SwitchedSlider(ImGui gui, string label, ConfigEntry<bool> enabled, ConfigEntry<int> entry,
+		int step, int min, int max, string unit)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		float gap = gui.Style.Layout.InnerSpacing;
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W) - gap, gap, out ImRect rest);
+		ImRect track = rest.TakeLeft(row.H * _switchRows, gap * 2f, out ImRect bar);
+		uint id = gui.GetNextControlId();
+
+		Register(id, row);
+		UiSounds.Add(id);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, entry.Description.Description);
+
+		bool flipped = !Disabled && (gui.InvisibleButton(id, track) || UiFocus.Accepted(id));
+		int nudge = UiFocus.Nudge(id) * step;
+
+		DrawSwitch(gui, track, enabled.Value);
+
+		int moved = SwitchedBar(gui, bar, enabled.Value, entry.Value, nudge, step, min, max, unit);
+		bool changed = moved != entry.Value;
+
+		entry.Value = moved;
+		enabled.Value = flipped ? !enabled.Value : enabled.Value;
+
+		return changed || (flipped && enabled.Value);
 	}
 
 	/// <summary>
@@ -256,8 +376,8 @@ public static class UiFields
 	}
 
 	/// <summary>
-	///     A label and its options side by side, the chosen one filled. With the controller, left and right move the
-	///     choice.
+	///     A label and its two options side by side, the chosen one filled, or a dropdown for more of them. With the
+	///     controller, left and right move the choice.
 	/// </summary>
 	public static T Choice<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
 		string description)
@@ -269,6 +389,11 @@ public static class UiFields
 	public static T Choice<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
 		Func<T, Texture2D> picture, string description)
 	{
+		if (options.Count > _maxSideBySide)
+		{
+			return Dropdown(gui, label, value, options, name, picture, description);
+		}
+
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
 		uint id = gui.GetNextControlId();
@@ -293,35 +418,13 @@ public static class UiFields
 	}
 
 	/// <summary>
-	///     A label and a dropdown with the chosen option on it, for more options than fit side by side. A click opens
-	///     the list; with the controller, left and right move the choice.
+	///     A label and a dropdown with the chosen option on it. A click opens the list; with the controller, left and
+	///     right move the choice.
 	/// </summary>
 	public static T Dropdown<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
 		string description)
 	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
-		uint id = gui.GetNextControlId();
-		int chosen = Math.Max(0, options.ToList().IndexOf(value));
-		int picked = Mathf.Clamp(chosen + UiFocus.Nudge(id), 0, options.Count - 1);
-
-		Register(id, row);
-		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
-		Describe(gui, row, label, description);
-
-		if (!ImDropdown.BeginDropdown(gui, id, name(options[chosen]).AsSpan(), valueRect, label.AsSpan()))
-		{
-			return options[picked];
-		}
-
-		try
-		{
-			return options[Listed(gui, options, name, chosen, picked)];
-		}
-		finally
-		{
-			gui.EndDropdown();
-		}
+		return Dropdown(gui, label, value, options, name, null, description);
 	}
 
 	/// <summary>
@@ -359,14 +462,20 @@ public static class UiFields
 
 	/// <summary>
 	///     A slider over the given steps, lowest first, with the step it stands on after it in <paramref name="name" />'s
-	///     words. With the controller, left and right move it one step.
+	///     words. With the controller, left and right move it one step. The number can also be typed: any from the lowest
+	///     step, or 1, to <paramref name="most" />.
 	/// </summary>
-	public static int Steps(ImGui gui, string label, int value, IReadOnlyList<int> steps, Func<int, string> name,
-		string description)
+	public static int Steps(ImGui gui, string label, int value, IReadOnlyList<int> steps, int most,
+		Func<int, string> name, string description)
 	{
-		int index = steps.ToList().IndexOf(steps.OrderBy(step => Math.Abs(step - value)).First());
+		int least = Math.Min(steps[0], 1);
+		int current = Mathf.Clamp(value, least, most);
+		int index = steps.ToList().IndexOf(steps.OrderBy(step => Math.Abs(step - current)).First());
+		ImRect row = UiMetrics.ButtonRow(gui);
+		int moved = Bar(gui, row, label, index, 1, 0, steps.Count - 1, description);
+		int typed = Number(gui, NumberRect(gui, row), current, least, most, name);
 
-		return steps[Slider(gui, label, index, 1, 0, steps.Count - 1, name(steps[index]), description)];
+		return moved == index ? typed : steps[moved];
 	}
 
 	/// <summary>
@@ -377,19 +486,103 @@ public static class UiFields
 		string description)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
+		int moved = Bar(gui, row, label, value, step, min, max, description);
+
+		UiText.Left(gui, shown, Disabled ? Color.Style.Text.Muted : Color.Style.Text.Default, NumberRect(gui, row));
+
+		return moved;
+	}
+
+	/// <summary>The label and the slider of a row, without the number after it.</summary>
+	private static int Bar(ImGui gui, ImRect row, string label, int value, int step, int min, int max,
+		string description)
+	{
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
-		ImRect sliderRect = valueRect.TakeLeft(valueRect.W - row.H * 4f, gui.Style.Layout.InnerSpacing,
-			out ImRect numberRect);
+		ImRect sliderRect = valueRect.TakeLeft(valueRect.W - row.H * _numberRows, out ImRect _);
 		uint id = gui.GetNextControlId();
 		float moved = value;
 
 		Register(id, row);
 		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
 		gui.Slider(ref moved, min, max, sliderRect, step);
-		UiText.Left(gui, shown, Disabled ? Color.Style.Text.Muted : Color.Style.Text.Default, numberRect);
 		Describe(gui, row, label, description);
 
 		return Mathf.Clamp(Mathf.RoundToInt(moved) + UiFocus.Nudge(id) * step, min, max);
+	}
+
+	/// <summary>The slider and the number after it, which nothing moves while they are switched off.</summary>
+	private static int SwitchedBar(ImGui gui, ImRect bar, bool on, int value, int nudge, int step, int min, int max,
+		string unit)
+	{
+		ImRect sliderRect = bar.TakeLeft(bar.W - bar.H * _numberRows, out ImRect _);
+		float moved = value;
+
+		BeginDisabled(gui, !on);
+
+		try
+		{
+			gui.Slider(ref moved, min, max, sliderRect, step);
+			UiText.Left(gui, $"{value}{unit}", Disabled ? Color.Style.Text.Muted : Color.Style.Text.Default,
+				NumberRect(gui, bar));
+
+			return Disabled ? value : Mathf.Clamp(Mathf.RoundToInt(moved) + nudge, min, max);
+		}
+		finally
+		{
+			EndDisabled(gui);
+		}
+	}
+
+	/// <summary>Where the number after a slider goes, at the right end of the row.</summary>
+	private static ImRect NumberRect(ImGui gui, ImRect row)
+	{
+		float width = row.H * _numberRows - gui.Style.Layout.InnerSpacing;
+
+		return new ImRect(row.Right - width, row.Y, width, row.H);
+	}
+
+	/// <summary>A number in <paramref name="name" />'s words that becomes a text field with the bare number once clicked.</summary>
+	private static int Number(ImGui gui, ImRect rect, int value, int least, int most, Func<int, string> name)
+	{
+		uint id = gui.GetNextControlId();
+
+		if (Disabled)
+		{
+			UiText.Left(gui, name(value), Color.Style.Text.Muted, rect);
+			return value;
+		}
+
+		string text = NumberText(gui, id, value, name);
+
+		if (!gui.TextEdit(id, ref text, ref gui.Storage.Get<ImTextEditState>(id), rect, false))
+		{
+			return value;
+		}
+
+		_numberText = text;
+
+		return int.TryParse(text.Trim(), out int typed) ? Mathf.Clamp(typed, least, most) : value;
+	}
+
+	/// <summary>The words while nobody types here, else what is typed so far, starting with the whole number selected.</summary>
+	private static string NumberText(ImGui gui, uint id, int value, Func<int, string> name)
+	{
+		if (!gui.IsControlActive(id))
+		{
+			_numberField = _numberField == id ? 0 : _numberField;
+			return name(value);
+		}
+
+		if (_numberField == id)
+		{
+			return _numberText;
+		}
+
+		_numberField = id;
+		_numberText = value.ToString();
+		ImTextEdit.SelectAll(gui, id, _numberText.Length);
+
+		return _numberText;
 	}
 
 	private static bool PointedAt(ImGui gui, ImRect row)
@@ -405,7 +598,73 @@ public static class UiFields
 		return row.Contains(mouse) && (!settings.ClipRect.Enabled || settings.ClipRect.Rect.Contains(mouse));
 	}
 
-	/// <summary>Puts a row in the controller's reach, unless it is grayed out.</summary>
+	/// <summary>The dropdown with the chosen option's picture before it, when options have pictures.</summary>
+	private static T Dropdown<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
+		Func<T, Texture2D> picture, string description)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
+		uint id = gui.GetNextControlId();
+		int chosen = Math.Max(0, options.ToList().IndexOf(value));
+		int picked = Mathf.Clamp(chosen + UiFocus.Nudge(id), 0, options.Count - 1);
+
+		Register(id, row);
+		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
+		Describe(gui, row, label, description);
+
+		if (picture != null)
+		{
+			valueRect = BesidePicture(gui, valueRect, picture(options[chosen]));
+		}
+
+		if (!BeginList(gui, id, name(options[chosen]), valueRect, label))
+		{
+			return options[picked];
+		}
+
+		try
+		{
+			return options[Listed(gui, options, name, chosen, picked)];
+		}
+		finally
+		{
+			gui.EndDropdown();
+		}
+	}
+
+	/// <summary>Opens the dropdown's list, its words gray while the rows are.</summary>
+	private static bool BeginList(ImGui gui, uint id, string chosen, ImRect rect, string label)
+	{
+		ImStyleButton previous = gui.Style.Dropdown.Button;
+
+		if (Disabled)
+		{
+			gui.Style.Dropdown.Button.Normal.FrontColor = Color.Style.Text.Muted;
+		}
+
+		try
+		{
+			return ImDropdown.BeginDropdown(gui, id, chosen.AsSpan(), rect, label.AsSpan());
+		}
+		finally
+		{
+			gui.Style.Dropdown.Button = previous;
+		}
+	}
+
+	/// <summary>Draws the picture at the left end of the rect and gives back the rest. Without one, its place stays empty.</summary>
+	private static ImRect BesidePicture(ImGui gui, ImRect rect, Texture2D picture)
+	{
+		ImRect square = rect.TakeLeft(rect.H, gui.Style.Layout.InnerSpacing, out ImRect rest);
+
+		if (picture != null)
+		{
+			gui.Image(picture, square.WithPadding(rect.H * 0.1f), true);
+		}
+
+		return rest;
+	}
+
 	/// <summary>The open dropdown's options, the chosen one marked. Says the one clicked, or <paramref name="picked" />.</summary>
 	private static int Listed<T>(ImGui gui, IReadOnlyList<T> options, Func<T, string> name, int chosen, int picked)
 	{
@@ -529,23 +788,13 @@ public static class UiFields
 		UiText.Centre(gui, ">", colour, new ImRect(field.Right - arrow, field.Y, arrow, field.H), size);
 	}
 
-	/// <summary>The button that puts the entries back, while one of them differs from its default.</summary>
-	private static void DrawReset(ImGui gui, ImRect button, ConfigEntryBase[] entries)
+	/// <summary>Whether one of the game's own text fields, like the chat, takes the keys right now.</summary>
+	private static bool TypingInGame()
 	{
-		if (entries.All(entry => Equals(entry.BoxedValue, entry.DefaultValue)))
-		{
-			return;
-		}
+		GameObject selected = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
+		TMP_InputField field = selected == null ? null : selected.GetComponent<TMP_InputField>();
 
-		if (!UiWidgets.GlyphButton(gui, button, UiIcon.Restart, Color.Style.Action.Restart, !Disabled))
-		{
-			return;
-		}
-
-		foreach (ConfigEntryBase entry in entries)
-		{
-			entry.BoxedValue = entry.DefaultValue;
-		}
+		return field != null && field.isFocused;
 	}
 
 	/// <summary>The key pressed this frame into <paramref name="entry" />, which ends the waiting.</summary>
@@ -568,6 +817,7 @@ public static class UiFields
 		entry.Value = pressed == KeyCode.Backspace ? KeyCode.None : pressed;
 	}
 
+	/// <summary>Puts a row in the controller's reach, unless it is grayed out.</summary>
 	private static void Register(uint id, ImRect rect)
 	{
 		if (Disabled)
@@ -576,6 +826,19 @@ public static class UiFields
 		}
 
 		UiFocus.Register(id, rect);
+	}
+
+	/// <summary>A pill in the color of on or off, its knob at the right for on.</summary>
+	private static void DrawSwitch(ImGui gui, ImRect rect, bool on)
+	{
+		float height = rect.H * 0.66f;
+		float radius = height * 0.5f;
+		ImRect pill = new(rect.X, rect.Center.y - radius, rect.W, height);
+		Color32 colour = on ? Color.Style.Action.Skip : Color.Style.Action.Off;
+
+		gui.Canvas.Rect(pill, Disabled ? Color.Style.Surface.Unlit : colour, radius);
+		gui.Canvas.Circle(new Vector2(on ? pill.Right - radius : pill.X + radius, pill.Center.y), radius * 0.74f,
+			Color.Style.Surface.White);
 	}
 
 	/// <summary>An option with its picture and name side by side in its middle, or only its name without a picture.</summary>
@@ -593,23 +856,43 @@ public static class UiFields
 		float text = gui.Style.Layout.TextSize;
 		float words = Mathf.Min(UiText.Width(gui, label, text), rect.W - size * 1.4f);
 		float left = rect.Center.x - (size * 1.2f + words) * 0.5f;
-		Color32 colour = chosen ? Color.Style.Surface.White : Color.Style.Text.Default;
-		Color32 shownColour = Disabled ? Color.Style.Text.Muted : colour;
 
 		gui.Image(picture, new ImRect(left, rect.Center.y - size * 0.5f, size, size), true);
-		UiText.Draw(gui, label, shownColour, new ImRect(left + size * 1.2f, rect.Y, words, rect.H), text, 0f);
+		UiText.Draw(gui, label, OptionColour(chosen), new ImRect(left + size * 1.2f, rect.Y, words, rect.H), text, 0f);
 
 		return pressed;
 	}
 
-	/// <summary>One option of a row of options: a plain button, filled with the accent while chosen.</summary>
-	public static bool Option(ImGui gui, uint id, ImRect rect, string label, bool chosen)
+	/// <summary>One option of a row of options, its name shrunk when it is too long for its button.</summary>
+	private static bool Option(ImGui gui, uint id, ImRect rect, string label, bool chosen)
+	{
+		bool pressed = OptionButton(gui, id, rect, chosen);
+		float margin = rect.H * 0.12f;
+		ImRect words = new(rect.X + margin, rect.Y, rect.W - margin * 2f, rect.H);
+
+		UiText.Centre(gui, label, OptionColour(chosen), words, gui.Style.Layout.TextSize);
+
+		return pressed;
+	}
+
+	private static Color32 OptionColour(bool chosen)
+	{
+		if (Disabled)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		return chosen ? Color.Style.Surface.White : Color.Style.Text.Default;
+	}
+
+	/// <summary>A plain button without words, filled with the accent while chosen.</summary>
+	private static bool OptionButton(ImGui gui, uint id, ImRect rect, bool chosen)
 	{
 		UiSounds.Add(id);
 
 		if (!chosen)
 		{
-			return gui.Button(id, label.AsSpan(), rect);
+			return gui.Button(id, "".AsSpan(), rect);
 		}
 
 		ImStyleButton previous = gui.Style.Button;
@@ -618,13 +901,10 @@ public static class UiFields
 		gui.Style.Button.Normal.BackColor = accent;
 		gui.Style.Button.Hovered.BackColor = accent;
 		gui.Style.Button.Pressed.BackColor = accent;
-		gui.Style.Button.Normal.FrontColor = Color.Style.Surface.White;
-		gui.Style.Button.Hovered.FrontColor = Color.Style.Surface.White;
-		gui.Style.Button.Pressed.FrontColor = Color.Style.Surface.White;
 
 		try
 		{
-			return gui.Button(id, label.AsSpan(), rect);
+			return gui.Button(id, "".AsSpan(), rect);
 		}
 		finally
 		{

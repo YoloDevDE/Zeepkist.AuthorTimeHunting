@@ -30,7 +30,7 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"Enter failed: {ex.Message}\nStack trace: {ex.StackTrace}");
+			Logger.LogFatal($"Enter failed: {ex.Message}\nStack trace: {ex.StackTrace}");
 			FrogNotification.Error("Something went wrong while starting the hunt");
 			phase.Fail();
 		}

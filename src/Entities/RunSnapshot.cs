@@ -17,6 +17,9 @@ public class RunSnapshot
 
 	public int FreeSkips { get; set; }
 
+	/// <summary>Something else than ATH added a level to the hunt.</summary>
+	public bool Invalid { get; set; }
+
 	/// <summary>The levels the run is done with, in the order they were played.</summary>
 	public List<LevelSnapshot> Levels { get; set; } = [];
 

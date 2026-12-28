@@ -50,6 +50,8 @@ public class MedalArt : IDisposable
 
 	public Texture2D Skull => Copy(UiMedal.Skull, () => EmojiSprites.Skull);
 
+	public Texture2D YannicEyes => Copy(UiMedal.YannicEyes, () => EmojiSprites.YannicEyes);
+
 	public void Dispose()
 	{
 		foreach (Texture2D copy in _copies.Values)
@@ -74,6 +76,7 @@ public class MedalArt : IDisposable
 			UiMedal.Supercoin => Supercoin,
 			UiMedal.Coin => Coin,
 			UiMedal.Coin1 => Coin1,
+			UiMedal.YannicEyes => YannicEyes,
 			_ => Skull
 		};
 	}

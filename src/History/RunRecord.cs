@@ -30,6 +30,9 @@ public class RunRecord
 	/// <summary>The run was left without an end and later stopped instead of resumed.</summary>
 	public bool Aborted { get; set; }
 
+	/// <summary>Something else than ATH added a level to the hunt: no trophies, and no best to beat.</summary>
+	public bool Invalid { get; set; }
+
 	public List<RunLevelRecord> Levels { get; set; }
 
 	/// <summary>The highlights the recap turned over. Null for a run saved before they were kept.</summary>

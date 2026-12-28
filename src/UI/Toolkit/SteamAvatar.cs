@@ -66,7 +66,7 @@ public class SteamAvatar : IDisposable
 	{
 		if (image == null)
 		{
-			Logger.LogInfo($"SteamAvatar: Steam has no profile picture yet, asking again in {_retrySeconds}s.");
+			Logger.LogDebug($"SteamAvatar: Steam has no profile picture yet, asking again in {_retrySeconds}s.");
 			return;
 		}
 

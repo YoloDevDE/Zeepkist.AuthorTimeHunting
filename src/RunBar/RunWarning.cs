@@ -7,5 +7,6 @@ public enum RunWarning
 	ShortTime,
 	EndsRun,
 	FinalSeconds,
-	Overtime
+	Overtime,
+	Snipe
 }

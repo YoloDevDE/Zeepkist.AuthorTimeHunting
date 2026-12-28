@@ -21,15 +21,24 @@ public class StateAthWaitingForNextRun(AthPlayingController phase) : AthState(ph
 		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
 	}
 
-	/// <summary>A respawn in overtime is the end of the run - the last attempt was the last chance.</summary>
+	/// <summary>
+	///     A respawn in overtime is the end of the run - the last attempt was the last chance. One after the level's last
+	///     attempt loses the level.
+	/// </summary>
 	public override void OnPlayerSpawned()
 	{
-		if (!AthController.Ctx.Overtime)
+		if (AthController.Ctx.Overtime)
+		{
+			phase.RunOut();
+			return;
+		}
+
+		if (!AthController.Ctx.OnLastAttempt)
 		{
 			return;
 		}
 
-		phase.RunOut();
+		Controller.TransitionTo(new StateAthLevelLost(phase));
 	}
 
 	public override void OnPhotoModeEntered()
@@ -51,6 +60,13 @@ public class StateAthWaitingForNextRun(AthPlayingController phase) : AthState(ph
 		{
 			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered in overtime, the run is over.");
 			phase.RunOut();
+			return;
+		}
+
+		if (AthController.Ctx.OnLastAttempt)
+		{
+			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered after the last attempt, the level is lost.");
+			Controller.TransitionTo(new StateAthLevelLost(phase));
 			return;
 		}
 

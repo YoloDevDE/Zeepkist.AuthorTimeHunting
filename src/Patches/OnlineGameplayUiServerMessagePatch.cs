@@ -39,9 +39,9 @@ public class OnlineGameplayUiServerMessagePatch
 		}
 
 		_described = true;
-		Logger.LogInfo($"OnlineGameplayUiServerMessagePatch: The server message box is {box.rectTransform.rect.width:F0} x "
-		               + $"{box.rectTransform.rect.height:F0}, font size {box.fontSize:F1}, auto size "
-		               + $"{box.enableAutoSizing} ({box.fontSizeMin:F1} to {box.fontSizeMax:F1}), wrapping "
-		               + $"{box.enableWordWrapping}, overflow {box.overflowMode}.");
+		Logger.LogDebug($"OnlineGameplayUiServerMessagePatch: The server message box is {box.rectTransform.rect.width:F0} x "
+		                + $"{box.rectTransform.rect.height:F0}, font size {box.fontSize:F1}, auto size "
+		                + $"{box.enableAutoSizing} ({box.fontSizeMin:F1} to {box.fontSizeMax:F1}), wrapping "
+		                + $"{box.enableWordWrapping}, overflow {box.overflowMode}.");
 	}
 }

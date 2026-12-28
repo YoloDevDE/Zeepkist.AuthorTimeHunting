@@ -239,13 +239,29 @@ public class BreakScreen : IZeepGUIDrawer
 	{
 		UiWidgets.BeginLines(gui);
 		UiWidgets.Line(gui, view.TargetName, view.TargetTime, Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.Line(gui, view.SkipName, view.SkipTime, Color.Zeepkist.Medal.Gold);
+		DrawSkipTime(gui, view);
 		UiWidgets.Line(gui, "Attempts", UiNumbers.Text(view.Attempts), Color.Style.Text.Strong);
 		UiWidgets.Line(gui, "Time Here", view.LevelDuration, Color.Style.Text.Strong);
 		UiWidgets.Line(gui, view.Timed ? "Time Left" : "Time Played", view.TimeLeft, Color.Style.Status.Positive);
-		UiWidgets.Line(gui, "Medals", view.AuthorMedals + " author / " + view.GoldMedals + " gold",
-			Color.Style.Text.Default);
+		UiWidgets.Line(gui, "Medals", MedalsText(view), Color.Style.Text.Default);
 		gui.EndTable();
+	}
+
+	private static void DrawSkipTime(ImGui gui, RunHudView view)
+	{
+		if (!view.HasSkipMedal)
+		{
+			return;
+		}
+
+		UiWidgets.Line(gui, view.SkipName, view.SkipTime, Color.Zeepkist.Medal.Gold);
+	}
+
+	private static string MedalsText(RunHudView view)
+	{
+		string target = $"{view.AuthorMedals} {view.TargetName}";
+
+		return view.HasSkipMedal ? $"{target} / {view.GoldMedals} {view.SkipName}" : target;
 	}
 
 	/// <summary>Resume, or once it is pressed the seconds left before the clock runs again.</summary>

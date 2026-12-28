@@ -327,7 +327,7 @@ public static class UiFocus
 	}
 
 	/// <summary>A text field holds the keyboard while it is being typed in.</summary>
-	private static bool Typing(ImGui gui)
+	public static bool Typing(ImGui gui)
 	{
 		return gui.GetActiveControl() != 0 && gui.ActiveControlIs(ImControlFlag.Draggable);
 	}

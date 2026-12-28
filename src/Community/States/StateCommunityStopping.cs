@@ -7,5 +7,6 @@ public class StateCommunityStopping(CommunityController controller) : CommunityS
 	{
 		Community.Broadcast.Close();
 		Community.Leaderboard.Close();
+		Community.Broadcast.ResetPoints();
 	}
 }

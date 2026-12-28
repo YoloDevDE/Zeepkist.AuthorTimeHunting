@@ -1,4 +1,5 @@
 using AuthorTimeHunting.History;
+using AuthorTimeHunting.Share;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -71,7 +72,7 @@ public class RecapColumns
 	}
 
 	/// <summary>
-	///     When and what the run was and what it came to, Share, and Back while a level or a trophy's levels are open:
+	///     When and what the run was and what it came to, Share, Copy Code, and Back while a level or a trophy's levels are open:
 	///     they stay here while the page scrolls.
 	/// </summary>
 	private void DrawSide(ImGui gui, ImRect side)
@@ -84,16 +85,33 @@ public class RecapColumns
 		UiText.Draw(gui, _report.Kicker, Color.Style.Text.Muted, rows.Row(1f), text, 0f);
 		UiText.Draw(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, rows.Row(1.2f), text * 1.2f, 0f);
 		rows.Space(1f);
-		DrawShare(gui, rows.Row(_backRows));
+		DrawActions(gui, rows.Row(_backRows));
 		rows.Space(0.4f);
 		DrawBack(gui, rows.Row(_backRows));
 	}
 
-	/// <summary>Shares the run as a picture and a Discord text, the way Share on the recap after a run does.</summary>
-	private void DrawShare(ImGui gui, ImRect row)
+	private void DrawActions(ImGui gui, ImRect row)
 	{
-		if (!UiWidgets.IconButton(gui, new ImRect(row.X, row.Y, row.W * _backShare, row.H), UiIcon.People, "Share",
-			    Color.Style.Action.Skip))
+		DrawShare(gui, UiWidgets.Column(gui, row, 0, 2));
+		DrawCopyCode(gui, UiWidgets.Column(gui, row, 1, 2));
+	}
+
+	/// <summary>Copies the run's rule code. A run from before there were codes has none, and no button.</summary>
+	private void DrawCopyCode(ImGui gui, ImRect rect)
+	{
+		if (string.IsNullOrEmpty(_report.RuleCode)
+		    || !UiWidgets.IconButton(gui, rect, UiIcon.Copy, "Copy Code", Color.Zeepkist.Medal.Author))
+		{
+			return;
+		}
+
+		RuleCodeClipboard.Copy(_report.RuleCode);
+	}
+
+	/// <summary>Shares the run as a picture and a Discord text, the way Share on the recap after a run does.</summary>
+	private void DrawShare(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Share, "Share", Color.Style.Action.Skip))
 		{
 			return;
 		}

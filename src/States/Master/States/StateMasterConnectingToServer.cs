@@ -65,7 +65,7 @@ public class StateMasterConnectingToServer : MasterState
 		}
 		catch (Exception e)
 		{
-			Logger.LogError($"StateMasterConnectingToServer: {e.Message}\n{e.StackTrace}");
+			Logger.LogFatal($"StateMasterConnectingToServer: {e.Message}\n{e.StackTrace}");
 			Finish(false);
 		}
 	}
@@ -106,7 +106,7 @@ public class StateMasterConnectingToServer : MasterState
 	{
 		AthMaster.Services.LoadingBackdrop.Uncover();
 		AthMaster.Services.Loading.Hide();
-		FrogNotification.Info("Start cancelled");
+		FrogNotification.Info("Start canceled");
 		AthMaster.FollowGame();
 	}
 

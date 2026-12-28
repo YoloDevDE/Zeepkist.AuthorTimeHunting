@@ -73,7 +73,7 @@ public class StateMasterWaitingForRace : MasterState
 	{
 		AthMaster.Services.LoadingBackdrop.Uncover();
 		AthMaster.Services.Loading.Hide();
-		FrogNotification.Info("Start cancelled");
+		FrogNotification.Info("Start canceled");
 		AthMaster.FollowGame();
 	}
 
@@ -96,7 +96,7 @@ public class StateMasterWaitingForRace : MasterState
 		}
 		catch (Exception e)
 		{
-			Logger.LogError($"StateMasterWaitingForRace: Could not start the run: {e.Message}\n{e.StackTrace}");
+			Logger.LogFatal($"StateMasterWaitingForRace: Could not start the run: {e.Message}\n{e.StackTrace}");
 		}
 	}
 

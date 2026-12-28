@@ -40,9 +40,9 @@ public class BreakBackdrop
 		int order = SortingOrder(canvas) - 1;
 
 		_backdrop = Build(order, picture);
-		Logger.LogInfo($"BreakBackdrop: At sorting order {order}, under '{canvas.name}' "
-		               + $"(override {canvas.overrideSorting}, root '{canvas.rootCanvas.name}' at "
-		               + $"{canvas.rootCanvas.sortingOrder}), with {(picture == null ? "no picture" : "a picture")}.");
+		Logger.LogDebug($"BreakBackdrop: At sorting order {order}, under '{canvas.name}' "
+		                + $"(override {canvas.overrideSorting}, root '{canvas.rootCanvas.name}' at "
+		                + $"{canvas.rootCanvas.sortingOrder}), with {(picture == null ? "no picture" : "a picture")}.");
 	}
 
 	public void Hide()

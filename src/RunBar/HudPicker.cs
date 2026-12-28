@@ -6,7 +6,6 @@ using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
-using ZeepSDK.Settings;
 
 namespace AuthorTimeHunting.RunBar;
 
@@ -49,17 +48,6 @@ public static class HudPicker
 		from HudHorizontal horizontal in Enum.GetValues(typeof(HudHorizontal))
 		where RunBarPlacement.Allows(layout, vertical, horizontal)
 		select (layout, vertical, horizontal)).ToArray();
-
-	/// <summary>Puts the little screen of every HUD window into ZeepSDK's mod settings too.</summary>
-	public static void Register(Plugin plugin)
-	{
-		PluginConfig config = plugin.MyConfig;
-
-		Register(plugin, config.RunBarWindow, () => Plugin.Instance.Services?.RunOverlay.Preview());
-		Register(plugin, config.LevelCardWindow, () => { });
-		Register(plugin, config.MedalsWindow, () => { });
-		Register(plugin, config.SplitsWindow, () => { });
-	}
 
 	/// <summary>
 	///     The label, the little screen as wide as a setting's value and at most a few rows tall, under it the name of
@@ -112,18 +100,6 @@ public static class HudPicker
 		UiText.Wrapped(gui, _priorityHint, Color.Style.Text.Muted, rect, gui.Style.Layout.TextSize * _hintSize);
 	}
 
-	/// <summary>
-	///     The window's little screen in its layout's row of ZeepSDK's mod settings. The two halves of the place draw
-	///     nothing there, since the screen already sets them.
-	/// </summary>
-	private static void Register(Plugin plugin, HudWindow window, Action pointed)
-	{
-		SettingsApi.SetConfigEntryDrawer(plugin, window.Layout, (gui, context, entry) => DrawInSettings(gui, window,
-			pointed));
-		SettingsApi.SetConfigEntryDrawer(plugin, window.Vertical, (gui, context, entry) => { });
-		SettingsApi.SetConfigEntryDrawer(plugin, window.Horizontal, (gui, context, entry) => { });
-	}
-
 	private static void RunIfPointed(ImGui gui, ImRect row, Action pointed)
 	{
 		if (!row.Contains(gui.Input.MousePosition))
@@ -132,13 +108,6 @@ public static class HudPicker
 		}
 
 		pointed();
-	}
-
-	/// <summary>The mod settings window is not one of ATH's, so the theme is read for it first.</summary>
-	private static void DrawInSettings(ImGui gui, HudWindow window, Action pointed)
-	{
-		UiTheme.Read(gui);
-		Draw(gui, window, pointed);
 	}
 
 	/// <summary>One place as a button: ATH's purple while picked, lighter under the pointer.</summary>

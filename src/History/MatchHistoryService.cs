@@ -53,6 +53,9 @@ public class MatchHistoryService
 		}
 
 		_storage.SaveToJson(_name, records);
+		Logger.LogInfo($"MatchHistoryService: Saved a {record.Gamemode} run ({record.RuleCode}): {record.LevelsPlayed} levels, "
+		               + $"{record.AuthorMedals} targets, {record.GoldMedals} consolation, {record.Penalties} penalties, "
+		               + $"{record.TotalAttempts} attempts, {record.Awards.Count} awards{(record.Aborted ? ", aborted" : "")}.");
 	}
 
 	/// <summary>Forgets every run, on disk as well.</summary>

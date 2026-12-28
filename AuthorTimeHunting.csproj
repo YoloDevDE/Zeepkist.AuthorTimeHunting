@@ -25,6 +25,8 @@
     <ItemGroup>
         <EmbeddedResource Include="assets\media\absolute-oiia.jpg" LogicalName="AuthorTimeHunting.AbsoluteOiia.jpg"
                           Condition="Exists('assets\media\absolute-oiia.jpg')"/>
+        <EmbeddedResource Include="assets\icons\oiia-small.png" LogicalName="AuthorTimeHunting.AbsoluteOiiaSmall.png"
+                          Condition="Exists('assets\icons\oiia-small.png')"/>
     </ItemGroup>
 
     <!-- The menu's font: Barlow Semi Condensed, SIL Open Font License (see assets/fonts/OFL.txt). -->

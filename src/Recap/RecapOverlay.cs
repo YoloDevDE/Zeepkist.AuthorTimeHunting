@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Service;
@@ -81,10 +82,16 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>How long the medal counts take to count up, once the overview is in.</summary>
 	private const float _countSeconds = 1f;
 
-	private const float _buttonWidth = 0.15f;
+	private const float _buttonWidth = 0.19f;
 
-	/// <summary>How many buttons stand side by side under the overview.</summary>
-	private const int _overviewButtons = 6;
+	/// <summary>How tall a button is, in rows.</summary>
+	private const float _buttonRows = 1.5f;
+
+	/// <summary>How many buttons stand side by side in each of the overview's two rows.</summary>
+	private const int _columns = 3;
+
+	/// <summary>How many a guest in someone else's hunt gets: the hunt is not theirs to restart or end.</summary>
+	private const int _guestColumns = 2;
 
 	private const string _kicker = "RUN RECAP";
 
@@ -92,7 +99,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	private const float _lockedSeconds = 5f;
 
 	private const string _lockedHint =
-		"The recap plays through. To skip it, turn on \"Enable Button to Skip to Recap\" in the ATH settings.";
+		"The recap plays through. To skip it, enable \"Skip to Recap Button\" in the ATH settings.";
 
 	/// <summary>The page lines the title and the kicker take.</summary>
 	private const float _headerLines = _titleSize + 1.2f;
@@ -198,12 +205,33 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		try
 		{
-			Draw(gui);
+			DrawInFont(gui);
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"RecapOverlay: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			Hide();
+		}
+	}
+
+	/// <summary>The shared picture is in the narrow menu font, so more of its small text fits at a readable size.</summary>
+	private void DrawInFont(ImGui gui)
+	{
+		if (!_sharing)
+		{
+			Draw(gui);
+			return;
+		}
+
+		UiFont.Push(gui);
+
+		try
+		{
+			Draw(gui);
+		}
+		finally
+		{
+			UiFont.Pop(gui);
 		}
 	}
 
@@ -407,23 +435,23 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>The space between the header and the buttons, as wide as a menu in columns.</summary>
-	private static ImRect Page(ImGui gui, ImRect screen)
+	private ImRect Page(ImGui gui, ImRect screen)
 	{
 		float line = gui.Style.Layout.TextSize * _lineHeight;
 		float margin = UiMetrics.Margin(gui);
 		float width = UiScreen.Wide(screen);
 		float top = screen.Top - line * (_topSpace + _headerLines);
-		float bottom = screen.Y + ButtonHints.Height(gui) + UiMetrics.ButtonHeight(gui) + margin * 2f;
+		float bottom = screen.Y + ButtonHints.Height(gui) + ButtonsHeight(gui) + margin * 2f;
 
 		return new ImRect(screen.X + (screen.W - width) * 0.5f, bottom, width, top - bottom);
 	}
 
-	/// <summary>The row of buttons over the button hints, across the page.</summary>
-	private static ImRect Buttons(ImGui gui, ImRect screen, ImRect page)
+	/// <summary>The room for the buttons over the button hints, across the page.</summary>
+	private ImRect Buttons(ImGui gui, ImRect screen, ImRect page)
 	{
 		float margin = UiMetrics.Margin(gui);
 
-		return new ImRect(page.X, screen.Y + ButtonHints.Height(gui) + margin, page.W, UiMetrics.ButtonHeight(gui));
+		return new ImRect(page.X, screen.Y + ButtonHints.Height(gui) + margin, page.W, ButtonsHeight(gui));
 	}
 
 	private void DrawHeader(ImGui gui, ImRect screen)
@@ -644,35 +672,49 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The three counts counting up, and the trophies by tier under them.</summary>
+	/// <summary>The counts counting up, and the trophies by tier under them.</summary>
 	private void DrawCounts(ImGui gui, UiColumn card, float size)
 	{
 		ImRect counts = card.Row(2.2f);
+		int columns = _report.HasSkipMedal ? 3 : 2;
 
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 0, 3), _medals.Of(_report.Goal),
+		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 0, columns), _medals.Of(_report.Goal),
 			Counted(_report.AuthorMedals), Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 1, 3), _medals.Of(_report.SkipMedal),
-			Counted(_report.GoldMedals), Color.Zeepkist.Medal.Gold);
-		UiWidgets.IconCount(gui, UiWidgets.Column(gui, counts, 2, 3), UiIcon.Skull, Counted(_report.Penalties),
+		UiWidgets.IconCount(gui, UiWidgets.Column(gui, counts, columns - 1, columns), UiIcon.Skull, Counted(_report.Penalties),
 			Color.Style.Status.Penalty);
 		DrawTierCounts(gui, card.Row(1.2f), size);
+
+		if (!_report.HasSkipMedal)
+		{
+			return;
+		}
+
+		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 1, columns), _medals.Of(_report.SkipMedal),
+			Counted(_report.GoldMedals), Color.Zeepkist.Medal.Gold);
 	}
 
 	/// <summary>How many trophies the run earned of each tier, the rarest first, each in its tier's color.</summary>
-	private void DrawTierCounts(ImGui gui, ImRect row, float size)
+	private void DrawTierCounts(ImGui gui, ImRect row, float most)
 	{
+		List<IGrouping<TrophyTier, RunAward>> tiers = _report.Trophies.GroupBy(award => award.Kind.Tier)
+			.OrderByDescending(tier => tier.Key).ToList();
+		float size = UiText.Fit(gui, string.Join("   ", tiers.Select(TierCount)), most, row.W);
 		float x = row.X;
 		float gap = UiText.Width(gui, "   ", size);
 
-		foreach (IGrouping<TrophyTier, RunAward> tier in _report.Trophies.GroupBy(award => award.Kind.Tier)
-			         .OrderByDescending(tier => tier.Key))
+		foreach (IGrouping<TrophyTier, RunAward> tier in tiers)
 		{
-			string count = $"{tier.Count()} {tier.Key.ToString().ToUpperInvariant()}";
+			string count = TierCount(tier);
 			float width = UiText.Width(gui, count, size);
 
 			UiText.Draw(gui, count, TrophyCatalog.ColorOf(tier.Key), new ImRect(x, row.Y, width, row.H), size, 0f);
 			x += width + gap;
 		}
+	}
+
+	private static string TierCount(IGrouping<TrophyTier, RunAward> tier)
+	{
+		return $"{tier.Count()} {tier.Key.ToString().ToUpperInvariant()}";
 	}
 
 	/// <summary>The mode in its color and its code, then the rules row by row.</summary>
@@ -704,13 +746,12 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		Left(gui, _report.RuleCode, Color.Style.Text.Strong, code, size);
 
-		if (!UiWidgets.IconButton(gui, copy, UiIcon.Playlist, "Copy", Color.Style.Action.Skip))
+		if (!UiWidgets.IconButton(gui, copy, UiIcon.Copy, "Copy", Color.Style.Action.Skip))
 		{
 			return;
 		}
 
-		GUIUtility.systemCopyBuffer = _report.RuleCode;
-		FrogNotification.Success($"Rule code {_report.RuleCode} copied");
+		RuleCodeClipboard.Copy(_report.RuleCode);
 	}
 
 	/// <summary>
@@ -824,84 +865,71 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     While the trophies come: Next tier and Skip, to the overview. After: Back to Menu, Replay Recap, Restart
-	///     Run, Share, Close and Exit ATH side by side in the middle.
-	///     A recap previewed in Adjust UI belongs to no run, so it only shares and closes.
+	///     While the trophies come: Next tier and Skip, to the overview. After: what to do with the run over the ways
+	///     out of it. A recap previewed in Adjust UI belongs to no run, so it only shares and closes.
 	/// </summary>
-	private void DrawButtons(ImGui gui, ImRect row)
+	private void DrawButtons(ImGui gui, ImRect area)
 	{
-		float width = row.W * _buttonWidth;
-		float gap = gui.Style.Layout.Spacing * 2f;
-
 		if (Plugin.Instance.Services.AdjustUi.Visible)
 		{
-			DrawPreviewButtons(gui, row, width, gap);
+			DrawPreviewButtons(gui, area);
 			return;
 		}
 
 		if (_stage == RecapStage.Trophies)
 		{
-			DrawTrophyButtons(gui, row, width, gap);
+			DrawTrophyButtons(gui, area);
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 0), UiIcon.Back, "Back to Menu",
-			    Color.Style.Action.Resume))
+		float height = ActionHeight(gui);
+		ImRect upper = new(area.X, area.Top - height, area.W, height);
+		ImRect lower = new(area.X, area.Y, area.W, height);
+
+		if (IsGuest())
+		{
+			DrawRunButtons(gui, upper, 0, _guestColumns);
+			DrawLeaveButtons(gui, lower, _guestColumns);
+			return;
+		}
+
+		DrawRestart(gui, upper);
+		DrawRunButtons(gui, upper, 1, _columns);
+		DrawLeaveButtons(gui, lower, _columns);
+		DrawExit(gui, lower);
+	}
+
+	/// <summary>Share and Replay Recap, from the column <paramref name="first" /> on.</summary>
+	private void DrawRunButtons(ImGui gui, ImRect row, int first, int columns)
+	{
+		if (UiWidgets.ActionButton(gui, Slot(gui, row, first, columns), UiIcon.Share, "Share",
+			    Color.Style.Status.FreeSkip, true))
+		{
+			Share();
+			return;
+		}
+
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, first + 1, columns), UiIcon.Repeat, "Replay Recap",
+			    Color.Style.Text.Strong, _report.Awards.Count > 0))
+		{
+			return;
+		}
+
+		Show(_run, _report, true);
+	}
+
+	/// <summary>Back to Menu and Close, which leave the hunt as it is.</summary>
+	private void DrawLeaveButtons(ImGui gui, ImRect row, int columns)
+	{
+		if (UiWidgets.ActionButton(gui, Slot(gui, row, 0, columns), UiIcon.Back, "Back to Menu", Color.Style.Text.Strong,
+			    true))
 		{
 			Hide();
 			Plugin.Instance.Services.Menu.Visible = true;
 			return;
 		}
 
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 1), UiIcon.Repeat, "Replay Recap",
-			    Color.Style.Action.Resume, _report.Awards.Count > 0))
-		{
-			Show(_run, _report, true);
-			return;
-		}
-
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 2), UiIcon.Restart, "Restart Run",
-			    Color.Style.Action.Restart))
-		{
-			Hide();
-			AthRequests.Restart();
-			return;
-		}
-
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 3), UiIcon.People, "Share", Color.Style.Action.Skip))
-		{
-			Share();
-			return;
-		}
-
-		if (UiWidgets.IconButton(gui, Slot(row, width, gap, 4), UiIcon.Exit, "Close", Color.Style.Action.Restart))
-		{
-			Hide();
-			return;
-		}
-
-		if (!UiWidgets.IconButton(gui, Slot(row, width, gap, 5), UiIcon.Stop, "Exit ATH", Color.Style.Action.Stop))
-		{
-			return;
-		}
-
-		ExitAth();
-	}
-
-	/// <summary>Share and Close Recap side by side in the middle, for a recap previewed in Adjust UI.</summary>
-	private void DrawPreviewButtons(ImGui gui, ImRect row, float width, float gap)
-	{
-		float left = row.Center.x - width - gap * 0.5f;
-
-		if (UiWidgets.IconButton(gui, new ImRect(left, row.Y, width, row.H), UiIcon.People, "Share",
-			    Color.Style.Action.Skip))
-		{
-			Share();
-			return;
-		}
-
-		if (!UiWidgets.IconButton(gui, new ImRect(left + width + gap, row.Y, width, row.H), UiIcon.Exit,
-			    "Close Recap", Color.Style.Action.Restart))
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 1, columns), UiIcon.Exit, "Close", Color.Style.Text.Strong, true))
 		{
 			return;
 		}
@@ -909,12 +937,89 @@ public class RecapOverlay : IZeepGUIDrawer
 		Hide();
 	}
 
-	/// <summary>The button at <paramref name="index" /> of the overview's row, the whole row centered.</summary>
-	private static ImRect Slot(ImRect row, float width, float gap, int index)
+	private void DrawRestart(ImGui gui, ImRect row)
 	{
-		float left = row.Center.x - (_overviewButtons * width + (_overviewButtons - 1) * gap) * 0.5f;
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 0, _columns), UiIcon.Restart, "Restart Run",
+			    Color.Style.Status.Positive, true))
+		{
+			return;
+		}
+
+		Hide();
+		AthRequests.Restart();
+	}
+
+	private void DrawExit(ImGui gui, ImRect row)
+	{
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, _columns - 1, _columns), UiIcon.Stop, "Exit ATH",
+			    Color.Style.Status.Bad, true))
+		{
+			return;
+		}
+
+		ExitAth();
+	}
+
+	/// <summary>Whether the recap is of a multiplayer hunt someone else hosts.</summary>
+	private bool IsGuest()
+	{
+		return _run is CommunityRun run && run.Hunt == null;
+	}
+
+	/// <summary>Share and Close Recap side by side in the middle, for a recap previewed in Adjust UI.</summary>
+	private void DrawPreviewButtons(ImGui gui, ImRect row)
+	{
+		if (UiWidgets.ActionButton(gui, Slot(gui, row, 0, 2), UiIcon.Share, "Share", Color.Style.Status.FreeSkip, true))
+		{
+			Share();
+			return;
+		}
+
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 1, 2), UiIcon.Exit, "Close Recap", Color.Style.Text.Strong, true))
+		{
+			return;
+		}
+
+		Hide();
+	}
+
+	/// <summary>The button at <paramref name="index" /> of a row of <paramref name="count" />, the whole row centered.</summary>
+	private static ImRect Slot(ImGui gui, ImRect row, int index, int count)
+	{
+		float width = row.W * _buttonWidth;
+		float gap = ButtonGap(gui);
+		float left = row.Center.x - (count * width + (count - 1) * gap) * 0.5f;
 
 		return new ImRect(left + index * (width + gap), row.Y, width, row.H);
+	}
+
+	private static float ButtonGap(ImGui gui)
+	{
+		return gui.Style.Layout.Spacing * 2f;
+	}
+
+	private static float ActionHeight(ImGui gui)
+	{
+		return gui.GetRowHeight() * _buttonRows;
+	}
+
+	/// <summary>
+	///     The room the buttons take: two rows once the trophies are through, one before. The shared picture has no
+	///     buttons and keeps its size.
+	/// </summary>
+	private float ButtonsHeight(ImGui gui)
+	{
+		if (_sharing)
+		{
+			return UiMetrics.ButtonHeight(gui);
+		}
+
+		if (_stage == RecapStage.Trophies || Plugin.Instance.Services.AdjustUi.Visible)
+		{
+			return ActionHeight(gui);
+		}
+
+		return ActionHeight(gui) * 2f + ButtonGap(gui);
 	}
 
 	/// <summary>Ends the hunt and leaves the online lobby for the main menu, the way the game's own Quit does.</summary>
@@ -929,14 +1034,13 @@ public class RecapOverlay : IZeepGUIDrawer
 	///     Next tier first, so the focus lands there while no card has come yet, then Skip - each only if the
 	///     settings turn it on. Whichever there are stand together in the middle.
 	/// </summary>
-	private void DrawTrophyButtons(ImGui gui, ImRect row, float width, float gap)
+	private void DrawTrophyButtons(ImGui gui, ImRect row)
 	{
 		bool next = Plugin.Instance.MyConfig.RecapNextTier.Value;
 		bool skipAllowed = SkipAllowed();
 		int count = (next ? 1 : 0) + (skipAllowed ? 1 : 0);
-		float left = row.Center.x - (count * width + (count - 1) * gap) * 0.5f;
 
-		if (next && DrawNextTier(gui, new ImRect(left, row.Y, width, row.H)))
+		if (next && DrawNextTier(gui, Slot(gui, row, 0, count)))
 		{
 			return;
 		}
@@ -946,9 +1050,8 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		ImRect skip = new(next ? left + width + gap : left, row.Y, width, row.H);
-
-		if (!UiWidgets.IconButton(gui, skip, UiIcon.Skip, "Skip to the overview", Color.Style.Action.Skip))
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, count - 1, count), UiIcon.Skip, "Skip to the overview",
+			    Color.Style.Status.FreeSkip, true))
 		{
 			return;
 		}
@@ -958,7 +1061,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private bool DrawNextTier(ImGui gui, ImRect rect)
 	{
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Play, "Next tier", Color.Style.Action.Resume))
+		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Play, "Next tier", Color.Style.Status.Positive, true))
 		{
 			return false;
 		}

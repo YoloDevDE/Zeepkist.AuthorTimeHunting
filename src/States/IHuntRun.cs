@@ -1,6 +1,7 @@
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States.Ath;
 
 namespace AuthorTimeHunting.States;
@@ -24,6 +25,9 @@ public interface IHuntRun
 
 	/// <summary>What the Level Summary shows of the level just over, or null without one.</summary>
 	LevelSummaryView Summary();
+
+	/// <summary>The level up next, or null while it is not known.</summary>
+	NextLevelView Next();
 
 	/// <summary>Moves on to the next level, at the Skip button's price.</summary>
 	void SkipLevel();

@@ -243,7 +243,7 @@ public class QuickEditWindow : IZeepGUIDrawer
 		Close();
 	}
 
-	/// <summary>Keeps the content's height for the next frame, and with Debug Logs on notes each change of it.</summary>
+	/// <summary>Keeps the content's height for the next frame, and at the log level Debug notes each change of it.</summary>
 	private void Measured(float height, ImRect rect)
 	{
 		if (Mathf.Abs(height - _contentHeight) > 0.5f)

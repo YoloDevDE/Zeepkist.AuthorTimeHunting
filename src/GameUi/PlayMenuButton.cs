@@ -302,11 +302,11 @@ public class PlayMenuButton
 
 		LayoutGroup layout = panel.GetComponent<LayoutGroup>();
 
-		Logger.LogInfo($"PlayMenuButton: '{copy.name}' is half {copy.transform.GetSiblingIndex()} "
-		               + $"of {row.childCount} in '{row.name}', which is row {row.GetSiblingIndex()} "
-		               + $"of {panel.childCount} in '{panel.name}', "
-		               + $"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, "
-		               + $"anchored {row.anchorMin.x} to {row.anchorMax.x} at {row.anchoredPosition}.");
+		Logger.LogDebug($"PlayMenuButton: '{copy.name}' is half {copy.transform.GetSiblingIndex()} "
+		                + $"of {row.childCount} in '{row.name}', which is row {row.GetSiblingIndex()} "
+		                + $"of {panel.childCount} in '{panel.name}', "
+		                + $"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, "
+		                + $"anchored {row.anchorMin.x} to {row.anchorMax.x} at {row.anchoredPosition}.");
 
 		Parts(copy);
 	}
@@ -316,9 +316,9 @@ public class PlayMenuButton
 	{
 		foreach (Transform part in copy.GetComponentsInChildren<Transform>(true))
 		{
-			Logger.LogInfo($"PlayMenuButton: part '{part.name}'"
-			               + $"{(part.GetComponent<Image>() == null ? "" : ", picture")}"
-			               + $"{(part.GetComponent<TMP_Text>() == null ? "" : ", label")}");
+			Logger.LogDebug($"PlayMenuButton: part '{part.name}'"
+			                + $"{(part.GetComponent<Image>() == null ? "" : ", picture")}"
+			                + $"{(part.GetComponent<TMP_Text>() == null ? "" : ", label")}");
 		}
 	}
 

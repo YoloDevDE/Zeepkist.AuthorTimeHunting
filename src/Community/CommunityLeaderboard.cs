@@ -6,6 +6,7 @@ using AuthorTimeHunting.Util;
 using UnityEngine;
 using ZeepkistClient;
 using ZeepkistNetworking;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Community;
 
@@ -38,7 +39,13 @@ public class CommunityLeaderboard
 	/// <summary>When a row showing a change goes back to its plain time.</summary>
 	private readonly Dictionary<ulong, DateTime> _settlesAt = new();
 
+	/// <summary>Everyone whose row was styled, also who has left since: the server keeps a row's look.</summary>
+	private readonly HashSet<ulong> _styled = [];
+
 	private readonly Dictionary<ulong, float> _times = new();
+
+	/// <summary>The hunt is over and the board is the game's own again.</summary>
+	private bool _closed;
 
 	public CommunityLeaderboard(CommunityCtx ctx)
 	{
@@ -63,6 +70,11 @@ public class CommunityLeaderboard
 
 	public void PlayerJoined(ZeepkistNetworkPlayer player)
 	{
+		if (_closed)
+		{
+			return;
+		}
+
 		ShowPlain(player.SteamID);
 	}
 
@@ -95,15 +107,20 @@ public class CommunityLeaderboard
 	/// <summary>Takes every row's overrides away, so the board is the game's own again.</summary>
 	public void Close()
 	{
+		_closed = true;
+
 		if (!ZeepkistNetwork.IsMasterClient)
 		{
 			return;
 		}
 
-		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
+		foreach (ulong steamId in _styled)
 		{
-			ZeepkistNetwork.CustomLeaderBoard_SetPlayerLeaderboardOverrides(player.SteamID);
+			ZeepkistNetwork.CustomLeaderBoard_SetPlayerLeaderboardOverrides(steamId);
 		}
+
+		Logger.LogInfo($"CommunityLeaderboard: Took the hunt's look off {_styled.Count} rows.");
+		_styled.Clear();
 	}
 
 	/// <summary>A row on the leaderboard text, in the game's default font so the sprites sit right.</summary>
@@ -137,6 +154,7 @@ public class CommunityLeaderboard
 
 	private void Show(ulong steamId, string time, string place)
 	{
+		_styled.Add(steamId);
 		ZeepkistNetwork.CustomLeaderBoard_SetPlayerLeaderboardOverrides(steamId, InFont(time), InFont(NameOf(steamId)),
 			InFont(place));
 	}

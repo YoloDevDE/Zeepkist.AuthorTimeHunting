@@ -49,6 +49,9 @@ public class RunReportView
 
 	public HuntMedal SkipMedal { get; private set; } = HuntMedal.Gold;
 
+	/// <summary>Whether a medal under the target skips for free. Without one, only the target is shown.</summary>
+	public bool HasSkipMedal => SkipMedal != Goal;
+
 	/// <summary>The run's rules as their code. Null for the match history and runs saved before codes.</summary>
 	public string RuleCode { get; private set; }
 
@@ -84,7 +87,7 @@ public class RunReportView
 
 		return new RunReportView
 		{
-			Kicker = "RUN OVER",
+			Kicker = ctx.Invalid ? "INVALID RUN" : "RUN OVER",
 			TargetName = ctx.Settings.GoalName,
 			Goal = ctx.Settings.Goal,
 			SkipMedal = ctx.Settings.SkipMedal,
@@ -339,10 +342,15 @@ public class RunReportView
 		return ctx.AuthorMedals == 1 ? "1 author time" : $"{ctx.AuthorMedals} author times";
 	}
 
-	/// <summary>The run's gamemode, marked when the run was left behind and stopped instead of resumed.</summary>
+	/// <summary>The run's gamemode, marked when the run is invalid, or was left behind and stopped instead of resumed.</summary>
 	private static string ModeText(RunRecord record)
 	{
 		string gamemode = string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode;
+
+		if (record.Invalid)
+		{
+			return $"{gamemode} (invalid)";
+		}
 
 		return record.Aborted ? $"{gamemode} (aborted)" : gamemode;
 	}
@@ -415,7 +423,7 @@ public class RunReportView
 			"Completed" => Color.Zeepkist.Medal.AuthorText,
 			"Gold-Skipped" or "Incomplete" => Color.Zeepkist.Medal.Gold,
 			"Free-Skipped" => Color.Style.Status.FreeSkip,
-			"Broken" => Color.Style.Status.Warning,
+			"Broken" or "Autobroken" => Color.Style.Status.Warning,
 			"Failed" => Color.Style.Status.Penalty,
 			_ => Color.Style.Text.Muted
 		};

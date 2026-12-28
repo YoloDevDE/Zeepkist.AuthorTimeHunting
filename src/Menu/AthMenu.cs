@@ -53,7 +53,7 @@ public class AthMenu : IZeepGUIDrawer
 
 	private const float _warningSize = 0.85f;
 
-	private const string _setKeyLabel = "Set on F3?";
+	private const string _setKeyLabel = "Set to F3?";
 
 	/// <summary>How much of the menu's width the rail of pages takes.</summary>
 	private const float _railShare = 0.17f;
@@ -170,6 +170,7 @@ public class AthMenu : IZeepGUIDrawer
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
+		ToggleOnKey(gui);
 
 		if (!Visible || Plugin.Instance.Services.Recap.Sharing)
 		{
@@ -178,7 +179,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		if (Input.GetKeyDown(KeyCode.Escape))
 		{
-			Visible = false;
+			Escape();
 
 			return;
 		}
@@ -202,7 +203,14 @@ public class AthMenu : IZeepGUIDrawer
 
 	public void Toggle()
 	{
-		Visible = !Visible;
+		if (Visible)
+		{
+			Close();
+
+			return;
+		}
+
+		Visible = true;
 	}
 
 	public void Quickstart()
@@ -233,6 +241,54 @@ public class AthMenu : IZeepGUIDrawer
 		Open(AthMenuPage.Recap);
 		_recap.Open(report, Plugin.Instance.Services.SoloRun);
 		Enter();
+	}
+
+	/// <summary>Closes the question about an unsaved gamemode while it is asked, else the menu.</summary>
+	private void Escape()
+	{
+		if (_play.Dismiss())
+		{
+			return;
+		}
+
+		Close();
+	}
+
+	/// <summary>Closes the menu, once an unsaved gamemode is dealt with.</summary>
+	private void Close()
+	{
+		AfterSaving(() => Visible = false);
+	}
+
+	/// <summary>Leaves the page by <paramref name="leave" />: at once, or once the player answered whether to save the setup.</summary>
+	private void AfterSaving(Action leave)
+	{
+		if (_play.AsksToSave(leave))
+		{
+			return;
+		}
+
+		leave();
+	}
+
+	/// <summary>
+	///     The ATH Menu Key opens the menu, in place of the game's pause menu if that is open, and closes it. It does not
+	///     open over another full screen of ATH, like the recap.
+	/// </summary>
+	private void ToggleOnKey(ImGui gui)
+	{
+		if (!UiFields.Pressed(gui, Plugin.Instance.MyConfig.AthMenuKey))
+		{
+			return;
+		}
+
+		if (!Visible && Plugin.Instance.Services.KeepsPauseMenuShut)
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.PauseMenu.Close();
+		Toggle();
 	}
 
 	private void Draw(ImGui gui)
@@ -448,7 +504,7 @@ public class AthMenu : IZeepGUIDrawer
 			return "Play  /  Pick a Playlist";
 		}
 
-		return _play.Customizing ? "Play  /  Create Your Own" : "Play";
+		return _play.Customizing ? "Play  /  Create Gamemode" : "Play";
 	}
 
 	private static string RootLabel()
@@ -495,6 +551,11 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
+		AfterSaving(() => Resume(run));
+	}
+
+	private void Resume(IHuntRun run)
+	{
 		Visible = false;
 		ResumeIfPaused(run);
 	}
@@ -528,7 +589,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		if (state == CardState.Pressed)
 		{
-			Press(page);
+			AfterSaving(() => Press(page));
 
 			return;
 		}
@@ -738,7 +799,7 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		Quickstart();
+		AfterSaving(Quickstart);
 	}
 
 	/// <summary>
@@ -849,7 +910,7 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		Leave();
+		AfterSaving(Leave);
 	}
 
 	/// <summary>The page right of the rail, cut off at its edges so nothing scrolls over the header or the player bar.</summary>
@@ -975,6 +1036,11 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
+		AfterSaving(StartPicked);
+	}
+
+	private void StartPicked()
+	{
 		Visible = false;
 		_play.Start();
 	}

@@ -102,7 +102,7 @@ public class WorkshopDownloadService
 		}
 
 		_lastPrefetchedUid = next.UID;
-		Logger.LogInfo($"WorkshopDownloadService: Next up is '{next.Name}', making sure it is downloaded.");
+		Logger.LogDebug($"WorkshopDownloadService: Next up is '{next.Name}', making sure it is downloaded.");
 		EnsureDownloaded(next);
 	}
 

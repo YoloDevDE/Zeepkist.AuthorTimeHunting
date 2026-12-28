@@ -1,0 +1,149 @@
+using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Developer;
+using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.QuickEdit;
+using AuthorTimeHunting.Sound;
+using AuthorTimeHunting.UI.Toolkit;
+using AuthorTimeHunting.Util;
+using BepInEx.Configuration;
+using Imui.Core;
+using UnityEngine;
+using ZeepSDK.Settings;
+
+namespace AuthorTimeHunting.Menu;
+
+/// <summary>
+///     The rows of every settings tab. The ATH Menu and the game's mod settings both draw these, so the two always
+///     show the same settings in the same words.
+/// </summary>
+public static class SettingsRows
+{
+	public const string EnabledLabel = "Author Time Hunting";
+
+	private static readonly AutoskipMode[] _autoskips =
+		[AutoskipMode.OnRespawn, AutoskipMode.OnSuccess, AutoskipMode.Disabled];
+
+	private static readonly bool[] _introStarts = [true, false];
+
+	private static readonly AthLogLevel[] _logLevels =
+		[AthLogLevel.Debug, AthLogLevel.Info, AthLogLevel.Warning, AthLogLevel.Error, AthLogLevel.Fatal];
+
+	private static readonly PauseMenuButtonMode[] _pauseMenuButtons =
+	[
+		PauseMenuButtonMode.Always, PauseMenuButtonMode.OnlyOnHunt, PauseMenuButtonMode.OnlyAsHost,
+		PauseMenuButtonMode.OnlyInOnline, PauseMenuButtonMode.Disabled
+	];
+
+	public static void Draw(ImGui gui, SettingsTab tab)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		switch (tab)
+		{
+			case SettingsTab.Sound:
+				SoundControls.Draw(gui, config);
+				return;
+			case SettingsTab.Hotkeys:
+				Key(gui, "ATH Menu", config.AthMenuKey);
+				Key(gui, "HUD Editor", config.HudEditorKey);
+				return;
+			case SettingsTab.Developer:
+				DrawDeveloper(gui, config);
+				return;
+			default:
+				DrawGeneral(gui, config);
+				return;
+		}
+	}
+
+	public static string AutoskipName(AutoskipMode mode)
+	{
+		return mode switch
+		{
+			AutoskipMode.OnRespawn => "On Respawn",
+			AutoskipMode.OnSuccess => "On Success",
+			_ => "Disabled"
+		};
+	}
+
+	private static void DrawGeneral(ImGui gui, PluginConfig config)
+	{
+		UiFields.Group(gui, "THEME");
+		HudWindowEditor.DrawThemeOverride(gui);
+		DrawHudEditorButton(gui);
+
+		UiFields.Group(gui, "START PROCEDURE");
+		UiFields.Resettable(gui, [config.Autostart],
+			() => config.Autostart.Value = UiFields.Choice(gui, "ATH Intro Screen", config.Autostart.Value, _introStarts,
+				auto => auto ? "Auto Start" : "Manual Start", config.Autostart.Description.Description));
+		UiFields.Resettable(gui, [config.AutostartSeconds],
+			() => UiFields.Slider(gui, "Intro Screen Countdown", config.AutostartSeconds, 5,
+				PluginConfig.MinAutostartSeconds, PluginConfig.MaxAutostartSeconds, " s"));
+		Switch(gui, "Show Tutorial", config.ShowTutorial);
+
+		UiFields.Group(gui, "GAMEPLAY");
+		UiFields.Resettable(gui, [config.Autoskip],
+			() => config.Autoskip.Value = UiFields.Dropdown(gui, "Autoskip", config.Autoskip.Value, _autoskips,
+				AutoskipName, config.Autoskip.Description.Description));
+		Switch(gui, "Autorespawn", config.Autorespawn);
+
+		UiFields.Group(gui, "PAUSE MENU");
+		UiFields.Resettable(gui, [config.PauseMenuButton],
+			() => config.PauseMenuButton.Value = UiFields.Dropdown(gui, "ATH Menu Button", config.PauseMenuButton.Value,
+				_pauseMenuButtons, PauseMenuButtonName, config.PauseMenuButton.Description.Description));
+		Switch(gui, "ATH Pause Menu Quick Access", config.PauseMenuQuickaccess);
+
+		UiFields.Group(gui, "RECAP");
+		Switch(gui, "Skip to Recap Button", config.RecapSkip);
+		Switch(gui, "Next Tier Button", config.RecapNextTier);
+	}
+
+	private static void DrawDeveloper(ImGui gui, PluginConfig config)
+	{
+		UiFields.Group(gui, "LOGGING");
+		UiFields.Resettable(gui, [config.LogLevel],
+			() => config.LogLevel.Value = UiFields.Dropdown(gui, "Log Level", config.LogLevel.Value, _logLevels,
+				level => level.ToString(), config.LogLevel.Description.Description));
+		Switch(gui, "Debug Whispers", config.DebugWhispers);
+		DevModeSettings.Draw(gui);
+		UiFields.Group(gui, "BACKEND   do not touch unless you know what you are doing");
+		UiFields.Resettable(gui, [config.GraphQlUrl], () => UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl));
+		UiFields.Resettable(gui, [config.GtrUrl], () => UiFields.Text(gui, "GTR URL", config.GtrUrl));
+	}
+
+	/// <summary>Everything else about the HUD is set up in the HUD Editor. The game's mod settings make room for it.</summary>
+	private static void DrawHudEditorButton(ImGui gui)
+	{
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Open HUD Editor",
+			    Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		SettingsApi.CloseModSettings();
+		AthRequests.AdjustUi();
+	}
+
+	private static string PauseMenuButtonName(PauseMenuButtonMode mode)
+	{
+		return mode switch
+		{
+			PauseMenuButtonMode.Always => "Show Always",
+			PauseMenuButtonMode.OnlyOnHunt => "Only on a Hunt",
+			PauseMenuButtonMode.OnlyAsHost => "Only as Host",
+			PauseMenuButtonMode.OnlyInOnline => "Only Online",
+			_ => "Disabled"
+		};
+	}
+
+	private static void Switch(ImGui gui, string label, ConfigEntry<bool> entry)
+	{
+		UiFields.Resettable(gui, [entry],
+			() => entry.Value = UiFields.Switch(gui, label, entry.Value, entry.Description.Description));
+	}
+
+	private static void Key(ImGui gui, string label, ConfigEntry<KeyCode> entry)
+	{
+		UiFields.Resettable(gui, [entry], () => UiFields.Key(gui, label, entry));
+	}
+}

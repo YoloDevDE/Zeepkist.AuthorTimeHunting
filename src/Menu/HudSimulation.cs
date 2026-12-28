@@ -14,5 +14,6 @@ public enum HudSimulation
 	Overtime = 16,
 	Break = 32,
 	GoldTaken = 64,
-	AuthorTaken = 128
+	AuthorTaken = 128,
+	HalfTime = 256
 }

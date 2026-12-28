@@ -106,7 +106,7 @@ public static class PlayerBar
 	private static string Best()
 	{
 		List<RunRecord> authorHunts = Plugin.Instance.Services.History.Records
-			.Where(record => !record.Aborted && (record.Goal == null || record.Goal == _authorGoal)).ToList();
+			.Where(record => !record.Aborted && !record.Invalid && (record.Goal == null || record.Goal == _authorGoal)).ToList();
 
 		if (authorHunts.Count == 0)
 		{

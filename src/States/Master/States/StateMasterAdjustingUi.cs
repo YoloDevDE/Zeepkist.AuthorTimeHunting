@@ -13,7 +13,7 @@ public class StateMasterAdjustingUi(AthMasterController controller) : MasterStat
 	public override void Enter()
 	{
 		AthMaster.Services.AdjustUi.Finished += GoBack;
-		AthMaster.Services.AdjustUi.Open(backToMenu: true);
+		AthMaster.Services.AdjustUi.Open(true);
 	}
 
 	public override void Exit()
@@ -40,7 +40,7 @@ public class StateMasterAdjustingUi(AthMasterController controller) : MasterStat
 
 	public override void OnAdjustUiRequested()
 	{
-		AthMaster.Services.AdjustUi.Open(backToMenu: true);
+		AthMaster.Services.AdjustUi.Open(true);
 	}
 
 	/// <summary>The HUD Editor is done; the lobby stays, and a hunt started from the ATH Menu takes it over.</summary>

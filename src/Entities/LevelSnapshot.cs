@@ -26,6 +26,7 @@ public class LevelSnapshot
 	public double BonusTime { get; set; }
 
 	public int Attempts { get; set; }
+	public int LaterFinishes { get; set; }
 	public int Crashes { get; set; }
 	public int WheelsLost { get; set; }
 	public double TopSpeedKmh { get; set; }
@@ -36,6 +37,8 @@ public class LevelSnapshot
 	public bool FinishedWithoutWheels { get; set; }
 	public bool RioluFinish { get; set; }
 	public bool HandsFreeFinish { get; set; }
+
+	public bool FirstAttemptFinish { get; set; }
 	public int Checkpoints { get; set; } = -1;
 	public bool InvalidFinish { get; set; }
 	public double AirSeconds { get; set; }
@@ -50,6 +53,7 @@ public class LevelSnapshot
 	public bool Skipped { get; set; }
 	public bool FreeSkipped { get; set; }
 	public bool Broken { get; set; }
+	public bool AutoBroken { get; set; }
 	public bool Stopped { get; set; }
 
 	public float PersonalBest { get; set; }
@@ -58,6 +62,11 @@ public class LevelSnapshot
 	public double PlayedMs { get; set; }
 
 	public int TimeBonusMs { get; set; }
+
+	public double PenaltyTime { get; set; }
+
+	/// <summary>-1 for a level not skipped, and in a snapshot written before it was kept.</summary>
+	public int PenaltyMs { get; set; } = -1;
 
 	/// <summary>Null in a snapshot written before it was kept, or when GTR did not know the level.</summary>
 	public LevelBoard Board { get; set; }

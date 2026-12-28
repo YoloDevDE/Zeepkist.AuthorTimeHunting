@@ -43,7 +43,7 @@ public static class RunBarBand
 	private const float _skipPadRows = 0.3f;
 
 	/// <summary>The room inside the tab around the controls, in rows.</summary>
-	private const float _tabPadRows = 0.25f;
+	public const float TabPadRows = 0.25f;
 
 	private const int _controls = 3;
 
@@ -81,21 +81,34 @@ public static class RunBarBand
 		gui.Canvas.Rect(line, Color.Style.Surface.Track);
 	}
 
-	/// <summary>One medal count: its icon, and its digits beside it. Target medals, skip medals and penalties.</summary>
+	/// <summary>How many counts the medals' section has: the target medals, the skip medals if there are any, the penalties.</summary>
+	public static int MedalCounts(RunHudView view)
+	{
+		return view.HasSkipMedal ? 3 : 2;
+	}
+
+	/// <summary>
+	///     The medal counts, each its icon with its digits beside it. Without a skip medal nothing is drawn in
+	///     <paramref name="gold" />.
+	/// </summary>
 	public static void DrawMedals(ImGui gui, ImRect author, ImRect gold, ImRect penalties, RunHudView view,
 		Color32 authorColour, MedalArt medals)
 	{
-		Color32 goldColour = Tint(gui, view.GoldMedals, Color.Zeepkist.Medal.Gold);
 		Color32 penaltyColour = Tint(gui, view.Penalties, Color.Style.Status.Penalty);
 
 		UiWidgets.Medal(gui, Icon(gui, author), medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
 		Count(gui, author, view.AuthorMedals, authorColour);
 
-		UiWidgets.Medal(gui, Icon(gui, gold), medals.Of(view.SkipMedal), Color.Zeepkist.Medal.Gold);
-		Count(gui, gold, view.GoldMedals, goldColour);
-
 		UiIcons.Draw(gui, Icon(gui, penalties), UiIcon.Skull, penaltyColour);
 		Count(gui, penalties, view.Penalties, penaltyColour);
+
+		if (!view.HasSkipMedal)
+		{
+			return;
+		}
+
+		UiWidgets.Medal(gui, Icon(gui, gold), medals.Of(view.SkipMedal), Color.Zeepkist.Medal.Gold);
+		Count(gui, gold, view.GoldMedals, Tint(gui, view.GoldMedals, Color.Zeepkist.Medal.Gold));
 	}
 
 	/// <summary>How wide one medal count is: its icon and two digits.</summary>
@@ -109,12 +122,11 @@ public static class RunBarBand
 	/// <summary>Skip and Broken as buttons. Both only work while a level is being raced.</summary>
 	public static void DrawSkips(ImGui gui, ImRect skip, ImRect broken, RunHudView view, MedalArt medals)
 	{
-		bool racing = ControlPanel.Racing(view);
 		float size = Mathf.Min(gui.GetRowHeight() * ButtonRows, Mathf.Min(broken.W, broken.H));
 
-		if (SkipButton(gui, skip, view, racing, medals))
+		if (SkipButton(gui, skip, view, ControlPanel.CanSkip(view), medals))
 		{
-			ControlPanel.Skip();
+			ControlPanel.Skip(view);
 		}
 
 		if (UiWidgets.GlyphButton(gui, Centered(broken, size, size), UiIcon.Warning, Color.Style.Action.Broken,
@@ -125,33 +137,30 @@ public static class RunBarBand
 	}
 
 	/// <summary>
-	///     The tab's size once all the way out: the controls in a row and the room around them. A stacked tab, the
-	///     Vertical layout's, is the same turned on its side.
+	///     The room the controls take on the tab: in a row, with the room around them. Stacked, as in the Vertical
+	///     layout, it is the same turned on its side.
 	/// </summary>
-	public static Vector2 TabSize(ImGui gui)
+	public static Vector2 ControlsSize(ImGui gui)
 	{
 		float row = gui.GetRowHeight();
 		float button = row * ButtonRows;
-		float pad = row * _tabPadRows * 2f;
+		float pad = row * TabPadRows * 2f;
 
 		return new Vector2(button * _controls + gui.Style.Layout.InnerSpacing * (_controls - 1) + pad, button + pad);
 	}
 
 	/// <summary>
-	///     The tab and the controls on it, at their place once all the way out: side by side, or
-	///     <paramref name="stacked" /> one under the other. Only as much of it shows as is out.
+	///     The controls on the tab, at their place once all the way out: side by side, or
+	///     <paramref name="stacked" /> one under the other. Only as much of them shows as is out.
 	/// </summary>
-	public static void DrawTab(ImGui gui, ImRect tab, ImRectRadius radius, Color32 back, IHuntRun run,
-		RunHudView view, bool stacked)
+	public static void DrawControls(ImGui gui, ImRect tab, IHuntRun run, RunHudView view, bool stacked)
 	{
 		float row = gui.GetRowHeight();
 		float size = row * ButtonRows;
 		float gap = size + gui.Style.Layout.InnerSpacing;
-		float pad = row * _tabPadRows;
+		float pad = row * TabPadRows;
 		Vector2 step = stacked ? new Vector2(0f, -gap) : new Vector2(gap, 0f);
 		Vector2 first = stacked ? new Vector2(tab.X + pad, tab.Top - pad - size) : new Vector2(tab.X + pad, tab.Y + pad);
-
-		gui.Canvas.Rect(tab, back, radius);
 
 		DrawFirstGlyph(gui, new ImRect(first.x, first.y, size, size), run, view);
 
@@ -224,7 +233,7 @@ public static class RunBarBand
 		float width = Mathf.Min(UiSegments.Width(text, height), cell.Right - x);
 
 		UiSegments.Draw(gui, new ImRect(x, cell.Center.y - height * 0.5f, width, height), text, colour,
-			Color.Style.Surface.Track);
+			Color.Style.Surface.Segment);
 	}
 
 	private static Color32 Tint(ImGui gui, int count, Color32 colour)
@@ -281,7 +290,7 @@ public static class RunBarBand
 			float height = gui.GetRowHeight() * DigitRows;
 
 			UiSegments.Draw(gui, new ImRect(cell.X, cell.Center.y - height * 0.5f, cell.W, height), view.NextSkip,
-				colour, Color.Style.Surface.Track);
+				colour, Color.Style.Surface.Segment);
 
 			return;
 		}

@@ -1,10 +1,8 @@
 using System;
 using System.Threading.Tasks;
-using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
-using Steamworks;
 using ZeepkistNetworking;
 using ZeepSDK.Level;
 
@@ -18,32 +16,37 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		{
 			LevelScriptableObject level = LevelApi.CurrentLevel;
 			AthController.Ctx.InitializingNewLevel(level, AthController.RandomLevels.Drawn(level.UID));
-			_ = LoadBoardAsync(AthController.Ctx.CurrentLevel);
+			_ = AthController.Services.GraphQL.LoadBoardAsync(AthController.Ctx.CurrentLevel);
 		}
 		catch (Exception e)
 		{
-			Logger.LogError(
+			Logger.LogFatal(
 				$"StateAthWaitingForFirstRun: Failed to start level: {e.Message}\nStack trace: {e.StackTrace}");
 			phase.Fail();
 		}
 	}
 
+	/// <summary>A resumed level comes with the attempts it had, so its last one may be gone already.</summary>
 	public override void OnRoundStarted()
 	{
-		_ = StartRoundAsync();
+		phase.NextLevel = AddLevelAsync();
+		_ = WriteOffAsync(AthController.Ctx.CurrentLevel);
+
+		if (AthController.Ctx.OnLastAttempt)
+		{
+			Controller.TransitionTo(new StateAthLevelLost(phase));
+			return;
+		}
+
 		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
 	}
 
 	/// <summary>
-	///     Queues the next level first, so a level written off right away still has one to skip to, then writes
-	///     the level off the way the Broken button does when it has no time to hunt or its medals cannot be earned
-	///     in order.
+	///     Writes the level off as Autobroken when it has no time to hunt or its medals cannot be earned in order, once
+	///     there is a next level to skip to and unless the run has left this one meanwhile.
 	/// </summary>
-	private async Task StartRoundAsync()
+	private async Task WriteOffAsync(Level level)
 	{
-		await AddLevelAsync();
-
-		Level level = AthController.Ctx.CurrentLevel;
 		string reason = WriteOffReason(level);
 
 		if (reason == null)
@@ -51,10 +54,19 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 			return;
 		}
 
+		await phase.NextLevel;
+
+		if (phase.IsOver)
+		{
+			return;
+		}
+
 		Logger.LogWarning(
-			$"StateAthWaitingForFirstRun: '{level.Name}' (author {level.AuthorTime}, gold {level.GoldTime}): {reason}, writing it off as broken.");
-		FrogNotification.Warn($"{reason} - skipped as broken", 4f);
-		AthRequests.SkipBroken();
+			$"StateAthWaitingForFirstRun: '{level.Name}' (author {level.AuthorTime}, gold {level.GoldTime}): {reason}, writing it off as Autobroken.");
+		FrogNotification.Warn($"{reason} - Autobroken", 4f);
+		level.AutoBroken = true;
+		level.LevelBroken = true;
+		phase.MoveOn();
 	}
 
 	/// <summary>Why the level cannot be hunted, or null when it can.</summary>
@@ -73,42 +85,6 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		return level.HasImpossibleMedals ? "Gold is faster than the author time" : null;
 	}
 
-	/// <summary>Asks GTR about the level once, on arrival, before the player's own runs can change its record.</summary>
-	private async Task LoadBoardAsync(Level level)
-	{
-		if (level == null || level.Board != null)
-		{
-			return;
-		}
-
-		try
-		{
-			level.Board = await BoardOf(level);
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"StateAthWaitingForFirstRun: No GTR board for '{level.Name}': {e.Message}");
-		}
-	}
-
-	private async Task<LevelBoard> BoardOf(Level level)
-	{
-		LevelBoard board = await AthController.Services.GraphQL.GetBoardAsync(level.LevelUid);
-
-		if (board == null)
-		{
-			return null;
-		}
-
-		string you = SteamClient.IsValid ? SteamClient.SteamId.Value.ToString() : null;
-
-		board.HeldByYou = you != null && board.WorldRecordHolderId == you;
-		board.MadeByYou = you != null && board.AuthorId == you;
-		board.BigThree.Remove(you ?? "");
-
-		return board;
-	}
-
 	private async Task AddLevelAsync()
 	{
 		if (!AthController.Ctx.Settings.RandomPlaylist)
@@ -118,7 +94,7 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 
 		try
 		{
-			Logger.LogInfo("Adding Random Level");
+			Logger.LogDebug("Adding Random Level");
 			OnlineZeeplevel level = await RandomLevels.DrawRandomLevelAsync();
 
 			await PlaylistService.AddLevelToCurrentPlaylist(level);

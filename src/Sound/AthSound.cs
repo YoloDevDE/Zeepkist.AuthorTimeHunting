@@ -23,6 +23,7 @@ public enum AthSound
 	PersonalBest,
 	SummaryChime,
 	SummaryTick,
+	SnipeStart,
 	SnipeTick,
 	RecapAward,
 	CommonReveal,

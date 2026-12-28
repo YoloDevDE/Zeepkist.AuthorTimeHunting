@@ -37,6 +37,9 @@ public class RunHudView
 	{
 	}
 
+	/// <summary>The code of the hunt's rules, or null for a guest whose host's ATH does not send it.</summary>
+	public string RuleCode { get; private set; }
+
 	/// <summary>Whether the hunt has a level under the wheels. Before its first one the HUD shows the start values.</summary>
 	public bool HasLevel { get; private set; }
 
@@ -45,8 +48,16 @@ public class RunHudView
 	/// <summary>Whether this player may act on the hunt: always in singleplayer, only the host in a Community Hunt.</summary>
 	public bool Controls { get; private set; }
 
+	/// <summary>Whether the player can only vote to skip a level: a guest in a Community Hunt.</summary>
+	public bool Votes { get; private set; }
+
+	public string SkipLabel => Votes ? "Vote Skip" : "Skip";
+
 	/// <summary>Whether the rules let ATH Pause stop the clock at all.</summary>
 	public bool PauseAllowed { get; private set; }
+
+	/// <summary>Whether the level's last attempt is being driven, which no break may interrupt.</summary>
+	public bool DrivingLastAttempt { get; private set; }
 
 	/// <summary>The clock ran out mid-attempt: the attempt still counts, a respawn ends the run.</summary>
 	public bool Overtime { get; private set; }
@@ -72,6 +83,9 @@ public class RunHudView
 	public bool Timed { get; private set; }
 
 	public string TimeLeft { get; private set; }
+
+	/// <summary>The snipe window's time left in a Community Hunt, or null while none is open.</summary>
+	public string SnipeLeft { get; private set; }
 
 	public Color32 TimeColour { get; private set; }
 
@@ -102,6 +116,9 @@ public class RunHudView
 	public HuntMedal Goal { get; private set; } = HuntMedal.Author;
 
 	public HuntMedal SkipMedal { get; private set; } = HuntMedal.Gold;
+
+	/// <summary>Whether a medal under the target skips for free. Without one, only the target is shown.</summary>
+	public bool HasSkipMedal => SkipMedal != Goal;
 
 	/// <summary>The day the level went up on the workshop, or null when the backend never said.</summary>
 	public string Released { get; private set; }
@@ -147,7 +164,7 @@ public class RunHudView
 
 		if (level == null)
 		{
-			return Waiting(ctx, ctx.GetClockTime(), ctx.GetBudget(), ctx.Settings.Timed, true);
+			return Waiting(ctx, run.RuleCode, ctx.GetClockTime(), ctx.GetBudget(), ctx.Settings.Timed, true);
 		}
 
 		bool paused = ctx.IsPaused;
@@ -161,6 +178,8 @@ public class RunHudView
 
 		return new RunHudView
 		{
+			RuleCode = run.RuleCode,
+			DrivingLastAttempt = run.IsDrivingLastAttempt,
 			HasLevel = true,
 			Controls = true,
 			PauseAllowed = ctx.Settings.PauseAllowed,
@@ -199,9 +218,10 @@ public class RunHudView
 
 	/// <summary>
 	///     A player's part in a Community Medal Hunt: the team's clock, score and skip from the server message, the
-	///     level, its attempts and times from the player's own run. Only the host gets the controls.
+	///     level, its attempts and times from the player's own run. Only the host, who has a <paramref name="hunt" />,
+	///     gets the controls. The clock stands still while a snipe window is open.
 	/// </summary>
-	public static RunHudView FromCommunity(AthCtx ctx, CommunityWatch watch, bool controls)
+	public static RunHudView FromCommunity(AthCtx ctx, CommunityWatch watch, CommunityController hunt)
 	{
 		CommunityMessage message = watch.Message;
 
@@ -212,19 +232,23 @@ public class RunHudView
 
 		Level level = ctx.CurrentLevel;
 		TimeSpan clock = watch.Clock;
+		bool controls = hunt != null;
 
 		if (level == null)
 		{
-			return Waiting(ctx, clock, 0d, !message.CountsUp, controls);
+			return Waiting(ctx, message.RuleCode, clock, 0d, !message.CountsUp, controls);
 		}
 
-		bool running = GameStateObserver.IsRacing && !message.Paused && !message.IsOver;
+		TimeSpan? snipe = watch.Snipe;
+		bool running = GameStateObserver.IsRacing && !message.Paused && !message.IsOver && snipe == null;
 		SkipKind skip = CommunitySkip(message, clock);
 
 		return new RunHudView
 		{
+			RuleCode = message.RuleCode,
 			HasLevel = true,
 			Controls = controls,
+			Votes = !controls,
 			PauseAllowed = ctx.Settings.PauseAllowed,
 			Paused = message.Paused,
 			Overtime = message.Overtime,
@@ -233,13 +257,14 @@ public class RunHudView
 			Timed = !message.CountsUp,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
 			TimeColour = CommunityTimeColour(message, clock, running),
+			SnipeLeft = snipe == null ? null : CommunityMessage.Short(snipe.Value),
 			AuthorMedals = message.TeamScore,
 			GoldMedals = message.Golds,
 			Penalties = message.Penalties,
 			NextSkip = NextSkipLabel(skip, message.PenaltyMs, message.IsOver),
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
-			Warning = CommunityWarning(message, clock),
+			Warning = CommunityWarning(message, clock, snipe),
 			Attempts = level.Attempt,
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
@@ -277,6 +302,7 @@ public class RunHudView
 	{
 		return new RunHudView
 		{
+			RuleCode = "AuthorTimeHuntDefault",
 			HasLevel = true,
 			Running = true,
 			Timed = true,
@@ -385,10 +411,12 @@ public class RunHudView
 	}
 
 	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
-	private static RunHudView Waiting(AthCtx ctx, TimeSpan clock, double budget, bool timed, bool controls)
+	private static RunHudView Waiting(AthCtx ctx, string ruleCode, TimeSpan clock, double budget, bool timed,
+		bool controls)
 	{
 		return new RunHudView
 		{
+			RuleCode = ruleCode,
 			Controls = controls,
 			PauseAllowed = ctx.Settings.PauseAllowed,
 			Timed = timed,
@@ -465,7 +493,7 @@ public class RunHudView
 			return;
 		}
 
-		Add(segments, budget, ctx.PenaltyTimeInMilliseconds, Color.Style.Status.Danger);
+		Add(segments, budget, ctx.PenaltyOf(level), Color.Style.Status.Danger);
 	}
 
 	private static float MinuteOf(double budget)
@@ -521,7 +549,7 @@ public class RunHudView
 			return Color.Style.Status.Danger;
 		}
 
-		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Status.Warning : Color.Style.Status.Good;
+		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Status.Warning : Color.Style.Status.Positive;
 	}
 
 	/// <summary>How close the run is to its end, the first reason that holds. A run that is over warns of nothing.</summary>
@@ -568,7 +596,7 @@ public class RunHudView
 			return SkipKind.Gold;
 		}
 
-		if (!ctx.Settings.Timed || ctx.AvaiableFreeSkips > 0)
+		if (!ctx.Settings.SkipsCost || ctx.AvaiableFreeSkips > 0)
 		{
 			return SkipKind.FreeSkip;
 		}
@@ -615,10 +643,10 @@ public class RunHudView
 
 		bool low = !message.CountsUp && clock.TotalSeconds < _lowSeconds;
 
-		return low ? Color.Style.Status.Danger : Color.Style.Status.Good;
+		return low ? Color.Style.Status.Danger : Color.Style.Status.Positive;
 	}
 
-	private static RunWarning CommunityWarning(CommunityMessage message, TimeSpan clock)
+	private static RunWarning CommunityWarning(CommunityMessage message, TimeSpan clock, TimeSpan? snipe)
 	{
 		if (message.IsOver)
 		{
@@ -628,6 +656,11 @@ public class RunHudView
 		if (message.Overtime)
 		{
 			return RunWarning.Overtime;
+		}
+
+		if (snipe != null)
+		{
+			return snipe.Value.TotalSeconds <= _finalSeconds ? RunWarning.FinalSeconds : RunWarning.Snipe;
 		}
 
 		bool final = !message.CountsUp && clock.TotalSeconds <= _finalSeconds;

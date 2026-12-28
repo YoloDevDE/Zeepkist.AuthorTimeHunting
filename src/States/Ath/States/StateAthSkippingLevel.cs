@@ -1,5 +1,7 @@
-﻿using AuthorTimeHunting.States.Ath.StateMachine;
+﻿using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
+using Color = UnityEngine.Color;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
@@ -11,6 +13,7 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 
 		Announce(athCtx);
 
+		athCtx.CurrentLevel.PenaltyMs = athCtx.PenaltyTimeInMilliseconds;
 		athCtx.CurrentLevel.Skipped = true;
 		athCtx.CurrentLevel.Stop();
 		Controller.TransitionTo(new StateAthLevelSummary(AthController));
@@ -27,14 +30,14 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 
 		if (ctx.CurrentLevel.SecondAcquired)
 		{
-			HandleGoldSkip();
+			HandleConsolationSkip();
 
 			return;
 		}
 
-		if (!ctx.Settings.Timed)
+		if (!ctx.Settings.SkipsCost)
 		{
-			HandleUntimedSkip(ctx);
+			HandleCostlessSkip(ctx);
 
 			return;
 		}
@@ -58,12 +61,12 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 
 	private void HandleBrokenSkip()
 	{
-		FrogNotification.Warn("'Broken-Skip' used - spent time refunded");
+		RunMessage.Show(AthController.Ctx.CurrentLevel.AutoBroken ? "Autobroken" : "Broken Skip", Color.Style.Status.Negative);
 	}
 
-	private void HandleGoldSkip()
+	private void HandleConsolationSkip()
 	{
-		FrogNotification.Gold("'Gold-Skip' used");
+		RunMessage.Show("Consolation Skip", Color.Zeepkist.Medal.Gold);
 		AthController.Services.Sounds.FreeSkip();
 	}
 
@@ -71,27 +74,27 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	{
 		ctx.AvaiableFreeSkips -= 1;
 		ctx.CurrentLevel.FreeSkipped = true;
-		FrogNotification.Success("'Free-Skip' used");
+		RunMessage.Show("Free Skip", Color.Style.Status.Positive);
 		AthController.Services.Sounds.FreeSkip();
 	}
 
-	/// <summary>Without a clock there is nothing a skip could cost.</summary>
-	private void HandleUntimedSkip(AthCtx ctx)
+	/// <summary>Without a clock or a penalty there is nothing a skip could cost.</summary>
+	private void HandleCostlessSkip(AthCtx ctx)
 	{
 		ctx.CurrentLevel.FreeSkipped = true;
-		FrogNotification.Success("Skipped");
+		RunMessage.Show("Skipped", Color.Style.Status.Positive);
 		AthController.Services.Sounds.FreeSkip();
 	}
 
 	private void HandleTimeExpiredSkip()
 	{
-		FrogNotification.Error("Well.. I tried to warn you.. Hunt is over once the level is loaded.", 10f);
+		FrogNotification.Error("Well... I tried to warn you... The hunt is over once the level is loaded.", 10f);
 		AthController.Services.Sounds.CriticalSkip();
 	}
 
 	private void HandlePenaltySkip()
 	{
-		FrogNotification.Error("'Penalty-Skip' used");
+		RunMessage.Show("Penalty Skip", Color.Style.Status.Bad);
 		AthController.Services.Sounds.PenaltySkip();
 	}
 }

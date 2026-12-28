@@ -1,7 +1,6 @@
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
-using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
 
@@ -14,8 +13,6 @@ namespace AuthorTimeHunting.Developer;
 public static class DevModeSettings
 {
 	private const int _cheatMinutesMs = 5 * 60 * 1000;
-
-	private const float _headingRows = 0.85f;
 
 	private const string _devModeHint = "Debug options for the mod's author. Nothing here is meant as progress: what "
 	                                    + "it shows lasts until the game restarts, and a run a cheat touched stays out "
@@ -34,9 +31,9 @@ public static class DevModeSettings
 			return;
 		}
 
-		Heading(gui, "DEVMODE");
+		UiFields.Group(gui, "DEVMODE");
 
-		bool on = UiFields.Toggle(gui, "Devmode", Developer.On, _devModeHint);
+		bool on = UiFields.Switch(gui, "Devmode", Developer.On, _devModeHint);
 
 		if (on != Developer.On)
 		{
@@ -48,9 +45,9 @@ public static class DevModeSettings
 			return;
 		}
 
-		Developer.ShowAllTrophies = UiFields.Toggle(gui, "Show All Trophies", Developer.ShowAllTrophies,
+		Developer.ShowAllTrophies = UiFields.Switch(gui, "Show All Trophies", Developer.ShowAllTrophies,
 			_allTrophiesHint);
-		Developer.ShowDebugInfo = UiFields.Toggle(gui, "Show Debug Info", Developer.ShowDebugInfo, _debugInfoHint);
+		Developer.ShowDebugInfo = UiFields.Switch(gui, "Show Debug Info", Developer.ShowDebugInfo, _debugInfoHint);
 		DrawRunCheats(gui);
 		DrawProfile(gui);
 	}
@@ -62,7 +59,7 @@ public static class DevModeSettings
 		bool running = ctx != null && ctx.CurrentLevel != null && !ctx.IsOver;
 		ImRect row;
 
-		Heading(gui, "RUN CHEATS   the run stays out of the real history");
+		UiFields.Group(gui, "RUN CHEATS   the run stays out of the real history");
 		row = UiMetrics.ButtonRow(gui);
 
 		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Stopwatch, "+5 Minutes",
@@ -102,7 +99,7 @@ public static class DevModeSettings
 		bool next = Developer.FreshProfileNext;
 		string label = next ? "Back to My Progress" : "Like a New User";
 
-		Heading(gui, Developer.FreshProfile ? "PROFILE   fresh, your progress is safe" : "PROFILE   your own");
+		UiFields.Group(gui, Developer.FreshProfile ? "PROFILE   fresh, your progress is safe" : "PROFILE   your own");
 
 		if (next != Developer.FreshProfile)
 		{
@@ -116,11 +113,5 @@ public static class DevModeSettings
 
 		Developer.SetFreshProfileNext(!next);
 		FrogNotification.Info("Restart Zeepkist to switch the profile", 5f);
-	}
-
-	private static void Heading(ImGui gui, string title)
-	{
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), title);
 	}
 }

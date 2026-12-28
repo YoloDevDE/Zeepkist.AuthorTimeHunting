@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.Share;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -13,7 +14,8 @@ namespace AuthorTimeHunting.History;
 
 /// <summary>
 ///     The ATH Menu's History page, as a console game lists past matches: every recorded hunt as a row, and beside
-///     them the card of the one under the pointer or the focus. A press opens its recap. The newest come first, or
+///     them the card of the one under the pointer or the focus, with a button that copies its rule code. A press opens its recap.
+///     The newest come first, or
 ///     the ones with the most medals.
 /// </summary>
 public class HistoryColumns
@@ -77,9 +79,28 @@ public class HistoryColumns
 		RunReportView picked = DrawRows(gui, width, selected);
 		ImRect island = new(view.X + width + gap, view.Y, view.W - width - gap, view.H);
 
-		ModeDetailCard.Draw(gui, island, Detail(gui), null);
+		float button = UiMetrics.ButtonHeight(gui);
+
+		DrawCopyButton(gui, new ImRect(island.X, island.Top - button, island.W, button));
+		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Y, island.W, island.H - button - UiMetrics.Gap(gui)),
+			Detail(gui), null);
 
 		return picked;
+	}
+
+	/// <summary>Copies the rule code of the run on the card. Runs from before there were codes have none.</summary>
+	private void DrawCopyButton(ImGui gui, ImRect rect)
+	{
+		string code = (_selected ?? _shown[0].Record).RuleCode;
+		bool hasCode = !string.IsNullOrEmpty(code);
+
+		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Copy, hasCode ? "Copy Code" : "No Code - older than rule codes",
+			    Color.Zeepkist.Medal.Author, hasCode))
+		{
+			return;
+		}
+
+		RuleCodeClipboard.Copy(code);
 	}
 
 	/// <summary>The card of a run: its mode, what it came to, and the rules it ran by.</summary>
@@ -89,9 +110,10 @@ public class HistoryColumns
 		RunSettings settings = Plugin.Instance.Services.Gamemodes.ParseCode(run.Record.RuleCode);
 		Texture2D medal = Plugin.Instance.Services.Medals.Of(report.Goal);
 		string levels = run.Levels == "1" ? "1 level" : $"{run.Levels} levels";
+		string penalties = run.Penalties == 1 ? "penalty" : "penalties";
 		string driven = string.IsNullOrEmpty(run.Driven) ? "" : $", {run.Driven} driven";
-		string description = $"{run.When}. {report.Headline}, {run.GoldMedals} {RunSettings.NameOf(report.SkipMedal)}, "
-		                     + $"{run.Penalties} penalties. {levels}{driven}.";
+		string skipMedals = report.HasSkipMedal ? $", {run.GoldMedals} {RunSettings.NameOf(report.SkipMedal)}" : "";
+		string description = $"{run.When}. {report.Headline}{skipMedals}, {run.Penalties} {penalties}. {levels}{driven}.";
 
 		return new ModeDetail(run.Record.RuleCode, report.Mode ?? run.Gamemode, description, settings,
 			Color.Zeepkist.Medal.Author, (square, colour) => UiWidgets.Medal(gui, square, medal, colour));

@@ -763,7 +763,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		Logger.LogInfo("LoadingOverlay: Adjust UI was pressed, the countdown stops.");
 		_autostartAt = float.PositiveInfinity;
-		Plugin.Instance.Services.AdjustUi.Open(backToMenu: false);
+		Plugin.Instance.Services.AdjustUi.Open(false);
 	}
 
 	/// <summary>Back from Adjust UI: the window takes the focus again and Autostart counts down anew.</summary>
@@ -1165,9 +1165,15 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			0f);
 	}
 
-	/// <summary>The target and the skip medal side by side under the name, each with its medal.</summary>
+	/// <summary>The target and the skip medal, if there is one, side by side under the name, each with its medal.</summary>
 	private void DrawTimes(ImGui gui, ImRect row)
 	{
+		if (!_nextLevel.HasSkipMedal)
+		{
+			Target(gui, row, _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, Color.Zeepkist.Medal.AuthorText);
+			return;
+		}
+
 		ImRect target = row.TakeLeft(row.W * 0.5f, gui.Style.Layout.Spacing, out ImRect skip);
 
 		Target(gui, target, _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, Color.Zeepkist.Medal.AuthorText);

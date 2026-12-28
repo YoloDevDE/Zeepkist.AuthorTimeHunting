@@ -15,7 +15,7 @@ namespace AuthorTimeHunting.Trophies;
 /// <summary>
 ///     The trophies of a run, the way a party game hands out its prizes at the end: what went well first, then the
 ///     fun prizes for what went wrong, then the run's stats. Only what actually happened gets one, and only a hunt on
-///     random levels gets any: a playlist could be picked for them.
+///     random levels gets any but the ones for being there: a playlist could be picked for them.
 /// </summary>
 public static class RunAwards
 {
@@ -46,6 +46,9 @@ public static class RunAwards
 
 	/// <summary>A level skipped this soon after arriving on it was not given a chance.</summary>
 	private const double _firstSightSeconds = 10d;
+
+	/// <summary>How often a level taken at once has to be finished again to be loved.</summary>
+	private const int _loveFinishes = 10;
 
 	/// <summary>A target taken with this little left on the clock is a comeback.</summary>
 	private const int _comebackMs = 10000;
@@ -102,39 +105,46 @@ public static class RunAwards
 		(5, TrophyCatalog.CheckpointCounter)
 	];
 
+	/// <summary>The sightreads, each with the author time, in seconds, a level needs for it.</summary>
+	private static readonly (int Seconds, TrophyKind Kind)[] _sightreads =
+	[
+		(90, TrophyCatalog.SightreadFive), (60, TrophyCatalog.SightreadFour), (30, TrophyCatalog.SightreadThree),
+		(10, TrophyCatalog.SightreadTwo), (0, TrophyCatalog.Sightread)
+	];
+
+	/// <summary>An invalid run has its stats, but no trophies.</summary>
 	public static IReadOnlyList<RunAward> Build(AthCtx ctx)
 	{
 		List<RunAward> awards = [];
 
 		AddFirstHunt(awards);
-
-		if (!ctx.Settings.RandomPlaylist)
-		{
-			return awards;
-		}
+		LobbyAwards.AddAttendance(awards, ctx.Levels);
 
 		RunStatistics stats = new(ctx.Levels);
 		string goal = RunSettings.NameOf(ctx.Settings.Goal).ToLowerInvariant();
 
 		AddTrophies(awards, stats, ctx, goal);
+		LobbyAwards.AddEarned(awards, ctx);
 		AddFunPrizes(awards, stats, ctx);
 		AddStats(awards, stats, goal);
 
-		return awards;
+		return awards.Where(award => !ctx.Invalid || award.Kind.Tier == TrophyTier.Stats)
+			.Where(award => award.Kind.CountsIn(ctx.LobbyMovesOn, ctx.Settings)).ToList();
 	}
 
 	private static void AddTrophies(List<RunAward> awards, RunStatistics stats, AthCtx ctx, string goal)
 	{
 		AddFlawlessRun(awards, stats);
+		AddPurist(awards, stats);
+		AddSpotless(awards, stats);
 		AddNewBest(awards, ctx);
 		AddYahtzee(awards, stats);
 		AddBountyHunter(awards, stats);
-		AddJackOfAllTraits(awards, stats);
+		AddJackOfAllTrades(awards, stats);
 		AddRiolu(awards, stats);
 		AddKleptomancy(awards, stats);
 		AddBigThree(awards, stats);
 		AddPhotoFinish(awards, stats);
-		AddPurist(awards, stats);
 		AddSkyHigh(awards, stats, ctx.Settings.Goal);
 		AddUnbeaten(awards, stats);
 		AddOvertime(awards, ctx, goal);
@@ -142,6 +152,7 @@ public static class RunAwards
 		AddTopGun(awards, stats);
 		AddNoHands(awards, stats);
 		AddCheckpointCounter(awards, stats);
+		AddSightread(awards, stats);
 		AddWorthIt(awards, stats);
 		AddAnyPercent(awards, stats);
 		AddToboggan(awards, stats);
@@ -156,10 +167,10 @@ public static class RunAwards
 		AddAboveGoal(awards, stats, ctx.Settings.Goal, goal);
 		AddPioneer(awards, stats, ctx.Settings);
 		AddNeverGiveUp(awards, stats);
-		AddSpotless(awards, stats);
 		AddFanClub(awards, stats);
 		AddNightOwl(awards);
 		AddGgEz(awards, stats);
+		AddLoveAtFirstSight(awards, stats);
 		AddStreak(awards, stats);
 		AddGlobetrotter(awards, stats);
 	}
@@ -167,7 +178,7 @@ public static class RunAwards
 	private static void AddFunPrizes(List<RunAward> awards, RunStatistics stats, AthCtx ctx)
 	{
 		AddAbsoluteOiia(awards, stats);
-		AddHateOnFirstSight(awards, stats);
+		AddHateAtFirstSight(awards, stats);
 		AddOwnMap(awards, stats, ctx.Settings);
 		AddStubborn(awards, stats);
 		AddHaunted(awards, stats);
@@ -218,13 +229,13 @@ public static class RunAwards
 	}
 
 	/// <summary>Both Jacks, the first with every kind of ice counted as one.</summary>
-	private static void AddJackOfAllTraits(List<RunAward> awards, RunStatistics stats)
+	private static void AddJackOfAllTrades(List<RunAward> awards, RunStatistics stats)
 	{
 		List<string> all = GameSurfaces.All.ToList();
 		HashSet<string> touched = stats.SurfacesTouched;
 
-		AddJack(awards, TrophyCatalog.JackOfAllTraitsTwo, touched, all);
-		AddJack(awards, TrophyCatalog.JackOfAllTraits, new HashSet<string>(touched.Select(GameSurfaces.Merged)),
+		AddJack(awards, TrophyCatalog.JackOfAllTradesTwo, touched, all);
+		AddJack(awards, TrophyCatalog.JackOfAllTrades, new HashSet<string>(touched.Select(GameSurfaces.Merged)),
 			all.Select(GameSurfaces.Merged).Distinct().ToList());
 	}
 
@@ -248,7 +259,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.BountyHunter, "world records taken from", holder, levels));
+		awards.Add(OnLevels(TrophyCatalog.BountyHunter, $"{UiNumbers.Noun(levels.Count, "world record")} taken from",
+			holder, levels));
 	}
 
 	private static void AddKleptomancy(List<RunAward> awards, RunStatistics stats)
@@ -297,7 +309,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Archaeologist, "levels older than 5 years", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Archaeologist, $"{UiNumbers.Noun(levels.Count, "level")} older than 5 years", "",
+			levels));
 	}
 
 	private static void AddRiolu(List<RunAward> awards, RunStatistics stats)
@@ -309,7 +322,7 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Riolu, "world records under 20 km/h", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Riolu, $"{UiNumbers.Noun(levels.Count, "world record")} under 20 km/h", "", levels));
 	}
 
 	private static void AddSightseer(List<RunAward> awards, AthCtx ctx)
@@ -412,7 +425,8 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward(TrophyCatalog.TotalCheckpoints, UiNumbers.Text(checkpoints),
-			"checkpoints on the levels of this hunt", "", [], TrophyCatalog.ColorOf(TrophyTier.Stats)));
+			$"{UiNumbers.Noun(checkpoints, "checkpoint")} on the levels of this hunt", "", [],
+			TrophyCatalog.ColorOf(TrophyTier.Stats)));
 	}
 
 	private static void AddMostCheckpoints(List<RunAward> awards, RunStatistics stats)
@@ -424,7 +438,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevel(TrophyCatalog.MostCheckpoints, UiNumbers.Text(level.Checkpoints), "checkpoints on one level",
+		awards.Add(OnLevel(TrophyCatalog.MostCheckpoints, UiNumbers.Text(level.Checkpoints),
+			$"{UiNumbers.Noun(level.Checkpoints, "checkpoint")} on one level",
 			level, TrophyCatalog.ColorOf(TrophyTier.Stats)));
 	}
 
@@ -438,7 +453,7 @@ public static class RunAwards
 		}
 
 		awards.Add(OnLevel(TrophyCatalog.FewestCheckpoints, UiNumbers.Text(level.Checkpoints),
-			"checkpoints on one level", level, TrophyCatalog.ColorOf(TrophyTier.Stats)));
+			$"{UiNumbers.Noun(level.Checkpoints, "checkpoint")} on one level", level, TrophyCatalog.ColorOf(TrophyTier.Stats)));
 	}
 
 	private static void AddOnWheels(List<RunAward> awards, RunStatistics stats)
@@ -467,7 +482,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Toboggan, "levels finished without a wheel", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Toboggan, $"{UiNumbers.Noun(levels.Count, "level")} finished without a wheel", "",
+			levels));
 	}
 
 	private static void AddComeback(List<RunAward> awards, RunStatistics stats)
@@ -479,7 +495,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Comeback, "targets in the clock's last 10 seconds", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Comeback, $"{UiNumbers.Noun(levels.Count, "target")} in the clock's last 10 seconds",
+			"", levels));
 	}
 
 	private static void AddMarathon(List<RunAward> awards, AthCtx ctx)
@@ -502,7 +519,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Daredevil, "targets taken after 10 crashes or more", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Daredevil, $"{UiNumbers.Noun(levels.Count, "target")} taken after 10 crashes or more",
+			"", levels));
 	}
 
 	/// <summary>By the hour on this machine as the hunt ends.</summary>
@@ -617,7 +635,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevel(TrophyCatalog.MostCrashes, UiNumbers.Text(level.Crashes), "crashes on one level", level,
+		awards.Add(OnLevel(TrophyCatalog.MostCrashes, UiNumbers.Text(level.Crashes),
+			level.Crashes == 1 ? "crash on one level" : "crashes on one level", level,
 			TrophyCatalog.ColorOf(TrophyTier.Stats)));
 	}
 
@@ -634,7 +653,7 @@ public static class RunAwards
 			level, TrophyCatalog.ColorOf(TrophyTier.Stats)));
 	}
 
-	private static void AddHateOnFirstSight(List<RunAward> awards, RunStatistics stats)
+	private static void AddHateAtFirstSight(List<RunAward> awards, RunStatistics stats)
 	{
 		List<Level> levels = stats.SkippedEarly(_firstSightSeconds);
 
@@ -643,7 +662,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.HateOnFirstSight, "levels skipped within 10 seconds", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.HateAtFirstSight, $"{UiNumbers.Noun(levels.Count, "level")} skipped within 10 seconds",
+			"", levels));
 	}
 
 	private static void AddPhotoFinish(List<RunAward> awards, RunStatistics stats)
@@ -655,7 +675,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.PhotoFinish, "targets taken by a thousandth or less", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.PhotoFinish, $"{UiNumbers.Noun(levels.Count, "target")} taken by a thousandth or less",
+			"", levels));
 	}
 
 	private static void AddNoHands(List<RunAward> awards, RunStatistics stats)
@@ -667,7 +688,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.NoHands, "levels finished without touching anything", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.NoHands, $"{UiNumbers.Noun(levels.Count, "level")} finished without touching anything",
+			"", levels));
 	}
 
 	/// <summary>
@@ -685,7 +707,25 @@ public static class RunAwards
 				continue;
 			}
 
-			awards.Add(OnLevels(kind, $"levels finished with {checkpoints} checkpoints or more", "", levels));
+			awards.Add(OnLevels(kind, $"{UiNumbers.Noun(levels.Count, "level")} finished with {checkpoints} checkpoints or more",
+				"", levels));
+		}
+	}
+
+	/// <summary>Every sightread up to the longest level the hunt sightread, so no tier is missing from the collection.</summary>
+	private static void AddSightread(List<RunAward> awards, RunStatistics stats)
+	{
+		foreach ((int seconds, TrophyKind kind) in _sightreads)
+		{
+			List<Level> levels = stats.SightreadLevels(seconds);
+
+			if (levels.Count == 0)
+			{
+				continue;
+			}
+
+			awards.Add(OnLevels(kind, $"{UiNumbers.Noun(levels.Count, "new level")} finished on the first attempt", "",
+				levels));
 		}
 	}
 
@@ -698,7 +738,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.AnyPercent, "finishes with a checkpoint missed", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.AnyPercent,
+			levels.Count == 1 ? "finish with a checkpoint missed" : "finishes with a checkpoint missed", "", levels));
 	}
 
 	private static void AddWorthIt(List<RunAward> awards, RunStatistics stats)
@@ -710,7 +751,7 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.WorthIt, "long levels skipped for free", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.WorthIt, $"long {UiNumbers.Noun(levels.Count, "level")} skipped for free", "", levels));
 	}
 
 	private static void AddCrushedIt(List<RunAward> awards, RunStatistics stats)
@@ -722,7 +763,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.CrushedIt, "targets 20% under the author time", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.CrushedIt, $"{UiNumbers.Noun(levels.Count, "target")} 20% under the author time", "",
+			levels));
 	}
 
 	private static void AddTopGun(List<RunAward> awards, RunStatistics stats)
@@ -773,7 +815,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.BigThree, "levels faster than Kernkob, justMaki and ZOMAN", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.BigThree,
+			$"{UiNumbers.Noun(levels.Count, "level")} faster than Kernkob, justMaki and ZOMAN", "", levels));
 	}
 
 	private static void AddPurist(List<RunAward> awards, RunStatistics stats)
@@ -818,7 +861,8 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Unbeaten, "author times nobody had beaten", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Unbeaten, $"{UiNumbers.Noun(levels.Count, "author time")} nobody had beaten", "",
+			levels));
 	}
 
 	private static void AddAboveGoal(List<RunAward> awards, RunStatistics stats, HuntMedal medal, string goal)
@@ -843,20 +887,34 @@ public static class RunAwards
 			return;
 		}
 
-		awards.Add(OnLevels(TrophyCatalog.Pioneer, "levels nobody had a record on", "", levels));
+		awards.Add(OnLevels(TrophyCatalog.Pioneer, $"{UiNumbers.Noun(levels.Count, "level")} nobody had a record on", "",
+			levels));
 	}
 
 	private static void AddOvertime(List<RunAward> awards, AthCtx ctx, string goal)
 	{
 		Level level = ctx.CurrentLevel;
 
-		if (!ctx.Overtime || level == null || !level.TargetAcquired)
+		if (!ctx.Overtime || level == null || !level.TargetBeaten)
 		{
 			return;
 		}
 
 		awards.Add(OnLevel(TrophyCatalog.Overtime, "0:00", $"{goal} taken after the clock ran out", level,
 			Color.Zeepkist.Medal.AuthorText));
+	}
+
+	private static void AddLoveAtFirstSight(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.LovedLevels(_loveFinishes);
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.LoveAtFirstSight,
+			$"{UiNumbers.Noun(levels.Count, "level")} taken at once, then finished {_loveFinishes} more times", "", levels));
 	}
 
 	private static void AddGgEz(List<RunAward> awards, RunStatistics stats)
@@ -899,7 +957,8 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward(TrophyCatalog.NewBest, UiNumbers.Text(ctx.AuthorMedals),
-			"targets - more than ever under these rules", "", [], TrophyCatalog.ColorOf(TrophyTier.Legendary)));
+			$"{UiNumbers.Noun(ctx.AuthorMedals, "target")} - more than ever under these rules", "", [],
+			TrophyCatalog.ColorOf(TrophyTier.Legendary)));
 	}
 
 	private static void AddFlawlessRun(List<RunAward> awards, RunStatistics stats)
@@ -1027,7 +1086,8 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward(TrophyCatalog.RunnerUp, UiNumbers.Text(levels.Count),
-			$"levels with {settings.SkipName.ToLowerInvariant()} and nothing more", "", Uids(levels),
+			$"{UiNumbers.Noun(levels.Count, "level")} with {settings.SkipName.ToLowerInvariant()} and nothing more", "",
+			Uids(levels),
 			Color.Zeepkist.Medal.Gold));
 	}
 

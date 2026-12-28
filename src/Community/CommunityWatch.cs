@@ -1,5 +1,7 @@
 using System;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Start;
+using AuthorTimeHunting.Util;
 using UnityEngine;
 using ZeepkistClient;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -37,6 +39,14 @@ public class CommunityWatch : IDisposable
 
 	/// <summary>When each countdown was last read, on <see cref="Raced" />.</summary>
 	private TimeSpan _clockReadAt;
+
+	/// <summary>
+	///     The last message or private welcome with the hunt's details, and the lobby it was for. It outlives a change
+	///     of scene: a welcome can come before the level has loaded.
+	/// </summary>
+	private CommunityMessage _details;
+
+	private string _detailsLobbyId;
 
 	private CommunityMessage _message;
 
@@ -84,7 +94,9 @@ public class CommunityWatch : IDisposable
 		}
 	}
 
-	public TimeSpan? Snipe => _message.Snipe == null ? null : Left(_message.Snipe.Value + _second, _snipeReadAt);
+	/// <summary>The snipe window's time left, or null while none is open. A cleared message is the level's end, and the window's.</summary>
+	public TimeSpan? Snipe =>
+		_message.Snipe == null || _clearedAt != null ? null : Left(_message.Snipe.Value + _second, _snipeReadAt);
 
 	public TimeSpan? NextLevel =>
 		_message.NextLevel == null ? null : Left(_message.NextLevel.Value + _second, _nextReadAt);
@@ -108,6 +120,34 @@ public class CommunityWatch : IDisposable
 	/// <summary>The server cleared its message. The host sends the hunt's again, so everyone sees it at once.</summary>
 	public event Action Cleared;
 
+	/// <summary>The host named the level up next in the chat, between two levels.</summary>
+	public event Action NextAnnounced;
+
+	/// <summary>
+	///     Reads a chat line the server sent, which the host's are, for the level up next or a welcome's details. A
+	///     player's own line never comes here: it could claim any level.
+	/// </summary>
+	public void ReadServerChat(string text)
+	{
+		TakeWelcome(CommunityMessage.ReadWelcome(text));
+
+		if (_message == null)
+		{
+			return;
+		}
+
+		NextLevelView next = CommunityMessage.ReadPreparingNext(text);
+
+		if (next == null)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"CommunityWatch: The host prepares '{next.Name}' (UID {next.LevelUid}).");
+		_message.Next = next;
+		NextAnnounced?.Invoke();
+	}
+
 	/// <summary>The hunt's clock holds while the team has the level: the snipe window runs, the clock does not.</summary>
 	private static bool IsHeld(CommunityMessage message)
 	{
@@ -130,6 +170,8 @@ public class CommunityWatch : IDisposable
 
 	private void OnLobbyMessage(byte type, Color colour, string text)
 	{
+		Logger.LogDebug($"CommunityWatch: Server message, type {type}: {text}");
+
 		if (type == _voteSkip)
 		{
 			return;
@@ -145,11 +187,96 @@ public class CommunityWatch : IDisposable
 
 		if (read == null)
 		{
-			Clear();
+			LogForeign(text);
+			MarkCleared();
 			return;
 		}
 
+		Complete(read);
+		LogNews(Message, read);
 		Take(read);
+	}
+
+	/// <summary>The host's private welcome to a player who just joined holds the details the running messages leave out.</summary>
+	private void TakeWelcome(CommunityMessage welcome)
+	{
+		if (welcome == null)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"CommunityWatch: The host's welcome has the hunt's details: rules {welcome.RuleCode}, "
+		               + $"{welcome.Medals.Count} players with medals.");
+		KeepDetails(welcome);
+		_message?.TakeDetails(welcome);
+	}
+
+	/// <summary>
+	///     Fills in the details a brief message leaves out, from the last one of this lobby that had them. The hunt's
+	///     last message does not say its goal, so it keeps the one before.
+	/// </summary>
+	private void Complete(CommunityMessage read)
+	{
+		if (read.Brief && _details != null && _detailsLobbyId == GameStateObserver.LobbyId)
+		{
+			read.TakeDetails(_details);
+		}
+
+		if (read.IsOver && _message != null)
+		{
+			read.Goal = _message.Goal;
+		}
+
+		KeepDetails(read);
+	}
+
+	private void KeepDetails(CommunityMessage message)
+	{
+		_details = message;
+		_detailsLobbyId = GameStateObserver.LobbyId;
+	}
+
+	/// <summary>Another server message took the hunt's place. It holds like a cleared one until the host's next.</summary>
+	private void LogForeign(string text)
+	{
+		if (_message == null)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"CommunityWatch: Another server message took the hunt's place: {RichText.Plain(text)}");
+	}
+
+	/// <summary>What changed since the last message, the clock and the countdowns aside.</summary>
+	private static void LogNews(CommunityMessage last, CommunityMessage read)
+	{
+		if (last == null || read.IsOver)
+		{
+			return;
+		}
+
+		if (last.TargetTime != read.TargetTime)
+		{
+			Logger.LogInfo(
+				$"CommunityWatch: The hunt is on a level with {read.Goal} {TimeFormatter.FormatTime(read.TargetTime)}, "
+				+ $"the lobby has {read.TeamScore}, the clock shows {CommunityMessage.Short(read.Clock)}.");
+		}
+
+		if (last.LevelMedalists.Count < read.LevelMedalists.Count)
+		{
+			Logger.LogInfo($"CommunityWatch: {read.LevelMedalists.Count} players have the level's medal, "
+			               + $"{(read.Snipe == null ? "no snipe window" : $"{CommunityMessage.Short(read.Snipe.Value)} to snipe")}.");
+		}
+
+		if (read.Next != null && last.Next?.LevelUid != read.Next.LevelUid)
+		{
+			Logger.LogInfo($"CommunityWatch: Up next is '{read.Next.Name}' (UID {read.Next.LevelUid}).");
+		}
+
+		if (last.Paused != read.Paused)
+		{
+			Logger.LogInfo($"CommunityWatch: The host {(read.Paused ? "paused the clock" : "let the clock run again")}.");
+		}
 	}
 
 	private void MarkCleared()

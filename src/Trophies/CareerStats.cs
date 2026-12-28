@@ -62,14 +62,16 @@ public static class CareerStats
 
 	private static void AddBestHunt(List<RunAward> stats, IReadOnlyList<RunRecord> records)
 	{
-		RunRecord best = records.OrderByDescending(record => record.AuthorMedals).First();
+		RunRecord best = records.Where(record => !record.Invalid).OrderByDescending(record => record.AuthorMedals)
+			.FirstOrDefault();
 
-		if (best.AuthorMedals == 0)
+		if (best == null || best.AuthorMedals == 0)
 		{
 			return;
 		}
 
-		stats.Add(new RunAward(TrophyCatalog.BestHunt, UiNumbers.Text(best.AuthorMedals), "targets in one hunt",
+		stats.Add(new RunAward(TrophyCatalog.BestHunt, UiNumbers.Text(best.AuthorMedals),
+			$"{UiNumbers.Noun(best.AuthorMedals, "target")} in one hunt",
 			best.EndedAt.ToString("yyyy-MM-dd"), [], TrophyCatalog.ColorOf(TrophyTier.Stats)));
 	}
 

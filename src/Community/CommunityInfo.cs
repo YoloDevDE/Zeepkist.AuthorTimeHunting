@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Text.RegularExpressions;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 using ZeepkistClient;
@@ -17,8 +17,6 @@ public class CommunityInfo : IDisposable
 	private const string _chatName = "ATH";
 
 	private static readonly string[] _commands = ["!ath", "!info"];
-
-	private static readonly Regex _tags = new("<[^>]*>");
 
 	private static readonly Color32 _text = Color.HudStyle.Text.Default;
 
@@ -37,21 +35,25 @@ public class CommunityInfo : IDisposable
 		ZeepkistNetwork.ChatMessageReceived -= OnChatMessage;
 	}
 
-	/// <summary>What runs, where the team or the player stands, and how to ask for more.</summary>
-	public void Welcome(ZeepkistNetworkPlayer player)
+	/// <summary>
+	///     What runs, where the team or the player stands, and how to ask for more. <paramref name="hidden" /> is the
+	///     hunt for the player's ATH, if they have it.
+	/// </summary>
+	public void Welcome(ZeepkistNetworkPlayer player, string hidden)
 	{
 		if (_ctx.Settings.IsFree4All)
 		{
 			Whisper(player, $"<b>Free4All</b> - every player hunts the {Medal(_ctx.Settings.Goal)} for themselves"
 			                + $"{Within()}. The faster your medal on a level, the more points.");
-			Whisper(player, $"You have <b>{_ctx.PointsOf(player.SteamID)}</b> points so far - {Clock()}");
+			Whisper(player, $"You have <b>{_ctx.PointsOf(player.SteamID)}</b> points so far - {Clock()}{hidden}");
 			Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
 			return;
 		}
 
 		Whisper(player, $"<b>Community Medal Hunt</b> - the whole lobby hunts the {Medal(_ctx.Settings.Goal)} "
 		                + $"on as many levels as it can{Within()}. One medal takes the level for the whole team.");
-		Whisper(player, $"The team has taken <b>{_ctx.TeamScore}</b> levels so far - {Clock()}");
+		Whisper(player,
+			$"The team has taken <b>{_ctx.TeamScore}</b> {UiNumbers.Noun(_ctx.TeamScore, "level")} so far - {Clock()}{hidden}");
 		Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
 	}
 
@@ -73,7 +75,7 @@ public class CommunityInfo : IDisposable
 	/// <summary>The message without its tags and spaces, in lower case: what a player typed.</summary>
 	private static string Typed(string message)
 	{
-		return _tags.Replace(message, "").Trim().ToLowerInvariant();
+		return RichText.Plain(message).ToLowerInvariant();
 	}
 
 	/// <summary>
@@ -145,6 +147,11 @@ public class CommunityInfo : IDisposable
 		if (settings.Timed && settings.Overtime)
 		{
 			lines.Add("When the clock runs out, the hunt holds on while someone can still beat the target.");
+		}
+
+		if (Plugin.Instance.MyConfig.EnableVoteSkip.Value)
+		{
+			lines.Add("Everyone can vote to skip a level: type <b>/voteskip</b>, or press Vote Skip if you have ATH.");
 		}
 
 		lines.Add(EndRule());
@@ -220,10 +227,10 @@ public class CommunityInfo : IDisposable
 			return "A skip costs nothing.";
 		}
 
-		string free = settings.HasSkipMedal ? $"free if the team has the {settings.SkipName}, then " : "";
+		string free = settings.HasSkipMedal ? $"a free Consolation Skip if the team has the {settings.SkipName}, then " : "";
 
 		return $"A skip without the target is {free}one of {_ctx.FreeSkips} free skips left, then "
-		       + $"{settings.PenaltyTimeMs / 1000} s off the clock.";
+		       + $"{PenaltyText.Long(settings)} off the clock.";
 	}
 
 	private string EndRule()
@@ -232,18 +239,19 @@ public class CommunityInfo : IDisposable
 
 		if (settings.EndTargets > 0 && settings.EndLevels > 0)
 		{
-			return $"The hunt ends after {settings.EndTargets} levels taken or {settings.EndLevels} played{ClockEnd()}, "
-			       + "whichever comes first.";
+			return
+				$"The hunt ends after {settings.EndTargets} {UiNumbers.Noun(settings.EndTargets, "level")} taken or {settings.EndLevels} played{ClockEnd()}, "
+				+ "whichever comes first.";
 		}
 
 		if (settings.EndTargets > 0)
 		{
-			return $"The hunt ends after {settings.EndTargets} levels taken{ClockEnd()}.";
+			return $"The hunt ends after {settings.EndTargets} {UiNumbers.Noun(settings.EndTargets, "level")} taken{ClockEnd()}.";
 		}
 
 		if (settings.EndLevels > 0)
 		{
-			return $"The hunt ends after {settings.EndLevels} levels{ClockEnd()}.";
+			return $"The hunt ends after {settings.EndLevels} {UiNumbers.Noun(settings.EndLevels, "level")}{ClockEnd()}.";
 		}
 
 		return settings.Timed ? "The hunt ends when the clock runs out." : "The hunt ends when the host stops it.";

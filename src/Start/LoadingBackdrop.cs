@@ -104,7 +104,7 @@ public class LoadingBackdrop
 
 		_backdrop = Build(loading, index);
 		_credit = Credit(_backdrop.transform, loading.GetComponentInChildren<TMP_Text>(true));
-		Logger.LogInfo($"LoadingBackdrop: On '{loading.name}' at child {index} of {loading.childCount}.");
+		Logger.LogDebug($"LoadingBackdrop: On '{loading.name}' at child {index} of {loading.childCount}.");
 	}
 
 	/// <summary>

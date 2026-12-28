@@ -1,5 +1,6 @@
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using UnityEngine;
@@ -99,15 +100,24 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		Update();
 	}
 
-	/// <summary>A respawn in overtime gives up the last chance, before the new attempt is counted.</summary>
+	/// <summary>
+	///     Before the new attempt is counted: a respawn in overtime gives up the last chance, one after the level's last
+	///     attempt loses the level.
+	/// </summary>
 	public override void OnPlayerSpawned()
 	{
-		if (!AthController.Ctx.Overtime)
+		if (AthController.Ctx.Overtime)
+		{
+			phase.RunOut();
+			return;
+		}
+
+		if (!AthController.Ctx.OnLastAttempt)
 		{
 			return;
 		}
 
-		phase.RunOut();
+		Controller.TransitionTo(new StateAthLevelLost(phase));
 	}
 
 	public override void Update()
@@ -139,17 +149,22 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		if (AthController.Ctx.CheckAndNotifyHalfTime())
 		{
 			AthController.Services.Sounds.HalfTime();
+			RunMessage.HalfTime();
 		}
 
 		if (AthController.Ctx.CheckAndNotifyTimeAfterSkipRunningLow())
 		{
 			AthController.Services.Sounds.ClockLow();
+			RunMessage.LowTime();
 		}
 
 		if (AthController.Ctx.CheckAndNotifyTimeRunningLow())
 		{
 			AthController.Services.Sounds.LastSkip();
+			RunMessage.SkipEndsRun();
 		}
+
+		AutoRespawn.Check(AthController.Ctx);
 	}
 
 	/// <summary>
@@ -236,6 +251,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		AthController.Ctx.CurrentLevel.SealAttempt();
 		AthController.Ctx.CurrentLevel.Attempt++;
+		Logger.LogInfo($"StateAthWaitingForFinish: Attempt {AthController.Ctx.CurrentLevel.Attempt}.");
 		AthController.Ctx.LastRunTime = -1;
 	}
 
@@ -253,9 +269,9 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		double real = Time.realtimeSinceStartupAsDouble - _realStart;
 		double game = Time.timeAsDouble - _gameStart;
 
-		Logger.LogInfo($"StateAthWaitingForFinish: Drift on attempt {AthController.Ctx.CurrentLevel.Attempt}: "
-		               + $"real {real:F3} s, game {game:F3} s, behind {real - game:F3} s, "
-		               + $"worst frame {_worstFrame * 1000f:F0} ms, cap {Time.maximumDeltaTime * 1000f:F0} ms.");
+		Logger.LogDebug($"StateAthWaitingForFinish: Drift on attempt {AthController.Ctx.CurrentLevel.Attempt}: "
+		                + $"real {real:F3} s, game {game:F3} s, behind {real - game:F3} s, "
+		                + $"worst frame {_worstFrame * 1000f:F0} ms, cap {Time.maximumDeltaTime * 1000f:F0} ms.");
 		_realStart = -1d;
 	}
 
@@ -267,6 +283,6 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 	{
 		double spent = Time.realtimeSinceStartupAsDouble - Time.unscaledTimeAsDouble;
 
-		Logger.LogInfo($"StateAthWaitingForFinish: The finish frame was {spent * 1000d:F0} ms old when ATH got it.");
+		Logger.LogDebug($"StateAthWaitingForFinish: The finish frame was {spent * 1000d:F0} ms old when ATH got it.");
 	}
 }

@@ -98,7 +98,8 @@ public static class SplitsPanel
 	/// <summary>
 	///     The rows to show, as indexes into the checkpoints with the finish last. All shows Max Checkpoints Shown around the car and
 	///     the finish; Adjacent the one driven last, the one driven at and the next; Driven the driven ones, the last
-	///     as many as Max Checkpoints Shown, and the finish once it is driven; Last only the one driven last, or the finish once through.
+	///     as many as Max Checkpoints Shown, and the finish once it is driven; Last only the one driven last, or the finish once
+	///     through.
 	/// </summary>
 	private static List<int> Shown(SplitRowMode mode, int checkpoints, int driven)
 	{

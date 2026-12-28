@@ -9,6 +9,7 @@ using GraphQL;
 using GraphQL.Client.Http;
 using GraphQL.Client.Serializer.Newtonsoft;
 using Newtonsoft.Json.Linq;
+using Steamworks;
 
 namespace AuthorTimeHunting.Service;
 
@@ -21,6 +22,9 @@ public class GraphQLService
 
 	/// <summary>The backend only calculates apex and expert medals once a level has enough records.</summary>
 	private const int _minRecordsForMedals = 10;
+
+	/// <summary>The Steam id asked for when the player's is not known: nobody has it.</summary>
+	private const string _nobody = "0";
 
 	/// <summary>The Big 3 by their Steam id: ZOMAN, justMaki and Kernkob.</summary>
 	private static readonly string[] _bigThree = ["76561199126724675", "76561198050792757", "76561199024808939"];
@@ -55,7 +59,7 @@ public class GraphQLService
 	///     is left out, and pools that need the world record or the medals keep only the levels that have them, so a
 	///     batch can come back smaller than asked.
 	/// </summary>
-	public async Task<List<LevelItem>> GetRandomLevelsAsync(LevelPool pool)
+	public async Task<List<LevelItem>> GetRandomLevelsAsync(LevelPool pool, HuntMedal unbeatenMedal)
 	{
 		List<LevelItem> fetched = await GetRandomLevelsAsync(RecordBounds(pool));
 
@@ -73,22 +77,41 @@ public class GraphQLService
 
 		await AddRecordTimesAsync(levels);
 
-		List<LevelItem> kept = levels.Where(level => Keeps(pool, level)).ToList();
+		List<LevelItem> kept = levels.Where(level => Keeps(pool, unbeatenMedal, level)).ToList();
 		Logger.LogInfo($"{kept.Count} of {levels.Count} levels fit the pool {pool}.");
 
 		return kept;
 	}
 
+	/// <summary>Asks about the level once, on arrival, before the player's own runs can change its record.</summary>
+	public async Task LoadBoardAsync(Level level)
+	{
+		if (level == null || level.Board != null)
+		{
+			return;
+		}
+
+		try
+		{
+			level.Board = await BoardOf(level);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"GraphQLService: No GTR board for '{level.Name}': {e.Message}");
+		}
+	}
+
 	/// <summary>
 	///     The world record of one level and who holds it, its apex and expert medals, and the times of The Big 3.
-	///     Null when the backend does not know the level or could not be asked.
+	///     Whether <paramref name="you" />, a Steam id, had a record too. Null when the backend does not know the level
+	///     or could not be asked.
 	/// </summary>
-	public async Task<LevelBoard> GetBoardAsync(string levelUid)
+	public async Task<LevelBoard> GetBoardAsync(string levelUid, string you)
 	{
 		GraphQLRequest query = new()
 		{
 			Query = """
-			        query GetBoard($uid: String!, $bigThree: [BigInt!]) {
+			        query GetBoard($uid: String!, $bigThree: [BigInt!], $you: BigInt!) {
 			          levelItems(filter: {fileUid: {equalTo: $uid}, deleted: {equalTo: false}}, first: 1) {
 			            nodes {
 			              authorId
@@ -99,12 +122,15 @@ public class GraphQLService
 			                personalBestGlobals(filter: {user: {steamId: {in: $bigThree}}}) {
 			                  nodes { record { time } user { steamId } }
 			                }
+			                yours: personalBestGlobals(filter: {user: {steamId: {equalTo: $you}}}, first: 1) {
+			                  nodes { id }
+			                }
 			              }
 			            }
 			          }
 			        }
 			        """,
-			Variables = new { uid = levelUid, bigThree = _bigThree }
+			Variables = new { uid = levelUid, bigThree = _bigThree, you = you ?? _nobody }
 		};
 
 		GraphQLResponse<JObject> response = await _graphQLClient.SendQueryAsync<JObject>(query).ConfigureAwait(false);
@@ -123,6 +149,7 @@ public class GraphQLService
 		}
 
 		JToken record = node.SelectToken("level.worldRecordGlobal.record");
+		string authorId = node.Value<string>("authorId");
 
 		return new LevelBoard
 		{
@@ -131,9 +158,28 @@ public class GraphQLService
 			WorldRecordHolderId = record?.SelectToken("user.steamId")?.Value<string>(),
 			ApexTime = node.Value<float?>("validationTimeApex") ?? 0f,
 			ExpertTime = node.Value<float?>("validationTimeExpert") ?? 0f,
-			AuthorId = node.Value<string>("authorId"),
+			AuthorId = authorId,
+			HeldByYou = you != null && record?.SelectToken("user.steamId")?.Value<string>() == you,
+			MadeByYou = you != null && authorId == you,
+			NewToYou = you != null && authorId != you && node.SelectToken("level.yours.nodes[0]") == null,
 			BigThree = BigThreeTimes(node.SelectToken("level.personalBestGlobals.nodes"))
 		};
+	}
+
+	/// <summary>The level's board as the player finds it: their own time is none to beat.</summary>
+	private async Task<LevelBoard> BoardOf(Level level)
+	{
+		string you = SteamClient.IsValid ? SteamClient.SteamId.Value.ToString() : null;
+		LevelBoard board = await GetBoardAsync(level.LevelUid, you);
+
+		if (board == null)
+		{
+			return null;
+		}
+
+		board.BigThree.Remove(you ?? "");
+
+		return board;
 	}
 
 	/// <summary>The Big 3's times by Steam id, or none unless all three have one.</summary>
@@ -152,20 +198,25 @@ public class GraphQLService
 		return pool switch
 		{
 			LevelPool.NoRecords => "pMaxRecords: 0",
-			LevelPool.UnbeatenAuthor => "pMinRecords: 1",
+			LevelPool.Unbeaten => "pMinRecords: 1",
 			LevelPool.WithMedals => $"pMinRecords: {_minRecordsForMedals}",
 			_ => ""
 		};
 	}
 
-	private static bool Keeps(LevelPool pool, LevelItem level)
+	private static bool Keeps(LevelPool pool, HuntMedal unbeatenMedal, LevelItem level)
 	{
 		return pool switch
 		{
-			LevelPool.UnbeatenAuthor => level.WorldRecordTime > level.ValidationTimeAuthor,
+			LevelPool.Unbeaten => Unbeaten(level, level.TimeOf(unbeatenMedal)),
 			LevelPool.WithMedals => level.ApexTime > 0f && level.ExpertTime > 0f && level.WorldRecordTime > 0f,
 			_ => true
 		};
+	}
+
+	private static bool Unbeaten(LevelItem level, float medalTime)
+	{
+		return medalTime > 0f && level.WorldRecordTime > medalTime;
 	}
 
 	/// <summary>
@@ -181,7 +232,7 @@ public class GraphQLService
 	{
 		try
 		{
-			Logger.LogInfo($"Fetching {_batchSize} random levels with max author time of {_maxAuthorTime} seconds.");
+			Logger.LogDebug($"Fetching {_batchSize} random levels with max author time of {_maxAuthorTime} seconds.");
 			GraphQLRequest query = new()
 			{
 				Query = $$$"""
@@ -197,6 +248,8 @@ public class GraphQLService
 				                 name
 				                 validationTimeAuthor
 				                 validationTimeGold
+				                 validationTimeSilver
+				                 validationTimeBronze
 				                 fileAuthor
 				                 fileUid
 				                 workshopId
@@ -209,7 +262,7 @@ public class GraphQLService
 				           """
 			};
 			GraphQLResponse<Root> response = await _graphQLClient.SendQueryAsync<Root>(query).ConfigureAwait(false);
-			Logger.LogInfo($"Fetched random levels with max author time of {_maxAuthorTime} seconds.");
+			Logger.LogDebug($"Fetched random levels with max author time of {_maxAuthorTime} seconds.");
 
 			if (response.Errors != null && response.Errors.Any())
 			{
@@ -244,6 +297,8 @@ public class GraphQLService
 					Name = node.Name,
 					ValidationTimeAuthor = node.ValidationTimeAuthor,
 					ValidationTimeGold = node.ValidationTimeGold,
+					ValidationTimeSilver = node.ValidationTimeSilver,
+					ValidationTimeBronze = node.ValidationTimeBronze,
 					FileAuthor = node.FileAuthor,
 					FileUid = node.FileUid,
 					AuthorId = ParseId(node.AuthorId),
@@ -337,7 +392,7 @@ public class GraphQLService
 	private void InitializeGraphQLClient()
 	{
 		string graphQlUrl = Plugin.Instance.MyConfig.GraphQlUrl.Value;
-		Logger.LogInfo($"Initializing GraphQL client at '{graphQlUrl}'");
+		Logger.LogDebug($"Initializing GraphQL client at '{graphQlUrl}'");
 
 		if (_graphQLClient != null)
 		{
@@ -345,6 +400,6 @@ public class GraphQLService
 		}
 
 		_graphQLClient = new GraphQLHttpClient(graphQlUrl, new NewtonsoftJsonSerializer());
-		Logger.LogInfo("GraphQL client initialized.");
+		Logger.LogDebug("GraphQL client initialized.");
 	}
 }

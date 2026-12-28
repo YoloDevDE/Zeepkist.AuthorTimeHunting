@@ -19,6 +19,8 @@ public class Node
 	public int LevelId { get; set; }
 
 	public float ValidationTimeGold { get; set; }
+	public float ValidationTimeSilver { get; set; }
+	public float ValidationTimeBronze { get; set; }
 
 	/// <summary>When the level went up on the workshop.</summary>
 	public DateTime? CreatedAt { get; set; }

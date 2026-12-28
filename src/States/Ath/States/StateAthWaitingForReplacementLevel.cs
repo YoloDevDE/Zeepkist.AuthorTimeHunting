@@ -20,7 +20,7 @@ public class StateAthWaitingForReplacementLevel(AthPreparingController phase) : 
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError(
+			Logger.LogFatal(
 				$"StateAthWaitingForReplacementLevel: Could not read the broken playlist entry: {ex.Message}");
 			phase.Fail();
 			return;
@@ -44,7 +44,7 @@ public class StateAthWaitingForReplacementLevel(AthPreparingController phase) : 
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"StateAthWaitingForReplacementLevel: Could not draw a replacement level: {ex.Message}");
+			Logger.LogFatal($"StateAthWaitingForReplacementLevel: Could not draw a replacement level: {ex.Message}");
 			AthController.Services.Recovery.Hide();
 			FrogNotification.Error("Could not find a replacement for the broken level");
 			phase.Fail();

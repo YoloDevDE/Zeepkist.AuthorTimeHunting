@@ -24,6 +24,13 @@ public class RunSnapshotService
 	{
 		_storage = storage;
 		Saved = Load();
+
+		if (Saved == null)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"RunSnapshotService: A run of {Saved.Levels.Count} finished levels waits for a resume.");
 	}
 
 	/// <summary>The run left behind, or null when there is none.</summary>
@@ -99,6 +106,7 @@ public class RunSnapshotService
 			GamemodeId = run.Gamemode.Id,
 			Settings = ctx.Settings,
 			FreeSkips = ctx.AvaiableFreeSkips,
+			Invalid = ctx.Invalid,
 			Levels = ctx.Levels.Where(level => level != unfinished).Select(ToSnapshot).ToList(),
 			Unfinished = unfinished == null ? null : ToSnapshot(unfinished),
 			ClockMs = ctx.GetClockTime().TotalMilliseconds,
@@ -141,7 +149,9 @@ public class RunSnapshotService
 			Surfaces = level.Surfaces.ToList(),
 			FinishedWithoutWheels = level.FinishedWithoutWheels,
 			RioluFinish = level.RioluFinish,
+			LaterFinishes = level.LaterFinishes,
 			HandsFreeFinish = level.HandsFreeFinish,
+			FirstAttemptFinish = level.FirstAttemptFinish,
 			Checkpoints = level.Checkpoints,
 			InvalidFinish = level.InvalidFinish,
 			AirSeconds = level.AirSeconds,
@@ -153,10 +163,13 @@ public class RunSnapshotService
 			Skipped = level.Skipped,
 			FreeSkipped = level.FreeSkipped,
 			Broken = level.LevelBroken,
+			AutoBroken = level.AutoBroken,
 			Stopped = level.IsStopped,
 			PersonalBest = level.PersonalBestTime,
 			PlayedMs = level.GetPlayDuration().TotalMilliseconds,
 			TimeBonusMs = level.TimeBonusMs,
+			PenaltyTime = level.PenaltyTime,
+			PenaltyMs = level.PenaltyMs,
 			Board = level.Board
 		};
 	}

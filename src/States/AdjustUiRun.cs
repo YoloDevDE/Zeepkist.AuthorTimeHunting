@@ -6,6 +6,7 @@ using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Sound;
+using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States.Ath;
 using UnityEngine;
 using ZeepSDK.Level;
@@ -24,12 +25,15 @@ public class AdjustUiRun : IHuntRun
 	private const HudSimulation _medals = HudSimulation.GoldTaken | HudSimulation.AuthorTaken;
 
 	/// <summary>The clock's warnings show one at a time, so turning one on turns the others off.</summary>
-	public const HudSimulation ClockWarnings = HudSimulation.LowTime | HudSimulation.SkipEndsRun
-	                                                                 | HudSimulation.LastMinute | HudSimulation.LastTenSeconds
-	                                                                 | HudSimulation.Overtime;
+	public const HudSimulation ClockWarnings = HudSimulation.HalfTime | HudSimulation.LowTime | HudSimulation.SkipEndsRun
+	                                           | HudSimulation.LastMinute | HudSimulation.LastTenSeconds
+	                                           | HudSimulation.Overtime;
 
 	/// <summary>Where the clock starts without a warning: well into an hour.</summary>
 	private const int _sampleClockMs = 42 * 60000 + 17000;
+
+	/// <summary>Where the clock starts for half time: the middle of an hour.</summary>
+	private const int _halfTimeMs = 30 * 60000;
 
 	/// <summary>The skip's price when the rules have none, so the clock's warnings still have a place to start.</summary>
 	private const int _fallbackPenaltyMs = 300000;
@@ -49,6 +53,8 @@ public class AdjustUiRun : IHuntRun
 
 	public AdjustUiRun(RunSettings settings)
 	{
+		settings.PenaltyExtra = PenaltyExtra.None;
+
 		if (settings.PenaltyTimeMs <= 0)
 		{
 			settings.PenaltyTimeMs = _fallbackPenaltyMs;
@@ -84,6 +90,11 @@ public class AdjustUiRun : IHuntRun
 	public RunHudView Hud()
 	{
 		return RunHudView.Sample(Ctx, Simulated, ClockMs);
+	}
+
+	public NextLevelView Next()
+	{
+		return NextLevelView.From(this);
 	}
 
 	/// <summary>The level being driven, over a made-up run so far that is gone again once the summary has it.</summary>
@@ -201,14 +212,22 @@ public class AdjustUiRun : IHuntRun
 	/// </summary>
 	private void Sound(HudSounds sounds, int before, int shown)
 	{
+		if (Simulated.HasFlag(HudSimulation.HalfTime) && Passed(before, shown, _halfTimeMs))
+		{
+			sounds.HalfTime();
+			RunMessage.HalfTime();
+		}
+
 		if (Passed(before, shown, 2 * PenaltyMs))
 		{
 			sounds.ClockLow();
+			RunMessage.LowTime();
 		}
 
 		if (Passed(before, shown, PenaltyMs))
 		{
 			sounds.LastSkip();
+			RunMessage.SkipEndsRun();
 		}
 
 		int quarter = (int)Math.Ceiling(shown / 250d);
@@ -235,6 +254,11 @@ public class AdjustUiRun : IHuntRun
 
 	private int StartOf(HudSimulation simulated)
 	{
+		if (simulated.HasFlag(HudSimulation.HalfTime))
+		{
+			return _halfTimeMs;
+		}
+
 		if (simulated.HasFlag(HudSimulation.LowTime))
 		{
 			return 2 * PenaltyMs;

@@ -32,7 +32,7 @@ public class TraceService
 	{
 		_behaviour = TickBehaviour.Create(nameof(TraceService), Tick);
 
-		Logger.LogInfo("TraceService: Tracing keys, screens and the lobby playlist.");
+		Logger.LogDebug("TraceService: Tracing keys, screens and the lobby playlist.");
 	}
 
 	public void Tick()
@@ -69,7 +69,7 @@ public class TraceService
 		_lastInGame = inGame;
 		_lastLobbyState = lobby;
 
-		Logger.LogInfo($"Trace: Screen is now {ScreenText(scene, inGame, lobby)}.");
+		Logger.LogDebug($"Trace: Screen is now {ScreenText(scene, inGame, lobby)}.");
 	}
 
 	private static ZeepkistLobbyState? LobbyState()
@@ -119,7 +119,7 @@ public class TraceService
 				continue;
 			}
 
-			Logger.LogInfo($"Trace: Key {key} pressed on screen {Screen()}.");
+			Logger.LogDebug($"Trace: Key {key} pressed on screen {Screen()}.");
 		}
 	}
 
@@ -144,7 +144,7 @@ public class TraceService
 		_lastCount = count;
 		_lastUid = uid;
 
-		Logger.LogInfo($"Trace: Playlist is now {Describe(playlist, index, count)}.");
+		Logger.LogDebug($"Trace: Playlist is now {Describe(playlist, index, count)}.");
 	}
 
 	private static string Describe(List<OnlineZeeplevel> playlist, int index, int count)

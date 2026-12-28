@@ -44,8 +44,9 @@ public static class FrogNotification
 	}
 
 	/// <summary>The color goes on the toast, not its words, so it reads from the corner of the eye.</summary>
-	private static void Tinted(string message, Color32 tint, float duration)
+	public static void Tinted(string message, Color32 tint, float duration)
 	{
+		Logger.LogInfo($"Message: {RichText.Plain(message)}");
 		_tagged?.LogCustomColors(message, Color.HudStyle.Surface.Panel, tint, duration);
 	}
 }

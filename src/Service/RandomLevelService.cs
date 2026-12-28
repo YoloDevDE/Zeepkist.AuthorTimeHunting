@@ -20,15 +20,22 @@ public class RandomLevelService
 	/// <summary>A narrow pool keeps only some of each batch, so an empty one is worth asking again.</summary>
 	private const int _narrowPoolAttempts = 3;
 
+	/// <summary>Of a hundred levels, not even one has an unbeaten bronze on average.</summary>
+	private const int _rarePoolAttempts = 20;
+
 	private readonly GraphQLService _graphQL;
 	private readonly LocalLevelCacheService _localLevelCache;
 	private readonly LevelPool _pool;
+	private readonly HuntMedal _unbeatenMedal;
 
-	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, LevelPool pool)
+	/// <summary><paramref name="unbeatenMedal" /> is the medal nobody has on the levels of the unbeaten pool.</summary>
+	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, LevelPool pool,
+		HuntMedal unbeatenMedal)
 	{
 		_graphQL = graphQL;
 		_localLevelCache = localLevelCache;
 		_pool = pool;
+		_unbeatenMedal = unbeatenMedal;
 	}
 
 	public int CachedCount => CachedLevels.Count;
@@ -156,7 +163,7 @@ public class RandomLevelService
 
 	private async Task<List<LevelItem>> FetchFromGraphQlAsync()
 	{
-		int attempts = _pool == LevelPool.Any ? 1 : _narrowPoolAttempts;
+		int attempts = Attempts();
 		List<LevelItem> levels = [];
 
 		for (int attempt = 0; attempt < attempts && levels.Count == 0; attempt++)
@@ -167,11 +174,23 @@ public class RandomLevelService
 		return levels;
 	}
 
+	private int Attempts()
+	{
+		if (_pool == LevelPool.Any)
+		{
+			return 1;
+		}
+
+		bool rare = _pool == LevelPool.Unbeaten && _unbeatenMedal != HuntMedal.Author;
+
+		return rare ? _rarePoolAttempts : _narrowPoolAttempts;
+	}
+
 	private async Task<List<LevelItem>> TryFetchFromGraphQlAsync()
 	{
 		try
 		{
-			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_pool);
+			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_pool, _unbeatenMedal);
 
 			if (levels == null || levels.Count == 0)
 			{

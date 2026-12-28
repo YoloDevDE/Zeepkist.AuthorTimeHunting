@@ -34,7 +34,7 @@ public class StateCommunityLoading(CommunityController controller, OnlineZeeplev
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"StateCommunityLoading: {ex.Message}\n{ex.StackTrace}");
+			Logger.LogFatal($"StateCommunityLoading: {ex.Message}\n{ex.StackTrace}");
 			FrogNotification.Error("The Community Hunt could not load the next level");
 			Community.InvokeFinish();
 		}

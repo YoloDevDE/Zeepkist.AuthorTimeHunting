@@ -96,7 +96,8 @@ public class PlaylistPicker
 		ImRect name = row.TakeLeft(row.W * (1f - _countShare), out ImRect count);
 
 		UiText.Left(gui, playlist.name, picked ? Color.Zeepkist.Medal.AuthorText : Color.Style.Text.Default, name);
-		UiText.Right(gui, $"{playlist.levels.Count} levels", Color.Style.Text.Muted, count,
+		UiText.Right(gui, $"{playlist.levels.Count} {UiNumbers.Noun(playlist.levels.Count, "level")}", Color.Style.Text.Muted,
+			count,
 			gui.Style.Layout.TextSize);
 
 		return clicked;

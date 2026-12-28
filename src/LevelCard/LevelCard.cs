@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
@@ -208,17 +207,14 @@ public class LevelCard : IZeepGUIDrawer
 		}
 		finally
 		{
-			HudTheme.Pop(gui, previous);
+			gui.Style = previous;
 		}
 	}
 
-	/// <summary>
-	///     The window's theme, a little smaller, and then as big as its Scale and Font settings say. Hands back the
-	///     style it replaced, for <see cref="HudTheme.Pop" />.
-	/// </summary>
+	/// <summary>ATH's theme a little smaller, then as big as the window's Scale and Font say. Hands back the style it replaced.</summary>
 	private static ImStyleSheet Enter(ImGui gui, HudWindow window)
 	{
-		ImStyleSheet previous = HudTheme.Push(gui, window);
+		ImStyleSheet previous = gui.Style;
 
 		UiScale.Push(gui, _scale * UiScale.Factor(window.Scale.Value), UiScale.Factor(window.Font.Value));
 
@@ -257,7 +253,7 @@ public class LevelCard : IZeepGUIDrawer
 			() => _splitsHeight = DrawBlock(gui, rect, () => DrawSplitRows(gui, ctx)));
 	}
 
-	/// <summary>A window in its own theme, Scale and Font, as solid as its Opacity says.</summary>
+	/// <summary>A window in its own Scale and Font, as solid as its Opacity says.</summary>
 	private void DrawWindow(ImGui gui, HudTarget target, ImRect rect, RunHudView view, Action draw)
 	{
 		HudWindow window = Window(target);
@@ -269,7 +265,7 @@ public class LevelCard : IZeepGUIDrawer
 		}
 		finally
 		{
-			HudTheme.Pop(gui, previous);
+			gui.Style = previous;
 		}
 	}
 

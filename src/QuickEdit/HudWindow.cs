@@ -16,8 +16,7 @@ public class HudWindow
 
 	public HudWindow(string name, ConfigEntry<HudLayout> layout, ConfigEntry<HudVertical> vertical,
 		ConfigEntry<HudHorizontal> horizontal, ConfigEntry<int> offsetX, ConfigEntry<int> offsetY,
-		ConfigEntry<int> scale, ConfigEntry<int> font, ConfigEntry<int> opacity, ConfigEntry<int> priority,
-		ConfigEntry<bool> themeOverride, ConfigEntry<ZeepStyle> theme)
+		ConfigEntry<int> scale, ConfigEntry<int> font, ConfigEntry<int> opacity, ConfigEntry<int> priority)
 	{
 		Name = name;
 		Layout = layout;
@@ -29,8 +28,6 @@ public class HudWindow
 		Font = font;
 		Opacity = opacity;
 		Priority = priority;
-		ThemeOverride = themeOverride;
-		Theme = theme;
 	}
 
 	/// <summary>The window's name as its settings start: "Run Bar", "Medals".</summary>
@@ -55,10 +52,21 @@ public class HudWindow
 	/// <summary>Where the window goes among the others in its place, 1 first; null for one that never shares a place.</summary>
 	public ConfigEntry<int> Priority { get; }
 
-	/// <summary>Whether the window is drawn in <see cref="Theme" /> rather than the HUD's or ZeepSDK's.</summary>
-	public ConfigEntry<bool> ThemeOverride { get; }
+	/// <summary>Every one of its settings, for a button that puts them back.</summary>
+	public ConfigEntryBase[] Entries
+	{
+		get
+		{
+			ConfigEntryBase[] placed = [Layout, Vertical, Horizontal, OffsetX, OffsetY, Scale, Font, Opacity];
 
-	public ConfigEntry<ZeepStyle> Theme { get; }
+			if (Priority == null)
+			{
+				return placed;
+			}
+
+			return [.. placed, Priority];
+		}
+	}
 
 	/// <summary>Whether the window reads right to left: as <paramref name="mode" /> says, or on Auto while it stands on the left.</summary>
 	public bool Mirrored(ConfigEntry<MirrorMode> mode)
@@ -80,22 +88,5 @@ public class HudWindow
 			MirrorMode.Off => false,
 			_ => RunBarPlacement.Row(Layout.Value, Vertical.Value) == HudVertical.Bottom
 		};
-	}
-
-	/// <summary>Every one of its settings, for a button that puts them back.</summary>
-	public ConfigEntryBase[] Entries
-	{
-		get
-		{
-			ConfigEntryBase[] placed =
-				[Layout, Vertical, Horizontal, OffsetX, OffsetY, Scale, Font, Opacity, ThemeOverride, Theme];
-
-			if (Priority == null)
-			{
-				return placed;
-			}
-
-			return [.. placed, Priority];
-		}
 	}
 }

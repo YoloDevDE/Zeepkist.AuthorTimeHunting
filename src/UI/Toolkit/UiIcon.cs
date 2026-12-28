@@ -78,5 +78,10 @@ public enum UiIcon
 	PaperPlane,
 	Slow,
 	Pencil,
-	Museum
+	Museum,
+	Share,
+	Copy,
+	HeartArrow,
+	Cross,
+	Eye
 }

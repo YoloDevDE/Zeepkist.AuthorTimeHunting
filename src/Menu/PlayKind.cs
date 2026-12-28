@@ -5,5 +5,5 @@ public enum PlayKind
 {
 	Singleplayer,
 	Multiplayer,
-	Customize
+	Custom
 }

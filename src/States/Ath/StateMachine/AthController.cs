@@ -6,10 +6,13 @@ using AuthorTimeHunting.History;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States.Ath.States;
 using AuthorTimeHunting.Util;
+using ZeepkistNetworking;
 using ZeepSDK.PhotoMode;
 using ZeepSDK.Racing;
+using Color = UnityEngine.Color;
 using Logger = AuthorTimeHunting.Util.Logger;
 using Object = UnityEngine.Object;
 
@@ -21,6 +24,11 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 /// </summary>
 public class AthController : StateMachineBase, IHuntRun
 {
+	/// <summary>What the player reads as the run turns invalid, and for how many seconds.</summary>
+	public const string InvalidNote = "Another level was added to the playlist - this run is invalid and earns no trophies";
+
+	public const float InvalidNoteSeconds = 8f;
+
 	/// <summary>How often the run is written to disk for a resume.</summary>
 	private static readonly TimeSpan _keepInterval = TimeSpan.FromSeconds(5);
 
@@ -34,6 +42,8 @@ public class AthController : StateMachineBase, IHuntRun
 		Services = services;
 		Gamemode = gamemode;
 		Ctx = resume == null ? new AthCtx(gamemode.CreateSettings().ForNewRun()) : new AthCtx(resume);
+		RuleCode = services.Gamemodes.CodeOf(Ctx.Settings);
+		Logger.LogInfo($"AthController: A {gamemode.DisplayName} run with the rules {RuleCode}.");
 		RandomLevels = services.CreateRandomLevelService(Ctx.Settings);
 
 		if (resume != null)
@@ -54,6 +64,9 @@ public class AthController : StateMachineBase, IHuntRun
 
 	public Gamemode Gamemode { get; }
 
+	/// <summary>The code of the run's rules, which stay the same until it ends.</summary>
+	public string RuleCode { get; }
+
 	public ModServices Services { get; }
 
 	public RandomLevelService RandomLevels { get; }
@@ -66,11 +79,14 @@ public class AthController : StateMachineBase, IHuntRun
 
 	private AthState Current => CurrentState as AthState;
 
+	/// <summary>Whether the level's last attempt is being driven. A break would end in a respawn and lose the level.</summary>
+	public bool IsDrivingLastAttempt => CurrentLeafState is StateAthWaitingForFinish && Ctx.OnLastAttempt;
+
 	public AthCtx Ctx { get; }
 
 	/// <summary>
 	///     Whether the run drives the level on screen: an attempt counts, or a taken level is driven on by choice.
-	///     Between levels, and on a level Quick Reset is already leaving, nothing is.
+	///     Between levels, and on a level Autoskip is already leaving, nothing is.
 	/// </summary>
 	public bool IsDriving => CurrentLeafState switch
 	{
@@ -102,6 +118,11 @@ public class AthController : StateMachineBase, IHuntRun
 		return LevelSummaryView.From(Ctx);
 	}
 
+	public NextLevelView Next()
+	{
+		return NextLevelView.From(this);
+	}
+
 	/// <summary>The Break Screen while the run is on, back to the run during a break.</summary>
 	public void TogglePause()
 	{
@@ -123,13 +144,13 @@ public class AthController : StateMachineBase, IHuntRun
 		catch (Exception ex)
 		{
 			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
-			FrogNotification.Error("The skip did not go through");
+			RunMessage.Show("Skip Failed", Color.Style.Status.Bad);
 		}
 	}
 
 	/// <summary>
 	///     Stops the clock and puts the Break Screen up, with the game held in photo mode behind it so the level
-	///     cannot be driven or finished during the break.
+	///     cannot be driven or finished during the break. The pause menu comes over it if it has the hunt's buttons.
 	/// </summary>
 	public void PauseRun()
 	{
@@ -140,7 +161,13 @@ public class AthController : StateMachineBase, IHuntRun
 
 		if (!Ctx.Settings.PauseAllowed)
 		{
-			FrogNotification.Warn("This hunt allows no pause");
+			RunMessage.Show("No Pause Allowed", Color.Style.Status.Negative);
+			return;
+		}
+
+		if (IsDrivingLastAttempt)
+		{
+			RunMessage.Show("Last Attempt: No Pause", Color.Style.Status.Negative);
 			return;
 		}
 
@@ -151,8 +178,14 @@ public class AthController : StateMachineBase, IHuntRun
 		Services.PhotoLock.Hold();
 		Services.Break.Show(this);
 		RunHudView.Clear();
-		Services.PauseMenu.OpenOverBreak();
 		Logger.LogInfo("AthStateMachine: Run paused.");
+
+		if (!Plugin.Instance.MyConfig.PauseMenuQuickaccess.Value)
+		{
+			return;
+		}
+
+		Services.PauseMenu.OpenOverBreak();
 	}
 
 	/// <summary>Ends the break. Leaving photo mode restarts the level, so the run goes on with a fresh attempt.</summary>
@@ -197,10 +230,8 @@ public class AthController : StateMachineBase, IHuntRun
 
 	private RunReportView Report()
 	{
-		GamemodeRegistry registry = Services.Gamemodes;
-
 		return RunReportView.From(Ctx, RunArchive.PlayerName()).WithRules(Gamemode?.DisplayName,
-			registry.CodeOf(Ctx.Settings), registry.Recognize(Ctx.Settings) != null, Ctx.Settings);
+			RuleCode, Services.Gamemodes.Recognize(Ctx.Settings) != null, Ctx.Settings);
 	}
 
 	public void StartTimer()
@@ -326,6 +357,19 @@ public class AthController : StateMachineBase, IHuntRun
 		Ctx.CurrentLevel?.RegisterWheelLost();
 	}
 
+	/// <summary>Another mod put a level into a random hunt: the run goes on, but it is invalid. Devmode may add levels.</summary>
+	private void OnForeignLevelFound(OnlineZeeplevel level)
+	{
+		if (Ctx.Invalid || Ctx.IsOver || !Ctx.Settings.RandomPlaylist || Developer.Developer.On)
+		{
+			return;
+		}
+
+		Ctx.Invalid = true;
+		Logger.LogWarning($"AthController: '{level.Name}' (UID {level.UID}) is none of ATH's levels, the run is invalid.");
+		FrogNotification.Error(InvalidNote, InvalidNoteSeconds);
+	}
+
 	private void SubscribeEvents()
 	{
 		if (_eventsSubscribed)
@@ -342,6 +386,7 @@ public class AthController : StateMachineBase, IHuntRun
 		RacingApi.WheelBroken += OnWheelBroken;
 		PhotoModeApi.PhotoModeEntered += OnPhotoModeEntered;
 		PhotoModeApi.PhotoModeExited += OnPhotoModeExited;
+		Services.Playlist.ForeignLevelFound += OnForeignLevelFound;
 
 		_eventsSubscribed = true;
 	}
@@ -362,6 +407,7 @@ public class AthController : StateMachineBase, IHuntRun
 		RacingApi.WheelBroken -= OnWheelBroken;
 		PhotoModeApi.PhotoModeEntered -= OnPhotoModeEntered;
 		PhotoModeApi.PhotoModeExited -= OnPhotoModeExited;
+		Services.Playlist.ForeignLevelFound -= OnForeignLevelFound;
 
 		_eventsSubscribed = false;
 	}

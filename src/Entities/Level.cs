@@ -66,6 +66,7 @@ public class Level
 		SkipTime = saved.SkipTime;
 		BonusTime = saved.BonusTime > 0d ? saved.BonusTime : saved.TargetTime;
 		Attempt = saved.Attempts;
+		LaterFinishes = saved.LaterFinishes;
 		Crashes = saved.Crashes;
 		WheelsLost = saved.WheelsLost;
 		TopSpeedKmh = saved.TopSpeedKmh;
@@ -76,6 +77,7 @@ public class Level
 		FinishedWithoutWheels = saved.FinishedWithoutWheels;
 		RioluFinish = saved.RioluFinish;
 		HandsFreeFinish = saved.HandsFreeFinish;
+		FirstAttemptFinish = saved.FirstAttemptFinish;
 		Checkpoints = saved.Checkpoints;
 		InvalidFinish = saved.InvalidFinish;
 		AirSeconds = saved.AirSeconds;
@@ -87,10 +89,13 @@ public class Level
 		Skipped = saved.Skipped;
 		FreeSkipped = saved.FreeSkipped;
 		LevelBroken = saved.Broken;
+		AutoBroken = saved.AutoBroken;
 		IsStopped = saved.Stopped;
 		PersonalBestTime = saved.PersonalBest;
 		Carried = TimeSpan.FromMilliseconds(saved.PlayedMs);
 		TimeBonusMs = saved.TimeBonusMs;
+		PenaltyTime = saved.PenaltyTime;
+		PenaltyMs = saved.PenaltyMs;
 		Board = saved.Board;
 	}
 
@@ -122,6 +127,9 @@ public class Level
 
 	public int Attempt { get; set; }
 
+	/// <summary>How often it was finished again after its target was taken.</summary>
+	public int LaterFinishes { get; private set; }
+
 	public int Crashes { get; private set; }
 
 	public int WheelsLost { get; private set; }
@@ -145,6 +153,9 @@ public class Level
 
 	/// <summary>A finish on this level came from an attempt that never steered, braked or put the arms up.</summary>
 	public bool HandsFreeFinish { get; private set; }
+
+	/// <summary>The very first attempt on this level finished it, and not hands-free.</summary>
+	public bool FirstAttemptFinish { get; private set; }
 
 	/// <summary>The finish was crossed on this level with a checkpoint missed, on a level that has any.</summary>
 	public bool InvalidFinish { get; private set; }
@@ -175,11 +186,29 @@ public class Level
 	public bool FreeSkipped { get; set; }
 	public bool LevelBroken { get; set; }
 
+	/// <summary>A broken level ATH wrote off by itself, not the player.</summary>
+	public bool AutoBroken { get; set; }
+
 	/// <summary>In a Community Medal Hunt, someone in the lobby took the target: it counts as taken for the player too.</summary>
 	public bool TakenByTeam { get; set; }
 
+	/// <summary>The most players in the lobby while the level was raced; 0 outside a multiplayer hunt.</summary>
+	public int LobbySize { get; set; }
+
+	/// <summary>The player's place among who took the level in a multiplayer hunt, 1 for the first; 0 without the medal.</summary>
+	public int MedalPlace { get; set; }
+
+	/// <summary>Everyone in the lobby had the level's medal at once.</summary>
+	public bool TakenByAll { get; set; }
+
 	/// <summary>What taking the target on this level put back on the run's clock.</summary>
 	public int TimeBonusMs { get; set; }
+
+	/// <summary>The time of the medal the rules price a skip of this level by, in seconds.</summary>
+	public double PenaltyTime { get; set; }
+
+	/// <summary>What the penalty skip took off the clock, -1 until the level was skipped.</summary>
+	public int PenaltyMs { get; set; } = -1;
 
 	/// <summary>What GTR knew of the level on arrival. Null until it answered, or when it does not know the level.</summary>
 	public LevelBoard Board { get; set; }
@@ -226,6 +255,10 @@ public class Level
 	public bool HasNoTarget => TargetTime <= 0d;
 
 	public bool TargetAcquired => Status == LevelStatus.Target;
+
+	/// <summary>Whether the player's own run took the target, not only the team.</summary>
+	public bool TargetBeaten => TargetAcquired && BestReaches(TargetTime);
+
 	public bool SecondAcquired => Status is LevelStatus.Second or LevelStatus.Target;
 	public bool PenaltySkipped => Status == LevelStatus.Failed && Skipped;
 
@@ -278,7 +311,7 @@ public class Level
 				LevelStatus.Target => "Completed",
 				LevelStatus.Second => Skipped ? "Gold-Skipped" : "Incomplete",
 				LevelStatus.Free => "Free-Skipped",
-				LevelStatus.Broken => "Broken",
+				LevelStatus.Broken => AutoBroken ? "Autobroken" : "Broken",
 				LevelStatus.Failed => "Failed",
 				_ => "Unknown"
 			};
@@ -377,6 +410,12 @@ public class Level
 		TimeStamps.Add(DateTime.Now);
 	}
 
+	/// <summary>A finish on the level after its target was taken: the player grinds it.</summary>
+	public void NoteLaterFinish()
+	{
+		LaterFinishes++;
+	}
+
 	/// <summary>
 	///     A finished attempt. Whether it is the new best is what <see cref="PersonalBestTime" />
 	///     answers by either taking the time or leaving it; a new best also becomes the split reference.
@@ -456,10 +495,14 @@ public class Level
 		TrackSurfaces(sample.Surfaces, seconds);
 	}
 
-	/// <summary>A finish with every checkpoint: how many wheels were left, whether it was a Riolu, and hands-free.</summary>
+	/// <summary>
+	///     A finish with every checkpoint, before its time is recorded: how many wheels were left, whether it was a
+	///     Riolu, hands-free, or on the first attempt.
+	/// </summary>
 	public void NoteFinish(float time, int wheelsLeft)
 	{
 		HandsFreeFinish |= !_attemptTouched;
+		FirstAttemptFinish |= Attempt == 1 && PersonalBestTime < 0 && _attemptTouched;
 		FinishedWithoutWheels |= wheelsLeft == 0;
 		RioluFinish |= Board != null && Board.WorldRecordTime > 0f && time < Board.WorldRecordTime &&
 		               time > _rioluMinSeconds && _attemptTopSpeedKmh <= _rioluTopKmh;

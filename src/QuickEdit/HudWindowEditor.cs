@@ -13,8 +13,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
-///     One HUD window's settings for Quick Edit: its switch, its place, its offsets, how big and solid it is, its
-///     theme, and then what it shows; the Stopwatch's and the Game Level Name's; and those of the whole HUD, which
+///     One HUD window's settings for Quick Edit: its switch, its place, its offsets, how big and solid it is, and
+///     then what it shows; the Stopwatch's and the Game Level Name's; and those of the whole HUD, which
 ///     belong to no window.
 /// </summary>
 public static class HudWindowEditor
@@ -25,9 +25,6 @@ public static class HudWindowEditor
 
 	private const string _lightThemeWarning = "ATH is mostly tested on dark themes, so this one may look off in "
 	                                          + "places. Other themes will be tuned later.";
-
-	/// <summary>The most options a row shows side by side; one with more opens as a dropdown.</summary>
-	private const int _maxSideBySide = 4;
 
 	/// <summary>How tall a group's heading is, in rows.</summary>
 	private const float _groupRows = 0.8f;
@@ -68,6 +65,8 @@ public static class HudWindowEditor
 		ZeepStyle.Light, ZeepStyle.LightTough, ZeepStyle.Dark, ZeepStyle.DarkTouch, ZeepStyle.Dear, ZeepStyle.Orange,
 		ZeepStyle.Terminal, ZeepStyle.Wire
 	];
+
+	private static readonly ZeepStyle?[] _themeOverrides = [null, .. _themes.Select(theme => (ZeepStyle?)theme)];
 
 	private static readonly MirrorMode[] _mirrorModes = [MirrorMode.Auto, MirrorMode.On, MirrorMode.Off];
 
@@ -113,12 +112,12 @@ public static class HudWindowEditor
 		UiFields.Resettable(gui, [window.Opacity],
 			() => UiFields.Slider(gui, "Opacity", window.Opacity, 5, 0, 100, "%"));
 
-		Group(gui, "Theme");
-		Check(gui, "Override Theme", window.ThemeOverride);
-		DrawTheme(gui, window);
-
 		switch (target)
 		{
+			case HudTarget.RunBar:
+				Group(gui, "Content");
+				Check(gui, "Rule Code", config.ShowRunBarCode);
+				break;
 			case HudTarget.LevelCard:
 				DrawLevelCard(gui, config);
 				break;
@@ -131,17 +130,26 @@ public static class HudWindowEditor
 		}
 	}
 
-	/// <summary>
-	///     The settings of the whole HUD: its theme over ZeepSDK's, which every window takes unless it overrides it
-	///     too.
-	/// </summary>
+	/// <summary>The setting of the whole HUD: ATH's theme.</summary>
 	public static void DrawAllHud(ImGui gui)
+	{
+		Group(gui, "Theme");
+		DrawThemeOverride(gui);
+	}
+
+	/// <summary>ATH's theme over ZeepSDK's, in one dropdown whose first option, Off, keeps ZeepSDK's.</summary>
+	public static void DrawThemeOverride(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		Group(gui, "Theme");
-		Check(gui, "Override ZeepSDK Theme", config.HudThemeOverride);
-		DrawHudTheme(gui, config);
+		UiFields.Resettable(gui, [config.ThemeOverride, config.Theme], () => PickThemeOverride(gui, config));
+
+		if (!config.ThemeOverride.Value)
+		{
+			return;
+		}
+
+		DrawThemeWarning(gui, config.Theme.Value);
 	}
 
 	/// <summary>Every setting <see cref="Draw" /> and <see cref="DrawAllHud" /> show, for Reset All HUD.</summary>
@@ -150,7 +158,7 @@ public static class HudWindowEditor
 		PluginConfig config = Plugin.Instance.MyConfig;
 		ConfigEntryBase[] windows = Enum.GetValues(typeof(HudTarget)).Cast<HudTarget>().SelectMany(Entries).ToArray();
 
-		return [config.HudThemeOverride, config.HudTheme, .. windows];
+		return [config.ThemeOverride, config.Theme, .. windows];
 	}
 
 	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch, offsets and size.</summary>
@@ -171,16 +179,20 @@ public static class HudWindowEditor
 			() => UiFields.Slider(gui, "Font", config.StopwatchFont, 5, _minPercent, _maxPercent, "%"));
 	}
 
-	/// <summary>The HUD's own theme, while it overrides ZeepSDK's.</summary>
-	private static void DrawHudTheme(ImGui gui, PluginConfig config)
+	private static void PickThemeOverride(ImGui gui, PluginConfig config)
 	{
-		if (!config.HudThemeOverride.Value)
+		ZeepStyle? current = config.ThemeOverride.Value ? config.Theme.Value : null;
+		ZeepStyle? picked = UiFields.Dropdown(gui, "Theme Override", current, _themeOverrides,
+			theme => theme == null ? "Off" : HudTheme.Name(theme.Value), config.ThemeOverride.Description.Description);
+
+		config.ThemeOverride.Value = picked != null;
+
+		if (picked == null)
 		{
 			return;
 		}
 
-		Choice(gui, "Theme", config.HudTheme, _themes, HudTheme.Name);
-		DrawThemeWarning(gui, config.HudTheme.Value);
+		config.Theme.Value = picked.Value;
 	}
 
 	/// <summary>Every setting <see cref="Draw" /> shows for the window, for a button that puts them back.</summary>
@@ -208,7 +220,7 @@ public static class HudWindowEditor
 
 		ConfigEntryBase[] own = target switch
 		{
-			HudTarget.RunBar => [],
+			HudTarget.RunBar => [config.ShowRunBarCode],
 			HudTarget.LevelCard =>
 			[
 				config.LevelCardLayout, config.LevelCardOrientation, config.ShowLevelCardName,
@@ -315,18 +327,6 @@ public static class HudWindowEditor
 		HudPicker.Draw(gui, window, () => { });
 	}
 
-	/// <summary>The window's own theme, while it overrides.</summary>
-	private static void DrawTheme(ImGui gui, HudWindow window)
-	{
-		if (!window.ThemeOverride.Value)
-		{
-			return;
-		}
-
-		Choice(gui, "Theme", window.Theme, _themes, HudTheme.Name);
-		DrawThemeWarning(gui, window.Theme.Value);
-	}
-
 	/// <summary>A warning under a theme picked that is not a dark one, which ATH has mostly been tested on.</summary>
 	private static void DrawThemeWarning(ImGui gui, ZeepStyle style)
 	{
@@ -406,22 +406,11 @@ public static class HudWindowEditor
 		UiFields.Resettable(gui, [entry], () => UiFields.Toggle(gui, label, entry));
 	}
 
-	/// <summary>The choices for <paramref name="entry" /> side by side, or a dropdown for many, with its reset button.</summary>
+	/// <summary>The choices for <paramref name="entry" /> with its reset button.</summary>
 	private static void Choice<T>(ImGui gui, string label, ConfigEntry<T> entry, T[] options, Func<T, string> name)
 	{
-		UiFields.Resettable(gui, [entry], () => entry.Value = Chosen(gui, label, entry, options, name));
-	}
-
-	private static T Chosen<T>(ImGui gui, string label, ConfigEntry<T> entry, T[] options, Func<T, string> name)
-	{
-		string description = entry.Description.Description;
-
-		if (options.Length > _maxSideBySide)
-		{
-			return UiFields.Dropdown(gui, label, entry.Value, options, name, description);
-		}
-
-		return UiFields.Choice(gui, label, entry.Value, options, name, description);
+		UiFields.Resettable(gui, [entry],
+			() => entry.Value = UiFields.Choice(gui, label, entry.Value, options, name, entry.Description.Description));
 	}
 
 	/// <summary>A small heading over the rows of one group: Place, Size, Content, Mirror.</summary>

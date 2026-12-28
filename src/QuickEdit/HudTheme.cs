@@ -6,29 +6,22 @@ using Imui.Style;
 namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
-///     The theme a HUD window is drawn in: its own while it overrides, else the HUD's while that overrides
-///     ZeepSDK's, else ZeepSDK's own. Each theme is built once and kept.
+///     The theme all of ATH is drawn in: the one that overrides ZeepSDK's, or ZeepSDK's own. Each theme is built once
+///     and kept.
 /// </summary>
 public static class HudTheme
 {
 	private static readonly Dictionary<ZeepStyle, ImStyleSheet> _sheets = new();
 
-	/// <summary>Puts the window's theme on and hands back the style it replaced, for <see cref="Pop" />.</summary>
-	public static ImStyleSheet Push(ImGui gui, HudWindow window)
+	/// <summary>Puts ATH's theme on and hands back the style it replaced, for <see cref="Pop" />.</summary>
+	public static ImStyleSheet Push(ImGui gui)
 	{
-		ImStyleSheet previous = gui.Style;
 		PluginConfig config = Plugin.Instance.MyConfig;
+		ImStyleSheet previous = gui.Style;
 
-		if (window.ThemeOverride.Value)
+		if (config.ThemeOverride.Value)
 		{
-			gui.Style = Sheet(gui, window.Theme.Value);
-			UiTheme.Read(gui);
-			return previous;
-		}
-
-		if (config.HudThemeOverride.Value)
-		{
-			gui.Style = Sheet(gui, config.HudTheme.Value);
+			gui.Style = Sheet(gui, config.Theme.Value);
 		}
 
 		UiTheme.Read(gui);

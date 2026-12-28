@@ -127,7 +127,7 @@ public class EmojiSheet
 	{
 		if (_asset != null)
 		{
-			Logger.LogInfo($"EmojiSheet: Found '{_name}'.");
+			Logger.LogDebug($"EmojiSheet: Found '{_name}'.");
 			return;
 		}
 
@@ -137,6 +137,6 @@ public class EmojiSheet
 		}
 
 		_reportedMissing = true;
-		Logger.LogInfo($"EmojiSheet: '{_name}' is not loaded yet, looking again every {_searchSeconds}s.");
+		Logger.LogDebug($"EmojiSheet: '{_name}' is not loaded yet, looking again every {_searchSeconds}s.");
 	}
 }

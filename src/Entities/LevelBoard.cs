@@ -22,6 +22,9 @@ public class LevelBoard
 	/// <summary>The player made the level.</summary>
 	public bool MadeByYou { get; set; }
 
+	/// <summary>The player had no record on the level yet, and did not make it.</summary>
+	public bool NewToYou { get; set; }
+
 	/// <summary>The record is the player's own: beating it takes nothing from anybody.</summary>
 	public bool HeldByYou { get; set; }
 

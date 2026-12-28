@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.States.Ath.States;
 using AuthorTimeHunting.Util;
@@ -12,7 +13,7 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
-///     "Grind This Level" in the game's race results, left of Retry: after an author time with Quick Reset on, it
+///     "Grind This Level" in the game's race results, left of Retry: after an author time with Autoskip on respawn, it
 ///     keeps the level to drive on. Retry is called "Next Level" then, in the author color, and keeps the focus,
 ///     so respawn twice or respawn and A both play the next level.
 /// </summary>
@@ -115,8 +116,8 @@ public class StayButton
 		button.onClick.AddListener(Stay);
 
 		Link(retry, button, quit);
-		Logger.LogInfo($"StayButton: Retry leads right to '{Name(retry.right)}' and down to '{Name(retry.down)}'; "
-		               + $"the button sits at {_copy.transform.GetSiblingIndex()} in '{slot.parent.name}'.");
+		Logger.LogDebug($"StayButton: Retry leads right to '{Name(retry.right)}' and down to '{Name(retry.down)}'; "
+		                + $"the button sits at {_copy.transform.GetSiblingIndex()} in '{slot.parent.name}'.");
 	}
 
 	private void Show(bool stayable)
@@ -172,7 +173,8 @@ public class StayButton
 	/// <summary>The level the run is on, if the player may still choose to stay on it.</summary>
 	private StateAthAuthorTaken Stayable()
 	{
-		if (ActiveRun == null || ActiveRun.Ctx.Overtime || !Plugin.Instance.MyConfig.QuickReset.Value)
+		if (ActiveRun == null || ActiveRun.Ctx.Overtime ||
+		    Plugin.Instance.MyConfig.Autoskip.Value != AutoskipMode.OnRespawn)
 		{
 			return null;
 		}

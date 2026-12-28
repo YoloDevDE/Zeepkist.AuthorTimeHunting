@@ -1,9 +1,11 @@
 using AuthorTimeHunting.Community.States;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.Util;
 using ZeepkistClient;
+using ZeepkistNetworking;
 using ZeepSDK.Level;
 using ZeepSDK.Multiplayer;
 using ZeepSDK.Racing;
@@ -26,11 +28,14 @@ public class CommunityController : StateMachineBase
 	{
 		Services = services;
 		Ctx = new CommunityCtx(settings.ForNewRun());
-		Broadcast = new CommunityBroadcast(Ctx);
+		RuleCode = services.Gamemodes.CodeOf(Ctx.Settings);
+		Logger.LogInfo($"CommunityController: A {Ctx.Settings.Mode} hunt with the rules {RuleCode}.");
+		Broadcast = new CommunityBroadcast(Ctx, RuleCode);
 		Leaderboard = new CommunityLeaderboard(Ctx);
 		Info = new CommunityInfo(Ctx);
 		Lineup = new CommunityLineup(this);
-		RandomLevels = new RandomLevelService(services.GraphQL, services.LocalLevelCache, settings.Pool);
+		RandomLevels = new RandomLevelService(services.GraphQL, services.LocalLevelCache, settings.Pool,
+			settings.UnbeatenMedal);
 		InitialState = new StateCommunityStarting(this);
 		FinalState = new StateCommunityStopping(this);
 
@@ -38,12 +43,16 @@ public class CommunityController : StateMachineBase
 		ZeepkistNetwork.LeaderboardUpdated += OnLeaderboardUpdated;
 		MultiplayerApi.PlayerJoined += OnPlayerJoined;
 		services.Watch.Cleared += Broadcast.Resend;
+		services.Playlist.ForeignLevelFound += OnForeignLevelFound;
 		_behaviour = TickBehaviour.Create(nameof(CommunityController), Tick);
 	}
 
 	public ModServices Services { get; }
 
 	public CommunityCtx Ctx { get; }
+
+	/// <summary>The code of the hunt's rules, which stay the same until it ends.</summary>
+	public string RuleCode { get; }
 
 	public CommunityBroadcast Broadcast { get; }
 
@@ -70,6 +79,7 @@ public class CommunityController : StateMachineBase
 		ZeepkistNetwork.LeaderboardUpdated -= OnLeaderboardUpdated;
 		MultiplayerApi.PlayerJoined -= OnPlayerJoined;
 		Services.Watch.Cleared -= Broadcast.Resend;
+		Services.Playlist.ForeignLevelFound -= OnForeignLevelFound;
 		Info.Dispose();
 
 		if (_behaviour == null)
@@ -132,7 +142,7 @@ public class CommunityController : StateMachineBase
 
 		Ctx.RefundLevel();
 		Broadcast.Broken();
-		TransitionTo(new StateCommunityNextLevel(this));
+		MoveOn(new StateCommunityNextLevel(this));
 	}
 
 	/// <summary>A Free4All scores the level being raced as it stands. A Lobby Hunt has nothing to score.</summary>
@@ -155,8 +165,15 @@ public class CommunityController : StateMachineBase
 	private void LeaveLevelFor(StateBase next)
 	{
 		ScoreLevel();
-		Broadcast.LevelLeft(Ctx.LeaveLevel());
+		SkipKind kind = Ctx.LeaveLevel();
+		Logger.LogInfo($"CommunityController: Leaving '{Ctx.LevelName}', it counts as {kind}.");
+		Broadcast.LevelLeft(kind);
+		MoveOn(next);
+	}
 
+	/// <summary>Ends the hunt when it has reached its end, else goes on with <paramref name="next" />.</summary>
+	private void MoveOn(StateBase next)
+	{
 		if (Ctx.IsTimeOver || Ctx.Overtime || Ctx.HasReachedEnd)
 		{
 			TransitionTo(new StateCommunityOver(this));
@@ -197,9 +214,25 @@ public class CommunityController : StateMachineBase
 
 	private void OnPlayerJoined(ZeepkistNetworkPlayer player)
 	{
+		Logger.LogInfo($"CommunityController: {player.Username} joined, {ZeepkistNetwork.PlayerList.Count} in the lobby.");
 		Broadcast.PlayerJoined(player);
 		Leaderboard.PlayerJoined(player);
-		Info.Welcome(player);
+		Info.Welcome(player, Broadcast.Hidden(Lineup.Upcoming()));
+	}
+
+	/// <summary>
+	///     Another mod or player put a level into a random hunt: it goes on, but it is invalid, and the server message
+	///     tells everyone. Devmode may add levels.
+	/// </summary>
+	private void OnForeignLevelFound(OnlineZeeplevel level)
+	{
+		if (Ctx.Invalid || !Ctx.Settings.RandomPlaylist || Developer.Developer.On)
+		{
+			return;
+		}
+
+		Ctx.Invalid = true;
+		Logger.LogWarning($"CommunityController: '{level.Name}' (UID {level.UID}) is none of ATH's levels, the hunt is invalid.");
 	}
 
 	private void OnLeaderboardUpdated()

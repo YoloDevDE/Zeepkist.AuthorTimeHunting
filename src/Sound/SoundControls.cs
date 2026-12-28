@@ -7,8 +7,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.Sound;
 
 /// <summary>
-///     The Sound part of the settings: every sound under its own name, with a button that plays it, a box that turns
-///     it on and its volume. Moving a volume plays the sound at the new volume, so it is heard what it is for.
+///     The Sound part of the settings: a row for every sound with its switch, its volume and a button that plays it. Moving a
+///     volume plays the sound at the new volume, so it is heard what it is for.
 /// </summary>
 public static class SoundControls
 {
@@ -18,23 +18,30 @@ public static class SoundControls
 	/// <summary>The sound the master volume plays while it moves.</summary>
 	private const AthSound _masterSample = AthSound.AuthorCollected;
 
-	private const float _nameRows = 1.2f;
-
-	/// <summary>How wide the Play button is, in rows.</summary>
-	private const float _playRows = 4f;
-
 	private static float _nextPreview;
 
-	/// <summary>All sounds on or off and the master volume, then every sound in its group.</summary>
+	/// <summary>The master volume, then every sound in its group, grayed out while the master is off.</summary>
 	public static void Draw(ImGui gui, PluginConfig config)
 	{
-		UiFields.Toggle(gui, "Enable All Sounds", config.Sounds);
-
-		if (UiFields.Slider(gui, "Master Volume", config.SoundVolume, 5, 0, 100, "%"))
+		if (UiFields.SwitchedSlider(gui, "Master Volume", config.Sounds, config.SoundVolume, 5, 0, 100, "%"))
 		{
 			Preview(_masterSample, true);
 		}
 
+		UiFields.BeginDisabled(gui, !config.Sounds.Value);
+
+		try
+		{
+			DrawSounds(gui, config);
+		}
+		finally
+		{
+			UiFields.EndDisabled(gui);
+		}
+	}
+
+	private static void DrawSounds(ImGui gui, PluginConfig config)
+	{
 		string category = null;
 
 		foreach (SoundSetting setting in config.SoundSettings)
@@ -52,39 +59,29 @@ public static class SoundControls
 			return category;
 		}
 
-		gui.AddSpacing();
-		UiText.Left(gui, category, Color.Style.Text.Section, UiMetrics.Row(gui, 0.9f));
+		UiFields.Group(gui, category);
 
 		return category;
 	}
 
-	/// <summary>
-	///     A line, the sound's name with Play after it - where the sliders start, or past a longer name - then Enable
-	///     Sound and Volume under it.
-	/// </summary>
+	/// <summary>The sound's name, switch and volume, and Play at the right end.</summary>
 	private static void DrawSound(ImGui gui, SoundSetting setting)
 	{
-		gui.AddSpacing();
+		float width = gui.GetLayoutWidth();
+		float button = UiMetrics.ButtonHeight(gui);
+		ImRect cursor = gui.AddLayoutRect(width, 0f);
+		bool moved = false;
 
-		float size = gui.Style.Layout.TextSize * 1.1f;
-		ImRect title = UiMetrics.Row(gui, _nameRows);
-		float nameEnd = title.X + UiText.Width(gui, setting.Name, size) + gui.Style.Layout.InnerSpacing * 2f;
-		float playLeft = Mathf.Max(nameEnd, title.X + UiMetrics.LabelWidth(title.W));
-		ImRect play = new(playLeft, title.Y, Mathf.Min(title.Right - playLeft, gui.GetRowHeight() * _playRows),
-			title.H);
+		UiBlock.Draw(gui, width - button - gui.Style.Layout.InnerSpacing,
+			() => moved = UiFields.SwitchedSlider(gui, setting.Name, setting.Enabled, setting.Volume, 5, 0, 100, "%"));
 
-		UiText.Draw(gui, setting.Name, Color.Style.Text.Strong, title, size, 0f);
-		gui.Canvas.Rect(new ImRect(title.X, title.Top - 1f, title.W, 1f), Color.Style.Surface.Outline);
-		UiFields.Describe(gui, title, setting.Name, setting.Description);
-
-		if (UiWidgets.IconButton(gui, play, UiIcon.Play, "Play", Color.Style.Action.Resume))
+		if (UiWidgets.GlyphButton(gui, new ImRect(cursor.Right - button, cursor.Top - button, button, button),
+			    UiIcon.Play, Color.Style.Action.Resume, !UiFields.Disabled))
 		{
 			Preview(setting.Sound, false);
 		}
 
-		UiFields.Toggle(gui, "Enable Sound", setting.Enabled);
-
-		if (!UiFields.Slider(gui, "Volume", setting.Volume, 5, 0, 100, "%"))
+		if (!moved)
 		{
 			return;
 		}

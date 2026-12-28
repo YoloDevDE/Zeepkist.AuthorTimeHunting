@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Service;
@@ -50,14 +51,13 @@ public static class ControlPanel
 	/// </summary>
 	public static void Skips(ImGui gui, ImRect rect, RunHudView view, MedalArt medals)
 	{
-		bool racing = Racing(view);
 		bool counting = Counting(view);
 		ImRect skip = rect.TakeTop(rect.H * _skipShare, gui.Style.Layout.InnerSpacing, out ImRect broken);
 
-		if (UiWidgets.ValueButton(gui, skip, UiIcon.Skip, "Skip", view.NextSkip, view.SkipCostColour,
-			    badge => SkipBadge(gui, badge, view.NextSkipKind, medals, view.Goal, view.SkipMedal), racing))
+		if (UiWidgets.ValueButton(gui, skip, UiIcon.Skip, view.SkipLabel, view.NextSkip, view.SkipCostColour,
+			    badge => SkipBadge(gui, badge, view.NextSkipKind, medals, view.Goal, view.SkipMedal), CanSkip(view)))
 		{
-			Skip();
+			Skip(view);
 		}
 
 		if (UiWidgets.ActionButton(gui, broken, UiIcon.Warning, "Broken", Color.Style.Action.Broken, counting))
@@ -72,12 +72,12 @@ public static class ControlPanel
 	/// </summary>
 	public static void Buttons(ImGui gui, ImRect strip, IHuntRun run, RunHudView view, string stopLabel)
 	{
-		bool racing = Racing(view);
 		bool counting = Counting(view);
 
-		if (UiWidgets.IconTile(gui, Tile(gui, strip, 0), UiIcon.Skip, "Skip", Color.Style.Action.Skip, racing))
+		if (UiWidgets.IconTile(gui, Tile(gui, strip, 0), UiIcon.Skip, view.SkipLabel, Color.Style.Action.Skip,
+			    CanSkip(view)))
 		{
-			Skip();
+			Skip(view);
 		}
 
 		if (UiWidgets.IconTile(gui, Tile(gui, strip, 1), UiIcon.Warning, "Broken", Color.Style.Action.Broken,
@@ -165,12 +165,18 @@ public static class ControlPanel
 	}
 
 	/// <summary>
-	///     Whether the lobby is racing one of the hunt's levels - the only time Skip, Broken and Pause work - and the
-	///     player may act on the hunt.
+	///     Whether the lobby is racing one of the hunt's levels - the only time Broken and Pause work - and the player
+	///     may act on the hunt.
 	/// </summary>
 	public static bool Racing(RunHudView view)
 	{
-		return view.Controls && GameStateObserver.IsRacing && view.HasLevel && !view.Over;
+		return view.Controls && OnLevel(view);
+	}
+
+	/// <summary>Whether Skip works: while a level is raced, for who may act on the hunt or vote in it.</summary>
+	public static bool CanSkip(RunHudView view)
+	{
+		return (view.Controls || view.Votes) && OnLevel(view);
 	}
 
 	/// <summary>
@@ -182,9 +188,15 @@ public static class ControlPanel
 		return Racing(view) && !view.Overtime;
 	}
 
-	/// <summary>Skips the level the way the game does: the forced-skip vote in the chat.</summary>
-	public static void Skip()
+	/// <summary>Skips the level the way the game does: the forced-skip vote in the chat. A guest's is one vote of many.</summary>
+	public static void Skip(RunHudView view)
 	{
+		if (view.Votes)
+		{
+			CommunityRun.VoteSkip();
+			return;
+		}
+
 		ChatApi.SendMessage("/fs");
 	}
 
@@ -264,6 +276,11 @@ public static class ControlPanel
 		{
 			AthRequests.Stop();
 		}
+	}
+
+	private static bool OnLevel(RunHudView view)
+	{
+		return GameStateObserver.IsRacing && view.HasLevel && !view.Over;
 	}
 
 	private static void DrawFirstButton(ImGui gui, ImRect rect, IHuntRun run, RunHudView view)

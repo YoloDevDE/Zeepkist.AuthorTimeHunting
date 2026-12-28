@@ -14,7 +14,8 @@ namespace AuthorTimeHunting.Trophies;
 
 /// <summary>
 ///     The ATH Menu's Trophies page: every trophy there is as a <see cref="TrophyCard" />, rarest tier first, laid
-///     out like a card collection, and on the right the card under the pointer or the focus in big. A mythic trophy
+///     out like a card collection, searched, filtered and sorted by its <see cref="TrophyFilter" />, and on the right the card under
+///     the pointer or the focus in big. A mythic trophy
 ///     shows its back until it is earned. Under the trophies, the stats over every hunt. The whole collection can be
 ///     shared: a picture of every earned trophy beside its progress, into the clipboard. Opening the page clears the
 ///     rail's badge.
@@ -32,10 +33,18 @@ public class TrophyPage
 	/// <summary>How much of the header row the Share button takes.</summary>
 	private const float _shareButtonShare = 0.28f;
 
+	/// <summary>How much of the header row the search takes.</summary>
+	private const float _searchShare = 0.32f;
+
 	private const string _shareLabel = "Share Collection";
+
+	private readonly TrophyFilter _filter = new();
 
 	/// <summary>The trophies earned since the page was last open, by title.</summary>
 	private readonly HashSet<string> _fresh = [];
+
+	/// <summary>The trophies the filter shows, in groups under their headings.</summary>
+	private readonly List<(string Header, Color32 Color, List<TrophyKind> Kinds)> _groups = [];
 
 	/// <summary>The trophies of each tier, made when the page opens, rarest tier first.</summary>
 	private readonly List<(string Header, Color32 Color, List<TrophyKind> Kinds)> _tiers = [];
@@ -67,15 +76,11 @@ public class TrophyPage
 
 		_total = $"{UiNumbers.Text(earned)} of {UiNumbers.Text(TrophyCatalog.Collectible.Count)} trophies collected";
 		_tiers.Clear();
-
-		foreach (TrophyTier tier in TrophyCatalog.Collectible.Select(kind => kind.Tier).Distinct()
-			         .OrderByDescending(tier => tier))
-		{
-			_tiers.Add(Tier(tier));
-		}
+		_tiers.AddRange(Tiers(TrophyCatalog.Collectible));
 
 		_stats = CareerStats.From(Plugin.Instance.Services.History.Records);
 		_pointed ??= _tiers[0].Kinds[0];
+		Arrange();
 		_cabinet.MarkSeen();
 	}
 
@@ -94,7 +99,10 @@ public class TrophyPage
 		float header = UiMetrics.ButtonHeight(gui);
 		float band = header + gui.Style.Layout.Spacing;
 
+		ImRect top = new(view.X, view.Top - header, width, header);
+
 		gui.AddLayoutRectWithSpacing(width, header);
+		DrawSearch(gui, top);
 		gui.Canvas.PushClipRect(new ImRect(view.X, view.Y, view.W, view.H - band));
 
 		try
@@ -106,23 +114,79 @@ public class TrophyPage
 			gui.Canvas.PopClipRect();
 		}
 
-		DrawHeader(gui, new ImRect(view.X, view.Top - header, width, header));
+		DrawHeader(gui, top);
 
 		ImRect side = new(view.X + width + gap, view.Y, view.W - width - gap, view.H);
 
 		TrophyCard.Show(gui, side, _pointed, _cabinet.Of(_pointed.Title), _fresh.Contains(_pointed.Title));
 	}
 
-	/// <summary>Every tier's cards under its name, then the stats; cut off under the header, which stays on top.</summary>
+	/// <summary>
+	///     The search, between the count and Share. It is drawn before the cards: what it is typed into would lose the
+	///     keyboard if the number of cards before it changed.
+	/// </summary>
+	private void DrawSearch(ImGui gui, ImRect row)
+	{
+		float width = row.W * _searchShare;
+		ImRect field = new(row.Right - row.W * _shareButtonShare - gui.Style.Layout.InnerSpacing - width, row.Y, width,
+			row.H);
+
+		if (!_filter.DrawSearch(gui, field))
+		{
+			return;
+		}
+
+		Arrange();
+	}
+
+	/// <summary>
+	///     The filters, every group's cards under its heading, then the stats, which no search is for; cut off under
+	///     the header, which stays on top.
+	/// </summary>
 	private void DrawGrid(ImGui gui, float width)
 	{
-		foreach ((string header, Color32 color, List<TrophyKind> kinds) in _tiers)
+		UiBlock.Draw(gui, width, () => DrawFilter(gui));
+
+		foreach ((string header, Color32 color, List<TrophyKind> kinds) in _groups)
 		{
 			UiText.Left(gui, header, color, UiMetrics.Row(gui, _headerRows));
 			DrawCards(gui, kinds, width);
 		}
 
+		if (_filter.Narrows)
+		{
+			return;
+		}
+
 		DrawStats(gui, width);
+	}
+
+	private void DrawFilter(ImGui gui)
+	{
+		if (!_filter.DrawChoices(gui))
+		{
+			return;
+		}
+
+		Arrange();
+	}
+
+	/// <summary>Puts the trophies the filter shows into their groups: tier by tier, or all in one in any other order.</summary>
+	private void Arrange()
+	{
+		List<TrophyKind> kinds = _filter.Apply(TrophyCatalog.Collectible, _cabinet);
+
+		_groups.Clear();
+		_groups.AddRange(_filter.ByTier ? Tiers(kinds) : [Everything(kinds)]);
+
+		if (kinds.Count == 0)
+		{
+			_groups.Clear();
+			_groups.Add(("No trophy fits", Color.Style.Text.Muted, []));
+			return;
+		}
+
+		_pointed = kinds.Contains(_pointed) ? _pointed : kinds[0];
 	}
 
 	/// <summary>
@@ -133,10 +197,13 @@ public class TrophyPage
 	{
 		float button = row.W * _shareButtonShare;
 
-		UiText.Left(gui, _total, Color.Style.Text.Muted, new ImRect(row.X, row.Y, row.W - button, row.H));
+		float count = row.W * (1f - _shareButtonShare - _searchShare) - gui.Style.Layout.InnerSpacing * 2f;
+
+		UiText.Left(gui, _total, Color.Style.Text.Muted, new ImRect(row.X, row.Y, count - row.H, row.H));
+		DrawReset(gui, new ImRect(row.X + count - row.H, row.Y, row.H, row.H));
 
 		if (Earned().Count == 0 || !UiWidgets.IconButton(gui, new ImRect(row.Right - button, row.Y, button, row.H),
-			    UiIcon.People, _shareLabel, Color.Style.Action.Skip))
+			    UiIcon.Share, _shareLabel, Color.Style.Action.Skip))
 		{
 			return;
 		}
@@ -145,6 +212,18 @@ public class TrophyPage
 
 		_sharing = true;
 		Plugin.Instance.StartCoroutine(ShareCapture.Save(() => _shareArea, text, Shared));
+	}
+
+	/// <summary>Shows every trophy again, beside the search while any is left out.</summary>
+	private void DrawReset(ImGui gui, ImRect rect)
+	{
+		if (!_filter.Narrows || !UiWidgets.GlyphButton(gui, rect, UiIcon.Restart, Color.Style.Action.Restart, true))
+		{
+			return;
+		}
+
+		_filter.Reset();
+		Arrange();
 	}
 
 	private void Shared(bool copied)
@@ -217,13 +296,24 @@ public class TrophyPage
 		return string.IsNullOrEmpty(name) ? "Player" : name;
 	}
 
-	private (string Header, Color32 Color, List<TrophyKind> Kinds) Tier(TrophyTier tier)
+	/// <summary>The trophies by tier, the rarest first.</summary>
+	private IEnumerable<(string Header, Color32 Color, List<TrophyKind> Kinds)> Tiers(IEnumerable<TrophyKind> kinds)
 	{
-		List<TrophyKind> kinds = TrophyCatalog.Collectible.Where(kind => kind.Tier == tier).ToList();
-		int earned = kinds.Count(kind => _cabinet.Of(kind.Title) != null);
-		string header = $"{tier.ToString().ToUpperInvariant()}   {UiNumbers.Text(earned)} / {UiNumbers.Text(kinds.Count)}";
+		return kinds.GroupBy(kind => kind.Tier).OrderByDescending(tier => tier.Key).Select(tier =>
+			(Heading(tier.Key.ToString().ToUpperInvariant(), tier.ToList()), TrophyCatalog.ColorOf(tier.Key), tier.ToList()));
+	}
 
-		return (header, TrophyCatalog.ColorOf(tier), kinds);
+	private (string Header, Color32 Color, List<TrophyKind> Kinds) Everything(List<TrophyKind> kinds)
+	{
+		return (Heading("TROPHIES", kinds), Color.Style.Text.Strong, kinds);
+	}
+
+	/// <summary>A group's name and how many of its trophies are earned.</summary>
+	private string Heading(string name, List<TrophyKind> kinds)
+	{
+		int earned = kinds.Count(kind => _cabinet.Of(kind.Title) != null);
+
+		return $"{name}   {UiNumbers.Text(earned)} / {UiNumbers.Text(kinds.Count)}";
 	}
 
 	/// <summary>

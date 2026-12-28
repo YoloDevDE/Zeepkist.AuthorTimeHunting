@@ -190,6 +190,13 @@ public class RaceTimeDisplay : IDisposable
 
 	private string AuthorCell => Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _authorHex, _plainHex);
 
+	/// <summary>
+	///     Whether a start on the level is an attempt at its target. Not once the player has taken it, between levels
+	///     or after the run. One another player took can still be sniped.
+	/// </summary>
+	private bool HuntsTarget =>
+		ActiveRun.IsDriving && !ActiveRun.Ctx.IsOver && !ActiveRun.Ctx.CurrentLevel.TargetBeaten;
+
 	/// <summary>The run's rules, which name the medal it hunts and the one below it.</summary>
 	private RunSettings Settings => ActiveRun.Ctx.Settings;
 
@@ -279,7 +286,7 @@ public class RaceTimeDisplay : IDisposable
 		_label = label;
 
 		float physicsTime = master.currentLevelPhysicsTime;
-		int stage = ActiveRun.IsDriving ? Stage(physicsTime, level.TimeAuthor) : _noLights;
+		int stage = HuntsTarget ? Stage(physicsTime, level.TimeAuthor) : _noLights;
 		double elapsed = Hold(Elapsed(player));
 
 		Announce(stage);
@@ -313,12 +320,11 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>
 	///     The attempt and the lights, full through the countdown and fading out over the release. The new attempt
-	///     rolls in when the light turns amber. Only while the run drives the level: a respawn that leaves it, or
-	///     one between levels, counts no attempt.
+	///     rolls in when the light turns amber. Nothing once a start is no attempt at the target any more.
 	/// </summary>
 	private void Signal(int stage, float physicsTime)
 	{
-		if (ActiveRun.Ctx.IsOver || !ActiveRun.IsDriving)
+		if (!HuntsTarget)
 		{
 			_banner.Hide();
 			return;
@@ -329,12 +335,6 @@ public class RaceTimeDisplay : IDisposable
 		if (alpha <= 0f)
 		{
 			_banner.Hide();
-			return;
-		}
-
-		if (_grinding)
-		{
-			_banner.DrawLights(stage, alpha);
 			return;
 		}
 

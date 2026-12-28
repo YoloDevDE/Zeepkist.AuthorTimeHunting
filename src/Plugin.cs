@@ -1,8 +1,8 @@
-﻿using AuthorTimeHunting.Menu;
+﻿using System;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Developer;
+using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Ranking;
-using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.UI.Toolkit;
@@ -52,7 +52,6 @@ public class Plugin : BaseUnityPlugin
 		Developer.Developer.Load(this);
 		ProgressArchive.MoveOnce(Config);
 		MyConfig = new PluginConfig(Developer.Developer.Config(Config));
-		HudPicker.Register(this);
 		ConfigureSettingsTabs();
 		InitializeHarmony();
 
@@ -187,19 +186,20 @@ public class Plugin : BaseUnityPlugin
 	}
 
 	/// <summary>
-	///     The game's mod settings show ATH in the same tabs as the ATH Menu's Settings page, the HUD tab under a note
-	///     that points to Adjust UI.
+	///     The game's mod settings show ATH in the same tabs as the ATH Menu's Settings page. As a list of drawers, since
+	///     ZeepSDK puts every config section without a tab under the tabs otherwise.
 	/// </summary>
 	private void ConfigureSettingsTabs()
 	{
-		SettingsApi.ConfigureModSettingsTabs(this, builder =>
+		SettingsApi.RegisterModSettingsDrawers(this, context => [context.CreateTabbedSectionsDrawer(AddTabs)]);
+	}
+
+	private static void AddTabs(ModSettingsTabsBuilder builder)
+	{
+		foreach (SettingsTab tab in Enum.GetValues(typeof(SettingsTab)))
 		{
-			builder.Tab("General", "General");
-			builder.Tab("Sound", "Sound");
-			builder.Tab("HUD").Drawer(new HudSettingsNotice()).Sections("Stopwatch", "Checkpoint Splits", "HUD");
-			builder.Tab("Community", "Community");
-			builder.Tab("Developer", "Developer", "Backend");
-		});
+			builder.Tab(tab.ToString()).Drawer(new SettingsTabDrawer(tab));
+		}
 	}
 
 	private void InitializeHarmony()

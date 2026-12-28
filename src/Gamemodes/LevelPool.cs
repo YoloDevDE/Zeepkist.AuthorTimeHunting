@@ -8,8 +8,8 @@ public enum LevelPool
 	/// <summary>Levels nobody has a record on yet.</summary>
 	NoRecords,
 
-	/// <summary>Levels whose world record is still slower than the author time.</summary>
-	UnbeatenAuthor,
+	/// <summary>Levels whose world record is still slower than <see cref="RunSettings.UnbeatenMedal" />.</summary>
+	Unbeaten,
 
 	/// <summary>Levels the backend has calculated apex and expert medals for, and that have a world record.</summary>
 	WithMedals

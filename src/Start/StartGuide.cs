@@ -239,8 +239,8 @@ public class StartGuide
 
 		if (settings.HasSkipMedal)
 		{
-			skips.Add(new GuideEntry(SkipKind.Gold, UiIcon.None, settings.SkipName + " Skip",
-				RulebookText.MedalSkip(settings), "FREE", Color.Zeepkist.Medal.Gold));
+			skips.Add(new GuideEntry(SkipKind.Gold, UiIcon.None, "Consolation Skip",
+				RulebookText.ConsolationSkip(settings), "FREE", Color.Zeepkist.Medal.Gold));
 		}
 
 		if (settings.FreeSkips > 0)
@@ -250,20 +250,27 @@ public class StartGuide
 		}
 
 		skips.Add(new GuideEntry(SkipKind.Penalty, UiIcon.None, "Penalty Skip", RulebookText.PenaltySkip(settings),
-			"-" + RulebookText.Timer(settings.PenaltyTimeMs), Color.Style.Status.Penalty));
+			"-" + PenaltyText.Short(settings), Color.Style.Status.Penalty));
 		skips.Add(new GuideEntry(SkipKind.EndsRun, UiIcon.None, _finalSkip, RulebookText.FinalSkip(settings), "GAME OVER",
 			Color.Style.Text.Strong));
 
 		return skips.ToArray();
 	}
 
-	/// <summary>The three ways to skip: the chat, the Run Bar, the pause menu.</summary>
+	/// <summary>The ways to skip: the chat, the Run Bar, and the pause menu while it has the hunt's buttons.</summary>
 	private static GuideEntry[] Ways()
 	{
+		GuideEntry chat = Card(SkipKind.None, UiIcon.Info, "Chat", RulebookText.ChatSkip(), Color.Style.Text.Strong);
+		GuideEntry runBar = Card(SkipKind.None, UiIcon.Skip, "Run Bar", RulebookText.HudSkip(), Color.Style.Action.Skip);
+
+		if (!Plugin.Instance.MyConfig.PauseMenuQuickaccess.Value)
+		{
+			return [chat, runBar];
+		}
+
 		return
 		[
-			Card(SkipKind.None, UiIcon.Info, "Chat", RulebookText.ChatSkip(), Color.Style.Text.Strong),
-			Card(SkipKind.None, UiIcon.Skip, "Run Bar", RulebookText.HudSkip(), Color.Style.Action.Skip),
+			chat, runBar,
 			Card(SkipKind.None, UiIcon.Pause, "Pause Menu", RulebookText.MenuSkip(), Color.Style.Action.Pause)
 		];
 	}
@@ -291,7 +298,7 @@ public class StartGuide
 	/// <summary>Whether skips come in a chain, cheapest first. Without a penalty every skip is free.</summary>
 	private static bool Chained(RunSettings settings)
 	{
-		return settings.Timed && settings.PenaltyTimeMs > 0;
+		return settings.SkipsCost;
 	}
 
 	/// <summary>The keywords of the rules, each in the color the HUD shows it in, a medal in front where it names one.</summary>
@@ -341,7 +348,7 @@ public class StartGuide
 		palette[RulebookText.Keyword(settings.Goal)] = goal;
 		palette[RulebookText.Timer(settings.DurationMs)] = Look(Color.Style.Status.Good);
 		palette[RulebookText.Timer(settings.TargetBonusMs)] = Look(Color.Style.Status.Positive);
-		palette[RulebookText.Timer(settings.PenaltyTimeMs)] = penalty;
+		palette[PenaltyText.Short(settings)] = penalty;
 
 		return palette;
 	}

@@ -276,10 +276,13 @@ public class GameStateObserver
 	/// <summary>The scene or the lobby changed - read <see cref="Location" /> and <see cref="LobbyId" /> for the new one.</summary>
 	public event Action LocationChanged;
 
+	/// <summary>The lobby went to another state, like Racing or Podium. Null once there is no lobby.</summary>
 	public event Action<ZeepkistLobbyState?> LobbyStateChanged;
 
+	/// <summary><see cref="IsRacing" /> turned true: the lobby races, and the level is loaded.</summary>
 	public event Action BecameRacing;
 
+	/// <summary><see cref="IsRacing" /> turned false: the podium, a level loading, or the lobby is left.</summary>
 	public event Action StoppedRacing;
 
 	/// <summary>

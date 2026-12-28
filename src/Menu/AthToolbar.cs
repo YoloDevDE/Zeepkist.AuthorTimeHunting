@@ -37,9 +37,21 @@ public class AthToolbar : IZeepToolbarDrawer
 
 	private void DrawItems(ImGui gui)
 	{
-		_services.Menu.Visible = Item(gui, "ATH Menu", _services.Menu.Visible);
+		DrawMenuItem(gui);
 		DrawHudEditor(gui);
 		DrawUi(gui);
+	}
+
+	private void DrawMenuItem(ImGui gui)
+	{
+		bool open = _services.Menu.Visible;
+
+		if (Item(gui, "ATH Menu", open) == open)
+		{
+			return;
+		}
+
+		_services.Menu.Toggle();
 	}
 
 	/// <summary>The HUD Editor on and off, while it is open or can open on the level: off closes it like its X.</summary>

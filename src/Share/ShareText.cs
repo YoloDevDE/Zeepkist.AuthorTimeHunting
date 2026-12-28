@@ -18,14 +18,18 @@ public static class ShareText
 		[
 			$"**Author Time Hunting** - {report.PlayerName}",
 			ModeLine(report),
-			$"**{report.AuthorMedals}x** {report.TargetName} - **{report.GoldMedals}x** "
-			+ $"{RunSettings.NameOf(report.SkipMedal)} - **{report.Penalties}x** penalty",
+			$"**{report.AuthorMedals}x** {report.TargetName}{SkipMedals(report)} - **{report.Penalties}x** penalty",
 			$"Driven {Row(report, "Driven")} - {Row(report, "Levels Played")} levels - {Row(report, "Attempts")} attempts",
 			TierLine(report),
 			.. report.Awards.Take(_maxAwards).Select(award => $"> **{award.Kind.SharedTitle}:** {award.Value} - {award.Caption}")
 		];
 
 		return string.Join("\n", lines.Where(line => line != null));
+	}
+
+	private static string SkipMedals(RunReportView report)
+	{
+		return report.HasSkipMedal ? $" - **{report.GoldMedals}x** {RunSettings.NameOf(report.SkipMedal)}" : "";
 	}
 
 	/// <summary>

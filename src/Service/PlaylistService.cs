@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,6 +47,10 @@ public class PlaylistService
 	private List<OnlineZeeplevel> _intended;
 
 	private DateTime _lastUpdate = DateTime.MinValue;
+
+	/// <summary>Every level ATH itself put on this playlist, by UID, the replaced ones too: the server may still list them.</summary>
+	private HashSet<string> _own = [];
+
 	private Task _processingTask;
 	private TimeSpan? _rejectedWait;
 
@@ -63,6 +68,9 @@ public class PlaylistService
 	private static List<OnlineZeeplevel> CurrentLobbyPlaylist => ZeepkistNetwork.CurrentLobby.Playlist;
 	private static int CurrentPlaylistIndex => ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
 
+	/// <summary>The server's playlist has a level on it that ATH never put there.</summary>
+	public event Action<OnlineZeeplevel> ForeignLevelFound;
+
 	/// <summary>The returned task carries the same promise as <see cref="StartPlaylist" />'s.</summary>
 	public Task AddLevelToCurrentPlaylist(OnlineZeeplevel level)
 	{
@@ -71,6 +79,7 @@ public class PlaylistService
 		WriteIntendedToLobby();
 		PlaylistItem playlistItem = new(level.UID, level.WorkshopID, level.Name, level.Author);
 		MultiplayerApi.AddLevelToPlaylist(playlistItem, true);
+		_own.Add(level.UID);
 		_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
 		Logger.LogInfo(
 			$"PlaylistService: Added {Describe(level)} to the playlist. Playlist count is now {CurrentLobbyPlaylist.Count}, current index {CurrentPlaylistIndex}.");
@@ -93,6 +102,7 @@ public class PlaylistService
 
 		WarnIfUnplayable(newLevel);
 		_intended[index] = newLevel;
+		_own.Add(newLevel.UID);
 		WriteIntendedToLobby();
 		Logger.LogInfo(
 			$"PlaylistService: Replaced '{oldLevel.Name}' with {Describe(newLevel)} at index {index}, current index {CurrentPlaylistIndex}.");
@@ -111,6 +121,7 @@ public class PlaylistService
 		levels.ForEach(WarnIfUnplayable);
 
 		_intended = new List<OnlineZeeplevel>(levels);
+		_own = new HashSet<string>(levels.Select(level => level.UID));
 		WriteIntendedToLobby();
 		ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex = 0;
 
@@ -254,17 +265,40 @@ public class PlaylistService
 			return;
 		}
 
+		LookForForeignLevel();
+
 		int difference = FirstDifference(CurrentLobbyPlaylist, _intended);
 		_serverMatches = difference == -1;
 
 		if (difference == -1)
 		{
-			Logger.LogInfo($"PlaylistService: The server's playlist matches ATH's ({_intended.Count} entries).");
+			Logger.LogDebug($"PlaylistService: The server's playlist matches ATH's ({_intended.Count} entries).");
 			return;
 		}
 
 		Logger.LogWarning(
 			$"PlaylistService: The server's playlist differs from ATH's: {CurrentLobbyPlaylist.Count} vs {_intended.Count} entries, first difference at index {difference}.");
+	}
+
+	/// <summary>
+	///     The server's playlist often lags behind ATH's, so a missing level means nothing. Until one of ATH's levels
+	///     is on it, it is still the playlist from before the hunt.
+	/// </summary>
+	private void LookForForeignLevel()
+	{
+		if (!CurrentLobbyPlaylist.Any(level => _own.Contains(level.UID)))
+		{
+			return;
+		}
+
+		OnlineZeeplevel foreign = CurrentLobbyPlaylist.Find(level => !_own.Contains(level.UID));
+
+		if (foreign == null)
+		{
+			return;
+		}
+
+		ForeignLevelFound?.Invoke(foreign);
 	}
 
 	/// <summary>The server only says no in the chat, so the chat is where a rejected push is noticed.</summary>
@@ -295,17 +329,17 @@ public class PlaylistService
 		lock (_queueLock)
 		{
 			_updateQueue.Enqueue(update);
-			Logger.LogInfo(
+			Logger.LogDebug(
 				$"PlaylistService: Enqueued server playlist update. Queue length is now {_updateQueue.Count}.");
 
 			if (_processingTask != null && !_processingTask.IsCompleted)
 			{
-				Logger.LogInfo("PlaylistService: Queue processing task already running, update appended.");
+				Logger.LogDebug("PlaylistService: Queue processing task already running, update appended.");
 
 				return _processingTask;
 			}
 
-			Logger.LogInfo("PlaylistService: Starting queue processing task.");
+			Logger.LogDebug("PlaylistService: Starting queue processing task.");
 			_processingTask = ProcessQueueAsync();
 
 			return _processingTask;
@@ -316,7 +350,7 @@ public class PlaylistService
 	{
 		await Task.Yield();
 
-		Logger.LogInfo("PlaylistService: Queue processing loop started.");
+		Logger.LogDebug("PlaylistService: Queue processing loop started.");
 
 		try
 		{
@@ -348,13 +382,13 @@ public class PlaylistService
 		{
 			if (_updateQueue.Count == 0)
 			{
-				Logger.LogInfo("PlaylistService: Queue empty, stopping processing loop.");
+				Logger.LogDebug("PlaylistService: Queue empty, stopping processing loop.");
 				_processingTask = null;
 				return null;
 			}
 
 			Action update = _updateQueue.Dequeue();
-			Logger.LogInfo($"PlaylistService: Dequeued update. {_updateQueue.Count} update(s) remaining in queue.");
+			Logger.LogDebug($"PlaylistService: Dequeued update. {_updateQueue.Count} update(s) remaining in queue.");
 
 			return update;
 		}
@@ -419,7 +453,7 @@ public class PlaylistService
 		_rejectedWait = null;
 		_serverMatches = null;
 		WriteIntendedToLobby();
-		Logger.LogInfo("PlaylistService: Applying server playlist update now.");
+		Logger.LogDebug("PlaylistService: Applying server playlist update now.");
 		update();
 		_lastUpdate = DateTime.UtcNow;
 
@@ -428,7 +462,7 @@ public class PlaylistService
 
 		if (_serverMatches == true)
 		{
-			Logger.LogInfo("PlaylistService: The server confirmed the playlist.");
+			Logger.LogDebug("PlaylistService: The server confirmed the playlist.");
 			return null;
 		}
 

@@ -31,6 +31,9 @@ public class NextLevelView
 
 	public HuntMedal SkipMedal { get; private set; }
 
+	/// <summary>Whether a medal under the target skips for free. Without one, only the target is shown.</summary>
+	public bool HasSkipMedal => SkipMedal != Goal;
+
 	public static NextLevelView From(IHuntRun run)
 	{
 		OnlineZeeplevel queued = Queued();
@@ -40,19 +43,44 @@ public class NextLevelView
 			return null;
 		}
 
-		LevelItem known = run?.Drawn(queued.UID);
-		RunSettings settings = SettingsOf(run);
+		return Of(queued, run?.Drawn(queued.UID), SettingsOf(run));
+	}
 
+	/// <summary><paramref name="known" /> is what the level pool knows of the level, or null.</summary>
+	public static NextLevelView Of(OnlineZeeplevel level, LevelItem known, RunSettings settings)
+	{
 		return new NextLevelView
 		{
-			LevelUid = queued.UID,
-			Name = queued.Name,
-			Author = queued.Author,
+			LevelUid = level.UID,
+			Name = level.Name,
+			Author = level.Author,
 			TargetTime = Formatted(known?.TimeOf(settings.Goal)),
 			SkipTime = Formatted(known?.TimeOf(settings.SkipMedal)),
 			Goal = settings.Goal,
 			SkipMedal = settings.SkipMedal
 		};
+	}
+
+	/// <summary>The next level of a multiplayer hunt as its server message carries it, the times already written out.</summary>
+	public static NextLevelView FromMessage(string uid, string name, string author, string targetTime, string skipTime)
+	{
+		return new NextLevelView
+		{
+			LevelUid = uid,
+			Name = name,
+			Author = author,
+			TargetTime = targetTime,
+			SkipTime = skipTime
+		};
+	}
+
+	/// <summary>Puts the medals the times stand for on it, which the server message leaves out.</summary>
+	public NextLevelView WithRules(RunSettings settings)
+	{
+		Goal = settings.Goal;
+		SkipMedal = settings.SkipMedal;
+
+		return this;
 	}
 
 	/// <summary>

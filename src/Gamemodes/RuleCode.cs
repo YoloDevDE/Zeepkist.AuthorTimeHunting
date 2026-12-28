@@ -1,14 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
 ///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints"; a multiplayer hunt adds a sixth for its
 ///     lobby and level advance, and a Free4All a seventh for its points. Rerolls, the clock at the finish and the pause
-///     add one more at the end, only when they are not the defaults. The same rules always give the same code, and a
-///     code gives the rules back without a server. The playlist is not part of it.
+///     add one more at the end, only when they are not the defaults, and a limit of attempts the very last. Numbers
+///     between the steps and rules newer than the words follow as a letter and a number each, like "-T47-A7", see
+///     <see cref="RuleNumbers" />. The same
+///     rules always give the same code, and a code gives the rules back without a server. The playlist is not part of it.
 /// </summary>
 public static class RuleCode
 {
@@ -83,6 +86,12 @@ public static class RuleCode
 	/// <summary>How often a hunt may draw its first level anew. 0 is no reroll.</summary>
 	public static readonly int[] RerollCounts = [0, 1, 2, 3, 4, 5, 10];
 
+	/// <summary>How many attempts a level gives. 0 is no limit, each other one has its word in <see cref="RuleWords" />.</summary>
+	public static readonly int[] AttemptCounts = [0, 1, 2, 3, 5, 10];
+
+	/// <summary>One number at the end of a code: its letter and its digits.</summary>
+	private static readonly Regex _number = new(@"[a-zA-Z]\d+");
+
 	private static readonly string[][] _words =
 	[
 		RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Adjectives, RuleWords.Nouns, RuleWords.Verbs,
@@ -100,7 +109,8 @@ public static class RuleCode
 			number = number * radices[i] + digits[i];
 		}
 
-		return Spell(Mix(number)) + MultiplayerWords(settings) + ExtrasWord(settings);
+		return Spell(Mix(number)) + MultiplayerWords(settings) + ExtrasWord(settings) + AttemptsWord(settings)
+		       + string.Concat(RuleNumbers.All.Select(number => number.CodePart(settings)));
 	}
 
 	/// <summary>
@@ -114,16 +124,48 @@ public static class RuleCode
 			return null;
 		}
 
-		string letters = Letters(code);
-		string extras = RuleWords.Adverbs.FirstOrDefault(word => letters.EndsWith(word, StringComparison.Ordinal));
-		RunSettings settings = ParseRules(extras == null ? letters : letters.Substring(0, letters.Length - extras.Length));
+		string words = _number.Replace(code, "");
 
-		if (settings == null || extras == null)
+		if (words.Any(char.IsDigit))
 		{
-			return settings;
+			return null;
 		}
 
-		return ReadExtras(settings, Array.IndexOf(RuleWords.Adverbs, extras));
+		return ReadNumbers(ParseWords(Letters(words)), _number.Matches(code));
+	}
+
+	/// <summary>The rules with every number at the end of the code in them, or null for a number there is none of.</summary>
+	private static RunSettings ReadNumbers(RunSettings settings, MatchCollection numbers)
+	{
+		if (settings == null)
+		{
+			return null;
+		}
+
+		return numbers.All(number => ReadNumber(settings, number.Value)) ? settings : null;
+	}
+
+	private static bool ReadNumber(RunSettings settings, string typed)
+	{
+		RuleNumber number = RuleNumbers.All.FirstOrDefault(known => known.Key == char.ToUpperInvariant(typed[0]));
+
+		return number != null && int.TryParse(typed.Substring(1), out int value) && number.Take(settings, value);
+	}
+
+	/// <summary>The rules the words of a code stand for, or null when they are no code of this version.</summary>
+	private static RunSettings ParseWords(string letters)
+	{
+		string attempts = LastWord(letters, RuleWords.Attempts);
+		RunSettings settings = ParseWithExtras(letters.Substring(0, letters.Length - attempts.Length));
+
+		if (settings == null)
+		{
+			return null;
+		}
+
+		settings.AttemptsPerLevel = AttemptCounts[Array.IndexOf(RuleWords.Attempts, attempts) + 1];
+
+		return settings;
 	}
 
 	/// <summary>
@@ -132,6 +174,11 @@ public static class RuleCode
 	/// </summary>
 	public static List<string> Completions(string typed, int limit)
 	{
+		if (typed != null && typed.Any(char.IsDigit))
+		{
+			return [];
+		}
+
 		string letters = Letters(typed ?? "");
 		string whole = "";
 		int word = 0;
@@ -157,6 +204,26 @@ public static class RuleCode
 
 		return _words[word].Where(candidate => candidate.StartsWith(letters, StringComparison.Ordinal)).Take(limit)
 			.Select(candidate => whole + Capitalized(candidate)).ToList();
+	}
+
+	/// <summary>The rules the words before the attempts stand for, or null when they are no code of this version.</summary>
+	private static RunSettings ParseWithExtras(string letters)
+	{
+		string extras = LastWord(letters, RuleWords.Adverbs);
+		RunSettings settings = ParseRules(letters.Substring(0, letters.Length - extras.Length));
+
+		if (settings == null || extras.Length == 0)
+		{
+			return settings;
+		}
+
+		return ReadExtras(settings, Array.IndexOf(RuleWords.Adverbs, extras));
+	}
+
+	/// <summary>The word of the list the letters end with, or nothing.</summary>
+	private static string LastWord(string letters, string[] words)
+	{
+		return words.FirstOrDefault(word => letters.EndsWith(word, StringComparison.Ordinal)) ?? "";
 	}
 
 	/// <summary>The rules the words before the extras stand for, or null when they are no code of this version.</summary>
@@ -253,6 +320,14 @@ public static class RuleCode
 		int state = ExtrasState(settings);
 
 		return state == ExtrasState(new RunSettings()) ? "" : Capitalized(RuleWords.Adverbs[state]);
+	}
+
+	/// <summary>The word for the attempts a level gives, or nothing without a limit or with a typed one.</summary>
+	private static string AttemptsWord(RunSettings settings)
+	{
+		int choice = Array.IndexOf(AttemptCounts, settings.AttemptLimit);
+
+		return choice <= 0 ? "" : Capitalized(RuleWords.Attempts[choice - 1]);
 	}
 
 	/// <summary>The rerolls, then the clock at the finish, then whether the pause is allowed.</summary>
@@ -383,10 +458,13 @@ public static class RuleCode
 		return (int)settings.Pool * 2 + (settings.RejectDuplicateLevels ? 1 : 0);
 	}
 
-	/// <summary>Where the value sits among the steps, or the nearest step when it sits between them.</summary>
+	/// <summary>
+	///     Where the value sits among the steps, or the nearest step when it sits between them. What is on never counts
+	///     as 0, which switches it off.
+	/// </summary>
 	private static int Index(int[] steps, int value)
 	{
-		int nearest = steps.OrderBy(step => Math.Abs(step - value)).First();
+		int nearest = steps.OrderBy(step => step == 0 && value > 0).ThenBy(step => Math.Abs(step - value)).First();
 
 		return Array.IndexOf(steps, nearest);
 	}

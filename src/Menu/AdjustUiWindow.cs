@@ -64,6 +64,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 	private const float _headingRows = 0.85f;
 
+	/// <summary>Whether Go Back opens the ATH Menu; opened from the loading window, that window comes back instead.</summary>
+	private bool _backToMenu;
+
+	/// <summary>How tall the content came out last frame; the window is sized to it.</summary>
+	private float _contentHeight;
+
 	/// <summary>The hunt on the HUD before the HUD Editor took its place, and whether its bar and card showed.</summary>
 	private IHuntRun _hunt;
 
@@ -72,16 +78,10 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>Whether the window is folded down to one button, so the HUD behind it can be seen.</summary>
 	private bool _minimized;
 
-	/// <summary>Whether Go Back opens the ATH Menu; opened from the loading window, that window comes back instead.</summary>
-	private bool _backToMenu;
+	private bool _mouseOverWindow;
 
 	/// <summary>Where the window was drawn last frame, so a click on it never picks the HUD window behind it.</summary>
 	private ImRect _rect;
-
-	/// <summary>How tall the content came out last frame; the window is sized to it.</summary>
-	private float _contentHeight;
-
-	private bool _mouseOverWindow;
 
 	private bool _runBarShown;
 
@@ -117,7 +117,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
-		ToggleOnKey();
+		ToggleOnKey(gui);
 
 		if (!Visible)
 		{
@@ -216,11 +216,9 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	}
 
 	/// <summary>The HUD Editor Key opens the window on a level, and closes it like its X anywhere.</summary>
-	private void ToggleOnKey()
+	private void ToggleOnKey(ImGui gui)
 	{
-		KeyCode key = Plugin.Instance.MyConfig.HudEditorKey.Value;
-
-		if (key == KeyCode.None || !Input.GetKeyDown(key) || UiFields.TakingKey)
+		if (!UiFields.Pressed(gui, Plugin.Instance.MyConfig.HudEditorKey))
 		{
 			return;
 		}

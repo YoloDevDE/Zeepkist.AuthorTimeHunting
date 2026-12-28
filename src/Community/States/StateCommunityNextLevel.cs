@@ -17,7 +17,6 @@ public class StateCommunityNextLevel(CommunityController controller) : Community
 	public override async void Enter()
 	{
 		_cts = new CancellationTokenSource();
-		Community.Broadcast.NextLevel();
 
 		try
 		{
@@ -28,7 +27,7 @@ public class StateCommunityNextLevel(CommunityController controller) : Community
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"StateCommunityNextLevel: {ex.Message}\n{ex.StackTrace}");
+			Logger.LogFatal($"StateCommunityNextLevel: {ex.Message}\n{ex.StackTrace}");
 			FrogNotification.Error("The Community Hunt could not find another level");
 			Community.InvokeFinish();
 		}
@@ -56,6 +55,7 @@ public class StateCommunityNextLevel(CommunityController controller) : Community
 			return;
 		}
 
+		Community.Broadcast.NextLevel(lineup.Upcoming());
 		Controller.TransitionTo(new StateCommunityLoading(Community, next, lineup.NextIndex));
 	}
 }

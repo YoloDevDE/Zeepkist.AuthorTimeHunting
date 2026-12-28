@@ -30,7 +30,7 @@ public class StateCommunityStarting(CommunityController controller) : CommunityS
 		}
 		catch (Exception ex)
 		{
-			Logger.LogError($"StateCommunityStarting: {ex.Message}\n{ex.StackTrace}");
+			Logger.LogFatal($"StateCommunityStarting: {ex.Message}\n{ex.StackTrace}");
 			FrogNotification.Error("The Community Hunt could not start");
 			Community.InvokeFinish();
 		}

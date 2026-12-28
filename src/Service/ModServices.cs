@@ -161,6 +161,9 @@ public class ModServices
 	/// <summary>"Grind This Level" in the game's race results.</summary>
 	public StayButton Stay { get; } = new();
 
+	/// <summary>Keeps the game's playlist menu out of a random hunt.</summary>
+	public PlaylistLock PlaylistLock { get; } = new();
+
 	/// <summary>Holds the game's replay save back while a level is being hunted.</summary>
 	public ReplaySaveDeferral ReplaySaves { get; } = new();
 
@@ -293,10 +296,10 @@ public class ModServices
 
 		if (pool != LevelPool.Any || !settings.RandomPlaylist)
 		{
-			return new RandomLevelService(GraphQL, LocalLevelCache, pool);
+			return new RandomLevelService(GraphQL, LocalLevelCache, pool, settings.UnbeatenMedal);
 		}
 
-		RandomLevelService levels = _preparedLevels ?? new RandomLevelService(GraphQL, LocalLevelCache, pool);
+		RandomLevelService levels = _preparedLevels ?? AnyLevels();
 
 		PrepareNextHunt();
 
@@ -309,8 +312,13 @@ public class ModServices
 	/// </summary>
 	public void PrepareNextHunt()
 	{
-		_preparedLevels = new RandomLevelService(GraphQL, LocalLevelCache, LevelPool.Any);
+		_preparedLevels = AnyLevels();
 		_ = PrepareAsync(_preparedLevels);
+	}
+
+	private RandomLevelService AnyLevels()
+	{
+		return new RandomLevelService(GraphQL, LocalLevelCache, LevelPool.Any, HuntMedal.Author);
 	}
 
 	private async Task PrepareAsync(RandomLevelService levels)

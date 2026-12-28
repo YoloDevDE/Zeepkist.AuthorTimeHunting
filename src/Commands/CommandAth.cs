@@ -23,6 +23,7 @@ public class CommandAth : ILocalChatCommand
 		Raise();
 	}
 
+	/// <summary>The player typed /ath in the chat: the ATH Menu opens or closes.</summary>
 	public static event Action CommandTrigger;
 
 	public static void Raise()

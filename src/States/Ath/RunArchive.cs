@@ -16,9 +16,7 @@ public static class RunArchive
 {
 	public static void Save(AthController ath)
 	{
-		string code = ath.Services.Gamemodes.CodeOf(ath.Ctx.Settings);
-
-		ath.Ctx.NewBest = BeatsHistory(ath.Ctx, code, ath.Services.History.Records);
+		ath.Ctx.NewBest = BeatsHistory(ath.Ctx, ath.RuleCode, ath.Services.History.Records);
 
 		if (ath.Ctx.Cheated && !Developer.Developer.FreshProfile)
 		{
@@ -27,12 +25,33 @@ public static class RunArchive
 			return;
 		}
 
-		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, code, PlayerName(), DateTime.Now);
+		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, ath.RuleCode, PlayerName(),
+			DateTime.Now);
 
 		ath.Services.History.Add(record);
 		Collect(ath.Services, record);
 		ath.Services.Snapshots.Clear();
 		SavePlaylistIfConfigured(ath.Ctx);
+	}
+
+	/// <summary>
+	///     A player's part in a multiplayer hunt goes into the history, with its trophies. Without a single finish
+	///     there is nothing to keep.
+	/// </summary>
+	public static void SaveLobby(ModServices services, AthCtx ctx, string gamemode, string ruleCode, bool aborted)
+	{
+		if (ctx.Levels.All(level => level.PersonalBestTime < 0))
+		{
+			Logger.LogInfo("RunArchive: No level of the multiplayer hunt was finished, so nothing is saved.");
+			return;
+		}
+
+		RunRecord record = BuildRecord(ctx, gamemode, ruleCode, PlayerName(), DateTime.Now);
+
+		record.Aborted = aborted;
+		record.RanOutOfTime = !aborted;
+		services.History.Add(record);
+		Collect(services, record);
 	}
 
 	/// <summary>
@@ -71,16 +90,17 @@ public static class RunArchive
 
 	/// <summary>
 	///     Whether the run took more targets than every finished run in the history under the same rules - the same
-	///     rule code, or the same target for runs older than codes. None for a run that took no target.
+	///     rule code, or the same target for runs older than codes. None for a run that took no target or is invalid.
 	/// </summary>
-	private static bool BeatsHistory(AthCtx ctx, string code, IReadOnlyList<RunRecord> records)
+	public static bool BeatsHistory(AthCtx ctx, string code, IReadOnlyList<RunRecord> records)
 	{
-		if (ctx.AuthorMedals == 0)
+		if (ctx.AuthorMedals == 0 || ctx.Invalid)
 		{
 			return false;
 		}
 
-		return records.Where(record => !record.Aborted && SameRules(record, code, ctx.Settings.GoalName))
+		return records
+			.Where(record => !record.Aborted && !record.Invalid && SameRules(record, code, ctx.Settings.GoalName))
 			.All(record => record.AuthorMedals < ctx.AuthorMedals);
 	}
 
@@ -135,6 +155,7 @@ public static class RunArchive
 		{
 			EndedAt = endedAt,
 			PlayerName = playerName,
+			Invalid = ctx.Invalid,
 			Gamemode = gamemode,
 			LevelsPlayed = ctx.Levels.Count,
 			AuthorMedals = ctx.AuthorMedals,

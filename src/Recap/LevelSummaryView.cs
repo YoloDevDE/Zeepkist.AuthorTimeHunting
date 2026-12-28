@@ -55,6 +55,9 @@ public class LevelSummaryView
 
 	public HuntMedal SkipMedal { get; private set; }
 
+	/// <summary>Whether a medal under the target skips for free. Without one, only the target is shown.</summary>
+	public bool HasSkipMedal => SkipMedal != Goal;
+
 	public string Attempts { get; private set; }
 	public string Crashes { get; private set; }
 	public string TimeHere { get; private set; }
@@ -124,7 +127,7 @@ public class LevelSummaryView
 			Uid = level.LevelUid,
 			ByAuthor = $"by {level.Author}",
 			Status = status,
-			Verdict = VerdictOf(status, ctx.Settings.SkipName),
+			Verdict = VerdictOf(level.StatusString),
 			StatusColour = RunReportView.StatusColour(level),
 			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
 			TargetName = ctx.Settings.GoalName,
@@ -173,7 +176,7 @@ public class LevelSummaryView
 			Uid = row.Uid,
 			ByAuthor = row.ByAuthor,
 			Status = status,
-			Verdict = VerdictOf(status, RunSettings.NameOf(report.SkipMedal)),
+			Verdict = VerdictOf(row.Status),
 			StatusColour = row.StatusColour,
 			TargetTime = row.TargetTime,
 			TargetName = report.TargetName,
@@ -207,22 +210,21 @@ public class LevelSummaryView
 			"Completed" => LevelStatus.Target,
 			"Gold-Skipped" or "Incomplete" => LevelStatus.Second,
 			"Free-Skipped" => LevelStatus.Free,
-			"Broken" => LevelStatus.Broken,
+			"Broken" or "Autobroken" => LevelStatus.Broken,
 			"Failed" => LevelStatus.Failed,
 			_ => LevelStatus.Unknown
 		};
 	}
 
-	/// <summary>A skip is named after the medal that earned it, since that is not always gold.</summary>
-	private static string VerdictOf(LevelStatus status, string skipName)
+	private static string VerdictOf(string status)
 	{
-		return status switch
+		return StatusOf(status) switch
 		{
 			LevelStatus.Target => "SUCCESS",
-			LevelStatus.Second => skipName.ToUpperInvariant() + " SKIP",
+			LevelStatus.Second => "CONSOLATION SKIP",
 			LevelStatus.Free => "FREE SKIP",
 			LevelStatus.Failed => "FAILED",
-			LevelStatus.Broken => "BROKEN",
+			LevelStatus.Broken => status.ToUpperInvariant(),
 			_ => null
 		};
 	}

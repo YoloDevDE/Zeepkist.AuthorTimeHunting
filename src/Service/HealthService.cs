@@ -76,6 +76,8 @@ public class HealthService : IDisposable
 		finally
 		{
 			IsChecking = false;
+			Logger.LogInfo($"HealthService: GTR {GraphQl.Verdict}, GTR upload {Gtr.Verdict}, Steam {Steam.Verdict}, "
+			               + $"Zeepkist {Zeepkist.Verdict}.");
 		}
 	}
 

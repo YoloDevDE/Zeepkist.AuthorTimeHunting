@@ -12,6 +12,12 @@ public static class UiNumbers
 		return value >= 0 && value < _labels.Length ? _labels[value] : value.ToString();
 	}
 
+	/// <summary>The noun a count stands before: "level" for one, "levels" for any other number.</summary>
+	public static string Noun(int count, string noun)
+	{
+		return count == 1 ? noun : $"{noun}s";
+	}
+
 	private static string[] Build()
 	{
 		string[] labels = new string[_max];

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -10,7 +11,7 @@ namespace AuthorTimeHunting.Trophies;
 
 /// <summary>
 ///     One trophy of the collection as a trading card: a frame in its tier's color, its name, its symbol big in the
-///     art box, the tier with a gem the way a card shows its rarity, how to earn it, and how often it was earned. One
+///     art box, the tier with a gem the way a card shows its rarity, a tag with where to earn it, how, and how often. One
 ///     not earned yet is pale; a mythic one not earned yet shows its back. Drawn small in the collection's grid and
 ///     big beside it, its text growing with it. A run's recap draws the trophies it earned on the same card, with
 ///     what the run did in place of how to earn it.
@@ -26,8 +27,17 @@ public static class TrophyCard
 	/// <summary>The card's parts top down, as shares of its height. The text box takes what is left.</summary>
 	private const float _titleShare = 0.11f;
 
-	private const float _artShare = 0.34f;
+	private const float _artShare = 0.27f;
 	private const float _typeShare = 0.08f;
+	private const float _placeShare = 0.07f;
+
+	private const float _tagSize = 0.65f;
+
+	private const float _tagPadding = 0.9f;
+
+	/// <summary>How big the tag with the minimum target is beside the others.</summary>
+	private const float _goalTagScale = 0.9f;
+
 	private const float _footShare = 0.11f;
 
 	/// <summary>How far a card under the pointer or the focus rises, against its height.</summary>
@@ -178,8 +188,9 @@ public static class TrophyCard
 
 		UiText.Draw(gui, kind.Title, Faded(Color.Style.Text.Strong, opacity), column.Row(_titleShare), text * 0.85f,
 			0.5f);
-		DrawArt(gui, column.Row(_artShare), kind, tier, pad);
+		DrawArt(gui, column.Row(ArtShare(kind)), kind, tier, pad);
 		DrawType(gui, column.Row(_typeShare), text, kind.Tier, tier);
+		DrawTags(gui, column, text, kind, Mathf.Max(opacity, 0.8f));
 
 		ImRect rest = column.Rest();
 		ImRect foot = new(rest.X, rest.Y, rest.W, card.H * _footShare);
@@ -202,8 +213,9 @@ public static class TrophyCard
 		UiColumn column = new(face.WithPadding(pad), card.H);
 
 		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleShare), text * 0.85f, 0.5f);
-		DrawAwardArt(gui, column.Row(_artShare), award, tier, pad);
+		DrawAwardArt(gui, column.Row(ArtShare(award.Kind)), award, tier, pad);
 		DrawType(gui, column.Row(_typeShare), text, award.Kind.Tier, tier);
+		DrawTags(gui, column, text, award.Kind, 1f);
 
 		ImRect rest = column.Rest();
 		ImRect foot = new(rest.X, rest.Y, rest.W, card.H * _footShare);
@@ -232,7 +244,7 @@ public static class TrophyCard
 		float inset = Mathf.Max(3f, width * 0.025f) + width * 0.05f;
 		float inner = width - inset * 2f;
 		float body = text * _howToSize;
-		float parts = normal * (_titleShare + _artShare + _typeShare + _valueShare + _footShare);
+		float parts = normal * (_titleShare + _artShare + _typeShare + _placeShare + _valueShare + _footShare);
 		float words = UiText.WrappedHeight(gui, award.Caption, body, inner) +
 		              UiText.WrappedHeight(gui, HowTo(award), body, inner);
 
@@ -250,8 +262,9 @@ public static class TrophyCard
 		UiColumn column = new(face.WithPadding(pad), line);
 
 		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleShare), text * 0.85f, 0.5f);
-		DrawAwardArt(gui, column.Row(_artShare), award, tier, pad);
+		DrawAwardArt(gui, column.Row(ArtShare(award.Kind)), award, tier, pad);
 		DrawType(gui, column.Row(_typeShare), text, award.Kind.Tier, tier);
+		DrawTags(gui, column, text, award.Kind, 1f);
 		UiText.Draw(gui, award.Value, Color.Style.Text.Strong, column.Row(_valueShare), text * 1.6f, 0.5f);
 		DrawWords(gui, column, line, award.Caption, body, Color.Style.Text.Strong);
 		column.Space(body * 0.5f / line);
@@ -402,6 +415,79 @@ public static class TrophyCard
 		UiText.Draw(gui, tier.ToString().ToUpperInvariant(), colour, new ImRect(rect.X, rect.Y, rect.W - gem * 3f, rect.H),
 			text * 0.7f, 0f);
 		DrawGem(gui, new Vector2(rect.Right - gem, rect.Center.y), gem, colour);
+	}
+
+	/// <summary>The picture's part of the card's height. A second row of tags takes its room from it.</summary>
+	private static float ArtShare(TrophyKind kind)
+	{
+		return kind.MinimumTarget != null ? _artShare - _placeShare : _artShare;
+	}
+
+	/// <summary>
+	///     The tags with where it can be earned, side by side in the middle of a row, and the target it needs in a row
+	///     under them. A stat is no trophy and has none.
+	/// </summary>
+	private static void DrawTags(ImGui gui, UiColumn column, float text, TrophyKind kind, float opacity)
+	{
+		if (kind.Tier == TrophyTier.Stats)
+		{
+			return;
+		}
+
+		ImRect row = column.Row(_placeShare);
+		float size = text * _tagSize;
+		float gap = size * 0.4f;
+		float whole = kind.Tags.Sum(tag => TagWidth(gui, tag, size)) + gap * (kind.Tags.Count - 1);
+		float shrink = Mathf.Min(1f, row.W / whole);
+		float x = row.Center.x - whole * shrink * 0.5f;
+
+		foreach (string tag in kind.Tags)
+		{
+			float width = TagWidth(gui, tag, size) * shrink;
+
+			DrawTag(gui, new ImRect(x, row.Y, width, row.H), tag, Faded(Color.Style.Text.Tag, opacity), size * shrink);
+			x += width + gap * shrink;
+		}
+
+		DrawGoalTag(gui, column, size, kind, opacity);
+	}
+
+	/// <summary>The slowest target it can be earned with, the medal behind the words.</summary>
+	private static void DrawGoalTag(ImGui gui, UiColumn column, float size, TrophyKind kind, float opacity)
+	{
+		if (kind.MinimumTarget == null)
+		{
+			return;
+		}
+
+		ImRect row = column.Row(_placeShare);
+		float height = row.H * _goalTagScale;
+		float medal = height * 0.85f;
+		float text = size * _goalTagScale;
+		float words = TagWidth(gui, TrophyKind.MinimumTargetTag, text);
+		float shrink = Mathf.Min(1f, (row.W - medal) / words);
+		float width = words * shrink + medal;
+		ImRect tag = new(row.Center.x - width * 0.5f, row.Center.y - height * 0.5f, width, height);
+
+		DrawTag(gui, tag, "", Faded(MedalColours.Of(kind.MinimumTarget.Value), opacity), text);
+		UiText.Centre(gui, TrophyKind.MinimumTargetTag, Faded(MedalColours.Of(kind.MinimumTarget.Value), opacity),
+			new ImRect(tag.X, tag.Y, width - medal, height), text * shrink);
+		UiWidgets.Medal(gui, new ImRect(tag.Right - medal - text * 0.3f, row.Center.y - medal * 0.5f, medal, medal),
+			Plugin.Instance.Services.Medals.Of(kind.MinimumTarget.Value), Faded(Color.Style.Surface.White, opacity));
+	}
+
+	private static float TagWidth(ImGui gui, string tag, float size)
+	{
+		return UiText.Width(gui, tag, size) + size * _tagPadding;
+	}
+
+	private static void DrawTag(ImGui gui, ImRect rect, string tag, Color32 colour, float size)
+	{
+		float height = rect.H * 0.92f;
+		ImRect back = new(rect.X, rect.Center.y - height * 0.5f, rect.W, height);
+
+		gui.Canvas.Rect(back, Faded(colour, 0.18f), height * 0.3f);
+		UiText.Centre(gui, tag, colour, rect, size);
 	}
 
 	/// <summary>How to earn it, broken into lines and made smaller until all of it fits.</summary>

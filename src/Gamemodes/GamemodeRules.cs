@@ -16,6 +16,7 @@ public static class GamemodeRules
 		AddIfAny(rules, PlaylistThrough(settings));
 		rules.Add($"Beat {Target(settings.Goal)} and the next level {(settings.RandomPlaylist ? "is drawn" : "loads")}.");
 		AddIfAny(rules, Ties(settings));
+		AddIfAny(rules, Attempts(settings));
 		rules.AddRange(Skips(settings));
 
 		if (settings.RandomPlaylist && settings.RejectDuplicateLevels)
@@ -116,7 +117,8 @@ public static class GamemodeRules
 	public static string EndAfter(RunSettings settings)
 	{
 		string targets = settings.EndTargets == 1 ? "the first target" : $"{settings.EndTargets} targets";
-		string levels = settings.EndLevels == 1 ? "the first level" : $"{settings.EndLevels} levels";
+		string broken = settings.EndCountsBroken ? ", broken ones included" : "";
+		string levels = (settings.EndLevels == 1 ? "the first level" : $"{settings.EndLevels} levels") + broken;
 
 		if (settings.EndTargets > 0 && settings.EndLevels > 0)
 		{
@@ -152,6 +154,20 @@ public static class GamemodeRules
 		return settings.TiesCount ? null : $"A tie with {Target(settings.Goal)} is not enough: beat it.";
 	}
 
+	/// <summary>How a level is lost. Null without a limit.</summary>
+	public static string Attempts(RunSettings settings)
+	{
+		if (settings.AttemptLimit <= 0)
+		{
+			return null;
+		}
+
+		string attempts = Count(settings.AttemptLimit, "attempt");
+
+		return $"You get {attempts} per level. Respawn after the last one and the level is lost: ATH skips it for you. "
+		       + "The last one cannot be paused.";
+	}
+
 	public static string Levels(RunSettings settings)
 	{
 		if (!settings.RandomPlaylist)
@@ -164,27 +180,27 @@ public static class GamemodeRules
 		return settings.Pool switch
 		{
 			LevelPool.NoRecords => "Random workshop levels without a single record on GTR.",
-			LevelPool.UnbeatenAuthor =>
-				"Random workshop levels whose world record on GTR is still slower than the author time.",
+			LevelPool.Unbeaten => "Random workshop levels whose world record on GTR is still slower than "
+			                      + $"{Target(settings.UnbeatenMedal)}.",
 			LevelPool.WithMedals when settings.Goal == HuntMedal.WorldRecord =>
 				"Random workshop levels that GTR has a world record and medals for.",
 			LevelPool.WithMedals => $"Random workshop levels that GTR has {RunSettings.NameOf(settings.Goal).ToLower()} "
 			                        + "medals for.",
-			_ => "Random workshop levels, drops included, none of them longer than a three minute author time."
+			_ => "Random workshop levels, drops included, none of them longer than a three-minute author time."
 		};
 	}
 
 	public static IEnumerable<string> Skips(RunSettings settings)
 	{
-		if (!settings.Timed || settings.PenaltyTimeMs <= 0)
+		if (!settings.SkipsCost)
 		{
 			return ["Every skip is free."];
 		}
 
-		string penalty = Span(settings.PenaltyTimeMs);
+		string penalty = PenaltyText.Long(settings);
 		string freeMedal = settings.HasSkipMedal ?
-			$"Beat only {Target(settings.SkipMedal)} and you may skip on for free." :
-			"No medal under the target skips for free.";
+			$"Consolation Skip: beat only {Target(settings.SkipMedal)} and you may skip on for free." :
+			"There is no Consolation Skip: no medal under the target skips for free.";
 
 		return settings.FreeSkips switch
 		{
@@ -235,23 +251,8 @@ public static class GamemodeRules
 		return settings.PauseAllowed ? null : "There is no ATH Pause: the clock never stops for a break.";
 	}
 
-	private static void AddIfAny(List<string> rules, string rule)
-	{
-		if (rule == null)
-		{
-			return;
-		}
-
-		rules.Add(rule);
-	}
-
-	private static string Playlist(RunSettings settings)
-	{
-		return settings.PlaylistName == null ? "the playlist you pick" : $"'{settings.PlaylistName}'";
-	}
-
 	/// <summary>A span of time in whole units: "15 minutes", "90 seconds", "1 hour 30 minutes", "24 hours".</summary>
-	private static string Span(int milliseconds)
+	public static string Span(int milliseconds)
 	{
 		int seconds = milliseconds / 1000;
 
@@ -270,6 +271,21 @@ public static class GamemodeRules
 		string hours = Count(minutes / 60, "hour");
 
 		return minutes % 60 == 0 ? hours : $"{hours} {Count(minutes % 60, "minute")}";
+	}
+
+	private static void AddIfAny(List<string> rules, string rule)
+	{
+		if (rule == null)
+		{
+			return;
+		}
+
+		rules.Add(rule);
+	}
+
+	private static string Playlist(RunSettings settings)
+	{
+		return settings.PlaylistName == null ? "the playlist you pick" : $"'{settings.PlaylistName}'";
 	}
 
 	/// <summary>"1 minute", "2 minutes".</summary>

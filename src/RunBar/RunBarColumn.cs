@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
@@ -11,8 +12,8 @@ namespace AuthorTimeHunting.RunBar;
 /// <summary>
 ///     The Run Bar's Vertical layout: one narrow band standing against the screen's left or right edge, the timeline
 ///     down its edge, and on it the medals, the clock, Skip and Broken one under the other. The clock is wider than
-///     the band, so the band bulges out around it, away from the edge. The Run Controls slide out under the bulge as
-///     a tab, one under the other.
+///     the band, so the band bulges out around it, away from the edge. Under the bulge a tab holds the rule code,
+///     and the Run Controls slide out in it, one under the other.
 /// </summary>
 public class RunBarColumn
 {
@@ -32,6 +33,9 @@ public class RunBarColumn
 	/// <summary>How wide the medals, Skip and Broken are, in rows: a medal with two digits, a skip with its cost.</summary>
 	private const float _sectionRows = 3f;
 
+	/// <summary>How wide the rule code gets before it breaks into another line, in rows, unless it gets too tall.</summary>
+	private const float _codeRows = 3f;
+
 	private readonly MedalArt _medals;
 
 	private bool _mouseOver;
@@ -43,21 +47,21 @@ public class RunBarColumn
 
 	public bool MouseOver => _mouseOver;
 
+	/// <summary>How much room the band takes with its bulge or the tab all the way out, whichever is wider.</summary>
+	public static Vector2 Footprint(ImGui gui, RunHudView view)
+	{
+		return new Vector2(BodyWidth(gui) + Mathf.Max(Bulge(gui), TabSize(gui, view, 1f).x), BodyHeight(gui, view));
+	}
+
 	/// <summary>
 	///     The band against the side and at the height the settings pick. <paramref name="reveal" /> is how far the
 	///     controls are out; <paramref name="author" /> is the author count's color, green after a new one.
 	/// </summary>
-	/// <summary>How much room the band takes with its bulge or the tab all the way out, whichever is wider.</summary>
-	public static Vector2 Footprint(ImGui gui)
-	{
-		return new Vector2(BodyWidth(gui) + Mathf.Max(Bulge(gui), TabSize(gui).x), BodyHeight(gui));
-	}
-
 	public void Draw(ImGui gui, IHuntRun run, RunHudView view, HudVertical vertical, HudHorizontal horizontal,
 		float reveal, Color32 author)
 	{
-		float height = BodyHeight(gui);
-		float tab = TabSize(gui).x * UiMotion.Ease(reveal);
+		float height = BodyHeight(gui, view);
+		float tab = TabSize(gui, view, UiMotion.Ease(reveal)).x;
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui) + Mathf.Max(Bulge(gui), tab),
 			height, height);
 		Color32 back = RunBarBand.Back(gui);
@@ -112,7 +116,7 @@ public class RunBarColumn
 		ImRect body = new(left ? rect.X : rect.Right - width, rect.Y, width, rect.H);
 		ImRect content = new(left ? body.Right - pad - sections : body.X + pad, body.Y + end, sections,
 			body.H - end * 2f);
-		ImRect clock = Clock(gui, content, left);
+		ImRect clock = Clock(gui, content, view, left);
 		ImRect bulge = Bulge(gui, body, clock, left);
 
 		gui.Canvas.Rect(body, back, RunBarBand.Radius(gui));
@@ -163,12 +167,13 @@ public class RunBarColumn
 	}
 
 	/// <summary>The clock under the medals: as wide as on every other layout, from the sections' edge outward.</summary>
-	private static ImRect Clock(ImGui gui, ImRect content, bool left)
+	private static ImRect Clock(ImGui gui, ImRect content, RunHudView view, bool left)
 	{
 		float row = gui.GetRowHeight();
 		float width = row * RunBarBand.ClockWidthRows;
 		float height = row * RunBarBand.ClockHeightRows;
-		float y = content.Top - row * _medalRows * 3f - row * RunBarBand.SectionGapRows * 2f - height;
+		float medals = row * _medalRows * RunBarBand.MedalCounts(view);
+		float y = content.Top - medals - row * RunBarBand.SectionGapRows * 2f - height;
 
 		return new ImRect(left ? content.X : content.Right - width, y, width, height);
 	}
@@ -200,8 +205,8 @@ public class RunBarColumn
 		ImRect broken = new(x, skip.Y - gap * 2f - row * RunBarBand.ButtonRows, width, row * RunBarBand.ButtonRows);
 
 		RunBarBand.DrawMedals(gui, new ImRect(x, content.Top - medal, width, medal),
-			new ImRect(x, content.Top - medal * 2f, width, medal), new ImRect(x, content.Top - medal * 3f, width, medal),
-			view, author, _medals);
+			new ImRect(x, content.Top - medal * 2f, width, medal),
+			new ImRect(x, content.Top - medal * RunBarBand.MedalCounts(view), width, medal), view, author, _medals);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, broken.Top + gap, content);
 		RunBarBand.DrawSkips(gui, skip, broken, view, _medals);
@@ -213,27 +218,47 @@ public class RunBarColumn
 	}
 
 	/// <summary>
-	///     The tab under the bulge, on the side away from the edge, sliding out from under the band. Not drawn at all
-	///     while fully in, so a button cannot be clicked through the band's edge.
+	///     The tab under the bulge, on the side away from the edge: the rule code at its outer end, and the controls
+	///     between it and the band as far as they are out.
 	/// </summary>
 	private static void DrawTab(ImGui gui, ImRect body, ImRect bulge, IHuntRun run, RunHudView view, bool left,
 		float reveal, Color32 back)
 	{
-		if (reveal <= 0f)
+		float ease = UiMotion.Ease(reveal);
+		float code = CodeSize(gui, view, ease).x;
+		Vector2 size = TabSize(gui, view, ease);
+		ImRect tab = new(left ? body.Right : body.X - size.x, bulge.Y - size.y, size.x, size.y);
+
+		if (size.x <= 0f)
 		{
 			return;
 		}
 
-		Vector2 size = TabSize(gui);
-		float y = bulge.Y - size.y;
-		float shown = size.x * UiMotion.Ease(reveal);
-		ImRect tab = new(left ? body.Right : body.X - size.x, y, size.x, size.y);
+		gui.Canvas.Rect(tab, back, OuterRadius(gui, left));
+		RunBarCode.DrawStacked(gui, new ImRect(left ? tab.Right - code : tab.X, tab.Y, code, tab.H), view,
+			CodeLines(gui, view), ease);
+		DrawControls(gui, new ImRect(left ? tab.X : tab.X + code, tab.Y, tab.W - code, tab.H), run, view, left);
+	}
 
-		gui.Canvas.PushClipRect(new ImRect(left ? body.Right : body.X - shown, y, shown, size.y));
+	/// <summary>
+	///     The controls, only as much of them as <paramref name="shown" /> has room for. Not drawn at all while fully
+	///     in, so a button cannot be clicked through the band's edge.
+	/// </summary>
+	private static void DrawControls(ImGui gui, ImRect shown, IHuntRun run, RunHudView view, bool left)
+	{
+		if (shown.W <= 0f)
+		{
+			return;
+		}
+
+		Vector2 size = ControlsSize(gui);
+
+		gui.Canvas.PushClipRect(shown);
 
 		try
 		{
-			RunBarBand.DrawTab(gui, tab, OuterRadius(gui, left), back, run, view, true);
+			RunBarBand.DrawControls(gui, new ImRect(left ? shown.X : shown.Right - size.x, shown.Top - size.y, size.x,
+				size.y), run, view, true);
 		}
 		finally
 		{
@@ -254,12 +279,47 @@ public class RunBarColumn
 		return new ImRectRadius(radius, 0f, 0f, radius);
 	}
 
-	/// <summary>The stacked tab: the Horizontal layout's turned on its side.</summary>
-	private static Vector2 TabSize(ImGui gui)
+	/// <summary>The tab as far as it is out. All the way in, it is only as big as the rule code.</summary>
+	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease)
 	{
-		Vector2 size = RunBarBand.TabSize(gui);
+		Vector2 controls = ControlsSize(gui) * ease;
+		Vector2 code = CodeSize(gui, view, ease);
+
+		return new Vector2(controls.x + code.x, Mathf.Max(controls.y, code.y));
+	}
+
+	/// <summary>The controls stacked: the Horizontal layout's turned on their side.</summary>
+	private static Vector2 ControlsSize(ImGui gui)
+	{
+		Vector2 size = RunBarBand.ControlsSize(gui);
 
 		return new Vector2(size.y, size.x);
+	}
+
+	/// <summary>The rule code and the room around it, or nothing without one.</summary>
+	private static Vector2 CodeSize(ImGui gui, RunHudView view, float ease)
+	{
+		Vector2 code = RunBarCode.StackedSize(gui, CodeLines(gui, view), ease);
+		float pad = gui.GetRowHeight() * RunBarBand.TabPadRows * 2f;
+
+		return code.x <= 0f ? Vector2.zero : new Vector2(code.x + pad, code.y + pad);
+	}
+
+	/// <summary>The rule code in lines as narrow as they can be without getting taller than the controls.</summary>
+	private static List<string> CodeLines(ImGui gui, RunHudView view)
+	{
+		float row = gui.GetRowHeight();
+		float width = row * _codeRows;
+		float tallest = ControlsSize(gui).y - row * RunBarBand.TabPadRows * 2f;
+		List<string> lines = RunBarCode.Lines(gui, view, width);
+
+		while (lines.Count > 1 && RunBarCode.StackedSize(gui, lines, 1f).y > tallest)
+		{
+			width += row;
+			lines = RunBarCode.Lines(gui, view, width);
+		}
+
+		return lines;
 	}
 
 	/// <summary>How far the bulge reaches past the band.</summary>
@@ -275,9 +335,10 @@ public class RunBarColumn
 	}
 
 	/// <summary>The sections and the room around them: a hairline with its gaps between each two, a gap at each end.</summary>
-	private static float BodyHeight(ImGui gui)
+	private static float BodyHeight(ImGui gui, RunHudView view)
 	{
-		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + _medalRows * 3f + RunBarBand.ClockHeightRows +
+		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + _medalRows * RunBarBand.MedalCounts(view) +
+		                             RunBarBand.ClockHeightRows +
 		                             _skipRows + RunBarBand.ButtonRows + RunBarBand.SectionGapRows * 8f);
 	}
 }

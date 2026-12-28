@@ -13,6 +13,11 @@ public class LevelItem
 	public string FileAuthor { get; set; }
 	public float ValidationTimeAuthor { get; set; }
 	public float ValidationTimeGold { get; set; }
+
+	/// <summary>Silver and bronze are 0 for a level from a local playlist.</summary>
+	public float ValidationTimeSilver { get; set; }
+
+	public float ValidationTimeBronze { get; set; }
 	public ulong AuthorId { get; set; }
 
 	/// <summary>The backend's id of the level, 0 for a level from a local playlist.</summary>
@@ -39,8 +44,8 @@ public class LevelItem
 			HuntMedal.Apex => ApexTime,
 			HuntMedal.Expert => ExpertTime,
 			HuntMedal.Author => ValidationTimeAuthor,
-			HuntMedal.Silver => 0f,
-			HuntMedal.Bronze => 0f,
+			HuntMedal.Silver => ValidationTimeSilver,
+			HuntMedal.Bronze => ValidationTimeBronze,
 			HuntMedal.AnyTime => (float)TimeFormatter.NoLimit,
 			_ => ValidationTimeGold
 		};

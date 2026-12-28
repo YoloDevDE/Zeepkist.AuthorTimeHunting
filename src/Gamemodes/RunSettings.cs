@@ -19,11 +19,31 @@ public class RunSettings
 		HuntMedal.Bronze, HuntMedal.AnyTime
 	];
 
+	/// <summary>
+	///     The medals a level can be unbeaten on, in the order of a rule code's number: only add at the end. GTR works
+	///     apex and expert out from the world record, so that is never slower than them.
+	/// </summary>
+	public static readonly HuntMedal[] UnbeatenMedals =
+		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
+
+	/// <summary>The medals every level has a time for, in the order of a rule code's number: only add at the end.</summary>
+	public static readonly HuntMedal[] PenaltyMedals =
+		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
+
 	private static readonly Random _random = new();
 
 	public int DurationMs { get; set; }
 
+	/// <summary>The fixed part of what a skip costs. <see cref="PenaltyAt" /> is all of it.</summary>
 	public int PenaltyTimeMs { get; set; }
+
+	public PenaltyExtra PenaltyExtra { get; set; } = PenaltyExtra.None;
+
+	/// <summary>Whose time a skip costs with <see cref="PenaltyExtra.MedalTime" />.</summary>
+	public HuntMedal PenaltyMedal { get; set; } = HuntMedal.Author;
+
+	/// <summary>How much of the time a skip costs when the extra is a share of it.</summary>
+	public int PenaltyPercent { get; set; } = 10;
 
 	/// <summary>What taking <see cref="BonusMedal" /> on a level puts back on the clock, once a level.</summary>
 	public int TargetBonusMs { get; set; }
@@ -63,9 +83,15 @@ public class RunSettings
 	/// <summary>How many levels end the hunt. 0 leaves it to the clock and the targets.</summary>
 	public int EndLevels { get; set; }
 
+	/// <summary>Whether a level reported as broken counts for <see cref="EndLevels" />. An autobroken one never does.</summary>
+	public bool EndCountsBroken { get; set; }
+
 	public PlaylistEnd PlaylistEnd { get; set; } = PlaylistEnd.EndHunt;
 
 	public LevelPool Pool { get; set; } = LevelPool.Any;
+
+	/// <summary>The medal nobody has beaten yet on the levels of <see cref="LevelPool.Unbeaten" />.</summary>
+	public HuntMedal UnbeatenMedal { get; set; } = HuntMedal.Author;
 
 	/// <summary>Whether the attempt the clock runs out on may still be finished, or the hunt ends on the spot.</summary>
 	public bool Overtime { get; set; } = true;
@@ -75,6 +101,9 @@ public class RunSettings
 
 	/// <summary>Which finish stops the clock until the next attempt.</summary>
 	public FinishPause FinishPause { get; set; } = FinishPause.FinishLine;
+
+	/// <summary>The setup's <see cref="AttemptLimit" />, which a switch to multiplayer leaves alone.</summary>
+	public int AttemptsPerLevel { get; set; }
 
 	/// <summary>Whether ATH Pause may stop the clock. Off for a hunt without any break.</summary>
 	public bool PauseAllowed { get; set; } = true;
@@ -106,6 +135,12 @@ public class RunSettings
 
 	/// <summary>Whether the run has a clock at all. Without one it only ends when the playlist does, or by hand.</summary>
 	public bool Timed => DurationMs > 0;
+
+	/// <summary>How many attempts a level gives before it is lost and skipped. 0 is no limit, as always in multiplayer.</summary>
+	public int AttemptLimit => Multiplayer ? 0 : AttemptsPerLevel;
+
+	/// <summary>Whether a skip can take time off the clock. Without a clock or a penalty every skip is free.</summary>
+	public bool SkipsCost => Timed && (PenaltyTimeMs > 0 || PenaltyExtra != PenaltyExtra.None);
 
 	/// <summary>A multiplayer hunt where every player plays for themselves.</summary>
 	public bool IsFree4All => Multiplayer && Mode == MultiplayerMode.Free4All;
@@ -148,6 +183,36 @@ public class RunSettings
 		copy.Playlist = Playlist.OrderBy(_ => _random.Next()).ToList();
 
 		return copy;
+	}
+
+	/// <summary>
+	///     What a skip costs, in whole seconds as milliseconds, on a level whose <see cref="PenaltyMedal" /> takes
+	///     <paramref name="medalSeconds" /> and with <paramref name="leftMs" /> on the clock.
+	/// </summary>
+	public int PenaltyAt(double medalSeconds, double leftMs)
+	{
+		if (!SkipsCost)
+		{
+			return 0;
+		}
+
+		double extraMs = PenaltyExtra switch
+		{
+			PenaltyExtra.MedalTime => medalSeconds * 1000d,
+			PenaltyExtra.TimeLeft => Math.Max(0d, leftMs) * PenaltyPercent / 100d,
+			PenaltyExtra.HuntTime => DurationMs * PenaltyPercent / 100d,
+			_ => 0d
+		};
+
+		return PenaltyTimeMs + (int)Math.Round(extraMs / 1000d) * 1000;
+	}
+
+	/// <summary>The time <see cref="PenaltyMedal" /> takes on the level, or its author time when it has none.</summary>
+	public double PenaltyMedalTime(LevelScriptableObject level)
+	{
+		double time = TimeOf(PenaltyMedal, level, null);
+
+		return time > 0d ? time : level.TimeAuthor;
 	}
 
 	/// <summary>Whether a run on these settings plays by the same rules as one on <paramref name="other" />.</summary>

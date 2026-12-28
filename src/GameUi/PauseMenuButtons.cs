@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -16,11 +19,12 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
-///     ATH's buttons in the game's own pause menu, above Continue, each in its action's color: the ATH Menu always,
-///     then during a run Quick Reset, Pause, Restart and End Hunt as icons side by side - the last two act only once
-///     held - then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running
-///     while the menu is open; Skip and Pause hand that time back, and so do the settings, which open on a break.
-///     During a break the menu opens over the level's picture, and Pause turns into Resume.
+///     ATH's buttons in the game's own pause menu, above Continue, each in its action's color: the ATH Menu when the
+///     settings want it, and during a run its quick access: Autoskip, then Pause, Restart and End Hunt as icons side by side - the
+///     last two act only once held -
+///     then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running while the
+///     menu is open; Skip and Pause hand that time back, and so do the settings, which open on a break. During a
+///     break the menu opens over the level's picture, and Pause turns into Resume.
 /// </summary>
 public class PauseMenuButtons
 {
@@ -29,7 +33,7 @@ public class PauseMenuButtons
 	/// <summary>What stays empty between the buttons in the row, in the menu's own units.</summary>
 	private const float _gap = 8f;
 
-	/// <summary>How far Quick Reset darkens toward black while it is off.</summary>
+	/// <summary>How far Autoskip darkens toward black while it is disabled.</summary>
 	private const float _offShade = 0.5f;
 
 	/// <summary>The rows added above Continue, top to bottom.</summary>
@@ -37,8 +41,10 @@ public class PauseMenuButtons
 
 	private GenericButton _athMenu;
 
-	/// <summary>The row of the ATH Menu button, the one row that stays outside a run.</summary>
+	/// <summary>The row of the ATH Menu button, which has a setting of its own.</summary>
 	private GameObject _athMenuRow;
+
+	private GenericButton _autoskip;
 
 	private GenericButton _broken;
 
@@ -55,13 +61,13 @@ public class PauseMenuButtons
 
 	private GenericButton _pause;
 
-	private GenericButton _quickReset;
-
 	private GenericButton _restart;
 
 	private GenericButton _skip;
 
 	public IHuntRun ActiveRun { get; set; }
+
+	private static bool AutoskipOn => Plugin.Instance.MyConfig.Autoskip.Value != AutoskipMode.Disabled;
 
 	/// <summary>Adds the buttons the first time this menu opens, then shows them as the run stands right now.</summary>
 	public void OnOpen(PauseMenuUI menu)
@@ -73,6 +79,7 @@ public class PauseMenuButtons
 		{
 			Add(menu);
 			Refresh();
+			LeaveHiddenButton(menu);
 			ShowBackdrop(menu);
 		}
 		catch (Exception e)
@@ -89,7 +96,7 @@ public class PauseMenuButtons
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
 
-		if (view == null || !CanPause(view))
+		if (view == null || view.DrivingLastAttempt || !CanPause(view))
 		{
 			return;
 		}
@@ -154,7 +161,7 @@ public class PauseMenuButtons
 
 		_athMenu = Above(holder, anchor, "ATH Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenAthMenu);
 		_athMenuRow = _rows[_rows.Count - 1];
-		_quickReset = Above(holder, anchor, QuickResetLabel(), QuickResetIcon(), QuickResetColor(), FlipQuickReset);
+		_autoskip = Above(holder, anchor, AutoskipLabel(), AutoskipIcon(), AutoskipColor(), NextAutoskip);
 
 		Transform controls = Row(holder, anchor);
 
@@ -170,41 +177,71 @@ public class PauseMenuButtons
 		_skip = InRow(holder, skips, "ATH Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
 		_broken = InRow(holder, skips, "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
 
-		Link(menu.ContinueButton, [_athMenu, _quickReset, _pause, _skip]);
-		LinkRow([_pause, _restart, _end], _quickReset, _skip);
+		Link(menu.ContinueButton, [_athMenu, _autoskip, _pause, _skip]);
+		LinkRow([_pause, _restart, _end], _autoskip, _skip);
 		LinkRow([_skip, _broken], _pause, menu.ContinueButton);
-		ClearLabels([_skip, _broken, _quickReset, _athMenu]);
+		ClearLabels([_skip, _broken, _autoskip, _athMenu]);
 		Report(anchor);
 	}
 
 	/// <summary>
-	///     The ATH Menu always, photo mode too. The run's buttons only during a run, and each one only clickable when
-	///     its action makes sense right now.
+	///     The ATH Menu as its setting says. The run's rows only during a run, photo mode too, each button only clickable
+	///     when its action makes sense right now.
 	/// </summary>
 	private void Refresh()
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
-		bool visible = view != null;
+		bool visible = view != null && Plugin.Instance.MyConfig.PauseMenuQuickaccess.Value;
 
 		foreach (GameObject row in _rows)
 		{
-			row.SetActive(visible || row == _athMenuRow);
+			row.SetActive(visible);
 		}
+
+		_athMenuRow.SetActive(ShowsAthMenu(view != null));
 
 		if (!visible)
 		{
 			return;
 		}
 
-		_skip.disabled = !ControlPanel.Racing(view);
+		_skip.disabled = !ControlPanel.CanSkip(view);
 		_broken.disabled = !ControlPanel.Counting(view);
 		_pause.disabled = !view.Paused && !CanPause(view);
 		GameButtons.Icon(_pause, view.Paused ? UiIcon.Play : UiIcon.Pause);
 		GameButtons.Paint(_pause, view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause);
 		_restart.disabled = !view.Controls;
 		_end.disabled = !view.Controls;
-		ShowQuickReset();
+		ShowAutoskip();
 		ShowSkip(view);
+	}
+
+	/// <summary>Never on a level tested from the editor: there, one step up from Continue goes back to the editor.</summary>
+	private bool ShowsAthMenu(bool hunting)
+	{
+		bool online = GameStateObserver.IsInOnlineLobby;
+
+		return Plugin.Instance.MyConfig.PauseMenuButton.Value switch
+		{
+			PauseMenuButtonMode.Always => online || !_menu.GlobalLevel.IsTestLevel,
+			PauseMenuButtonMode.OnlyOnHunt => hunting,
+			PauseMenuButtonMode.OnlyAsHost => GameStateObserver.IsLobbyHost,
+			PauseMenuButtonMode.OnlyInOnline => online,
+			_ => false
+		};
+	}
+
+	/// <summary>The game selects the last used button again, which may be one that has been hidden since.</summary>
+	private static void LeaveHiddenButton(PauseMenuUI menu)
+	{
+		GenericNavigator navigator = menu.GetComponentInChildren<GenericNavigator>();
+
+		if (navigator == null || navigator.currentButton.gameObject.activeInHierarchy)
+		{
+			return;
+		}
+
+		navigator.GoToNewButton(menu.ContinueButton);
 	}
 
 	/// <summary>
@@ -382,35 +419,35 @@ public class PauseMenuButtons
 		Transform panel = holder.parent;
 		LayoutGroup layout = panel.GetComponent<LayoutGroup>();
 
-		Logger.LogInfo($"PauseMenuButtons: Continue's holder '{holder.name}' is row {holder.GetSiblingIndex()} "
-		               + $"of {panel.childCount} in '{panel.name}', "
-		               + $"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, "
-		               + $"with {holder.childCount} children.");
+		Logger.LogDebug($"PauseMenuButtons: Continue's holder '{holder.name}' is row {holder.GetSiblingIndex()} "
+		                + $"of {panel.childCount} in '{panel.name}', "
+		                + $"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, "
+		                + $"with {holder.childCount} children.");
 	}
 
-	private void ShowQuickReset()
+	private void ShowAutoskip()
 	{
-		GameButtons.Label(_quickReset, QuickResetLabel());
-		GameButtons.Icon(_quickReset, QuickResetIcon());
-		GameButtons.Paint(_quickReset, QuickResetColor());
+		GameButtons.Label(_autoskip, AutoskipLabel());
+		GameButtons.Icon(_autoskip, AutoskipIcon());
+		GameButtons.Paint(_autoskip, AutoskipColor());
 	}
 
-	private static UiIcon QuickResetIcon()
+	private static UiIcon AutoskipIcon()
 	{
-		return Plugin.Instance.MyConfig.QuickReset.Value ? UiIcon.Check : UiIcon.Stop;
+		return AutoskipOn ? UiIcon.Check : UiIcon.Stop;
 	}
 
-	private static Color QuickResetColor()
+	private static Color AutoskipColor()
 	{
 		Color on = Color.Style.Action.Resume;
 
-		return Plugin.Instance.MyConfig.QuickReset.Value ? on : Color.Lerp(on, Color.black, _offShade);
+		return AutoskipOn ? on : Color.Lerp(on, Color.black, _offShade);
 	}
 
 	/// <summary>What the skip costs right now, in the color the Run Bar gives that price.</summary>
 	private void ShowSkip(RunHudView view)
 	{
-		GameButtons.Label(_skip, $"Skip: {view.NextSkip}");
+		GameButtons.Label(_skip, $"{view.SkipLabel}: {view.NextSkip}");
 		GameButtons.Icon(_skip, SkipIcon(view.NextSkipKind));
 		GameButtons.Paint(_skip, view.SkipCostColour);
 	}
@@ -421,9 +458,9 @@ public class PauseMenuButtons
 		return kind == SkipKind.Penalty || kind == SkipKind.EndsRun ? UiIcon.Skull : UiIcon.Skip;
 	}
 
-	private static string QuickResetLabel()
+	private static string AutoskipLabel()
 	{
-		return Plugin.Instance.MyConfig.QuickReset.Value ? "ATH Quick Reset: On" : "ATH Quick Reset: Off";
+		return $"Autoskip: {SettingsRows.AutoskipName(Plugin.Instance.MyConfig.Autoskip.Value)}";
 	}
 
 	/// <summary>Closes the pause menu first, which gives the game its time and its navigator back.</summary>
@@ -519,12 +556,17 @@ public class PauseMenuButtons
 		AthRequests.Stop();
 	}
 
-	/// <summary>Flips the setting and keeps the menu open, so the new state can be read off the button.</summary>
-	private void FlipQuickReset()
+	/// <summary>Goes on to the setting's next value and keeps the menu open, so it can be read off the button.</summary>
+	private void NextAutoskip()
 	{
-		ConfigEntry<bool> quickReset = Plugin.Instance.MyConfig.QuickReset;
+		ConfigEntry<AutoskipMode> autoskip = Plugin.Instance.MyConfig.Autoskip;
 
-		quickReset.Value = !quickReset.Value;
-		ShowQuickReset();
+		autoskip.Value = autoskip.Value switch
+		{
+			AutoskipMode.OnRespawn => AutoskipMode.OnSuccess,
+			AutoskipMode.OnSuccess => AutoskipMode.Disabled,
+			_ => AutoskipMode.OnRespawn
+		};
+		ShowAutoskip();
 	}
 }

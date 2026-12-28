@@ -392,16 +392,17 @@ public class HudSounds : IDisposable
 	/// <summary>Half the start time gone: two calm notes up, news rather than a warning.</summary>
 	private static readonly Tone[] _halfTimeNotes = [new(659.25f, 0f, 0.35f), new(880f, 0.14f, 0.6f)];
 
+	/// <summary>Someone else took the level: a hunting horn's call, three quick steps up and the last one held.</summary>
+	private static readonly Tone[] _snipeStartNotes =
+		[new(440f, 0f, 0.12f), new(587.33f, 0.14f, 0.12f), new(880f, 0.28f, 0.55f)];
+
 	/// <summary>The skip that ends the run: the sad trombone, four steps down and the last one held and wobbling.</summary>
 	private static readonly Tone[] _criticalSkipNotes =
 	[
 		new(293.66f, 0f, 0.36f), new(277.18f, 0.4f, 0.36f), new(261.63f, 0.8f, 0.36f), new(246.94f, 1.2f, 1.3f)
 	];
 
-	/// <summary>
-	///     Set while <see cref="Preview" /> plays a sound for the settings: it is heard at its volume even while it
-	///     or every ATH sound is turned off.
-	/// </summary>
+	/// <summary>Set while <see cref="Preview" /> plays a sound: it is heard even while it is switched off.</summary>
 	private static bool _auditioning;
 
 	/// <summary>Where the Mythic reveal is playing, so a skip can stop it.</summary>
@@ -475,6 +476,8 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _rareReveal;
 
+	private FMOD.Sound _snipeStart;
+
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
 
@@ -512,6 +515,7 @@ public class HudSounds : IDisposable
 			[AthSound.PersonalBest] = PersonalBest,
 			[AthSound.SummaryChime] = Chime,
 			[AthSound.SummaryTick] = Tick,
+			[AthSound.SnipeStart] = SnipeStart,
 			[AthSound.SnipeTick] = SnipeTick,
 			[AthSound.RecapAward] = () => Award(0),
 			[AthSound.CommonReveal] = CommonReveal,
@@ -539,6 +543,7 @@ public class HudSounds : IDisposable
 		Release(_lastSkip);
 		Release(_halfTime);
 		Release(_criticalSkip);
+		Release(_snipeStart);
 		Release(_stamp);
 		Release(_personalBest);
 		Release(_chime);
@@ -572,6 +577,7 @@ public class HudSounds : IDisposable
 		_lastSkip = default;
 		_halfTime = default;
 		_criticalSkip = default;
+		_snipeStart = default;
 		_stamp = default;
 		_personalBest = default;
 		_chime = default;
@@ -799,6 +805,13 @@ public class HudSounds : IDisposable
 		Play(AthSound.SummaryTick, _tick, default, _ownPitch, _tickVolume, _now);
 	}
 
+	/// <summary>Another player of a multiplayer hunt is the first with the medal: now it can be sniped.</summary>
+	public void SnipeStart()
+	{
+		Make();
+		Play(AthSound.SnipeStart, _snipeStart, default, _ownPitch, _trumpetVolume, _now);
+	}
+
 	/// <summary>One of the last ten seconds of a snipe window: the summary's tick.</summary>
 	public void SnipeTick()
 	{
@@ -837,7 +850,7 @@ public class HudSounds : IDisposable
 		Play(AthSound.RecapAward, _chime, default, Semitones(Mathf.Min(step, _awardTopStep)), _medalVolume, _now);
 	}
 
-	/// <summary>The sound the way the game plays it, at its volume even while it is turned off, to hear it in the settings.</summary>
+	/// <summary>The sound the way the hunt plays it, at its volume even while it is switched off, to hear it in the settings.</summary>
 	public void Preview(AthSound sound)
 	{
 		_auditioning = true;
@@ -928,6 +941,7 @@ public class HudSounds : IDisposable
 		_lastSkip = Clip(_lastSkipNotes);
 		_halfTime = Clip(_halfTimeNotes);
 		_criticalSkip = Horn(_criticalSkipNotes);
+		_snipeStart = Horn(_snipeStartNotes);
 		_stamp = Clip(StampWave());
 		_personalBest = Clip(PersonalBestWave());
 		_chime = Clip(_chimeNotes);
@@ -1183,26 +1197,22 @@ public class HudSounds : IDisposable
 		instance.set3DAttributes(at.To3DAttributes());
 	}
 
-	/// <summary>
-	///     How loud the sound is against the game's volume: the master times its own. Nothing while it or every ATH
-	///     sound is off, unless it is played to be heard in the settings.
-	/// </summary>
+	/// <summary>How loud the sound is against the game's volume: the master times its own, nothing while one is off.</summary>
 	private static float Share(AthSound which)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		if (!_auditioning && !config.Sounds.Value)
+		SoundSetting setting = config.Sound(which);
+
+		if (!config.Sounds.Value || (!setting.Enabled.Value && !_auditioning))
 		{
 			return 0f;
 		}
 
-		return Mathf.Clamp01(config.SoundVolume.Value / 100f) * config.Sound(which).Share(!_auditioning);
+		return Mathf.Clamp01(config.SoundVolume.Value / 100f) * setting.Share;
 	}
 
-	/// <summary>
-	///     The game's own master and gameplay volume, times the sound's share; nothing while it or every ATH sound is
-	///     off.
-	/// </summary>
+	/// <summary>The game's own master and gameplay volume, times the sound's share.</summary>
 	private static float Volume(AthSound which)
 	{
 		float own = _baseVolume * Share(which);

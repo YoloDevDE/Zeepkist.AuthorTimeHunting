@@ -30,7 +30,12 @@ public class CommunityOverlay : IZeepGUIDrawer
 	private const float _maxWidth = 480f;
 
 	/// <summary>How many players the panel lists before it only adds the player's own row.</summary>
-	private const int _maxRows = 5;
+	private const int _maxRows = 8;
+
+	/// <summary>How tall the head with the lobby's medals is, in rows, and how big its count is.</summary>
+	private const float _headRows = 1.7f;
+
+	private const float _countSize = 2f;
 
 	/// <summary>The columns' shares of the panel's width; the medal column is one row high and the name takes the rest.</summary>
 	private const float _rankShare = 0.08f;
@@ -43,7 +48,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 	private const float _titleSize = 0.8f;
 
 	/// <summary>What the panel is taken to need before it has been drawn once.</summary>
-	private const float _fallbackRows = 8f;
+	private const float _fallbackRows = 12f;
 
 	/// <summary>What a time column says for a player without one.</summary>
 	private const string _noTime = "-";
@@ -82,12 +87,6 @@ public class CommunityOverlay : IZeepGUIDrawer
 			Logger.LogError($"CommunityOverlay: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
 			Visible = false;
 		}
-	}
-
-	/// <summary>A time left as the race clock shows one: 23:07.</summary>
-	private static string Clock(TimeSpan time)
-	{
-		return $"{(int)time.TotalMinutes}:{time.Seconds:D2}";
 	}
 
 	/// <summary>What the hunt counts for the player: their points in a Free4All, their medals otherwise.</summary>
@@ -205,28 +204,65 @@ public class CommunityOverlay : IZeepGUIDrawer
 		UiText.Right(gui, ScoreTitle(message), dim, columns[columns.Length - 1], size);
 	}
 
-	/// <summary>The levels the lobby took on the left; on the right what the next level waits for. Once it is over, the result.</summary>
+	/// <summary>
+	///     The levels the lobby took, big on the left. On the right what the next level waits for, over how many players
+	///     have the level's medal.
+	/// </summary>
 	private void DrawHead(ImGui gui, CommunityMessage message)
 	{
-		ImRect row = Row(gui);
+		ImRect head = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight() * _headRows);
+		float size = gui.Style.Layout.TextSize;
+		float gap = gui.Style.Layout.InnerSpacing;
+		float half = head.H * 0.5f;
+		string count = UiNumbers.Text(message.TeamScore);
+		ImRect medal = new(head.X, head.Y, head.H, head.H);
+		ImRect number = new(medal.Right + gap, head.Y, UiText.Width(gui, count, size * _countSize) + 1f, head.H);
+		ImRect right = new(head.Center.x, head.Y + half, head.W * 0.5f, half);
+
+		UiWidgets.Medal(gui, medal, _medals.Of(message.Goal), Color.Style.Text.Default);
+		UiText.Draw(gui, count, Color.Style.Text.Strong, number, size * _countSize, 0f);
+		UiText.Draw(gui, CommunityMessage.Plural(message.Goal), Color.Style.Text.Muted,
+			new ImRect(number.Right + gap, head.Y, right.X - number.Right - gap, head.H), size, 0f);
+		DrawStatus(gui, message, right);
+		UiText.Right(gui, message.IsOver ? message.Result : HaveIt(message), Color.Style.Text.Muted,
+			new ImRect(right.X, head.Y, right.W, half), size * _titleSize);
+	}
+
+	/// <summary>"3 of 10 have it": who in the lobby has the medal of the level being raced.</summary>
+	private static string HaveIt(CommunityMessage message)
+	{
+		int taken = ZeepkistNetwork.PlayerList.Count(player => message.LevelMedalists.Contains(player.SteamID));
+
+		return $"{taken} of {ZeepkistNetwork.PlayerList.Count} have it";
+	}
+
+	/// <summary>Gold, silver and bronze for the first three with a score, dim for everyone else.</summary>
+	private static Color32 RankColour(int rank, int score)
+	{
+		if (score == 0)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		return rank switch
+		{
+			1 => Color.Zeepkist.Medal.Gold,
+			2 => Color.Zeepkist.Medal.Silver,
+			3 => Color.Zeepkist.Medal.Bronze,
+			_ => Color.Style.Text.Muted
+		};
+	}
+
+	/// <summary>The end, a pause, the snipe window in red, or the time to the next level; nothing when none of them runs.</summary>
+	private void DrawStatus(ImGui gui, CommunityMessage message, ImRect row)
+	{
+		float size = gui.Style.Layout.TextSize;
 
 		if (message.IsOver)
 		{
-			UiText.Left(gui, $"Hunt over - {message.Result}", Color.Style.Text.Strong, row);
+			UiText.Right(gui, "Hunt over", Color.Style.Text.Strong, row, size);
 			return;
 		}
-
-		string lobby = message.Free4All ? "LOBBY" : "TEAM";
-
-		UiText.Left(gui, $"{lobby}  {message.TeamScore} {CommunityMessage.Plural(message.Goal)}", Color.Style.Text.Strong,
-			row);
-		DrawCountdown(gui, message, row);
-	}
-
-	/// <summary>Paused, the snipe window in red, or the time to the next level; nothing when none of them runs.</summary>
-	private void DrawCountdown(ImGui gui, CommunityMessage message, ImRect row)
-	{
-		float size = gui.Style.Layout.TextSize;
 
 		if (message.Paused)
 		{
@@ -236,7 +272,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 		if (_watch.Snipe != null)
 		{
-			UiText.Right(gui, $"Snipe {Clock(_watch.Snipe.Value)}", Color.Style.Status.Alert, row, size);
+			UiText.Right(gui, $"Snipe {CommunityMessage.Short(_watch.Snipe.Value)}", Color.Style.Status.Alert, row, size);
 			return;
 		}
 
@@ -245,7 +281,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		UiText.Right(gui, $"Next level {Clock(_watch.NextLevel.Value)}", Color.Style.Text.Muted, row, size);
+		UiText.Right(gui, $"Next level {CommunityMessage.Short(_watch.NextLevel.Value)}", Color.Style.Text.Muted, row, size);
 	}
 
 	/// <summary>
@@ -277,30 +313,32 @@ public class CommunityOverlay : IZeepGUIDrawer
 		return ZeepkistNetwork.PlayerList.Select(RowOf);
 	}
 
-	/// <summary>One player's row; the player's own sits on a lighter band.</summary>
+	/// <summary>One player's row; the player's own sits on a lighter band, and a time that took the level is green.</summary>
 	private void DrawPlayer(ImGui gui, CommunityMessage message, TeamRow player, int rank, bool live)
 	{
 		ImRect row = Row(gui);
 		ImRect[] columns = Columns(gui, row, live);
 		float size = gui.Style.Layout.TextSize;
+		int score = ScoreOf(message, player);
 		Color32 colour = player.IsLocal ? Color.Style.Text.Yours : Color.Style.Text.Default;
+		Color32 time = message.LevelMedalists.Contains(player.SteamId) ? Color.Style.Status.Positive : colour;
 
 		if (player.IsLocal)
 		{
-			gui.Canvas.Rect(row, Color.Style.Surface.Tile);
+			gui.Canvas.Rect(row, Color.Style.Surface.TileHovered, row.H * 0.2f);
 		}
 
-		UiText.Right(gui, UiNumbers.Text(rank), Color.Style.Text.Muted, columns[0], size);
+		UiText.Right(gui, UiNumbers.Text(rank), RankColour(rank, score), columns[0], size);
 		UiText.Left(gui, player.Name, player.NameColor, columns[1]);
 		DrawTaken(gui, message, player, columns[2]);
-		UiText.Right(gui, TimeText(player.Best), colour, columns[3], size);
+		UiText.Right(gui, TimeText(player.Best), player.Best > 0f ? time : Color.Style.Text.Muted, columns[3], size);
 
 		if (live)
 		{
 			UiText.Right(gui, TimeText(player.Running), Color.Style.Text.Muted, columns[4], size);
 		}
 
-		UiText.Right(gui, UiNumbers.Text(ScoreOf(message, player)), colour, columns[columns.Length - 1], size);
+		UiText.Right(gui, UiNumbers.Text(score), score == 0 ? Color.Style.Text.Muted : colour, columns[columns.Length - 1], size);
 	}
 
 	/// <summary>The goal medal, for a player who took the level being raced.</summary>

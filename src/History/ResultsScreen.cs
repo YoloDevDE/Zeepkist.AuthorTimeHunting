@@ -238,18 +238,26 @@ public class ResultsScreen
 	{
 		float gap = gui.Style.Layout.Spacing * 2f;
 		ImRect strip = UiMetrics.Row(gui, _tileRows);
+		int counts = report.HasSkipMedal ? 3 : 2;
 		float width = Mathf.Min(_tileMaxWidth, (strip.W - gap * 2f) / 3f);
-		float left = strip.X + (strip.W - width * 3f - gap * 2f) * 0.5f;
+		float left = strip.X + (strip.W - width * counts - gap * (counts - 1)) * 0.5f;
 
 		ImRect author = Tile(gui, new ImRect(left, strip.Y, width, strip.H));
-		ImRect gold = Tile(gui, new ImRect(left + width + gap, strip.Y, width, strip.H));
-		ImRect skull = Tile(gui, new ImRect(left + (width + gap) * 2f, strip.Y, width, strip.H));
+		ImRect skull = Tile(gui, new ImRect(left + (width + gap) * (counts - 1), strip.Y, width, strip.H));
 
 		UiWidgets.MedalCount(gui, author, _medals.Of(report.Goal), Counted(report.AuthorMedals),
 			Color.Zeepkist.Medal.AuthorText);
+		UiWidgets.IconCount(gui, skull, UiIcon.Skull, Counted(report.Penalties), Color.Style.Status.Penalty);
+
+		if (!report.HasSkipMedal)
+		{
+			return;
+		}
+
+		ImRect gold = Tile(gui, new ImRect(left + width + gap, strip.Y, width, strip.H));
+
 		UiWidgets.MedalCount(gui, gold, _medals.Of(report.SkipMedal), Counted(report.GoldMedals),
 			Color.Zeepkist.Medal.Gold);
-		UiWidgets.IconCount(gui, skull, UiIcon.Skull, Counted(report.Penalties), Color.Style.Status.Penalty);
 	}
 
 	/// <summary>The count as far as it has counted up since the report was put up.</summary>

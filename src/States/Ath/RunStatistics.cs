@@ -43,11 +43,11 @@ public class RunStatistics
 
 	public int TotalAttempts => _levels.Sum(level => level.Attempt);
 
-	public List<Level> OneShotLevels => _levels.Where(level => level.TargetAcquired && level.Attempt == 1).ToList();
+	public List<Level> OneShotLevels => _levels.Where(level => level.TargetBeaten && level.Attempt == 1).ToList();
 
 	/// <summary>The targets taken without a single crash or a wheel lost.</summary>
 	public List<Level> SpotlessLevels =>
-		_levels.Where(level => level.TargetAcquired && level.Crashes == 0 && level.WheelsLost == 0).ToList();
+		_levels.Where(level => level.TargetBeaten && level.Crashes == 0 && level.WheelsLost == 0).ToList();
 
 	/// <summary>The levels where the skip medal was the best the run got.</summary>
 	public List<Level> RunnerUpLevels => _levels.Where(level => level.Status == LevelStatus.Second).ToList();
@@ -118,11 +118,11 @@ public class RunStatistics
 		_levels.Where(level => !level.LevelBroken && level.GetPlayDuration().TotalMinutes >= _timeSinkThresholdInMinutes)
 			.OrderByDescending(level => level.GetPlayDuration()).FirstOrDefault();
 
-	public Level EasiestBeatenLevel => _levels.Where(level => level.TargetAcquired).OrderBy(level => level.Attempt)
+	public Level EasiestBeatenLevel => _levels.Where(level => level.TargetBeaten).OrderBy(level => level.Attempt)
 		.ThenBy(level => level.GetPlayDuration()).FirstOrDefault();
 
 	public (string Author, List<Level> Levels) MostBeatenAuthor =>
-		_levels.Where(level => level.TargetAcquired).GroupBy(level => level.Author)
+		_levels.Where(level => level.TargetBeaten).GroupBy(level => level.Author)
 			.Where(group => group.Count() >= _fanClubLevels).OrderByDescending(group => group.Count())
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
@@ -134,7 +134,7 @@ public class RunStatistics
 
 	/// <summary>The mapper whose levels got away most often, not taken at least twice.</summary>
 	public (string Author, List<Level> Levels) MostMissedAuthor =>
-		_levels.Where(level => !level.TargetAcquired && !level.LevelBroken).GroupBy(level => level.Author)
+		_levels.Where(level => !level.TargetBeaten && !level.LevelBroken).GroupBy(level => level.Author)
 			.Where(group => group.Count() >= _hauntingAuthorMinimumLevels).OrderByDescending(group => group.Count())
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
@@ -156,12 +156,12 @@ public class RunStatistics
 	public Level HardestTaken => BeatenLevels().OrderByDescending(level => level.Attempt).FirstOrDefault();
 
 	/// <summary>The level that got away after the most attempts.</summary>
-	public Level MostAttemptsMissed => _levels.Where(level => !level.TargetAcquired && !level.LevelBroken)
+	public Level MostAttemptsMissed => _levels.Where(level => !level.TargetBeaten && !level.LevelBroken)
 		.OrderByDescending(level => level.Attempt).FirstOrDefault();
 
 	/// <summary>The finished level that missed the target by the least.</summary>
 	public Level ClosestMiss => _levels
-		.Where(level => !level.TargetAcquired && !level.LevelBroken && level.PersonalBestTime >= 0)
+		.Where(level => !level.TargetBeaten && !level.LevelBroken && level.PersonalBestTime >= 0)
 		.OrderBy(level => level.PersonalBestTime - level.TargetTime).FirstOrDefault();
 
 	/// <summary>The most targets taken in a row, in the order the levels were played.</summary>
@@ -174,7 +174,7 @@ public class RunStatistics
 
 			foreach (Level level in _levels)
 			{
-				current = level.TargetAcquired ? [.. current, level] : [];
+				current = level.TargetBeaten ? [.. current, level] : [];
 				longest = current.Count > longest.Count ? current : longest;
 			}
 
@@ -230,7 +230,10 @@ public class RunStatistics
 		}
 	}
 
-	/// <summary>The most levels passed on in a row without their target, broken ones left out.</summary>
+	/// <summary>
+	///     The most levels passed on in a row without their target, broken ones left out. In a multiplayer hunt the
+	///     lobby passes them on.
+	/// </summary>
 	public List<Level> LongestMissStreak
 	{
 		get
@@ -240,7 +243,7 @@ public class RunStatistics
 
 			foreach (Level level in _levels.Where(level => !level.LevelBroken))
 			{
-				current = level.Skipped && !level.TargetAcquired ? [.. current, level] : [];
+				current = (level.Skipped || level.Shared) && !level.TargetBeaten ? [.. current, level] : [];
 				longest = current.Count > longest.Count ? current : longest;
 			}
 
@@ -333,13 +336,13 @@ public class RunStatistics
 
 	/// <summary>
 	///     The targets of a run that never skipped and never wrote a level off: every level taken but the one it
-	///     ended on. None for a run that did either.
+	///     ended on. None for a run that did either. A level ATH wrote off by itself does not spoil it.
 	/// </summary>
 	public List<Level> PuristLevels
 	{
 		get
 		{
-			if (_levels.Any(level => !level.TargetAcquired && (level.Skipped || level.LevelBroken)))
+			if (_levels.Any(level => !level.AutoBroken && !level.TargetBeaten && (level.Skipped || level.LevelBroken)))
 			{
 				return [];
 			}
@@ -356,6 +359,22 @@ public class RunStatistics
 	/// <summary>The levels nobody had a record on, finished.</summary>
 	public List<Level> UnchartedLevels =>
 		KnownLevels().Where(level => level.Board.Uncharted && level.PersonalBestTime >= 0).ToList();
+
+	/// <summary>The levels taken on the first attempt and finished <paramref name="finishes" /> times or more after it.</summary>
+	public List<Level> LovedLevels(int finishes)
+	{
+		return OneShotLevels.Where(level => level.LaterFinishes >= finishes).ToList();
+	}
+
+	/// <summary>
+	///     The levels new to the player, finished on the very first attempt, with an author time of at least
+	///     <paramref name="seconds" />.
+	/// </summary>
+	public List<Level> SightreadLevels(double seconds)
+	{
+		return KnownLevels().Where(level => level.FirstAttemptFinish && level.Board.NewToYou && level.AuthorTime >= seconds)
+			.ToList();
+	}
 
 	/// <summary>The levels a free skip was spent on with an author time of at least <paramref name="seconds" />.</summary>
 	public List<Level> LongFreeSkips(double seconds)
@@ -378,7 +397,7 @@ public class RunStatistics
 	/// <summary>The levels skipped this soon after arriving, the broken ones aside.</summary>
 	public List<Level> SkippedEarly(double seconds)
 	{
-		return _levels.Where(level => level.Skipped && !level.LevelBroken && !level.TargetAcquired)
+		return _levels.Where(level => level.Skipped && !level.LevelBroken && !level.TargetBeaten)
 			.Where(level => level.GetPlayDuration().TotalSeconds <= seconds).ToList();
 	}
 
@@ -457,7 +476,7 @@ public class RunStatistics
 
 	private List<Level> BeatenLevels()
 	{
-		return _levels.Where(level => level.TargetAcquired).ToList();
+		return _levels.Where(level => level.TargetBeaten).ToList();
 	}
 
 	/// <summary>The levels whose checkpoints were counted while they were driven.</summary>
