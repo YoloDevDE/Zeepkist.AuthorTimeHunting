@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Start;
@@ -23,6 +24,9 @@ public class CommunityLineup
 	/// <summary>The draw running now, so two callers wait for the same level.</summary>
 	private Task _buffering;
 
+	/// <summary>The level the host picked in the game's playlist menu, which the lobby goes to instead of the next one.</summary>
+	private OnlineZeeplevel _picked;
+
 	public CommunityLineup(CommunityController community)
 	{
 		_community = community;
@@ -39,6 +43,11 @@ public class CommunityLineup
 	/// <summary>The next level for the lobby to see, or null while it is still being drawn.</summary>
 	public NextLevelView Upcoming()
 	{
+		if (_picked != null)
+		{
+			return NextLevelView.Of(_picked, _community.RandomLevels.Drawn(_picked.UID), Ctx.Settings);
+		}
+
 		if (NextLevel == null || (Ctx.Settings.RandomPlaylist && !IsWaiting()))
 		{
 			return null;
@@ -51,6 +60,27 @@ public class CommunityLineup
 	public bool IsNext(LevelScriptableObject loaded)
 	{
 		return NextLevel != null && CommunityController.IsSame(loaded, NextLevel.UID, NextLevel.Name);
+	}
+
+	/// <summary>
+	///     The race stopped and ATH did not move the lobby on: takes the level the host picked in the playlist menu as the
+	///     next one, if the hunt will count it. Says whether there is one.
+	/// </summary>
+	public bool TakePick()
+	{
+		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
+		OnlineZeeplevel next = lobby?.Playlist?.ElementAtOrDefault(lobby.NextPlaylistIndex);
+
+		if (next == null || next.UID == NextLevel?.UID || Ctx.WasPlayed(next.UID)
+		    || !Plugin.Instance.MyConfig.CountManualLevels.Value)
+		{
+			return false;
+		}
+
+		_picked = next;
+		Logger.LogInfo($"CommunityLineup: The host picked '{next.Name}' (UID {next.UID}) at index {lobby.NextPlaylistIndex}.");
+
+		return true;
 	}
 
 	/// <summary>A random level. Without repeats, one the hunt already had is drawn again, a few times at most.</summary>
@@ -100,6 +130,8 @@ public class CommunityLineup
 	/// <summary>Makes sure a level waits after the one being raced, so the game's own skip lands on a fresh one.</summary>
 	public async void Prepare()
 	{
+		_picked = null;
+
 		try
 		{
 			await Buffer();

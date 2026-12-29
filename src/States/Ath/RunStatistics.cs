@@ -13,23 +13,23 @@ namespace AuthorTimeHunting.States.Ath;
 /// </summary>
 public class RunStatistics
 {
-	private const double _timeSinkThresholdInMinutes = 5;
+	public const double TimeSinkThresholdInMinutes = 5;
 
-	private const int _hauntingAuthorMinimumLevels = 2;
+	public const int HauntingAuthorMinimumLevels = 2;
 
 	/// <summary>How many world records taken from one player make a BOUNTY HUNTER.</summary>
-	private const int _bountyRecords = 4;
+	public const int BountyRecords = 4;
 
 	/// <summary>How many players' world records make a KLEPTOMANCY.</summary>
-	private const int _kleptomancyRecords = 5;
+	public const int KleptomancyRecords = 5;
 
 	/// <summary>How many targets by one author make a fan.</summary>
-	private const int _fanClubLevels = 3;
+	public const int FanClubLevels = 3;
 
 	/// <summary>How close a photo finish is, in milliseconds, and how far under the author time a crushed one is.</summary>
-	private const int _photoFinishMs = 1;
+	public const int PhotoFinishMs = 1;
 
-	private const double _crushedShare = 0.8;
+	public const double CrushedShare = 0.8;
 
 	/// <summary>A Yahtzee's best medals, one level each, in any order.</summary>
 	private static readonly IReadOnlyList<HuntMedal?> _yahtzee =
@@ -116,7 +116,7 @@ public class RunStatistics
 	}
 
 	public Level BiggestTimeSink =>
-		_levels.Where(level => !level.LevelBroken && level.GetPlayDuration().TotalMinutes >= _timeSinkThresholdInMinutes)
+		_levels.Where(level => !level.LevelBroken && level.GetPlayDuration().TotalMinutes >= TimeSinkThresholdInMinutes)
 			.OrderByDescending(level => level.GetPlayDuration()).FirstOrDefault();
 
 	public Level EasiestBeatenLevel => _levels.Where(level => level.TargetBeaten).OrderBy(level => level.Attempt)
@@ -124,19 +124,19 @@ public class RunStatistics
 
 	public (string Author, List<Level> Levels) MostBeatenAuthor =>
 		_levels.Where(level => level.TargetBeaten).GroupBy(level => level.Author)
-			.Where(group => group.Count() >= _fanClubLevels).OrderByDescending(group => group.Count())
+			.Where(group => group.Count() >= FanClubLevels).OrderByDescending(group => group.Count())
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
 	/// <summary>The mapper whose levels came up most often, beaten, broken or skipped.</summary>
 	public (string Author, List<Level> Levels) HauntingAuthor =>
-		_levels.GroupBy(level => level.Author).Where(group => group.Count() >= _hauntingAuthorMinimumLevels)
+		_levels.GroupBy(level => level.Author).Where(group => group.Count() >= HauntingAuthorMinimumLevels)
 			.OrderByDescending(group => group.Count())
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
 	/// <summary>The mapper whose levels got away most often, not taken at least twice.</summary>
 	public (string Author, List<Level> Levels) MostMissedAuthor =>
 		_levels.Where(level => !level.TargetBeaten && !level.LevelBroken).GroupBy(level => level.Author)
-			.Where(group => group.Count() >= _hauntingAuthorMinimumLevels).OrderByDescending(group => group.Count())
+			.Where(group => group.Count() >= HauntingAuthorMinimumLevels).OrderByDescending(group => group.Count())
 			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
 
 	public int TotalCrashes => _levels.Sum(level => level.Crashes);
@@ -202,7 +202,7 @@ public class RunStatistics
 	/// <summary>The player whose world records the run took most of, four at least.</summary>
 	public (string Holder, List<Level> Levels) MostRobbedHolder =>
 		WorldRecordLevels.GroupBy(level => level.Board.WorldRecordHolderId)
-			.Where(group => group.Count() >= _bountyRecords).OrderByDescending(group => group.Count())
+			.Where(group => group.Count() >= BountyRecords).OrderByDescending(group => group.Count())
 			.Select(group => (Holder: group.First().Board.WorldRecordHolder, Levels: group.ToList())).FirstOrDefault();
 
 	/// <summary>The first Yahtzee of the run, broken levels left out, or none.</summary>
@@ -227,7 +227,7 @@ public class RunStatistics
 			List<Level> levels = WorldRecordLevels.GroupBy(level => level.Board.WorldRecordHolderId)
 				.Select(holder => holder.First()).ToList();
 
-			return levels.Count >= _kleptomancyRecords ? levels : [];
+			return levels.Count >= KleptomancyRecords ? levels : [];
 		}
 	}
 
@@ -310,11 +310,11 @@ public class RunStatistics
 
 	/// <summary>The targets taken by a thousandth of a second or less.</summary>
 	public List<Level> PhotoFinishLevels =>
-		BeatenLevels().Where(level => Math.Round(TargetMargin(level) * 1000d) <= _photoFinishMs).ToList();
+		BeatenLevels().Where(level => Math.Round(TargetMargin(level) * 1000d) <= PhotoFinishMs).ToList();
 
 	/// <summary>The targets taken at least a fifth faster than the author time.</summary>
 	public List<Level> CrushedLevels => BeatenLevels()
-		.Where(level => level.AuthorTime > 0d && level.PersonalBestTime <= level.AuthorTime * _crushedShare).ToList();
+		.Where(level => level.AuthorTime > 0d && level.PersonalBestTime <= level.AuthorTime * CrushedShare).ToList();
 
 	/// <summary>The level the zeepkist went fastest on, anywhere on it.</summary>
 	public Level FastestLevel => _levels.OrderByDescending(level => level.TopSpeedKmh).FirstOrDefault();
@@ -327,7 +327,7 @@ public class RunStatistics
 	public List<Level> ArmsUpLevels => _levels.Where(level => level.ArmsUpSeconds > 0d)
 		.OrderByDescending(level => level.ArmsUpSeconds).ToList();
 
-	/// <summary>The levels the zeepkist spun in the air on, the longest first.</summary>
+	/// <summary>The levels the zeepkist spun on, the longest first.</summary>
 	public List<Level> SpinLevels =>
 		_levels.Where(level => level.SpinSeconds > 0d).OrderByDescending(level => level.SpinSeconds).ToList();
 

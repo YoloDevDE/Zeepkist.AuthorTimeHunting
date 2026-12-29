@@ -75,6 +75,9 @@ public class CommunityWatch : IDisposable
 	/// <summary>The hunt as it stands, or null when the lobby runs no Community Medal Hunt.</summary>
 	public CommunityMessage Message => Hosted == null ? Received : Hosted.Broadcast.Message;
 
+	/// <summary>The rule code of the hunt the lobby's host is setting up, or null while none is.</summary>
+	public string WaitingCode { get; private set; }
+
 	/// <summary>The hunt's last message from the server, or null.</summary>
 	private CommunityMessage Received => IsGone ? null : _message;
 
@@ -217,6 +220,8 @@ public class CommunityWatch : IDisposable
 			return;
 		}
 
+		FollowWaiting(text);
+
 		if (type == _cleared)
 		{
 			MarkCleared();
@@ -248,6 +253,19 @@ public class CommunityWatch : IDisposable
 		KeepGoal(read);
 		LogNews(Received, read);
 		Take(read);
+	}
+
+	/// <summary>Any message but the one of a lobby being set up means the host is no longer at it.</summary>
+	private void FollowWaiting(string text)
+	{
+		string code = CommunityMessage.ReadWaiting(text);
+
+		if (code != null && code != WaitingCode)
+		{
+			Logger.LogInfo($"CommunityWatch: The host is setting up a hunt with the rules {code}.");
+		}
+
+		WaitingCode = code;
 	}
 
 	/// <summary>
@@ -402,6 +420,14 @@ public class CommunityWatch : IDisposable
 	{
 		_message = null;
 		_clearedAt = null;
+
+		// The message of a lobby being set up comes with the join, before the location is the lobby.
+		if (GameStateObserver.IsInOnlineLobby)
+		{
+			return;
+		}
+
+		WaitingCode = null;
 	}
 
 	private void OnBecameRacing()

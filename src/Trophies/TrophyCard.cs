@@ -68,8 +68,10 @@ public static class TrophyCard
 	/// <summary>How much bigger a run's trophy under the pointer or the focus stands over the others.</summary>
 	private const float _zoom = 1.8f;
 
-	/// <summary>What the back of an earned mythic says while Reveal Mythics is off.</summary>
+	/// <summary>What the back of an earned mythic says while Reveal Mythics is off, and when it can be turned over.</summary>
 	private const string _earnedSecret = "Earned - ???";
+
+	private const string _turnNote = "Press to turn it over";
 
 	private static readonly Vector2[] _gem = new Vector2[4];
 
@@ -136,25 +138,30 @@ public static class TrophyCard
 		return pointed ? CardState.Hovered : CardState.Idle;
 	}
 
-	/// <summary>A run's trophy that only shows, coming in by <paramref name="appear" />: no pointer or focus takes it.</summary>
+	/// <summary>
+	///     A run's trophy that only shows, coming in by <paramref name="appear" />: no pointer or focus takes it. This is
+	///     the moment it is handed out, so a mythic shows its face too.
+	/// </summary>
 	public static void DrawStill(ImGui gui, ImRect rect, RunAward award, float appear)
 	{
 		float rise = -rect.H * _rise * (1f - appear);
 		int firstVertex = gui.MeshBuffer.VerticesCount;
 
-		PaintAward(gui, new ImRect(rect.X, rect.Y + rise, rect.W, rect.H), award, 0f);
+		PaintFace(gui, new ImRect(rect.X, rect.Y + rise, rect.W, rect.H), award, 0f);
 		FadeIn(gui, firstVertex, appear);
 	}
 
 	/// <summary>
 	///     A run's trophy under the pointer or the focus, big over <paramref name="anchor" />, its card, and over
-	///     everything else on screen, with all of its text: what the run did and how to earn it.
+	///     everything else on screen, with all of its text: what the run did and how to earn it. A hidden mythic shows its
+	///     back until <paramref name="turned" />, from 0 to 1, has turned it over.
 	/// </summary>
-	public static void ShowAward(ImGui gui, ImRect anchor, RunAward award)
+	public static void ShowAward(ImGui gui, ImRect anchor, RunAward award, float turned)
 	{
 		float width = anchor.W * _zoom;
 		float text = gui.Style.Layout.TextSize * width / Width(gui);
-		ImRect card = Placed(gui, anchor, width, ZoomedHeight(gui, award, width, text));
+		bool back = award.Kind.Hidden && turned < 0.5f;
+		ImRect card = Placed(gui, anchor, width, back ? width * _aspect : ZoomedHeight(gui, award, width, text));
 
 		gui.Canvas.PushOrder(gui.Canvas.GetOrder() + 1);
 		gui.Canvas.PushNoClipRect();
@@ -162,7 +169,10 @@ public static class TrophyCard
 
 		try
 		{
-			PaintZoomed(gui, card, award, text);
+			int firstVertex = gui.MeshBuffer.VerticesCount;
+
+			PaintZoomed(gui, card, award, text, back);
+			Squeeze(gui, firstVertex, card.Center.x, award.Kind.Hidden ? Mathf.Abs(1f - 2f * turned) : 1f);
 		}
 		finally
 		{
@@ -214,20 +224,25 @@ public static class TrophyCard
 		DrawFoot(gui, foot, text, record, fresh);
 	}
 
+	/// <summary>A run's trophy, a hidden mythic by its back.</summary>
+	private static void PaintAward(ImGui gui, ImRect card, RunAward award, float hover)
+	{
+		if (award.Kind.Hidden)
+		{
+			DrawBack(gui, card, gui.Style.Layout.TextSize * card.W / Width(gui), hover, _earnedSecret);
+			return;
+		}
+
+		PaintFace(gui, card, award, hover);
+	}
+
 	/// <summary>
 	///     The face of a run's trophy: its number big where the collection says how to earn it, what the number means
 	///     under it, and where it was earned in the foot.
 	/// </summary>
-	private static void PaintAward(ImGui gui, ImRect card, RunAward award, float hover)
+	private static void PaintFace(ImGui gui, ImRect card, RunAward award, float hover)
 	{
 		float text = gui.Style.Layout.TextSize * card.W / Width(gui);
-
-		if (award.Kind.Hidden)
-		{
-			DrawBack(gui, card, text, hover, _earnedSecret);
-			return;
-		}
-
 		Color32 tier = TrophyCatalog.ColorOf(award.Kind.Tier);
 		ImRect face = DrawFrame(gui, card, tier, hover);
 		float pad = card.W * 0.05f;
@@ -262,12 +277,6 @@ public static class TrophyCard
 	private static float ZoomedHeight(ImGui gui, RunAward award, float width, float text)
 	{
 		float normal = width * _aspect;
-
-		if (award.Kind.Hidden)
-		{
-			return normal;
-		}
-
 		float inset = Mathf.Max(3f, width * 0.025f) + width * 0.05f;
 		float inner = width - inset * 2f;
 		float body = text * _howToSize;
@@ -279,12 +288,12 @@ public static class TrophyCard
 		return Mathf.Max(normal, parts + words + body + inset * 2f);
 	}
 
-	/// <summary>The face of a run's trophy as <see cref="PaintAward" /> has it, with how to earn it under what the run did.</summary>
-	private static void PaintZoomed(ImGui gui, ImRect card, RunAward award, float text)
+	/// <summary>The face of a run's trophy as <see cref="PaintFace" /> has it, with how to earn it under what the run did.</summary>
+	private static void PaintZoomed(ImGui gui, ImRect card, RunAward award, float text, bool back)
 	{
-		if (award.Kind.Hidden)
+		if (back)
 		{
-			DrawBack(gui, card, text, 1f, _earnedSecret);
+			DrawBack(gui, card, text, 1f, _turnNote);
 			return;
 		}
 
@@ -358,6 +367,22 @@ public static class TrophyCard
 		for (int i = firstVertex; i < buffer.VerticesCount; i++)
 		{
 			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * appear);
+		}
+	}
+
+	/// <summary>Everything drawn since <paramref name="firstVertex" /> made narrower around its middle, the way a card turns over.</summary>
+	private static void Squeeze(ImGui gui, int firstVertex, float middle, float width)
+	{
+		if (width >= 1f)
+		{
+			return;
+		}
+
+		ImMeshBuffer buffer = gui.MeshBuffer;
+
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Position.x = middle + (buffer.Vertices[i].Position.x - middle) * width;
 		}
 	}
 

@@ -1,4 +1,5 @@
 using System.IO;
+using AuthorTimeHunting.Trophies;
 using BepInEx;
 using BepInEx.Configuration;
 using Steamworks;
@@ -28,6 +29,8 @@ public static class Developer
 
 	private static bool _showDebugInfo;
 
+	private static bool _showTrophyDebug;
+
 	/// <summary>Whether the player is the mod's author: only then does Devmode show.</summary>
 	public static bool IsAuthor => SteamClient.IsValid && SteamClient.SteamId.Value == _authorSteamId;
 
@@ -52,6 +55,16 @@ public static class Developer
 		get => On && _showDebugInfo;
 		set => _showDebugInfo = value;
 	}
+
+	/// <summary>The window with the numbers behind one trophy while Devmode is on, until the game restarts.</summary>
+	public static bool ShowTrophyDebug
+	{
+		get => On && _showTrophyDebug;
+		set => _showTrophyDebug = value;
+	}
+
+	/// <summary>The trophy that window looks at.</summary>
+	public static TrophyKind DebuggedTrophy { get; set; } = TrophyCatalog.Collectible[0];
 
 	/// <summary>Reads what Devmode kept, before anything of ATH reads its files or binds its settings.</summary>
 	public static void Load(BaseUnityPlugin plugin)

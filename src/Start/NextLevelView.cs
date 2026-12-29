@@ -18,6 +18,9 @@ public class NextLevelView
 
 	public string LevelUid { get; private set; }
 
+	/// <summary>The workshop item the level is in, or 0 when nobody said.</summary>
+	public ulong WorkshopId { get; private set; }
+
 	public string Name { get; private set; }
 
 	public string Author { get; private set; }
@@ -52,6 +55,7 @@ public class NextLevelView
 		return new NextLevelView
 		{
 			LevelUid = level.UID,
+			WorkshopId = level.WorkshopID,
 			Name = level.Name,
 			Author = level.Author,
 			TargetTime = Formatted(settings.HuntTimeOf(settings.Goal, known)),
@@ -62,11 +66,13 @@ public class NextLevelView
 	}
 
 	/// <summary>The next level of a multiplayer hunt as its server message carries it, the times already written out.</summary>
-	public static NextLevelView FromMessage(string uid, string name, string author, string targetTime, string skipTime)
+	public static NextLevelView FromMessage(string uid, string name, string author, string targetTime, string skipTime,
+		ulong workshopId)
 	{
 		return new NextLevelView
 		{
 			LevelUid = uid,
+			WorkshopId = workshopId,
 			Name = name,
 			Author = author,
 			TargetTime = targetTime,

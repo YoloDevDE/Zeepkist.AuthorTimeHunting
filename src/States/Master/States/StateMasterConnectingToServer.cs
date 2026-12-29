@@ -31,6 +31,12 @@ public class StateMasterConnectingToServer : MasterState
 	/// </summary>
 	private static readonly TimeSpan _settleTime = TimeSpan.FromSeconds(3);
 
+	/// <summary>
+	///     How long the game gets to connect back on its own after leaving a lobby. A second connection next to its own
+	///     throws inside the game.
+	/// </summary>
+	private static readonly TimeSpan _gameConnectTime = TimeSpan.FromSeconds(10);
+
 	private readonly CancellationTokenSource _cts = new();
 	private readonly Gamemode _gamemode;
 	private readonly LobbyPurpose _purpose;
@@ -138,21 +144,16 @@ public class StateMasterConnectingToServer : MasterState
 		}
 
 		AthMaster.Services.Loading.Show("Connecting to the lobby server");
-		StartConnecting();
 
-		if (!await Wait.UntilAsync(() => GameStateObserver.IsOnLobbyServer, _timeout, _cts.Token))
+		if (leftLobby && await Wait.UntilAsync(() => GameStateObserver.IsOnLobbyServer, _gameConnectTime, _cts.Token))
 		{
-			return false;
-		}
-
-		if (!leftLobby)
-		{
+			await Task.Delay(_settleTime, _cts.Token);
 			return true;
 		}
 
-		await Task.Delay(_settleTime, _cts.Token);
+		StartConnecting();
 
-		return true;
+		return await Wait.UntilAsync(() => GameStateObserver.IsOnLobbyServer, _timeout, _cts.Token);
 	}
 
 	private void Finish(bool connected)

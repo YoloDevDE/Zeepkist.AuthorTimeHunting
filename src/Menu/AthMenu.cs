@@ -425,8 +425,7 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The title at the top left with the version under it, and Back at the right on a deep page. Under the
-	///     version, in yellow, a warning while ZeepSDK's menu bar has no key.
+	///     The title at the top left with the version under it. Under the version, in yellow, a warning while ZeepSDK's menu bar has no key.
 	/// </summary>
 	private void DrawHeader(ImGui gui, ImRect screen)
 	{
@@ -441,7 +440,6 @@ public class AthMenu : IZeepGUIDrawer
 		UiText.Draw(gui, _title, Color.Zeepkist.Medal.AuthorText, title, text * _titleSize, 0f);
 		DrawByline(gui, title, text);
 		UiText.Left(gui, $"Version {MyPluginInfo.PLUGIN_VERSION}", Color.Style.Text.Muted, crumb);
-		Back(gui, crumb);
 		DrawMenuBarWarning(gui, warning, text);
 	}
 
@@ -525,7 +523,8 @@ public class AthMenu : IZeepGUIDrawer
 
 	/// <summary>
 	///     The pages, one row each, top down. Pointing at a row shows its card; a press enters its page, which then
-	///     holds the menu until Back, B or a press on another row. While a hunt runs, Resume Run stands on top.
+	///     holds the menu until Back, B or a press on another row. While a hunt runs, Resume Run stands on top. Back is
+	///     always in the same place, at the bottom.
 	/// </summary>
 	private void DrawRail(ImGui gui, ImRect screen)
 	{
@@ -538,6 +537,8 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			DrawRailRow(gui, rail, rows.Row(_railRows), page);
 		}
+
+		DrawBack(gui, rows.Rest());
 	}
 
 	/// <summary>
@@ -1101,8 +1102,11 @@ public class AthMenu : IZeepGUIDrawer
 		AthRequests.Start();
 	}
 
-	/// <summary>Back at the right end of the breadcrumb, on an entered page only. The controller has B for it.</summary>
-	private void Back(ImGui gui, ImRect crumb)
+	/// <summary>
+	///     Back at the bottom of the rail, on an entered page only, one step at a time: from a level of a recap to the
+	///     recap, then to History, then to the rail. The controller has B for it.
+	/// </summary>
+	private void DrawBack(ImGui gui, ImRect rest)
 	{
 		if (!_entered)
 		{
@@ -1110,10 +1114,14 @@ public class AthMenu : IZeepGUIDrawer
 		}
 
 		float height = UiMetrics.ButtonHeight(gui);
-		float width = UiWidgets.BackWidth(gui, height);
-		ImRect rect = new(crumb.Right - width, crumb.Y + (crumb.H - height) * 0.5f, width, height);
+		float bottom = Mathf.Min(rest.Y, rest.Top - UiMetrics.Gap(gui) - height);
 
-		if (!UiWidgets.BackButton(gui, rect))
+		if (!UiWidgets.BackButton(gui, new ImRect(rest.X, bottom, rest.W, height)))
+		{
+			return;
+		}
+
+		if (_page == AthMenuPage.Recap && _recap.StepBack())
 		{
 			return;
 		}

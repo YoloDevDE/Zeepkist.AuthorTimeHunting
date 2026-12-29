@@ -58,7 +58,7 @@ public class SettingsPage
 			return false;
 		}
 
-		return _page.Draw(gui, () => DrawSettings(gui, config), "Settings", _nothingPointed);
+		return _page.Draw(gui, () => DrawTabs(gui), () => DrawSettings(gui, config), "Settings", _nothingPointed);
 	}
 
 	/// <summary>B while the prompt is open closes it. False when there was none.</summary>
@@ -74,10 +74,24 @@ public class SettingsPage
 		return true;
 	}
 
-	/// <summary>The tabs, then the settings of the open one in the folder under them.</summary>
+	private void DrawTabs(ImGui gui)
+	{
+		SettingsTab open = _tab;
+
+		_tab = _tabBar.Bar(gui, _tabs, open, tab => tab.ToString());
+
+		if (_tab == open)
+		{
+			return;
+		}
+
+		_page.Forget();
+	}
+
+	/// <summary>The settings of the open tab in the folder under the tabs.</summary>
 	private bool DrawSettings(ImGui gui, PluginConfig config)
 	{
-		_tab = _tabBar.Begin(gui, _tabs, _tab, tab => tab.ToString());
+		_tabBar.Begin(gui);
 
 		bool reset = DrawTab(gui, config);
 

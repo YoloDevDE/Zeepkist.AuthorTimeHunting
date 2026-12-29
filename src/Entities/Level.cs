@@ -9,7 +9,7 @@ namespace AuthorTimeHunting.Entities;
 public class Level
 {
 	/// <summary>A finish this slow at most, yet a world record, on a level this long at least, is a Riolu.</summary>
-	private const double _rioluTopKmh = 20d;
+	public const double RioluTopKmh = 20d;
 
 	private const float _rioluMinSeconds = 10f;
 
@@ -17,12 +17,6 @@ public class Level
 
 	/// <summary>How long the zeepkist has been in the air in this go, 0 while a wheel is down.</summary>
 	private double _airborneFor;
-
-	/// <summary>The fastest the attempt being driven has gone.</summary>
-	private double _attemptTopSpeedKmh;
-
-	/// <summary>Whether the attempt being driven has steered, braked or put the arms up.</summary>
-	private bool _attemptTouched;
 
 	/// <summary>How long the zeepkist has been on exactly two wheels in this go.</summary>
 	private double _twoWheelsFor;
@@ -134,10 +128,15 @@ public class Level
 
 	public int WheelsLost { get; private set; }
 
+	/// <summary>The fastest this attempt went so far, and whether the player steered, braked or raised the arms in it.</summary>
+	public double AttemptTopSpeedKmh { get; private set; }
+
+	public bool AttemptTouched { get; private set; }
+
 	/// <summary>The fastest the zeepkist went on this level, anywhere on it.</summary>
 	public double TopSpeedKmh { get; private set; }
 
-	/// <summary>How long the arms were up on this level, and how long the zeepkist spun in the air.</summary>
+	/// <summary>How long the arms were up on this level, and how long the zeepkist spun.</summary>
 	public double ArmsUpSeconds { get; private set; }
 
 	public double SpinSeconds { get; private set; }
@@ -458,8 +457,8 @@ public class Level
 	/// </summary>
 	public void SealAttempt()
 	{
-		_attemptTopSpeedKmh = 0d;
-		_attemptTouched = false;
+		AttemptTopSpeedKmh = 0d;
+		AttemptTouched = false;
 		BestSplits = BestSplits.Best(AttemptSplits);
 		AttemptSplits = SplitSet.Empty;
 	}
@@ -489,8 +488,8 @@ public class Level
 		LongestAirSeconds = Math.Max(LongestAirSeconds, _airborneFor);
 		_twoWheelsFor = sample.GroundedWheels == 2 ? _twoWheelsFor + seconds : 0d;
 		LongestTwoWheelSeconds = Math.Max(LongestTwoWheelSeconds, _twoWheelsFor);
-		_attemptTopSpeedKmh = Math.Max(_attemptTopSpeedKmh, sample.SpeedKmh);
-		_attemptTouched |= sample.Touched;
+		AttemptTopSpeedKmh = Math.Max(AttemptTopSpeedKmh, sample.SpeedKmh);
+		AttemptTouched |= sample.Touched;
 		AirSeconds += sample.Airborne ? seconds : 0d;
 		DistanceMeters += sample.SpeedKmh / 3.6d * seconds;
 		WheelSeconds[Math.Min(Math.Max(sample.GroundedWheels, 0), 4)] += seconds;
@@ -504,11 +503,11 @@ public class Level
 	/// </summary>
 	public void NoteFinish(float time, int wheelsLeft)
 	{
-		HandsFreeFinish |= !_attemptTouched;
-		FirstAttemptFinish |= Attempt == 1 && PersonalBestTime < 0 && _attemptTouched;
+		HandsFreeFinish |= !AttemptTouched;
+		FirstAttemptFinish |= Attempt == 1 && PersonalBestTime < 0 && AttemptTouched;
 		FinishedWithoutWheels |= wheelsLeft == 0;
 		RioluFinish |= Board != null && Board.WorldRecordTime > 0f && time < Board.WorldRecordTime &&
-		               time > _rioluMinSeconds && _attemptTopSpeedKmh <= _rioluTopKmh;
+		               time > _rioluMinSeconds && AttemptTopSpeedKmh <= RioluTopKmh;
 	}
 
 	/// <summary>The finish crossed with a checkpoint missed. A level without checkpoints cannot miss one.</summary>

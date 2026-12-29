@@ -25,9 +25,6 @@ public class CommunityBroadcast
 {
 	private const string _chatName = "ATH";
 
-	/// <summary>How much of the lobby has to vote to skip a level. The server's own default is everyone.</summary>
-	private const int _votePercent = 50;
-
 	/// <summary>How many of the players who took the level the server message names; the rest is a count.</summary>
 	private const int _levelNameCount = 5;
 
@@ -83,10 +80,28 @@ public class CommunityBroadcast
 	/// <summary>The championship points are the hunt's, not the lobby's own.</summary>
 	private bool _ownsPoints;
 
+	/// <summary>How much of the lobby the server was last told has to vote, in percent; 0 before the first time.</summary>
+	private int _votePercent;
+
 	public CommunityBroadcast(CommunityCtx ctx, string ruleCode)
 	{
 		_ctx = ctx;
 		_ruleCode = ruleCode;
+	}
+
+	/// <summary>
+	///     How much of the lobby has to vote to skip a level, in percent, by how many are in it. The server's own default
+	///     is everyone.
+	/// </summary>
+	public static int VotePercent
+	{
+		get
+		{
+			PluginConfig config = Plugin.Instance.MyConfig;
+			bool big = ZeepkistNetwork.PlayerList.Count >= config.BigLobbyPlayers.Value;
+
+			return big ? config.BigLobbyVotes.Value : config.SmallLobbyVotes.Value;
+		}
 	}
 
 	/// <summary>The hunt as it stands, which the host's own HUD goes by without waiting for the server. Null before the first level.</summary>
@@ -102,7 +117,7 @@ public class CommunityBroadcast
 		ZeepkistNetwork.CustomLeaderBoard_SetSmallLeaderboardSortingMethod(false);
 		_ownsPoints = true;
 		SyncPoints();
-		OpenVotes();
+		FollowVotes();
 		NameLobby();
 
 		if (_ctx.Settings.HasTeams)
@@ -211,6 +226,7 @@ public class CommunityBroadcast
 	public void Refresh(NextLevelView next)
 	{
 		GreetNewcomers();
+		FollowVotes();
 		Message = Current(next);
 		Send(Message);
 	}
@@ -749,16 +765,23 @@ public class CommunityBroadcast
 		Logger.LogInfo($"CommunityBroadcast: The lobby is named '{lobby.Name}'.");
 	}
 
-	/// <summary>Lets the lobby vote a level away with the game's own vote skip, which the server counts.</summary>
-	private static void OpenVotes()
+	/// <summary>
+	///     Lets the lobby vote a level away with the game's own vote skip, which the server counts. It is only told
+	///     again when the votes needed change.
+	/// </summary>
+	private void FollowVotes()
 	{
-		if (!Plugin.Instance.MyConfig.EnableVoteSkip.Value)
+		int percent = VotePercent;
+
+		if (!Plugin.Instance.MyConfig.EnableVoteSkip.Value || percent == _votePercent)
 		{
 			return;
 		}
 
+		_votePercent = percent;
 		SendCommand("/vs on");
-		SendCommand($"/vs % {_votePercent}");
+		SendCommand($"/vs % {percent}");
+		Logger.LogInfo($"CommunityBroadcast: A vote skip takes {percent}% of the {ZeepkistNetwork.PlayerList.Count} players.");
 	}
 
 	private static void SendCommand(string command)

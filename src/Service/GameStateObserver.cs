@@ -31,9 +31,6 @@ public class GameStateObserver
 	/// <summary>The zeepkist state in which the arms-up key pitches the zeepkist instead.</summary>
 	private const int _flyingState = 3;
 
-	/// <summary>How fast a zeepkist turns around itself before ZeepStyle plays its "oiia", in degrees a second.</summary>
-	private const float _oiiaDegreesPerSecond = 600f;
-
 	/// <summary>How far the wheels may turn, in degrees, before a hands-free attempt counts as steered.</summary>
 	private const float _handsFreeDegrees = 0.5f;
 
@@ -241,8 +238,8 @@ public class GameStateObserver
 	}
 
 	/// <summary>
-	///     What the player's zeepkist does this frame: how fast it goes, whether the arms are up, whether it spins in
-	///     the air. Null while there is none, or it is wrecked.
+	///     What the player's zeepkist does this frame: how fast it goes, whether the arms are up, how fast it
+	///     spins. Null while there is none, or it is wrecked.
 	/// </summary>
 	public static DrivingSample CurrentDriving
 	{
@@ -268,8 +265,7 @@ public class GameStateObserver
 			float speedKmh = car.GetRB().velocity.magnitude * _speedToKmh;
 			bool touched = SteerDegrees(car, speedKmh) > _handsFreeDegrees || car.GetBrakeHeld() || car.GetArmsUpHeld();
 
-			return new DrivingSample(speedKmh, armsUp, grounded,
-				grounded == 0 && spin >= _oiiaDegreesPerSecond, GameSurfaces.UnderWheels(car), touched);
+			return new DrivingSample(speedKmh, armsUp, grounded, spin, GameSurfaces.UnderWheels(car), touched);
 		}
 	}
 

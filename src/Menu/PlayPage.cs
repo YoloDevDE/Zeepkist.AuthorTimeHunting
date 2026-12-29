@@ -73,6 +73,9 @@ public class PlayPage
 	/// <summary>How tall Start Hunt is, in button heights. Tall enough for its word and why it is gray.</summary>
 	private const float _startRows = 2.4f;
 
+	/// <summary>How big a headline in a tab is, as a multiple of the theme's text.</summary>
+	private const float _headlineSize = 1.4f;
+
 	private const int _clockStartMs = 3600000;
 
 	private const int _clockPenaltyMs = 300000;
@@ -87,9 +90,13 @@ public class PlayPage
 	private const int _longestCode = 200;
 
 	private const string _endDescription =
-		"Time reached: the clock runs out. X Medals: enough medals are taken. X Levels: enough levels are played. More "
-		+ "than one can be on, and the first one reached ends the hunt. No Limit: it runs until you end it, or its "
-		+ "playlist is through.";
+		"Check as many as you like: the first one reached ends the hunt. Time reached: the clock runs out. X Medals: "
+		+ "enough medals are taken. X Levels: enough levels are played.";
+
+	private const string _endlessDescription =
+		"Turns the other three off: the hunt runs until you end it, or its playlist is through.";
+
+	private const string _endHint = "Pick one or more. The first one reached ends the hunt.";
 
 	/// <summary>The level pools step 4 offers, in the order of their cards.</summary>
 	private static readonly LevelPool[] _pools =
@@ -120,7 +127,8 @@ public class PlayPage
 	/// <summary>The modes whose card shows the mod's official picture: the hunt as the picture shows it.</summary>
 	private static readonly string[] _officialPictureModes = ["normal", "classic"];
 
-	private static readonly HuntEnd[] _huntEnds = [HuntEnd.Time, HuntEnd.Medals, HuntEnd.Levels, HuntEnd.Never];
+	/// <summary>What can end a hunt, together or alone. Without any of them it has no limit.</summary>
+	private static readonly HuntEnd[] _huntEnds = [HuntEnd.Time, HuntEnd.Medals, HuntEnd.Levels];
 
 	private static readonly PenaltyExtra[] _penaltyExtras =
 		[PenaltyExtra.None, PenaltyExtra.MedalTime, PenaltyExtra.TimeLeft, PenaltyExtra.TimePassed];
@@ -154,6 +162,8 @@ public class PlayPage
 	private readonly UiDescribedPage _setupPage = new();
 
 	private readonly UiTabs _setupTabBar = new();
+
+	private readonly SetupSummary _summary = new();
 
 	/// <summary>What the player changed in the setup since it opened, null before that.</summary>
 	private SetupHistory _history;
@@ -258,9 +268,13 @@ public class PlayPage
 
 		Gamemode mode = registry.Current();
 
-		bool start = _setupPage.Draw(gui, () => DrawSetup(gui, registry), mode.DisplayName, mode.Description);
+		_setupPage.About = (TabName(_setupTab), TabNote(_setupTab));
 
-		SetupSummary.Draw(gui, _setupPage.Below, mode.DisplayName, registry.CodeOf(registry.Setup), SummaryRows(registry.Setup));
+		bool start = _setupPage.Draw(gui, () => DrawSetupHeader(gui), () => DrawSetup(gui, registry), mode.DisplayName,
+			mode.Description);
+
+		_summary.Draw(gui, _setupPage.Below, mode.DisplayName, registry.CodeOf(registry.Setup), registry.Setup,
+			SummaryRows(registry.Setup));
 
 		return start;
 	}
@@ -1237,20 +1251,8 @@ public class PlayPage
 	/// <returns>True when Start Hunt was held and the hunt can start.</returns>
 	private bool DrawSetup(ImGui gui, GamemodeRegistry registry)
 	{
+		_setupTabBar.Begin(gui);
 		DrawUnfinishedRun(gui);
-		FollowChanges(gui);
-		DrawSetupTools(gui);
-
-		SetupTab open = _setupTab;
-
-		_setupTab = _setupTabBar.Begin(gui, _setupTabs, open,
-			tab => tab == SetupTab.Save ? "Save & Play" : tab.ToString());
-
-		if (_setupTab != open)
-		{
-			_history.Settle();
-		}
-
 		DrawRoomy(gui, () => DrawSetupTab(gui, registry));
 		_setupTabBar.End(gui);
 
@@ -1264,6 +1266,46 @@ public class PlayPage
 		EligibleTrophies.Draw(gui, registry.Setup, _setupTrophyColumns);
 
 		return start;
+	}
+
+	/// <summary>What stays over the setup while it scrolls: the tools and the tabs.</summary>
+	private void DrawSetupHeader(ImGui gui)
+	{
+		FollowChanges(gui);
+		DrawSetupTools(gui);
+
+		SetupTab open = _setupTab;
+
+		_setupTab = _setupTabBar.Bar(gui, _setupTabs, open, TabName);
+
+		if (_setupTab == open)
+		{
+			return;
+		}
+
+		_history.Settle();
+		_setupPage.Forget();
+	}
+
+	private static string TabName(SetupTab tab)
+	{
+		return tab == SetupTab.Save ? "Save & Play" : tab.ToString();
+	}
+
+	/// <summary>What a tab is for, on the card that always shows beside it.</summary>
+	private static string TabNote(SetupTab tab)
+	{
+		return tab switch
+		{
+			SetupTab.Presets => "Presets are ready-made gamemodes. Pick one to start from, then change what you like on the "
+			                    + "other tabs.",
+			SetupTab.Players => "Who hunts: you alone or a whole lobby, in which teams, and when the lobby moves on.",
+			SetupTab.Levels => "Which levels come up: random ones, or a playlist of yours.",
+			SetupTab.Target => "The medal that wins a level.",
+			SetupTab.Clock => "When the hunt ends, how its clock runs, and what stops it.",
+			SetupTab.Skips => "Which skips are free, and what the others cost.",
+			_ => "Keep your gamemode under a name, share its code, or start it right away."
+		};
 	}
 
 	/// <summary>Keeps each change for Undo, a dragged slider or a typed number once it is let go. Ctrl+Z and Ctrl+Y work too.</summary>
@@ -1368,13 +1410,13 @@ public class PlayPage
 		}
 	}
 
-	/// <summary>Who plays, then the rules that say something about this setup.</summary>
+	/// <summary>Who plays, then the rules that say something about this setup. The target stands over them.</summary>
 	private static List<ReportRow> SummaryRows(RunSettings setup)
 	{
 		return
 		[
-			new ReportRow("Players", PlayersText(setup)),
-			.. RuleRows.Of(setup).Where(row => row.Value != "-")
+			new ReportRow(RuleRows.PlayersLabel, PlayersText(setup)),
+			.. RuleRows.Of(setup).Where(row => row.Value != "-" && row.Label != RuleRows.TargetLabel)
 		];
 	}
 
@@ -1571,14 +1613,12 @@ public class PlayPage
 	/// </summary>
 	private void DrawPresetList(ImGui gui, GamemodeRegistry registry)
 	{
+		Headline(gui, "Choose a Preset", "Point at one to read how it plays, click it to start from it.");
+
 		if (RoomyRow(gui, !registry.Setup.SameRules(Preset), () => DrawPresetName(gui, registry)))
 		{
 			registry.Pick(registry.Selected);
 		}
-
-		Section(gui, "RULE CODE");
-		RoomyRow(gui, false, () => DrawCodeInput(gui, registry));
-		DrawSavedList(gui, registry);
 
 		foreach (GamemodeGroup group in registry.Groups.Where(group => group.Variants.Count > 0))
 		{
@@ -1586,6 +1626,20 @@ public class PlayPage
 			RoomyRow(gui, false, () => DrawGrid(gui, group.Variants, UiMetrics.ButtonHeight(gui), _modeColumns,
 				(rect, preset) => DrawPresetOption(gui, registry, rect, preset)));
 		}
+
+		Headline(gui, "Or Use Your Own", "A gamemode you saved, or somebody's rule code.");
+		DrawSavedList(gui, registry);
+		Section(gui, "RULE CODE");
+		RoomyRow(gui, false, () => DrawCodeInput(gui, registry));
+	}
+
+	/// <summary>A big title in a tab with a line under it, for what the rows after it have in common.</summary>
+	private static void Headline(ImGui gui, string title, string note)
+	{
+		gui.AddSpacing(UiMetrics.Gap(gui) * 2f);
+		UiText.Draw(gui, title, Color.Style.Text.Strong, UiMetrics.Row(gui, _headlineSize),
+			gui.Style.Layout.TextSize * _headlineSize, 0f);
+		UiText.Paragraph(gui, note, Color.Style.Text.Muted);
 	}
 
 	/// <summary>Every saved setup as a row to load or delete it. Nothing while there is none.</summary>
@@ -1611,10 +1665,10 @@ public class PlayPage
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect label = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect value);
 
-		UiText.Left(gui, "Starts From", Color.Style.Text.Muted, label);
+		UiText.Left(gui, "Your Preset", Color.Style.Text.Muted, label);
 		UiText.Left(gui, registry.Selected.DisplayName, Color.Style.Text.Strong, value);
-		UiFields.Describe(gui, row, "Presets", "Pick the preset your gamemode starts from, or use a rule code, then change "
-		                                       + "what you like on the other tabs. The arrow puts every rule back to the preset's.");
+		UiFields.Describe(gui, row, "Your Preset", "The preset your gamemode starts from. Once you changed a rule, the arrow "
+		                                           + "puts every rule back to the preset's.");
 	}
 
 	/// <summary>The preset in use is checked in its group's color, the others are gray.</summary>
@@ -1623,6 +1677,8 @@ public class PlayPage
 	{
 		bool selected = preset == registry.Selected;
 		Color32 accent = selected ? GroupAccent(registry, registry.GroupOf(preset)) : Color.Style.Action.Restart;
+
+		UiFields.Describe(gui, rect, preset.DisplayName, preset.Description);
 
 		if (!UiWidgets.IconButton(gui, rect, selected ? UiIcon.Check : UiIcon.Sliders, preset.DisplayName, accent))
 		{
@@ -2188,6 +2244,7 @@ public class PlayPage
 			ResetEnds(setup);
 		}
 
+		UiText.Paragraph(gui, _endHint, Color.Style.Text.Muted);
 		gui.BeginIndent();
 		DrawRows(gui, setup, setup.EndTargets > 0, rules => rules.EndTargets = Number(gui, "Medals",
 			RuleNumbers.EndTargets, EndCount(rules.EndTargets), _endCountStart, _endCounts, count => count.ToString(),
@@ -2196,10 +2253,35 @@ public class PlayPage
 		gui.EndIndent();
 	}
 
+	/// <summary>The ends as checkboxes, as they go together, and under them No Limit, which clears them all.</summary>
 	private static void DrawEnds(ImGui gui, RunSettings setup)
 	{
-		PressEnd(setup, UiFields.Toggles(gui, "Hunt Ends After", _huntEnds, end => Ends(setup, end), EndName,
-			_endDescription));
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect label = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect ends);
+		ImRect second = UiMetrics.ButtonRow(gui);
+		ImRect or = second.TakeLeft(UiMetrics.LabelWidth(second.W), out ImRect endless);
+
+		UiText.Left(gui, "Hunt Ends After", Color.Style.Text.Muted, label);
+		UiText.Left(gui, "or", Color.Style.Text.Muted, or);
+
+		for (int index = 0; index < _huntEnds.Length; index++)
+		{
+			DrawEndBox(gui, UiWidgets.Column(gui, ends, index, _huntEnds.Length), setup, _huntEnds[index], _endDescription);
+		}
+
+		DrawEndBox(gui, UiWidgets.Column(gui, endless, 0, _huntEnds.Length), setup, HuntEnd.Never, _endlessDescription);
+	}
+
+	private static void DrawEndBox(ImGui gui, ImRect rect, RunSettings setup, HuntEnd end, string description)
+	{
+		bool on = Ends(setup, end);
+
+		if (UiFields.Toggle(gui, rect, EndName(end), on, description) == on)
+		{
+			return;
+		}
+
+		PressEnd(setup, end);
 	}
 
 	private static void ResetEnds(RunSettings setup)
@@ -2259,14 +2341,9 @@ public class PlayPage
 	}
 
 	/// <summary>A pressed end switches on or off. Never switches every other one off.</summary>
-	private static void PressEnd(RunSettings setup, int pressed)
+	private static void PressEnd(RunSettings setup, HuntEnd pressed)
 	{
-		if (pressed < 0)
-		{
-			return;
-		}
-
-		switch (_huntEnds[pressed])
+		switch (pressed)
 		{
 			case HuntEnd.Medals:
 				setup.EndTargets = setup.EndTargets > 0 ? 0 : _endCountStart;

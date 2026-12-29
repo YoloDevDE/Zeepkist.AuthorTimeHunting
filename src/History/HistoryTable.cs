@@ -1,5 +1,7 @@
+using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
+using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
 
@@ -15,6 +17,9 @@ public static class HistoryTable
 
 	/// <summary>How tall a run's tile is, in rows.</summary>
 	private const float _rowSize = 1.3f;
+
+	/// <summary>The line of trophies under a run's columns, in rows; a run without any has none.</summary>
+	private const float _trophyRows = 1f;
 
 	private static readonly float[] _weights = [0.22f, 0.3f, 0.24f, 0.1f, 0.14f];
 
@@ -32,12 +37,15 @@ public static class HistoryTable
 
 	public static bool Row(ImGui gui, HistoryRow record, MedalArt medals)
 	{
-		ImRect tile = UiMetrics.Row(gui, _rowSize);
+		bool hasTrophies = record.Trophies.Count > 0;
+		ImRect tile = UiMetrics.Row(gui, hasTrophies ? _rowSize + _trophyRows : _rowSize);
 
-		gui.Canvas.Rect(tile, Color.Style.Surface.Tile, tile.H * 0.2f);
+		gui.Canvas.Rect(tile, Color.Style.Surface.Tile, gui.GetRowHeight() * 0.25f);
 
 		bool clicked = UiWidgets.Clickable(gui, tile);
-		ImRect row = Inner(gui, tile);
+		ImRect inner = Inner(gui, tile);
+		float height = gui.GetRowHeight() * _rowSize;
+		ImRect row = new(inner.X, inner.Top - height, inner.W, height);
 		Color32 when = record.IsCurrent ? Color.Style.Status.Positive : Color.Style.Text.Default;
 
 		UiText.Left(gui, record.When, when, Cell(row, 0));
@@ -45,6 +53,8 @@ public static class HistoryTable
 		DrawMedals(gui, Cell(row, 2), record, medals);
 		UiText.Right(gui, record.Levels, Color.Style.Text.Default, Cell(row, 3), gui.Style.Layout.TextSize);
 		UiText.Right(gui, record.Driven, Color.Style.Text.Default, Cell(row, 4), gui.Style.Layout.TextSize);
+		TrophyStrip.Draw(gui, new ImRect(inner.X, inner.Y + gui.GetRowHeight() * _trophyRows * 0.2f, inner.W,
+			gui.GetRowHeight() * _trophyRows * 0.8f), record.Trophies);
 
 		return clicked;
 	}

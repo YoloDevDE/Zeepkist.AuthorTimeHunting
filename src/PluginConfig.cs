@@ -28,6 +28,15 @@ public class PluginConfig
 
 	public const int MaxAutostartSeconds = 600;
 
+	/// <summary>How much of the lobby a vote skip can ask for, in percent, and from how many players a lobby can be a big one.</summary>
+	public const int MinVotePercent = 5;
+
+	public const int MaxVotePercent = 100;
+
+	public const int MinBigLobby = 2;
+
+	public const int MaxBigLobby = 64;
+
 	/// <summary>How far a HUD window or the Stopwatch may move from its place, in pixels, either way.</summary>
 	public const int MaxOffset = 6000;
 
@@ -332,8 +341,21 @@ public class PluginConfig
 			+ "level. Off: the hunt moves the lobby on to its own next level.");
 
 		EnableVoteSkip = config.Bind("Community", "Enable Vote Skip", true,
-			"Turns on the game's own vote skip when you start a Community Medal Hunt, so half the lobby can vote a "
-			+ "level away. Off: the lobby keeps the vote skip it has.");
+			"Turns on the game's own vote skip when you start a multiplayer hunt, so the lobby can vote a level away. "
+			+ "Off: the lobby keeps the vote skip it has.");
+
+		SmallLobbyVotes = config.Bind("Community", "Votes Needed in a Small Lobby", 100,
+			new ConfigDescription("How much of a small lobby has to vote to skip a level, in percent.",
+				new AcceptableValueRange<int>(MinVotePercent, MaxVotePercent)));
+
+		BigLobbyVotes = config.Bind("Community", "Votes Needed in a Big Lobby", 50,
+			new ConfigDescription("How much of a big lobby has to vote to skip a level, in percent.",
+				new AcceptableValueRange<int>(MinVotePercent, MaxVotePercent)));
+
+		BigLobbyPlayers = config.Bind("Community", "Big Lobby From", 6,
+			new ConfigDescription("How many players make a lobby a big one. The votes needed follow at once when someone "
+			                      + "joins or leaves.",
+				new AcceptableValueRange<int>(MinBigLobby, MaxBigLobby)));
 
 		HideServerMessage = config.Bind("Community", "Hide Server Message", true,
 			"Hides a Community Medal Hunt's server message while ATH draws the hunt itself.");
@@ -555,6 +577,12 @@ public class PluginConfig
 	public ConfigEntry<bool> CountManualLevels { get; }
 
 	public ConfigEntry<bool> EnableVoteSkip { get; }
+
+	public ConfigEntry<int> SmallLobbyVotes { get; }
+
+	public ConfigEntry<int> BigLobbyVotes { get; }
+
+	public ConfigEntry<int> BigLobbyPlayers { get; }
 
 	public ConfigEntry<bool> HideServerMessage { get; }
 

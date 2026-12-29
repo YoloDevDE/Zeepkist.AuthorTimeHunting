@@ -7,22 +7,41 @@ namespace AuthorTimeHunting.History;
 /// <summary>A run's rules as short label and value rows, for the RULES card of the recap.</summary>
 public static class RuleRows
 {
+	public const string PlayersLabel = "Players";
+
+	public const string TargetLabel = "Target";
+
+	public const string ClockLabel = "Clock";
+
+	public const string TimeGainLabel = "Time gain";
+
+	public const string EndsAfterLabel = "Ends after";
+
+	public const string LevelsLabel = "Levels";
+
+	public const string AttemptsLabel = "Attempts";
+
+	public const string PerSkipLabel = "Per skip";
+
+	public const string FreeSkipsLabel = "Free skips";
+
 	public static List<ReportRow> Of(RunSettings settings)
 	{
 		return
 		[
-			new ReportRow("Target", Target(settings)),
-			new ReportRow("Clock", Clock(settings)),
-			new ReportRow("Time gain", TimeGain(settings)),
-			new ReportRow("Ends after", EndsAfter(settings)),
-			new ReportRow("Levels", Levels(settings)),
-			new ReportRow("Attempts", settings.AttemptLimit > 0 ? $"{settings.AttemptLimit} per level" : "unlimited"),
-			new ReportRow("Per skip", PerSkip(settings)),
-			new ReportRow("Free skips", settings.SkipsCost ? settings.FreeSkips.ToString() : "every skip")
+			new ReportRow(TargetLabel, Target(settings)),
+			new ReportRow(ClockLabel, Clock(settings)),
+			new ReportRow(TimeGainLabel, TimeGain(settings)),
+			new ReportRow(EndsAfterLabel, EndsAfter(settings)),
+			new ReportRow(LevelsLabel, Levels(settings)),
+			new ReportRow(AttemptsLabel, settings.AttemptLimit > 0 ? $"{settings.AttemptLimit} per level" : "unlimited"),
+			new ReportRow(PerSkipLabel, PerSkip(settings)),
+			new ReportRow(FreeSkipsLabel, settings.SkipsCost ? settings.FreeSkips.ToString() : "every skip")
 		];
 	}
 
-	private static string Target(RunSettings settings)
+	/// <summary>The medal to beat, and what counts when nobody has it or a time ties it.</summary>
+	public static string Target(RunSettings settings)
 	{
 		string ties = GamemodeRules.Ties(settings) == null ? "" : ", ties lose";
 

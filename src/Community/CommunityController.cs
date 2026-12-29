@@ -47,6 +47,7 @@ public class CommunityController : StateMachineBase
 		services.Watch.Cleared += Broadcast.Resend;
 		services.Watch.Arrived += Broadcast.Confirm;
 		services.Playlist.ForeignLevelFound += OnForeignLevelFound;
+		services.GameState.StoppedRacing += OnStoppedRacing;
 		_behaviour = TickBehaviour.Create(nameof(CommunityController), Tick);
 	}
 
@@ -85,6 +86,7 @@ public class CommunityController : StateMachineBase
 		Services.Watch.Cleared -= Broadcast.Resend;
 		Services.Watch.Arrived -= Broadcast.Confirm;
 		Services.Playlist.ForeignLevelFound -= OnForeignLevelFound;
+		Services.GameState.StoppedRacing -= OnStoppedRacing;
 		Info.Dispose();
 
 		if (_behaviour == null)
@@ -272,6 +274,17 @@ public class CommunityController : StateMachineBase
 		               + $"the hunt is on '{Ctx.LevelName}' at {Ctx.PlaylistIndex}, next up "
 		               + $"'{Lineup.NextLevel?.Name}' at {Lineup.NextIndex}.");
 		Current?.OnLevelLoaded(loaded, index);
+	}
+
+	/// <summary>The race stopped while the hunt was still on the level: a level the host picked by hand is named to everyone.</summary>
+	private void OnStoppedRacing()
+	{
+		if (!Racing || !Lineup.TakePick())
+		{
+			return;
+		}
+
+		Broadcast.NextLevel(Lineup.Upcoming());
 	}
 
 	private void OnPlayerJoined(ZeepkistNetworkPlayer player)

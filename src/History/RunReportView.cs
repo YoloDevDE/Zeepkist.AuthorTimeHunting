@@ -377,10 +377,18 @@ public class RunReportView
 				record.Penalties,
 				record.LevelsPlayed.ToString(),
 				TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString(),
-				i == 0);
+				i == 0,
+				TrophiesOf(record));
 		}
 
 		return rows;
+	}
+
+	private static List<TrophyKind> TrophiesOf(RunRecord record)
+	{
+		return (record.Awards ?? []).Select(award => TrophyCatalog.Named(award.Title, award.Fun))
+			.Where(kind => kind.Tier != TrophyTier.Stats).OrderByDescending(kind => kind.Tier).ThenBy(kind => kind.Title)
+			.ToList();
 	}
 
 	private static LevelRow ToRow(Level level, int index)

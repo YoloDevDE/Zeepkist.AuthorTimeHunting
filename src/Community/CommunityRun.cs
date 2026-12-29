@@ -16,6 +16,7 @@ using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 using ZeepkistClient;
+using ZeepkistNetworking;
 using ZeepSDK.Chat;
 using ZeepSDK.Level;
 using ZeepSDK.PhotoMode;
@@ -102,6 +103,9 @@ public class CommunityRun : IHuntRun
 
 	/// <summary>The code of the host's rules, or null until a message had it.</summary>
 	private string _ruleCode;
+
+	/// <summary>The level a guest last fetched ahead, so each is asked for once.</summary>
+	private string _fetchedUid;
 
 	/// <summary>The team's score as the hunt's message last had it: a rise during a level is the team taking it.</summary>
 	private int _teamScore;
@@ -493,6 +497,7 @@ public class CommunityRun : IHuntRun
 		FollowTeam(message);
 		FollowPrice(message);
 		NoteLobby(message);
+		FetchNext(message);
 
 		if (message.Overtime && !Ctx.Overtime)
 		{
@@ -510,6 +515,32 @@ public class CommunityRun : IHuntRun
 		Logger.LogInfo($"CommunityRun: The hunt is over with {message.TeamScore} for the lobby, {message.Result}.");
 		Ctx.CurrentLevel?.Stop();
 		Finish(message);
+	}
+
+	/// <summary>
+	///     A guest's game has no playlist to fetch the next level from, so the host's message names its workshop item:
+	///     its picture shows between the levels, and it loads without a wait.
+	/// </summary>
+	private void FetchNext(CommunityMessage message)
+	{
+		NextLevelView next = message.Next;
+
+		if (Hunt != null || next == null || next.WorkshopId == 0UL || next.LevelUid == _fetchedUid)
+		{
+			return;
+		}
+
+		_fetchedUid = next.LevelUid;
+		Fetch(next.LevelUid, next.Name, next.WorkshopId);
+	}
+
+	private void Fetch(string levelUid, string name, ulong workshopId)
+	{
+		Logger.LogInfo($"CommunityRun: Fetching '{name}' (UID {levelUid}, workshop {workshopId}) and its picture.");
+		_services.WorkshopDownloads.EnsureDownloaded(new OnlineZeeplevel
+		{
+			UID = levelUid, Name = name, WorkshopID = workshopId
+		});
 	}
 
 	/// <summary>The host's rule code tells which levels the hunt draws, which some trophies ask for.</summary>
@@ -895,6 +926,20 @@ public class CommunityRun : IHuntRun
 		_penaltyMs = message.PenaltyMs;
 		Ctx.StartSharedLevel(LevelApi.CurrentLevel, message.TargetTime, message.SkipTime);
 		_ = _services.GraphQL.LoadBoardAsync(Ctx.CurrentLevel);
+		FetchCurrent();
+	}
+
+	/// <summary>A guest's first level was never the next one, so its picture is fetched as it is raced.</summary>
+	private void FetchCurrent()
+	{
+		ulong workshopId = ZeepkistNetwork.CurrentLobby?.WorkshopID ?? 0UL;
+
+		if (Hunt != null || workshopId == 0UL || Ctx.CurrentLevel.LevelUid == _fetchedUid)
+		{
+			return;
+		}
+
+		Fetch(Ctx.CurrentLevel.LevelUid, Ctx.CurrentLevel.Name, workshopId);
 	}
 
 	/// <summary>

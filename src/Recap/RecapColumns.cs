@@ -18,10 +18,8 @@ public class RecapColumns
 	/// <summary>How much of the page's width the left column takes.</summary>
 	private const float _sideShare = 0.26f;
 
-	/// <summary>How tall Back is in the left column, in rows, and how much of the column's width it takes.</summary>
-	private const float _backRows = 1.4f;
-
-	private const float _backShare = 0.5f;
+	/// <summary>How tall a button in the left column is, in rows.</summary>
+	private const float _buttonRows = 1.4f;
 
 	private readonly ResultsScreen _results;
 
@@ -75,8 +73,7 @@ public class RecapColumns
 	}
 
 	/// <summary>
-	///     When and what the run was and what it came to, Show Recap, Share, Copy Code, and Back while a level or a
-	///     trophy's levels are open: they stay here while the page scrolls.
+	///     When and what the run was and what it came to, Show Recap, Share and Copy Code: they stay here while the page scrolls.
 	/// </summary>
 	private void DrawSide(ImGui gui, ImRect side)
 	{
@@ -88,11 +85,9 @@ public class RecapColumns
 		UiText.Draw(gui, _report.Kicker, Color.Style.Text.Muted, rows.Row(1f), text, 0f);
 		UiText.Draw(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, rows.Row(1.2f), text * 1.2f, 0f);
 		rows.Space(1f);
-		DrawShowRecap(gui, rows.Row(_backRows));
+		DrawShowRecap(gui, rows.Row(_buttonRows));
 		rows.Space(0.4f);
-		DrawActions(gui, rows.Row(_backRows));
-		rows.Space(0.4f);
-		DrawBack(gui, rows.Row(_backRows));
+		DrawActions(gui, rows.Row(_buttonRows));
 	}
 
 	/// <summary>Plays the run's recap again, trophies first, as it came up after the run.</summary>
@@ -142,21 +137,6 @@ public class RecapColumns
 		}
 
 		Plugin.Instance.Services.Recap.SharePast(_report);
-	}
-
-	private void DrawBack(ImGui gui, ImRect row)
-	{
-		if (!_results.Drilled)
-		{
-			return;
-		}
-
-		if (!UiWidgets.BackButton(gui, new ImRect(row.X, row.Y, row.W * _backShare, row.H)))
-		{
-			return;
-		}
-
-		_results.StepBack();
 	}
 
 	/// <summary>

@@ -1,12 +1,14 @@
+using System.Collections.Generic;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Trophies;
 
 namespace AuthorTimeHunting.History;
 
-/// <summary>One past run, as the five columns the history tab shows.</summary>
+/// <summary>One past run, as the History lists it.</summary>
 public readonly struct HistoryRow
 {
 	public HistoryRow(RunRecord record, string when, string gamemode, HuntMedal goal, int authorMedals, int goldMedals,
-		int penalties, string levels, string driven, bool isCurrent)
+		int penalties, string levels, string driven, bool isCurrent, IReadOnlyList<TrophyKind> trophies)
 	{
 		Record = record;
 		Goal = goal;
@@ -18,6 +20,7 @@ public readonly struct HistoryRow
 		AuthorMedals = authorMedals;
 		GoldMedals = goldMedals;
 		Penalties = penalties;
+		Trophies = trophies;
 	}
 
 	/// <summary>The medal the run hunted, which <see cref="AuthorMedals" /> counts.</summary>
@@ -38,4 +41,7 @@ public readonly struct HistoryRow
 	public string Driven { get; }
 
 	public bool IsCurrent { get; }
+
+	/// <summary>The trophies the run earned, without its stats, the rarest first.</summary>
+	public IReadOnlyList<TrophyKind> Trophies { get; }
 }

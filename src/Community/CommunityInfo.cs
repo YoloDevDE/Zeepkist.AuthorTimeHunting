@@ -166,7 +166,8 @@ public class CommunityInfo : IDisposable
 
 		if (Plugin.Instance.MyConfig.EnableVoteSkip.Value)
 		{
-			lines.Add("Everyone can vote to skip a level: type <b>/voteskip</b>, or press Vote Skip if you have the ATH mod.");
+			lines.Add("Everyone can vote to skip a level: type <b>/voteskip</b>, or press Vote Skip if you have the ATH mod. "
+			          + $"It takes {CommunityBroadcast.VotePercent}% of the lobby.");
 		}
 
 		lines.Add(EndRule());

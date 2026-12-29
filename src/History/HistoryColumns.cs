@@ -3,6 +3,7 @@ using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Share;
+using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -13,20 +14,25 @@ using ZeepkistClient;
 namespace AuthorTimeHunting.History;
 
 /// <summary>
-///     The ATH Menu's History page, as a console game lists past matches: every recorded hunt as a row, and beside
-///     them the card of the one under the pointer or the focus, with a button that plays its recap and one that copies its
-///     rule code. A press opens its details. The newest come first, or the ones with the most medals.
+///     The ATH Menu's History page, as a console game lists past matches: every recorded hunt as a row with its
+///     trophies, and beside them the card of the one under the pointer or the focus, with a button that plays its
+///     recap and one that copies its rule code. A press opens its details. A <see cref="HistoryFilter" /> searches,
+///     filters and sorts them.
 /// </summary>
 public class HistoryColumns
 {
 	/// <summary>How much of the page's width the runs take. The card has the rest.</summary>
-	private const float _listShare = 0.42f;
+	private const float _listShare = 0.52f;
 
 	/// <summary>How tall a run's row is, in rows.</summary>
-	private const float _rowRows = 1.6f;
+	private const float _rowRows = 2.5f;
 
-	/// <summary>The runs with the most of their goal medal first, rather than the newest.</summary>
-	private bool _byMedals;
+	/// <summary>How much of a run's row its name takes. Its trophies have the rest.</summary>
+	private const float _nameShare = 0.54f;
+
+	private readonly HistoryFilter _filter = new();
+
+	private readonly UiScrollColumn _list = new();
 
 	/// <summary>The card of <see cref="_selected" />, made once when it is picked.</summary>
 	private ModeDetail _detail;
@@ -42,7 +48,7 @@ public class HistoryColumns
 	/// <summary>The run the card describes, or null for the newest.</summary>
 	private RunRecord _selected;
 
-	/// <summary><see cref="_runs" /> in the order the list shows them.</summary>
+	/// <summary>The runs the filter shows, in its order.</summary>
 	private IReadOnlyList<HistoryRow> _shown = [];
 
 	/// <summary>Reads the records again, so a hunt finished since the last look shows up.</summary>
@@ -51,8 +57,8 @@ public class HistoryColumns
 		_runs = RunReportView.HistoryOnly(ZeepkistNetwork.LocalPlayer?.Username,
 			Plugin.Instance.Services.History.Records).History;
 		_selected = null;
-		_detail = null;
-		Sort();
+		_filter.Read(_runs);
+		Arrange();
 	}
 
 	/// <summary>Puts the focus back on the run whose recap was open.</summary>
@@ -71,16 +77,22 @@ public class HistoryColumns
 			return null;
 		}
 
-		ImRect view = gui.Layout.GetBoundsRect();
-		float gap = UiMetrics.Gap(gui) * 2f;
-		float width = view.W * _listShare;
-		RunRecord selected = _selected ?? _shown[0].Record;
+		ImRect view = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetLayoutHeight());
+		ImRect column = new(view.X, view.Y, view.W * _listShare, view.H);
+		RunReportView picked = _list.Draw(gui, column, view, () => DrawHeader(gui), () => DrawRows(gui));
+		float left = column.Right + UiScrollColumn.Aside(gui);
 
-		DrawSortButton(gui, width);
+		if (_shown.Count > 0)
+		{
+			DrawIsland(gui, new ImRect(left, view.Y, view.Right - left, view.H));
+		}
 
-		RunReportView picked = DrawRows(gui, width, selected);
-		ImRect island = new(view.X + width + gap, view.Y, view.W - width - gap, view.H);
+		return picked;
+	}
 
+	/// <summary>The card of the selected run under its buttons.</summary>
+	private void DrawIsland(ImGui gui, ImRect island)
+	{
 		float button = UiMetrics.ButtonHeight(gui);
 
 		ImRect actions = new(island.X, island.Top - button, island.W, button);
@@ -89,8 +101,17 @@ public class HistoryColumns
 		DrawCopyButton(gui, UiWidgets.Column(gui, actions, 1, 2));
 		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Y, island.W, island.H - button - UiMetrics.Gap(gui)),
 			Detail(gui), null);
+	}
 
-		return picked;
+	/// <summary>The search and how many runs it shows, over the list whatever its scroll.</summary>
+	private void DrawHeader(ImGui gui)
+	{
+		if (_filter.DrawBar(gui))
+		{
+			Arrange();
+		}
+
+		UiText.Left(gui, _filter.Summary(_shown.Count), Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
 	}
 
 	/// <summary>Plays the recap of the run on the card, trophies first, as it came up after the run.</summary>
@@ -138,32 +159,55 @@ public class HistoryColumns
 		string penalties = run.Penalties == 1 ? "penalty" : "penalties";
 		string driven = string.IsNullOrEmpty(run.Driven) ? "" : $", {run.Driven} driven";
 		string skipMedals = report.HasSkipMedal ? $", {run.GoldMedals} {RunSettings.NameOf(report.SkipMedal)}" : "";
-		string description = $"{run.When}. {report.Headline}{skipMedals}, {run.Penalties} {penalties}. {levels}{driven}.";
+		string description =
+			$"{run.When}. {report.Headline}{skipMedals}, {run.Penalties} {penalties}. {levels}{driven}.{TrophyNames(run)}";
 
 		return new ModeDetail(run.Record.RuleCode, report.Mode ?? run.Gamemode, description, settings,
 			Color.Zeepkist.Medal.Author, (square, colour) => UiWidgets.Medal(gui, square, medal, colour));
 	}
 
-	private RunReportView DrawRows(ImGui gui, float width, RunRecord selected)
+	private static string TrophyNames(HistoryRow run)
+	{
+		if (run.Trophies.Count == 0)
+		{
+			return "";
+		}
+
+		return $" Trophies: {string.Join(", ", run.Trophies.Select(kind => kind.ShownTitle))}.";
+	}
+
+	/// <summary>The filters while they are open, then the runs they show.</summary>
+	private RunReportView DrawRows(ImGui gui)
 	{
 		RunReportView picked = null;
 
+		if (_filter.DrawChoices(gui))
+		{
+			Arrange();
+		}
+
+		RunRecord selected = _selected ?? _shown.FirstOrDefault().Record;
+
 		foreach (HistoryRow run in _shown)
 		{
-			picked = DrawRow(gui, gui.AddLayoutRect(width, gui.GetRowHeight() * _rowRows), run,
+			picked = DrawRow(gui, UiMetrics.Row(gui, _rowRows), run,
 				ReferenceEquals(run.Record, selected)) ?? picked;
 		}
 
 		return picked;
 	}
 
-	/// <summary>A run: when and what, its author medals at the right. Under the pointer or the focus the card shows it.</summary>
+	/// <summary>A run: when and what, its medals at the right, its trophies below. Under the pointer or the focus the card shows it.</summary>
 	private RunReportView DrawRow(ImGui gui, ImRect rect, HistoryRow run, bool selected)
 	{
 		Color32 accent = run.IsCurrent ? Color.Style.Status.Positive : Color.Zeepkist.Medal.Author;
-		CardState state = UiWidgets.MenuRow(gui, rect, $"{run.When}   {run.Gamemode}", accent, selected, true);
+		CardState state = UiWidgets.MenuRow(gui, rect, "", accent, selected, true);
+		ImRect inner = rect.WithPadding(UiMetrics.Gap(gui) * 0.5f);
+		float nameHeight = inner.H * _nameShare;
+		ImRect name = new(inner.X + UiMetrics.Gap(gui), inner.Top - nameHeight, inner.W - UiMetrics.Gap(gui), nameHeight);
 
-		DrawMedals(gui, rect, run);
+		DrawName(gui, name, run, selected);
+		TrophyStrip.Draw(gui, new ImRect(name.X, inner.Y, name.W, inner.H - nameHeight), run.Trophies);
 		RefocusRun(selected);
 
 		if (state == CardState.Idle)
@@ -181,11 +225,21 @@ public class HistoryColumns
 		return HistoryPage.Report(run.Record);
 	}
 
+	private static void DrawName(ImGui gui, ImRect rect, HistoryRow run, bool selected)
+	{
+		float left = DrawMedals(gui, rect, run);
+		Color32 color = selected ? Color.Style.Text.Strong : Color.Style.Text.Default;
+
+		UiText.Left(gui, $"{run.When}   {run.Gamemode}".ToUpperInvariant(), color,
+			new ImRect(rect.X, rect.Y, left - UiMetrics.Gap(gui) - rect.X, rect.H));
+	}
+
 	/// <summary>The medal the run hunted and how many of it the run took, at the right end of its row.</summary>
-	private static void DrawMedals(ImGui gui, ImRect rect, HistoryRow run)
+	/// <returns>Where they start.</returns>
+	private static float DrawMedals(ImGui gui, ImRect rect, HistoryRow run)
 	{
 		float pad = UiMetrics.Gap(gui);
-		float icon = rect.H * 0.6f;
+		float icon = rect.H * 0.9f;
 		float text = gui.Style.Layout.TextSize;
 		string count = UiNumbers.Text(run.AuthorMedals);
 		float countWidth = UiText.Width(gui, count, text);
@@ -196,35 +250,17 @@ public class HistoryColumns
 
 		UiWidgets.Medal(gui, medal, Plugin.Instance.Services.Medals.Of(run.Goal), colour);
 		UiText.Right(gui, count, colour, number, text);
+
+		return medal.X;
 	}
 
-	/// <summary>Switches the list between the newest first and the most medals first.</summary>
-	private void DrawSortButton(ImGui gui, float width)
+	/// <summary>Lists the runs the filter shows, from the top. A run no longer listed gives up its card.</summary>
+	private void Arrange()
 	{
-		ImRect row = gui.AddLayoutRectWithSpacing(width, UiMetrics.ButtonHeight(gui));
-		string label = _byMedals ? "Sorted by medals" : "Sorted by date";
-
-		if (!UiWidgets.ActionButton(gui, row, UiIcon.Sliders, label, Color.Zeepkist.Medal.Author, true))
-		{
-			return;
-		}
-
-		_byMedals = !_byMedals;
-		Sort();
-	}
-
-	/// <summary>The most medals first, the newest first among the same count; or simply the newest first.</summary>
-	private void Sort()
-	{
-		if (!_byMedals)
-		{
-			_shown = _runs;
-			_detail = null;
-			return;
-		}
-
-		_shown = _runs.OrderByDescending(run => run.AuthorMedals).ThenByDescending(run => run.Record.EndedAt).ToList();
+		_shown = _filter.Apply();
+		_selected = _shown.Any(run => ReferenceEquals(run.Record, _selected)) ? _selected : null;
 		_detail = null;
+		_list.ToTop();
 	}
 
 	private void RefocusRun(bool selected)

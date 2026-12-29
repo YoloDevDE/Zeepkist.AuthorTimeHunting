@@ -20,6 +20,8 @@ public static class SettingsRows
 {
 	public const string EnabledLabel = "Author Time Hunting";
 
+	private const int _voteStep = 5;
+
 	private static readonly AutoskipMode[] _autoskips =
 		[AutoskipMode.OnRespawn, AutoskipMode.OnSuccess, AutoskipMode.Disabled];
 
@@ -114,6 +116,30 @@ public static class SettingsRows
 
 		UiFields.Group(gui, "TROPHIES");
 		Switch(gui, "Reveal Mythics", config.RevealMythics);
+
+		DrawVoteSkip(gui, config);
+	}
+
+	/// <summary>What a multiplayer hunt the player hosts asks of a vote. Without the vote skip there is nothing to set.</summary>
+	private static void DrawVoteSkip(ImGui gui, PluginConfig config)
+	{
+		UiFields.Group(gui, "VOTE SKIP   in the multiplayer hunts you host");
+		Switch(gui, "Enable Vote Skip", config.EnableVoteSkip);
+
+		if (!config.EnableVoteSkip.Value)
+		{
+			return;
+		}
+
+		UiFields.Resettable(gui, [config.SmallLobbyVotes],
+			() => UiFields.Slider(gui, "Votes, Small Lobby", config.SmallLobbyVotes, _voteStep, PluginConfig.MinVotePercent,
+				PluginConfig.MaxVotePercent, "%"));
+		UiFields.Resettable(gui, [config.BigLobbyVotes],
+			() => UiFields.Slider(gui, "Votes, Big Lobby", config.BigLobbyVotes, _voteStep, PluginConfig.MinVotePercent,
+				PluginConfig.MaxVotePercent, "%"));
+		UiFields.Resettable(gui, [config.BigLobbyPlayers],
+			() => UiFields.Slider(gui, "Big Lobby From", config.BigLobbyPlayers, 1, PluginConfig.MinBigLobby,
+				PluginConfig.MaxBigLobby, " players"));
 	}
 
 	private static void DrawDeveloper(ImGui gui, PluginConfig config)

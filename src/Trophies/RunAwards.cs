@@ -20,85 +20,85 @@ namespace AuthorTimeHunting.Trophies;
 public static class RunAwards
 {
 	/// <summary>Fewer attempts than this on one level is not worth a prize for stubbornness.</summary>
-	private const int _stubbornAttempts = 25;
+	public const int StubbornAttempts = 25;
 
 	/// <summary>A target taken after this many attempts was not given up on.</summary>
-	private const int _neverGiveUpAttempts = 30;
+	public const int NeverGiveUpAttempts = 30;
 
 	/// <summary>How many targets a purist or a clean run needs.</summary>
-	private const int _puristTargets = 15;
+	public const int PuristTargets = 15;
 
-	private const int _spotlessTargets = 10;
+	public const int SpotlessTargets = 10;
 
 	/// <summary>How far above the hunt's goal a medal is a long way up.</summary>
-	private const int _skyHighSteps = 3;
+	public const int SkyHighSteps = 3;
 
 	/// <summary>Fewer than this is luck, not a habit.</summary>
-	private const int _habit = 3;
+	public const int Habit = 3;
 
 	/// <summary>The speed of sound, in km/h.</summary>
-	private const double _soundBarrierKmh = 1235d;
+	public const double SoundBarrierKmh = 1235d;
 
-	/// <summary>How long the arms have to be up in one hunt, and how long the zeepkist has to spin in the air.</summary>
-	private const double _armsUpSeconds = 180d;
+	/// <summary>How long the arms have to be up in one hunt, and how long the zeepkist has to spin.</summary>
+	public const double ArmsUpSeconds = 180d;
 
-	private const double _spinSeconds = 60d;
+	public const double SpinSeconds = 60d;
 
 	/// <summary>A level skipped this soon after arriving on it was not given a chance.</summary>
-	private const double _firstSightSeconds = 10d;
+	public const double FirstSightSeconds = 10d;
 
 	/// <summary>How often a level taken at once has to be finished again to be loved.</summary>
-	private const int _loveFinishes = 10;
+	public const int LoveFinishes = 10;
 
 	/// <summary>A target taken with this little left on the clock is a comeback.</summary>
-	private const int _comebackMs = 10000;
+	public const int ComebackMs = 10000;
 
 	/// <summary>How many levels make a marathon, misses in a row a flatline, and crashes on one level a daredevil.</summary>
-	private const int _marathonLevels = 50;
+	public const int MarathonLevels = 50;
 
-	private const int _flatlineMisses = 3;
+	public const int FlatlineMisses = 3;
 
-	private const int _daredevilCrashes = 10;
+	public const int DaredevilCrashes = 10;
 
 	/// <summary>A hunt finished before this hour of the night, after midnight, kept an owl's hours.</summary>
-	private const int _nightOwlUntilHour = 5;
+	public const int NightOwlUntilHour = 5;
 
 	/// <summary>A break this long, in seconds, was for a drink; this long, for a nap.</summary>
-	private const double _hydratedSeconds = 30d;
+	public const double HydratedSeconds = 30d;
 
-	private const double _sleeptimeSeconds = 300d;
+	public const double SleeptimeSeconds = 300d;
 
 	/// <summary>How long in photo mode makes a sightseer, and in the air a frequent flyer, in seconds.</summary>
-	private const double _sightseerSeconds = 300d;
+	public const double SightseerSeconds = 300d;
 
-	private const double _frequentFlyerSeconds = 300d;
+	public const double FrequentFlyerSeconds = 300d;
 
 	/// <summary>How long on two wheels in one go makes a wheelie king, and how many authors a globetrotter.</summary>
-	private const double _wheelieSeconds = 10d;
+	public const double WheelieSeconds = 10d;
 
-	private const int _globetrotterAuthors = 10;
+	public const int GlobetrotterAuthors = 10;
 
 	/// <summary>How long a level's author time is, in seconds, for a free skip on it to be worth it.</summary>
-	private const double _worthItSeconds = 90d;
+	public const double WorthItSeconds = 90d;
 
 	/// <summary>How many targets a flawless run needs, every level of it taken.</summary>
-	private const int _flawlessTargets = 25;
+	public const int FlawlessTargets = 25;
 
 	/// <summary>A level made this many years ago is a find.</summary>
-	private const int _archaeologyYears = 5;
+	public const int ArchaeologyYears = 5;
 
 	/// <summary>A share that rounds to nothing yet is not nothing: it was driven, just a little.</summary>
 	private const string _underOnePercent = "<1%";
 
 	/// <summary>The hot streaks, each with the targets in a row it needs - like killstreaks.</summary>
-	private static readonly (int Targets, TrophyKind Kind)[] _streaks =
+	public static readonly (int Targets, TrophyKind Kind)[] Streaks =
 	[
 		(25, TrophyCatalog.StreakFive), (15, TrophyCatalog.StreakFour), (7, TrophyCatalog.StreakThree),
 		(5, TrophyCatalog.StreakTwo), (3, TrophyCatalog.Streak)
 	];
 
 	/// <summary>The checkpoint counters, each with the checkpoints a finished level needs for it.</summary>
-	private static readonly (int Checkpoints, TrophyKind Kind)[] _checkpointCounters =
+	public static readonly (int Checkpoints, TrophyKind Kind)[] CheckpointCounters =
 	[
 		(50, TrophyCatalog.CheckpointCounterFive), (20, TrophyCatalog.CheckpointCounterFour),
 		(15, TrophyCatalog.CheckpointCounterThree), (10, TrophyCatalog.CheckpointCounterTwo),
@@ -106,7 +106,7 @@ public static class RunAwards
 	];
 
 	/// <summary>The sightreads, each with the author time, in seconds, a level needs for it.</summary>
-	private static readonly (int Seconds, TrophyKind Kind)[] _sightreads =
+	public static readonly (int Seconds, TrophyKind Kind)[] Sightreads =
 	[
 		(90, TrophyCatalog.SightreadFive), (60, TrophyCatalog.SightreadFour), (30, TrophyCatalog.SightreadThree),
 		(10, TrophyCatalog.SightreadTwo), (0, TrophyCatalog.Sightread)
@@ -302,7 +302,7 @@ public static class RunAwards
 
 	private static void AddArchaeologist(List<RunAward> awards, RunStatistics stats)
 	{
-		List<Level> levels = stats.LevelsMadeBefore(DateTime.Today.AddYears(-_archaeologyYears));
+		List<Level> levels = stats.LevelsMadeBefore(DateTime.Today.AddYears(-ArchaeologyYears));
 
 		if (levels.Count == 0)
 		{
@@ -327,7 +327,7 @@ public static class RunAwards
 
 	private static void AddSightseer(List<RunAward> awards, AthCtx ctx)
 	{
-		if (ctx.PhotoSeconds < _sightseerSeconds)
+		if (ctx.PhotoSeconds < SightseerSeconds)
 		{
 			return;
 		}
@@ -337,7 +337,7 @@ public static class RunAwards
 
 	private static void AddSleeptime(List<RunAward> awards, AthCtx ctx)
 	{
-		if (ctx.LongestBreakSeconds < _sleeptimeSeconds)
+		if (ctx.LongestBreakSeconds < SleeptimeSeconds)
 		{
 			return;
 		}
@@ -349,7 +349,7 @@ public static class RunAwards
 	{
 		Level level = stats.LongestTwoWheelLevel;
 
-		if (level == null || level.LongestTwoWheelSeconds < _wheelieSeconds)
+		if (level == null || level.LongestTwoWheelSeconds < WheelieSeconds)
 		{
 			return;
 		}
@@ -362,7 +362,7 @@ public static class RunAwards
 	{
 		double seconds = stats.TotalAirSeconds;
 
-		if (seconds < _frequentFlyerSeconds)
+		if (seconds < FrequentFlyerSeconds)
 		{
 			return;
 		}
@@ -374,7 +374,7 @@ public static class RunAwards
 	{
 		List<Level> levels = stats.LevelPerAuthor;
 
-		if (levels.Count < _globetrotterAuthors)
+		if (levels.Count < GlobetrotterAuthors)
 		{
 			return;
 		}
@@ -488,7 +488,7 @@ public static class RunAwards
 
 	private static void AddComeback(List<RunAward> awards, RunStatistics stats)
 	{
-		List<Level> levels = stats.TakenInLastMilliseconds(_comebackMs);
+		List<Level> levels = stats.TakenInLastMilliseconds(ComebackMs);
 
 		if (levels.Count == 0)
 		{
@@ -501,7 +501,7 @@ public static class RunAwards
 
 	private static void AddMarathon(List<RunAward> awards, AthCtx ctx)
 	{
-		if (ctx.Levels.Count < _marathonLevels)
+		if (ctx.Levels.Count < MarathonLevels)
 		{
 			return;
 		}
@@ -512,7 +512,7 @@ public static class RunAwards
 
 	private static void AddDaredevil(List<RunAward> awards, RunStatistics stats)
 	{
-		List<Level> levels = stats.TakenAfterCrashes(_daredevilCrashes);
+		List<Level> levels = stats.TakenAfterCrashes(DaredevilCrashes);
 
 		if (levels.Count == 0)
 		{
@@ -528,7 +528,7 @@ public static class RunAwards
 	{
 		DateTime now = DateTime.Now;
 
-		if (now.Hour >= _nightOwlUntilHour)
+		if (now.Hour >= NightOwlUntilHour)
 		{
 			return;
 		}
@@ -541,7 +541,7 @@ public static class RunAwards
 	{
 		List<Level> levels = stats.LongestMissStreak;
 
-		if (levels.Count < _flatlineMisses)
+		if (levels.Count < FlatlineMisses)
 		{
 			return;
 		}
@@ -551,7 +551,7 @@ public static class RunAwards
 
 	private static void AddStayHydrated(List<RunAward> awards, AthCtx ctx)
 	{
-		if (ctx.LongestBreakSeconds < _hydratedSeconds)
+		if (ctx.LongestBreakSeconds < HydratedSeconds)
 		{
 			return;
 		}
@@ -655,7 +655,7 @@ public static class RunAwards
 
 	private static void AddHateAtFirstSight(List<RunAward> awards, RunStatistics stats)
 	{
-		List<Level> levels = stats.SkippedEarly(_firstSightSeconds);
+		List<Level> levels = stats.SkippedEarly(FirstSightSeconds);
 
 		if (levels.Count == 0)
 		{
@@ -698,7 +698,7 @@ public static class RunAwards
 	/// </summary>
 	private static void AddCheckpointCounter(List<RunAward> awards, RunStatistics stats)
 	{
-		foreach ((int checkpoints, TrophyKind kind) in _checkpointCounters)
+		foreach ((int checkpoints, TrophyKind kind) in CheckpointCounters)
 		{
 			List<Level> levels = stats.FinishedWithCheckpoints(checkpoints);
 
@@ -715,7 +715,7 @@ public static class RunAwards
 	/// <summary>Every sightread up to the longest level the hunt sightread, so no tier is missing from the collection.</summary>
 	private static void AddSightread(List<RunAward> awards, RunStatistics stats)
 	{
-		foreach ((int seconds, TrophyKind kind) in _sightreads)
+		foreach ((int seconds, TrophyKind kind) in Sightreads)
 		{
 			List<Level> levels = stats.SightreadLevels(seconds);
 
@@ -744,7 +744,7 @@ public static class RunAwards
 
 	private static void AddWorthIt(List<RunAward> awards, RunStatistics stats)
 	{
-		List<Level> levels = stats.LongFreeSkips(_worthItSeconds);
+		List<Level> levels = stats.LongFreeSkips(WorthItSeconds);
 
 		if (levels.Count == 0)
 		{
@@ -771,7 +771,7 @@ public static class RunAwards
 	{
 		Level level = stats.FastestLevel;
 
-		if (level == null || level.TopSpeedKmh < _soundBarrierKmh)
+		if (level == null || level.TopSpeedKmh < SoundBarrierKmh)
 		{
 			return;
 		}
@@ -784,7 +784,7 @@ public static class RunAwards
 	{
 		double seconds = stats.TotalArmsUpSeconds;
 
-		if (seconds < _armsUpSeconds)
+		if (seconds < ArmsUpSeconds)
 		{
 			return;
 		}
@@ -797,12 +797,12 @@ public static class RunAwards
 	{
 		double seconds = stats.TotalSpinSeconds;
 
-		if (seconds < _spinSeconds)
+		if (seconds < SpinSeconds)
 		{
 			return;
 		}
 
-		awards.Add(new RunAward(TrophyCatalog.AbsoluteOiia, Duration(seconds), "spinning in the air: oiia oiia", "",
+		awards.Add(new RunAward(TrophyCatalog.AbsoluteOiia, Duration(seconds), "spinning: oiia oiia", "",
 			Uids(stats.SpinLevels), TrophyCatalog.ColorOf(TrophyCatalog.AbsoluteOiia.Tier)));
 	}
 
@@ -823,7 +823,7 @@ public static class RunAwards
 	{
 		List<Level> levels = stats.PuristLevels;
 
-		if (levels.Count < _puristTargets)
+		if (levels.Count < PuristTargets)
 		{
 			return;
 		}
@@ -833,7 +833,7 @@ public static class RunAwards
 
 	private static void AddSkyHigh(List<RunAward> awards, RunStatistics stats, HuntMedal goal)
 	{
-		int index = RunSettings.LadderIndex(goal) - _skyHighSteps;
+		int index = RunSettings.LadderIndex(goal) - SkyHighSteps;
 
 		if (index < 0)
 		{
@@ -906,7 +906,7 @@ public static class RunAwards
 
 	private static void AddLoveAtFirstSight(List<RunAward> awards, RunStatistics stats)
 	{
-		List<Level> levels = stats.LovedLevels(_loveFinishes);
+		List<Level> levels = stats.LovedLevels(LoveFinishes);
 
 		if (levels.Count == 0)
 		{
@@ -914,7 +914,7 @@ public static class RunAwards
 		}
 
 		awards.Add(OnLevels(TrophyCatalog.LoveAtFirstSight,
-			$"{UiNumbers.Noun(levels.Count, "level")} taken at once, then finished {_loveFinishes} more times", "", levels));
+			$"{UiNumbers.Noun(levels.Count, "level")} taken at once, then finished {LoveFinishes} more times", "", levels));
 	}
 
 	private static void AddGgEz(List<RunAward> awards, RunStatistics stats)
@@ -937,7 +937,7 @@ public static class RunAwards
 	{
 		List<Level> streak = stats.LongestAuthorStreak;
 
-		foreach ((int targets, TrophyKind kind) in _streaks)
+		foreach ((int targets, TrophyKind kind) in Streaks)
 		{
 			if (streak.Count < targets)
 			{
@@ -965,7 +965,7 @@ public static class RunAwards
 	{
 		List<Level> levels = stats.FlawlessLevels;
 
-		if (levels.Count < _flawlessTargets)
+		if (levels.Count < FlawlessTargets)
 		{
 			return;
 		}
@@ -1027,7 +1027,7 @@ public static class RunAwards
 	{
 		List<Level> levels = stats.SpotlessLevels;
 
-		if (levels.Count < _spotlessTargets)
+		if (levels.Count < SpotlessTargets)
 		{
 			return;
 		}
@@ -1040,7 +1040,7 @@ public static class RunAwards
 	{
 		Level level = stats.HardestTaken;
 
-		if (level == null || level.Attempt < _neverGiveUpAttempts)
+		if (level == null || level.Attempt < NeverGiveUpAttempts)
 		{
 			return;
 		}
@@ -1108,7 +1108,7 @@ public static class RunAwards
 	{
 		Level level = stats.MostAttemptsMissed;
 
-		if (level == null || level.Attempt < _stubbornAttempts)
+		if (level == null || level.Attempt < StubbornAttempts)
 		{
 			return;
 		}
@@ -1121,7 +1121,7 @@ public static class RunAwards
 	{
 		List<Level> levels = stats.PenaltySkippedLevels;
 
-		if (levels.Count < _habit)
+		if (levels.Count < Habit)
 		{
 			return;
 		}

@@ -25,6 +25,9 @@ public static class UiScroll
 	/// <summary>How far the right stick has to lean before it scrolls.</summary>
 	private const float _deadZone = 0.2f;
 
+	/// <summary>The last frame a page's own scroll area had something to scroll.</summary>
+	private static int _areaScrolledAt = -1;
+
 	/// <summary>Call inside the scroll area, before it ends. Only a wheel turned over <paramref name="area" /> counts.</summary>
 	public static void Wheel(ImGui gui, ImRect area)
 	{
@@ -41,10 +44,32 @@ public static class UiScroll
 		gui.SetScrollOffset(new Vector2(offset.x, offset.y + wheel.Delta.y * line * _extraLines));
 	}
 
-	/// <summary>Whether the scroll area this is called in holds more than it shows, so it can scroll.</summary>
+	/// <summary>The wheel, the right stick and the focus, for a page with a scroll area of its own. Call it inside, after its rows.</summary>
+	public static void Area(ImGui gui, ImRect wheelArea)
+	{
+		Wheel(gui, wheelArea);
+		UiFocus.ScrollArea(gui);
+		_areaScrolledAt = CanScroll(gui) ? Time.frameCount : _areaScrolledAt;
+
+		if (!UiFocus.Active)
+		{
+			return;
+		}
+
+		Stick(gui);
+	}
+
+	/// <summary>How wide the vertical bar is with its margins.</summary>
+	public static float BarWidth(ImGui gui)
+	{
+		return (int)(gui.Style.Scroll.Size + gui.Style.Scroll.VMargin.Horizontal);
+	}
+
+	/// <summary>Whether the scroll area this is called in, or one a page has in it, holds more than it shows.</summary>
 	public static bool CanScroll(ImGui gui)
 	{
-		return (gui.GetCurrentScope<ImScrollState>().State & ImScrollStateFlag.VerScrollable) != 0;
+		return _areaScrolledAt == Time.frameCount ||
+		       (gui.GetCurrentScope<ImScrollState>().State & ImScrollStateFlag.VerScrollable) != 0;
 	}
 
 	/// <summary>
@@ -59,7 +84,7 @@ public static class UiScroll
 			return gui.GetLayoutWidth();
 		}
 
-		return gui.GetLayoutWidth() - (int)(gui.Style.Scroll.Size + gui.Style.Scroll.VMargin.Horizontal);
+		return gui.GetLayoutWidth() - BarWidth(gui);
 	}
 
 	/// <summary>

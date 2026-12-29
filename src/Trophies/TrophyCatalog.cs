@@ -29,7 +29,7 @@ public static class TrophyCatalog
 		"Take 4 world records or more from the same player in one hunt", false) { Targets = 4, Needs = HasRecords };
 
 	public static readonly TrophyKind AbsoluteOiia = new("ABSOLUTE OIIA", TrophyTier.Mythic, UiIcon.Tornado,
-		"SPIN SPIN SPIN SPIN SPIN SPIN: spin in the air for 60 seconds in one hunt", true)
+		"SPIN SPIN SPIN SPIN SPIN SPIN: spin fast for 60 seconds in one hunt, in the air or on the ground", true)
 	{
 		Art = new AthImage("AuthorTimeHunting.AbsoluteOiia.jpg"),
 		SmallArt = new AthImage("AuthorTimeHunting.AbsoluteOiiaSmall.png")

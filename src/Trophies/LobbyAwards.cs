@@ -10,33 +10,33 @@ namespace AuthorTimeHunting.Trophies;
 public static class LobbyAwards
 {
 	/// <summary>How many players make friends, and how many a party, the player included.</summary>
-	private const int _friends = 4;
+	public const int Friends = 4;
 
-	private const int _party = 10;
+	public const int Party = 10;
 
 	/// <summary>How many levels it takes to be a sniper, or to have drawn first blood.</summary>
-	private const int _habit = 5;
+	public const int Habit = 5;
 
 	/// <summary>The ones for being there, whatever the levels are.</summary>
 	public static void AddAttendance(List<RunAward> awards, IReadOnlyList<Level> levels)
 	{
 		int most = levels.Select(level => level.LobbySize).DefaultIfEmpty(0).Max();
 
-		AddCrowd(awards, TrophyCatalog.BlockParty, most, _party);
-		AddCrowd(awards, TrophyCatalog.FriendsForever, most, _friends);
+		AddCrowd(awards, TrophyCatalog.BlockParty, most, Party);
+		AddCrowd(awards, TrophyCatalog.FriendsForever, most, Friends);
 	}
 
 	/// <summary>The ones for what the player did, on levels raced by enough players to mean something.</summary>
 	public static void AddEarned(List<RunAward> awards, AthCtx ctx)
 	{
-		List<Level> levels = ctx.Levels.Where(level => level.LobbySize >= _friends).ToList();
+		List<Level> levels = ctx.Levels.Where(level => level.LobbySize >= Friends).ToList();
 
 		AddLevels(awards, TrophyCatalog.FullHouse, "everyone in the lobby took",
 			levels.Where(level => level.TakenByAll).ToList(), 1);
 		AddLevels(awards, TrophyCatalog.Sniper, "taken after someone else",
-			levels.Where(level => level.MedalPlace > 1).ToList(), _habit);
+			levels.Where(level => level.MedalPlace > 1).ToList(), Habit);
 		AddLevels(awards, TrophyCatalog.FirstBlood, "taken before anyone else",
-			levels.Where(level => level.MedalPlace == 1).ToList(), _habit);
+			levels.Where(level => level.MedalPlace == 1).ToList(), Habit);
 
 		if (!ctx.CarriedLobby || levels.Count == 0)
 		{

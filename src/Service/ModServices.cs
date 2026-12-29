@@ -75,7 +75,7 @@ public class ModServices
 			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, AdjustUi, HudSimulate, QuickEdit, LevelSummary,
 			Recap,
 			Break, Menu,
-			Loading, Recovery, ResumePrompt, LobbySetup, Overhaul, DevOverlay
+			Loading, Recovery, ResumePrompt, LobbySetup, Overhaul, DevOverlay, TrophyDebug
 		]);
 		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
@@ -93,6 +93,9 @@ public class ModServices
 
 	/// <summary>The debug numbers Devmode shows in the top left corner.</summary>
 	public DevOverlay DevOverlay { get; } = new();
+
+	/// <summary>The numbers behind one trophy, for Devmode.</summary>
+	public TrophyDebugWindow TrophyDebug { get; } = new();
 
 	public GamemodeRegistry Gamemodes { get; } = new();
 

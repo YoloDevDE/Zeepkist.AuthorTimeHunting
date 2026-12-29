@@ -5,14 +5,17 @@ namespace AuthorTimeHunting.Entities;
 /// <summary>What the player's zeepkist does in one frame, as far as the trophies care.</summary>
 public class DrivingSample
 {
-	public DrivingSample(double speedKmh, bool armsUp, int groundedWheels, bool spinning, IReadOnlyList<string> surfaces,
-		bool touched)
+	/// <summary>How fast a zeepkist turns around itself before ZeepStyle plays its "oiia", in degrees a second.</summary>
+	public const double OiiaDegreesPerSecond = 600d;
+
+	public DrivingSample(double speedKmh, bool armsUp, int groundedWheels, double spinDegrees,
+		IReadOnlyList<string> surfaces, bool touched)
 	{
 		GroundedWheels = groundedWheels;
 		Surfaces = surfaces;
 		SpeedKmh = speedKmh;
 		ArmsUp = armsUp;
-		Spinning = spinning;
+		SpinDegrees = spinDegrees;
 		Touched = touched;
 	}
 
@@ -26,8 +29,11 @@ public class DrivingSample
 	/// <summary>Every wheel off the ground.</summary>
 	public bool Airborne => GroundedWheels == 0;
 
-	/// <summary>In the air, turning around itself at least as fast as ZeepStyle plays its "oiia".</summary>
-	public bool Spinning { get; }
+	/// <summary>How fast the zeepkist turns around itself, in degrees a second.</summary>
+	public double SpinDegrees { get; }
+
+	/// <summary>Turning at least as fast as ZeepStyle plays its "oiia", in the air or sliding on the ground.</summary>
+	public bool Spinning => SpinDegrees >= OiiaDegreesPerSecond;
 
 	/// <summary>The surfaces under the wheels, by the names GameSurfaces gives them.</summary>
 	public IReadOnlyList<string> Surfaces { get; }

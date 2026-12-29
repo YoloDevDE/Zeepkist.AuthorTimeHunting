@@ -23,23 +23,20 @@ public class UiTabs
 	/// <summary>How tall the folder was last frame, so it stands behind the rows before they are drawn.</summary>
 	private float _folderHeight;
 
-	/// <summary>Where the folder starts: the bottom of the tabs.</summary>
+	/// <summary>Where the folder starts: the top of the rows, right under the tabs.</summary>
 	private float _folderTop;
 
-	/// <summary>Draws the tabs and the folder behind the rows that follow. Call <see cref="End" /> after the rows.</summary>
+	/// <summary>Draws the tabs, the last thing in the page's fixed header.</summary>
 	/// <returns>The tab open from now on.</returns>
-	public T Begin<T>(ImGui gui, IReadOnlyList<T> tabs, T open, Func<T, string> name)
+	public T Bar<T>(ImGui gui, IReadOnlyList<T> tabs, T open, Func<T, string> name)
 	{
 		float pad = Pad(gui);
-		ImRect line = UiMetrics.ButtonRow(gui);
+		ImRect line = gui.AddLayoutRect(gui.GetLayoutWidth(), UiMetrics.ButtonHeight(gui));
 		ImRect row = new(line.X - pad, line.Y, line.W + pad * 2f, line.H);
 		int index = Math.Max(0, IndexOf(tabs, open));
 		int picked = (index + UiFocus.Tab + tabs.Count) % tabs.Count;
 
 		UiFocus.Listen(UiHotkey.Shoulders, "Tabs");
-		_folderTop = row.Y;
-		DrawFolder(gui, row);
-
 		for (int tab = 0; tab < tabs.Count; tab++)
 		{
 			if (!DrawTab(gui, UiWidgets.Column(gui, row, tab, tabs.Count), name(tabs[tab]), tab == index))
@@ -50,12 +47,20 @@ public class UiTabs
 			picked = tab;
 		}
 
-		gui.AddSpacing(pad);
-
-		return Open(gui, tabs, index, picked);
+		return Open(tabs, index, picked);
 	}
 
-	/// <summary>The folder ends a little under the last row drawn since <see cref="Begin{T}" />.</summary>
+	/// <summary>Draws the folder behind the rows that follow. Call it before the first and <see cref="End" /> after the last.</summary>
+	public void Begin(ImGui gui)
+	{
+		float pad = Pad(gui);
+		ImRect top = gui.AddLayoutRect(gui.GetLayoutWidth(), pad);
+
+		_folderTop = top.Top;
+		DrawFolder(gui, new ImRect(top.X - pad, top.Top - _folderHeight, top.W + pad * 2f, _folderHeight));
+	}
+
+	/// <summary>The folder ends a little under the last row drawn since <see cref="Begin" />.</summary>
 	public void End(ImGui gui)
 	{
 		float pad = Pad(gui);
@@ -71,12 +76,11 @@ public class UiTabs
 	}
 
 	/// <summary>The folder under the tabs, square where the first tab grows out of it.</summary>
-	private void DrawFolder(ImGui gui, ImRect row)
+	private static void DrawFolder(ImGui gui, ImRect folder)
 	{
-		float radius = row.H * 0.3f;
+		float radius = UiMetrics.ButtonHeight(gui) * 0.3f;
 
-		gui.Canvas.Rect(new ImRect(row.X, row.Y - _folderHeight, row.W, _folderHeight), Color.Style.Surface.Panel,
-			new ImRectRadius(0f, radius, radius, radius));
+		gui.Canvas.Rect(folder, Color.Style.Surface.Panel, new ImRectRadius(0f, radius, radius, radius));
 	}
 
 	/// <summary>
@@ -116,15 +120,13 @@ public class UiTabs
 		return clicked;
 	}
 
-	/// <summary>A changed tab starts at the top of the page; one changed by LB or RB also takes the focus there.</summary>
-	private static T Open<T>(ImGui gui, IReadOnlyList<T> tabs, int index, int picked)
+	/// <summary>A tab changed by LB or RB also takes the focus to its first row.</summary>
+	private static T Open<T>(IReadOnlyList<T> tabs, int index, int picked)
 	{
 		if (picked == index)
 		{
 			return tabs[index];
 		}
-
-		gui.SetScrollOffset(Vector2.zero);
 
 		if (UiFocus.Tab != 0)
 		{

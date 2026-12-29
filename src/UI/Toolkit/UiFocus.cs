@@ -39,6 +39,9 @@ public static class UiFocus
 
 	private static readonly Dictionary<uint, ImRect> _rects = new();
 
+	/// <summary>How many rows the focus keeps clear of a fixed header, so the row above it is nearer than the header.</summary>
+	private const float _headerRows = 3f;
+
 	/// <summary>Areas the focus does not leave once it is in them: the d-pad stops at their edge, only B goes out.</summary>
 	private static readonly List<ImRect> _fences = [];
 
@@ -76,6 +79,9 @@ public static class UiFocus
 
 	/// <summary>The widget the window was last scrolled to, so it only follows the focus when that moves.</summary>
 	private static uint _scrolledTo;
+
+	/// <summary>The same for a page's own scroll area.</summary>
+	private static uint _scrolledAreaTo;
 
 	/// <summary>The next widget to register this frame takes the focus: the top of a page just entered.</summary>
 	private static bool _takeNext;
@@ -196,7 +202,7 @@ public static class UiFocus
 		LetGo();
 		_focusedRect = FocusedRect();
 		UiSounds.Play(gui, Active ? _focused : 0, _accept);
-		ScrollToFocus(gui, _focused != _scrolledTo);
+		ScrollToFocus(gui, _focused != _scrolledTo, gui.GetRowHeight());
 		_scrolledTo = _focused;
 		DrawRing(gui);
 	}
@@ -224,6 +230,20 @@ public static class UiFocus
 	public static void Fence(ImRect area)
 	{
 		_fences.Add(area);
+	}
+
+	/// <summary>
+	///     Scrolls a page's own scroll area under a fixed header to the focused widget. Call it inside the area, after
+	///     its rows. The focus moves at the end of a frame, so this follows one frame later.
+	/// </summary>
+	public static void ScrollArea(ImGui gui)
+	{
+		ImRect rect = FocusedRect();
+		ImRect view = gui.Layout.GetBoundsRect();
+		bool inside = rect.X >= view.X && rect.Right <= view.Right && rect.Y < view.Top;
+
+		ScrollToFocus(gui, inside && _focused != _scrolledAreaTo, gui.GetRowHeight() * _headerRows);
+		_scrolledAreaTo = _focused;
 	}
 
 	/// <summary>A widget listens to the hotkey this frame: the hint bar shows it with the word, once.</summary>
@@ -716,11 +736,11 @@ public static class UiFocus
 	}
 
 	/// <summary>
-	///     Scrolls the window so the focused widget is in view, a row clear of the edge, the way a console menu
+	///     Scrolls so the focused widget is in view, a row clear of the lower edge and <paramref name="headRoom" /> of the upper, the way a console menu
 	///     follows its cursor - only when the focus <paramref name="moved" />, so the right stick can scroll away
-	///     from it. Runs inside the window, whose content is a scroll area.
+	///     from it. Runs inside the scroll area, like the window's content.
 	/// </summary>
-	private static void ScrollToFocus(ImGui gui, bool moved)
+	private static void ScrollToFocus(ImGui gui, bool moved, float headRoom)
 	{
 		if (!moved || !Active || !_rects.TryGetValue(_focused, out ImRect rect))
 		{
@@ -744,7 +764,7 @@ public static class UiFocus
 			return;
 		}
 
-		float over = rect.Top - (view.Top - margin);
+		float over = rect.Top - (view.Top - headRoom);
 
 		if (over <= 0f)
 		{

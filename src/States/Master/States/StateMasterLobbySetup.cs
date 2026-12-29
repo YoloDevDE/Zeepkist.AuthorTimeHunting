@@ -2,8 +2,10 @@ using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
+using UnityEngine;
 using ZeepkistClient;
 using ZeepSDK.Chat;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.States.Master.States;
 
@@ -13,6 +15,14 @@ namespace AuthorTimeHunting.States.Master.States;
 /// </summary>
 public class StateMasterLobbySetup(AthMasterController controller) : MasterState(controller)
 {
+	/// <summary>How often the lobby's message is checked, in seconds.</summary>
+	private const float _checkSeconds = 5f;
+
+	private float _checkedAt;
+
+	/// <summary>The rule code the lobby was last told.</summary>
+	private string _sentCode;
+
 	public override void Enter()
 	{
 		AthMaster.Services.CloseMenus();
@@ -20,8 +30,30 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 		AthMaster.Services.Loading.Hide();
 		AthMaster.Services.Roster.Clear();
 		AthMaster.Services.LobbySetup.Open();
-		ChatApi.SendMessage($"/servermessage white 0 {CommunityMessage.Waiting()}");
+		SendMessage(RuleCode());
 		AthMaster.Services.Playlist.UseDayLongRounds();
+	}
+
+	/// <summary>
+	///     The server drops the message with every level, and the host can still change the rules: it goes out again
+	///     until the lobby has it with the rules as they are.
+	/// </summary>
+	public override void Update()
+	{
+		if (!GameStateObserver.IsRacing || Time.unscaledTime - _checkedAt < _checkSeconds)
+		{
+			return;
+		}
+
+		_checkedAt = Time.unscaledTime;
+		string code = RuleCode();
+
+		if (code == _sentCode && AthMaster.Services.Watch.WaitingCode != null)
+		{
+			return;
+		}
+
+		SendMessage(code);
 	}
 
 	public override void Exit()
@@ -65,6 +97,11 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 			return;
 		}
 
+		if (AthMaster.Services.LobbySetup.WarnPrivate())
+		{
+			return;
+		}
+
 		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup, null));
 	}
 
@@ -73,5 +110,17 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 		ChatApi.SendMessage("/servermessage remove");
 		FrogNotification.Info("Community Medal Hunt canceled");
 		AthMaster.FollowGame();
+	}
+
+	private void SendMessage(string code)
+	{
+		_checkedAt = Time.unscaledTime;
+		_sentCode = code;
+		ChatApi.SendMessage($"/servermessage white 0 {CommunityMessage.Waiting(code)}");
+	}
+
+	private string RuleCode()
+	{
+		return AthMaster.Services.Gamemodes.CodeOf(AthMaster.Services.Gamemodes.Setup);
 	}
 }

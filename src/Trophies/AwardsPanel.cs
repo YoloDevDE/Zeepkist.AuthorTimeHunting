@@ -16,6 +16,9 @@ namespace AuthorTimeHunting.Trophies;
 /// </summary>
 public static class AwardsPanel
 {
+	/// <summary>How long a mythic takes to turn over, in seconds.</summary>
+	private const float _turnSeconds = 0.3f;
+
 	/// <summary>How much of a row's heading its name takes, beside Reveal Mythics.</summary>
 	private const float _headingShare = 0.7f;
 
@@ -33,6 +36,11 @@ public static class AwardsPanel
 	///     the focus passing over cards would keep covering their neighbors.
 	/// </summary>
 	private static RunAward _zoomed;
+
+	/// <summary>The hidden mythic a press turned over, null for none, and when. It turns back as soon as it is left.</summary>
+	private static RunAward _turned;
+
+	private static float _turnedAt;
 
 	/// <summary>
 	///     Draws every card that has started to appear <paramref name="since" /> seconds after the recap opened, and
@@ -74,8 +82,7 @@ public static class AwardsPanel
 			pointed = state == CardState.Idle ? pointed : awards[i];
 			pointedRect = state == CardState.Idle ? pointedRect : rect;
 
-			if (state != CardState.Pressed || !LeadsOn(awards[i]) || awards[i].LevelUids.Count == 0
-			    || awards[i].Kind.Hidden)
+			if (state != CardState.Pressed || Turns(awards[i]) || !LeadsOn(awards[i]) || awards[i].LevelUids.Count == 0)
 			{
 				continue;
 			}
@@ -128,9 +135,12 @@ public static class AwardsPanel
 		}
 
 		string tier = award.Kind.Tier.ToString().ToUpperInvariant();
-		string run = award.Kind.Hidden ? "" : $"Your run: {award.Value} {award.Caption} {award.Detail}".Trim();
+		bool secret = award.Kind.Hidden && award != _turned;
+		string title = secret ? award.Kind.ShownTitle : award.Title;
+		string howTo = secret ? award.Kind.ShownHowTo : award.Kind.HowTo;
+		string run = secret ? "" : $"Your run: {award.Value} {award.Caption} {award.Detail}".Trim();
 
-		UiText.Draw(gui, $"{award.Kind.ShownTitle}  -  {tier}  -  {award.Kind.ShownHowTo}",
+		UiText.Draw(gui, $"{title}  -  {tier}  -  {howTo}",
 			TrophyCatalog.ColorOf(award.Kind.Tier), upper,
 			text, 0.5f);
 		UiText.Draw(gui, run, Color.Style.Text.Strong, lower, text * 0.9f, 0.5f);
@@ -148,6 +158,11 @@ public static class AwardsPanel
 			_zoomed = null;
 		}
 
+		if (pointed != _turned && awards.Contains(_turned))
+		{
+			_turned = null;
+		}
+
 		RunAward big = UiFocus.PadInUse ? _zoomed : pointed;
 
 		if (big == null || !awards.Contains(big))
@@ -155,7 +170,9 @@ public static class AwardsPanel
 			return;
 		}
 
-		TrophyCard.ShowAward(gui, rect, big);
+		float turned = big == _turned ? Mathf.Clamp01((Time.unscaledTime - _turnedAt) / _turnSeconds) : 0f;
+
+		TrophyCard.ShowAward(gui, rect, big, UiMotion.Ease(turned));
 	}
 
 	/// <summary>
@@ -171,6 +188,24 @@ public static class AwardsPanel
 		}
 
 		_zoomed = null;
+
+		return true;
+	}
+
+	/// <summary>
+	///     A press on a mythic nobody may read turns it over, big, and the next one turns it back. Says whether the press
+	///     was one: it never leads on to its levels.
+	/// </summary>
+	private static bool Turns(RunAward award)
+	{
+		if (!award.Kind.Hidden)
+		{
+			return false;
+		}
+
+		_turned = _turned == award ? null : award;
+		_turnedAt = Time.unscaledTime;
+		_zoomed = award;
 
 		return true;
 	}

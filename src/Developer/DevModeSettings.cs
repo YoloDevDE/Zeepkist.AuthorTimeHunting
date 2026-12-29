@@ -24,6 +24,11 @@ public static class DevModeSettings
 	private const string _debugInfoHint = "What a frame costs, ATH's heaviest drawer, the profile and the run's state, "
 	                                      + "in the top left corner.";
 
+	private const string _trophyDebugHint = "A window with what ATH measures for one trophy, live during a hunt, and "
+	                                        + "what is met of it.";
+
+	private const string _debuggedTrophyHint = "The trophy the Trophy Debug window looks at.";
+
 	public static void Draw(ImGui gui)
 	{
 		if (!Developer.IsAuthor)
@@ -48,8 +53,22 @@ public static class DevModeSettings
 		Developer.ShowAllTrophies = UiFields.Switch(gui, "Show All Trophies", Developer.ShowAllTrophies,
 			_allTrophiesHint);
 		Developer.ShowDebugInfo = UiFields.Switch(gui, "Show Debug Info", Developer.ShowDebugInfo, _debugInfoHint);
+		DrawTrophyDebug(gui);
 		DrawRunCheats(gui);
 		DrawProfile(gui);
+	}
+
+	private static void DrawTrophyDebug(ImGui gui)
+	{
+		Developer.ShowTrophyDebug = UiFields.Switch(gui, "Show Trophy Debug", Developer.ShowTrophyDebug, _trophyDebugHint);
+
+		if (!Developer.ShowTrophyDebug)
+		{
+			return;
+		}
+
+		Developer.DebuggedTrophy = UiFields.Dropdown(gui, "Trophy", Developer.DebuggedTrophy, TrophyDebugWindow.Choices,
+			kind => kind.Title, _debuggedTrophyHint);
 	}
 
 	/// <summary>Time on or off the clock and a free skip, while a run is on. The run then stays out of the history.</summary>

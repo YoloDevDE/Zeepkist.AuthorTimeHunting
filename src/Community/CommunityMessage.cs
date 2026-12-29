@@ -35,12 +35,15 @@ public class CommunityMessage
 	///     <c>
 	///         [ATH 3.0.2] ... || G 00:40.123 | 7656119...:3:1 | Penalty 300000 2 1 0 7 | 7656119... | Free4All 7656119...:18 |
 	///         Playlist | Invalid | Code Quick-Fox | Progress 6 0 -300000 754000 0 | Times 1385123 18000 -1 |
-	///         Next uid | name | author | 00:42.310 | -
+	///         Next uid | name | author | 00:42.310 | - | 2808079413
 	///     </c>
 	/// </summary>
 	private const string _hiddenOpen = "<size=0%>" + Tag;
 
 	private const string _hiddenClose = "</size>";
+
+	/// <summary>Opens the message of a lobby whose hunt has not started, with its rule code behind it.</summary>
+	private const string _waitingOpen = _hiddenOpen + " Lobby ";
 
 	/// <summary>Opens a chat line about the level or a message without the hidden block, unseen, so the mod can tell them.</summary>
 	public const string LevelChatMark = _hiddenOpen + _hiddenClose;
@@ -81,7 +84,7 @@ public class CommunityMessage
 	/// <summary>Stands for a countdown that does not run.</summary>
 	private const int _noTime = -1;
 
-	/// <summary>Opens the level up next in the hidden part, always the last thing in it, and how many parts it takes.</summary>
+	/// <summary>Opens the level up next in the hidden part, always the last thing in it, and how many parts it takes at least.</summary>
 	private const string _nextMark = "Next ";
 
 	private const int _nextParts = 5;
@@ -366,12 +369,25 @@ public class CommunityMessage
 		return start < 0 ? null : Read(chat.Substring(start));
 	}
 
-	/// <summary>The message while the host's lobby gathers, before the hunt. It carries no hunt to read back.</summary>
-	public static string Waiting()
+	/// <summary>The message while the host's lobby gathers, before the hunt. Hidden in it are only the hunt's rules.</summary>
+	public static string Waiting(string ruleCode)
 	{
 		string waiting = $"<b>Starting soon</b> {Tinted(_dim, "- join and get ready")}";
 
-		return $"{_alignLeft}{_header}{_lineBreak}{Tinted(_text, waiting)}{_alignEnd}";
+		return $"{_waitingOpen}{ruleCode}{_hiddenClose}{_alignLeft}{_header}{_lineBreak}{Tinted(_text, waiting)}{_alignEnd}";
+	}
+
+	/// <summary>The rule code from a message of <see cref="Waiting" />, or null for any other message.</summary>
+	public static string ReadWaiting(string text)
+	{
+		if (text == null || !text.StartsWith(_waitingOpen))
+		{
+			return null;
+		}
+
+		int end = text.IndexOf(_hiddenClose, StringComparison.Ordinal);
+
+		return end < 0 ? null : text.Substring(_waitingOpen.Length, end - _waitingOpen.Length);
 	}
 
 	/// <summary>A medal as a sprite every player's game can draw. Any Time has none.</summary>
@@ -726,7 +742,7 @@ public class CommunityMessage
 		return milliseconds.ToString(CultureInfo.InvariantCulture);
 	}
 
-	/// <summary>" | Next uid | name | author | 00:42.310 | 00:45.000", or nothing while no level is known.</summary>
+	/// <summary>" | Next uid | name | author | 00:42.310 | 00:45.000 | 2808079413", or nothing while no level is known.</summary>
 	private string NextPart()
 	{
 		return Next == null ? "" : _separator + NextData(Next);
@@ -734,7 +750,11 @@ public class CommunityMessage
 
 	private static string NextData(NextLevelView next)
 	{
-		string[] parts = [_nextMark + Safe(next.LevelUid), Name(next.Name), Name(next.Author), next.TargetTime, next.SkipTime];
+		string[] parts =
+		[
+			_nextMark + Safe(next.LevelUid), Name(next.Name), Name(next.Author), next.TargetTime, next.SkipTime,
+			next.WorkshopId.ToString(CultureInfo.InvariantCulture)
+		];
 
 		return string.Join(_separator, parts);
 	}
@@ -864,7 +884,14 @@ public class CommunityMessage
 			return null;
 		}
 
-		return NextLevelView.FromMessage(parts[0].Substring(_nextMark.Length), parts[1], parts[2], parts[3], parts[4]);
+		return NextLevelView.FromMessage(parts[0].Substring(_nextMark.Length), parts[1], parts[2], parts[3], parts[4],
+			WorkshopId(parts));
+	}
+
+	/// <summary>The last part of the level up next, which the first beta of 3.1.0 did not write.</summary>
+	private static ulong WorkshopId(List<string> parts)
+	{
+		return parts.Count > _nextParts ? ulong.Parse(parts[_nextParts], CultureInfo.InvariantCulture) : 0UL;
 	}
 
 	private static CommunityMessage WithSkip(CommunityMessage message, string hidden)
