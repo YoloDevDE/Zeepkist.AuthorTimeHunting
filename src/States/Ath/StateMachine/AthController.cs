@@ -357,6 +357,11 @@ public class AthController : StateMachineBase, IHuntRun
 		Ctx.CurrentLevel?.RegisterWheelLost();
 	}
 
+	private void OnCatHit()
+	{
+		Ctx.CurrentLevel?.RegisterCatHit();
+	}
+
 	/// <summary>Another mod put a level into a random hunt: the run goes on, but it is invalid. Devmode may add levels.</summary>
 	private void OnForeignLevelFound(OnlineZeeplevel level)
 	{
@@ -384,6 +389,7 @@ public class AthController : StateMachineBase, IHuntRun
 		RacingApi.LevelLoaded += OnLevelLoaded;
 		RacingApi.Crashed += OnCrashed;
 		RacingApi.WheelBroken += OnWheelBroken;
+		GameCats.Hit += OnCatHit;
 		PhotoModeApi.PhotoModeEntered += OnPhotoModeEntered;
 		PhotoModeApi.PhotoModeExited += OnPhotoModeExited;
 		Services.Playlist.ForeignLevelFound += OnForeignLevelFound;
@@ -405,6 +411,7 @@ public class AthController : StateMachineBase, IHuntRun
 		RacingApi.LevelLoaded -= OnLevelLoaded;
 		RacingApi.Crashed -= OnCrashed;
 		RacingApi.WheelBroken -= OnWheelBroken;
+		GameCats.Hit -= OnCatHit;
 		PhotoModeApi.PhotoModeEntered -= OnPhotoModeEntered;
 		PhotoModeApi.PhotoModeExited -= OnPhotoModeExited;
 		Services.Playlist.ForeignLevelFound -= OnForeignLevelFound;

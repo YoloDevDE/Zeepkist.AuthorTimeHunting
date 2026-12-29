@@ -58,46 +58,23 @@ public class HudSounds : IDisposable
 
 	private const float _reverbDecibels = -4f;
 
-	/// <summary>How loud each note of the ship horn's chord is: the four together just stay below clipping.</summary>
-	private const float _shipHornVolume = 0.38f;
-
-	/// <summary>How loud the war horn and the drum on its start are. The limiter behind the reverb keeps them clean.</summary>
+	/// <summary>How loud the war horn and the deep ship horn under it are. The limiter behind the reverb keeps them clean.</summary>
 	private const float _warHornVolume = 1.6f;
 
-	private const float _warDrumVolume = 1.2f;
+	private const float _shipHornVolume = 0.8f;
+
+	/// <summary>The ship horn tuned to the war horn, in semitones from the F the game's boat horn blows: a G# two octaves below.</summary>
+	private const float _shipHornSemitones = -21.35f;
 
 	/// <summary>The limiter behind the reverb: the loudest it lets through, and how slowly it lets go.</summary>
 	private const float _limiterDecibels = -0.5f;
 
 	private const float _limiterReleaseMs = 200f;
 
-	/// <summary>
-	///     The drum on the war horn: how long it rings with its cymbal, and the snare's loudness against the cymbal,
-	///     its two skin tones, and how fast the skin and the rattle under it die.
-	/// </summary>
-	private const float _warDrumSeconds = 2.2f;
-
-	private const float _snareLoudness = 2.2f;
-
-	private const float _snareLowHz = 185f;
-
-	private const float _snareHighHz = 330f;
-
-	private const float _snareSkinDecay = 22f;
-
-	private const float _snareRattleDecay = 13f;
-
 	/// <summary>When the war horn fades out, as its recording breaks off at the end: the reverb rings on instead.</summary>
 	private const float _warHornFadeStart = 2.6f;
 
 	private const float _warHornFadeEnd = 4.2f;
-
-	/// <summary>The ticks under the horn, from its start on.</summary>
-	private const float _snipeTicksVolume = 0.4f;
-
-	private const int _snipeTickCount = 6;
-
-	private const float _snipeTickGap = 0.25f;
 
 	private const float _fullVolume = 1f;
 
@@ -315,12 +292,6 @@ public class HudSounds : IDisposable
 		new(415.3f, 0f, 0.16f), new(440f, 0f, 0.16f), new(415.3f, 0.22f, 0.16f), new(440f, 0.22f, 0.16f),
 		new(415.3f, 0.44f, 1.1f), new(440f, 0.44f, 1.1f)
 	];
-
-	/// <summary>
-	///     The ship horn's chord, F minor over a very deep F, in semitones from the F the game's boat horn blows. The
-	///     deeper a note, the longer it blows: the lowest one takes about three seconds.
-	/// </summary>
-	private static readonly int[] _shipHornChord = [-24, -9, -5, 0];
 
 	/// <summary>The choir's singers, each tuned a few cents off the note, so together they sound like a crowd.</summary>
 	private static readonly float[] _choirCents = [-14f, -5f, 5f, 13f];
@@ -545,7 +516,6 @@ public class HudSounds : IDisposable
 	/// <summary>Where the snipe start is played, through <see cref="_reverb" />.</summary>
 	private ChannelGroup _valley;
 
-	private FMOD.Sound _warDrum;
 
 	private FMOD.Sound _warHorn;
 
@@ -644,7 +614,6 @@ public class HudSounds : IDisposable
 		Release(_countdown, _softener);
 		Release(_valley, _reverb);
 		Release(_limiter);
-		Release(_warDrum);
 
 		_beep = default;
 		_warHorn = default;
@@ -662,7 +631,6 @@ public class HudSounds : IDisposable
 		_valley = default;
 		_reverb = default;
 		_limiter = default;
-		_warDrum = default;
 		_stamp = default;
 		_personalBest = default;
 		_chime = default;
@@ -894,12 +862,8 @@ public class HudSounds : IDisposable
 	public void SnipeStart()
 	{
 		Make();
-		BlowHorn();
-
-		for (int i = 0; i < _snipeTickCount; i++)
-		{
-			Play(AthSound.SnipeStart, _clockwork, default, _ownPitch, _snipeTicksVolume, i * _snipeTickGap);
-		}
+		ShipHorn();
+		WarHorn();
 	}
 
 	/// <summary>One of the last ten seconds of a snipe window: the summary's tick.</summary>
@@ -1023,7 +987,6 @@ public class HudSounds : IDisposable
 		_mythicWaves = Task.Run(ComposeMythic);
 		_beep = Recording(_beepResource);
 		_warHorn = Recording(_warHornResource);
-		_warDrum = WarDrum();
 		_countdown = Softened();
 		_valley = Valley();
 		_author = Clip(_authorNotes);
@@ -1103,7 +1066,7 @@ public class HudSounds : IDisposable
 	}
 
 	/// <summary>A pitch ratio: 0 is the recording itself, 12 an octave up.</summary>
-	private static float Semitones(int semitones)
+	private static float Semitones(float semitones)
 	{
 		return Mathf.Pow(2f, semitones / _semitonesPerOctave);
 	}
@@ -1361,23 +1324,9 @@ public class HudSounds : IDisposable
 		}
 	}
 
-	/// <summary>The horn the player picked for the snipe start.</summary>
-	private void BlowHorn()
-	{
-		if (Plugin.Instance.MyConfig.SnipeHorn.Value == SnipeHorn.War)
-		{
-			WarHorn();
-			return;
-		}
-
-		ShipHorn();
-	}
-
-	/// <summary>The recorded war horn in the valley, a snare and a cymbal crash on its start.</summary>
+	/// <summary>The recorded war horn in the valley.</summary>
 	private void WarHorn()
 	{
-		Play(AthSound.SnipeStart, _warDrum, _valley, _ownPitch, _warDrumVolume, _now);
-
 		Channel horn = Play(AthSound.SnipeStart, _warHorn, _valley, _ownPitch, _warHornVolume, _now);
 
 		if (!horn.hasHandle())
@@ -1389,8 +1338,8 @@ public class HudSounds : IDisposable
 	}
 
 	/// <summary>
-	///     The game's boat horn as a chord, moved into the valley. It leaves the game's own mix there, so its volume is
-	///     that of ATH's own sounds.
+	///     The game's boat horn blowing one very deep note, moved into the valley. It leaves the game's own mix there, so
+	///     its volume is that of ATH's own sounds.
 	/// </summary>
 	private void ShipHorn()
 	{
@@ -1404,11 +1353,11 @@ public class HudSounds : IDisposable
 
 		try
 		{
-			List<EventInstance> notes = _shipHornChord.Select(step => HornNote(step, volume, camera.transform)).ToList();
+			EventInstance note = HornNote(volume, camera.transform);
 
 			// An event has its channel group only once FMOD Studio worked off its start.
 			RuntimeManager.StudioSystem.flushCommands();
-			notes.ForEach(PlayInValley);
+			PlayInValley(note);
 		}
 		catch (Exception e)
 		{
@@ -1416,14 +1365,14 @@ public class HudSounds : IDisposable
 		}
 	}
 
-	/// <summary>One note of the ship horn, started but paused.</summary>
-	private static EventInstance HornNote(int semitones, float volume, Transform at)
+	/// <summary>The ship horn's note, started but paused.</summary>
+	private static EventInstance HornNote(float volume, Transform at)
 	{
 		EventInstance note = RuntimeManager.CreateInstance(AudioEvents.BootHornBase.Path);
 
 		Place(note, at);
 		note.setVolume(volume);
-		note.setPitch(Semitones(semitones));
+		note.setPitch(Semitones(_shipHornSemitones));
 		note.setPaused(true);
 		note.start();
 
@@ -1733,33 +1682,6 @@ public class HudSounds : IDisposable
 			float body = Mathf.Sin(phase) + 0.5f * Mathf.Sin(phase * 1.5f) + 0.25f * Mathf.Sin(phase * 1.98f);
 
 			wave[start + i] += loudness * body * Mathf.Exp(-t * _timpaniDecay) * Mathf.Clamp01(t / _attackSeconds);
-		}
-	}
-
-	/// <summary>The hit on the war horn's start: a snare and a cymbal crash at once.</summary>
-	private static FMOD.Sound WarDrum()
-	{
-		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _warDrumSeconds)];
-
-		AddSnare(wave);
-		AddCymbal(wave, 0f);
-
-		return Clip(wave);
-	}
-
-	/// <summary>A snare hit at the start of the wave: two short skin tones and the rattle of its wires.</summary>
-	private static void AddSnare(float[] wave)
-	{
-		Random random = new(_cymbalSeed);
-
-		for (int i = 0; i < wave.Length; i++)
-		{
-			float t = (float)i / _sampleRate;
-			float turn = 2f * Mathf.PI * t;
-			float skin = Mathf.Sin(turn * _snareLowHz) + 0.6f * Mathf.Sin(turn * _snareHighHz);
-			float rattle = 0.8f * ((float)random.NextDouble() * 2f - 1f) * Mathf.Exp(-t * _snareRattleDecay);
-
-			wave[i] += _snareLoudness * (skin * Mathf.Exp(-t * _snareSkinDecay) + rattle) * Mathf.Clamp01(t / _attackSeconds);
 		}
 	}
 

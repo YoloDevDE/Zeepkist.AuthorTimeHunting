@@ -41,7 +41,7 @@ public static class CreditsPage
 		Line(gui, "Game Icons", "Kenney (kenney.nl), CC0");
 		Line(gui, "Input Prompts", "Kenney (kenney.nl), CC0");
 		Line(gui, "Bootstrap Icons", "The Bootstrap Authors (icons.getbootstrap.com), MIT");
-		Line(gui, "Noto Emoji", "Google, SIL Open Font License 1.1: the hands of the no hands sign");
+		Line(gui, "Noto Emoji", "Google, SIL Open Font License 1.1: the hands of the no hands sign, the cat and the paws");
 		Line(gui, "Barlow font", "The Barlow Project Authors, SIL Open Font License 1.1");
 		gui.EndTable();
 

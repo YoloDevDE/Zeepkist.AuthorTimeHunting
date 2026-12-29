@@ -78,7 +78,7 @@ public class SettingsPage
 	{
 		SettingsTab open = _tab;
 
-		_tab = _tabBar.Bar(gui, _tabs, open, tab => tab.ToString());
+		_tab = _tabBar.Bar(gui, _tabs, open, tab => tab.ToString(), _ => false);
 
 		if (_tab == open)
 		{

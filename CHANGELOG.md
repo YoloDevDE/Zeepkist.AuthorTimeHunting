@@ -11,102 +11,88 @@ headings, lead with the big one, keep the internals out of it.
 
 # Author Time Hunting 3.1.0
 
-### New
+### New gamemode rules
 
-- **Sightreading** - a new gamemode: one attempt per level, no free skips and no pause. A miss costs a minute plus the author time.
-- **Attempts per Level** - a new rule for your own gamemode: run out of attempts and the level is lost. ATH counts them as 2 of 3 and tells you when it is your final one, which cannot be paused.
-- **Autobroken** - a level ATH writes off by itself no longer costs you the PURIST trophy.
-- **Autoskip** - the next level comes with your respawn, by itself half a second after you take the target, or not at all.
-- **Autorespawn on Medal Miss** - respawns you as soon as you are too slow for a medal, crashed or not. Off by default.
-- **Rule code on the Run Bar** - it stands on a small tab, and a button to copy it comes out with the Run Controls. The HUD Editor can turn it off.
-- **Your own numbers** - click the number next to a slider of your gamemode and type any value. The rule code carries it.
-- **Extra Penalty** - a skip can also cost a medal's time on that level, a share of the time left, or a share of the time passed.
-- **Unbeaten Medal** - hunt levels on which nobody has the author time, gold, silver or bronze yet.
-- **Beaten Medal** - hunt levels on which somebody already has the medal you pick, from apex to bronze. It replaces the With medals pool.
-- **Teams** - set up your multiplayer hunt freely: how many teams there are and how many players each takes, from solo to any size. The faster your medal, the more points for your team.
-- **Team colors** - your team stands in front of your name on the leaderboard and in the chat, and in the Team Panel.
-- **ATH Lobby Setup** - move players to another team or shuffle the teams before the hunt starts. It shows the lobby's name, whether it is public and how full it is, and asks before a public gamemode starts in a private lobby.
-- **Waiting for the hunt** - while the host sets a hunt up, every player with ATH sees the lobby, the players and the rules that are coming.
-- **If No WR, Apex or Expert** - choose what happens on a level without that medal: beat the author time instead, skip such levels altogether, or for WR let any finish take the level, as it sets the first record.
-- **Undo and Redo** - take back any change to your gamemode, a preset or a pasted code too, with the buttons over the tabs or Ctrl+Z and Ctrl+Y.
-- **Eligible Trophies** - under Start Hunt in Create Gamemode you see which trophies your rules can earn, and which of them you already have.
-- **Reveal Mythics** - mythic trophies show as ??? everywhere, even the ones you have, so nobody watching your stream is spoiled. A checkbox shows you your own, and in the recap a press turns one over for as long as you look at it.
-- **Undo and Redo in the HUD Editor** - take back any change to your HUD, with the buttons or Ctrl+Z and Ctrl+Y.
-- **Medals in the lists** - every list of medals shows their pictures.
+- **Sightreading** - a new gamemode: one attempt per level, no free skips and no pause.
+- **Attempts per Level** - run out of attempts and the level is lost.
+- **Unbeaten and Beaten Medal** - hunt levels on which nobody has the medal you pick yet, or somebody already does.
+- **If No WR, Apex or Expert** - choose what happens on a level without that medal: author time instead, skip it, or let any finish set the first WR.
+- **Extra Penalty** - a skip can also cost a medal's time on that level, or a share of the time left or passed.
 - **Broken Levels** - a hunt that ends after a number of levels can count the ones you report as broken.
-- **Reset buttons** - every rule of your gamemode goes back to its preset with one click, or all of them at once.
+- **Your own numbers** - click the number next to a slider and type any value.
+
+### New in Create Gamemode
+
+- **Tidied up** - small tabs, more room, and a colorful card that sums up your rules.
+- **What you changed** - rules that differ from the preset are marked, on their tab too, and Save & Play lists them all.
+- **Undo, Redo and Reset** - take back any change, with buttons or Ctrl+Z and Ctrl+Y, or set a rule back to its preset.
+- **Eligible Trophies** - see which trophies your rules can earn, and which of them you already have.
 - **Save your gamemode** - ATH asks before you leave rules you have not saved.
-- **Show Recap in the History** - plays the recap of a past run again, trophies first, just like after the hunt.
-- **Trophies in the History** - every hunt shows the trophies it earned, in the color of their tier.
-- **Find a hunt** - search the History by gamemode, rule code, date, level or trophy. The button beside the search filters it by gamemode, target and trophy, and sorts it by date, medals, trophies, their rarity, levels or time driven.
-- **Copy Code in the History** - in the list and in a run's details, to play its rules again or share them.
-- **ATH Menu hotkey** - Numpad * opens and closes the ATH Menu.
-- **Hotkeys tab** - every key of ATH in one place.
-- **Hunt hotkeys** - pick keys for Pause, Skip, Broken Skip, Restart, Stop, Autoskip and Autorespawn. None is set by default, and Restart and Stop are held.
-- **Multiplayer trophies** - six new ones, like FRIENDS 4EVER <333 for playing ATH with 3 others or more.
-- **Multiplayer in your History** - a multiplayer hunt now counts for your history and your trophies, with the medals you took yourself.
-- **Where to earn it** - tags on every trophy card: Everywhere, Multiplayer Only, Singleplayer Only or Random Only.
-- **LOVE AT FIRST SIGHT** - a new trophy: take a level on the first attempt, then finish it 10 more times.
-- **SIGHTREAD tiers** - finish a level you have no record on with your first attempt. The longer the level, the rarer the trophy.
-- **Minimum Target** - trophies that would be too easy with a slower medal now need a hunt for author times or better. Their cards say so, and what you earned stays.
-- **Find a trophy** - search the Trophies page, or open the filters beside the search: filter it by its tags and by what you have, and sort it within each tier or all together. A click on a tag shows only trophies with it, another only those without it.
-- **Snipe Start** - in a multiplayer hunt an echoing, very deep ship horn, six ticks and a note tell you when someone takes the level and how long you have to snipe it. The horn also sounds when you open the snipe window yourself. Pick a ship horn or a war horn in the Sound settings.
-- **New host, same hunt** - when the host of a multiplayer hunt leaves or hands the lobby over, the hunt goes on if the new host has ATH too.
-- **Snipe time on the Run Bar** - it counts down in red digital letters under the hunt's time, where the messages show, and the Run Bar gets a red frame.
-- **Messages on the Run Bar** - Half Time, Low Time, every medal that counts, your skips and more show right under the clock in digital letters. At half time the clock blinks yellow and green.
-- **Half Time in multiplayer** - you see and hear it there too.
-- **Rule code for everyone** - in a multiplayer hunt every player with ATH sees the host's rule code on the Run Bar.
-- **Vote Skip** - in a multiplayer hunt the lobby can vote a level away, with a button or /voteskip. Everyone has to agree with up to 5 players, half the lobby from 6 on. The Settings change all three numbers.
+
+### New in multiplayer
+
+- **Teams** - choose how many teams there are and how many players each takes, from solo to any size.
+- **ATH Lobby Setup** - move players to another team or shuffle the teams before the hunt starts.
+- **Waiting for the hunt** - while the host sets a hunt up, every player with ATH sees the lobby and the rules that are coming.
+- **Snipe Start** - an echoing war horn tells you when someone takes the level, and the Run Bar counts down how long you have to snipe it.
+- **Vote Skip** - the lobby can vote a level away, with a button or /voteskip.
+- **New host, same hunt** - when the host leaves, the hunt goes on if the new host has ATH too.
+- **History and trophies** - a multiplayer hunt now counts for both, with the medals you took yourself.
+- **Rule code for everyone** - it stands on every player's Run Bar and in the lobby's name.
+
+### New on the HUD
+
+- **Messages on the Run Bar** - Half Time, Low Time, medals and skips show right under the clock in digital letters.
+- **Rule code on the Run Bar** - it stands on a small tab, with a button to copy it.
+- **Attempt & Lights and Team Panel** - both are in the HUD Editor now, to turn off or to change.
+- **Undo and Redo in the HUD Editor** - take back any change to your HUD.
 - **Gamemode on the Level Summary** - the rule code stands under the two levels, with your own name for it if you saved it.
-- **Rule code in the lobby name** - the room list shows which rules a multiplayer hunt plays.
-- **Attempt & Lights** - the attempt counter and the start lights are an element of their own in the HUD Editor, each with its switch, and the start beep with its volume. The ZeepSDK menu bar switches the first two too.
-- **Team Panel in the HUD Editor** - turn it off, move it, resize it, or let it show the running time of everyone driving, until they are in the finish.
-- **ZeepSDK menu bar** - start or resume a hunt and open the Settings right from ATH's menu. Autoskip, Autorespawn on Medal Miss and the pause menu's buttons are in there too, and it stays open while you switch things on and off.
+
+### New in the ATH Menu
+
+- **Find a hunt** - search, filter and sort your History, and see the trophies of every hunt.
+- **Show Recap** - plays the recap of a past run again, just like after the hunt.
+- **Copy Code** - take the rules of a past hunt to play them again or share them.
+- **Hotkeys tab** - every key of ATH in one place, with new ones for the ATH Menu, Pause, Skip, Broken Skip, Restart, Stop, Autoskip and Autorespawn.
+- **ZeepSDK menu bar** - start or resume a hunt, open the Settings and switch the most important ones right from the top of the screen.
 - **Pause Menu settings** - choose when the ATH Menu button shows, and whether the hunt's buttons are in there at all.
+- **Autoskip** - the next level comes with your respawn, by itself after you take the target, or not at all.
+- **Autorespawn on Medal Miss** - respawns you as soon as you are too slow for a medal, off by default.
+
+### New trophies
+
+- **SIGHTREAD** - finish a level you have no record on with your first attempt: the longer the level, the rarer the trophy.
+- **LOVE AT FIRST SIGHT** - take a level on the first attempt, then finish it 10 more times.
+- **CAT PERSON and CAT-ASTROPHE** - meet one of the cats some levels have, or drive into one.
+- **Multiplayer trophies** - six new ones, like FRIENDS 4EVER <333 for playing ATH with 3 others or more.
+- **Find a trophy** - search, filter and sort the Trophies page.
+- **Where to earn it** - tags on every card, like Multiplayer Only or Random Only.
+- **Reveal Mythics** - mythic trophies show as ??? so nobody watching your stream is spoiled, and a checkbox shows you your own.
 
 ### Changed
 
-- **Trophy cards** - the symbol's box is the same size on every card, and NO HANDS IS CRAZY has a symbol of its own.
-- **Credits** - now name every library, medal and icon set ATH uses.
-- **Create Gamemode** - tidied up: small tabs for Presets, Players, Levels, Target, Clock, Skips and Save & Play that stay in view while you scroll, a card that says what the tab is for and another for the setting you point at, more room between the rows, a colorful card with a tile for each of your rules, which hops when you change it, and a Copy Code button, and only the rows you can set. Show Disabled Settings adds the others in gray. Presets is where you start: point at a preset to read how it plays, or use a pasted rule code or a gamemode you saved.
-- **Hold to start** - everything that starts something is held now, like Quickstart: gamemodes, Start Hunt, Resume, Play Level and the HUD Editor.
-- **Run Bar** - the clock now stands exactly in the middle, with as much room on both sides.
-- **Back in the ATH Menu** - always at the bottom of the menu on the left, and there is only one: each press goes one step back.
-- **Settings** - sorted into groups with clear names, and the same in the ATH Menu and the ZeepSDK settings.
-- **ATH Menu button** - only in the pause menu during a hunt, unless you choose otherwise.
-- **Theme Override** - now for all of ATH, the menu and the recap too, Orange by default. Single HUD elements no longer have a theme of their own.
-- **Sounds** - a switch and a volume for each one, side by side in one row. With a controller you reach each on its own, A takes hold of a volume, and Y plays the sound, over and over while you hold it.
-- **Medal sounds** - are now called Target Medal and Consolation Medal, as they play for whatever medals you hunt.
-- **Sort the sounds** - by when they play in a hunt, by category or by name, A-Z and Z-A. Inside a category they run from A to Z.
-- **Log Level** - replaces Debug Logs in the Developer settings. Info by default, Debug adds the small details.
-- **HUD settings** - only in the HUD Editor now.
-- **Autostart is now ATH Intro Screen** - Auto Start or Manual Start.
-- **Consolation Skip** - the new name of the free skip a lower medal gives you, the Gold Skip.
-- **Your gamemode's rules** - everything about skips stands together now, and so does the clock. Time Cap is now Max Time on Clock, Gained By is Time Gain Medal, and Rerolls is one slider.
+- **Minimum Target** - trophies that would be too easy with a slower medal now need a hunt for author times or better, and what you earned stays.
+- **Hold to start** - everything that starts something is held now, like Quickstart.
+- **Sounds** - a switch and a volume for each one, a button to hear it, and sorting by moment, category or name.
+- **Settings** - sorted into groups with clear names, and one switch for everything that is on or off.
+- **Theme Override** - now for all of ATH, the menu and the recap too, Orange by default.
 - **Playlist menu** - locked during a hunt on random levels, so nobody adds a level or skips for free.
-- **Recap buttons** - bigger, clearer and in two rows: your run on top, the ways out below. Their names say what they do: Open ATH Menu, Close and Stop ATH, Exit Lobby.
-- **Invalid runs** - when another mod adds a level to a hunt on random levels, the run is invalid and earns no trophies.
-- **Public or Private Lobby** - public shows on the room list, and players come and go. Private is joined by room ID, and once the hunt starts nobody new counts. Multi Lobby is coming soon.
-- **Custom Gamemodes** - all your saved gamemodes in one list on the Play page, with Create Gamemode on top and no submenus.
-- **Level pools** - now called Any, No records, Unbeaten Medal and Beaten Medal.
-- **Hunt Ends After** - now called Time reached, X Medals and X Levels, as checkboxes, because you can pick more than one. No Limit stands apart and clears them all.
-- **Pause at Finish** - the options are now called Finish (Any%) and Finish + All CPs.
-- **Switches** - a setting that is on or off is one switch now: blue is on, gray is off. Three choices or more are a list, for your gamemode too.
-- **Three trophy names fixed** - JACK OF ALL TRADES, HATE AT FIRST SIGHT and I WAS THERE WHEN IT WAS WRITTEN. If you earned them, you keep them.
-- **Autoskip replaces Quick Reset** - what you had turned off stays off.
-- **Shorter server messages** - a multiplayer hunt only sends the hidden data for ATH when something happens, not every second.
-- **ATH versions in multiplayer** - the host and the players need 3.1.0 or newer for the HUD in a multiplayer hunt. From now on ATH tells you when yours or the host's is too old. You can always drive along, and your medals count.
-- **Next map in the chat** - a multiplayer hunt names the next map between two levels.
-- **Team Panel** - a clearer look: the lobby's medals big on top, how many players have the level, and up to 8 players.
-- **Digital clocks** - brighter digits on a darker back, so a small Run Bar stays readable.
-- **Quieter chat** - with ATH, a multiplayer hunt's lines about each level stay out of your chat: the HUD shows them.
+- **Invalid runs** - when another mod adds a level to a hunt on random levels, the run earns no trophies.
+- **Autobroken** - a level ATH writes off by itself no longer costs you the PURIST trophy.
+- **Recap buttons** - bigger, in two rows, and their names say what they do.
+- **Run Bar** - the clock stands exactly in the middle, with brighter digits on a darker back.
+- **Back in the ATH Menu** - always at the bottom on the left, and orange.
+- **New names** - Consolation Skip was the Gold Skip, Autoskip was Quick Reset, Max Time on Clock was Time Cap, and ATH Intro Screen was Autostart.
+- **Credits** - now name every library, medal, sound and icon set ATH uses.
+- **ATH versions in multiplayer** - the host and the players need 3.1.0 or newer for the HUD in a multiplayer hunt, and ATH tells you when one is too old.
+- **Shorter server messages** - a multiplayer hunt only sends the hidden data for ATH when something happens.
 
 ### Fixed
 
 - The frame around the vertical Run Bar no longer runs through the clock and the text under it.
 - Going back to the editor from a test drive no longer lands on the ATH Menu button.
 - The start lights and their beep stay when you turn the Stopwatch off.
-- The start lights and the attempt counter are gone once you have the medal. In multiplayer they stay while you can still snipe it.
+- The start lights and the attempt counter are gone once you have the medal.
 - Your own medals in a multiplayer hunt no longer start over in the middle of it.
 - The leaderboard is back to normal once a multiplayer hunt is over, instead of standing still in the hunt's look.
 - The shared picture of a run is easier to read: bigger text on the trophies, and no tier count is cut off.
@@ -116,7 +102,8 @@ headings, lead with the big one, keep the internals out of it.
 - Going from a quota without a time cap to a fixed timer no longer sets every level to 1 minute.
 - A look at Free Skips with the target Any Time no longer turns the Consolation Skip off for good.
 - The pause menu is no longer hidden behind the Level Summary.
-- Adventure levels are no longer broken: ATH now hunts the real ones instead of their workshop copies. They also work in your playlists.
+- The Break Screen no longer covers the game's settings or the ones of your mods.
+- Adventure levels are no longer broken: ATH now hunts the real ones instead of their workshop copies, in your playlists too.
 - Repeats: Allowed now really lets a random level come up again, but never twice in a row.
 - A hunt for the World Record, Apex or Expert now knows those times on every level pool and on your playlists.
 - Texts no longer say "1 levels".
@@ -130,7 +117,7 @@ headings, lead with the big one, keep the internals out of it.
 - Multiplayer: your first attempt on a level counts as one, not as two.
 - Multiplayer: a new level no longer starts with the last level's medal times.
 - Multiplayer: the host's HUD no longer waits for the server message, so it is always up to date.
-- Multiplayer: overtime no longer goes on for too long. It lasts as long as the target time, enough to finish the run you are on.
+- Multiplayer: overtime no longer goes on for too long.
 - Multiplayer: Up Next shows the next map and its picture for everyone with ATH, not only the host.
 - Multiplayer: the Level Summary no longer covers the recap.
 - Multiplayer: attempts after you took the medal no longer count, so GG EZ stays yours when you keep driving.

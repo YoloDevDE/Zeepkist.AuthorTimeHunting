@@ -139,9 +139,6 @@ public class PluginConfig
 			                      + "tones also follow the game's master and gameplay volume.",
 				new AcceptableValueRange<int>(0, 100)));
 
-		SnipeHorn = config.Bind("Sound", "Snipe Start Horn", AuthorTimeHunting.Sound.SnipeHorn.Ship,
-			"The horn Snipe Start blows. Ship: a deep ship horn. War: a war horn. Both echo far away.");
-
 		SoundSettings = SoundCatalog(config);
 		_sounds = SoundSettings.ToDictionary(setting => setting.Sound);
 
@@ -417,8 +414,6 @@ public class PluginConfig
 	public ConfigEntry<bool> Sounds { get; }
 
 	public ConfigEntry<int> SoundVolume { get; }
-
-	public ConfigEntry<SnipeHorn> SnipeHorn { get; }
 
 	/// <summary>Every sound's own settings, in the order the settings show them.</summary>
 	public IReadOnlyList<SoundSetting> SoundSettings { get; }
@@ -759,7 +754,7 @@ public class PluginConfig
 				"The clock runs out mid-attempt and overtime starts: the green start beep held long, with an air horn."),
 			new SoundSetting(config, AthSound.SnipeStart, "ALARMING", "MULTIPLAYER", "Snipe Start",
 				"Someone else is the first with the medal in a Community Hunt, and the snipe window opens: a "
-				+ "horn echoing far away, over six ticks of a clock."),
+				+ "war horn echoing far away, over a deep ship horn."),
 			new SoundSetting(config, AthSound.SnipeTick, "MISC", "MULTIPLAYER", "Snipe Tick",
 				"Each of the last ten seconds of a Community Hunt's snipe window: a soft tick."),
 			new SoundSetting(config, AthSound.SummaryTick, "MISC", "LEVEL SUMMARY", "Summary Tick",

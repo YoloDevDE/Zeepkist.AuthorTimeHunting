@@ -192,6 +192,8 @@ public static class ColorExtensions
 		public Color32 Restart { get; } = new(78, 78, 122, 255);
 
 		public Color32 Stop { get; } = new(150, 46, 46, 255);
+
+		public Color32 Back { get; } = new(196, 98, 28, 255);
 	}
 
 	/// <summary>What is drawn behind the text: panel backgrounds, bar tracks, unlit things, plain white.</summary>

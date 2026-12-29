@@ -273,6 +273,11 @@ public class RunStatistics
 	/// <summary>The levels whose finish was crossed with a checkpoint missed.</summary>
 	public List<Level> InvalidFinishes => _levels.Where(level => level.InvalidFinish).ToList();
 
+	/// <summary>The levels a cat was met on, and the ones it was driven into.</summary>
+	public List<Level> CatLevels => _levels.Where(level => level.CatMet).ToList();
+
+	public List<Level> CatHitLevels => _levels.Where(level => level.CatHit).ToList();
+
 	/// <summary>The levels finished without steering, braking or the arms up on the way.</summary>
 	public List<Level> HandsFreeLevels => _levels.Where(level => level.HandsFreeFinish).ToList();
 

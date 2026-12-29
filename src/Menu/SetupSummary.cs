@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Share;
@@ -12,7 +13,8 @@ namespace AuthorTimeHunting.Menu;
 
 /// <summary>
 ///     A card with every rule of the setup at a glance, whichever tab is open: the target's medal on top with a button
-///     for the code, and under it a colored tile for each rule. A tile hops when its rule changes.
+///     for the code, and under it a colored tile for each rule. A tile hops when its rule changes, and has a
+///     dot while it is not the preset's.
 /// </summary>
 public class SetupSummary
 {
@@ -46,11 +48,15 @@ public class SetupSummary
 
 	private const float _hop = 0.35f;
 
+	/// <summary>How big the dot of a changed rule is, in lines.</summary>
+	private const float _dotLines = 0.32f;
+
 	/// <summary>What each tile said last, and when that changed.</summary>
 	private readonly Dictionary<string, (string Value, float ChangedAt)> _seen = new();
 
 	/// <summary>Draws the card at the bottom of <paramref name="room" />, or nothing when it does not fit.</summary>
-	public void Draw(ImGui gui, ImRect room, string title, string code, RunSettings setup, IReadOnlyList<ReportRow> rules)
+	public void Draw(ImGui gui, ImRect room, string title, string code, RunSettings setup, IReadOnlyList<ReportRow> rules,
+		IReadOnlyList<SetupChange> changes)
 	{
 		float pad = UiMetrics.Gap(gui);
 		float gap = pad * 0.5f;
@@ -72,7 +78,8 @@ public class SetupSummary
 		gui.Canvas.Rect(card, Color.Style.Surface.Panel, pad * 0.6f);
 		gui.Canvas.RectOutline(card, accent, 2f, pad * 0.6f);
 		DrawTop(gui, top, title, code, setup, accent);
-		DrawTiles(gui, new ImRect(inner.X, inner.Y, inner.W, top.Y - gap - inner.Y), rules, line * _tileLines, setup);
+		DrawDot(gui, top, RuleRows.TargetLabel, line * _dotLines, changes);
+		DrawTiles(gui, new ImRect(inner.X, inner.Y, inner.W, top.Y - gap - inner.Y), rules, line, setup, changes);
 	}
 
 	/// <summary>The target's medal, big, the gamemode's name with the target under it, and Copy Code.</summary>
@@ -101,9 +108,11 @@ public class SetupSummary
 	}
 
 	/// <summary>Two tiles side by side, row after row. A last one alone takes the whole width.</summary>
-	private void DrawTiles(ImGui gui, ImRect area, IReadOnlyList<ReportRow> rules, float height, RunSettings setup)
+	private void DrawTiles(ImGui gui, ImRect area, IReadOnlyList<ReportRow> rules, float line, RunSettings setup,
+		IReadOnlyList<SetupChange> changes)
 	{
 		float gap = UiMetrics.Gap(gui) * 0.5f;
+		float height = line * _tileLines;
 
 		for (int i = 0; i < rules.Count; i++)
 		{
@@ -112,7 +121,10 @@ public class SetupSummary
 			float left = area.X + i % _columns * (width + gap);
 			float top = area.Top - i / _columns * (height + gap);
 
-			DrawTile(gui, new ImRect(left, top - height, width, height), rules[i], setup);
+			ImRect tile = new(left, top - height, width, height);
+
+			DrawTile(gui, tile, rules[i], setup);
+			DrawDot(gui, tile, rules[i].Label, line * _dotLines, changes);
 		}
 	}
 
@@ -134,6 +146,17 @@ public class SetupSummary
 		DrawSymbol(gui, symbol, rule.Label, accent, setup);
 		UiText.Draw(gui, rule.Label.ToUpperInvariant(), accent, label, label.H * _labelSize, 0f);
 		UiText.Draw(gui, rule.Value, Color.Style.Text.Strong, value, value.H * _valueSize, 0f);
+	}
+
+	/// <summary>A dot in the upper right corner of a rule the player changed.</summary>
+	private static void DrawDot(ImGui gui, ImRect tile, string label, float size, IReadOnlyList<SetupChange> changes)
+	{
+		if (changes.All(change => change.Label != label))
+		{
+			return;
+		}
+
+		gui.Canvas.Circle(new Vector2(tile.Right - size, tile.Top - size), size * 0.5f, SetupChanges.Accent);
 	}
 
 	/// <summary>The game's own art where it has some for the rule, else a symbol in the tile's color.</summary>

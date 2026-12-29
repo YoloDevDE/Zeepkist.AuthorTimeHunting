@@ -76,6 +76,16 @@ public class PlayPage
 	/// <summary>How big a headline in a tab is, as a multiple of the theme's text.</summary>
 	private const float _headlineSize = 1.4f;
 
+	/// <summary>How tall a line of the changes on Save &amp; Play is, in rows, and how much of it the rule's name takes.</summary>
+	private const float _changeRows = 1.1f;
+
+	private const float _changeLabelShare = 0.26f;
+
+	/// <summary>How wide the bar at a changed rule is, and how big the preset's value is written under it.</summary>
+	private const float _markWidth = 4f;
+
+	private const float _standardSize = 0.78f;
+
 	private const int _clockStartMs = 3600000;
 
 	private const int _clockPenaltyMs = 300000;
@@ -274,7 +284,7 @@ public class PlayPage
 			mode.Description);
 
 		_summary.Draw(gui, _setupPage.Below, mode.DisplayName, registry.CodeOf(registry.Setup), registry.Setup,
-			SummaryRows(registry.Setup));
+			SummaryRows(registry.Setup), SetupChanges.Of(registry.Setup, Preset));
 
 		return start;
 	}
@@ -962,7 +972,7 @@ public class PlayPage
 		};
 	}
 
-	private static string PointTableName(PointTable table)
+	public static string PointTableName(PointTable table)
 	{
 		return table switch
 		{
@@ -993,7 +1003,7 @@ public class PlayPage
 		};
 	}
 
-	private static string AdvanceName(LevelAdvance advance)
+	public static string AdvanceName(LevelAdvance advance)
 	{
 		return advance switch
 		{
@@ -1275,8 +1285,10 @@ public class PlayPage
 		DrawSetupTools(gui);
 
 		SetupTab open = _setupTab;
+		RunSettings setup = Plugin.Instance.Services.Gamemodes.Setup;
+		List<SetupTab> changed = SetupChanges.Of(setup, Preset).Select(change => SetupChanges.TabOf(change.Label)).ToList();
 
-		_setupTab = _setupTabBar.Bar(gui, _setupTabs, open, TabName);
+		_setupTab = _setupTabBar.Bar(gui, _setupTabs, open, TabName, changed.Contains);
 
 		if (_setupTab == open)
 		{
@@ -1304,7 +1316,7 @@ public class PlayPage
 			SetupTab.Target => "The medal that wins a level.",
 			SetupTab.Clock => "When the hunt ends, how its clock runs, and what stops it.",
 			SetupTab.Skips => "Which skips are free, and what the others cost.",
-			_ => "Keep your gamemode under a name, share its code, or start it right away."
+			_ => "Keep your gamemode under a name, share its code, see what you changed, or start it right away."
 		};
 	}
 
@@ -1415,15 +1427,9 @@ public class PlayPage
 	{
 		return
 		[
-			new ReportRow(RuleRows.PlayersLabel, PlayersText(setup)),
+			new ReportRow(RuleRows.PlayersLabel, SetupChanges.Players(setup)),
 			.. RuleRows.Of(setup).Where(row => row.Value != "-" && row.Label != RuleRows.TargetLabel)
 		];
-	}
-
-	/// <summary>"Singleplayer", or a multiplayer hunt's teams and how it moves on: "2 teams of 3, Snipe".</summary>
-	private static string PlayersText(RunSettings setup)
-	{
-		return setup.Multiplayer ? $"{GamemodeRules.Teams(setup)}, {AdvanceName(setup.Advance)}" : "Singleplayer";
 	}
 
 	private void DrawSetupTab(ImGui gui, GamemodeRegistry registry)
@@ -1461,6 +1467,41 @@ public class PlayPage
 	{
 		RoomyRow(gui, false, () => DrawSaving(gui, registry));
 		RoomyRow(gui, false, () => DrawCopyCode(gui, registry.CodeOf(registry.Setup)));
+		DrawChanges(gui, registry);
+	}
+
+	/// <summary>Every rule that is no longer the preset's: what it is now, and what the preset has.</summary>
+	private static void DrawChanges(ImGui gui, GamemodeRegistry registry)
+	{
+		List<SetupChange> changes = SetupChanges.Of(registry.Setup, Preset);
+		string preset = registry.Selected.DisplayName;
+
+		if (changes.Count == 0)
+		{
+			Headline(gui, "What You Changed", $"Nothing yet: it plays exactly like {preset}.");
+			return;
+		}
+
+		Headline(gui, "What You Changed", $"You started from {preset}. This is different now:");
+
+		foreach (SetupChange change in changes)
+		{
+			DrawChange(gui, change);
+		}
+	}
+
+	private static void DrawChange(ImGui gui, SetupChange change)
+	{
+		ImRect row = UiMetrics.Row(gui, _changeRows);
+		float pad = UiMetrics.Gap(gui);
+		ImRect inner = new(row.X + pad, row.Y, row.W - pad * 2f, row.H);
+		ImRect label = inner.TakeLeft(inner.W * _changeLabelShare, pad, out ImRect values);
+
+		gui.Canvas.Rect(row, Color.Style.Surface.Tile, row.H * 0.2f);
+		gui.Canvas.Rect(new ImRect(row.X, row.Y, _markWidth, row.H), SetupChanges.Accent);
+		UiText.Left(gui, change.Label, Color.Style.Text.Muted, label);
+		UiText.Left(gui, change.Now, Color.Style.Text.Strong, UiWidgets.Column(gui, values, 0, 2));
+		UiText.Left(gui, $"was {change.Before}", SetupChanges.Accent, UiWidgets.Column(gui, values, 1, 2));
 	}
 
 	/// <summary>The setup's code and a button that copies it.</summary>
@@ -2239,15 +2280,17 @@ public class PlayPage
 	/// </summary>
 	private static void DrawEnd(ImGui gui, RunSettings setup)
 	{
-		if (RoomyRow(gui, _huntEnds.Any(end => Ends(setup, end) != Ends(Preset, end)), () => DrawEnds(gui, setup)))
+		bool changed = _huntEnds.Any(end => Ends(setup, end) != Ends(Preset, end));
+
+		if (ChangeableRow(gui, changed, EndNames(Preset), () => DrawEnds(gui, setup)))
 		{
 			ResetEnds(setup);
 		}
 
-		UiText.Paragraph(gui, _endHint, Color.Style.Text.Muted);
 		gui.BeginIndent();
 		DrawRows(gui, setup, setup.EndTargets > 0, rules => rules.EndTargets = Number(gui, "Medals",
-			RuleNumbers.EndTargets, EndCount(rules.EndTargets), _endCountStart, _endCounts, count => count.ToString(),
+			RuleNumbers.EndTargets, EndCount(rules.EndTargets), EndCount(Preset.EndTargets), _endCounts,
+			count => count.ToString(),
 			"The hunt ends once this many medals are taken. In multiplayer a level counts once, however many players take it."));
 		DrawRows(gui, setup, setup.EndLevels > 0, rules => DrawEndLevels(gui, rules));
 		gui.EndIndent();
@@ -2270,6 +2313,7 @@ public class PlayPage
 		}
 
 		DrawEndBox(gui, UiWidgets.Column(gui, endless, 0, _huntEnds.Length), setup, HuntEnd.Never, _endlessDescription);
+		UiText.Paragraph(gui, _endHint, Color.Style.Text.Muted);
 	}
 
 	private static void DrawEndBox(ImGui gui, ImRect rect, RunSettings setup, HuntEnd end, string description)
@@ -2301,7 +2345,8 @@ public class PlayPage
 	/// <summary>How many levels end the hunt, and whether the broken ones are among them.</summary>
 	private static void DrawEndLevels(ImGui gui, RunSettings settings)
 	{
-		settings.EndLevels = Number(gui, "Levels", RuleNumbers.EndLevels, EndCount(settings.EndLevels), _endCountStart,
+		settings.EndLevels = Number(gui, "Levels", RuleNumbers.EndLevels, EndCount(settings.EndLevels),
+			EndCount(Preset.EndLevels),
 			_endCounts,
 			count => count.ToString(),
 			"The hunt ends after this many levels, taken or skipped.");
@@ -2315,6 +2360,14 @@ public class PlayPage
 	private static int EndCount(int count)
 	{
 		return count > 0 ? count : _endCountStart;
+	}
+
+	/// <summary>The ends that are switched on: "Time reached, X Medals".</summary>
+	private static string EndNames(RunSettings setup)
+	{
+		HuntEnd[] on = _huntEnds.Where(end => Ends(setup, end)).ToArray();
+
+		return on.Length == 0 ? EndName(HuntEnd.Never) : string.Join(", ", on.Select(EndName));
 	}
 
 	private static string EndName(HuntEnd end)
@@ -2424,18 +2477,46 @@ public class PlayPage
 		settings.ClockCapMs = cap <= 0 ? 0 : Math.Max(cap, start) * 60000;
 	}
 
+	/// <summary>
+	///     A row that says what the preset has once it is <paramref name="changed" />: a bar at its left, the
+	///     <paramref name="standard" /> small in the room under it, so no row moves, and a reset button.
+	/// </summary>
+	/// <returns>Whether the reset button was pressed.</returns>
+	private static bool ChangeableRow(ImGui gui, bool changed, string standard, Action draw)
+	{
+		float gap = UiMetrics.Gap(gui);
+		float top = gui.AddLayoutRect(gui.GetLayoutWidth(), 0f).Top - gap;
+		bool reset = RoomyRow(gui, changed, draw);
+
+		if (!changed || UiFields.Disabled)
+		{
+			return reset;
+		}
+
+		ImRect end = gui.AddLayoutRect(gui.GetLayoutWidth(), 0f);
+		float bottom = end.Top + gui.Style.Layout.Spacing;
+		float label = UiMetrics.LabelWidth(end.W);
+		ImRect note = new(end.X + label, end.Top - gap, end.W - label, bottom - end.Top + gap);
+
+		gui.Canvas.Rect(new ImRect(end.X - gap * 0.6f, bottom, _markWidth, top - bottom), SetupChanges.Accent);
+		UiText.Draw(gui, $"Default: {standard}", SetupChanges.Accent, note, gui.Style.Layout.TextSize * _standardSize, 0f);
+
+		return reset;
+	}
+
 	/// <summary>A slider over the steps, whose number can also be typed, with a reset button.</summary>
 	private static int Number(ImGui gui, string label, RuleNumber number, int value, int preset,
 		IReadOnlyList<int> steps, Func<int, string> name, string description)
 	{
-		return Resettable(gui, value, preset,
+		return Resettable(gui, value, preset, name(preset),
 			() => UiFields.Steps(gui, label, value, steps, number.Most, name, $"{description} {number.TypeHint}"));
 	}
 
 	/// <summary>Enabled or Disabled, with a reset button.</summary>
 	private static bool Switch(ImGui gui, string label, bool value, bool preset, string description)
 	{
-		return Resettable(gui, value, preset, () => UiFields.Switch(gui, label, value, description));
+		return Resettable(gui, value, preset, preset ? "Enabled" : "Disabled",
+			() => UiFields.Switch(gui, label, value, description));
 	}
 
 	/// <summary>Two options side by side or more as a dropdown, with a reset button.</summary>
@@ -2449,7 +2530,7 @@ public class PlayPage
 	private static T Choice<T>(ImGui gui, string label, T value, T preset, IReadOnlyList<T> options,
 		Func<T, string> name, Func<T, Texture2D> picture, string description)
 	{
-		return Resettable(gui, value, preset,
+		return Resettable(gui, value, preset, name(preset),
 			() => UiFields.Choice(gui, label, value, options, name, picture, description));
 	}
 
@@ -2457,10 +2538,10 @@ public class PlayPage
 	///     A row with a button at its right that puts the value back to <paramref name="preset" />, while it differs.
 	/// </summary>
 	/// <returns>The value after this frame.</returns>
-	private static T Resettable<T>(ImGui gui, T value, T preset, Func<T> draw)
+	private static T Resettable<T>(ImGui gui, T value, T preset, string standard, Func<T> draw)
 	{
 		T drawn = value;
-		bool reset = RoomyRow(gui, !Equals(value, preset), () => drawn = draw());
+		bool reset = ChangeableRow(gui, !Equals(value, preset), standard, () => drawn = draw());
 
 		return reset ? preset : drawn;
 	}
@@ -2488,7 +2569,7 @@ public class PlayPage
 	}
 
 	/// <summary>Whole minutes as minutes, anything else as seconds: "5 min", "90 s".</summary>
-	private static string SecondsName(int seconds)
+	public static string SecondsName(int seconds)
 	{
 		if (seconds < 60 || seconds % 60 != 0)
 		{
@@ -2499,7 +2580,7 @@ public class PlayPage
 	}
 
 	/// <summary>"45 min", "1 h 30 min", "24 h".</summary>
-	private static string MinutesName(int minutes)
+	public static string MinutesName(int minutes)
 	{
 		if (minutes < 60)
 		{
@@ -2533,7 +2614,7 @@ public class PlayPage
 		};
 	}
 
-	private static string FinishPauseName(FinishPause pause)
+	public static string FinishPauseName(FinishPause pause)
 	{
 		return pause switch
 		{

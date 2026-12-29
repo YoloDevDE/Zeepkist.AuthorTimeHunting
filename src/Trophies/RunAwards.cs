@@ -155,6 +155,7 @@ public static class RunAwards
 		AddSightread(awards, stats);
 		AddWorthIt(awards, stats);
 		AddAnyPercent(awards, stats);
+		AddCatPerson(awards, stats);
 		AddToboggan(awards, stats);
 		AddSightseer(awards, ctx);
 		AddComeback(awards, stats);
@@ -178,6 +179,7 @@ public static class RunAwards
 	private static void AddFunPrizes(List<RunAward> awards, RunStatistics stats, AthCtx ctx)
 	{
 		AddAbsoluteOiia(awards, stats);
+		AddCatAstrophe(awards, stats);
 		AddHateAtFirstSight(awards, stats);
 		AddOwnMap(awards, stats, ctx.Settings);
 		AddStubborn(awards, stats);
@@ -740,6 +742,32 @@ public static class RunAwards
 
 		awards.Add(OnLevels(TrophyCatalog.AnyPercent,
 			levels.Count == 1 ? "finish with a checkpoint missed" : "finishes with a checkpoint missed", "", levels));
+	}
+
+	private static void AddCatPerson(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.CatLevels;
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.CatPerson, $"{UiNumbers.Noun(levels.Count, "level")} with a cat to say hello to", "",
+			levels));
+	}
+
+	private static void AddCatAstrophe(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.CatHitLevels;
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.CatAstrophe, $"{UiNumbers.Noun(levels.Count, "level")} with a cat run over", "",
+			levels));
 	}
 
 	private static void AddWorthIt(List<RunAward> awards, RunStatistics stats)

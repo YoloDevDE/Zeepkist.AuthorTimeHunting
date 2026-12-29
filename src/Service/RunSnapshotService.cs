@@ -154,6 +154,8 @@ public class RunSnapshotService
 			FirstAttemptFinish = level.FirstAttemptFinish,
 			Checkpoints = level.Checkpoints,
 			InvalidFinish = level.InvalidFinish,
+			CatMet = level.CatMet,
+			CatHit = level.CatHit,
 			AirSeconds = level.AirSeconds,
 			LongestTwoWheelSeconds = level.LongestTwoWheelSeconds,
 			DistanceMeters = level.DistanceMeters,

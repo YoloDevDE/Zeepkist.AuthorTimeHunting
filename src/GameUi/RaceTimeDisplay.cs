@@ -53,6 +53,9 @@ public class RaceTimeDisplay : IDisposable
 
 	private const float _greenHoldSeconds = 1f;
 
+	/// <summary>When a level's last attempt is announced: early, as there is more to read than a number.</summary>
+	private const float _finalCallAt = 0.3f;
+
 	/// <summary>The two rows at the game's own size crowd the screen, so the label is drawn smaller.</summary>
 	private const float _fontScale = 0.7f;
 
@@ -335,7 +338,7 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>
 	///     The attempt and the lights, full through the countdown and fading out over the release. The new attempt
-	///     rolls in when the light turns amber. Nothing once a start is no attempt at the target any more.
+	///     rolls in when the light turns amber, the last one of a level sooner. Nothing once a start is no attempt at the target any more.
 	/// </summary>
 	private void Signal(int stage, float physicsTime)
 	{
@@ -353,9 +356,11 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		bool rolled = physicsTime >= 0f || _countdownSeconds + physicsTime >= _amberAt;
+		int limit = Settings.AttemptLimit;
+		float rollAt = limit > 0 && _attempt >= limit ? _finalCallAt : _amberAt;
+		bool rolled = physicsTime >= 0f || _countdownSeconds + physicsTime >= rollAt;
 
-		_banner.Draw(_attempt, Settings.AttemptLimit, rolled, stage, alpha);
+		_banner.Draw(_attempt, limit, rolled, stage, alpha);
 	}
 
 	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>

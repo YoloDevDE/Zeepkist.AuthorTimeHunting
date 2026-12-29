@@ -121,6 +121,7 @@ public class BreakScreen : IZeepGUIDrawer
 		try
 		{
 			DrawWindow(gui, screen, run, view);
+			ModSettingsWindow.KeepInFront(gui);
 		}
 		finally
 		{

@@ -1,0 +1,106 @@
+using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.History;
+using AuthorTimeHunting.Start;
+using AuthorTimeHunting.Util;
+using UnityEngine;
+
+namespace AuthorTimeHunting.Menu;
+
+/// <summary>What the player changed in the setup since they picked its preset.</summary>
+public static class SetupChanges
+{
+	private const string _accessLabel = "Access";
+
+	private const string _pointsLabel = "Points";
+
+	private const string _consolationLabel = "Consolation Skip";
+
+	private const string _rerollsLabel = "Rerolls";
+
+	/// <summary>The color of everything that is no longer as the preset has it.</summary>
+	public static Color32 Accent => Color.Style.Status.Close;
+
+	/// <summary>The rules that differ, in the order of the tabs. A rule only one of the two has is left out.</summary>
+	public static List<SetupChange> Of(RunSettings setup, RunSettings preset)
+	{
+		Dictionary<string, string> before = Rules(preset).ToDictionary(rule => rule.Label, rule => rule.Value);
+
+		return Rules(setup).Where(rule => rule.Value != null && before[rule.Label] != null)
+			.Where(rule => rule.Value != before[rule.Label])
+			.Select(rule => new SetupChange(rule.Label, Shown(rule.Value), Shown(before[rule.Label]))).ToList();
+	}
+
+	/// <summary>"Singleplayer", or a multiplayer hunt's teams and how it moves on: "2 Teams of 3, Snipe 30 s".</summary>
+	public static string Players(RunSettings setup)
+	{
+		return setup.Multiplayer ? $"{GamemodeRules.Teams(setup)}, {Advance(setup)}" : "Singleplayer";
+	}
+
+	/// <summary>The tab a rule is set on.</summary>
+	public static SetupTab TabOf(string label)
+	{
+		return label switch
+		{
+			RuleRows.LevelsLabel or _rerollsLabel => SetupTab.Levels,
+			RuleRows.TargetLabel or RuleRows.AttemptsLabel => SetupTab.Target,
+			RuleRows.PerSkipLabel or RuleRows.FreeSkipsLabel or _consolationLabel => SetupTab.Skips,
+			RuleRows.PlayersLabel or _accessLabel or _pointsLabel => SetupTab.Players,
+			_ => SetupTab.Clock
+		};
+	}
+
+	/// <summary>Every rule there is, null where the hunt has no use for it.</summary>
+	private static List<ReportRow> Rules(RunSettings setup)
+	{
+		bool alone = !setup.Multiplayer;
+
+		return
+		[
+			new ReportRow(RuleRows.PlayersLabel, Players(setup)),
+			new ReportRow(_accessLabel, alone ? null : setup.Lobby.ToString()),
+			new ReportRow(_pointsLabel, setup.ScoresPoints ? PlayPage.PointTableName(setup.Points) : null),
+			.. RuleRows.Of(setup),
+			new ReportRow(_consolationLabel, setup.SkipsCost ? Consolation(setup) : null),
+			new ReportRow(_rerollsLabel, alone && setup.RandomPlaylist ? Count(setup.Rerolls) : null),
+			new ReportRow("Pause at Finish", alone ? PlayPage.FinishPauseName(setup.FinishPause) : null),
+			new ReportRow("ATH Pause", setup.PauseAllowed ? "Allowed" : "Never")
+		];
+	}
+
+	private static string Shown(string value)
+	{
+		return value == "-" ? "none" : value;
+	}
+
+	private static string Count(int count)
+	{
+		return count == 0 ? "none" : count.ToString();
+	}
+
+	private static string Consolation(RunSettings setup)
+	{
+		return setup.HasSkipMedal ? setup.SkipName : "none";
+	}
+
+	private static string Advance(RunSettings setup)
+	{
+		string name = PlayPage.AdvanceName(setup.Advance);
+
+		return setup.Advance switch
+		{
+			LevelAdvance.SnipeWindow when setup.SnipeSeconds > 0 => $"{name} {PlayPage.SecondsName(setup.SnipeSeconds)}",
+			LevelAdvance.FixedTimer => $"{name} {PlayPage.MinutesName(setup.LevelMinutes)}",
+			LevelAdvance.Quota => $"{name} {Quota(setup)}",
+			_ => name
+		};
+	}
+
+	private static string Quota(RunSettings setup)
+	{
+		string quota = setup.QuotaPlayers > 0 ? $"{setup.QuotaPlayers} players" : $"{setup.QuotaPercent}%";
+
+		return setup.LevelMinutes > 0 ? $"{quota}, max {PlayPage.MinutesName(setup.LevelMinutes)}" : quota;
+	}
+}

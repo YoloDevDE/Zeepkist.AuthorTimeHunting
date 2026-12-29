@@ -21,6 +21,18 @@ public class StartBanner
 	/// <summary>How far the numbers travel while rolling, in ems: the old one up and out, the new one up and in.</summary>
 	private const float _rollTravel = 0.5f;
 
+	/// <summary>
+	///     The last attempt's call: how long the line with the number takes to leave, how long the call takes to come up in
+	///     its place, how far it rises, in ems, and how much bigger it starts.
+	/// </summary>
+	private const float _leaveSeconds = 0.2f;
+
+	private const float _callSeconds = 0.4f;
+
+	private const float _callTravel = 0.35f;
+
+	private const float _callGrowth = 0.3f;
+
 	/// <summary>The banner's size against the game's "Round ending :)", which is far bigger than a caption needs.</summary>
 	private const float _scale = 0.5f;
 
@@ -150,12 +162,31 @@ public class StartBanner
 
 		if (limit > 0 && attempt >= limit && rolled)
 		{
-			return Announcement(_finalAttempt);
+			return FinalCall(attempt, limit);
 		}
 
 		string total = limit > 0 ? $" of {limit}" : "";
 
 		return $"Attempt {Reach()}{Number(attempt, rolled)}{total}";
+	}
+
+	/// <summary>The number's whole line is pushed up and out, then the call rises into its place, from big and red to amber.</summary>
+	private string FinalCall(int attempt, int limit)
+	{
+		float since = Time.unscaledTime - _rollStarted;
+
+		if (since < _leaveSeconds)
+		{
+			float gone = Eased(since / _leaveSeconds);
+			string line = $"Attempt <mspace={Em(_digitWidth)}em>{attempt - 1}</mspace> of {limit}";
+
+			return Reach() + Line(line, Color32.Lerp(_waiting, _replaced, gone), gone * _rollTravel, 1f - gone, 1f);
+		}
+
+		float here = Eased((since - _leaveSeconds) / _callSeconds);
+		Color32 colour = Color32.Lerp(Color.HudStyle.Status.Alert, Color.HudStyle.Status.Close, here);
+
+		return Reach() + Line(_finalAttempt, colour, (here - 1f) * _callTravel, here, 1f + _callGrowth * (1f - here));
 	}
 
 	/// <summary>In amber, in a line as tall as the one with the number, so the lamps stay where they are.</summary>
@@ -179,14 +210,12 @@ public class StartBanner
 			return Digits(previous, _waiting, 0f, 1f);
 		}
 
-		float roll = Mathf.Clamp01((Time.unscaledTime - _rollStarted) / _rollSeconds);
+		float eased = Eased((Time.unscaledTime - _rollStarted) / _rollSeconds);
 
-		if (roll >= 1f)
+		if (eased >= 1f)
 		{
 			return Digits(current, _current, 0f, 1f);
 		}
-
-		float eased = roll * roll * (3f - 2f * roll);
 
 		return Digits(previous, Color32.Lerp(_waiting, _replaced, eased), eased * _rollTravel, 1f - eased)
 		       + Back(previous)
@@ -204,12 +233,17 @@ public class StartBanner
 		       + $"<space=-{Em(_digitWidth)}em></mspace><alpha=#FF>";
 	}
 
+	/// <summary>A whole line lifted by <paramref name="lift" /> ems, at an opacity and a size against the banner's own.</summary>
+	private static string Line(string text, Color32 colour, float lift, float opacity, float size)
+	{
+		return $"<voffset={Em(lift)}em><size={Mathf.RoundToInt(size * 100f)}%><alpha=#{Alpha(opacity)}>"
+		       + $"<color={Color.ToHex(colour)}>{text}</color></size></voffset><alpha=#FF>";
+	}
+
 	/// <summary>A number at a fixed width per digit, lifted by <paramref name="lift" /> ems, at an opacity.</summary>
 	private static string Digits(string number, Color32 colour, float lift, float opacity)
 	{
-		int alpha = Mathf.RoundToInt(Mathf.Clamp01(opacity) * 255f);
-
-		return $"<mspace={Em(_digitWidth)}em><voffset={Em(lift)}em><alpha=#{alpha:X2}>"
+		return $"<mspace={Em(_digitWidth)}em><voffset={Em(lift)}em><alpha=#{Alpha(opacity)}>"
 		       + $"<color={Color.ToHex(colour)}>{number}</color></voffset></mspace><alpha=#FF>";
 	}
 
@@ -222,6 +256,17 @@ public class StartBanner
 		}
 
 		return $"<space=-{Em(number.Length * _digitWidth)}em>";
+	}
+
+	private static string Alpha(float opacity)
+	{
+		return Mathf.RoundToInt(Mathf.Clamp01(opacity) * 255f).ToString("X2");
+	}
+
+	/// <summary>A share of an animation's time, slow at both ends.</summary>
+	private static float Eased(float share)
+	{
+		return Mathf.SmoothStep(0f, 1f, share);
 	}
 
 	private static string Em(float value)

@@ -217,7 +217,18 @@ public class GameStateObserver
 
 	/// <summary>Whether one of the game's own menus, like the pause menu or the settings, is open.</summary>
 	public static bool IsGamePaused =>
-		Master != null && Master.pauseMenuHandler != null && Master.pauseMenuHandler.IsPaused;
+		AreSettingsOpen || (Master != null && Master.pauseMenuHandler != null && Master.pauseMenuHandler.IsPaused);
+
+	/// <summary>Asked for on their own: the game counts its open menus, and a count another mod lowers would hide them.</summary>
+	private static bool AreSettingsOpen
+	{
+		get
+		{
+			GameObject settings = PlayerManager.Instance == null ? null : PlayerManager.Instance.currentOpenSettingsMenu;
+
+			return settings != null && settings.activeInHierarchy;
+		}
+	}
 
 	/// <summary>How many wheels the player's zeepkist still has, or -1 while there is none.</summary>
 	public static int WheelsLeft
@@ -264,8 +275,9 @@ public class GameStateObserver
 			int grounded = car.GetWheels().Count(wheel => wheel != null && wheel.enabled && wheel.IsGrounded());
 			float speedKmh = car.GetRB().velocity.magnitude * _speedToKmh;
 			bool touched = SteerDegrees(car, speedKmh) > _handsFreeDegrees || car.GetBrakeHeld() || car.GetArmsUpHeld();
+			double catMeters = GameCats.NearestMeters(car.GetRB().position);
 
-			return new DrivingSample(speedKmh, armsUp, grounded, spin, GameSurfaces.UnderWheels(car), touched);
+			return new DrivingSample(speedKmh, armsUp, grounded, spin, GameSurfaces.UnderWheels(car), touched, catMeters);
 		}
 	}
 

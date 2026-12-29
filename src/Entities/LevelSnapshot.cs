@@ -41,6 +41,8 @@ public class LevelSnapshot
 	public bool FirstAttemptFinish { get; set; }
 	public int Checkpoints { get; set; } = -1;
 	public bool InvalidFinish { get; set; }
+	public bool CatMet { get; set; }
+	public bool CatHit { get; set; }
 	public double AirSeconds { get; set; }
 	public double LongestTwoWheelSeconds { get; set; }
 	public double DistanceMeters { get; set; }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using ZeepkistNetworking;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Entities;
 
@@ -10,6 +11,9 @@ public class Level
 {
 	/// <summary>A finish this slow at most, yet a world record, on a level this long at least, is a Riolu.</summary>
 	public const double RioluTopKmh = 20d;
+
+	/// <summary>This close to a cat counts as having met it.</summary>
+	public const double CatMeters = 10d;
 
 	private const float _rioluMinSeconds = 10f;
 
@@ -74,6 +78,8 @@ public class Level
 		FirstAttemptFinish = saved.FirstAttemptFinish;
 		Checkpoints = saved.Checkpoints;
 		InvalidFinish = saved.InvalidFinish;
+		CatMet = saved.CatMet;
+		CatHit = saved.CatHit;
 		AirSeconds = saved.AirSeconds;
 		LongestTwoWheelSeconds = saved.LongestTwoWheelSeconds;
 		DistanceMeters = saved.DistanceMeters;
@@ -158,6 +164,11 @@ public class Level
 
 	/// <summary>The finish was crossed on this level with a checkpoint missed, on a level that has any.</summary>
 	public bool InvalidFinish { get; private set; }
+
+	/// <summary>The zeepkist came close to a cat on this level, and drove into one.</summary>
+	public bool CatMet { get; private set; }
+
+	public bool CatHit { get; private set; }
 
 	/// <summary>How many checkpoints the level has, the finish not counted; -1 until it was driven.</summary>
 	public int Checkpoints { get; private set; } = -1;
@@ -473,6 +484,19 @@ public class Level
 		Crashes++;
 	}
 
+	/// <summary>Driving into a cat is meeting it too, however fast it went by.</summary>
+	public void RegisterCatHit()
+	{
+		if (IsStopped || CatHit)
+		{
+			return;
+		}
+
+		CatMet = true;
+		CatHit = true;
+		Logger.LogInfo($"Level: Drove into a cat on '{Name}'.");
+	}
+
 	/// <summary>One frame of driving, <paramref name="seconds" /> long. Nothing while there is no zeepkist to read.</summary>
 	public void TrackDriving(DrivingSample sample, float seconds)
 	{
@@ -495,6 +519,7 @@ public class Level
 		WheelSeconds[Math.Min(Math.Max(sample.GroundedWheels, 0), 4)] += seconds;
 		_surfaces.UnionWith(sample.Surfaces);
 		TrackSurfaces(sample.Surfaces, seconds);
+		TrackCat(sample.CatMeters);
 	}
 
 	/// <summary>
@@ -654,6 +679,17 @@ public class Level
 		}
 
 		return result;
+	}
+
+	private void TrackCat(double meters)
+	{
+		if (CatMet || meters > CatMeters)
+		{
+			return;
+		}
+
+		CatMet = true;
+		Logger.LogInfo($"Level: Met a cat on '{Name}'.");
 	}
 
 	private void TrackSurfaces(IReadOnlyList<string> surfaces, float seconds)

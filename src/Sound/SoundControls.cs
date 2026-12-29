@@ -29,8 +29,6 @@ public static class SoundControls
 
 	private static readonly SoundSort[] _sorts = [SoundSort.Moment, SoundSort.Category, SoundSort.Name];
 
-	private static readonly SnipeHorn[] _horns = [SnipeHorn.Ship, SnipeHorn.War];
-
 	/// <summary>The categories, the most urgent first.</summary>
 	private static readonly string[] _categories = ["ALARMING", "WARNING", "INFO", "SUCCESS", "MISC"];
 
@@ -88,35 +86,7 @@ public static class SoundControls
 		{
 			heading = DrawHeading(gui, Heading(setting), heading);
 			DrawSound(gui, setting);
-			DrawHorn(gui, config, setting);
 		}
-	}
-
-	/// <summary>Under Snipe Start, the horn it blows. Picking the other one plays it.</summary>
-	private static void DrawHorn(ImGui gui, PluginConfig config, SoundSetting setting)
-	{
-		if (setting.Sound != AthSound.SnipeStart)
-		{
-			return;
-		}
-
-		SnipeHorn before = config.SnipeHorn.Value;
-
-		UiFields.Resettable(gui, [config.SnipeHorn],
-			() => config.SnipeHorn.Value = UiFields.Choice(gui, "Snipe Start Horn", before, _horns, HornName,
-				config.SnipeHorn.Description.Description));
-
-		if (config.SnipeHorn.Value == before)
-		{
-			return;
-		}
-
-		Preview(AthSound.SnipeStart, false);
-	}
-
-	private static string HornName(SnipeHorn horn)
-	{
-		return horn == SnipeHorn.War ? "War Horn" : "Ship Horn";
 	}
 
 	/// <summary>The three orders side by side. A press on A-Z while it is picked turns it into Z-A.</summary>

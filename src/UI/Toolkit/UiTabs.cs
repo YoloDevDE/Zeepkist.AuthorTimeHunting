@@ -20,15 +20,21 @@ public class UiTabs
 
 	private const float _hoveredShare = 0.7f;
 
+	/// <summary>How big the dot on a marked tab is, and how far it sits from the corner, as a share of the tab's height.</summary>
+	private const float _markSize = 0.2f;
+
+	private const float _markInset = 0.32f;
+
 	/// <summary>How tall the folder was last frame, so it stands behind the rows before they are drawn.</summary>
 	private float _folderHeight;
 
 	/// <summary>Where the folder starts: the top of the rows, right under the tabs.</summary>
 	private float _folderTop;
 
-	/// <summary>Draws the tabs, the last thing in the page's fixed header.</summary>
+	/// <summary>Draws the tabs, the last thing in the page's fixed header. A <paramref name="marked" /> one has a dot.</summary>
 	/// <returns>The tab open from now on.</returns>
-	public T Bar<T>(ImGui gui, IReadOnlyList<T> tabs, T open, Func<T, string> name)
+	public T Bar<T>(ImGui gui, IReadOnlyList<T> tabs, T open, Func<T, string> name,
+		Func<T, bool> marked)
 	{
 		float pad = Pad(gui);
 		ImRect line = gui.AddLayoutRect(gui.GetLayoutWidth(), UiMetrics.ButtonHeight(gui));
@@ -39,12 +45,10 @@ public class UiTabs
 		UiFocus.Listen(UiHotkey.Shoulders, "Tabs");
 		for (int tab = 0; tab < tabs.Count; tab++)
 		{
-			if (!DrawTab(gui, UiWidgets.Column(gui, row, tab, tabs.Count), name(tabs[tab]), tab == index))
-			{
-				continue;
-			}
+			ImRect rect = UiWidgets.Column(gui, row, tab, tabs.Count);
 
-			picked = tab;
+			picked = DrawTab(gui, rect, name(tabs[tab]), tab == index) ? tab : picked;
+			DrawMark(gui, rect, marked(tabs[tab]));
 		}
 
 		return Open(tabs, index, picked);
@@ -118,6 +122,19 @@ public class UiTabs
 			size, 0.5f);
 
 		return clicked;
+	}
+
+	private static void DrawMark(ImGui gui, ImRect rect, bool marked)
+	{
+		if (!marked)
+		{
+			return;
+		}
+
+		float inset = rect.H * _markInset;
+
+		gui.Canvas.Circle(new Vector2(rect.Right - inset, rect.Top - inset), rect.H * _markSize * 0.5f,
+			Color.Style.Status.Close);
 	}
 
 	/// <summary>A tab changed by LB or RB also takes the focus to its first row.</summary>

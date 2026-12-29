@@ -14,7 +14,7 @@ namespace AuthorTimeHunting.Community;
 /// <summary>
 ///     One server message of a Community Medal Hunt. The host writes it for everyone to read: the medal and the clock
 ///     big, what the team has and what a skip costs, who took the level. A client's mod reads it back from the hidden block in
-///     front, which opens with <c>[ATH 3.0.2] AT 00:42.310 | 7 ATs collected | 23:05 left | Snipe 0:18 || ...</c>, and
+///     front, which opens with <c>[ATH 3.1.0] AT 00:42.310 | 7 ATs collected | 23:05 left | Snipe 0:18 || ...</c>, and
 ///     counts its times on by itself. Without news only the part to read goes out, see <see cref="WriteBrief" />.
 /// </summary>
 public class CommunityMessage
@@ -23,7 +23,7 @@ public class CommunityMessage
 	public const string Tag = "[ATH " + _formatVersion + "]";
 
 	/// <summary>The first ATH that reads this message. Raise it whenever an older one could no longer read a new message.</summary>
-	private const string _formatVersion = "3.0.2";
+	private const string _formatVersion = "3.1.0";
 
 	/// <summary>Opens the message of every ATH, whatever its version. It has to stay as it is.</summary>
 	private const string _anyOpen = "<size=0%>[ATH";
@@ -33,7 +33,7 @@ public class CommunityMessage
 	///     needs - the free skip medal and its time, every player's medals and firsts by Steam id, what a skip costs with
 	///     the golds, penalties and free skips and the level's number, who took the level, in a hunt for points every player's points and team, and the level up next:
 	///     <c>
-	///         [ATH 3.0.2] ... || G 00:40.123 | 7656119...:3:1 | Penalty 300000 2 1 0 7 | 7656119... | Free4All 7656119...:18 |
+	///         [ATH 3.1.0] ... || G 00:40.123 | 7656119...:3:1 | Penalty 300000 2 1 0 7 | 7656119... | Free4All 7656119...:18 |
 	///         Playlist | Invalid | Code Quick-Fox | Progress 6 0 -300000 754000 0 | Times 1385123 18000 -1 |
 	///         Next uid | name | author | 00:42.310 | - | 2808079413
 	///     </c>

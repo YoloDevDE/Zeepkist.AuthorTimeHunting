@@ -9,7 +9,7 @@ public class DrivingSample
 	public const double OiiaDegreesPerSecond = 600d;
 
 	public DrivingSample(double speedKmh, bool armsUp, int groundedWheels, double spinDegrees,
-		IReadOnlyList<string> surfaces, bool touched)
+		IReadOnlyList<string> surfaces, bool touched, double catMeters)
 	{
 		GroundedWheels = groundedWheels;
 		Surfaces = surfaces;
@@ -17,6 +17,7 @@ public class DrivingSample
 		ArmsUp = armsUp;
 		SpinDegrees = spinDegrees;
 		Touched = touched;
+		CatMeters = catMeters;
 	}
 
 	public double SpeedKmh { get; }
@@ -40,4 +41,7 @@ public class DrivingSample
 
 	/// <summary>Whether the player turns the wheels more than a hair, brakes or holds the arms up.</summary>
 	public bool Touched { get; }
+
+	/// <summary>How far the nearest cat is, infinity without one on the level.</summary>
+	public double CatMeters { get; }
 }

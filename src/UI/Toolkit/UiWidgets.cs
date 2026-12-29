@@ -408,7 +408,7 @@ public static class UiWidgets
 			return false;
 		}
 
-		return ActionButton(gui, rect, UiIcon.Back, "Back", Color.Style.Action.Restart, true);
+		return ActionButton(gui, rect, UiIcon.Back, "Back", Color.Style.Action.Back, true);
 	}
 
 	/// <summary>How wide a Back button of this height is: its word and room for its symbol.</summary>

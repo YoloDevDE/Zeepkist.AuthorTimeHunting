@@ -4,7 +4,7 @@ The button symbols are Kenney's Game Icons (CC0, see assets/icons/kenney/LICENSE
 drawn as one set. Everything Kenney has no symbol for - the stopwatch, the flag and the
 trophies' own symbols - comes from Bootstrap Icons (MIT, see assets/icons/LICENSE), thickened to
 Kenney's weight. The open hands of the no hands sign are Noto Emoji's (OFL, see
-assets/icons/noto/LICENSE.txt), filled in, under Bootstrap's ban sign.
+assets/icons/noto/LICENSE.txt), filled in, under Bootstrap's ban sign. The cat and the paws are Noto Emoji's too.
 
 The strip is what the plugin embeds. Imui has no SVG and no icon font, so everything is
 rasterised here, once.
@@ -26,6 +26,7 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
+ICON_DIR = ROOT / "assets" / "icons"
 SVG_DIR = ROOT / "assets" / "icons" / "svg"
 KENNEY_DIR = ROOT / "assets" / "icons" / "kenney"
 NOTO_DIR = ROOT / "assets" / "icons" / "noto"
@@ -33,7 +34,7 @@ ATLAS = ROOT / "assets" / "icons" / "icons.png"
 
 # The order is UiIcon's, minus None. The C# side indexes cells by that enum, so this list and
 # UiIcon.cs are the same list written twice and have to stay that way.
-# A source ending in .png is one of Kenney's, NO_HANDS is put together from two, any other is a Bootstrap SVG.
+# A source ending in .png is one of Kenney's, or Noto Emoji's with its folder before it, NO_HANDS is put together from two, any other is a Bootstrap SVG.
 NO_HANDS = "no-hands"
 
 ICONS = [
@@ -121,6 +122,8 @@ ICONS = [
     ("NoHands", NO_HANDS),
     ("Undo", "arrow-counterclockwise"),
     ("Redo", "arrow-clockwise"),
+    ("Cat", "noto/cat-face.png"),
+    ("Paws", "noto/paw-prints.png"),
 ]
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and
@@ -438,7 +441,8 @@ def symbol(source: str) -> Image.Image:
         return no_hands()
 
     if source.endswith(".png"):
-        alpha = Image.open(KENNEY_DIR / source).getchannel("A")
+        folder = ICON_DIR if "/" in source else KENNEY_DIR
+        alpha = Image.open(folder / source).getchannel("A")
 
         return alpha.crop(alpha.getbbox())
 

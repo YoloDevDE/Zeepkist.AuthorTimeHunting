@@ -195,7 +195,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		LevelSummaryView view = _view;
 
-		if (view == null || GameStateObserver.IsGamePaused)
+		if (view == null || GameStateObserver.IsGamePaused || ModSettingsWindow.IsOpen(gui))
 		{
 			return;
 		}

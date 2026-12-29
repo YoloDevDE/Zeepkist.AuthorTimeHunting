@@ -203,6 +203,12 @@ public static class TrophyChecks
 			TrophyProbe.Any("Levels finished hands-free", probe.Stats.HandsFreeLevels),
 			TrophyProbe.Is("Nothing touched in this attempt", !probe.Level.AttemptTouched)
 		];
+		checks[TrophyCatalog.CatPerson] = probe =>
+		[
+			TrophyProbe.Any("Levels with a cat met", probe.Stats.CatLevels),
+			TrophyProbe.AtMost("Nearest cat", probe.Driving?.CatMeters ?? double.PositiveInfinity, Level.CatMeters, " m")
+		];
+		checks[TrophyCatalog.CatAstrophe] = probe => [TrophyProbe.Any("Levels with a cat run over", probe.Stats.CatHitLevels)];
 		checks[TrophyCatalog.Toboggan] = probe =>
 		[
 			TrophyProbe.Any("Finishes without a wheel", probe.Stats.WheellessFinishes),

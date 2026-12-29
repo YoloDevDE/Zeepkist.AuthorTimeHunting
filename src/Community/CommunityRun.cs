@@ -118,6 +118,7 @@ public class CommunityRun : IHuntRun
 		RacingApi.CrossedFinishLine += OnCrossedFinishLine;
 		RacingApi.Crashed += OnCrashed;
 		RacingApi.WheelBroken += OnWheelBroken;
+		GameCats.Hit += OnCatHit;
 		PhotoModeApi.PhotoModeEntered += OnPhotoModeEntered;
 		PhotoModeApi.PhotoModeExited += OnPhotoModeExited;
 		services.Watch.NextAnnounced += services.LevelSummary.RefreshNext;
@@ -1106,6 +1107,11 @@ public class CommunityRun : IHuntRun
 	private void OnWheelBroken()
 	{
 		Ctx?.CurrentLevel?.RegisterWheelLost();
+	}
+
+	private void OnCatHit()
+	{
+		Ctx?.CurrentLevel?.RegisterCatHit();
 	}
 
 	/// <summary>Time in photo mode counts outside a pause, as in singleplayer.</summary>

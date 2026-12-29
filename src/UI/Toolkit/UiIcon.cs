@@ -86,5 +86,7 @@ public enum UiIcon
 	Eye,
 	NoHands,
 	Undo,
-	Redo
+	Redo,
+	Cat,
+	Paws
 }

@@ -27,9 +27,6 @@
         -->
         <MinVerTagPrefix>v</MinVerTagPrefix>
 
-        <!-- The beta of 3.1.0, lower so the release wins over it. Remove before the v3.1.0 tag. -->
-        <MinVerVersionOverride>3.0.2</MinVerVersionOverride>
-
         <!-- Required for file:line stack traces -->
         <DebugSymbols>true</DebugSymbols>
         <DebugType>portable</DebugType>

@@ -166,6 +166,9 @@ public static class TrophyCatalog
 	public static readonly TrophyKind FrequentFlyer = new("FREQUENT FLYER", TrophyTier.Rare, UiIcon.PaperPlane,
 		"Spend 5 minutes in the air in one hunt", false);
 
+	public static readonly TrophyKind CatAstrophe = new("CAT-ASTROPHE", TrophyTier.Rare, UiIcon.Paws,
+		"Drive into a cat - it is fine, it only jumps", true);
+
 	public static readonly TrophyKind Archaeologist = new("ARCHAEOLOGIST", TrophyTier.Rare, UiIcon.Museum,
 		"Play a level made more than 5 years ago", false);
 
@@ -194,6 +197,9 @@ public static class TrophyCatalog
 
 	public static readonly TrophyKind SightreadTwo = new("SIGHTREAD II", TrophyTier.Uncommon, UiIcon.Eye,
 		"Finish a level you have no record on with your first attempt - author time 0:10 or more", false);
+
+	public static readonly TrophyKind CatPerson = new("CAT PERSON", TrophyTier.Uncommon, UiIcon.Cat,
+		"Meet a cat: drive up to one on a level", false);
 
 	public static readonly TrophyKind AnyPercent = new("ANY%", TrophyTier.Uncommon, UiIcon.Wider,
 		"Cross the finish with a checkpoint missed - it counts for nothing, but it was fast", false);
@@ -408,9 +414,10 @@ public static class TrophyCatalog
 		SkyHigh, Unbeaten, CrushedIt, TopGun, FirstHunt, NoHands, Toboggan, Sightseer, LoveAtFirstSight,
 		StreakFour, CheckpointCounterFour, SightreadFour,
 		Overtime, Archaeologist, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateAtFirstSight, Sleeptime,
+		CatAstrophe,
 		StreakThree, CheckpointCounterThree, SightreadThree, WorthIt,
 		AboveGoal, Pioneer, NeverGiveUp, Spotless, FanClub, NightOwl, GgEz, OwnMap, Stubborn, Haunted,
-		StreakTwo, CheckpointCounterTwo, SightreadTwo, AnyPercent,
+		StreakTwo, CheckpointCounterTwo, SightreadTwo, AnyPercent, CatPerson,
 		Streak, Globetrotter, RunnerUp, TimeSink, SkipHappy, WrittenOff, Crashes, Wheels, Flatliner, StayHydrated,
 		CheckpointCounter, Sightread,
 		FullHouse, TheCarry, BlockParty, Sniper, FirstBlood, FriendsForever,
