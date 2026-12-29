@@ -69,7 +69,7 @@ public static class AwardChips
 
 		gui.Canvas.Rect(chip, Color.Style.Surface.Panel, radius);
 		gui.Canvas.RectOutline(chip, tier, Mathf.Max(1f, chip.H * 0.03f), radius);
-		DrawSymbol(gui, icon, award.Kind, tier);
+		DrawSymbol(gui, icon, award.Kind, tier, award.Kind.Tier == TrophyTier.Mythic);
 
 		if (chip.W >= chip.H * _wideFrom)
 		{
@@ -108,8 +108,15 @@ public static class AwardChips
 			UiText.Fit(gui, award.Caption, text * _captionSize, caption.W), 0f);
 	}
 
-	private static void DrawSymbol(ImGui gui, ImRect rect, TrophyKind kind, Color32 tier)
+	/// <summary>The trophy's own small picture, or its symbol in the tier's color; a <paramref name="secret" /> one is a "?".</summary>
+	public static void DrawSymbol(ImGui gui, ImRect rect, TrophyKind kind, Color32 tier, bool secret)
 	{
+		if (secret)
+		{
+			UiText.Centre(gui, "?", tier, rect, rect.H);
+			return;
+		}
+
 		Texture2D picture = kind.SmallArt?.Texture;
 
 		if (picture == null)

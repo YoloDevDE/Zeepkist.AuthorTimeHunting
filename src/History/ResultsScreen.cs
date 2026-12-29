@@ -50,9 +50,6 @@ public class ResultsScreen
 
 	private readonly MedalArt _medals;
 
-	/// <summary>Whether a level's detail offers to play it again: on the recap over the race, not in the history.</summary>
-	private readonly bool _playsLevels;
-
 	/// <summary>The trophy last opened: its card takes the focus back when the trophies show again.</summary>
 	private RunAward _award;
 
@@ -78,10 +75,13 @@ public class ResultsScreen
 	public ResultsScreen(MedalArt medals, bool playsLevels)
 	{
 		_medals = medals;
-		_playsLevels = playsLevels;
+		PlaysLevels = playsLevels;
 	}
 
 	public AthController ActiveRun { get; set; }
+
+	/// <summary>Whether a level's detail offers to play it again: on the recap over the race, not for a past run.</summary>
+	public bool PlaysLevels { get; set; }
 
 	public bool Visible => _report != null;
 
@@ -408,7 +408,7 @@ public class ResultsScreen
 	/// </summary>
 	private void DrawPlay(ImGui gui, LevelRow level)
 	{
-		if (!_playsLevels)
+		if (!PlaysLevels)
 		{
 			return;
 		}
@@ -416,8 +416,11 @@ public class ResultsScreen
 		int index = Plugin.Instance.Services.Playlist.IndexOf(level.Uid);
 		bool enabled = index >= 0 && (ActiveRun == null || ActiveRun.Ctx.IsOver);
 
-		if (!UiWidgets.ActionButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Play Level", Color.Style.Action.Resume,
-			    enabled))
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (!UiHold.Button(gui, row, "Hold Play Level to play it", UiHold.StartSeconds,
+			    () => UiWidgets.ActionButton(gui, row, UiIcon.Play, "Play Level", Color.Style.Action.Resume, enabled))
+		    || !enabled)
 		{
 			return;
 		}
@@ -450,7 +453,7 @@ public class ResultsScreen
 			return;
 		}
 
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.9f), heading);
+		AwardsPanel.DrawHeading(gui, heading, awards);
 		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, refocus, OpenAward);
 	}
 

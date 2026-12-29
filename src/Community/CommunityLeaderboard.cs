@@ -149,7 +149,8 @@ public class CommunityLeaderboard
 			return "";
 		}
 
-		return $"<nobr>{CommunityMessage.Tinted(_ctx.ChatColorOf(steamId), player.GetTaggedUsername())}</nobr>";
+		return
+			$"<nobr>{_ctx.TeamTag(steamId)}{CommunityMessage.Tinted(_ctx.ChatColorOf(steamId), player.GetTaggedUsername())}</nobr>";
 	}
 
 	private void Show(ulong steamId, string time, string place)

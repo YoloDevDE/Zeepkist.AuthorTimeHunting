@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.States.Ath;
 
@@ -143,10 +144,10 @@ public class RunStatistics
 	public int TotalWheelsLost => _levels.Sum(level => level.WheelsLost);
 
 	/// <summary>The author time beaten by the least: the level whose best was closest to it.</summary>
-	public Level ClosestAuthorTime => BeatenLevels().OrderBy(TargetMargin).FirstOrDefault();
+	public Level ClosestAuthorTime => TimedWins().OrderBy(TargetMargin).FirstOrDefault();
 
 	/// <summary>The author time beaten by the most.</summary>
-	public Level BiggestAuthorMargin => BeatenLevels().OrderByDescending(TargetMargin).FirstOrDefault();
+	public Level BiggestAuthorMargin => TimedWins().OrderByDescending(TargetMargin).FirstOrDefault();
 
 	/// <summary>The author time that took the least of the hour, from arriving on the level to taking it.</summary>
 	public Level FastestAuthorTime =>
@@ -435,6 +436,12 @@ public class RunStatistics
 	public static double TargetMargin(Level level)
 	{
 		return level.TargetTime - level.PersonalBestTime;
+	}
+
+	/// <summary>The targets taken that had a time to beat. Any finish takes the others, so no gap says anything.</summary>
+	private IEnumerable<Level> TimedWins()
+	{
+		return BeatenLevels().Where(level => level.TargetTime < TimeFormatter.NoLimit);
 	}
 
 	private static double FastestCheckpoint(Level level)

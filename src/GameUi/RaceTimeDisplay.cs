@@ -171,6 +171,9 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>The game's label the Stopwatch is drawn in, or null while it is not shown.</summary>
 	public TMP_Text Label => _label;
 
+	/// <summary>The attempt over the start lights, or null before the first one.</summary>
+	public TMP_Text StartLabel => _banner.Label;
+
 	public IHuntRun ActiveRun
 	{
 		get;
@@ -185,8 +188,8 @@ public class RaceTimeDisplay : IDisposable
 		}
 	}
 
-	/// <summary>A hunt is on a level, and the Stopwatch is switched on.</summary>
-	private bool IsActive => ActiveRun?.Ctx.CurrentLevel != null && Plugin.Instance.MyConfig.ShowStopwatch.Value;
+	/// <summary>A hunt is on a level.</summary>
+	private bool IsActive => ActiveRun?.Ctx.CurrentLevel != null;
 
 	private string AuthorCell => Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _authorHex, _plainHex);
 
@@ -275,6 +278,18 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
+		float physicsTime = master.currentLevelPhysicsTime;
+		int stage = HuntsTarget ? Stage(physicsTime, level.TimeAuthor) : _noLights;
+
+		Announce(stage);
+		Rearm(physicsTime);
+		Signal(stage, physicsTime);
+		DrawStopwatch(player, stage, physicsTime);
+	}
+
+	/// <summary>The clock itself, which the game has back while the Stopwatch is off. The start lights and the attempt stay.</summary>
+	private void DrawStopwatch(ReadyToReset player, int stage, float physicsTime)
+	{
 		TMP_Text label = player.screenPointer.elapsedTime;
 
 		if (label == null)
@@ -282,16 +297,16 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
+		if (!Plugin.Instance.MyConfig.ShowStopwatch.Value)
+		{
+			GiveBack();
+			return;
+		}
+
 		Borrow(label);
 		_label = label;
 
-		float physicsTime = master.currentLevelPhysicsTime;
-		int stage = HuntsTarget ? Stage(physicsTime, level.TimeAuthor) : _noLights;
 		double elapsed = Hold(Elapsed(player));
-
-		Announce(stage);
-		Rearm(physicsTime);
-		Signal(stage, physicsTime);
 		double target = ActiveRun.Ctx.CurrentLevel.TargetTime;
 		double skip = ActiveRun.Ctx.CurrentLevel.SkipTime;
 
@@ -326,7 +341,7 @@ public class RaceTimeDisplay : IDisposable
 	{
 		if (!HuntsTarget)
 		{
-			_banner.Hide();
+			RestBanner();
 			return;
 		}
 
@@ -334,13 +349,25 @@ public class RaceTimeDisplay : IDisposable
 
 		if (alpha <= 0f)
 		{
-			_banner.Hide();
+			RestBanner();
 			return;
 		}
 
 		bool rolled = physicsTime >= 0f || _countdownSeconds + physicsTime >= _amberAt;
 
-		_banner.Draw(_attempt, rolled, stage, alpha);
+		_banner.Draw(_attempt, Settings.AttemptLimit, rolled, stage, alpha);
+	}
+
+	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>
+	private void RestBanner()
+	{
+		if (!Plugin.Instance.Services.AdjustUi.Visible)
+		{
+			_banner.Hide();
+			return;
+		}
+
+		_banner.Draw(Math.Max(1, _attempt), Settings.AttemptLimit, true, _greenStage, 1f);
 	}
 
 	/// <summary>The author time going past, said once.</summary>
@@ -703,7 +730,7 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>
 	///     Taking the label and then dressing it, in that order: what the label had is written down first, or the
-	///     sprite asset put on it a moment later is what <see cref="Restore" /> would hand back to the game.
+	///     sprite asset put on it a moment later is what <see cref="GiveBack" /> would hand back to the game.
 	/// </summary>
 	private void Borrow(TMP_Text label)
 	{
@@ -747,14 +774,19 @@ public class RaceTimeDisplay : IDisposable
 		label.alignment = TextAlignmentOptions.Top;
 	}
 
+	private void Restore()
+	{
+		_banner.Hide();
+		GiveBack();
+	}
+
 	/// <summary>
 	///     Handing the labels back includes handing back their sprite assets, so the next run has to be dressed
 	///     again from scratch.
 	/// </summary>
-	private void Restore()
+	private void GiveBack()
 	{
 		_verdict.Restore();
-		_banner.Hide();
 		_sprites = false;
 		_label = null;
 

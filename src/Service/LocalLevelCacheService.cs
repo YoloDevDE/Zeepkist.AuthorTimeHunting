@@ -208,8 +208,8 @@ public class LocalLevelCacheService
 	}
 
 	/// <summary>
-	///     Drops levels without a workshop id: the server cannot fetch them, and the run would
-	///     loop on "restart the level" forever.
+	///     Drops levels that are neither on the workshop nor adventure levels: the server cannot fetch them, and the
+	///     run would loop on "restart the level" forever.
 	/// </summary>
 	private void AddLevel(HashSet<string> seenUids, string uid, ulong workshopId, string name, string author)
 	{
@@ -218,7 +218,7 @@ public class LocalLevelCacheService
 			return;
 		}
 
-		if (workshopId == 0)
+		if (!AdventureLevels.IsPlayable(uid, workshopId))
 		{
 			_skippedLocalLevels++;
 			Logger.LogDebug($"LocalLevelCacheService: Dropped '{name}' (UID {uid}) - no workshop id.");
@@ -230,7 +230,10 @@ public class LocalLevelCacheService
 			return;
 		}
 
-		CachedLevelItems.Add(new LevelItem { FileUid = uid, WorkshopId = workshopId, Name = name, FileAuthor = author });
+		CachedLevelItems.Add(new LevelItem
+		{
+			FileUid = uid, WorkshopId = AdventureLevels.WorkshopIdFor(uid, workshopId), Name = name, FileAuthor = author
+		});
 	}
 
 	private static void TryNotifySuccess(string message)

@@ -1,9 +1,9 @@
 namespace AuthorTimeHunting.Trophies;
 
-/// <summary>The order the trophy collection stands in.</summary>
+/// <summary>The order the trophies stand in, within their tier or all together.</summary>
 public enum TrophySort
 {
-	/// <summary>Tier by tier, the rarest first, each under its name.</summary>
+	/// <summary>The rarest tier first.</summary>
 	Rarity,
 	Name,
 

@@ -66,6 +66,14 @@ public static class UiFocus
 
 	private static uint _focused;
 
+	/// <summary>The slider A took hold of, which left and right move until it is let go, or 0.</summary>
+	private static uint _gripped;
+
+	/// <summary>Y was pressed this frame.</summary>
+	private static bool _yPressed;
+
+	private static bool _yHeld;
+
 	/// <summary>The widget the window was last scrolled to, so it only follows the focus when that moves.</summary>
 	private static uint _scrolledTo;
 
@@ -104,6 +112,9 @@ public static class UiFocus
 	/// <summary>B was pressed this frame.</summary>
 	public static bool Cancelled { get; private set; }
 
+	/// <summary>Whether A holds a slider, so B lets go of it and does not go back.</summary>
+	public static bool Holding => _gripped != 0;
+
 	/// <summary>The focus sits on a value row this frame, so left and right change it.</summary>
 	public static bool OnValue { get; private set; }
 
@@ -124,6 +135,7 @@ public static class UiFocus
 	public static void Reset()
 	{
 		_focused = 0;
+		_gripped = 0;
 		_armed = false;
 	}
 
@@ -144,6 +156,8 @@ public static class UiFocus
 		_acceptHeld = false;
 		_acceptTaken = false;
 		_lean = Vector2.zero;
+		_yPressed = false;
+		_yHeld = false;
 		Cancelled = false;
 		OnValue = false;
 		Tab = 0;
@@ -161,6 +175,7 @@ public static class UiFocus
 			player.GetAxis(Action.Menu_MenuVertical)) + GameLean();
 
 		ReadButtons(player);
+		ReadY();
 		ReadDirection();
 		Tab = Shoulders() + TabKeys();
 	}
@@ -178,6 +193,7 @@ public static class UiFocus
 
 		_movedFrom = FocusedRect();
 		Move();
+		LetGo();
 		_focusedRect = FocusedRect();
 		UiSounds.Play(gui, Active ? _focused : 0, _accept);
 		ScrollToFocus(gui, _focused != _scrolledTo);
@@ -315,6 +331,32 @@ public static class UiFocus
 		return _push.x;
 	}
 
+	/// <summary>
+	///     The same for a slider beside other widgets, which the focus has to get past: only once A took hold of it.
+	///     A or B lets go of it again.
+	/// </summary>
+	public static int HeldNudge(uint id)
+	{
+		if (Accepted(id))
+		{
+			_gripped = _gripped == id ? 0 : id;
+		}
+
+		return _gripped == id ? Nudge(id) : 0;
+	}
+
+	/// <summary>Whether Y was pressed this frame with the focus inside <paramref name="area" />.</summary>
+	public static bool PressedY(ImRect area)
+	{
+		return _drawing && _yPressed && FocusedIn(area);
+	}
+
+	/// <summary>Whether Y is down this frame with the focus inside <paramref name="area" />.</summary>
+	public static bool HeldY(ImRect area)
+	{
+		return _drawing && _yHeld && FocusedIn(area);
+	}
+
 	private static void TakeFocus(uint id)
 	{
 		if (!_takeNext)
@@ -395,6 +437,52 @@ public static class UiFocus
 		}
 
 		Active = true;
+		CancelHold();
+	}
+
+	/// <summary>B while A holds a slider only lets go of it.</summary>
+	private static void CancelHold()
+	{
+		if (!Cancelled || _gripped == 0)
+		{
+			return;
+		}
+
+		_gripped = 0;
+		Cancelled = false;
+	}
+
+	/// <summary>A held slider is let go once the focus leaves it or the mouse takes over.</summary>
+	private static void LetGo()
+	{
+		if (Active && _focused == _gripped)
+		{
+			return;
+		}
+
+		_gripped = 0;
+	}
+
+	private static void ReadY()
+	{
+		IGamepadTemplate gamepad = Gamepad();
+
+		_yPressed = gamepad != null && gamepad.actionTopRow2.justPressed;
+		_yHeld = gamepad != null && gamepad.actionTopRow2.value;
+		Active = Active || _yPressed;
+	}
+
+	/// <summary>The gamepad layout of the controller used last, or null while that is none.</summary>
+	private static IGamepadTemplate Gamepad()
+	{
+		Controller controller = ReInput.controllers.GetLastActiveController();
+
+		if (controller == null || controller.type != ControllerType.Joystick)
+		{
+			return null;
+		}
+
+		return controller.GetTemplate<IGamepadTemplate>();
 	}
 
 	/// <summary>
@@ -403,14 +491,7 @@ public static class UiFocus
 	/// </summary>
 	private static int Shoulders()
 	{
-		Controller controller = ReInput.controllers.GetLastActiveController();
-
-		if (controller == null || controller.type != ControllerType.Joystick)
-		{
-			return 0;
-		}
-
-		IGamepadTemplate gamepad = controller.GetTemplate<IGamepadTemplate>();
+		IGamepadTemplate gamepad = Gamepad();
 
 		if (gamepad == null)
 		{
@@ -683,6 +764,8 @@ public static class UiFocus
 		float grow = _ringThickness;
 		ImRect ring = new(rect.X - grow, rect.Y - grow, rect.W + grow * 2f, rect.H + grow * 2f);
 
-		gui.Canvas.RectOutline(ring, Color.Style.Surface.White, _ringThickness, Mathf.Min(ring.W, ring.H) * 0.2f);
+		Color32 colour = Holding ? Color.Style.Action.Resume : Color.Style.Surface.White;
+
+		gui.Canvas.RectOutline(ring, colour, _ringThickness, Mathf.Min(ring.W, ring.H) * 0.2f);
 	}
 }

@@ -7,8 +7,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.Menu;
 
 /// <summary>
-///     The ATH Menu's Credits page: who made Zeepkist, where the icons, the font and the code the mod stands on
-///     come from, how the mod was made, and that none of its pictures are AI-generated.
+///     The ATH Menu's Credits page: who made Zeepkist, where the icons, the font, the sounds and the code the mod
+///     stands on come from, how the mod was made, and that none of its pictures are AI-generated.
 /// </summary>
 public static class CreditsPage
 {
@@ -35,22 +35,37 @@ public static class CreditsPage
 		Heading(gui, "ICONS AND PICTURES");
 		UiWidgets.BeginLines(gui);
 		Line(gui, "ATH Thumbnail", "justMaki");
+		Line(gui, "Menu background", "Yannic Geurts");
+		Line(gui, "World Record medal", "Zeepkist's secret medal, given by Yannic Geurts");
+		Line(gui, "Survival medal", "Akane's medal, made by Yannic Geurts, recolored");
 		Line(gui, "Game Icons", "Kenney (kenney.nl), CC0");
 		Line(gui, "Input Prompts", "Kenney (kenney.nl), CC0");
 		Line(gui, "Bootstrap Icons", "The Bootstrap Authors (icons.getbootstrap.com), MIT");
+		Line(gui, "Noto Emoji", "Google, SIL Open Font License 1.1: the hands of the no hands sign");
 		Line(gui, "Barlow font", "The Barlow Project Authors, SIL Open Font License 1.1");
+		gui.EndTable();
+
+		Heading(gui, "SOUNDS");
+		UiWidgets.BeginLines(gui);
+		Line(gui, "Countdown beep", "Countdown Start by stomachache (freesound.org), CC0");
+		Line(gui, "War horn", "war horn by adharca (freesound.org), CC0");
 		gui.EndTable();
 
 		Heading(gui, "BUILT ON");
 		UiWidgets.BeginLines(gui);
 		Line(gui, "BepInEx", "The mod loader, LGPL 2.1");
 		Line(gui, "HarmonyX", "Hooks into the game, MIT");
-		Line(gui, "ZeepSDK", "Zeepkist's modding kit");
+		Line(gui, "ZeepSDK", "Zeepkist's modding kit, by Thundernerd, MIT");
 		Line(gui, "Imui", "Every window and button of the mod");
 		Line(gui, "GTR", "Records and world records, by Thundernerd and Akane, at graphql.zeepki.st");
 		Line(gui, "GraphQL.Client", "Talks to GTR, MIT");
 		Line(gui, "Newtonsoft.Json", "Reads and writes the data, MIT");
+		Line(gui, "System.Reactive", "Comes with GraphQL.Client, by the .NET Foundation, MIT");
+		Line(gui, "WebSockets.Client.Managed", "Comes with GraphQL.Client, by Matthew Little, MIT");
+		Line(gui, ".NET libraries", "System.Memory, System.IO.Hashing and more, by Microsoft, MIT");
 		Line(gui, "Fody and Costura", "Pack the mod into one file, MIT");
+		Line(gui, "MinVer", "Gives each build its version, Apache 2.0");
+		Line(gui, "Zeepkist.GameLibs", "The game's code to build against, by Thundernerd");
 		gui.EndTable();
 
 		Heading(gui, "MADE WITH THE HELP OF AI");

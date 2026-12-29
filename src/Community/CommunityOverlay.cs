@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -17,13 +19,13 @@ namespace AuthorTimeHunting.Community;
 /// <summary>
 ///     The Team Panel of a Community Medal Hunt, for every player with the mod: what the next level waits for, and
 ///     the lobby - each player's best time on the level, whether they took it, and their medals in the hunt, or in a
-///     Free4All their points.
+///     hunt for points their team's or their own. The HUD Editor shows it made up.
 /// </summary>
 public class CommunityOverlay : IZeepGUIDrawer
 {
 	private const string _windowTitle = "Team Panel";
 
-	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoResizing;
+	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
 	private const float _widthFraction = 0.22f;
 	private const float _minWidth = 320f;
@@ -50,8 +52,15 @@ public class CommunityOverlay : IZeepGUIDrawer
 	/// <summary>What the panel is taken to need before it has been drawn once.</summary>
 	private const float _fallbackRows = 12f;
 
+	/// <summary>The medals the made-up hunt's lobby and the player have.</summary>
+	private const int _sampleTeamScore = 7;
+
+	private const int _sampleScore = 3;
+
 	/// <summary>What a time column says for a player without one.</summary>
 	private const string _noTime = "-";
+
+	private readonly FinishWatch _finishes;
 
 	private readonly MedalArt _medals;
 
@@ -61,9 +70,13 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	private bool _mouseOverWindow;
 
-	public CommunityOverlay(CommunityWatch watch, MedalArt medals)
+	/// <summary>Whether the panel was drawn made up last frame.</summary>
+	private bool _sampled;
+
+	public CommunityOverlay(CommunityWatch watch, FinishWatch finishes, MedalArt medals)
 	{
 		_watch = watch;
+		_finishes = finishes;
 		_medals = medals;
 	}
 
@@ -73,14 +86,18 @@ public class CommunityOverlay : IZeepGUIDrawer
 	{
 		UiTheme.Read(gui);
 
-		if (!Visible || _watch.Message == null)
+		CommunityMessage message = Plugin.Instance.MyConfig.ShowTeamPanel.Value ? _watch.Message ?? Sample() : null;
+
+		KeepUnderEditor(message != null && _watch.Message == null);
+
+		if (!Visible || message == null)
 		{
 			return;
 		}
 
 		try
 		{
-			DrawWindow(gui, _watch.Message);
+			DrawSized(gui, message);
 		}
 		catch (Exception e)
 		{
@@ -89,21 +106,52 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>What the hunt counts for the player: their points in a Free4All, their medals otherwise.</summary>
+	/// <summary>A made-up hunt while the HUD Editor is open, or null.</summary>
+	private static CommunityMessage Sample()
+	{
+		AdjustUiRun sample = Plugin.Instance.Services.AdjustUi.Visible ? Plugin.Instance.Services.AdjustUi.Sample : null;
+
+		if (sample == null || ZeepkistNetwork.LocalPlayer == null)
+		{
+			return null;
+		}
+
+		ulong player = ZeepkistNetwork.LocalPlayer.SteamID;
+
+		return new CommunityMessage
+		{
+			Goal = sample.Ctx.Settings.Goal,
+			TeamScore = _sampleTeamScore,
+			LevelMedalists = [player],
+			Medals = new Dictionary<ulong, int> { [player] = _sampleScore }
+		};
+	}
+
+	/// <summary>Where the panel stands: at the middle of the left edge, moved by its offsets.</summary>
+	private static ImRect Place(ImGui gui, float width, float height)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+		ImRect screen = gui.Canvas.SafeScreenRect;
+
+		return new ImRect(screen.Left + UiMetrics.Margin(gui) + config.TeamPanelOffsetX.Value,
+			screen.Bottom + (screen.H - height) * 0.5f - config.TeamPanelOffsetY.Value, width, height);
+	}
+
+	/// <summary>What the hunt counts for the player: the points in a hunt for them, their medals otherwise.</summary>
 	private static int ScoreOf(CommunityMessage message, TeamRow row)
 	{
-		Dictionary<ulong, int> counts = message.Free4All ? message.Points : message.Medals;
+		Dictionary<ulong, int> counts = message.ScoresPoints ? message.Points : message.Medals;
 
 		return counts.TryGetValue(row.SteamId, out int count) ? count : 0;
 	}
 
-	/// <summary>The last column's title: "POINTS" in a Free4All, the medals otherwise, like "ATS".</summary>
+	/// <summary>The last column's title: "POINTS" in a hunt for them, the medals otherwise, like "ATS".</summary>
 	private static string ScoreTitle(CommunityMessage message)
 	{
-		return message.Free4All ? "POINTS" : CommunityMessage.Plural(message.Goal).ToUpperInvariant();
+		return message.ScoresPoints ? "POINTS" : CommunityMessage.Plural(message.Goal).ToUpperInvariant();
 	}
 
-	private static TeamRow RowOf(ZeepkistNetworkPlayer player)
+	private TeamRow RowOf(ZeepkistNetworkPlayer player)
 	{
 		return new TeamRow
 		{
@@ -130,9 +178,14 @@ public class CommunityOverlay : IZeepGUIDrawer
 		return row.Best > 0f ? row.Best : float.MaxValue;
 	}
 
-	/// <summary>How long the player has been driving the attempt they are on, or 0 while they are not driving.</summary>
-	private static float RunningOf(ZeepkistNetworkPlayer player)
+	/// <summary>How long the player has been driving the attempt they are on, or 0 while not driving and in the finish.</summary>
+	private float RunningOf(ZeepkistNetworkPlayer player)
 	{
+		if (_finishes.HasFinished(player))
+		{
+			return 0f;
+		}
+
 		if (player.IsLocal)
 		{
 			return GameStateObserver.IsRacing ? (float)GameStateObserver.RunTime : 0f;
@@ -192,7 +245,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 		float size = gui.Style.Layout.TextSize * _titleSize;
 		Color32 dim = Color.Style.Text.Muted;
 
-		UiText.Right(gui, "#", dim, columns[0], size);
+		UiText.Right(gui, message.HasTeams ? "T" : "#", dim, columns[0], size);
 		UiText.Wrapped(gui, "PLAYER", dim, columns[1], size);
 		UiText.Right(gui, "THIS LEVEL", dim, columns[3], size);
 
@@ -270,6 +323,11 @@ public class CommunityOverlay : IZeepGUIDrawer
 			return;
 		}
 
+		if (_watch.Message == null)
+		{
+			return;
+		}
+
 		if (_watch.Snipe != null)
 		{
 			UiText.Right(gui, $"Snipe {CommunityMessage.Short(_watch.Snipe.Value)}", Color.Style.Status.Alert, row, size);
@@ -290,7 +348,8 @@ public class CommunityOverlay : IZeepGUIDrawer
 	/// </summary>
 	private void DrawPlayers(ImGui gui, CommunityMessage message, bool live)
 	{
-		List<TeamRow> players = Rows().OrderByDescending(row => ScoreOf(message, row)).ThenBy(BestOrLast).ToList();
+		List<TeamRow> players = Rows().OrderByDescending(row => ScoreOf(message, row)).ThenBy(row => TeamOf(message, row))
+			.ThenBy(BestOrLast).ToList();
 		int localRank = players.FindIndex(row => row.IsLocal);
 
 		for (int i = 0; i < Mathf.Min(_maxRows, players.Count); i++)
@@ -328,7 +387,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 			gui.Canvas.Rect(row, Color.Style.Surface.TileHovered, row.H * 0.2f);
 		}
 
-		UiText.Right(gui, UiNumbers.Text(rank), RankColour(rank, score), columns[0], size);
+		DrawRank(gui, message, player, rank, columns[0]);
 		UiText.Left(gui, player.Name, player.NameColor, columns[1]);
 		DrawTaken(gui, message, player, columns[2]);
 		UiText.Right(gui, TimeText(player.Best), player.Best > 0f ? time : Color.Style.Text.Muted, columns[3], size);
@@ -339,6 +398,27 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 
 		UiText.Right(gui, UiNumbers.Text(score), score == 0 ? Color.Style.Text.Muted : colour, columns[columns.Length - 1], size);
+	}
+
+	/// <summary>The player's team in its color, or without teams their rank.</summary>
+	private static void DrawRank(ImGui gui, CommunityMessage message, TeamRow player, int rank, ImRect cell)
+	{
+		float size = gui.Style.Layout.TextSize;
+		int team = TeamOf(message, player);
+
+		if (team > 0)
+		{
+			UiText.Right(gui, UiNumbers.Text(team), TeamColors.Of(team), cell, size);
+			return;
+		}
+
+		UiText.Right(gui, UiNumbers.Text(rank), RankColour(rank, ScoreOf(message, player)), cell, size);
+	}
+
+	/// <summary>The player's team, or 0 for none.</summary>
+	private static int TeamOf(CommunityMessage message, TeamRow row)
+	{
+		return message.Teams.TryGetValue(row.SteamId, out int team) ? team : 0;
 	}
 
 	/// <summary>The goal medal, for a player who took the level being raced.</summary>
@@ -352,12 +432,41 @@ public class CommunityOverlay : IZeepGUIDrawer
 		UiWidgets.Medal(gui, cell, _medals.Of(message.Goal), Color.Style.Text.Default);
 	}
 
-	private void DrawWindow(ImGui gui, CommunityMessage message)
+	/// <summary>Imui puts a window that appears on top, which would cover the HUD Editor.</summary>
+	private void KeepUnderEditor(bool sampled)
 	{
-		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
+		if (sampled && !_sampled)
+		{
+			Plugin.Instance.Services.AdjustUi.Raise();
+		}
+
+		_sampled = sampled;
+	}
+
+	/// <summary>The panel as big as its Scale and Font say.</summary>
+	private void DrawSized(ImGui gui, CommunityMessage message)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+		ImStyleSheet previous = gui.Style;
+		float scale = UiScale.Factor(config.TeamPanelScale.Value);
+
+		UiScale.Push(gui, scale, UiScale.Factor(config.TeamPanelFont.Value));
+
+		try
+		{
+			DrawWindow(gui, message, scale);
+		}
+		finally
+		{
+			gui.Style = previous;
+		}
+	}
+
+	private void DrawWindow(ImGui gui, CommunityMessage message, float scale)
+	{
+		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth) * scale;
 		float height = UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows);
-		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height,
-			ImWindowAnchor.MiddleLeft);
+		ImRect rect = Place(gui, width, height);
 		bool live = Plugin.Instance.MyConfig.LiveTimes.Value;
 
 		bool open = true;
@@ -374,6 +483,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 		try
 		{
+			QuickEditFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius, HudTarget.TeamPanel);
 			DrawHead(gui, message);
 			UiWidgets.Rule(gui);
 			DrawTitles(gui, message, live);

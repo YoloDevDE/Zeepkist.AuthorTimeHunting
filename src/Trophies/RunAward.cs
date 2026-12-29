@@ -34,4 +34,10 @@ public class RunAward
 	public Color32 Colour { get; }
 
 	public bool Fun => Kind.Fun;
+
+	/// <summary>The trophy as a shared picture or text has it: of a mythic, not even what the run did for it.</summary>
+	public RunAward ForSharing()
+	{
+		return Kind.Tier == TrophyTier.Mythic ? new RunAward(Kind, "Mythic", "a secret trophy", "", [], Colour) : this;
+	}
 }

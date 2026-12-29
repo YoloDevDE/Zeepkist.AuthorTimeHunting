@@ -52,7 +52,7 @@ public class PluginConfig
 			+ "This Level in the race results. On Success: it comes by itself, half a second after the finish. "
 			+ "Disabled: nothing, you skip by hand.");
 
-		Autorespawn = config.Bind("General", "Autorespawn", false,
+		Autorespawn = config.Bind("General", "Autorespawn on Medal Miss", false,
 			"Respawns you as soon as your run is slower than the medal of the Consolation Skip, gold in an Author Time "
 			+ "Hunt, even after a crash. "
 			+ "Without such a medal, the target counts. If a slower medal still gives you time back, it waits for that. Under a "
@@ -65,7 +65,7 @@ public class PluginConfig
 			"When the game's pause menu has the ATH Menu button. Only as Host: in a lobby you host. Only Online: in "
 			+ "any online lobby. It is never there while you test a level from the editor.");
 
-		PauseMenuQuickaccess = config.Bind("Pause Menu", "ATH Pause Menu Quickaccess", true,
+		PauseMenuHuntButtons = config.Bind("Pause Menu", "Show Hunt Buttons", true,
 			"The hunt's buttons in the game's pause menu: Autoskip, Pause, Restart, End Hunt, Skip and Broken. They are "
 			+ "only there during a hunt. Disabled, the Run Bar still has all of them but Autoskip.");
 
@@ -95,12 +95,43 @@ public class PluginConfig
 			"The key that opens the HUD Editor while you are on a level, and closes it again like its X. Click it and "
 			+ "press a key; Backspace takes none.");
 
+		PauseKey = config.Bind("Hotkeys", "Pause / Resume Key", KeyCode.None,
+			"The key that pauses the hunt and lets it run again, like the Pause button. None by default. Click it and press a "
+			+ "key; Backspace takes none.");
+
+		SkipKey = config.Bind("Hotkeys", "Skip Key", KeyCode.None,
+			"The key that skips the level at the price the Run Bar shows, or votes to skip in a hunt someone else hosts. None by default. Click it and press a "
+			+ "key; Backspace takes none.");
+
+		BrokenKey = config.Bind("Hotkeys", "Broken Skip Key", KeyCode.None,
+			"The key that writes the level off as broken, which costs nothing. None by default. Click it and press a "
+			+ "key; Backspace takes none.");
+
+		RestartKey = config.Bind("Hotkeys", "Restart Hunt Key", KeyCode.None,
+			"The key that restarts the hunt. Hold it. None by default. Click it and press a "
+			+ "key; Backspace takes none.");
+
+		StopKey = config.Bind("Hotkeys", "Stop Hunt Key", KeyCode.None,
+			"The key that stops the hunt. Hold it. None by default. Click it and press a "
+			+ "key; Backspace takes none.");
+
+		AutoskipKey = config.Bind("Hotkeys", "Autoskip Key", KeyCode.None,
+			"The key that switches Autoskip to its next option during a hunt. None by default. Click it and press a "
+			+ "key; Backspace takes none.");
+
+		AutorespawnKey = config.Bind("Hotkeys", "Autorespawn Key", KeyCode.None,
+			"The key that switches Autorespawn on Medal Miss on and off during a hunt. None by default. Click it and press a "
+			+ "key; Backspace takes none.");
+
 		Sounds = config.Bind("Sound", "Sounds", true, "ATH plays its sounds. Disabled, it plays none at all.");
 
 		SoundVolume = config.Bind("Sound", "Volume", 100,
 			new ConfigDescription("The master volume of every ATH sound, in percent. ATH's own "
 			                      + "tones also follow the game's master and gameplay volume.",
 				new AcceptableValueRange<int>(0, 100)));
+
+		SnipeHorn = config.Bind("Sound", "Snipe Start Horn", AuthorTimeHunting.Sound.SnipeHorn.Ship,
+			"The horn Snipe Start blows. Ship: a deep ship horn. War: a war horn. Both echo far away.");
 
 		SoundSettings = SoundCatalog(config);
 		_sounds = SoundSettings.ToDictionary(setting => setting.Sound);
@@ -117,6 +148,9 @@ public class PluginConfig
 		StartLights = config.Bind("Stopwatch", "Start Lights", true,
 			"Replaces the running time with three lights during the start countdown.");
 
+		StartAttempt = config.Bind("Stopwatch", "Show Attempt at Start", true,
+			"Shows which attempt it is during the start countdown, and when it is your final one.");
+
 		StartLightPitch = config.Bind("Stopwatch", "Start Light Pitch", -12,
 			new ConfigDescription("Moves the start lights' beep up or down, in semitones.",
 				new AcceptableValueRange<int>(-12, 12)));
@@ -127,7 +161,7 @@ public class PluginConfig
 
 		Splits = config.Bind("Checkpoint Splits", "Checkpoint Splits", true,
 			"The Splits card during a hunt: every checkpoint of the level with the gap to your best run on it, "
-			+ "instead of the one-second popup the game shows. The menu bar's ATH > UI switches it too.");
+			+ "instead of the one-second popup the game shows. The menu bar's ATH > HUD switches it too.");
 
 		SplitRows = config.Bind("Checkpoint Splits", "Split Rows", SplitRowMode.All,
 			"Which checkpoints the splits list. All: every one, Max Checkpoints at a time around the car, and the finish. "
@@ -235,10 +269,10 @@ public class PluginConfig
 
 		ShowStopwatch = config.Bind("Stopwatch", "Show Stopwatch", true,
 			"ATH's Stopwatch in the middle during a hunt: the time with the medal still in reach under it. Off, the "
-			+ "game shows its own race timer. The menu bar's ATH > UI switches it too.");
+			+ "game shows its own race timer. The menu bar's ATH > HUD switches it too.");
 
 		ShowRunBar = config.Bind("HUD", "Show Run Bar", true,
-			"The Run Bar during a hunt: the clock, the score and the buttons. The menu bar's ATH > UI switches "
+			"The Run Bar during a hunt: the clock, the score and the buttons. The menu bar's ATH > HUD switches "
 			+ "it too.");
 
 		ShowRunBarCode = config.Bind("HUD", "Show Run Bar Rule Code", true,
@@ -246,11 +280,26 @@ public class PluginConfig
 
 		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
 			"The Level Card during a hunt: the level, who made it, your attempts and the time spent on it. The menu "
-			+ "bar's ATH > UI switches it too.");
+			+ "bar's ATH > HUD switches it too.");
 
 		ShowLevelCardMedals = config.Bind("HUD", "Show Level Card Medals", true,
 			"The Medals card during a hunt: the level's medals and your best run among them. Off, the game's live "
-			+ "ranking can still show them, as Live Ranking says. The menu bar's ATH > UI switches it too.");
+			+ "ranking can still show them, as Live Ranking says. The menu bar's ATH > HUD switches it too.");
+
+		ShowTeamPanel = config.Bind("HUD", "Show Team Panel", true,
+			"The Team Panel in a multiplayer hunt: the lobby's medals, every player's time and what the next level waits "
+			+ "for. The menu bar's ATH > HUD switches it too.");
+
+		TeamPanelOffsetX = config.Bind("HUD", "Team Panel Offset X", 0,
+			new ConfigDescription("Moves the Team Panel from its place, in pixels. More is further right.",
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
+
+		TeamPanelOffsetY = config.Bind("HUD", "Team Panel Offset Y", 0,
+			new ConfigDescription("Moves the Team Panel from its place, in pixels. More is further down.",
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
+
+		TeamPanelScale = SizeSetting(config, "Team Panel Scale", "How big the whole Team Panel is, its text included");
+		TeamPanelFont = SizeSetting(config, "Team Panel Font", "How big the Team Panel's text is, its rows keeping their size");
 
 		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
 			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "
@@ -296,6 +345,15 @@ public class PluginConfig
 		LiveTimes = config.Bind("Community", "Live Times", false,
 			"The Team Panel shows the running time of every player driving right now.");
 
+		ShowDisabledSettings = config.Bind("General", "Show Disabled Settings", false,
+			"Some settings of a gamemode build on others, so you cannot always reach all of them: Snipe Window only counts "
+			+ "in a multiplayer hunt that moves on by Snipe. On: the ones out of reach show too, in gray. Off: only the "
+			+ "ones you can set right now.");
+
+		RevealMythics = config.Bind("General", "Reveal Mythics", false,
+			"Mythic trophies show as ??? everywhere, so nobody watching your stream is spoiled. Enabled: the ones you have "
+			+ "earned show their name and how to earn them. The others stay secret, and a shared picture never names one.");
+
 		LobbyName = config.Bind("Community", "Lobby Name", "ATH Community Medal Hunt",
 			"The name of the lobby a Community Medal Hunt opens, with the rule code behind it. A hunt in a lobby you "
 			+ "already host keeps its name.");
@@ -331,12 +389,14 @@ public class PluginConfig
 
 	public ConfigEntry<PauseMenuButtonMode> PauseMenuButton { get; }
 
-	public ConfigEntry<bool> PauseMenuQuickaccess { get; }
+	public ConfigEntry<bool> PauseMenuHuntButtons { get; }
 
 	/// <summary>The switch over every ATH sound.</summary>
 	public ConfigEntry<bool> Sounds { get; }
 
 	public ConfigEntry<int> SoundVolume { get; }
+
+	public ConfigEntry<SnipeHorn> SnipeHorn { get; }
 
 	/// <summary>Every sound's own settings, in the order the settings show them.</summary>
 	public IReadOnlyList<SoundSetting> SoundSettings { get; }
@@ -353,6 +413,20 @@ public class PluginConfig
 
 	public ConfigEntry<KeyCode> HudEditorKey { get; }
 
+	public ConfigEntry<KeyCode> PauseKey { get; }
+
+	public ConfigEntry<KeyCode> SkipKey { get; }
+
+	public ConfigEntry<KeyCode> BrokenKey { get; }
+
+	public ConfigEntry<KeyCode> RestartKey { get; }
+
+	public ConfigEntry<KeyCode> StopKey { get; }
+
+	public ConfigEntry<KeyCode> AutoskipKey { get; }
+
+	public ConfigEntry<KeyCode> AutorespawnKey { get; }
+
 	public ConfigEntry<string> CasualPlaylist { get; }
 
 	public ConfigEntry<bool> OverhaulWelcomeShown { get; }
@@ -366,6 +440,8 @@ public class PluginConfig
 	public ConfigEntry<string> GtrUrl { get; }
 
 	public ConfigEntry<bool> StartLights { get; }
+
+	public ConfigEntry<bool> StartAttempt { get; }
 
 	public ConfigEntry<int> StartLightPitch { get; }
 
@@ -464,6 +540,16 @@ public class PluginConfig
 
 	public ConfigEntry<bool> ShortRankingMedalNames { get; }
 
+	public ConfigEntry<bool> ShowTeamPanel { get; }
+
+	public ConfigEntry<int> TeamPanelOffsetX { get; }
+
+	public ConfigEntry<int> TeamPanelOffsetY { get; }
+
+	public ConfigEntry<int> TeamPanelScale { get; }
+
+	public ConfigEntry<int> TeamPanelFont { get; }
+
 	public ConfigEntry<bool> ShowGameLevelName { get; }
 
 	public ConfigEntry<bool> CountManualLevels { get; }
@@ -476,6 +562,10 @@ public class PluginConfig
 
 	public ConfigEntry<bool> LiveTimes { get; }
 
+	public ConfigEntry<bool> ShowDisabledSettings { get; }
+
+	public ConfigEntry<bool> RevealMythics { get; }
+
 	public ConfigEntry<string> LobbyName { get; }
 
 	public ConfigEntry<bool> DebugWhispers { get; }
@@ -483,6 +573,17 @@ public class PluginConfig
 	public SoundSetting Sound(AthSound sound)
 	{
 		return _sounds[sound];
+	}
+
+	/// <summary>Goes on to Autoskip's next option, and from the last one back to the first.</summary>
+	public void NextAutoskip()
+	{
+		Autoskip.Value = Autoskip.Value switch
+		{
+			AutoskipMode.OnRespawn => AutoskipMode.OnSuccess,
+			AutoskipMode.OnSuccess => AutoskipMode.Disabled,
+			_ => AutoskipMode.OnRespawn
+		};
 	}
 
 	/// <summary>What was turned off in the switches of 3.0.1 stays off in the settings that replaced them.</summary>
@@ -582,84 +683,91 @@ public class PluginConfig
 				new AcceptableValueRange<int>(MinSizePercent, MaxSizePercent)));
 	}
 
-	/// <summary>Every sound, grouped by what it has to say, the way docs/SOUNDS.md lists them.</summary>
+	/// <summary>Every sound in the order a hunt plays them, with what it has to say and when it plays.</summary>
 	private static List<SoundSetting> SoundCatalog(ConfigFile config)
 	{
 		return
 		[
-			new SoundSetting(config, AthSound.CriticalSkip, "ALARMING", "Critical Skip",
-				"A skip while the next penalty ends the run, so the run is lost: a sad trombone."),
-			new SoundSetting(config, AthSound.LastTenSeconds, "ALARMING", "Last 10 Seconds",
-				"Each of the run clock's last ten seconds, in a Community Hunt too: the countdown beep."),
-			new SoundSetting(config, AthSound.LastMinute, "ALARMING", "Last Minute",
-				"The run clock's last minute: an analog clock ticking every quarter second, louder on each whole "
-				+ "second, very quiet at first and louder the closer it gets to zero."),
-			new SoundSetting(config, AthSound.MedalAlert, "ALARMING", "Medal Alert",
-				"The medal you chase is about to be gone on this attempt: four quick high pips."),
-			new SoundSetting(config, AthSound.MedalMissed, "ALARMING", "Medal Missed",
-				"The medal is gone on this attempt: two longer pips stepping down."),
-			new SoundSetting(config, AthSound.TimeRunningLow, "WARNING", "Time Running Low",
-				"The next penalty skip would end the run: three urgent notes down."),
-			new SoundSetting(config, AthSound.MedalTight, "WARNING", "Medal Tight",
+			new SoundSetting(config, AthSound.StartLights, "MISC", "START OF AN ATTEMPT", "Start Lights",
+				"The start countdown of every attempt: beep, beep, a step higher on go.") { Name = "Start Beep" },
+			new SoundSetting(config, AthSound.MedalTight, "WARNING", "WHILE DRIVING", "Medal Tight",
 				"The medal is getting tight on this attempt: two short pips, like a radar beeper."),
-			new SoundSetting(config, AthSound.PenaltySkip, "WARNING", "Penalty Skip",
-				"A skip that costs time: the game's own crash \"Blargh\"."),
-			new SoundSetting(config, AthSound.FreeSkip, "SUCCESS", "Free Skip",
+			new SoundSetting(config, AthSound.MedalAlert, "ALARMING", "WHILE DRIVING", "Medal Alert",
+				"The medal you chase is about to be gone on this attempt: four quick high pips."),
+			new SoundSetting(config, AthSound.MedalMissed, "ALARMING", "WHILE DRIVING", "Medal Missed",
+				"The medal is gone on this attempt: two longer pips stepping down."),
+			new SoundSetting(config, AthSound.GoldCollected, "SUCCESS", "MEDAL TAKEN", "Gold Collected",
+				"You take the medal of the Consolation Skip, gold in an Author Time Hunt: a short rolled chord.")
+			{
+				Name = "Consolation Medal (e.g. Gold)"
+			},
+			new SoundSetting(config, AthSound.AuthorCollected, "SUCCESS", "MEDAL TAKEN", "Author Time Collected",
+				"You take the medal you hunt, the author time in an Author Time Hunt: a chord rolled up an octave.")
+			{
+				Name = "Target Medal (e.g. AT)"
+			},
+			new SoundSetting(config, AthSound.FreeSkip, "SUCCESS", "SKIPPING A LEVEL", "Free Skip",
 				"A skip that costs nothing - a Consolation Skip, a free skip, or with no clock: three quick light "
 				+ "notes up."),
-			new SoundSetting(config, AthSound.TargetSkip, "SUCCESS", "Target Skip",
+			new SoundSetting(config, AthSound.TargetSkip, "SUCCESS", "SKIPPING A LEVEL", "Target Skip",
 				"Moving on from a level whose target you took, by Skip or by Autoskip: a quick bright run up to the "
 				+ "octave."),
-			new SoundSetting(config, AthSound.HalfTime, "INFO", "Half Time",
+			new SoundSetting(config, AthSound.PenaltySkip, "WARNING", "SKIPPING A LEVEL", "Penalty Skip",
+				"A skip that costs time: the game's own crash \"Blargh\"."),
+			new SoundSetting(config, AthSound.CriticalSkip, "ALARMING", "SKIPPING A LEVEL", "Critical Skip",
+				"A skip while the next penalty ends the run, so the run is lost: a sad trombone."),
+			new SoundSetting(config, AthSound.HalfTime, "INFO", "HUNT CLOCK", "Half Time",
 				"The run clock drops to half its start time, once per run: two calm notes up."),
-			new SoundSetting(config, AthSound.LowTime, "INFO", "Low Time",
+			new SoundSetting(config, AthSound.LowTime, "INFO", "HUNT CLOCK", "Low Time",
 				"The clock turns yellow, one more penalty and the next one ends the run: two soft notes down."),
-			new SoundSetting(config, AthSound.Overtime, "INFO", "Overtime",
+			new SoundSetting(config, AthSound.TimeRunningLow, "WARNING", "HUNT CLOCK", "Time Running Low",
+				"The next penalty skip would end the run: three urgent notes down."),
+			new SoundSetting(config, AthSound.LastMinute, "ALARMING", "HUNT CLOCK", "Last Minute",
+				"The run clock's last minute: an analog clock ticking every quarter second, louder on each whole "
+				+ "second, very quiet at first and louder the closer it gets to zero."),
+			new SoundSetting(config, AthSound.LastTenSeconds, "ALARMING", "HUNT CLOCK", "Last 10 Seconds",
+				"Each of the run clock's last ten seconds, in a Community Hunt too: the countdown beep."),
+			new SoundSetting(config, AthSound.Overtime, "INFO", "HUNT CLOCK", "Overtime",
 				"The clock runs out mid-attempt and overtime starts: the green start beep held long, with an air horn."),
-			new SoundSetting(config, AthSound.SnipeStart, "INFO", "Snipe Start",
-				"Someone else is the first with the medal in a Community Hunt, and the snipe window opens: a hunting "
-				+ "horn's call, three steps up."),
-			new SoundSetting(config, AthSound.GoldCollected, "SUCCESS", "Gold Collected",
-				"A new gold medal: a short rolled chord."),
-			new SoundSetting(config, AthSound.AuthorCollected, "SUCCESS", "Author Time Collected",
-				"The author time, the goal reached: a chord rolled up an octave."),
-			new SoundSetting(config, AthSound.SummaryChime, "SUCCESS", "Summary Chime",
+			new SoundSetting(config, AthSound.SnipeStart, "ALARMING", "MULTIPLAYER", "Snipe Start",
+				"Someone else is the first with the medal in a Community Hunt, and the snipe window opens: a "
+				+ "horn echoing far away, over six ticks of a clock."),
+			new SoundSetting(config, AthSound.SnipeTick, "MISC", "MULTIPLAYER", "Snipe Tick",
+				"Each of the last ten seconds of a Community Hunt's snipe window: a soft tick."),
+			new SoundSetting(config, AthSound.SummaryTick, "MISC", "LEVEL SUMMARY", "Summary Tick",
+				"The clock counting on the Level Summary: quick soft ticks."),
+			new SoundSetting(config, AthSound.SummaryChime, "SUCCESS", "LEVEL SUMMARY", "Summary Chime",
 				"A medal counted in on the Level Summary: two high bell notes."),
-			new SoundSetting(config, AthSound.RecapAward, "SUCCESS", "Recap Award",
-				"Each trophy as it comes in the recap: a cling, a step higher every time."),
-			new SoundSetting(config, AthSound.CommonReveal, "SUCCESS", "Common Reveal",
-				"The Common trophies come up in the recap: two soft bell notes."),
-			new SoundSetting(config, AthSound.UncommonReveal, "SUCCESS", "Uncommon Reveal",
-				"The Uncommon trophies come up in the recap: three quick bright notes up."),
-			new SoundSetting(config, AthSound.RareReveal, "SUCCESS", "Rare Reveal",
-				"The Rare trophies come up in the recap: a sparkling run of bells up two octaves."),
-			new SoundSetting(config, AthSound.EpicReveal, "SUCCESS", "Epic Reveal",
-				"The Epic trophies come up in the recap: three big chords climbing to the top, with a sparkle."),
-			new SoundSetting(config, AthSound.LegendaryReveal, "SUCCESS", "Legendary Reveal",
-				"The Legendary trophies come up in the recap: a trumpet fanfare over timpani, a roll and a cymbal "
-				+ "crash, the game's own kazoos quietly behind it."),
-			new SoundSetting(config, AthSound.MythicReveal, "SUCCESS", "Mythic Reveal",
-				"A Mythic tier comes up in the recap: the opening of Strauss' \"Also sprach Zarathustra\" - an organ, the "
-				+ "trumpet climbing, chords turning major and minor, timpani left and right - for half a minute."),
-			new SoundSetting(config, AthSound.StartLights, "MISC", "Start Lights",
-				"The start countdown of every attempt: beep, beep, a step higher on go."),
-			new SoundSetting(config, AthSound.RunOver, "MISC", "Run Over", "The whole run is over: the game's own gift jingle."),
-			new SoundSetting(config, AthSound.SummaryStamp, "MISC", "Summary Stamp",
+			new SoundSetting(config, AthSound.SummaryStamp, "MISC", "LEVEL SUMMARY", "Summary Stamp",
 				"The stamp with how the level ended lands on the Level Summary: a short dull thud, like a drum."),
-			new SoundSetting(config, AthSound.PersonalBest, "SUCCESS", "New PB",
+			new SoundSetting(config, AthSound.RunOver, "MISC", "RUN RECAP", "Run Over",
+				"The whole run is over: the game's own gift jingle."),
+			new SoundSetting(config, AthSound.PersonalBest, "SUCCESS", "RUN RECAP", "New PB",
 				"The NEW PB stamp lands on the recap: the stamp's thud over a timpani, then a bell ring and a sparkle of "
 				+ "high notes running up."),
-			new SoundSetting(config, AthSound.SummaryTick, "MISC", "Summary Tick",
-				"The clock counting on the Level Summary: quick soft ticks."),
-			new SoundSetting(config, AthSound.SnipeTick, "MISC", "Snipe Tick",
-				"Each of the last ten seconds of a Community Hunt's snipe window: a soft tick."),
-			new SoundSetting(config, AthSound.MenuHover, "MISC", "Menu Hover",
+			new SoundSetting(config, AthSound.RecapAward, "SUCCESS", "RUN RECAP", "Recap Award",
+				"Each trophy as it comes in the recap: a cling, a step higher every time."),
+			new SoundSetting(config, AthSound.CommonReveal, "SUCCESS", "RUN RECAP", "Common Reveal",
+				"The Common trophies come up in the recap: two soft bell notes."),
+			new SoundSetting(config, AthSound.UncommonReveal, "SUCCESS", "RUN RECAP", "Uncommon Reveal",
+				"The Uncommon trophies come up in the recap: three quick bright notes up."),
+			new SoundSetting(config, AthSound.RareReveal, "SUCCESS", "RUN RECAP", "Rare Reveal",
+				"The Rare trophies come up in the recap: a sparkling run of bells up two octaves."),
+			new SoundSetting(config, AthSound.EpicReveal, "SUCCESS", "RUN RECAP", "Epic Reveal",
+				"The Epic trophies come up in the recap: three big chords climbing to the top, with a sparkle."),
+			new SoundSetting(config, AthSound.LegendaryReveal, "SUCCESS", "RUN RECAP", "Legendary Reveal",
+				"The Legendary trophies come up in the recap: a trumpet fanfare over timpani, a roll and a cymbal "
+				+ "crash, the game's own kazoos quietly behind it."),
+			new SoundSetting(config, AthSound.MythicReveal, "SUCCESS", "RUN RECAP", "Mythic Reveal",
+				"A Mythic tier comes up in the recap: the opening of Strauss' \"Also sprach Zarathustra\" - an organ, the "
+				+ "trumpet climbing, chords turning major and minor, timpani left and right - for half a minute."),
+			new SoundSetting(config, AthSound.MenuHover, "MISC", "MENUS", "Menu Hover",
 				"The pointer or the controller reaches a button in ATH's menus: the game's own hover. The game's own "
 				+ "menu sound setting turns it off too."),
-			new SoundSetting(config, AthSound.MenuClick, "MISC", "Menu Click",
+			new SoundSetting(config, AthSound.MenuClick, "MISC", "MENUS", "Menu Click",
 				"A button in ATH's menus is pressed: the game's own click. The game's own menu sound setting turns it "
 				+ "off too."),
-			new SoundSetting(config, AthSound.InvalidCode, "MISC", "Invalid Code",
+			new SoundSetting(config, AthSound.InvalidCode, "MISC", "MENUS", "Invalid Code",
 				"Paste Code found no rule code on the clipboard: the game's own crash \"Blargh\".")
 		];
 	}

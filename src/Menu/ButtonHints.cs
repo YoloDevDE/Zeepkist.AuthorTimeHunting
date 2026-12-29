@@ -121,7 +121,7 @@ public static class ButtonHints
 			hints.Add(([art.Dpad], "Change"));
 		}
 
-		string cancel = back ?? close;
+		string cancel = UiFocus.Holding ? "Done" : back ?? close;
 
 		if (cancel != null)
 		{
@@ -180,6 +180,7 @@ public static class ButtonHints
 		return key switch
 		{
 			UiHotkey.Shoulders => [art.LeftBumper, art.RightBumper],
+			UiHotkey.Y => [art.Y],
 			_ => []
 		};
 	}

@@ -291,7 +291,7 @@ public class FinishVerdict
 			return $"<color={_white}>{_press} </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
 		}
 
-		string skip = config.PauseMenuQuickaccess.Value ? _pauseThenSkip : _runBarSkip;
+		string skip = config.PauseMenuHuntButtons.Value ? _pauseThenSkip : _runBarSkip;
 
 		return $"<color={_white}>{skip} {Action(ctx)}</color>";
 	}

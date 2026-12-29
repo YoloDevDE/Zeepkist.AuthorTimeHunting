@@ -172,7 +172,7 @@ public class AthMenu : IZeepGUIDrawer
 		UiTheme.Read(gui);
 		ToggleOnKey(gui);
 
-		if (!Visible || Plugin.Instance.Services.Recap.Sharing)
+		if (!Visible || Plugin.Instance.Services.Recap.CoversMenu)
 		{
 			return;
 		}
@@ -234,6 +234,17 @@ public class AthMenu : IZeepGUIDrawer
 		Enter();
 	}
 
+	/// <summary>Opens the menu straight on its Settings, once unsaved rules are answered for.</summary>
+	public void ShowSettings()
+	{
+		AfterSaving(() =>
+		{
+			Visible = true;
+			Open(AthMenuPage.Settings);
+			Enter();
+		});
+	}
+
 	/// <summary>Opens the menu straight on a run's recap. Its Back leads to History.</summary>
 	public void ShowRecap(RunReportView report)
 	{
@@ -282,7 +293,7 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		if (!Visible && Plugin.Instance.Services.KeepsPauseMenuShut)
+		if ((!Visible && Plugin.Instance.Services.KeepsPauseMenuShut) || Plugin.Instance.Services.Recap.CoversMenu)
 		{
 			return;
 		}
@@ -580,7 +591,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		DrawBadge(gui, rect, page);
 		Refocus(selected, rail);
-		HoldToQuickstart(gui, rect, id, page, state);
+		HoldToStart(gui, rect, id, page, state);
 
 		if (state == CardState.Idle)
 		{
@@ -686,7 +697,8 @@ public class AthMenu : IZeepGUIDrawer
 			                        + "levels earn them. The mythic ones stay hidden until you earn them.",
 			AthMenuPage.HudEditor => "Set up the HUD while you drive: click the Run Bar, the Level Card, the Medals, the "
 			                         + "Splits or the Stopwatch to move it, size it and choose what it shows. A made-up "
-			                         + "hunt shows every change. Outside a lobby it opens a private one of its own.",
+			                         + "hunt shows every change. Outside a lobby it opens a private one of its own. "
+			                         + "Hold it to open.",
 			AthMenuPage.Settings => "What the mod shows, where it sits and how loud it is.",
 			AthMenuPage.Credits => "Where the icons and the code the mod stands on come from, and how it was made.",
 			AthMenuPage.Exit => "Closes this menu. A running hunt keeps going.",
@@ -785,37 +797,37 @@ public class AthMenu : IZeepGUIDrawer
 		UiFocus.FocusLast();
 	}
 
-	/// <summary>Quickstart starts a hunt only once held, so a stray click on the top row cannot.</summary>
-	private void HoldToQuickstart(ImGui gui, ImRect rect, uint id, AthMenuPage page, CardState state)
+	/// <summary>Quickstart and the HUD Editor start only once held, so a stray click on the rail cannot.</summary>
+	private void HoldToStart(ImGui gui, ImRect rect, uint id, AthMenuPage page, CardState state)
 	{
-		if (page != AthMenuPage.Root || RunActive())
+		if (!WaitsForHold(page))
 		{
 			return;
 		}
 
-		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, "Hold Quickstart to start a hunt",
-			    UiHold.QuickstartSeconds))
+		bool editor = page == AthMenuPage.HudEditor;
+		string hint = editor ? "Hold HUD Editor to open it" : "Hold Quickstart to start a hunt";
+
+		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, hint, UiHold.StartSeconds))
 		{
 			return;
 		}
 
-		AfterSaving(Quickstart);
+		AfterSaving(editor ? AthRequests.AdjustUi : Quickstart);
+	}
+
+	private static bool WaitsForHold(AthMenuPage page)
+	{
+		return page == AthMenuPage.HudEditor || (page == AthMenuPage.Root && !RunActive());
 	}
 
 	/// <summary>
-	///     A click or A on a row of the rail: HUD Editor opens it, Exit Menu closes, Quickstart waits for its hold,
-	///     every other row enters its page.
+	///     A click or A on a row of the rail: Exit Menu closes, Quickstart and HUD Editor wait for their hold, every
+	///     other row enters its page.
 	/// </summary>
 	private void Press(AthMenuPage page)
 	{
 		Open(page);
-
-		if (page == AthMenuPage.HudEditor)
-		{
-			AthRequests.AdjustUi();
-
-			return;
-		}
 
 		if (page == AthMenuPage.Exit)
 		{
@@ -824,7 +836,7 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		if (page == AthMenuPage.Root && !RunActive())
+		if (WaitsForHold(page))
 		{
 			return;
 		}

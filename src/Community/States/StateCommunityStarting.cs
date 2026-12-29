@@ -71,7 +71,8 @@ public class StateCommunityStarting(CommunityController controller) : CommunityS
 
 	private async Task<OnlineZeeplevel> PushPlaylist()
 	{
-		List<OnlineZeeplevel> levels = Community.Ctx.Settings.Playlist;
+		List<OnlineZeeplevel> levels = await Community.RandomLevels.Playable(Community.Ctx.Settings.Playlist);
+		Community.Ctx.Settings.Playlist = levels;
 
 		if (levels.Count == 0)
 		{

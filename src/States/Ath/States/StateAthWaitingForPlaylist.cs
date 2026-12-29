@@ -75,13 +75,13 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 			return;
 		}
 
-		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, firstLevel, Played().Count));
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, firstLevel, PlayedBefore(firstLevel).Count));
 	}
 
 	private async Task PushResumedLevel(CancellationToken stopped)
 	{
 		OnlineZeeplevel level = AthController.Ctx.ResumedLevel.ToOnlineZeepLevel();
-		List<OnlineZeeplevel> levels = Played();
+		List<OnlineZeeplevel> levels = PlayedBefore(level);
 		int index = levels.Count;
 
 		levels.Add(level);
@@ -91,19 +91,22 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 	}
 
 	/// <summary>
-	///     The levels a resumed run is done with, empty for a new one. A level without a workshop id is left out:
-	///     the server cannot serve it.
+	///     The levels a resumed run is done with, empty for a new one. A level the server cannot play is left
+	///     out. So is <paramref name="first" />, or the skip to it would land on its older entry.
 	/// </summary>
-	private List<OnlineZeeplevel> Played()
+	private List<OnlineZeeplevel> PlayedBefore(OnlineZeeplevel first)
 	{
-		return AthController.Ctx.Levels.Where(level => level.WorkshopId != 0).Select(level => level.ToOnlineZeepLevel())
-			.ToList();
+		return AthController.Ctx.Levels
+			.Where(level => AdventureLevels.IsPlayable(level.LevelUid, level.WorkshopId) && level.LevelUid != first.UID)
+			.Select(level => level.ToOnlineZeepLevel()).ToList();
 	}
 
 	/// <summary>A resumed run goes on where it stopped: one playlist entry for each level it is done with.</summary>
 	private async Task PushFixedPlaylist(CancellationToken stopped)
 	{
-		List<OnlineZeeplevel> levels = AthController.Ctx.Settings.Playlist;
+		List<OnlineZeeplevel> levels = await RandomLevels.Playable(AthController.Ctx.Settings.Playlist);
+		stopped.ThrowIfCancellationRequested();
+		AthController.Ctx.Settings.Playlist = levels;
 		int first = AthController.Ctx.Levels.Count;
 
 		if (first >= levels.Count)
@@ -138,7 +141,7 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		try
 		{
 			OnlineZeeplevel level = await RandomLevels.DrawRandomLevelAsync();
-			List<OnlineZeeplevel> levels = Played();
+			List<OnlineZeeplevel> levels = PlayedBefore(level);
 
 			levels.Add(level);
 			await PlaylistService.StartPlaylist(levels);

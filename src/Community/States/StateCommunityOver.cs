@@ -21,5 +21,6 @@ public class StateCommunityOver(CommunityController controller) : CommunityState
 		}
 
 		Community.Broadcast.ResetPoints();
+		Community.Broadcast.Forget();
 	}
 }

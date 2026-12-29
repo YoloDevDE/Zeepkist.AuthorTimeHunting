@@ -240,7 +240,7 @@ public class BreakScreen : IZeepGUIDrawer
 		UiWidgets.BeginLines(gui);
 		UiWidgets.Line(gui, view.TargetName, view.TargetTime, Color.Zeepkist.Medal.AuthorText);
 		DrawSkipTime(gui, view);
-		UiWidgets.Line(gui, "Attempts", UiNumbers.Text(view.Attempts), Color.Style.Text.Strong);
+		UiWidgets.Line(gui, "Attempts", view.Attempts, Color.Style.Text.Strong);
 		UiWidgets.Line(gui, "Time Here", view.LevelDuration, Color.Style.Text.Strong);
 		UiWidgets.Line(gui, view.Timed ? "Time Left" : "Time Played", view.TimeLeft, Color.Style.Status.Positive);
 		UiWidgets.Line(gui, "Medals", MedalsText(view), Color.Style.Text.Default);

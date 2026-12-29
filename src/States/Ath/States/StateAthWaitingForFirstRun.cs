@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
@@ -15,7 +16,9 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		try
 		{
 			LevelScriptableObject level = LevelApi.CurrentLevel;
-			AthController.Ctx.InitializingNewLevel(level, AthController.RandomLevels.Drawn(level.UID));
+			LevelItem drawn = AthController.RandomLevels.Drawn(level.UID);
+			AthController.Ctx.InitializingNewLevel(level, drawn);
+			WarnWithoutRecord(level, drawn);
 			_ = AthController.Services.GraphQL.LoadBoardAsync(AthController.Ctx.CurrentLevel);
 		}
 		catch (Exception e)
@@ -39,6 +42,26 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		}
 
 		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
+	}
+
+	/// <summary>Says so when nobody has the record the hunt is after, and what takes the level instead.</summary>
+	private void WarnWithoutRecord(LevelScriptableObject level, LevelItem drawn)
+	{
+		RunSettings settings = AthController.Ctx.Settings;
+
+		if (!settings.HuntsRecord || RunSettings.TimeOf(settings.Goal, level, drawn) > 0d)
+		{
+			return;
+		}
+
+		if (settings.HuntTimeOf(settings.Goal, level, drawn) > 0d)
+		{
+			Logger.LogInfo($"StateAthWaitingForFirstRun: '{level.Name}' has no record, any finish takes it.");
+			FrogNotification.Warn($"No {settings.GoalName} on this level yet - any finish sets it", 5f);
+			return;
+		}
+
+		FrogNotification.Warn($"No {settings.GoalName} on this level yet - beat the author time", 5f);
 	}
 
 	/// <summary>

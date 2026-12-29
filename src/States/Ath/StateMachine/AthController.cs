@@ -115,7 +115,7 @@ public class AthController : StateMachineBase, IHuntRun
 
 	public LevelSummaryView Summary()
 	{
-		return LevelSummaryView.From(Ctx);
+		return LevelSummaryView.From(Ctx, RuleCode);
 	}
 
 	public NextLevelView Next()
@@ -180,7 +180,7 @@ public class AthController : StateMachineBase, IHuntRun
 		RunHudView.Clear();
 		Logger.LogInfo("AthStateMachine: Run paused.");
 
-		if (!Plugin.Instance.MyConfig.PauseMenuQuickaccess.Value)
+		if (!Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value)
 		{
 			return;
 		}
@@ -219,7 +219,7 @@ public class AthController : StateMachineBase, IHuntRun
 	/// </summary>
 	public void ShowRecap()
 	{
-		if (Services.Recap.Visible)
+		if (Services.Recap.Visible && !Services.Recap.ShowsPast)
 		{
 			return;
 		}

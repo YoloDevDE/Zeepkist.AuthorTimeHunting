@@ -11,8 +11,8 @@ namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
 ///     The Run Bar's Horizontal layout: one band along the screen's top or bottom edge, the timeline along its edge, and
-///     on it the medals, the clock, Skip and Broken side by side. Under the clock, away from the edge, a tab holds the
-///     rule code, and the Run Controls slide out in it.
+///     on it the medals, the clock, Skip and Broken side by side, the clock in the middle. Under the clock, away from
+///     the edge, a tab holds the rule code, and the Run Controls slide out in it.
 /// </summary>
 public class RunBarRow
 {
@@ -115,26 +115,28 @@ public class RunBarRow
 		DrawTab(gui, body, clock, run, view, bottom, reveal, back);
 	}
 
-	/// <summary>Medals, clock, Skip and Broken from left to right, a hairline between each. Returns the clock's place.</summary>
+	/// <summary>
+	///     The clock in the middle between two hairlines, the medals spread over the left side, Skip and Broken over the
+	///     right one, which is as wide. Returns the clock's place.
+	/// </summary>
 	private ImRect DrawSections(ImGui gui, ImRect content, RunHudView view, Color32 author)
 	{
 		float row = gui.GetRowHeight();
 		float gap = row * RunBarBand.SectionGapRows;
-		float medal = RunBarBand.MedalWidth(gui);
-		float step = medal + gui.Style.Layout.Spacing;
+		float side = SideWidth(gui, view);
+		float medal = side / RunBarBand.MedalCounts(view);
 		float y = content.Y;
 		float height = content.H;
 
-		ImRect clock = new(content.X + MedalsWidth(gui, view) + gap * 2f, y, row * RunBarBand.ClockWidthRows, height);
+		ImRect clock = new(content.X + side + gap * 2f, y, row * RunBarBand.ClockWidthRows, height);
 		ImRect skip = new(clock.Right + gap * 2f, y, row * _skipRows, height);
-		ImRect broken = new(skip.Right + gap * 2f, y, row * RunBarBand.ButtonRows, height);
+		ImRect broken = new(content.Right - row * RunBarBand.ButtonRows, y, row * RunBarBand.ButtonRows, height);
 
-		RunBarBand.DrawMedals(gui, new ImRect(content.X, y, medal, height), new ImRect(content.X + step, y, medal, height),
-			new ImRect(content.X + step * (RunBarBand.MedalCounts(view) - 1), y, medal, height), view, author, _medals);
+		RunBarBand.DrawMedals(gui, new ImRect(content.X, y, medal, height), new ImRect(content.X + medal, y, medal, height),
+			new ImRect(content.X + medal * (RunBarBand.MedalCounts(view) - 1), y, medal, height), view, author, _medals);
 		Divider(gui, clock.X - gap, content);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, skip.X - gap, content);
-		Divider(gui, broken.X - gap, content);
 		RunBarBand.DrawSkips(gui, skip, broken, view, _medals);
 
 		return clock;
@@ -226,13 +228,21 @@ public class RunBarRow
 		return RunBarBand.MedalWidth(gui) * counts + gui.Style.Layout.Spacing * (counts - 1);
 	}
 
-	/// <summary>The sections and the room around them: a hairline with its gaps between each two, a gap at each end.</summary>
+	/// <summary>How wide each side of the clock is: the medals or the buttons, whichever need more room.</summary>
+	private static float SideWidth(ImGui gui, RunHudView view)
+	{
+		float buttons = gui.GetRowHeight() * (_skipRows + RunBarBand.SectionGapRows + RunBarBand.ButtonRows);
+
+		return Mathf.Max(MedalsWidth(gui, view), buttons);
+	}
+
+	/// <summary>The clock, its two sides and the room around them: a hairline with its gaps on each side, a gap at each end.</summary>
 	private static float BodyWidth(ImGui gui, RunHudView view)
 	{
 		float row = gui.GetRowHeight();
-		float sections = row * (RunBarBand.ClockWidthRows + _skipRows + RunBarBand.ButtonRows);
 
-		return MedalsWidth(gui, view) + sections + row * (RunBarBand.SectionGapRows * 8f + RunBarBand.PadRows * 2f);
+		return SideWidth(gui, view) * 2f + row * (RunBarBand.ClockWidthRows + RunBarBand.SectionGapRows * 6f +
+		                                          RunBarBand.PadRows * 2f);
 	}
 
 	private static float BodyHeight(ImGui gui)

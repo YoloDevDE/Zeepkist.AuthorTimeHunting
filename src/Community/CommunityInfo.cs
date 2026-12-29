@@ -35,17 +35,32 @@ public class CommunityInfo : IDisposable
 		ZeepkistNetwork.ChatMessageReceived -= OnChatMessage;
 	}
 
-	/// <summary>
-	///     What runs, where the team or the player stands, and how to ask for more. <paramref name="hidden" /> is the
-	///     hunt for the player's ATH, if they have it.
-	/// </summary>
-	public void Welcome(ZeepkistNetworkPlayer player, string hidden)
+	/// <summary>What runs, where the team or the player stands, and how to ask for more.</summary>
+	public void Welcome(ZeepkistNetworkPlayer player)
 	{
-		if (_ctx.Settings.IsFree4All)
+		if (!_ctx.Counts(player.SteamID))
+		{
+			Whisper(player,
+				$"A hunt of {GamemodeRules.Teams(_ctx.Settings).ToLowerInvariant()} is running and has no place left. "
+				+ $"You can drive along, but your times do not count - {Clock()}");
+			return;
+		}
+
+		if (_ctx.Settings.HasTeams)
+		{
+			Whisper(player, $"<b>Team Medal Hunt</b> - {GamemodeRules.Teams(_ctx.Settings).ToLowerInvariant()} hunt the "
+			                + $"{Medal(_ctx.Settings.Goal)}{Within()}. The faster your medal on a level, the more points for your team.");
+			Whisper(player, $"You are on {_ctx.TeamTag(player.SteamID)}with <b>{_ctx.PointsOf(player.SteamID)}</b> points so far "
+			                + $"- {Clock()}");
+			Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
+			return;
+		}
+
+		if (_ctx.Settings.ScoresPoints)
 		{
 			Whisper(player, $"<b>Free4All</b> - every player hunts the {Medal(_ctx.Settings.Goal)} for themselves"
 			                + $"{Within()}. The faster your medal on a level, the more points.");
-			Whisper(player, $"You have <b>{_ctx.PointsOf(player.SteamID)}</b> points so far - {Clock()}{hidden}");
+			Whisper(player, $"You have <b>{_ctx.PointsOf(player.SteamID)}</b> points so far - {Clock()}");
 			Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
 			return;
 		}
@@ -53,7 +68,7 @@ public class CommunityInfo : IDisposable
 		Whisper(player, $"<b>Community Medal Hunt</b> - the whole lobby hunts the {Medal(_ctx.Settings.Goal)} "
 		                + $"on as many levels as it can{Within()}. One medal takes the level for the whole team.");
 		Whisper(player,
-			$"The team has taken <b>{_ctx.TeamScore}</b> {UiNumbers.Noun(_ctx.TeamScore, "level")} so far - {Clock()}{hidden}");
+			$"The team has taken <b>{_ctx.TeamScore}</b> {UiNumbers.Noun(_ctx.TeamScore, "level")} so far - {Clock()}");
 		Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
 	}
 
@@ -146,12 +161,12 @@ public class CommunityInfo : IDisposable
 
 		if (settings.Timed && settings.Overtime)
 		{
-			lines.Add("When the clock runs out, the hunt holds on while someone can still beat the target.");
+			lines.Add("When the clock runs out, everyone has the time of one more target run left to still take it.");
 		}
 
 		if (Plugin.Instance.MyConfig.EnableVoteSkip.Value)
 		{
-			lines.Add("Everyone can vote to skip a level: type <b>/voteskip</b>, or press Vote Skip if you have ATH.");
+			lines.Add("Everyone can vote to skip a level: type <b>/voteskip</b>, or press Vote Skip if you have the ATH mod.");
 		}
 
 		lines.Add(EndRule());
@@ -163,14 +178,14 @@ public class CommunityInfo : IDisposable
 	{
 		RunSettings settings = _ctx.Settings;
 
-		if (!settings.IsFree4All)
+		if (!settings.ScoresPoints)
 		{
 			return $"Drive under the {Medal(settings.Goal)} time. Each player who does gets a medal, and one medal "
 			       + "takes the level for the team. Your medals are your points on the leaderboard.";
 		}
 
 		return $"Drive under the {Medal(settings.Goal)} time. When the level ends, every medal scores by its time: "
-		       + $"{TableText()}. The most points win; on a tie, whoever got there first.";
+		       + $"{TableText()}. {(settings.HasTeams ? "The points of a team add up. " : "")}The most points win; on a tie, whoever got there first.";
 	}
 
 	private string TableText()
@@ -189,6 +204,8 @@ public class CommunityInfo : IDisposable
 
 		switch (settings.Advance)
 		{
+			case LevelAdvance.SnipeWindow when settings.SnipeSeconds == 0:
+				return "The first medal ends the level, then the next one comes.";
 			case LevelAdvance.SnipeWindow:
 				return $"Once someone has it, everyone else has {settings.SnipeSeconds} s to snipe it - then the next "
 				       + "level comes.";

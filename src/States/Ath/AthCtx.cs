@@ -116,6 +116,10 @@ public class AthCtx
 
 	public LevelStatus LastRunMedalStatus { get; set; } = LevelStatus.Unknown;
 	public bool LastRunMedalWasNew { get; set; }
+
+	/// <summary>The best medal the rules care about that the last finish took for the first time on its level, or null.</summary>
+	public HuntMedal? LastRunNewMedal { get; private set; }
+
 	public double LastRunTime { get; set; } = -1;
 
 	/// <summary>The targets the player took. What only the team took in a multiplayer hunt does not count.</summary>
@@ -338,8 +342,13 @@ public class AthCtx
 	{
 		LevelStatus previousStatus = CurrentLevel.Status;
 		bool hadBonus = CurrentLevel.HasBonus;
+		HuntMedal? before = RelevantMedal();
 
 		CurrentLevel.RecordRun(time);
+
+		HuntMedal? after = RelevantMedal();
+
+		LastRunNewMedal = after == before ? null : after;
 		LevelStatus runMedalStatus = CurrentLevel.MedalFor(time);
 
 		LastRunTime = time;
@@ -356,6 +365,34 @@ public class AthCtx
 
 		AddTimeBonus(CurrentLevel);
 		Logger.LogInfo($"AthCtx: {CurrentLevel.TimeBonusMs / 1000} s back on the clock. {ClockText()}.");
+	}
+
+	/// <summary>
+	///     The best medal the player's own runs took on this level, of those the rules care about: the target, the free
+	///     skip's and the time gain's.
+	/// </summary>
+	private HuntMedal? RelevantMedal()
+	{
+		List<HuntMedal> taken = [];
+		float best = CurrentLevel.PersonalBestTime;
+		LevelStatus status = best >= 0f ? CurrentLevel.MedalFor(best) : LevelStatus.Unknown;
+
+		if (status == LevelStatus.Target)
+		{
+			taken.Add(Settings.Goal);
+		}
+
+		if (status == LevelStatus.Second)
+		{
+			taken.Add(Settings.SkipMedal);
+		}
+
+		if (Settings.TargetBonusMs > 0 && CurrentLevel.HasBonus)
+		{
+			taken.Add(Settings.BonusMedal);
+		}
+
+		return taken.OrderBy(RunSettings.LadderIndex).Select(medal => (HuntMedal?)medal).FirstOrDefault();
 	}
 
 	public void StartBreak()
@@ -444,7 +481,7 @@ public class AthCtx
 	/// <summary>What a skip would cost with <paramref name="leftMs" /> on the clock.</summary>
 	private int PenaltyAt(double leftMs)
 	{
-		return Settings.PenaltyAt(CurrentLevel?.PenaltyTime ?? 0d, leftMs);
+		return Settings.PenaltyAt(CurrentLevel?.PenaltyTime ?? 0d, leftMs, GetTotalLevelPlayDuration().TotalMilliseconds);
 	}
 
 	/// <summary>Whether the level counts for a hunt that ends after a number of levels.</summary>
@@ -456,9 +493,9 @@ public class AthCtx
 	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>
 	private Level NewLevel(LevelScriptableObject level, LevelItem drawn)
 	{
-		double target = RunSettings.TimeOf(Settings.Goal, level, drawn);
-		double skip = RunSettings.TimeOf(Settings.SkipMedal, level, drawn);
-		double bonus = RunSettings.TimeOf(Settings.BonusMedal, level, drawn);
+		double target = Settings.HuntTimeOf(Settings.Goal, level, drawn);
+		double skip = Settings.SkipTimeOf(level, drawn);
+		double bonus = Settings.HuntTimeOf(Settings.BonusMedal, level, drawn);
 		ulong workshopId = WorkshopIdOf(level, drawn);
 
 		if (target > 0d && skip > 0d)

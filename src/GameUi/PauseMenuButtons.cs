@@ -9,7 +9,6 @@ using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
-using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -20,7 +19,7 @@ namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
 ///     ATH's buttons in the game's own pause menu, above Continue, each in its action's color: the ATH Menu when the
-///     settings want it, and during a run its quick access: Autoskip, then Pause, Restart and End Hunt as icons side by side - the
+///     settings want it, and during a run the hunt buttons: Autoskip, then Pause, Restart and End Hunt as icons side by side - the
 ///     last two act only once held -
 ///     then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running while the
 ///     menu is open; Skip and Pause hand that time back, and so do the settings, which open on a break. During a
@@ -191,7 +190,7 @@ public class PauseMenuButtons
 	private void Refresh()
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
-		bool visible = view != null && Plugin.Instance.MyConfig.PauseMenuQuickaccess.Value;
+		bool visible = view != null && Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value;
 
 		foreach (GameObject row in _rows)
 		{
@@ -559,14 +558,7 @@ public class PauseMenuButtons
 	/// <summary>Goes on to the setting's next value and keeps the menu open, so it can be read off the button.</summary>
 	private void NextAutoskip()
 	{
-		ConfigEntry<AutoskipMode> autoskip = Plugin.Instance.MyConfig.Autoskip;
-
-		autoskip.Value = autoskip.Value switch
-		{
-			AutoskipMode.OnRespawn => AutoskipMode.OnSuccess,
-			AutoskipMode.OnSuccess => AutoskipMode.Disabled,
-			_ => AutoskipMode.OnRespawn
-		};
+		Plugin.Instance.MyConfig.NextAutoskip();
 		ShowAutoskip();
 	}
 }

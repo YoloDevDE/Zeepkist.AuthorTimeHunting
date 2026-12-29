@@ -78,7 +78,8 @@ public static class CareerStats
 	/// <summary>The closest and the biggest win of every level ever beaten.</summary>
 	private static void AddWins(List<RunAward> stats, List<RunLevelRecord> levels)
 	{
-		List<RunLevelRecord> beaten = levels.Where(level => level.PersonalBest >= 0 && Margin(level) > 0d).ToList();
+		List<RunLevelRecord> beaten = levels.Where(level => level.PersonalBest >= 0 && level.TargetTime < TimeFormatter.NoLimit)
+			.Where(level => Margin(level) > 0d).ToList();
 
 		if (beaten.Count == 0)
 		{

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Service;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
 using Object = UnityEngine.Object;
@@ -101,14 +102,12 @@ public static class LevelThumbnails
 			return null;
 		}
 
-		List<LevelScriptableObject> adventure = AdventureLevels();
-
-		if (adventure == null)
+		if (!AdventureLevels.AreLoaded)
 		{
 			return null;
 		}
 
-		LevelScriptableObject level = adventure.FirstOrDefault(each => each != null && each.UID == levelUid);
+		LevelScriptableObject level = AdventureLevels.Find(levelUid);
 
 		if (level == null || level.Thumbsprite == null)
 		{
@@ -117,17 +116,6 @@ public static class LevelThumbnails
 		}
 
 		return CutOut(level.Thumbsprite);
-	}
-
-	/// <summary>The game's adventure levels, or null until the game has them.</summary>
-	private static List<LevelScriptableObject> AdventureLevels()
-	{
-		if (PlayerManager.Instance == null || PlayerManager.Instance.allAdventureLevelsSO == null)
-		{
-			return null;
-		}
-
-		return PlayerManager.Instance.allAdventureLevelsSO.Levels;
 	}
 
 	/// <summary>

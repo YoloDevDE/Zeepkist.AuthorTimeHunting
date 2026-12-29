@@ -1,3 +1,4 @@
+using System;
 using AuthorTimeHunting.Util;
 using Imui.Core;
 using UnityEngine;
@@ -14,6 +15,12 @@ public static class QuickEditFrame
 
 	public static void Draw(ImGui gui, ImRect rect, ImRectRadius radius, HudTarget target)
 	{
+		Draw(rect, target, (thickness, colour) => gui.Canvas.RectOutline(rect, colour, thickness, radius));
+	}
+
+	/// <summary>The same around another shape in <paramref name="rect" />: <paramref name="outline" /> draws it, in a thickness and a color.</summary>
+	public static void Draw(ImRect rect, HudTarget target, Action<float, Color32> outline)
+	{
 		QuickEditPicker picker = Plugin.Instance.Services.QuickEditPicker;
 
 		picker.Offer(target, rect);
@@ -23,6 +30,6 @@ public static class QuickEditFrame
 			return;
 		}
 
-		gui.Canvas.RectOutline(rect, Color.Style.Surface.White, _thickness, radius);
+		outline(_thickness, Color.Style.Surface.White);
 	}
 }

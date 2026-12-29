@@ -1,3 +1,4 @@
+using System;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -27,6 +28,13 @@ public static class UiWarningFrame
 
 	public static void Draw(ImGui gui, ImRect rect, ImRectRadius radius, RunHudView view)
 	{
+		Draw(gui, view, (inset, thickness, colour) => gui.Canvas.RectOutline(rect.WithPadding(inset), colour, thickness,
+			radius - inset));
+	}
+
+	/// <summary>The same around another shape: <paramref name="outline" /> draws it at an inset, in a thickness and a color.</summary>
+	public static void Draw(ImGui gui, RunHudView view, Action<float, float, Color32> outline)
+	{
 		if (view.Warning == RunWarning.None)
 		{
 			return;
@@ -38,7 +46,9 @@ public static class UiWarningFrame
 
 		for (int ring = 0; ring < _rings; ring++)
 		{
-			Ring(gui, rect, radius, thickness, ring, colour, strength);
+			byte alpha = (byte)(colour.a * strength / (ring + 1));
+
+			outline(thickness * ring, thickness, new Color32(colour.r, colour.g, colour.b, alpha));
 		}
 	}
 
@@ -63,16 +73,5 @@ public static class UiWarningFrame
 		float wave = (Mathf.Sin(Time.unscaledTime * _blinksPerSecond * 2f * Mathf.PI) + 1f) * 0.5f;
 
 		return Mathf.Lerp(_dimmest, 1f, wave);
-	}
-
-	private static void Ring(ImGui gui, ImRect rect, ImRectRadius radius, float thickness, int ring, Color32 colour,
-		float strength)
-	{
-		float inset = thickness * ring;
-
-		colour.a = (byte)(colour.a * strength / (ring + 1));
-
-		gui.Canvas.RectOutline(new ImRect(rect.X + inset, rect.Y + inset, rect.W - inset * 2f, rect.H - inset * 2f),
-			colour, thickness, radius - inset);
 	}
 }

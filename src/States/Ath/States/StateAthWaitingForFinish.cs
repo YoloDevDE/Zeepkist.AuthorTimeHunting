@@ -72,6 +72,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		AthController.Ctx.RecordFinish(currentResult.Time);
+		AnnounceMedal(AthController.Ctx.LastRunNewMedal);
 
 		if (currentLevel.Status == LevelStatus.Target)
 		{
@@ -185,6 +186,16 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		Logger.LogInfo("StateAthWaitingForFinish: Finish crossed without every checkpoint, the clock stops until the "
 		               + "respawn.");
 		Controller.TransitionTo(new StateAthWaitingForNextRun(phase));
+	}
+
+	private static void AnnounceMedal(HuntMedal? medal)
+	{
+		if (medal == null)
+		{
+			return;
+		}
+
+		RunMessage.MedalTaken(medal.Value);
 	}
 
 	/// <summary>The last minute ticks like an analog clock, louder the less is left.</summary>

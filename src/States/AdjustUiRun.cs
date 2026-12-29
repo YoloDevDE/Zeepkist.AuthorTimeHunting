@@ -102,7 +102,7 @@ public class AdjustUiRun : IHuntRun
 	{
 		MakeUpRunSoFar();
 
-		LevelSummaryView view = LevelSummaryView.From(Ctx);
+		LevelSummaryView view = LevelSummaryView.From(Ctx, Plugin.Instance.Services.Gamemodes.CodeOf(Ctx.Settings));
 
 		Ctx.Levels.Clear();
 
@@ -196,6 +196,7 @@ public class AdjustUiRun : IHuntRun
 		if (added.HasFlag(HudSimulation.GoldTaken))
 		{
 			sounds.Gold();
+			RunMessage.MedalTaken(HuntMedal.Gold);
 		}
 
 		if (!added.HasFlag(HudSimulation.AuthorTaken))
@@ -204,6 +205,7 @@ public class AdjustUiRun : IHuntRun
 		}
 
 		sounds.Author();
+		RunMessage.MedalTaken(HuntMedal.Author);
 	}
 
 	/// <summary>

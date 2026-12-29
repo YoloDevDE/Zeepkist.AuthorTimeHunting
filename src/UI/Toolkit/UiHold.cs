@@ -13,18 +13,22 @@ public static class UiHold
 {
 	public const float Seconds = 0.6f;
 
-	/// <summary>How long Quickstart is held. It starts a whole hunt, so it waits longer than the run's buttons.</summary>
-	public const float QuickstartSeconds = 1f;
+	/// <summary>How long a button that starts something is held: a hunt, a level, the HUD Editor. Longer than the run's buttons.</summary>
+	public const float StartSeconds = 1f;
 
 	/// <summary>How much of the white fill shows over the button.</summary>
 	private const byte _fillAlpha = 80;
 
-	/// <summary>The button being held, by the id taken right before it, since when, and whether it already acted.</summary>
+	/// <summary>The button being held, by the id taken right before it, and since when.</summary>
 	private static uint _held;
 
 	private static float _since;
 
+	/// <summary>Whether the press acted already. It is spent then, also for a button that takes the first one's place.</summary>
 	private static bool _fired;
+
+	/// <summary>The last frame a button was held in, which tells one press from the next.</summary>
+	private static int _heldFrame;
 
 	/// <summary>
 	///     Draws the button with <paramref name="draw" />, which returns whether it was clicked, and returns true the
@@ -65,12 +69,11 @@ public static class UiHold
 	private static bool Release(uint id, bool clicked, string hint)
 	{
 		bool held = _held == id;
-		bool fired = held && _fired;
+		bool fired = _fired && IsSamePress();
 
 		if (held)
 		{
 			_held = 0;
-			_fired = false;
 		}
 
 		if ((clicked || held) && !fired)
@@ -83,16 +86,20 @@ public static class UiHold
 
 	private static bool Hold(ImGui gui, ImRect rect, uint id, float seconds)
 	{
-		if (_held != id)
+		bool samePress = IsSamePress();
+
+		_heldFrame = Time.frameCount;
+
+		if (_fired && samePress)
+		{
+			return false;
+		}
+
+		if (_held != id || !samePress)
 		{
 			_held = id;
 			_since = Time.unscaledTime;
 			_fired = false;
-		}
-
-		if (_fired)
-		{
-			return false;
 		}
 
 		float progress = Mathf.Clamp01((Time.unscaledTime - _since) / seconds);
@@ -108,5 +115,10 @@ public static class UiHold
 		_fired = true;
 
 		return true;
+	}
+
+	private static bool IsSamePress()
+	{
+		return Time.frameCount - _heldFrame <= 1;
 	}
 }

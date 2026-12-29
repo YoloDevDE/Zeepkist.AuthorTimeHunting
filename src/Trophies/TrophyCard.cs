@@ -27,7 +27,12 @@ public static class TrophyCard
 	/// <summary>The card's parts top down, as shares of its height. The text box takes what is left.</summary>
 	private const float _titleShare = 0.11f;
 
-	private const float _artShare = 0.27f;
+	/// <summary>The same on every card, small enough that a second row of tags leaves room for the text.</summary>
+	private const float _artShare = 0.2f;
+
+	/// <summary>How big the symbol is in the art box, against its height.</summary>
+	private const float _symbolSize = 0.74f;
+
 	private const float _typeShare = 0.08f;
 	private const float _placeShare = 0.07f;
 
@@ -62,6 +67,9 @@ public static class TrophyCard
 
 	/// <summary>How much bigger a run's trophy under the pointer or the focus stands over the others.</summary>
 	private const float _zoom = 1.8f;
+
+	/// <summary>What the back of an earned mythic says while Reveal Mythics is off.</summary>
+	private const string _earnedSecret = "Earned - ???";
 
 	private static readonly Vector2[] _gem = new Vector2[4];
 
@@ -170,7 +178,13 @@ public static class TrophyCard
 
 		if (record == null && kind.Tier == TrophyTier.Mythic)
 		{
-			DrawBack(gui, card, text, hover);
+			DrawBack(gui, card, text, hover, "Hidden until earned");
+			return;
+		}
+
+		if (kind.Hidden)
+		{
+			DrawBack(gui, card, text, hover, _earnedSecret);
 			return;
 		}
 
@@ -188,7 +202,7 @@ public static class TrophyCard
 
 		UiText.Draw(gui, kind.Title, Faded(Color.Style.Text.Strong, opacity), column.Row(_titleShare), text * 0.85f,
 			0.5f);
-		DrawArt(gui, column.Row(ArtShare(kind)), kind, tier, pad);
+		DrawArt(gui, column.Row(_artShare), kind, tier, pad);
 		DrawType(gui, column.Row(_typeShare), text, kind.Tier, tier);
 		DrawTags(gui, column, text, kind, Mathf.Max(opacity, 0.8f));
 
@@ -207,13 +221,20 @@ public static class TrophyCard
 	private static void PaintAward(ImGui gui, ImRect card, RunAward award, float hover)
 	{
 		float text = gui.Style.Layout.TextSize * card.W / Width(gui);
+
+		if (award.Kind.Hidden)
+		{
+			DrawBack(gui, card, text, hover, _earnedSecret);
+			return;
+		}
+
 		Color32 tier = TrophyCatalog.ColorOf(award.Kind.Tier);
 		ImRect face = DrawFrame(gui, card, tier, hover);
 		float pad = card.W * 0.05f;
 		UiColumn column = new(face.WithPadding(pad), card.H);
 
 		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleShare), text * 0.85f, 0.5f);
-		DrawAwardArt(gui, column.Row(ArtShare(award.Kind)), award, tier, pad);
+		DrawAwardArt(gui, column.Row(_artShare), award, tier, pad);
 		DrawType(gui, column.Row(_typeShare), text, award.Kind.Tier, tier);
 		DrawTags(gui, column, text, award.Kind, 1f);
 
@@ -241,10 +262,17 @@ public static class TrophyCard
 	private static float ZoomedHeight(ImGui gui, RunAward award, float width, float text)
 	{
 		float normal = width * _aspect;
+
+		if (award.Kind.Hidden)
+		{
+			return normal;
+		}
+
 		float inset = Mathf.Max(3f, width * 0.025f) + width * 0.05f;
 		float inner = width - inset * 2f;
 		float body = text * _howToSize;
-		float parts = normal * (_titleShare + _artShare + _typeShare + _placeShare + _valueShare + _footShare);
+		float tags = award.Kind.MinimumTarget != null ? _placeShare * 2f : _placeShare;
+		float parts = normal * (_titleShare + _artShare + _typeShare + tags + _valueShare + _footShare);
 		float words = UiText.WrappedHeight(gui, award.Caption, body, inner) +
 		              UiText.WrappedHeight(gui, HowTo(award), body, inner);
 
@@ -254,6 +282,12 @@ public static class TrophyCard
 	/// <summary>The face of a run's trophy as <see cref="PaintAward" /> has it, with how to earn it under what the run did.</summary>
 	private static void PaintZoomed(ImGui gui, ImRect card, RunAward award, float text)
 	{
+		if (award.Kind.Hidden)
+		{
+			DrawBack(gui, card, text, 1f, _earnedSecret);
+			return;
+		}
+
 		Color32 tier = TrophyCatalog.ColorOf(award.Kind.Tier);
 		ImRect face = DrawFrame(gui, card, tier, 1f);
 		float pad = card.W * 0.05f;
@@ -262,7 +296,7 @@ public static class TrophyCard
 		UiColumn column = new(face.WithPadding(pad), line);
 
 		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleShare), text * 0.85f, 0.5f);
-		DrawAwardArt(gui, column.Row(ArtShare(award.Kind)), award, tier, pad);
+		DrawAwardArt(gui, column.Row(_artShare), award, tier, pad);
 		DrawType(gui, column.Row(_typeShare), text, award.Kind.Tier, tier);
 		DrawTags(gui, column, text, award.Kind, 1f);
 		UiText.Draw(gui, award.Value, Color.Style.Text.Strong, column.Row(_valueShare), text * 1.6f, 0.5f);
@@ -327,8 +361,8 @@ public static class TrophyCard
 		}
 	}
 
-	/// <summary>The back of a mythic card not earned yet: its frame, a question mark, and nothing more.</summary>
-	private static void DrawBack(ImGui gui, ImRect card, float text, float hover)
+	/// <summary>The back of a mythic card nobody may read: its frame, a question mark and <paramref name="note" />.</summary>
+	private static void DrawBack(ImGui gui, ImRect card, float text, float hover, string note)
 	{
 		Color32 tier = TrophyCatalog.ColorOf(TrophyTier.Mythic);
 		ImRect face = DrawFrame(gui, card, Faded(tier, 0.7f), hover);
@@ -337,7 +371,7 @@ public static class TrophyCard
 		DrawGem(gui, face.Center + Vector2.up * face.H * 0.08f, face.W * 0.32f, Faded(tier, 0.25f));
 		UiText.Centre(gui, "?", tier, new ImRect(face.X, face.Center.y - face.H * 0.1f, face.W, face.H * 0.36f),
 			text * 4f);
-		UiText.Centre(gui, "Hidden until earned", Color.Style.Text.Muted,
+		UiText.Centre(gui, note, Color.Style.Text.Muted,
 			new ImRect(face.X, face.Y + face.H * 0.06f, face.W, face.H * 0.1f), text * 0.75f);
 	}
 
@@ -379,12 +413,12 @@ public static class TrophyCard
 		}
 
 		float size = Mathf.Min(rect.W, rect.H);
-		float side = size * 0.62f;
+		float side = size * _symbolSize;
 		ImRect square = new(rect.Center.x - side * 0.5f, rect.Center.y - side * 0.5f, side, side);
 
 		gui.Canvas.Rect(rect, Faded(tier, 0.14f), radius);
+		gui.Canvas.Circle(rect.Center, size * 0.48f, Faded(tier, 0.1f));
 		gui.Canvas.Circle(rect.Center, size * 0.42f, Faded(tier, 0.1f));
-		gui.Canvas.Circle(rect.Center, size * 0.3f, Faded(tier, 0.1f));
 
 		if (kind.Sticker != null)
 		{
@@ -415,12 +449,6 @@ public static class TrophyCard
 		UiText.Draw(gui, tier.ToString().ToUpperInvariant(), colour, new ImRect(rect.X, rect.Y, rect.W - gem * 3f, rect.H),
 			text * 0.7f, 0f);
 		DrawGem(gui, new Vector2(rect.Right - gem, rect.Center.y), gem, colour);
-	}
-
-	/// <summary>The picture's part of the card's height. A second row of tags takes its room from it.</summary>
-	private static float ArtShare(TrophyKind kind)
-	{
-		return kind.MinimumTarget != null ? _artShare - _placeShare : _artShare;
 	}
 
 	/// <summary>

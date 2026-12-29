@@ -140,9 +140,9 @@ public class ResumeBrief
 		UiText.Left(gui, Time(seconds), colour, new ImRect(row.X + icon, row.Y, row.W - icon, row.H));
 	}
 
-	private static void DrawLevelTiles(ImGui gui, ImRect row, Level level)
+	private void DrawLevelTiles(ImGui gui, ImRect row, Level level)
 	{
-		Tile(gui, UiWidgets.Column(gui, row, 0, _levelColumns), UiNumbers.Text(level.Attempt), "Attempts",
+		Tile(gui, UiWidgets.Column(gui, row, 0, _levelColumns), _settings.AttemptsText(level.Attempt), "Attempts",
 			Color.Style.Text.Strong);
 		Tile(gui, UiWidgets.Column(gui, row, 1, _levelColumns), UiNumbers.Text(level.Crashes), "Crashes",
 			Color.Style.Text.Strong);

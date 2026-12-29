@@ -547,7 +547,7 @@ public class LevelCard : IZeepGUIDrawer
 		float gap = gui.Style.Layout.InnerSpacing;
 
 		Line(gui, _attemptsLabel, UiText.Muted(gui), new ImRect(row.X, row.Y, label, row.H), size);
-		Line(gui, UiNumbers.Text(view.Attempts), Color.Style.Text.Strong,
+		Line(gui, view.Attempts, Color.Style.Text.Strong,
 			new ImRect(row.X + label, row.Y, half - label, row.H), size);
 
 		UiIcons.Draw(gui, new ImRect(row.X + half, row.Y + (row.H - icon) * 0.5f, icon, icon), UiIcon.Stopwatch,

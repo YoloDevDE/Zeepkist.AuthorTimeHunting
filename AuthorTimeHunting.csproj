@@ -53,6 +53,7 @@
     <ItemGroup>
         <EmbeddedResource Include="assets\prompts\xbox_button_color_a.png" LogicalName="AuthorTimeHunting.Prompts.XboxA.png"/>
         <EmbeddedResource Include="assets\prompts\xbox_button_color_b.png" LogicalName="AuthorTimeHunting.Prompts.XboxB.png"/>
+        <EmbeddedResource Include="assets\prompts\xbox_button_color_y.png" LogicalName="AuthorTimeHunting.Prompts.XboxY.png"/>
         <EmbeddedResource Include="assets\prompts\xbox_dpad_horizontal.png" LogicalName="AuthorTimeHunting.Prompts.XboxDpad.png"/>
         <EmbeddedResource Include="assets\prompts\xbox_dpad.png" LogicalName="AuthorTimeHunting.Prompts.XboxDpadAll.png"/>
         <EmbeddedResource Include="assets\prompts\keyboard_escape.png" LogicalName="AuthorTimeHunting.Prompts.Escape.png"/>
@@ -71,6 +72,11 @@
     <!-- The start countdown's beep. -->
     <ItemGroup>
         <EmbeddedResource Include="assets\media\Countdown_Beep.wav" LogicalName="AuthorTimeHunting.CountdownBeep.wav"/>
+    </ItemGroup>
+
+    <!-- The war horn Snipe Start can blow. -->
+    <ItemGroup>
+        <EmbeddedResource Include="assets\media\539956__adharca__war-horn.wav" LogicalName="AuthorTimeHunting.WarHorn.wav"/>
     </ItemGroup>
 
     <ItemGroup>

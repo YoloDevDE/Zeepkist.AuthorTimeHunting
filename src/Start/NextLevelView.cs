@@ -54,7 +54,7 @@ public class NextLevelView
 			LevelUid = level.UID,
 			Name = level.Name,
 			Author = level.Author,
-			TargetTime = Formatted(known?.TimeOf(settings.Goal)),
+			TargetTime = Formatted(settings.HuntTimeOf(settings.Goal, known)),
 			SkipTime = Formatted(known?.TimeOf(settings.SkipMedal)),
 			Goal = settings.Goal,
 			SkipMedal = settings.SkipMedal
@@ -123,7 +123,7 @@ public class NextLevelView
 			LevelUid = first.FileUid,
 			Name = first.Name,
 			Author = first.FileAuthor,
-			TargetTime = Formatted(first.TimeOf(settings.Goal)),
+			TargetTime = Formatted(settings.HuntTimeOf(settings.Goal, first)),
 			SkipTime = Formatted(first.TimeOf(settings.SkipMedal)),
 			Goal = settings.Goal,
 			SkipMedal = settings.SkipMedal

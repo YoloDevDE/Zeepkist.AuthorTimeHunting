@@ -18,6 +18,7 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 		AthMaster.Services.CloseMenus();
 		AthMaster.Services.LoadingBackdrop.Uncover();
 		AthMaster.Services.Loading.Hide();
+		AthMaster.Services.Roster.Clear();
 		AthMaster.Services.LobbySetup.Open();
 		ChatApi.SendMessage($"/servermessage white 0 {CommunityMessage.Waiting()}");
 		AthMaster.Services.Playlist.UseDayLongRounds();
@@ -64,7 +65,7 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 			return;
 		}
 
-		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup));
+		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup, null));
 	}
 
 	public override void OnStopRequested()

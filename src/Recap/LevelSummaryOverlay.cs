@@ -6,6 +6,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States;
@@ -194,7 +195,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		LevelSummaryView view = _view;
 
-		if (view == null)
+		if (view == null || GameStateObserver.IsGamePaused)
 		{
 			return;
 		}
@@ -296,9 +297,28 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Chime(view);
 		Tick(view);
 		body.Space(0.3f);
+		DrawGamemode(gui, body, view, text);
 		DrawScore(gui, body, view);
 		body.Space(0.3f);
 		DrawRun(gui, body, view, text);
+	}
+
+	/// <summary>The hunt's rule code, small under its name when the player saved it under one.</summary>
+	private static void DrawGamemode(ImGui gui, UiColumn body, LevelSummaryView view, float text)
+	{
+		if (string.IsNullOrEmpty(view.RuleCode))
+		{
+			return;
+		}
+
+		if (view.SavedName == null)
+		{
+			UiText.Centre(gui, view.RuleCode, Color.Style.Text.Default, body.Row(0.8f), text);
+			return;
+		}
+
+		UiText.Centre(gui, view.SavedName, Color.Style.Text.Default, body.Row(0.8f), text);
+		UiText.Centre(gui, view.RuleCode, Color.Style.Text.Muted, body.Row(0.7f), text * 0.8f);
 	}
 
 	/// <summary>The level just played, an arrow, and the level up next.</summary>
@@ -352,10 +372,10 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Left(gui, Effort(view), Color.Style.Text.Muted, side.Row(1f), size * _labelSize);
 	}
 
-	/// <summary>The attempts, the crashes and the time spent in one line: "11 tries - 2 crashes - 3m 57s".</summary>
+	/// <summary>The attempts, the crashes and the time spent in one line: "2 of 3 tries - 2 crashes - 3m 57s".</summary>
 	private static string Effort(LevelSummaryView view)
 	{
-		string tries = view.Attempts == "1" ? "1 try" : $"{view.Attempts} tries";
+		string tries = view.Attempts + (view.Attempts is "1" or "1 of 1" ? " try" : " tries");
 		string crashes = view.Crashes == "1" ? "1 crash" : $"{view.Crashes} crashes";
 
 		return $"{tries}  -  {crashes}  -  {view.TimeHere}";

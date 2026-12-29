@@ -37,7 +37,7 @@ public class RunHudView
 	{
 	}
 
-	/// <summary>The code of the hunt's rules, or null for a guest whose host's ATH does not send it.</summary>
+	/// <summary>The code of the hunt's rules, or null while a guest does not know it.</summary>
 	public string RuleCode { get; private set; }
 
 	/// <summary>Whether the hunt has a level under the wheels. Before its first one the HUD shows the start values.</summary>
@@ -74,7 +74,8 @@ public class RunHudView
 	/// <summary>Why the next skip costs what it does, which the Skip button shows as a picture beside the price.</summary>
 	public SkipKind NextSkipKind { get; private set; }
 
-	public int Attempts { get; private set; }
+	/// <summary>The attempts on this level so far, and how many there are if they are limited: "2 of 3".</summary>
+	public string Attempts { get; private set; }
 
 	/// <summary>How long has been spent on this level so far.</summary>
 	public string LevelDuration { get; private set; }
@@ -199,7 +200,7 @@ public class RunHudView
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
 			Warning = WarningOf(ctx),
-			Attempts = level.Attempt,
+			Attempts = ctx.Settings.AttemptsText(level.Attempt),
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
 			Author = level.Author,
@@ -265,7 +266,7 @@ public class RunHudView
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
 			Warning = CommunityWarning(message, clock, snipe),
-			Attempts = level.Attempt,
+			Attempts = ctx.Settings.AttemptsText(level.Attempt),
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
 			Author = level.Author,
@@ -315,6 +316,7 @@ public class RunHudView
 			NextSkip = NextSkipLabel(SkipKind.FreeSkip, 0, false),
 			NextSkipKind = SkipKind.FreeSkip,
 			SkipCostColour = SkipTypeColour(SkipKind.FreeSkip),
+			Attempts = "1",
 			LevelDuration = _placeholder,
 			LevelName = _placeholder,
 			Author = _placeholder,
@@ -335,6 +337,8 @@ public class RunHudView
 	{
 		RunHudView view = Preview();
 		Level level = ctx.CurrentLevel;
+
+		view.Attempts = ctx.Settings.AttemptsText(1);
 
 		if (level != null)
 		{
@@ -425,6 +429,7 @@ public class RunHudView
 			Minute = MinuteOf(budget),
 			NextSkip = _placeholder,
 			SkipCostColour = Color.Style.Text.Muted,
+			Attempts = ctx.Settings.AttemptsText(0),
 			LevelDuration = _placeholder,
 			LevelName = _placeholder,
 			Author = _placeholder,

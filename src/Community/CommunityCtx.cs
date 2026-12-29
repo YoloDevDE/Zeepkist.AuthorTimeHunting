@@ -6,6 +6,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Util;
 using UnityEngine;
 using ZeepkistClient;
 using ZeepkistNetworking;
@@ -19,20 +20,14 @@ namespace AuthorTimeHunting.Community;
 /// </summary>
 public class CommunityCtx
 {
-	/// <summary>A run time this far under the one seen before is a new attempt, not a ghost's lag.</summary>
-	private const float _newAttemptSeconds = 0.5f;
-
 	/// <summary>What the first places among a level's medals score on the fixed point table. Every place after scores 1.</summary>
 	private static readonly int[] _fixedPoints = [10, 8, 6, 5, 4, 3, 2];
 
-	/// <summary>How long overtime waits, once nobody can beat the target, for a finish still on its way here.</summary>
+	/// <summary>How much longer overtime waits for a finish still on its way here.</summary>
 	private static readonly TimeSpan _finishGrace = TimeSpan.FromSeconds(1);
 
 	/// <summary>Every player's chat color as last seen, so it stays on the board and in the messages after they leave.</summary>
 	private readonly Dictionary<ulong, Color> _chatColors = new();
-
-	/// <summary>Who started an attempt after the clock ran out: their times no longer count.</summary>
-	private readonly HashSet<ulong> _lateRacers = [];
 
 	/// <summary>The best time of each player with the medal on the level being raced, by Steam id.</summary>
 	private readonly Dictionary<ulong, float> _levelTimes = new();
@@ -49,16 +44,16 @@ public class CommunityCtx
 	/// <summary>Every player's score, by Steam id.</summary>
 	private readonly Dictionary<ulong, CommunityScore> _scores = new();
 
-	/// <summary>The levels the team took the goal on, by UID.</summary>
+	/// <summary>Every team's points, by its number.</summary>
+	private readonly Dictionary<int, CommunityTeam> _teams = new();
+
+	/// <summary>The levels the lobby took the goal on, by UID.</summary>
 	private readonly HashSet<string> _taken = [];
 
-	/// <summary>How many times a Free4All handed out points, for when each player reached theirs.</summary>
+	/// <summary>How many times the hunt handed out points, for when each player reached theirs.</summary>
 	private int _awards;
 
 	private TimeSpan _banked;
-
-	/// <summary>When a racer in overtime could last still beat the target.</summary>
-	private DateTime _beatableAt;
 
 	/// <summary>What time gains put on the clock, and skip penalties took off it.</summary>
 	private int _bonusMs;
@@ -69,12 +64,15 @@ public class CommunityCtx
 	/// <summary>The level being raced and what the level pool knew of it, for the medal any time earns on it.</summary>
 	private LevelItem _drawn;
 
-	/// <summary>The attempts that ran as the clock ran out, by Steam id, with the longest run time seen.</summary>
-	private Dictionary<ulong, float> _lastAttempts = new();
-
 	private LevelScriptableObject _level;
 
 	private TimeSpan _levelStartedAt;
+
+	/// <summary>How long the level had run under the last host, on a hunt taken over.</summary>
+	private TimeSpan _levelCarried;
+
+	/// <summary>When overtime ends, on <see cref="LevelPlayed" />.</summary>
+	private TimeSpan _overtimeEndsAt;
 
 	private int _penaltyMs;
 
@@ -86,13 +84,16 @@ public class CommunityCtx
 	/// <summary>The leaderboard as the level started: a time already on it belongs to the level before.</summary>
 	private Dictionary<ulong, float> _staleTimes = new();
 
-	public CommunityCtx(RunSettings settings)
+	public CommunityCtx(RunSettings settings, TeamRoster roster)
 	{
 		Settings = settings;
+		Roster = roster;
 		FreeSkips = settings.FreeSkips;
 	}
 
 	public RunSettings Settings { get; }
+
+	public TeamRoster Roster { get; }
 
 	/// <summary>Something else than ATH added a level to a hunt on random levels: nobody earns trophies in it.</summary>
 	public bool Invalid { get; set; }
@@ -135,8 +136,14 @@ public class CommunityCtx
 	/// <summary>The host stopped the clock. The lobby races on, but no time passes and no level runs out.</summary>
 	public bool Paused { get; set; }
 
-	/// <summary>The clock ran out while a racer could still beat the target: the hunt holds until nobody can.</summary>
+	/// <summary>The clock ran out: the hunt holds for <see cref="OvertimeLength" />.</summary>
 	public bool Overtime { get; private set; }
+
+	/// <summary>One more run at the target: its time, or the author time where any finish takes the level.</summary>
+	public TimeSpan OvertimeLength =>
+		TimeSpan.FromSeconds(TargetTime < TimeFormatter.NoLimit ? TargetTime : _level.TimeAuthor);
+
+	public bool IsOvertimeOver => LevelPlayed >= _overtimeEndsAt;
 
 	public int FreeSkips { get; private set; }
 
@@ -147,22 +154,23 @@ public class CommunityCtx
 	public int Penalties { get; private set; }
 
 	/// <summary>What a penalty skip of the level being raced would cost right now.</summary>
-	public int NextPenaltyMs => Settings.PenaltyAt(_penaltyTime, Remaining.TotalMilliseconds);
+	public int NextPenaltyMs =>
+		Settings.PenaltyAt(_penaltyTime, Remaining.TotalMilliseconds, Played.TotalMilliseconds);
 
 	/// <summary>What the last penalty skip cost.</summary>
 	public int LastPenaltyMs { get; private set; }
 
-	/// <summary>The levels the team took: one medal on a level takes it for everyone.</summary>
-	public int TeamScore => _taken.Count;
+	/// <summary>The levels the lobby took: one medal on a level takes it. A level that comes again can be taken again.</summary>
+	public int TeamScore { get; private set; }
 
 	public int LevelMedalists => _medalists.Count;
 
-	/// <summary>Everyone in the lobby.</summary>
-	public int LobbySize => ZeepkistNetwork.PlayerList.Count;
+	/// <summary>Everyone in the lobby whose times count.</summary>
+	public int LobbySize => ZeepkistNetwork.PlayerList.Count(player => Counts(player.SteamID));
 
 	/// <summary>
-	///     How many players need the medal before a quota moves the lobby on: a set number, or a share of the lobby
-	///     rounded up. 0 while the lobby is empty.
+	///     How many players need the medal before a quota moves the lobby on: a set number, or everyone in a smaller
+	///     lobby, or a share of the lobby rounded up. 0 while the lobby is empty.
 	/// </summary>
 	public int QuotaNeed
 	{
@@ -170,7 +178,7 @@ public class CommunityCtx
 		{
 			if (Settings.QuotaPlayers > 0)
 			{
-				return Settings.QuotaPlayers;
+				return Math.Min(Settings.QuotaPlayers, LobbySize);
 			}
 
 			return (Settings.QuotaPercent * LobbySize + 99) / 100;
@@ -192,7 +200,7 @@ public class CommunityCtx
 	/// <summary>What the clock shows: the time left, or on a hunt without a clock the time played.</summary>
 	public TimeSpan Clock => Settings.Timed ? Remaining : Played;
 
-	public TimeSpan LevelPlayed => _levelWatch.Elapsed;
+	public TimeSpan LevelPlayed => _levelCarried + _levelWatch.Elapsed;
 
 	public TimeSpan LevelRemaining => TimeSpan.FromMinutes(Settings.LevelMinutes) - LevelPlayed;
 
@@ -240,14 +248,15 @@ public class CommunityCtx
 		_level = level;
 		_drawn = drawn;
 		LevelGoal = Settings.Goal;
-		TargetTime = RunSettings.TimeOf(Settings.Goal, level, drawn);
-		SkipTime = Settings.HasSkipMedal ? RunSettings.TimeOf(Settings.SkipMedal, level, drawn) : 0d;
-		BonusTime = RunSettings.TimeOf(Settings.BonusMedal, level, drawn);
+		TargetTime = Settings.HuntTimeOf(Settings.Goal, level, drawn);
+		SkipTime = Settings.HasSkipMedal ? Settings.SkipTimeOf(level, drawn) : 0d;
+		BonusTime = Settings.HuntTimeOf(Settings.BonusMedal, level, drawn);
 		_penaltyTime = Settings.PenaltyMedalTime(level);
 		LevelBest = 0f;
 		LevelBonusPaid = false;
 		SnipeEndsAt = null;
 		_levelStartedAt = Played;
+		_levelCarried = TimeSpan.Zero;
 		_levelWatch.Reset();
 		_medalists.Clear();
 		_levelTimes.Clear();
@@ -265,6 +274,79 @@ public class CommunityCtx
 		TargetTime = level.TimeAuthor;
 	}
 
+	/// <summary>Takes over the hunt as the last host left it, between two levels.</summary>
+	public void CarryOn(CommunityHandover handover, IEnumerable<string> played)
+	{
+		CommunityMessage message = handover.Message;
+		HuntProgress progress = message.Progress;
+
+		TeamScore = message.TeamScore;
+		Golds = message.Golds;
+		Penalties = message.Penalties;
+		FreeSkips = message.FreeSkips;
+		LevelCount = message.LevelNumber;
+		LevelsPlayed = progress.LevelsPlayed;
+		Invalid = message.Invalid;
+		Paused = message.Paused;
+		_broken = progress.Broken;
+		_bonusMs = progress.ClockChangeMs;
+		_banked = handover.Clock;
+
+		if (Settings.Timed)
+		{
+			_banked = TimeSpan.FromMilliseconds(Settings.DurationMs + _bonusMs) - handover.Clock;
+		}
+
+		_played.UnionWith(played);
+		_taken.UnionWith(progress.Taken.Where(index => index < Settings.Playlist.Count)
+			.Select(index => Settings.Playlist[index].UID));
+		CarryOnScores(handover);
+		CarryOnTeams(message);
+	}
+
+	/// <summary>Takes over the level being raced, with its times as the last host decided them and who has its medal.</summary>
+	public void CarryOnLevel(LevelScriptableObject level, CommunityHandover handover)
+	{
+		CommunityMessage message = handover.Message;
+
+		LevelName = level.Name;
+		LevelAuthor = level.Author;
+		LevelUid = level.UID;
+		_level = level;
+		LevelGoal = message.Goal;
+		TargetTime = message.TargetTime;
+		SkipTime = message.SkipTime;
+		BonusTime = CarriedBonusTime(level);
+		_penaltyTime = Settings.PenaltyMedalTime(level);
+		LevelBonusPaid = message.Progress.BonusPaid;
+		_levelStartedAt = TimeSpan.FromMilliseconds(message.Progress.LevelStartedMs);
+		_levelCarried = CarriedLevelTime(handover.NextLevel);
+		SnipeEndsAt = LevelPlayed + handover.Snipe;
+		_medalists.AddRange(message.LevelMedalists);
+
+		foreach (ulong steamId in _medalists)
+		{
+			LeaderboardItem entry = Leaderboard().FirstOrDefault(row => row.SteamID == steamId);
+
+			_levelTimes[steamId] = entry.SteamID == steamId ? entry.Time : (float)TargetTime;
+			_scores.TryAdd(steamId, new CommunityScore(steamId, handover.NameOf(steamId)));
+		}
+	}
+
+	/// <summary>What the server message carries for a player who has to take the hunt over.</summary>
+	public HuntProgress Progress()
+	{
+		return new HuntProgress
+		{
+			LevelsPlayed = LevelsPlayed,
+			Broken = _broken,
+			ClockChangeMs = _bonusMs - _penaltyMs,
+			LevelStartedMs = (int)_levelStartedAt.TotalMilliseconds,
+			BonusPaid = LevelBonusPaid,
+			Taken = Settings.RandomPlaylist ? [] : TakenIndexes()
+		};
+	}
+
 	/// <summary>
 	///     Scores every player who has driven under the target time since the last look, and returns them. A new
 	///     best time can also pay the level's time gain.
@@ -275,7 +357,7 @@ public class CommunityCtx
 
 		foreach (LeaderboardItem entry in Leaderboard())
 		{
-			if (!IsFresh(entry))
+			if (!IsFresh(entry) || !Counts(entry.SteamID))
 			{
 				continue;
 			}
@@ -293,6 +375,8 @@ public class CommunityCtx
 			{
 				continue;
 			}
+
+			TeamScore += _medalists.Count == 0 ? 1 : 0;
 
 			CommunityScore score = ScoreOf(entry);
 			score.AddMedal(_medalists.Count == 0);
@@ -386,7 +470,7 @@ public class CommunityCtx
 	}
 
 	/// <summary>
-	///     Free4All: who has the medal on the level being raced, fastest first, the order its points go by. On equal
+	///     Who has the medal on the level being raced, fastest first, the order its points go by. On equal
 	///     times, whoever took the medal first.
 	/// </summary>
 	public List<CommunityScore> LevelStandings()
@@ -408,21 +492,31 @@ public class CommunityCtx
 		return place < _fixedPoints.Length ? _fixedPoints[place] : 1;
 	}
 
-	/// <summary>Free4All: scores the level being raced as it stands, and returns its standings.</summary>
+	/// <summary>Scores the level being raced as it stands, for the players and their teams, and returns its standings.</summary>
 	public List<CommunityScore> AwardPoints()
 	{
 		List<CommunityScore> standings = LevelStandings();
 
 		for (int place = 0; place < standings.Count; place++)
 		{
+			int points = PointsFor(place, standings.Count);
+
 			_awards++;
-			standings[place].AddPoints(PointsFor(place, standings.Count), _awards);
+			standings[place].AddPoints(points, _awards);
+			TeamAt(Roster.TeamOf(standings[place].SteamId)).AddPoints(points, _awards);
 		}
 
 		return standings;
 	}
 
-	/// <summary>Free4All: the players with the most points, best first; on a tie, whoever got there first.</summary>
+	/// <summary>The teams with the most points, best first; on a tie, whichever got there first.</summary>
+	public List<CommunityTeam> TeamStandings(int count)
+	{
+		return _teams.Values.OrderByDescending(team => team.Points).ThenBy(team => team.PointsReachedAt).Take(count)
+			.ToList();
+	}
+
+	/// <summary>The players with the most points, best first; on a tie, whoever got there first.</summary>
 	public List<CommunityScore> Standings(int count)
 	{
 		return _scores.Values.Where(score => score.Points > 0).OrderByDescending(score => score.Points)
@@ -455,10 +549,47 @@ public class CommunityCtx
 		return _scores.TryGetValue(steamId, out CommunityScore score) ? score.Medals : 0;
 	}
 
-	/// <summary>The points a player scored in this hunt, 0 for one who has none or was never here.</summary>
+	/// <summary>The points a player's team has, or without teams their own. 0 for one who has none or was never here.</summary>
 	public int PointsOf(ulong steamId)
 	{
+		if (Settings.HasTeams)
+		{
+			return _teams.TryGetValue(Roster.TeamOf(steamId), out CommunityTeam team) ? team.Points : 0;
+		}
+
 		return _scores.TryGetValue(steamId, out CommunityScore score) ? score.Points : 0;
+	}
+
+	/// <summary>Whether the player's times count: not for one without a team, who came after a private hunt started.</summary>
+	public bool Counts(ulong steamId)
+	{
+		return Roster.TeamOf(steamId) > 0;
+	}
+
+	/// <summary>The player's team as "[1] " in its color, for the chat and the leaderboard. Nothing without teams.</summary>
+	public string TeamTag(ulong steamId)
+	{
+		int team = Settings.HasTeams ? Roster.TeamOf(steamId) : 0;
+
+		return team == 0 ? "" : $"{CommunityMessage.Tinted(TeamColors.Of(team), $"[{team}]")} ";
+	}
+
+	/// <summary>The team of everyone in the lobby who has one, by Steam id. Empty for a hunt without teams.</summary>
+	public Dictionary<ulong, int> PlayerTeams()
+	{
+		Dictionary<ulong, int> teams = new();
+
+		if (!Settings.HasTeams)
+		{
+			return teams;
+		}
+
+		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList.Where(player => Counts(player.SteamID)))
+		{
+			teams[player.SteamID] = Roster.TeamOf(player.SteamID);
+		}
+
+		return teams;
 	}
 
 	public bool IsTaken(string levelUid)
@@ -471,43 +602,12 @@ public class CommunityCtx
 		return _played.Contains(levelUid);
 	}
 
-	/// <summary>Starts overtime if an attempt running now can still beat the target. Only these attempts count from here on.</summary>
-	public bool StartOvertime()
+	/// <summary>The clock ran out: whoever is on a run at the target can still finish it.</summary>
+	public void StartOvertime()
 	{
-		_lastAttempts = RunTimes();
-		int beatable = _lastAttempts.Values.Count(CanBeatTarget);
-		Logger.LogInfo(
-			$"CommunityCtx: The clock ran out, {beatable} of {_lastAttempts.Count} attempts can still beat the target.");
-
-		if (beatable == 0)
-		{
-			return false;
-		}
-
 		Overtime = true;
-		_beatableAt = DateTime.UtcNow;
-
-		return true;
-	}
-
-	/// <summary>
-	///     Whether overtime goes on: an attempt from before the clock ran out can still beat the target. A crash or a
-	///     respawn ends that attempt.
-	/// </summary>
-	public bool HoldsOvertime()
-	{
-		Dictionary<ulong, float> running = RunTimes();
-
-		_lastAttempts = _lastAttempts.Where(attempt => StillRuns(attempt, running))
-			.ToDictionary(attempt => attempt.Key, attempt => Math.Max(attempt.Value, running[attempt.Key]));
-		_lateRacers.UnionWith(running.Keys.Where(steamId => !_lastAttempts.ContainsKey(steamId)));
-
-		if (_lastAttempts.Values.Any(CanBeatTarget))
-		{
-			_beatableAt = DateTime.UtcNow;
-		}
-
-		return DateTime.UtcNow - _beatableAt < _finishGrace;
+		_overtimeEndsAt = LevelPlayed + OvertimeLength + _finishGrace;
+		Logger.LogInfo($"CommunityCtx: The clock ran out, overtime for {CommunityMessage.Short(OvertimeLength)}.");
 	}
 
 	/// <summary>The lobby's times.</summary>
@@ -516,50 +616,77 @@ public class CommunityCtx
 		return (ZeepkistNetwork.Leaderboard ?? []).ToList();
 	}
 
-	/// <summary>How long every attempt on the level has been running, by Steam id. Nothing for who crashed or waits.</summary>
-	private static Dictionary<ulong, float> RunTimes()
+	private List<int> TakenIndexes()
 	{
-		Dictionary<ulong, float> times = new();
+		return Enumerable.Range(0, Settings.Playlist.Count).Where(index => IsTaken(Settings.Playlist[index].UID)).ToList();
+	}
 
-		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
+	/// <summary>The message lists the players best first, so their order there settles who was level with whom.</summary>
+	private void CarryOnScores(CommunityHandover handover)
+	{
+		CommunityMessage message = handover.Message;
+		List<ulong> players = message.Medals.Keys.ToList();
+		List<ulong> byPoints = message.Points.Keys.ToList();
+
+		foreach (ulong steamId in players)
 		{
-			float time = RunTimeOf(player);
+			CommunityScore score = new(steamId, handover.NameOf(steamId));
+			int place = byPoints.Contains(steamId) ? byPoints.IndexOf(steamId) : players.IndexOf(steamId);
 
-			if (time <= 0f)
+			message.Firsts.TryGetValue(steamId, out int firsts);
+			message.Points.TryGetValue(steamId, out int points);
+			score.CarryOn(message.Medals[steamId], firsts, message.HasTeams ? 0 : points, place);
+			_scores[steamId] = score;
+		}
+
+		_awards = players.Count;
+	}
+
+	/// <summary>Every player's points are their team's, so any one of them tells what the team has.</summary>
+	private void CarryOnTeams(CommunityMessage message)
+	{
+		foreach (KeyValuePair<ulong, int> player in message.Teams)
+		{
+			if (_teams.ContainsKey(player.Value) || !message.Points.TryGetValue(player.Key, out int points) || points <= 0)
 			{
 				continue;
 			}
 
-			times[player.SteamID] = time;
+			TeamAt(player.Value).AddPoints(points, _awards);
 		}
-
-		return times;
 	}
 
-	/// <summary>The other players' run times come from their ghosts, the host's own from the race timer.</summary>
-	private static float RunTimeOf(ZeepkistNetworkPlayer player)
+	/// <summary>How long the level has run: known by its time limit, and without one it does not matter.</summary>
+	private TimeSpan CarriedLevelTime(TimeSpan? nextLevel)
 	{
-		if (player.Zeepkist != null && player.Zeepkist.isDead)
+		if (nextLevel == null)
 		{
-			return 0f;
+			return TimeSpan.Zero;
 		}
 
-		if (player.IsLocal)
+		return TimeSpan.FromMinutes(Settings.LevelMinutes) - nextLevel.Value;
+	}
+
+	/// <summary>The message has the times of the target and the consolation. Another medal's is only known if the level has it.</summary>
+	private double CarriedBonusTime(LevelScriptableObject level)
+	{
+		if (Settings.BonusMedal == LevelGoal)
 		{
-			return GameStateObserver.IsRacing ? (float)GameStateObserver.RunTime : 0f;
+			return TargetTime;
 		}
 
-		return player.Zeepkist == null ? 0f : player.Zeepkist.displayRuntime;
+		return Settings.HuntTimeOf(Settings.BonusMedal, level, null);
 	}
 
-	private static bool StillRuns(KeyValuePair<ulong, float> attempt, Dictionary<ulong, float> running)
+	private CommunityTeam TeamAt(int number)
 	{
-		return running.TryGetValue(attempt.Key, out float time) && time > attempt.Value - _newAttemptSeconds;
-	}
+		if (!_teams.TryGetValue(number, out CommunityTeam team))
+		{
+			team = new CommunityTeam(number);
+			_teams[number] = team;
+		}
 
-	private bool CanBeatTarget(float time)
-	{
-		return Reaches(time, TargetTime);
+		return team;
 	}
 
 	private void FollowLevel(bool racing)
@@ -605,7 +732,7 @@ public class CommunityCtx
 
 	private bool EarnedBy(HuntMedal medal, double time)
 	{
-		double medalTime = RunSettings.TimeOf(medal, _level, _drawn);
+		double medalTime = Settings.HuntTimeOf(medal, _level, _drawn);
 
 		return medalTime > 0d && Reaches(time, medalTime);
 	}
@@ -616,12 +743,11 @@ public class CommunityCtx
 	}
 
 	/// <summary>
-	///     A time driven on this level: on the board, not the one left there from the level before, and not from an
-	///     attempt that started in overtime.
+	///     A time driven on this level: on the board, and not the one left there from the level before.
 	/// </summary>
 	private bool IsFresh(LeaderboardItem entry)
 	{
-		if (entry.SteamID == 0 || entry.Time <= 0f || _lateRacers.Contains(entry.SteamID))
+		if (entry.SteamID == 0 || entry.Time <= 0f)
 		{
 			return false;
 		}

@@ -25,17 +25,14 @@ public class RandomLevelService
 
 	private readonly GraphQLService _graphQL;
 	private readonly LocalLevelCacheService _localLevelCache;
-	private readonly LevelPool _pool;
-	private readonly HuntMedal _poolMedal;
+	private readonly RunSettings _rules;
 
-	/// <summary><paramref name="poolMedal" /> is the medal nobody, or somebody, has on the levels of the pool.</summary>
-	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, LevelPool pool,
-		HuntMedal poolMedal)
+	/// <summary><paramref name="rules" /> say which levels the pool holds and whether one may come twice.</summary>
+	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, RunSettings rules)
 	{
 		_graphQL = graphQL;
 		_localLevelCache = localLevelCache;
-		_pool = pool;
-		_poolMedal = poolMedal;
+		_rules = rules;
 	}
 
 	public int CachedCount => CachedLevels.Count;
@@ -51,12 +48,21 @@ public class RandomLevelService
 	/// <summary>The hunt's first level: the one drawn first, or the one about to be drawn while none is yet.</summary>
 	public LevelItem First => PlayedLevels.Count > 0 ? PlayedLevels[0] : CachedLevels.FirstOrDefault();
 
+	/// <summary>Whether only GTR knows which levels fit, so local playlists are no stand-in.</summary>
+	private bool NeedsGtr => _rules.Pool != LevelPool.Any || _rules.LeavesOutUnrecorded;
+
 	private HashSet<string> FetchedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
 
 	private Dictionary<string, string> DrawnFrom { get; } = new(StringComparer.OrdinalIgnoreCase);
 
 	private List<LevelItem> CachedLevels { get; } = new();
 	private List<LevelItem> PlayedLevels { get; } = new();
+
+	/// <summary>The levels of a fixed playlist as GTR knows them, looked up when the hunt needs their records.</summary>
+	private List<LevelItem> PlaylistLevels { get; set; } = [];
+
+	/// <summary>Levels rerolled away, which not even a pool with repeats hands out again.</summary>
+	private HashSet<string> RejectedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>Levels this pool must never hand out, such as the ones a resumed run has already had.</summary>
 	public void Exclude(IEnumerable<string> levelUids)
@@ -73,6 +79,7 @@ public class RandomLevelService
 	/// <summary>Takes back a drawn level nobody played, like a first level rerolled away. It is never drawn again.</summary>
 	public void Reject(string levelUid)
 	{
+		RejectedLevelUids.Add(levelUid);
 		PlayedLevels.RemoveAll(level => string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
 	}
 
@@ -93,8 +100,37 @@ public class RandomLevelService
 			return null;
 		}
 
-		return PlayedLevels.FirstOrDefault(level =>
+		return PlayedLevels.Concat(PlaylistLevels).FirstOrDefault(level =>
 			string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
+	}
+
+	/// <summary>
+	///     The levels of a fixed playlist the hunt can play: all of them, or only the ones with the record the goal
+	///     needs. Looks up their record times when the rules need any.
+	/// </summary>
+	public async Task<List<OnlineZeeplevel>> Playable(List<OnlineZeeplevel> playlist)
+	{
+		if (!_rules.NeedsRecordTimes)
+		{
+			return playlist;
+		}
+
+		PlaylistLevels = await _graphQL.GetLevelsAsync(playlist.Select(level => level.UID));
+
+		if (!_rules.LeavesOutUnrecorded)
+		{
+			return playlist;
+		}
+
+		List<OnlineZeeplevel> recorded = playlist.Where(level => Drawn(level.UID)?.TimeOf(_rules.Goal) > 0f).ToList();
+		Logger.LogInfo($"RandomLevelService: {recorded.Count} of {playlist.Count} playlist levels have a {_rules.GoalName}.");
+
+		if (recorded.Count == 0)
+		{
+			FrogNotification.Error($"GTR has no {_rules.GoalName} on any level of this playlist, or could not be reached");
+		}
+
+		return recorded;
 	}
 
 	/// <summary>The level the next <see cref="DrawRandomLevelAsync" /> will hand out, fetched if need be.</summary>
@@ -137,10 +173,10 @@ public class RandomLevelService
 		List<LevelItem> newLevels = await FetchFromGraphQlAsync();
 		LastSource = "GraphQL";
 
-		if (newLevels.Count == 0 && _pool != LevelPool.Any)
+		if (newLevels.Count == 0 && NeedsGtr)
 		{
 			throw new InvalidOperationException(
-				$"RandomLevelService: GraphQL gave no levels for the pool {_pool}, and local playlists cannot tell which fit.");
+				$"RandomLevelService: GraphQL gave no levels for the pool {_rules.Pool}, and local playlists cannot tell which fit.");
 		}
 
 		if (newLevels.Count == 0)
@@ -176,12 +212,12 @@ public class RandomLevelService
 
 	private int Attempts()
 	{
-		if (_pool == LevelPool.Any)
+		if (!NeedsGtr)
 		{
 			return 1;
 		}
 
-		bool rare = _pool == LevelPool.Unbeaten && _poolMedal != HuntMedal.Author;
+		bool rare = _rules.Pool == LevelPool.Unbeaten && _rules.UnbeatenMedal != HuntMedal.Author;
 
 		return rare ? _rarePoolAttempts : _narrowPoolAttempts;
 	}
@@ -190,7 +226,7 @@ public class RandomLevelService
 	{
 		try
 		{
-			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_pool, _poolMedal);
+			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_rules);
 
 			if (levels == null || levels.Count == 0)
 			{
@@ -198,8 +234,11 @@ public class RandomLevelService
 				return new List<LevelItem>();
 			}
 
-			List<LevelItem> newLevels = levels.Where(level =>
-				!string.IsNullOrEmpty(level?.FileUid) && !FetchedLevelUids.Contains(level.FileUid)).ToList();
+			HashSet<string> heldBack = HeldBack();
+			List<LevelItem> newLevels = levels.Where(level => !string.IsNullOrEmpty(level?.FileUid)
+			                                                  && !heldBack.Contains(level.FileUid)
+			                                                  && !AdventureLevels.IsCopy(level.FileUid, level.WorkshopId))
+				.ToList();
 
 			Logger.LogInfo($"RandomLevelService: Fetched {newLevels.Count} new levels from GraphQL.");
 			return newLevels;
@@ -211,10 +250,27 @@ public class RandomLevelService
 		}
 	}
 
+	/// <summary>
+	///     The levels a batch leaves out: every one the hunt had, or with repeats only the ones rerolled away and the
+	///     last one, so no level comes twice in a row.
+	/// </summary>
+	private HashSet<string> HeldBack()
+	{
+		if (_rules.RejectDuplicateLevels)
+		{
+			return FetchedLevelUids;
+		}
+
+		HashSet<string> held = new(RejectedLevelUids, StringComparer.OrdinalIgnoreCase);
+		held.UnionWith(PlayedLevels.Skip(PlayedLevels.Count - 1).Select(level => level.FileUid));
+
+		return held;
+	}
+
 	private List<LevelItem> FetchFromLocalPlaylists()
 	{
 		List<LevelItem> localLevels =
-			_localLevelCache.GetRandomLevelItems(_levelBatchSize, FetchedLevelUids);
+			_localLevelCache.GetRandomLevelItems(_levelBatchSize, HeldBack());
 		Logger.LogInfo($"RandomLevelService: Fetched {localLevels.Count} new levels from local playlists.");
 		return localLevels;
 	}

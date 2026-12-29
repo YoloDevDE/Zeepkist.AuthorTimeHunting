@@ -1,3 +1,4 @@
+using System.Linq;
 using AuthorTimeHunting.Community.States;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.RunBar;
@@ -24,25 +25,27 @@ public class CommunityController : StateMachineBase
 	/// <summary>A level loaded, and the game has yet to hand it over: the states hear of it once it does.</summary>
 	private bool _levelLoaded;
 
-	public CommunityController(ModServices services, RunSettings settings)
+	/// <summary>A new hunt with these rules, or with a <paramref name="handover" /> the one another host left behind.</summary>
+	public CommunityController(ModServices services, RunSettings settings, CommunityHandover handover)
 	{
 		Services = services;
-		Ctx = new CommunityCtx(settings.ForNewRun());
+		Ctx = new CommunityCtx(settings.ForNewRun(), services.Roster);
 		RuleCode = services.Gamemodes.CodeOf(Ctx.Settings);
-		Logger.LogInfo($"CommunityController: A {Ctx.Settings.Mode} hunt with the rules {RuleCode}.");
+		Logger.LogInfo($"CommunityController: A hunt of {GamemodeRules.Teams(Ctx.Settings)} with the rules {RuleCode}.");
 		Broadcast = new CommunityBroadcast(Ctx, RuleCode);
 		Leaderboard = new CommunityLeaderboard(Ctx);
 		Info = new CommunityInfo(Ctx);
 		Lineup = new CommunityLineup(this);
-		RandomLevels = new RandomLevelService(services.GraphQL, services.LocalLevelCache, settings.Pool,
-			settings.PoolMedal);
-		InitialState = new StateCommunityStarting(this);
+		RandomLevels = new RandomLevelService(services.GraphQL, services.LocalLevelCache, Ctx.Settings);
+		InitialState = handover == null ? StartNew(settings) : TakeOver(handover);
 		FinalState = new StateCommunityStopping(this);
 
 		RacingApi.LevelLoaded += OnLevelLoaded;
 		ZeepkistNetwork.LeaderboardUpdated += OnLeaderboardUpdated;
 		MultiplayerApi.PlayerJoined += OnPlayerJoined;
+		ZeepkistNetwork.MasterChanged += OnMasterChanged;
 		services.Watch.Cleared += Broadcast.Resend;
+		services.Watch.Arrived += Broadcast.Confirm;
 		services.Playlist.ForeignLevelFound += OnForeignLevelFound;
 		_behaviour = TickBehaviour.Create(nameof(CommunityController), Tick);
 	}
@@ -78,7 +81,9 @@ public class CommunityController : StateMachineBase
 		RacingApi.LevelLoaded -= OnLevelLoaded;
 		ZeepkistNetwork.LeaderboardUpdated -= OnLeaderboardUpdated;
 		MultiplayerApi.PlayerJoined -= OnPlayerJoined;
+		ZeepkistNetwork.MasterChanged -= OnMasterChanged;
 		Services.Watch.Cleared -= Broadcast.Resend;
+		Services.Watch.Arrived -= Broadcast.Confirm;
 		Services.Playlist.ForeignLevelFound -= OnForeignLevelFound;
 		Info.Dispose();
 
@@ -142,13 +147,30 @@ public class CommunityController : StateMachineBase
 
 		Ctx.RefundLevel();
 		Broadcast.Broken();
+		Broadcast.Refresh(Lineup.Upcoming());
 		MoveOn(new StateCommunityNextLevel(this));
 	}
 
-	/// <summary>A Free4All scores the level being raced as it stands. A Lobby Hunt has nothing to score.</summary>
+	/// <summary>The host stops the hunt early: it ends here with its result, like one whose clock ran out.</summary>
+	public void Conclude()
+	{
+		if (Broadcast.Message == null || CurrentState is StateCommunityOver)
+		{
+			return;
+		}
+
+		if (Racing)
+		{
+			ScoreLevel();
+		}
+
+		TransitionTo(new StateCommunityOver(this));
+	}
+
+	/// <summary>Scores the level being raced as it stands. One team alone has nothing to score.</summary>
 	public void ScoreLevel()
 	{
-		if (!Ctx.Settings.IsFree4All)
+		if (!Ctx.Settings.ScoresPoints)
 		{
 			return;
 		}
@@ -162,12 +184,52 @@ public class CommunityController : StateMachineBase
 		Broadcast.PauseChanged();
 	}
 
+	private StateBase StartNew(RunSettings settings)
+	{
+		Services.Roster.Start(settings);
+
+		return new StateCommunityStarting(this);
+	}
+
+	/// <summary>The hunt goes on as the last host left it: on the level being raced, or with the one the lobby is on now.</summary>
+	private StateBase TakeOver(CommunityHandover handover)
+	{
+		LevelScriptableObject loaded = LevelApi.CurrentLevel;
+		bool sameLevel = loaded.UID == handover.LevelUid;
+		int index = ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
+
+		Services.Roster.CarryOn(Ctx.Settings, handover.Message.Teams);
+		Services.Playlist.TakeOverLobbyPlaylist();
+		Ctx.CarryOn(handover, ZeepkistNetwork.CurrentLobby.Playlist.Take(index).Select(level => level.UID));
+		Ctx.PlaylistIndex = index;
+		Lineup.CarryOn();
+		Broadcast.CarryOn();
+		Logger.LogInfo($"CommunityController: Took the hunt over on '{loaded.Name}' "
+		               + $"({(sameLevel ? "raced on" : "a new level")}), {Ctx.TeamScore} taken, {Ctx.Penalties} penalties, "
+		               + $"{Ctx.FreeSkips} free skips, the clock shows {CommunityMessage.Short(Ctx.Clock)}.");
+
+		return sameLevel ? new StateCommunityCarryingOn(this, handover) : new StateCommunityRacing(this);
+	}
+
+	/// <summary>The host handed the lobby to someone else, whose ATH runs the hunt from now on.</summary>
+	private void OnMasterChanged(ZeepkistNetworkPlayer host)
+	{
+		if (host.IsLocal)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"CommunityController: {host.Username} is the host now, this ATH no longer runs the hunt.");
+		InvokeFinish();
+	}
+
 	private void LeaveLevelFor(StateBase next)
 	{
 		ScoreLevel();
 		SkipKind kind = Ctx.LeaveLevel();
 		Logger.LogInfo($"CommunityController: Leaving '{Ctx.LevelName}', it counts as {kind}.");
 		Broadcast.LevelLeft(kind);
+		Broadcast.Refresh(Lineup.Upcoming());
 		MoveOn(next);
 	}
 
@@ -217,7 +279,7 @@ public class CommunityController : StateMachineBase
 		Logger.LogInfo($"CommunityController: {player.Username} joined, {ZeepkistNetwork.PlayerList.Count} in the lobby.");
 		Broadcast.PlayerJoined(player);
 		Leaderboard.PlayerJoined(player);
-		Info.Welcome(player, Broadcast.Hidden(Lineup.Upcoming()));
+		Info.Welcome(player);
 	}
 
 	/// <summary>

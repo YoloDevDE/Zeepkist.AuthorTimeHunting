@@ -32,7 +32,7 @@ public static class PlaylistLibrary
 	}
 
 	/// <summary>
-	///     The file as the game names it in its own playlist menu, with only the levels that have a workshop id: the
+	///     The file as the game names it in its own playlist menu, with only the levels the server can play: the
 	///     lobby skips the others on the spot.
 	/// </summary>
 	private static PlaylistSaveJSON Read(string file)
@@ -48,8 +48,7 @@ public static class PlaylistLibrary
 
 			return new PlaylistSaveJSON
 			{
-				name = Path.GetFileNameWithoutExtension(file),
-				levels = parsed.Levels.Select(Level).Where(level => level.WorkshopID != 0).ToList()
+				name = Path.GetFileNameWithoutExtension(file), levels = parsed.Levels.Select(Level).Where(IsPlayable).ToList()
 			};
 		}
 		catch (Exception ex)
@@ -60,6 +59,11 @@ public static class PlaylistLibrary
 		}
 	}
 
+	private static bool IsPlayable(OnlineZeeplevel level)
+	{
+		return AdventureLevels.IsPlayable(level.UID, level.WorkshopID);
+	}
+
 	private static OnlineZeeplevel Level(ZeeplistLevel level)
 	{
 		ulong.TryParse(level.WorkshopID, out ulong workshopId);
@@ -67,7 +71,7 @@ public static class PlaylistLibrary
 		return new OnlineZeeplevel
 		{
 			UID = level.UID,
-			WorkshopID = workshopId,
+			WorkshopID = AdventureLevels.WorkshopIdFor(level.UID, workshopId),
 			Name = level.Name,
 			Author = level.Author,
 			played = false

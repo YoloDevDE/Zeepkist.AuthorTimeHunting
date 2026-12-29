@@ -59,9 +59,9 @@ public class GraphQLService
 	///     is left out, and pools that need the world record or the medals keep only the levels that have them, so a
 	///     batch can come back smaller than asked.
 	/// </summary>
-	public async Task<List<LevelItem>> GetRandomLevelsAsync(LevelPool pool, HuntMedal poolMedal)
+	public async Task<List<LevelItem>> GetRandomLevelsAsync(RunSettings rules)
 	{
-		List<LevelItem> fetched = await GetRandomLevelsAsync(RecordBounds(pool, poolMedal));
+		List<LevelItem> fetched = await GetRandomLevelsAsync(RecordBounds(rules));
 
 		if (fetched == null)
 		{
@@ -70,17 +70,68 @@ public class GraphQLService
 
 		List<LevelItem> levels = fetched.Where(Huntable).ToList();
 
-		if (pool == LevelPool.Any || pool == LevelPool.NoRecords)
+		if (rules.Pool is LevelPool.Any or LevelPool.NoRecords && !rules.NeedsRecordTimes)
 		{
 			return levels;
 		}
 
 		await AddRecordTimesAsync(levels);
 
-		List<LevelItem> kept = levels.Where(level => Keeps(pool, poolMedal, level)).ToList();
-		Logger.LogInfo($"{kept.Count} of {levels.Count} levels fit the pool {pool}.");
+		List<LevelItem> kept = levels.Where(level => Keeps(rules, level)).ToList();
+		Logger.LogInfo($"{kept.Count} of {levels.Count} levels fit the pool {rules.Pool}.");
 
 		return kept;
+	}
+
+	/// <summary>
+	///     The levels with these UIDs, with their medal and record times. Empty when the backend could not be asked; a
+	///     level it does not know is left out. An adventure level comes before its workshop copies, which share its UID.
+	/// </summary>
+	public async Task<List<LevelItem>> GetLevelsAsync(IEnumerable<string> levelUids)
+	{
+		GraphQLRequest query = new()
+		{
+			Query = """
+			        query GetLevels($uids: [String!]) {
+			          levelItems(filter: {fileUid: {in: $uids}, deleted: {equalTo: false}}, orderBy: WORKSHOP_ID_ASC) {
+			            nodes {
+			              name
+			              fileUid
+			              fileAuthor
+			              workshopId
+			              levelId
+			              createdAt
+			              validationTimeAuthor
+			              validationTimeGold
+			              validationTimeSilver
+			              validationTimeBronze
+			              validationTimeApex
+			              validationTimeExpert
+			              level { worldRecordGlobal { record { time } } }
+			            }
+			          }
+			        }
+			        """,
+			Variables = new { uids = levelUids.Distinct().ToArray() }
+		};
+
+		try
+		{
+			GraphQLResponse<JObject> response = await _graphQLClient.SendQueryAsync<JObject>(query).ConfigureAwait(false);
+
+			if (response.Errors == null || !response.Errors.Any())
+			{
+				return (response.Data?.SelectToken("levelItems.nodes") ?? new JArray()).Select(LevelOf).ToList();
+			}
+
+			Logger.LogError($"GraphQL levels failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"GraphQLService: Could not look up the playlist's levels: {e.Message}");
+		}
+
+		return [];
 	}
 
 	/// <summary>Asks about the level once, on arrival, before the player's own runs can change its record.</summary>
@@ -112,7 +163,7 @@ public class GraphQLService
 		{
 			Query = """
 			        query GetBoard($uid: String!, $bigThree: [BigInt!], $you: BigInt!) {
-			          levelItems(filter: {fileUid: {equalTo: $uid}, deleted: {equalTo: false}}, first: 1) {
+			          levelItems(filter: {fileUid: {equalTo: $uid}, deleted: {equalTo: false}}, orderBy: WORKSHOP_ID_ASC, first: 1) {
 			            nodes {
 			              authorId
 			              validationTimeApex
@@ -193,24 +244,39 @@ public class GraphQLService
 		return times.Count == _bigThree.Length ? times : new Dictionary<string, float>();
 	}
 
-	private static string RecordBounds(LevelPool pool, HuntMedal poolMedal)
+	/// <summary>The fewest records a level needs for the pool and, when levels without it are left out, for the goal.</summary>
+	private static string RecordBounds(RunSettings rules)
 	{
-		return pool switch
+		if (rules.Pool == LevelPool.NoRecords)
 		{
-			LevelPool.NoRecords => "pMaxRecords: 0",
-			LevelPool.Unbeaten => "pMinRecords: 1",
-			LevelPool.Beaten when poolMedal is HuntMedal.Apex or HuntMedal.Expert => $"pMinRecords: {_minRecordsForMedals}",
-			LevelPool.Beaten => "pMinRecords: 1",
-			_ => ""
-		};
+			return "pMaxRecords: 0";
+		}
+
+		int pool = rules.Pool == LevelPool.Beaten ? RecordsFor(rules.BeatenMedal) : 0;
+		int goal = rules.LeavesOutUnrecorded ? RecordsFor(rules.Goal) : 0;
+		int unbeaten = rules.Pool == LevelPool.Unbeaten ? 1 : 0;
+		int least = Math.Max(Math.Max(pool, goal), unbeaten);
+
+		return least > 0 ? $"pMinRecords: {least}" : "";
 	}
 
-	private static bool Keeps(LevelPool pool, HuntMedal poolMedal, LevelItem level)
+	/// <summary>How many records a level needs before the medal can be on it.</summary>
+	private static int RecordsFor(HuntMedal medal)
 	{
-		return pool switch
+		return medal is HuntMedal.Apex or HuntMedal.Expert ? _minRecordsForMedals : 1;
+	}
+
+	private static bool Keeps(RunSettings rules, LevelItem level)
+	{
+		if (rules.LeavesOutUnrecorded && level.TimeOf(rules.Goal) <= 0f)
 		{
-			LevelPool.Unbeaten => Unbeaten(level, level.TimeOf(poolMedal)),
-			LevelPool.Beaten => level.WorldRecordTime > 0f && level.WorldRecordTime <= level.TimeOf(poolMedal),
+			return false;
+		}
+
+		return rules.Pool switch
+		{
+			LevelPool.Unbeaten => Unbeaten(level, level.TimeOf(rules.UnbeatenMedal)),
+			LevelPool.Beaten => level.WorldRecordTime > 0f && level.WorldRecordTime <= level.TimeOf(rules.BeatenMedal),
 			_ => true
 		};
 	}
@@ -374,6 +440,33 @@ public class GraphQLService
 			return;
 		}
 
+		ReadRecordTimes(level, node);
+	}
+
+	private static LevelItem LevelOf(JToken node)
+	{
+		LevelItem level = new()
+		{
+			Name = node.Value<string>("name"),
+			FileUid = node.Value<string>("fileUid"),
+			FileAuthor = node.Value<string>("fileAuthor"),
+			WorkshopId = ParseId(node.Value<string>("workshopId")),
+			LevelId = node.Value<int>("levelId"),
+			CreatedAt = node.Value<DateTime?>("createdAt"),
+			ValidationTimeAuthor = node.Value<float>("validationTimeAuthor"),
+			ValidationTimeGold = node.Value<float>("validationTimeGold"),
+			ValidationTimeSilver = node.Value<float>("validationTimeSilver"),
+			ValidationTimeBronze = node.Value<float>("validationTimeBronze")
+		};
+
+		ReadRecordTimes(level, node);
+
+		return level;
+	}
+
+	private static void ReadRecordTimes(LevelItem level, JToken node)
+	{
+		level.RecordsKnown = true;
 		level.ApexTime = node.Value<float?>("validationTimeApex") ?? 0f;
 		level.ExpertTime = node.Value<float?>("validationTimeExpert") ?? 0f;
 		level.WorldRecordTime = node.SelectToken("level.worldRecordGlobal.record.time")?.Value<float?>() ?? 0f;

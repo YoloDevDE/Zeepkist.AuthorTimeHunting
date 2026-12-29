@@ -83,19 +83,14 @@ public static class UiScroll
 
 	/// <summary>
 	///     How far the wheel and the right stick move a list this frame, down positive, for a list painted on the
-	///     canvas outside any Imui scroll area. The wheel moves as far as it does in a menu's scroll area.
+	///     canvas outside any Imui window. The wheel is read from Unity, as Imui only gets it over a window, and moves
+	///     as far as it does in a menu's scroll area.
 	/// </summary>
 	public static float Pull(ImGui gui)
 	{
 		float line = gui.TextDrawer.GetLineHeightFromFontSize(gui.Style.Layout.TextSize);
-		ImMouseEvent wheel = gui.Input.MouseEvent;
 		float lean = RightStick();
-		float pull = 0f;
-
-		if (wheel.Type == ImMouseEventType.Scroll)
-		{
-			pull += wheel.Delta.y * line * (_extraLines + _imuiLines);
-		}
+		float pull = -Input.mouseScrollDelta.y * line * (_extraLines + _imuiLines);
 
 		if (Mathf.Abs(lean) >= _deadZone)
 		{

@@ -91,7 +91,7 @@ public class PlaylistService
 	/// <summary>The returned task carries the same promise as <see cref="StartPlaylist" />'s.</summary>
 	public Task ReplaceLevelInCurrentPlaylist(OnlineZeeplevel oldLevel, OnlineZeeplevel newLevel)
 	{
-		int index = Intent().FindIndex(old => old.UID == oldLevel.UID);
+		int index = Intent().FindLastIndex(old => old.UID == oldLevel.UID);
 
 		if (index == -1)
 		{
@@ -151,6 +151,14 @@ public class PlaylistService
 		Logger.LogInfo($"PlaylistService: Took over the lobby's playlist of {_intended.Count} entries.");
 	}
 
+	/// <summary>A new host runs the hunt on with the last one's playlist, whose levels count as ATH's own.</summary>
+	public void TakeOverLobbyPlaylist()
+	{
+		ZeepkistNetwork.CurrentLobby.RoundTime = DayLongRoundSeconds;
+		_own = new HashSet<string>(CurrentLobbyPlaylist.Select(level => level.UID));
+		AdoptLobbyPlaylist();
+	}
+
 	/// <summary>A fresh lobby sets its own playlist, and the server counts that against the rate limit.</summary>
 	public void StartRateLimit()
 	{
@@ -194,13 +202,22 @@ public class PlaylistService
 		return CurrentLobbyPlaylist.FindIndex(level => level.UID == levelUid);
 	}
 
-	/// <summary>Skips the way the game's own playlist menu does, by packet, so the server says nothing in the chat.</summary>
+	/// <summary>
+	///     Skips the way the game's own playlist menu does, by packet, so the server says nothing in the chat. The packet
+	///     names the level, so a repeat that is up next is reached with the chat's skip instead.
+	/// </summary>
 	public async Task SkipToLevel(int index)
 	{
 		await PendingPush();
 		await PushAgainIfServerDiffers();
 
 		OnlineZeeplevel level = CurrentLobbyPlaylist[index];
+
+		if (IndexOf(level.UID) != index && index == CurrentPlaylistIndex + 1)
+		{
+			await SkipToNextLevel();
+			return;
+		}
 
 		if (IndexOf(level.UID) != index)
 		{
@@ -229,16 +246,16 @@ public class PlaylistService
 		return $"'{level.Name}' by {level.Author} (UID {level.UID}, workshop {level.WorkshopID})";
 	}
 
-	/// <summary>A level with no workshop id cannot be served, and the lobby skips it on the spot.</summary>
+	/// <summary>A level neither on the workshop nor from the adventure cannot be served, and the lobby skips it on the spot.</summary>
 	private static void WarnIfUnplayable(OnlineZeeplevel level)
 	{
-		if (level != null && level.WorkshopID != 0)
+		if (level != null && AdventureLevels.IsPlayable(level.UID, level.WorkshopID))
 		{
 			return;
 		}
 
 		Logger.LogError(
-			$"PlaylistService: {Describe(level)} has no workshop id - the server cannot serve it and the lobby will skip it.");
+			$"PlaylistService: {Describe(level)} is neither on the workshop nor an adventure level - the server cannot serve it and the lobby will skip it.");
 	}
 
 	/// <summary>Compares only the levels and their order - the index moves with every skip.</summary>

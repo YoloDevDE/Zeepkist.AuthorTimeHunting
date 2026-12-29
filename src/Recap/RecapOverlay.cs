@@ -27,7 +27,8 @@ namespace AuthorTimeHunting.Recap;
 ///     The recap that comes up over the race when a run is over. The way a party game ends, the trophies come first,
 ///     one at a time in the middle of the screen, the fun prizes after them; then the overview with everything on one
 ///     page. Every card can be pressed: a trophy opens the levels it was earned on, the levels card all of them, and a
-///     level its detail. B steps back, the controller drives all of it. It stays, a respawn too, until Close.
+///     level its detail. B steps back, the controller drives all of it. It stays, a respawn too, until Close. A past
+///     run's comes up from the history, in place of the ATH Menu, and leads back there.
 /// </summary>
 public class RecapOverlay : IZeepGUIDrawer
 {
@@ -142,8 +143,8 @@ public class RecapOverlay : IZeepGUIDrawer
 	private bool _focusPage;
 
 	/// <summary>
-	///     The recap that was up when a past run was shared from the history, and its run, to put back once the
-	///     picture is saved. Both null when none was.
+	///     The recap that was up when a past run was shared or shown from the history, and its run, to put back after
+	///     it. Both null when none was.
 	/// </summary>
 	private RunReportView _heldReport;
 
@@ -159,6 +160,9 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	/// <summary>When the recap came up, which the lock on closing it counts from.</summary>
 	private float _openedAt;
+
+	/// <summary>The frame a past run's recap closed in: the key that closed it must not reach the menu under it.</summary>
+	private int _pastClosed = -1;
 
 	/// <summary>The levels card was where the levels were opened from, so it takes the focus back.</summary>
 	private bool _refocusLevels;
@@ -191,14 +195,17 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	public bool Visible => _report != null;
 
-	/// <summary>Whether the picture of a run is being drawn and saved: nothing else may cover it meanwhile.</summary>
-	public bool Sharing => _sharing;
+	/// <summary>Whether it shows a past run from the history rather than the one just over.</summary>
+	public bool ShowsPast { get; private set; }
+
+	/// <summary>Whether it stands in place of the open ATH Menu: for a past run, or while a picture is drawn and saved.</summary>
+	public bool CoversMenu => _sharing || ShowsPast || Time.frameCount == _pastClosed;
 
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
 
-		if (_report == null || (Plugin.Instance.Services.Menu.Visible && !_sharing))
+		if (_report == null || (Plugin.Instance.Services.Menu.Visible && !CoversMenu))
 		{
 			return;
 		}
@@ -241,6 +248,23 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// </summary>
 	public void Show(IHuntRun run, RunReportView report, bool animate)
 	{
+		Begin(run, report, animate, false);
+	}
+
+	/// <summary>
+	///     A past run's recap from the history, played like after the run. It takes the ATH Menu's place until it closes,
+	///     and the recap that was up before is put back.
+	/// </summary>
+	public void ShowPast(RunReportView report)
+	{
+		Hold();
+		Begin(null, report, true, true);
+	}
+
+	private void Begin(IHuntRun run, RunReportView report, bool animate, bool past)
+	{
+		ShowsPast = past;
+		_results.PlaysLevels = !past;
 		_run = run;
 		_report = report;
 		_newBest = Plugin.Instance.Services.AdjustUi.Visible
@@ -263,16 +287,36 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// </summary>
 	public void SharePast(RunReportView report)
 	{
-		_heldReport = _report;
-		_heldRun = _run;
+		Hold();
 		_sharingPast = true;
 		Show(null, report, false);
 		Share();
 	}
 
+	private void Hold()
+	{
+		_heldReport = _report;
+		_heldRun = _run;
+	}
+
+	/// <summary>Closes the recap for the player. A past run's leads back to the menu it was opened from.</summary>
+	public void Close()
+	{
+		if (!ShowsPast)
+		{
+			Hide();
+			return;
+		}
+
+		_pastClosed = Time.frameCount;
+		Hide();
+		PutBackHeld();
+	}
+
 	public void Hide()
 	{
 		_sounds.StopMythic();
+		ShowsPast = false;
 		_report = null;
 		_run = null;
 		_sharing = false;
@@ -347,7 +391,7 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
+		DrawBackdrop(gui, screen);
 		DrawHeader(gui, screen);
 		DrawPageClipped(gui, page);
 
@@ -355,6 +399,20 @@ public class RecapOverlay : IZeepGUIDrawer
 		ButtonHints.Draw(gui, screen, CancelWord(), "Close");
 		UiScroll.Wheel(gui, page);
 		UiScroll.Stick(gui);
+	}
+
+	/// <summary>The race darkened. In the main menu a past run has the ATH Menu's backdrop, as there is no race.</summary>
+	private void DrawBackdrop(ImGui gui, ImRect screen)
+	{
+		if (!ShowsPast || GameStateObserver.IsInOnlineLobby)
+		{
+			gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
+			return;
+		}
+
+		ModServices services = Plugin.Instance.Services;
+
+		UiScreen.MenuBackdrop(gui, screen, services.MenuBackground.Texture, services.MenuPattern.Texture);
 	}
 
 	/// <summary>
@@ -391,7 +449,7 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.9f), heading);
+		AwardsPanel.DrawHeading(gui, heading, awards);
 		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, _award, OpenAward);
 	}
 
@@ -416,7 +474,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		if (escape)
 		{
-			Hide();
+			Close();
 			return true;
 		}
 
@@ -429,7 +487,7 @@ public class RecapOverlay : IZeepGUIDrawer
 				_results.StepBack();
 				return false;
 			default:
-				Hide();
+				Close();
 				return true;
 		}
 	}
@@ -575,7 +633,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		DrawRules(gui, UiWidgets.CardColumn(gui, upper, 2, 3), text);
 		LevelsBar.Draw(gui, levels, _report.Levels);
 		AwardChips.Draw(gui, new ImRect(page.X, page.Y, page.W, levels.Y - gap - page.Y),
-			[.. _report.Trophies, .. _report.Stats]);
+			[.. _report.Trophies.Select(award => award.ForSharing()), .. _report.Stats]);
 	}
 
 	/// <summary>The result, the time and the rules, coming in left to right.</summary>
@@ -866,13 +924,13 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	/// <summary>
 	///     While the trophies come: Next tier and Skip, to the overview. After: what to do with the run over the ways
-	///     out of it. A recap previewed in Adjust UI belongs to no run, so it only shares and closes.
+	///     out of it. A past run is only replayed, shared or left.
 	/// </summary>
 	private void DrawButtons(ImGui gui, ImRect area)
 	{
-		if (Plugin.Instance.Services.AdjustUi.Visible)
+		if (ShowsPast && _stage != RecapStage.Trophies)
 		{
-			DrawPreviewButtons(gui, area);
+			DrawPastButtons(gui, area);
 			return;
 		}
 
@@ -889,98 +947,138 @@ public class RecapOverlay : IZeepGUIDrawer
 		if (IsGuest())
 		{
 			DrawRunButtons(gui, upper, 0, _guestColumns);
-			DrawLeaveButtons(gui, lower, _guestColumns);
+			DrawOpenMenu(gui, lower, _guestColumns);
+			DrawClose(gui, lower, _guestColumns);
 			return;
 		}
 
 		DrawRestart(gui, upper);
 		DrawRunButtons(gui, upper, 1, _columns);
-		DrawLeaveButtons(gui, lower, _columns);
-		DrawExit(gui, lower);
+		DrawOpenMenu(gui, lower, _columns);
+		DrawClose(gui, lower, _columns);
+		DrawExitLobby(gui, lower);
 	}
 
-	/// <summary>Share and Replay Recap, from the column <paramref name="first" /> on.</summary>
+	/// <summary>Replay Recap and Share, from the column <paramref name="first" /> on.</summary>
 	private void DrawRunButtons(ImGui gui, ImRect row, int first, int columns)
 	{
-		if (UiWidgets.ActionButton(gui, Slot(gui, row, first, columns), UiIcon.Share, "Share",
-			    Color.Style.Status.FreeSkip, true))
-		{
-			Share();
-			return;
-		}
-
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, first + 1, columns), UiIcon.Repeat, "Replay Recap",
+		if (UiWidgets.ActionButton(gui, Slot(gui, row, first, columns), UiIcon.Repeat, "Replay Recap",
 			    Color.Style.Text.Strong, _report.Awards.Count > 0))
 		{
+			Begin(_run, _report, true, ShowsPast);
 			return;
 		}
 
-		Show(_run, _report, true);
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, first + 1, columns), UiIcon.Share, "Share",
+			    Color.Style.Status.FreeSkip, true))
+		{
+			return;
+		}
+
+		Share();
 	}
 
-	/// <summary>Back to Menu and Close, which leave the hunt as it is.</summary>
-	private void DrawLeaveButtons(ImGui gui, ImRect row, int columns)
+	/// <summary>Replay Recap, Share and Back in one row, for a past run.</summary>
+	private void DrawPastButtons(ImGui gui, ImRect row)
 	{
-		if (UiWidgets.ActionButton(gui, Slot(gui, row, 0, columns), UiIcon.Back, "Back to Menu", Color.Style.Text.Strong,
-			    true))
-		{
-			Hide();
-			Plugin.Instance.Services.Menu.Visible = true;
-			return;
-		}
+		DrawRunButtons(gui, row, 0, _columns);
 
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 1, columns), UiIcon.Exit, "Close", Color.Style.Text.Strong, true))
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, _columns - 1, _columns), UiIcon.Back, "Back",
+			    Color.Style.Text.Strong, true))
 		{
 			return;
 		}
 
-		Hide();
+		Close();
 	}
 
 	private void DrawRestart(ImGui gui, ImRect row)
 	{
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 0, _columns), UiIcon.Restart, "Restart Run",
-			    Color.Style.Status.Positive, true))
+		ImRect restart = Slot(gui, row, 0, _columns);
+
+		if (!UiHold.Button(gui, restart, "Hold Restart Run to restart the hunt",
+			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart Run", Color.Style.Status.Positive, true)))
 		{
 			return;
 		}
 
-		Hide();
-		AthRequests.Restart();
+		Leave(AthRequests.Restart);
 	}
 
-	private void DrawExit(ImGui gui, ImRect row)
+	private void DrawOpenMenu(ImGui gui, ImRect row, int columns)
 	{
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, _columns - 1, _columns), UiIcon.Stop, "Exit ATH",
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 0, columns), UiIcon.Flag, "Open ATH Menu",
+			    Color.Style.Text.Strong, true))
+		{
+			return;
+		}
+
+		Leave(() => Plugin.Instance.Services.Menu.Visible = true);
+	}
+
+	/// <summary>Closes the recap and ends the hunt, the player stays in the lobby. Without a hunt to end it only closes.</summary>
+	private void DrawClose(ImGui gui, ImRect row, int columns)
+	{
+		bool stops = IsPreview() || IsRunning();
+
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 1, columns), stops ? UiIcon.Stop : UiIcon.Exit,
+			    stops ? "Close and Stop ATH" : "Close Recap", Color.Style.Text.Strong, true))
+		{
+			return;
+		}
+
+		Leave(() => StopHunt(stops));
+	}
+
+	private void DrawExitLobby(ImGui gui, ImRect row)
+	{
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, _columns - 1, _columns), UiIcon.Exit, "Exit Lobby",
 			    Color.Style.Status.Bad, true))
 		{
 			return;
 		}
 
-		ExitAth();
+		bool stops = IsRunning();
+
+		Leave(() => ExitLobby(stops));
+	}
+
+	/// <summary>Closes the recap, then does what the button says. In a preview it only closes.</summary>
+	private void Leave(Action then)
+	{
+		bool preview = IsPreview();
+
+		Hide();
+
+		if (preview)
+		{
+			return;
+		}
+
+		then();
+	}
+
+	/// <summary>Whether it is previewed in Adjust UI: its buttons look like after a run, but the ways out only close it.</summary>
+	private bool IsPreview()
+	{
+		return !ShowsPast && Plugin.Instance.Services.AdjustUi.Visible;
+	}
+
+	/// <summary>Whether the run's hunt still runs here, so there is one to stop.</summary>
+	private bool IsRunning()
+	{
+		if (_run is CommunityRun run)
+		{
+			return run.Hunt != null;
+		}
+
+		return _run != null && _run == Plugin.Instance.Services.SoloRun;
 	}
 
 	/// <summary>Whether the recap is of a multiplayer hunt someone else hosts.</summary>
 	private bool IsGuest()
 	{
 		return _run is CommunityRun run && run.Hunt == null;
-	}
-
-	/// <summary>Share and Close Recap side by side in the middle, for a recap previewed in Adjust UI.</summary>
-	private void DrawPreviewButtons(ImGui gui, ImRect row)
-	{
-		if (UiWidgets.ActionButton(gui, Slot(gui, row, 0, 2), UiIcon.Share, "Share", Color.Style.Status.FreeSkip, true))
-		{
-			Share();
-			return;
-		}
-
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 1, 2), UiIcon.Exit, "Close Recap", Color.Style.Text.Strong, true))
-		{
-			return;
-		}
-
-		Hide();
 	}
 
 	/// <summary>The button at <paramref name="index" /> of a row of <paramref name="count" />, the whole row centered.</summary>
@@ -1004,8 +1102,8 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The room the buttons take: two rows once the trophies are through, one before. The shared picture has no
-	///     buttons and keeps its size.
+	///     The room the buttons take: two rows once the trophies are through, one before and for a past run. The shared
+	///     picture has no buttons and keeps its size.
 	/// </summary>
 	private float ButtonsHeight(ImGui gui)
 	{
@@ -1014,7 +1112,7 @@ public class RecapOverlay : IZeepGUIDrawer
 			return UiMetrics.ButtonHeight(gui);
 		}
 
-		if (_stage == RecapStage.Trophies || Plugin.Instance.Services.AdjustUi.Visible)
+		if (_stage == RecapStage.Trophies || ShowsPast)
 		{
 			return ActionHeight(gui);
 		}
@@ -1022,12 +1120,21 @@ public class RecapOverlay : IZeepGUIDrawer
 		return ActionHeight(gui) * 2f + ButtonGap(gui);
 	}
 
-	/// <summary>Ends the hunt and leaves the online lobby for the main menu, the way the game's own Quit does.</summary>
-	private void ExitAth()
+	private static void StopHunt(bool runs)
 	{
-		Hide();
+		if (!runs)
+		{
+			return;
+		}
+
 		AthRequests.Stop();
-		ZeepkistNetwork.Disconnect("Exit ATH");
+	}
+
+	/// <summary>Ends the hunt and leaves the online lobby for the main menu, the way the game's own Quit does.</summary>
+	private static void ExitLobby(bool runs)
+	{
+		StopHunt(runs);
+		ZeepkistNetwork.Disconnect("Exit Lobby");
 	}
 
 	/// <summary>
@@ -1070,18 +1177,19 @@ public class RecapOverlay : IZeepGUIDrawer
 		return true;
 	}
 
-	private static bool SkipAllowed()
+	/// <summary>Whether the trophies can be skipped: a past run's always, as they were seen before.</summary>
+	private bool SkipAllowed()
 	{
-		return Plugin.Instance.MyConfig.RecapSkip.Value;
+		return ShowsPast || Plugin.Instance.MyConfig.RecapSkip.Value;
 	}
 
 	/// <summary>
 	///     Whether B and Escape are kept from ending the recap: while the trophies come and in its first seconds, so
-	///     it is not missed by accident. The setting to skip lifts it.
+	///     it is not missed by accident. The setting to skip lifts it, and a preview is never locked.
 	/// </summary>
 	private bool Locked()
 	{
-		if (SkipAllowed())
+		if (SkipAllowed() || IsPreview())
 		{
 			return false;
 		}

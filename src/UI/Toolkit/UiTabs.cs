@@ -89,6 +89,7 @@ public class UiTabs
 		uint id = gui.GetNextControlId();
 		bool hovered = rect.Contains(gui.Input.MousePosition);
 		float radius = rect.H * 0.3f;
+		float size = UiText.Fit(gui, label, gui.Style.Layout.TextSize, rect.W * 0.95f);
 		Color32 panel = Color.Style.Surface.Panel;
 
 		UiSounds.Add(id);
@@ -100,7 +101,7 @@ public class UiTabs
 			gui.Canvas.Rect(rect, panel, new ImRectRadius(radius, radius));
 			gui.Canvas.Rect(new ImRect(rect.X + radius, rect.Top - 2f, rect.W - radius * 2f, 2f),
 				Color.Zeepkist.Medal.Author);
-			UiText.Draw(gui, label, Color.Style.Text.Strong, rect, gui.Style.Layout.TextSize, 0.5f);
+			UiText.Draw(gui, label, Color.Style.Text.Strong, rect, size, 0.5f);
 
 			return clicked;
 		}
@@ -110,7 +111,7 @@ public class UiTabs
 		gui.Canvas.Rect(rect, new Color32(panel.r, panel.g, panel.b, (byte)(panel.a * share)),
 			new ImRectRadius(radius, radius));
 		UiText.Draw(gui, label, hovered ? Color.Style.Text.Default : Color.Style.Text.Muted, rect,
-			gui.Style.Layout.TextSize, 0.5f);
+			size, 0.5f);
 
 		return clicked;
 	}

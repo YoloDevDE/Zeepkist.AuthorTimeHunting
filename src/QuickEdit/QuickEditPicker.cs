@@ -15,8 +15,8 @@ namespace AuthorTimeHunting.QuickEdit;
 ///     Picks the HUD window Quick Edit sets up next: while it is choosing, the window under the pointer is framed
 ///     white, and a press on it picks it and drags it right away. Drawn before every HUD window,
 ///     so the click never reaches a button on it.
-///     The Stopwatch, the Game Level Name and the Live Ranking are the game's, not windows, so their frames are drawn
-///     here.
+///     The Stopwatch, the attempt over the start lights, the Game Level Name and the Live Ranking are texts of the
+///     game, not windows, so their frames are drawn here.
 /// </summary>
 public class QuickEditPicker : IZeepGUIDrawer
 {
@@ -42,6 +42,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 		_offered.Clear();
 		Hovered = window.Choosing ? Under(gui.Input.MousePosition) : null;
 		OfferText(gui, Plugin.Instance.Services.RaceTime.Label, HudTarget.Stopwatch);
+		OfferText(gui, Plugin.Instance.Services.RaceTime.StartLabel, HudTarget.StartBanner);
 		OfferText(gui, GameLevelText(), HudTarget.GameLevelName);
 		OfferRanking(gui);
 

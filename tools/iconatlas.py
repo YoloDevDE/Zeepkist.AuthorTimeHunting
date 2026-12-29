@@ -3,7 +3,8 @@
 The button symbols are Kenney's Game Icons (CC0, see assets/icons/kenney/LICENSE.txt), chunky and
 drawn as one set. Everything Kenney has no symbol for - the stopwatch, the flag and the
 trophies' own symbols - comes from Bootstrap Icons (MIT, see assets/icons/LICENSE), thickened to
-Kenney's weight.
+Kenney's weight. The open hands of the no hands sign are Noto Emoji's (OFL, see
+assets/icons/noto/LICENSE.txt), filled in, under Bootstrap's ban sign.
 
 The strip is what the plugin embeds. Imui has no SVG and no icon font, so everything is
 rasterised here, once.
@@ -12,7 +13,7 @@ Run this after changing ICONS or CELL:
 
     python tools/iconatlas.py
 
-It reads assets/icons/kenney/*.png and assets/icons/svg/*.svg and writes assets/icons/icons.png.
+It reads assets/icons/kenney/*.png, assets/icons/noto/*.png and assets/icons/svg/*.svg and writes assets/icons/icons.png.
 All of them are committed, so a build never needs this script or a network.
 """
 
@@ -27,11 +28,14 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parent.parent
 SVG_DIR = ROOT / "assets" / "icons" / "svg"
 KENNEY_DIR = ROOT / "assets" / "icons" / "kenney"
+NOTO_DIR = ROOT / "assets" / "icons" / "noto"
 ATLAS = ROOT / "assets" / "icons" / "icons.png"
 
 # The order is UiIcon's, minus None. The C# side indexes cells by that enum, so this list and
 # UiIcon.cs are the same list written twice and have to stay that way.
-# A source ending in .png is one of Kenney's, any other a Bootstrap SVG.
+# A source ending in .png is one of Kenney's, NO_HANDS is put together from two, any other is a Bootstrap SVG.
+NO_HANDS = "no-hands"
+
 ICONS = [
     ("Play", "right.png"),
     ("Pause", "pause.png"),
@@ -114,6 +118,9 @@ ICONS = [
     ("HeartArrow", "arrow-through-heart-fill"),
     ("Cross", "x-lg"),
     ("Eye", "eye-fill"),
+    ("NoHands", NO_HANDS),
+    ("Undo", "arrow-counterclockwise"),
+    ("Redo", "arrow-clockwise"),
 ]
 
 # The side of one cell in the strip. Icons are drawn a few dozen pixels tall on a button, and
@@ -132,6 +139,10 @@ INK = 0.40
 
 # How much a Bootstrap symbol is thickened, as a share of the cell, to sit next to Kenney's.
 THICKEN = 0.018
+
+# How wide the hands are under the ban sign, as a share of it, and the gap around the sign, as a share of the cell.
+HANDS = 0.77
+GAP = 0.016
 
 # Segments per curve. The curves are at most a cell wide, so this is well past the point where
 # more of them changes a pixel.
@@ -423,6 +434,9 @@ def render(svg: str) -> Image.Image:
 
 def symbol(source: str) -> Image.Image:
     """The symbol's shape as an alpha mask, cropped to its ink."""
+    if source == NO_HANDS:
+        return no_hands()
+
     if source.endswith(".png"):
         alpha = Image.open(KENNEY_DIR / source).getchannel("A")
 
@@ -433,6 +447,21 @@ def symbol(source: str) -> Image.Image:
     thick = alpha.filter(ImageFilter.MaxFilter(width))
 
     return thick.crop(thick.getbbox())
+
+
+def no_hands() -> Image.Image:
+    """The open hands with the ban sign over them, a gap around the sign so both stay readable in one color."""
+    sign = render((SVG_DIR / "ban.svg").read_text(encoding="utf-8"))
+    hands = Image.open(NOTO_DIR / "palms-up.png").getchannel("A")
+    width = round(sign.width * HANDS)
+    height = round(hands.height * width / hands.width)
+    under = Image.new("L", sign.size, 0)
+    gap = sign.filter(ImageFilter.MaxFilter(round(CELL * GAP) * 2 + 1))
+
+    under.paste(hands.resize((width, height), Image.LANCZOS),
+                ((sign.width - width) // 2, (sign.height - height) // 2))
+
+    return ImageChops.lighter(ImageChops.subtract(under, gap), sign)
 
 
 def placed(shape: Image.Image, side: int) -> Image.Image:

@@ -263,7 +263,7 @@ public class StartGuide
 		GuideEntry chat = Card(SkipKind.None, UiIcon.Info, "Chat", RulebookText.ChatSkip(), Color.Style.Text.Strong);
 		GuideEntry runBar = Card(SkipKind.None, UiIcon.Skip, "Run Bar", RulebookText.HudSkip(), Color.Style.Action.Skip);
 
-		if (!Plugin.Instance.MyConfig.PauseMenuQuickaccess.Value)
+		if (!Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value)
 		{
 			return [chat, runBar];
 		}

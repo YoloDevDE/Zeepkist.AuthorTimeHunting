@@ -44,8 +44,7 @@ public static class SettingsRows
 				SoundControls.Draw(gui, config);
 				return;
 			case SettingsTab.Hotkeys:
-				Key(gui, "ATH Menu", config.AthMenuKey);
-				Key(gui, "HUD Editor", config.HudEditorKey);
+				DrawHotkeys(gui, config);
 				return;
 			case SettingsTab.Developer:
 				DrawDeveloper(gui, config);
@@ -64,6 +63,22 @@ public static class SettingsRows
 			AutoskipMode.OnSuccess => "On Success",
 			_ => "Disabled"
 		};
+	}
+
+	private static void DrawHotkeys(ImGui gui, PluginConfig config)
+	{
+		UiFields.Group(gui, "MENUS");
+		Key(gui, "ATH Menu", config.AthMenuKey);
+		Key(gui, "HUD Editor", config.HudEditorKey);
+
+		UiFields.Group(gui, "DURING A HUNT");
+		Key(gui, "Pause / Resume", config.PauseKey);
+		Key(gui, "Skip", config.SkipKey);
+		Key(gui, "Broken Skip", config.BrokenKey);
+		Key(gui, "Restart Hunt (Hold)", config.RestartKey);
+		Key(gui, "Stop Hunt (Hold)", config.StopKey);
+		Key(gui, "Autoskip", config.AutoskipKey);
+		Key(gui, "Autorespawn on Medal Miss", config.AutorespawnKey);
 	}
 
 	private static void DrawGeneral(ImGui gui, PluginConfig config)
@@ -85,17 +100,20 @@ public static class SettingsRows
 		UiFields.Resettable(gui, [config.Autoskip],
 			() => config.Autoskip.Value = UiFields.Dropdown(gui, "Autoskip", config.Autoskip.Value, _autoskips,
 				AutoskipName, config.Autoskip.Description.Description));
-		Switch(gui, "Autorespawn", config.Autorespawn);
+		Switch(gui, "Autorespawn on Medal Miss", config.Autorespawn);
 
 		UiFields.Group(gui, "PAUSE MENU");
 		UiFields.Resettable(gui, [config.PauseMenuButton],
-			() => config.PauseMenuButton.Value = UiFields.Dropdown(gui, "ATH Menu Button", config.PauseMenuButton.Value,
+			() => config.PauseMenuButton.Value = UiFields.Dropdown(gui, "Show \"ATH Menu\" Button", config.PauseMenuButton.Value,
 				_pauseMenuButtons, PauseMenuButtonName, config.PauseMenuButton.Description.Description));
-		Switch(gui, "ATH Pause Menu Quick Access", config.PauseMenuQuickaccess);
+		Switch(gui, "Show Hunt Buttons", config.PauseMenuHuntButtons);
 
 		UiFields.Group(gui, "RECAP");
 		Switch(gui, "Skip to Recap Button", config.RecapSkip);
 		Switch(gui, "Next Tier Button", config.RecapNextTier);
+
+		UiFields.Group(gui, "TROPHIES");
+		Switch(gui, "Reveal Mythics", config.RevealMythics);
 	}
 
 	private static void DrawDeveloper(ImGui gui, PluginConfig config)
@@ -114,8 +132,10 @@ public static class SettingsRows
 	/// <summary>Everything else about the HUD is set up in the HUD Editor. The game's mod settings make room for it.</summary>
 	private static void DrawHudEditorButton(ImGui gui)
 	{
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Open HUD Editor",
-			    Color.Style.Action.Resume))
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (!UiHold.Button(gui, row, "Hold Open HUD Editor to open it", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, row, UiIcon.Sliders, "Open HUD Editor", Color.Style.Action.Resume)))
 		{
 			return;
 		}
@@ -124,7 +144,7 @@ public static class SettingsRows
 		AthRequests.AdjustUi();
 	}
 
-	private static string PauseMenuButtonName(PauseMenuButtonMode mode)
+	public static string PauseMenuButtonName(PauseMenuButtonMode mode)
 	{
 		return mode switch
 		{

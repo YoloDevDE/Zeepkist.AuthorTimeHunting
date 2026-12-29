@@ -291,7 +291,7 @@ public class MiniMenu : IZeepGUIDrawer
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 
-		if (!UiHold.Button(gui, row, "Hold Quickstart to start a hunt", UiHold.QuickstartSeconds,
+		if (!UiHold.Button(gui, row, "Hold Quickstart to start a hunt", UiHold.StartSeconds,
 			    () => UiWidgets.IconButton(gui, row, UiIcon.Play, "Quickstart", Color.Style.Action.Resume)))
 		{
 			return;
@@ -313,8 +313,15 @@ public class MiniMenu : IZeepGUIDrawer
 		Plugin.Instance.Services.Menu.Visible = true;
 	}
 
+	/// <summary>The gamemodes, with a Back over the pages behind them: the window has none of its own.</summary>
 	private void DrawPlay(ImGui gui)
 	{
+		if (_play.CanGoBack && UiWidgets.Back(gui))
+		{
+			_play.GoBack();
+			return;
+		}
+
 		if (!_play.Draw(gui))
 		{
 			return;

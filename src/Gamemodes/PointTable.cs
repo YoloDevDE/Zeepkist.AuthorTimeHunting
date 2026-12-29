@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.Gamemodes;
 
-/// <summary>What each place among a level's medals scores in a Free4All.</summary>
+/// <summary>What each place among a level's medals scores when teams or players hunt against each other.</summary>
 public enum PointTable
 {
 	/// <summary>10, 8, 6, 5, 4, 3, 2, then 1 for every place after.</summary>

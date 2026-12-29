@@ -27,7 +27,7 @@ public static class PenaltyText
 		{
 			PenaltyExtra.MedalTime => medal,
 			PenaltyExtra.TimeLeft => $"{settings.PenaltyPercent}% of the time left",
-			PenaltyExtra.HuntTime => $"{settings.PenaltyPercent}% of the hunt's time",
+			PenaltyExtra.TimePassed => $"{settings.PenaltyPercent}% of the time passed",
 			_ => ""
 		};
 

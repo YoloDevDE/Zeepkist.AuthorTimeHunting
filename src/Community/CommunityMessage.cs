@@ -14,30 +14,35 @@ namespace AuthorTimeHunting.Community;
 /// <summary>
 ///     One server message of a Community Medal Hunt. The host writes it for everyone to read: the medal and the clock
 ///     big, what the team has and what a skip costs, who took the level. A client's mod reads it back from the hidden block in
-///     front, which opens with <c>[ATH] AT 00:42.310 | 7 ATs collected | 23:05 left | Snipe 0:18 || ...</c>. Times
-///     left are whole seconds, never milliseconds.
+///     front, which opens with <c>[ATH 3.0.2] AT 00:42.310 | 7 ATs collected | 23:05 left | Snipe 0:18 || ...</c>, and
+///     counts its times on by itself. Without news only the part to read goes out, see <see cref="WriteBrief" />.
 /// </summary>
 public class CommunityMessage
 {
 	/// <summary>Opens every message, at size 0, so a client's mod can tell a Community Hunt lobby.</summary>
-	public const string Tag = "[ATH]";
+	public const string Tag = "[ATH " + _formatVersion + "]";
+
+	/// <summary>The first ATH that reads this message. Raise it whenever an older one could no longer read a new message.</summary>
+	private const string _formatVersion = "3.0.2";
+
+	/// <summary>Opens the message of every ATH, whatever its version. It has to stay as it is.</summary>
+	private const string _anyOpen = "<size=0%>[ATH";
 
 	/// <summary>
 	///     The block at size 0 every message opens with: the tag, the hunt as plain text, then what only a client's mod
-	///     needs - the free skip medal and its time, every player's medals by Steam id, what a skip costs with the
-	///     golds and penalties so far, who took the level, in a Free4All every player's points, and the level up next:
+	///     needs - the free skip medal and its time, every player's medals and firsts by Steam id, what a skip costs with
+	///     the golds, penalties and free skips and the level's number, who took the level, in a hunt for points every player's points and team, and the level up next:
 	///     <c>
-	///         [ATH] ... || G 00:40.123 | 7656119...:3 | Penalty 300000 2 1 | 7656119... | Free4All 7656119...:18 |
-	///         Playlist | Invalid | Code Quick-Fox | Next uid | name | author | 00:42.310 | -
+	///         [ATH 3.0.2] ... || G 00:40.123 | 7656119...:3:1 | Penalty 300000 2 1 0 7 | 7656119... | Free4All 7656119...:18 |
+	///         Playlist | Invalid | Code Quick-Fox | Progress 6 0 -300000 754000 0 | Times 1385123 18000 -1 |
+	///         Next uid | name | author | 00:42.310 | -
 	///     </c>
-	///     . A <see cref="Brief" /> one has
-	///     <c>Same</c> in place of the details.
 	/// </summary>
 	private const string _hiddenOpen = "<size=0%>" + Tag;
 
 	private const string _hiddenClose = "</size>";
 
-	/// <summary>Opens a chat line about the level, unseen, so the mod can tell it from the ones everyone needs.</summary>
+	/// <summary>Opens a chat line about the level or a message without the hidden block, unseen, so the mod can tell them.</summary>
 	public const string LevelChatMark = _hiddenOpen + _hiddenClose;
 
 	/// <summary>Ends the hunt's plain text in the hidden block, before what only a client's mod needs.</summary>
@@ -52,8 +57,11 @@ public class CommunityMessage
 
 	private const string _separator = " | ";
 
-	/// <summary>Opens the hidden part with every player's points, which only a Free4All has.</summary>
-	private const string _free4AllMark = "Free4All";
+	/// <summary>Opens the hidden part with every player's points. It names the Free4All, the first hunt that had them.</summary>
+	private const string _pointsMark = "Free4All";
+
+	/// <summary>Opens the hidden part with every player's team, which only a hunt with teams has.</summary>
+	private const string _teamsMark = "Teams ";
 
 	/// <summary>Marks a hunt on the host's own playlist in the hidden part.</summary>
 	private const string _playlistMark = "Playlist";
@@ -61,11 +69,17 @@ public class CommunityMessage
 	/// <summary>Marks a hunt that earns no trophies in the hidden part.</summary>
 	private const string _invalidMark = "Invalid";
 
-	/// <summary>Marks a message without the details, which are still the last ones sent.</summary>
-	private const string _sameMark = "Same";
-
 	/// <summary>Opens the hunt's rule code in the hidden part.</summary>
 	private const string _codeMark = "Code ";
+
+	/// <summary>Opens what only a new host needs in the hidden part.</summary>
+	private const string _progressMark = "Progress ";
+
+	/// <summary>Opens the clock and the countdowns to the millisecond in the hidden part, which a client's mod counts on from.</summary>
+	private const string _timesMark = "Times ";
+
+	/// <summary>Stands for a countdown that does not run.</summary>
+	private const int _noTime = -1;
 
 	/// <summary>Opens the level up next in the hidden part, always the last thing in it, and how many parts it takes.</summary>
 	private const string _nextMark = "Next ";
@@ -77,6 +91,9 @@ public class CommunityMessage
 
 	/// <summary>The hidden parts every message has, before the ones only some have.</summary>
 	private const int _fixedParts = 4;
+
+	/// <summary>How many fields the skip's cost has.</summary>
+	private const int _costFields = 6;
 
 	/// <summary>The game's own sprite sheet with its medals, which every player has. It goes up to Apex.</summary>
 	private const string _medalSheet = "zeepkist2";
@@ -111,6 +128,11 @@ public class CommunityMessage
 	private const string _overPrefix = _over + " - ";
 
 	private const string _paused = "Paused";
+
+	/// <summary>The version of the messages this ATH reads and writes.</summary>
+	public static readonly Version FormatVersion = new(_formatVersion);
+
+	private static readonly Version _unversioned = new(0, 0);
 
 	private static readonly string[] _timeFormats = [@"mm\:ss\.fff", @"hh\:mm\:ss\.fff"];
 
@@ -147,7 +169,7 @@ public class CommunityMessage
 	/// <summary>The lines under the hunt: who took the level, or the titles once it is over. Only drawn, never read back.</summary>
 	public IReadOnlyList<string> Leaders { get; set; } = [];
 
-	/// <summary>How many levels the hunt has started. Only drawn.</summary>
+	/// <summary>How many levels the hunt has started, which tells one level's messages from the next one's.</summary>
 	public int LevelNumber { get; set; }
 
 	/// <summary>Whether the hunt has a free skip medal, so the levels left with it are counted. Only drawn.</summary>
@@ -156,7 +178,7 @@ public class CommunityMessage
 	/// <summary>Whether the hunt starts with free skips, so the ones left are counted. Only drawn.</summary>
 	public bool HasFreeSkips { get; set; }
 
-	/// <summary>The free skips the team has left. Only drawn.</summary>
+	/// <summary>The free skips the team has left.</summary>
 	public int FreeSkips { get; set; }
 
 	/// <summary>How many players a quota needs with the medal before the next level; 0 without a quota. Only drawn.</summary>
@@ -165,11 +187,19 @@ public class CommunityMessage
 	/// <summary>Every player with medals, by Steam id. The game's championship points drift from them.</summary>
 	public Dictionary<ulong, int> Medals { get; set; } = new();
 
-	/// <summary>Every player for themselves: the hunt scores <see cref="Points" />, and the lobby is no team.</summary>
-	public bool Free4All { get; set; }
+	/// <summary>The medals that were the first on their level, by Steam id.</summary>
+	public Dictionary<ulong, int> Firsts { get; set; } = new();
 
-	/// <summary>Free4All only: every player with points, by Steam id.</summary>
+	/// <summary>Teams or players hunt against each other for <see cref="Points" />, and the lobby is no team.</summary>
+	public bool ScoresPoints { get; set; }
+
+	/// <summary>The points of every player who has some, or of their team, by Steam id.</summary>
 	public Dictionary<ulong, int> Points { get; set; } = new();
+
+	/// <summary>Every player's team, by Steam id. Empty without teams.</summary>
+	public Dictionary<ulong, int> Teams { get; set; } = new();
+
+	public bool HasTeams => Teams.Count > 0;
 
 	/// <summary>The hunt runs on the host's own playlist, not on random levels.</summary>
 	public bool FixedPlaylist { get; set; }
@@ -177,19 +207,16 @@ public class CommunityMessage
 	/// <summary>Something else than ATH added a level to the hunt: nobody earns trophies in it.</summary>
 	public bool Invalid { get; set; }
 
-	/// <summary>The code of the hunt's rules, or null from a host whose ATH does not send it.</summary>
+	/// <summary>The code of the hunt's rules.</summary>
 	public string RuleCode { get; set; }
+
+	/// <summary>What a new host needs to run the hunt on, or null once it is over.</summary>
+	public HuntProgress Progress { get; set; }
 
 	/// <summary>The level up next, or null while the host does not know it.</summary>
 	public NextLevelView Next { get; set; }
 
-	/// <summary>
-	///     The message leaves out the details, which rarely change: every player's medals and points, the playlist's
-	///     mark, the rule code and the level up next.
-	/// </summary>
-	public bool Brief { get; set; }
-
-	/// <summary>The hunt's time left in whole seconds - or on a hunt without a clock the time played.</summary>
+	/// <summary>The hunt's time left - or on a hunt without a clock the time played.</summary>
 	public TimeSpan Clock { get; set; }
 
 	/// <summary>The hunt has no clock: <see cref="Clock" /> is the time played and counts up.</summary>
@@ -234,6 +261,35 @@ public class CommunityMessage
 		return text != null && text.StartsWith(_hiddenOpen);
 	}
 
+	/// <summary>
+	///     The oldest ATH that reads the hunt's message <paramref name="text" />, or null when it is none. ATH 3.0.1 and
+	///     older did not say, which makes it 0.0.
+	/// </summary>
+	public static Version VersionOf(string text)
+	{
+		if (text == null || !text.StartsWith(_anyOpen))
+		{
+			return null;
+		}
+
+		int end = text.IndexOf(']');
+
+		if (end < 0)
+		{
+			return null;
+		}
+
+		string version = text.Substring(_anyOpen.Length, end - _anyOpen.Length);
+
+		return Version.TryParse(version, out Version needed) ? needed : _unversioned;
+	}
+
+	/// <summary>Whether <paramref name="text" /> is a hunt's message without the hidden block: nothing new for the mod.</summary>
+	public static bool IsBrief(string text)
+	{
+		return text != null && text.StartsWith(LevelChatMark);
+	}
+
 	/// <summary>The message <paramref name="text" /> carries, or null when it is no Community Hunt message.</summary>
 	public static CommunityMessage Read(string text)
 	{
@@ -274,13 +330,15 @@ public class CommunityMessage
 
 	/// <summary>
 	///     The chat line between two levels, when the server takes no server message: the level up next for everyone
-	///     to read, and in front of it, hidden, what a client's mod needs of it.
+	///     to read, and in front of it, hidden, the hunt as it stands and what a client's mod needs of the level.
 	/// </summary>
-	public static string PreparingNext(NextLevelView next)
+	public string PreparingNext(NextLevelView next)
 	{
+		Next = next;
 		string name = $"<b>{Tinted(Color.HudStyle.Text.LevelName, next.Name)}</b>";
 
-		return $"{_hiddenOpen} {NextData(next)}{_hiddenClose}Preparing next map: {name} {Tinted(_dim, "by " + next.Author)}";
+		return
+			$"{Hidden()}{_hiddenOpen} {NextData(next)}{_hiddenClose}Preparing next map: {name} {Tinted(_dim, "by " + next.Author)}";
 	}
 
 	/// <summary>The level up next from a chat line of <see cref="PreparingNext" />, or null for any other line.</summary>
@@ -300,8 +358,8 @@ public class CommunityMessage
 		return end < 0 ? null : ReadNext(Split(data.Substring(0, end)).ToList());
 	}
 
-	/// <summary>The hunt from the hidden block of a private welcome, or null for any other chat line.</summary>
-	public static CommunityMessage ReadWelcome(string chat)
+	/// <summary>The hunt from the hidden block of a chat line, or null for a line without one.</summary>
+	public static CommunityMessage ReadChat(string chat)
 	{
 		int start = chat.IndexOf(_hiddenOpen + " ", StringComparison.Ordinal);
 
@@ -342,37 +400,37 @@ public class CommunityMessage
 
 	public string Write()
 	{
-		List<string> lines = IsOver ? OverLines() : RunningLines();
-
-		return $"{Hidden()}{_alignLeft}{_brand}{string.Join(_lineBreak, lines)}{_alignEnd}";
+		return Hidden() + Shown();
 	}
 
-	/// <summary>The hidden block on its own, which a private welcome carries too.</summary>
+	/// <summary>The message without its hidden block, for the seconds between two pieces of news. The mark says whose it is.</summary>
+	public string WriteBrief()
+	{
+		return LevelChatMark + Shown();
+	}
+
+	/// <summary>The hidden block on its own, which a chat line can carry too.</summary>
 	public string Hidden()
 	{
-		string medals = Brief ? "" : CountsPart(Medals);
-		string extras = Brief ? _separator + _sameMark : $"{PlaylistPart()}{InvalidPart()}{CodePart()}{NextPart()}";
-
 		return $"{_hiddenOpen} {string.Join(_separator, DataParts())}{_dataEnd}{SkipPart()}{_separator}"
-		       + $"{medals}{_separator}{CostPart()}{_separator}{string.Join(" ", LevelMedalists)}"
-		       + $"{Free4AllPart()}{extras}{_hiddenClose}";
+		       + $"{MedalsPart()}{_separator}{CostPart()}{_separator}{string.Join(" ", LevelMedalists)}"
+		       + $"{PointsPart()}{ExtrasPart()}{_hiddenClose}";
 	}
 
-	/// <summary>The details as text, to tell whether they changed since the last message.</summary>
-	public string Details()
+	/// <summary>
+	///     The message with its times standing still, but for the clock's minute: it only changes when there is something
+	///     new for the hidden block. The skip's price can run with the clock, so it does not count.
+	/// </summary>
+	public string News()
 	{
-		return $"{CountsPart(Medals)}{_separator}{CountsPart(Points)}{PlaylistPart()}{InvalidPart()}{CodePart()}{NextPart()}";
-	}
+		CommunityMessage still = (CommunityMessage)MemberwiseClone();
 
-	/// <summary>Takes over the details of <paramref name="known" />, which a <see cref="Brief" /> message leaves out.</summary>
-	public void TakeDetails(CommunityMessage known)
-	{
-		Medals = known.Medals;
-		Points = known.Points;
-		FixedPlaylist = known.FixedPlaylist;
-		Invalid = known.Invalid;
-		RuleCode = known.RuleCode;
-		Next = known.Next;
+		still.Clock = TimeSpan.FromMinutes(Math.Floor(Clock.TotalMinutes));
+		still.Snipe = Snipe == null ? null : TimeSpan.Zero;
+		still.NextLevel = NextLevel == null ? null : TimeSpan.Zero;
+		still.PenaltyMs = 0;
+
+		return still.Write();
 	}
 
 	/// <summary><paramref name="text" /> in <paramref name="color" />, as a TextMeshPro tag.</summary>
@@ -392,6 +450,14 @@ public class CommunityMessage
 			HuntMedal.AnyTime => "levels",
 			_ => RunSettings.LabelOf(medal) + "s"
 		};
+	}
+
+	/// <summary>What everyone reads.</summary>
+	private string Shown()
+	{
+		List<string> lines = IsOver ? OverLines() : RunningLines();
+
+		return $"{_alignLeft}{_brand}{string.Join(_lineBreak, lines)}{_alignEnd}";
 	}
 
 	/// <summary>The hunt as plain text for a client's mod: target, team, clock and the countdown - or the result.</summary>
@@ -490,7 +556,7 @@ public class CommunityMessage
 	{
 		List<string> parts =
 		[
-			$"{(Free4All ? "Lobby" : "Team")} {Strong(TeamScore)} {Plural(Goal)}",
+			$"{(ScoresPoints ? "Lobby" : "Team")} {Strong(TeamScore)} {Plural(Goal)}",
 			$"Level {Strong(LevelNumber)}"
 		];
 
@@ -584,6 +650,25 @@ public class CommunityMessage
 		return SkipTime > 0d ? $"{RunSettings.LabelOf(SkipMedal)} {TimeFormatter.FormatTime(SkipTime)}" : "";
 	}
 
+	/// <summary>What stands behind the points, each with its mark.</summary>
+	private string ExtrasPart()
+	{
+		return $"{TeamsPart()}{PlaylistPart()}{InvalidPart()}{CodePart()}{ProgressPart()}{TimesPart()}{NextPart()}";
+	}
+
+	/// <summary>"7656119...:3:1": each player's Steam id, medals and firsts.</summary>
+	private string MedalsPart()
+	{
+		return string.Join(" ", Medals.Select(pair => $"{pair.Key.ToString(CultureInfo.InvariantCulture)}:"
+		                                              + $"{pair.Value.ToString(CultureInfo.InvariantCulture)}:"
+		                                              + FirstsOf(pair.Key).ToString(CultureInfo.InvariantCulture)));
+	}
+
+	private int FirstsOf(ulong steamId)
+	{
+		return Firsts.TryGetValue(steamId, out int firsts) ? firsts : 0;
+	}
+
 	/// <summary>"7656119...:3 7656119...:1": each player's Steam id and medals or points.</summary>
 	private static string CountsPart(Dictionary<ulong, int> counts)
 	{
@@ -591,15 +676,21 @@ public class CommunityMessage
 		                                              + pair.Value.ToString(CultureInfo.InvariantCulture)));
 	}
 
-	/// <summary>" | Free4All 7656119...:18", or nothing in a Lobby Hunt. A <see cref="Brief" /> message has the mark alone.</summary>
-	private string Free4AllPart()
+	/// <summary>" | Free4All 7656119...:18", or nothing for one team.</summary>
+	private string PointsPart()
 	{
-		if (!Free4All)
+		if (!ScoresPoints)
 		{
 			return "";
 		}
 
-		return _separator + _free4AllMark + (Brief ? "" : " " + CountsPart(Points));
+		return _separator + _pointsMark + " " + CountsPart(Points);
+	}
+
+	/// <summary>" | Teams 7656119...:1", or nothing without teams.</summary>
+	private string TeamsPart()
+	{
+		return HasTeams ? _separator + _teamsMark + CountsPart(Teams) : "";
 	}
 
 	private string PlaylistPart()
@@ -615,6 +706,24 @@ public class CommunityMessage
 	private string CodePart()
 	{
 		return RuleCode == null ? "" : _separator + _codeMark + RuleCode;
+	}
+
+	private string ProgressPart()
+	{
+		return Progress == null ? "" : _separator + _progressMark + Progress.Write();
+	}
+
+	/// <summary>" | Times 1385123 18000 -1": the clock, the snipe window and the next level, or nothing once the hunt is over.</summary>
+	private string TimesPart()
+	{
+		return IsOver ? "" : $"{_separator}{_timesMark}{Milliseconds(Clock)} {Milliseconds(Snipe)} {Milliseconds(NextLevel)}";
+	}
+
+	private static string Milliseconds(TimeSpan? time)
+	{
+		int milliseconds = time == null ? _noTime : Math.Max(0, (int)time.Value.TotalMilliseconds);
+
+		return milliseconds.ToString(CultureInfo.InvariantCulture);
 	}
 
 	/// <summary>" | Next uid | name | author | 00:42.310 | 00:45.000", or nothing while no level is known.</summary>
@@ -643,11 +752,12 @@ public class CommunityMessage
 		return (text ?? "").Replace('|', ' ').Replace('<', ' ').Replace('>', ' ').Trim();
 	}
 
-	/// <summary>"Penalty 300000 2 1": the next skip, the penalty, the golds and the penalties so far.</summary>
+	/// <summary>"Penalty 300000 2 1 0 7": the next skip, the penalty, the golds, penalties and free skips, and the level's number.</summary>
 	private string CostPart()
 	{
 		return $"{NextSkip} {PenaltyMs.ToString(CultureInfo.InvariantCulture)} "
-		       + $"{Golds.ToString(CultureInfo.InvariantCulture)} {Penalties.ToString(CultureInfo.InvariantCulture)}";
+		       + $"{Golds.ToString(CultureInfo.InvariantCulture)} {Penalties.ToString(CultureInfo.InvariantCulture)} "
+		       + $"{FreeSkips.ToString(CultureInfo.InvariantCulture)} {LevelNumber.ToString(CultureInfo.InvariantCulture)}";
 	}
 
 	private static string[] Split(string part)
@@ -655,26 +765,28 @@ public class CommunityMessage
 		return part.Split([_separator], StringSplitOptions.None).Select(piece => piece.Trim()).ToArray();
 	}
 
-	private static Dictionary<ulong, int> ReadCounts(string part)
+	/// <summary>The number at <paramref name="field" /> behind each Steam id. Players without that field are left out.</summary>
+	private static Dictionary<ulong, int> ReadCounts(string part, int field)
 	{
 		return part.Split([' '], StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split(':'))
-			.ToDictionary(pair => ulong.Parse(pair[0], CultureInfo.InvariantCulture),
-				pair => int.Parse(pair[1], CultureInfo.InvariantCulture));
+			.Where(pair => pair.Length > field).ToDictionary(pair => ulong.Parse(pair[0], CultureInfo.InvariantCulture),
+				pair => int.Parse(pair[field], CultureInfo.InvariantCulture));
 	}
 
 	/// <summary>The hidden parts after the free skip medal: the medals, the skip's cost, who took the level and the extras.</summary>
 	private static CommunityMessage WithHidden(CommunityMessage message, string[] hiddenParts)
 	{
-		message.Medals = hiddenParts.Length < 2 ? new Dictionary<ulong, int>() : ReadCounts(hiddenParts[1]);
-
 		if (hiddenParts.Length < _fixedParts)
 		{
 			return message;
 		}
 
+		message.Medals = ReadCounts(hiddenParts[1], 1);
+		message.Firsts = ReadCounts(hiddenParts[1], 2);
+
 		string[] cost = hiddenParts[2].Split(' ');
 
-		if (cost.Length < 4 || !Enum.IsDefined(typeof(SkipKind), cost[0]))
+		if (cost.Length < _costFields || !Enum.IsDefined(typeof(SkipKind), cost[0]))
 		{
 			throw new FormatException($"'{hiddenParts[2]}' is no skip cost.");
 		}
@@ -683,6 +795,8 @@ public class CommunityMessage
 		message.PenaltyMs = int.Parse(cost[1], CultureInfo.InvariantCulture);
 		message.Golds = int.Parse(cost[2], CultureInfo.InvariantCulture);
 		message.Penalties = int.Parse(cost[3], CultureInfo.InvariantCulture);
+		message.FreeSkips = int.Parse(cost[4], CultureInfo.InvariantCulture);
+		message.LevelNumber = int.Parse(cost[5], CultureInfo.InvariantCulture);
 		message.LevelMedalists = hiddenParts[3].Split([' '], StringSplitOptions.RemoveEmptyEntries)
 			.Select(id => ulong.Parse(id, CultureInfo.InvariantCulture)).ToList();
 
@@ -691,25 +805,56 @@ public class CommunityMessage
 		return message;
 	}
 
-	/// <summary>What only some messages carry: a Free4All's points, the playlist's mark, the rule code and the level up next.</summary>
+	/// <summary>What only some messages carry: the points, the teams, the playlist's mark, the rule code and the level up next.</summary>
 	private static void ReadExtras(CommunityMessage message, List<string> extras)
 	{
 		List<string> marks = extras.TakeWhile(part => !part.StartsWith(_nextMark)).ToList();
-		string points = marks.FirstOrDefault(part => part.StartsWith(_free4AllMark));
+		string points = marks.FirstOrDefault(part => part.StartsWith(_pointsMark));
+		string teams = marks.FirstOrDefault(part => part.StartsWith(_teamsMark));
+		string progress = marks.FirstOrDefault(part => part.StartsWith(_progressMark));
 
-		message.Brief = marks.Contains(_sameMark);
 		message.FixedPlaylist = marks.Contains(_playlistMark);
 		message.Invalid = marks.Contains(_invalidMark);
 		message.RuleCode = marks.FirstOrDefault(part => part.StartsWith(_codeMark))?.Substring(_codeMark.Length);
+		message.Progress = progress == null ? null : HuntProgress.Read(progress.Substring(_progressMark.Length));
 		message.Next = ReadNext(extras.Skip(marks.Count).ToList());
+		ReadTimes(message, marks.FirstOrDefault(part => part.StartsWith(_timesMark)));
+		message.Teams = teams == null ? new Dictionary<ulong, int>() : ReadCounts(teams.Substring(_teamsMark.Length), 1);
 
 		if (points == null)
 		{
 			return;
 		}
 
-		message.Free4All = true;
-		message.Points = ReadCounts(points.Substring(_free4AllMark.Length));
+		message.ScoresPoints = true;
+		message.Points = ReadCounts(points.Substring(_pointsMark.Length), 1);
+	}
+
+	/// <summary>The exact times in place of the whole seconds. A hunt that is over has none.</summary>
+	private static void ReadTimes(CommunityMessage message, string times)
+	{
+		if (times == null)
+		{
+			return;
+		}
+
+		TimeSpan?[] read = times.Substring(_timesMark.Length).Split(' ').Select(ReadMilliseconds).ToArray();
+
+		if (read.Length < 3 || read[0] == null)
+		{
+			throw new FormatException($"'{times}' is missing a time.");
+		}
+
+		message.Clock = read[0].Value;
+		message.Snipe = read[1];
+		message.NextLevel = read[2];
+	}
+
+	private static TimeSpan? ReadMilliseconds(string text)
+	{
+		int milliseconds = int.Parse(text, CultureInfo.InvariantCulture);
+
+		return milliseconds == _noTime ? null : TimeSpan.FromMilliseconds(milliseconds);
 	}
 
 	private static NextLevelView ReadNext(List<string> parts)
@@ -774,7 +919,7 @@ public class CommunityMessage
 		return message;
 	}
 
-	/// <summary>"AT 00:42.310": the goal's label and its time.</summary>
+	/// <summary>"AT 00:42.310": the goal's label and its time, or "WR any" where any finish takes the level.</summary>
 	private static CommunityMessage Target(string part)
 	{
 		int space = part.IndexOf(' ');
@@ -788,7 +933,14 @@ public class CommunityMessage
 		HuntMedal goal = Enum.GetValues(typeof(HuntMedal)).Cast<HuntMedal>()
 			.FirstOrDefault(medal => RunSettings.LabelOf(medal) == label);
 
-		if (!TimeSpan.TryParseExact(part.Substring(space + 1), _timeFormats, CultureInfo.InvariantCulture,
+		string time = part.Substring(space + 1);
+
+		if (time == TimeFormatter.FormatTime(TimeFormatter.NoLimit))
+		{
+			return new CommunityMessage { Goal = goal, TargetTime = TimeFormatter.NoLimit };
+		}
+
+		if (!TimeSpan.TryParseExact(time, _timeFormats, CultureInfo.InvariantCulture,
 			    out TimeSpan target))
 		{
 			throw new FormatException($"'{part}' has no time.");

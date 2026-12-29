@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
@@ -15,6 +16,8 @@ public class TrophyKind
 	/// <summary>What a shared picture or text calls a mythic: its name stays for everyone to find.</summary>
 	private const string _secretTitle = "???";
 
+	private const string _secretHowTo = "A mythic trophy. Reveal Mythics shows what it is once you have earned it";
+
 	private IReadOnlyList<string> _tags;
 
 	public TrophyKind(string title, TrophyTier tier, UiIcon icon, string howTo, bool fun)
@@ -31,6 +34,15 @@ public class TrophyKind
 
 	/// <summary>The name on a shared picture or text: the title, or "???" for a mythic.</summary>
 	public string SharedTitle => Tier == TrophyTier.Mythic ? _secretTitle : Title;
+
+	/// <summary>Whether it is a mythic nobody may read right now, so a stream spoils none.</summary>
+	public bool Hidden => Tier == TrophyTier.Mythic && !Plugin.Instance.MyConfig.RevealMythics.Value;
+
+	/// <summary>The name on screen: the title, or "???" while it is hidden.</summary>
+	public string ShownTitle => Hidden ? _secretTitle : Title;
+
+	/// <summary>How to earn it, on screen: nothing of it while it is hidden.</summary>
+	public string ShownHowTo => Hidden ? _secretHowTo : HowTo;
 
 	public TrophyTier Tier { get; }
 
@@ -57,6 +69,14 @@ public class TrophyKind
 	/// <summary>Whether a hunt on a playlist earns it too. Any other needs random levels: a playlist could be picked for it.</summary>
 	public bool CountsOnPlaylists { get; set; }
 
+	/// <summary>How many targets, or levels, a hunt has to have room for to earn it: one that ends sooner cannot.</summary>
+	public int Targets { get; set; }
+
+	public int Levels { get; set; }
+
+	/// <summary>What else the rules must allow for it, like an overtime, or null for nothing.</summary>
+	public Func<RunSettings, bool> Needs { get; set; }
+
 	/// <summary>What its card's tags say of where it can be earned: every limit, or that any hunt earns it.</summary>
 	public IReadOnlyList<string> Tags => _tags ??= BuildTags();
 
@@ -74,12 +94,29 @@ public class TrophyKind
 			return false;
 		}
 
-		if (MinimumTarget != null && RunSettings.LadderIndex(settings.Goal) > RunSettings.LadderIndex(MinimumTarget.Value))
+		if (MinimumTarget != null && RunSettings.LadderIndex(settings.EasiestGoal) > RunSettings.LadderIndex(MinimumTarget.Value))
 		{
 			return false;
 		}
 
 		return Place == TrophyPlace.Everywhere || Place == TrophyPlace.Multiplayer == multiplayer;
+	}
+
+	/// <summary>Whether a hunt that starts with these rules has a chance of earning it.</summary>
+	public bool IsEligible(RunSettings settings)
+	{
+		if (!CountsIn(settings.Multiplayer, settings) || (Needs != null && !Needs(settings)))
+		{
+			return false;
+		}
+
+		return Fits(Targets, settings.EndTargets) && Fits(Math.Max(Targets, Levels), settings.EndLevels);
+	}
+
+	/// <summary><paramref name="end" /> is the count that ends the hunt, 0 for none.</summary>
+	private static bool Fits(int needed, int end)
+	{
+		return end == 0 || needed <= end;
 	}
 
 	private List<string> BuildTags()

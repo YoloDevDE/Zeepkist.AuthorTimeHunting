@@ -16,11 +16,16 @@ public class StateMasterCommunityHunt : MasterState
 {
 	private readonly CommandAthStop _stopCommand = new();
 
+	private readonly string _startNote;
+
 	private bool _shuttingDown;
 
-	public StateMasterCommunityHunt(AthMasterController controller, RunSettings settings) : base(controller)
+	/// <summary><paramref name="handover" /> is the hunt another host left behind, or null for a new one.</summary>
+	public StateMasterCommunityHunt(AthMasterController controller, RunSettings settings, CommunityHandover handover)
+		: base(controller)
 	{
-		Community = new CommunityController(controller.Services, settings);
+		Community = new CommunityController(controller.Services, settings, handover);
+		_startNote = handover == null ? "Community Medal Hunt started" : "You are the host now - the hunt goes on";
 	}
 
 	public static bool IsActive { get; private set; }
@@ -33,18 +38,27 @@ public class StateMasterCommunityHunt : MasterState
 	{
 		IsActive = true;
 		AthMaster.Services.CommunityRun.Hunt = Community;
+		AthMaster.Services.Watch.Hosted = Community;
 		SubStateMachine.StateMachineFinished += Stop;
 		ChatCommandApi.RegisterLocalChatCommand(_stopCommand);
-		FrogNotification.Success("Community Medal Hunt started");
+		FrogNotification.Success(_startNote);
 	}
 
 	public override void Exit()
 	{
 		IsActive = false;
 		AthMaster.Services.CommunityRun.Hunt = null;
+		AthMaster.Services.Watch.Release();
 		SubStateMachine.StateMachineFinished -= Stop;
 		ChatCommandApi.UnregisterLocalChatCommand(_stopCommand);
 		Community.Dispose();
+
+		if (GameStateObserver.IsInOnlineLobby && !GameStateObserver.IsLobbyHost)
+		{
+			FrogNotification.Info("You are no longer the host - the new one runs the hunt with ATH");
+			return;
+		}
+
 		FrogNotification.Info("Community Medal Hunt stopped");
 	}
 
@@ -80,8 +94,11 @@ public class StateMasterCommunityHunt : MasterState
 		AthMaster.Services.AdjustUi.Open(true);
 	}
 
+	/// <summary>Stopping early still ends the hunt for everyone, and the host gets their recap at once.</summary>
 	public override void OnStopRequested()
 	{
+		Community.Conclude();
+		AthMaster.Services.CommunityRun.Conclude();
 		Stop();
 	}
 
@@ -89,7 +106,7 @@ public class StateMasterCommunityHunt : MasterState
 	public override void OnRestartRequested()
 	{
 		_shuttingDown = true;
-		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup));
+		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup, null));
 	}
 
 	public override void OnSkipBrokenRequested()

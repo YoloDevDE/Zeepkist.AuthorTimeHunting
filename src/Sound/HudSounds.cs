@@ -36,10 +36,68 @@ public class HudSounds : IDisposable
 
 	private const string _beepResource = "AuthorTimeHunting.CountdownBeep.wav";
 
+	private const string _warHornResource = "AuthorTimeHunting.WarHorn.wav";
+
 	private const float _semitonesPerOctave = 12f;
 
 	/// <summary>Where the beep's top end is cut off. Above it the recording rasps in the ear.</summary>
 	private const float _softenHz = 2400f;
+
+	/// <summary>The valley the snipe start echoes in: how long it rings, when the echo comes in, how bright and how loud.</summary>
+	private const float _reverbMs = 4500f;
+
+	private const float _reverbEarlyMs = 20f;
+
+	private const float _reverbLateMs = 40f;
+
+	private const float _reverbHighDecay = 60f;
+
+	private const float _reverbHighCutHz = 6000f;
+
+	private const float _reverbLateShare = 70f;
+
+	private const float _reverbDecibels = -4f;
+
+	/// <summary>How loud each note of the ship horn's chord is: the four together just stay below clipping.</summary>
+	private const float _shipHornVolume = 0.38f;
+
+	/// <summary>How loud the war horn and the drum on its start are. The limiter behind the reverb keeps them clean.</summary>
+	private const float _warHornVolume = 1.6f;
+
+	private const float _warDrumVolume = 1.2f;
+
+	/// <summary>The limiter behind the reverb: the loudest it lets through, and how slowly it lets go.</summary>
+	private const float _limiterDecibels = -0.5f;
+
+	private const float _limiterReleaseMs = 200f;
+
+	/// <summary>
+	///     The drum on the war horn: how long it rings with its cymbal, and the snare's loudness against the cymbal,
+	///     its two skin tones, and how fast the skin and the rattle under it die.
+	/// </summary>
+	private const float _warDrumSeconds = 2.2f;
+
+	private const float _snareLoudness = 2.2f;
+
+	private const float _snareLowHz = 185f;
+
+	private const float _snareHighHz = 330f;
+
+	private const float _snareSkinDecay = 22f;
+
+	private const float _snareRattleDecay = 13f;
+
+	/// <summary>When the war horn fades out, as its recording breaks off at the end: the reverb rings on instead.</summary>
+	private const float _warHornFadeStart = 2.6f;
+
+	private const float _warHornFadeEnd = 4.2f;
+
+	/// <summary>The ticks under the horn, from its start on.</summary>
+	private const float _snipeTicksVolume = 0.4f;
+
+	private const int _snipeTickCount = 6;
+
+	private const float _snipeTickGap = 0.25f;
 
 	private const float _fullVolume = 1f;
 
@@ -258,6 +316,12 @@ public class HudSounds : IDisposable
 		new(415.3f, 0.44f, 1.1f), new(440f, 0.44f, 1.1f)
 	];
 
+	/// <summary>
+	///     The ship horn's chord, F minor over a very deep F, in semitones from the F the game's boat horn blows. The
+	///     deeper a note, the longer it blows: the lowest one takes about three seconds.
+	/// </summary>
+	private static readonly int[] _shipHornChord = [-24, -9, -5, 0];
+
 	/// <summary>The choir's singers, each tuned a few cents off the note, so together they sound like a crowd.</summary>
 	private static readonly float[] _choirCents = [-14f, -5f, 5f, 13f];
 
@@ -392,10 +456,6 @@ public class HudSounds : IDisposable
 	/// <summary>Half the start time gone: two calm notes up, news rather than a warning.</summary>
 	private static readonly Tone[] _halfTimeNotes = [new(659.25f, 0f, 0.35f), new(880f, 0.14f, 0.6f)];
 
-	/// <summary>Someone else took the level: a hunting horn's call, three quick steps up and the last one held.</summary>
-	private static readonly Tone[] _snipeStartNotes =
-		[new(440f, 0f, 0.12f), new(587.33f, 0.14f, 0.12f), new(880f, 0.28f, 0.55f)];
-
 	/// <summary>The skip that ends the run: the sad trombone, four steps down and the last one held and wobbling.</summary>
 	private static readonly Tone[] _criticalSkipNotes =
 	[
@@ -404,6 +464,9 @@ public class HudSounds : IDisposable
 
 	/// <summary>Set while <see cref="Preview" /> plays a sound: it is heard even while it is switched off.</summary>
 	private static bool _auditioning;
+
+	/// <summary>Whether each part of the sound <see cref="Preview" /> played last is still heard.</summary>
+	private static readonly List<Func<bool>> _auditioned = [];
 
 	/// <summary>Where the Mythic reveal is playing, so a skip can stop it.</summary>
 	private readonly List<Channel> _mythicChannels = [];
@@ -476,10 +539,20 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _rareReveal;
 
-	private FMOD.Sound _snipeStart;
-
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
+
+	/// <summary>Where the snipe start is played, through <see cref="_reverb" />.</summary>
+	private ChannelGroup _valley;
+
+	private FMOD.Sound _warDrum;
+
+	private FMOD.Sound _warHorn;
+
+	private DSP _reverb;
+
+	/// <summary>Behind the reverb, so nothing in the valley clips.</summary>
+	private DSP _limiter;
 
 	private FMOD.Sound _stamp;
 
@@ -531,9 +604,13 @@ public class HudSounds : IDisposable
 		};
 	}
 
+	/// <summary>Whether the sound <see cref="Preview" /> played last is still heard.</summary>
+	public bool Previewing => _auditioned.Any(playing => playing());
+
 	public void Dispose()
 	{
 		Release(_beep);
+		Release(_warHorn);
 		Release(_author);
 		Release(_gold);
 		Release(_freeSkip);
@@ -543,7 +620,6 @@ public class HudSounds : IDisposable
 		Release(_lastSkip);
 		Release(_halfTime);
 		Release(_criticalSkip);
-		Release(_snipeStart);
 		Release(_stamp);
 		Release(_personalBest);
 		Release(_chime);
@@ -565,9 +641,13 @@ public class HudSounds : IDisposable
 		Release(_epicReveal);
 		Release(_legendaryDrums);
 		Release(_legendaryReveal);
-		ReleaseCountdown();
+		Release(_countdown, _softener);
+		Release(_valley, _reverb);
+		Release(_limiter);
+		Release(_warDrum);
 
 		_beep = default;
+		_warHorn = default;
 		_author = default;
 		_gold = default;
 		_freeSkip = default;
@@ -577,7 +657,12 @@ public class HudSounds : IDisposable
 		_lastSkip = default;
 		_halfTime = default;
 		_criticalSkip = default;
-		_snipeStart = default;
+		_countdown = default;
+		_softener = default;
+		_valley = default;
+		_reverb = default;
+		_limiter = default;
+		_warDrum = default;
 		_stamp = default;
 		_personalBest = default;
 		_chime = default;
@@ -805,11 +890,16 @@ public class HudSounds : IDisposable
 		Play(AthSound.SummaryTick, _tick, default, _ownPitch, _tickVolume, _now);
 	}
 
-	/// <summary>Another player of a multiplayer hunt is the first with the medal: now it can be sniped.</summary>
+	/// <summary>Someone in a multiplayer hunt is the first with the medal: now it can be sniped.</summary>
 	public void SnipeStart()
 	{
 		Make();
-		Play(AthSound.SnipeStart, _snipeStart, default, _ownPitch, _trumpetVolume, _now);
+		BlowHorn();
+
+		for (int i = 0; i < _snipeTickCount; i++)
+		{
+			Play(AthSound.SnipeStart, _clockwork, default, _ownPitch, _snipeTicksVolume, i * _snipeTickGap);
+		}
 	}
 
 	/// <summary>One of the last ten seconds of a snipe window: the summary's tick.</summary>
@@ -853,6 +943,7 @@ public class HudSounds : IDisposable
 	/// <summary>The sound the way the hunt plays it, at its volume even while it is switched off, to hear it in the settings.</summary>
 	public void Preview(AthSound sound)
 	{
+		_auditioned.Clear();
 		_auditioning = true;
 
 		try
@@ -930,8 +1021,11 @@ public class HudSounds : IDisposable
 
 		_made = true;
 		_mythicWaves = Task.Run(ComposeMythic);
-		_beep = Beep();
+		_beep = Recording(_beepResource);
+		_warHorn = Recording(_warHornResource);
+		_warDrum = WarDrum();
 		_countdown = Softened();
+		_valley = Valley();
 		_author = Clip(_authorNotes);
 		_gold = Clip(_goldNotes);
 		_freeSkip = Clip(_freeSkipNotes);
@@ -941,7 +1035,6 @@ public class HudSounds : IDisposable
 		_lastSkip = Clip(_lastSkipNotes);
 		_halfTime = Clip(_halfTimeNotes);
 		_criticalSkip = Horn(_criticalSkipNotes);
-		_snipeStart = Horn(_snipeStartNotes);
 		_stamp = Clip(StampWave());
 		_personalBest = Clip(PersonalBestWave());
 		_chime = Clip(_chimeNotes);
@@ -1060,8 +1153,31 @@ public class HudSounds : IDisposable
 		channel.setPan(pan);
 		Delay(channel, delaySeconds);
 		channel.setPaused(false);
+		Audition(() => IsPlaying(channel));
 
 		return channel;
+	}
+
+	/// <summary>Remembers how to tell whether a part of the sound being previewed is still heard.</summary>
+	private static void Audition(Func<bool> playing)
+	{
+		if (!_auditioning)
+		{
+			return;
+		}
+
+		_auditioned.Add(playing);
+	}
+
+	/// <summary>A channel held back by its delay counts as playing.</summary>
+	private static bool IsPlaying(Channel channel)
+	{
+		return channel.isPlaying(out bool playing) == RESULT.OK && playing;
+	}
+
+	private static bool IsPlaying(EventInstance instance)
+	{
+		return instance.getPlaybackState(out PLAYBACK_STATE state) == RESULT.OK && state != PLAYBACK_STATE.STOPPED;
 	}
 
 	/// <summary>Holds a channel back by its delay on FMOD's own clock, so a phrase keeps its rhythm.</summary>
@@ -1075,6 +1191,15 @@ public class HudSounds : IDisposable
 		RuntimeManager.CoreSystem.getSoftwareFormat(out int sampleRate, out _, out _);
 		channel.getDSPClock(out _, out ulong parentClock);
 		channel.setDelay(parentClock + (ulong)(seconds * sampleRate), 0, false);
+	}
+
+	/// <summary>Fades the channel to silence between two moments, in seconds from now.</summary>
+	private static void FadeOut(Channel channel, float from, float to)
+	{
+		RuntimeManager.CoreSystem.getSoftwareFormat(out int sampleRate, out _, out _);
+		channel.getDSPClock(out _, out ulong parentClock);
+		channel.addFadePoint(parentClock + (ulong)(from * sampleRate), 1f);
+		channel.addFadePoint(parentClock + (ulong)(to * sampleRate), 0f);
 	}
 
 	/// <summary>A channel group of its own with a low-pass on it, so the beep loses its rasp and nothing else does.</summary>
@@ -1095,30 +1220,78 @@ public class HudSounds : IDisposable
 		return group;
 	}
 
-	private void ReleaseCountdown()
+	/// <summary>
+	///     A channel group of its own that echoes like a wide valley: everything played in it is heard as it is, with a
+	///     long reverb behind it.
+	/// </summary>
+	private ChannelGroup Valley()
 	{
-		if (_countdown.hasHandle())
+		RuntimeManager.CoreSystem.createChannelGroup("ATH Valley", out ChannelGroup group);
+
+		if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.SFXREVERB, out _reverb) != RESULT.OK)
 		{
-			_countdown.release();
+			Logger.LogWarning(
+				"HudSounds: FMOD would not make the reverb, the snipe start plays without its echo and its ship horn.");
+
+			return group;
 		}
 
-		if (_softener.hasHandle())
-		{
-			_softener.release();
-		}
+		_reverb.setParameterFloat((int)DSP_SFXREVERB.DECAYTIME, _reverbMs);
+		_reverb.setParameterFloat((int)DSP_SFXREVERB.EARLYDELAY, _reverbEarlyMs);
+		_reverb.setParameterFloat((int)DSP_SFXREVERB.LATEDELAY, _reverbLateMs);
+		_reverb.setParameterFloat((int)DSP_SFXREVERB.HFDECAYRATIO, _reverbHighDecay);
+		_reverb.setParameterFloat((int)DSP_SFXREVERB.HIGHCUT, _reverbHighCutHz);
+		_reverb.setParameterFloat((int)DSP_SFXREVERB.EARLYLATEMIX, _reverbLateShare);
+		_reverb.setParameterFloat((int)DSP_SFXREVERB.WETLEVEL, _reverbDecibels);
+		group.addDSP(0, _reverb);
+		Limit(group);
 
-		_countdown = default;
-		_softener = default;
+		return group;
 	}
 
-	/// <summary>The wav as it sits in the plugin. FMOD reads the header itself, so only the length is said.</summary>
-	private static FMOD.Sound Beep()
+	/// <summary>Keeps whatever plays in the group from clipping, however loud it is.</summary>
+	private void Limit(ChannelGroup group)
 	{
-		using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(_beepResource);
+		if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LIMITER, out _limiter) != RESULT.OK)
+		{
+			Logger.LogWarning("HudSounds: FMOD would not make the limiter, the war horn may crackle.");
+
+			return;
+		}
+
+		_limiter.setParameterFloat((int)DSP_LIMITER.CEILING, _limiterDecibels);
+		_limiter.setParameterFloat((int)DSP_LIMITER.RELEASETIME, _limiterReleaseMs);
+		group.addDSP(0, _limiter);
+	}
+
+	private static void Release(ChannelGroup group, DSP effect)
+	{
+		if (group.hasHandle())
+		{
+			group.release();
+		}
+
+		Release(effect);
+	}
+
+	private static void Release(DSP effect)
+	{
+		if (!effect.hasHandle())
+		{
+			return;
+		}
+
+		effect.release();
+	}
+
+	/// <summary>A wav as it sits in the plugin. FMOD reads the header itself, so only the length is said.</summary>
+	private static FMOD.Sound Recording(string resource)
+	{
+		using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource);
 
 		if (stream == null)
 		{
-			Logger.LogWarning($"HudSounds: '{_beepResource}' is not in the plugin, the countdown stays silent.");
+			Logger.LogWarning($"HudSounds: '{resource}' is not in the plugin, it stays silent.");
 
 			return default;
 		}
@@ -1137,7 +1310,7 @@ public class HudSounds : IDisposable
 			return sound;
 		}
 
-		Logger.LogWarning($"HudSounds: FMOD would not take the beep ({result}), the countdown stays silent.");
+		Logger.LogWarning($"HudSounds: FMOD would not take '{resource}' ({result}), it stays silent.");
 
 		return default;
 	}
@@ -1180,11 +1353,102 @@ public class HudSounds : IDisposable
 			instance.setVolume(volume);
 			instance.start();
 			instance.release();
+			Audition(() => IsPlaying(instance));
 		}
 		catch (Exception e)
 		{
 			Logger.LogWarning($"HudSounds: Could not play the game's sound '{path}': {e.Message}");
 		}
+	}
+
+	/// <summary>The horn the player picked for the snipe start.</summary>
+	private void BlowHorn()
+	{
+		if (Plugin.Instance.MyConfig.SnipeHorn.Value == SnipeHorn.War)
+		{
+			WarHorn();
+			return;
+		}
+
+		ShipHorn();
+	}
+
+	/// <summary>The recorded war horn in the valley, a snare and a cymbal crash on its start.</summary>
+	private void WarHorn()
+	{
+		Play(AthSound.SnipeStart, _warDrum, _valley, _ownPitch, _warDrumVolume, _now);
+
+		Channel horn = Play(AthSound.SnipeStart, _warHorn, _valley, _ownPitch, _warHornVolume, _now);
+
+		if (!horn.hasHandle())
+		{
+			return;
+		}
+
+		FadeOut(horn, _warHornFadeStart, _warHornFadeEnd);
+	}
+
+	/// <summary>
+	///     The game's boat horn as a chord, moved into the valley. It leaves the game's own mix there, so its volume is
+	///     that of ATH's own sounds.
+	/// </summary>
+	private void ShipHorn()
+	{
+		Camera camera = Camera.main;
+		float volume = Volume(AthSound.SnipeStart) * _shipHornVolume;
+
+		if (camera == null || volume <= 0f || !_reverb.hasHandle())
+		{
+			return;
+		}
+
+		try
+		{
+			List<EventInstance> notes = _shipHornChord.Select(step => HornNote(step, volume, camera.transform)).ToList();
+
+			// An event has its channel group only once FMOD Studio worked off its start.
+			RuntimeManager.StudioSystem.flushCommands();
+			notes.ForEach(PlayInValley);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"HudSounds: Could not play the ship horn: {e.Message}");
+		}
+	}
+
+	/// <summary>One note of the ship horn, started but paused.</summary>
+	private static EventInstance HornNote(int semitones, float volume, Transform at)
+	{
+		EventInstance note = RuntimeManager.CreateInstance(AudioEvents.BootHornBase.Path);
+
+		Place(note, at);
+		note.setVolume(volume);
+		note.setPitch(Semitones(semitones));
+		note.setPaused(true);
+		note.start();
+
+		return note;
+	}
+
+	private void PlayInValley(EventInstance note)
+	{
+		MoveToValley(note);
+		note.setPaused(false);
+		note.release();
+		Audition(() => IsPlaying(note));
+	}
+
+	private void MoveToValley(EventInstance note)
+	{
+		if (note.getChannelGroup(out ChannelGroup group) != RESULT.OK)
+		{
+			Logger.LogWarning("HudSounds: The ship horn has no channel group, it plays without its reverb.");
+			return;
+		}
+
+		group.getDSP(CHANNELCONTROL_DSP_INDEX.HEAD, out DSP head);
+		head.disconnectAll(false, true);
+		_reverb.addInput(head);
 	}
 
 	private static void Place(EventInstance instance, Transform at)
@@ -1469,6 +1733,33 @@ public class HudSounds : IDisposable
 			float body = Mathf.Sin(phase) + 0.5f * Mathf.Sin(phase * 1.5f) + 0.25f * Mathf.Sin(phase * 1.98f);
 
 			wave[start + i] += loudness * body * Mathf.Exp(-t * _timpaniDecay) * Mathf.Clamp01(t / _attackSeconds);
+		}
+	}
+
+	/// <summary>The hit on the war horn's start: a snare and a cymbal crash at once.</summary>
+	private static FMOD.Sound WarDrum()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _warDrumSeconds)];
+
+		AddSnare(wave);
+		AddCymbal(wave, 0f);
+
+		return Clip(wave);
+	}
+
+	/// <summary>A snare hit at the start of the wave: two short skin tones and the rattle of its wires.</summary>
+	private static void AddSnare(float[] wave)
+	{
+		Random random = new(_cymbalSeed);
+
+		for (int i = 0; i < wave.Length; i++)
+		{
+			float t = (float)i / _sampleRate;
+			float turn = 2f * Mathf.PI * t;
+			float skin = Mathf.Sin(turn * _snareLowHz) + 0.6f * Mathf.Sin(turn * _snareHighHz);
+			float rattle = 0.8f * ((float)random.NextDouble() * 2f - 1f) * Mathf.Exp(-t * _snareRattleDecay);
+
+			wave[i] += _snareLoudness * (skin * Mathf.Exp(-t * _snareSkinDecay) + rattle) * Mathf.Clamp01(t / _attackSeconds);
 		}
 	}
 

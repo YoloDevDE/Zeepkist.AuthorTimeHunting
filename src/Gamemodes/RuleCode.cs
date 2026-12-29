@@ -7,7 +7,7 @@ namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
 ///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints"; a multiplayer hunt adds a sixth for its
-///     lobby and level advance, and a Free4All a seventh for its points. Rerolls, the clock at the finish and the pause
+///     lobby and level advance, and one of teams against each other a seventh for its points. Rerolls, the clock at the finish and the pause
 ///     add one more at the end, only when they are not the defaults, and a limit of attempts the very last. Numbers
 ///     between the steps and rules newer than the words follow as a letter and a number each, like "-T47-A7", see
 ///     <see cref="RuleNumbers" />. The same
@@ -38,7 +38,7 @@ public static class RuleCode
 	/// <summary>The words every code has. A multiplayer code has one more.</summary>
 	private const int _singleplayerWords = 5;
 
-	/// <summary>The words of a Lobby Hunt's code. A Free4All has one more.</summary>
+	/// <summary>The words of a code for one team. Teams against each other have one more.</summary>
 	private const int _lobbyHuntWords = 6;
 
 	/// <summary>The five word lists hold 2^40 codes: 256 of each word.</summary>
@@ -250,7 +250,7 @@ public static class RuleCode
 			return settings;
 		}
 
-		return ReadFree4All(settings, positions[_lobbyHuntWords]);
+		return ReadPoints(settings, positions[_lobbyHuntWords]);
 	}
 
 	/// <summary>How many values each digit has, the version first.</summary>
@@ -270,7 +270,7 @@ public static class RuleCode
 			_version,
 			(int)settings.Goal,
 			RunSettings.LadderIndex(settings.SkipMedal) - RunSettings.LadderIndex(settings.Goal),
-			settings.TiesCount ? 1 : 0,
+			settings.TiesCount || settings.Goal == HuntMedal.AnyTime ? 1 : 0,
 			EndChoice(settings),
 			LevelChoice(settings),
 			ClockDigit(settings)
@@ -301,7 +301,7 @@ public static class RuleCode
 		return ClockMinutes.Length - start + 1;
 	}
 
-	/// <summary>The sixth word for a multiplayer hunt and the seventh for a Free4All, else nothing.</summary>
+	/// <summary>The sixth word for a multiplayer hunt and the seventh for its points, else nothing.</summary>
 	private static string MultiplayerWords(RunSettings settings)
 	{
 		if (!settings.Multiplayer)
@@ -311,7 +311,7 @@ public static class RuleCode
 
 		string words = Capitalized(_words[_singleplayerWords][MultiplayerState(settings)]);
 
-		return settings.IsFree4All ? words + Capitalized(_words[_lobbyHuntWords][(int)settings.Points]) : words;
+		return settings.ScoresPoints ? words + Capitalized(_words[_lobbyHuntWords][(int)settings.Points]) : words;
 	}
 
 	/// <summary>The word for the rerolls, the clock at the finish and the pause, or nothing while they are the defaults.</summary>
@@ -330,10 +330,16 @@ public static class RuleCode
 		return choice <= 0 ? "" : Capitalized(RuleWords.Attempts[choice - 1]);
 	}
 
-	/// <summary>The rerolls, then the clock at the finish, then whether the pause is allowed.</summary>
+	/// <summary>
+	///     The rerolls, then the clock at the finish, then whether the pause is allowed. What the hunt has no use for
+	///     counts as the default: only a singleplayer hunt stops at the finish, and only on random levels it rerolls.
+	/// </summary>
 	private static int ExtrasState(RunSettings settings)
 	{
-		int state = Index(RerollCounts, settings.Rerolls) * _finishPauses + (int)settings.FinishPause;
+		RunSettings defaults = new();
+		int rerolls = settings.RandomPlaylist && !settings.Multiplayer ? settings.Rerolls : defaults.Rerolls;
+		FinishPause finish = settings.Multiplayer ? defaults.FinishPause : settings.FinishPause;
+		int state = Index(RerollCounts, rerolls) * _finishPauses + (int)finish;
 
 		return state * 2 + (settings.PauseAllowed ? 0 : 1);
 	}
@@ -490,7 +496,8 @@ public static class RuleCode
 
 	private static RunSettings Settings(int[] digits)
 	{
-		RunSettings settings = new() { Goal = (HuntMedal)digits[1], SkipStep = digits[2], TiesCount = digits[3] == 1 };
+		HuntMedal goal = (HuntMedal)digits[1];
+		RunSettings settings = new() { Goal = goal, BonusMedal = goal, SkipStep = digits[2], TiesCount = digits[3] == 1 };
 
 		ReadEnd(settings, digits[4]);
 		ReadLevels(settings, digits[5]);
@@ -516,15 +523,19 @@ public static class RuleCode
 		return settings;
 	}
 
-	/// <summary>The rules as a Free4All with the seventh word's points, or null for a point table there is none of.</summary>
-	private static RunSettings ReadFree4All(RunSettings settings, int points)
+	/// <summary>
+	///     The rules with the seventh word's points, or null for a point table there is none of. Every player hunts for
+	///     themselves, unless a number at the end says how many teams there are or how many players one takes.
+	/// </summary>
+	private static RunSettings ReadPoints(RunSettings settings, int points)
 	{
 		if (!Enum.IsDefined(typeof(PointTable), points))
 		{
 			return null;
 		}
 
-		settings.Mode = MultiplayerMode.Free4All;
+		settings.Teams = 0;
+		settings.TeamSize = 1;
 		settings.Points = (PointTable)points;
 
 		return settings;

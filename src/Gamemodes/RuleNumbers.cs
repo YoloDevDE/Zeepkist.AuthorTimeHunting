@@ -45,7 +45,8 @@ public static class RuleNumbers
 	public static readonly RuleNumber EndLevels = new('L', RuleCode.EndCounts, 999, "", _ => true,
 		settings => settings.EndLevels, (settings, value) => settings.EndLevels = value);
 
-	public static readonly RuleNumber Rerolls = new('R', RuleCode.RerollCounts, 99, "", _ => true,
+	public static readonly RuleNumber Rerolls = new('R', RuleCode.RerollCounts, 99, "",
+		settings => settings.RandomPlaylist && !settings.Multiplayer,
 		settings => settings.Rerolls, (settings, value) => settings.Rerolls = value);
 
 	public static readonly RuleNumber Attempts = new('A', RuleCode.AttemptCounts, 999, "",
@@ -79,10 +80,28 @@ public static class RuleNumbers
 		(settings, value) => settings.UnbeatenMedal = RunSettings.UnbeatenMedals[value - 1]);
 
 	/// <summary>The beaten medal's place in <see cref="RunSettings.BeatenMedals" />, left out for the apex medal.</summary>
-	public static readonly RuleNumber BeatenMedal = new('W', [2], RunSettings.BeatenMedals.Length, "",
+	public static readonly RuleNumber BeatenMedal = new('W', [1], RunSettings.BeatenMedals.Length, "",
 		settings => settings.RandomPlaylist && settings.Pool == LevelPool.Beaten,
 		settings => Array.IndexOf(RunSettings.BeatenMedals, settings.BeatenMedal) + 1,
 		(settings, value) => settings.BeatenMedal = RunSettings.BeatenMedals[value - 1]);
+
+	/// <summary>A number of teams without a size after it lets a team have any number of players.</summary>
+	public static readonly RuleNumber Teams = new('V', [], 64, "", settings => settings.ScoresPoints,
+		settings => settings.Teams, (settings, value) =>
+		{
+			settings.Teams = value;
+			settings.TeamSize = 0;
+		});
+
+	/// <summary>The players a team takes, left out for every player for themselves.</summary>
+	public static readonly RuleNumber TeamSize = new('Z', [], 64, "",
+		settings => settings.ScoresPoints && (settings.Teams > 0 || settings.TeamSize != 1), settings => settings.TeamSize,
+		(settings, value) => settings.TeamSize = value);
+
+	/// <summary>What a level without the record the goal needs is played for, left out for its author time.</summary>
+	public static readonly RuleNumber WithoutRecord = new('Y', [], (int)Gamemodes.WithoutRecord.AnyTime, "",
+		settings => settings.LeavesOutUnrecorded || settings.AnyTimeSetsRecord, settings => (int)settings.WithoutRecord,
+		(settings, value) => settings.WithoutRecord = (WithoutRecord)value);
 
 	/// <summary>1 when levels reported as broken count for the hunt's end.</summary>
 	public static readonly RuleNumber EndCountsBroken = new('E', [], 1, "", settings => settings.EndLevels > 0,
@@ -99,29 +118,31 @@ public static class RuleNumbers
 
 	public static readonly RuleNumber PenaltyOfTimeLeft = new('N', [], _mostPercent, _percent,
 		settings => CostsExtra(settings, PenaltyExtra.TimeLeft), settings => settings.PenaltyPercent,
-		(settings, value) => TakeShare(settings, PenaltyExtra.TimeLeft, value));
+		(settings, value) =>
+		{
+			settings.PenaltyExtra = PenaltyExtra.TimeLeft;
+			settings.PenaltyPercent = value;
+		});
 
-	public static readonly RuleNumber PenaltyOfHuntTime = new('H', [], _mostPercent, _percent,
-		settings => CostsExtra(settings, PenaltyExtra.HuntTime), settings => settings.PenaltyPercent,
-		(settings, value) => TakeShare(settings, PenaltyExtra.HuntTime, value));
+	public static readonly RuleNumber PenaltyOfTimePassed = new('H', [], _mostPercent, _percent,
+		settings => CostsExtra(settings, PenaltyExtra.TimePassed), settings => settings.PenaltyPercent,
+		(settings, value) =>
+		{
+			settings.PenaltyExtra = PenaltyExtra.TimePassed;
+			settings.PenaltyPercent = value;
+		});
 
 	/// <summary>All of them, in the order a rule code lists them.</summary>
 	public static readonly RuleNumber[] All =
 	[
 		TimeLimit, Penalty, TimeGain, TimeCap, FreeSkips, EndTargets, EndLevels, Rerolls, Attempts, SnipeWindow,
 		LevelTime, LevelTimeCap, QuotaShare, QuotaPlayers, UnbeatenMedal, EndCountsBroken, PenaltyMedal,
-		PenaltyOfTimeLeft, PenaltyOfHuntTime, BeatenMedal
+		PenaltyOfTimeLeft, PenaltyOfTimePassed, BeatenMedal, WithoutRecord, Teams, TeamSize
 	];
 
 	private static bool CostsExtra(RunSettings settings, PenaltyExtra extra)
 	{
 		return settings.Timed && settings.PenaltyExtra == extra;
-	}
-
-	private static void TakeShare(RunSettings settings, PenaltyExtra extra, int percent)
-	{
-		settings.PenaltyExtra = extra;
-		settings.PenaltyPercent = percent;
 	}
 
 	private static bool Advances(RunSettings settings, LevelAdvance advance)

@@ -67,11 +67,13 @@ public class ModServices
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
 		Watch = new CommunityWatch(GameState);
-		CommunityOverlay = new CommunityOverlay(Watch, Medals);
+		Finishes = new FinishWatch(Watch);
+		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
 		FrameCost = new FrameCost([
-			QuickEditPicker, RunOverlay, LevelCard, AdjustUi, HudSimulate, QuickEdit, CommunityOverlay, LevelSummary, Recap,
+			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, AdjustUi, HudSimulate, QuickEdit, LevelSummary,
+			Recap,
 			Break, Menu,
 			Loading, Recovery, ResumePrompt, LobbySetup, Overhaul, DevOverlay
 		]);
@@ -96,6 +98,9 @@ public class ModServices
 
 	/// <summary>What the lobby's Community Medal Hunt says on its server message, read for the HUD.</summary>
 	public CommunityWatch Watch { get; }
+
+	/// <summary>Who in that hunt is past the finish.</summary>
+	public FinishWatch Finishes { get; }
 
 	public CommunityOverlay CommunityOverlay { get; }
 
@@ -137,8 +142,14 @@ public class ModServices
 	/// <summary>The host's window while a Community Medal Hunt's lobby is set up.</summary>
 	public LobbySetupPanel LobbySetup { get; } = new();
 
+	/// <summary>The teams of the multiplayer hunt the player hosts.</summary>
+	public TeamRoster Roster { get; } = new();
+
 	/// <summary>The singleplayer run being hunted, or null. A Community Hunt is never one.</summary>
 	public AthController SoloRun { get; private set; }
+
+	/// <summary>The hunt's own hotkeys, for its buttons and for Autoskip and Autorespawn.</summary>
+	public HuntHotkeys HuntHotkeys { get; } = new();
 
 	public RunOverlay RunOverlay { get; }
 
@@ -283,20 +294,28 @@ public class ModServices
 		Menu.Visible = false;
 		ResumePrompt.Hide();
 		Results.Close();
+
+		if (!Recap.ShowsPast)
+		{
+			return;
+		}
+
+		Recap.Close();
 	}
 
 	/// <summary>
 	///     The level pool for a new hunt: for a random hunt on any level, the one prepared ahead, whose first level is
-	///     already downloaded, and a fresh one is prepared for the hunt after it. Other pools, and a hunt on a fixed
-	///     playlist, start cold.
+	///     already downloaded, and a fresh one is prepared for the hunt after it. Other pools, repeats, a hunt for
+	///     records and one on a fixed playlist start cold.
 	/// </summary>
 	public RandomLevelService CreateRandomLevelService(RunSettings settings)
 	{
-		LevelPool pool = settings.Pool;
+		bool prepared = settings.RandomPlaylist && settings.Pool == LevelPool.Any && settings.RejectDuplicateLevels
+		                && !settings.NeedsRecordTimes;
 
-		if (pool != LevelPool.Any || !settings.RandomPlaylist)
+		if (!prepared)
 		{
-			return new RandomLevelService(GraphQL, LocalLevelCache, pool, settings.PoolMedal);
+			return new RandomLevelService(GraphQL, LocalLevelCache, settings);
 		}
 
 		RandomLevelService levels = _preparedLevels ?? AnyLevels();
@@ -318,7 +337,7 @@ public class ModServices
 
 	private RandomLevelService AnyLevels()
 	{
-		return new RandomLevelService(GraphQL, LocalLevelCache, LevelPool.Any, HuntMedal.Author);
+		return new RandomLevelService(GraphQL, LocalLevelCache, new RunSettings());
 	}
 
 	private async Task PrepareAsync(RandomLevelService levels)

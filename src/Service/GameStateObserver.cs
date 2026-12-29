@@ -124,6 +124,22 @@ public class GameStateObserver
 		}
 	}
 
+	/// <summary>Whether the local player drove through the finish on this attempt, with or without every checkpoint.</summary>
+	public static bool HasFinished
+	{
+		get
+		{
+			GameMaster master = Master;
+
+			if (master == null || master.playerResults == null || master.playerResults.Count == 0)
+			{
+				return false;
+			}
+
+			return master.playerResults[0].time > 0f;
+		}
+	}
+
 	/// <summary>How many checkpoints the level has. The finish is not one of them.</summary>
 	public static int CheckpointCount
 	{

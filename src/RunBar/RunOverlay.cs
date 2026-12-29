@@ -70,13 +70,16 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>How long the clock takes to move up for the lower line, and back.</summary>
 	private const float _liftSeconds = 0.3f;
 
-	/// <summary>How big the word in front of the snipe window's time is, as a share of its digits.</summary>
-	private const float _snipeWordSize = 0.75f;
-
 	private const string _snipeWord = "SNIPE";
 
 	/// <summary>How big the light in front of the clock is, as a share of its digits.</summary>
 	private const float _lightShare = 0.48f;
+
+	/// <summary>How small a message in segments may get to fit its line; a longer one is written in the font.</summary>
+	private const float _smallestSegments = 0.6f;
+
+	/// <summary>How often the clock switches between yellow and green at half time, per second.</summary>
+	private const float _halfTimeBlinks = 2f;
 
 	/// <summary>How often a paused clock blinks, per second.</summary>
 	private const float _pauseBlinks = 1.5f;
@@ -218,27 +221,50 @@ public class RunOverlay : IZeepGUIDrawer
 	{
 		if (RunMessage.Shown)
 		{
-			UiText.Draw(gui, RunMessage.Text, RunMessage.Colour, rect, digits, 0.5f);
+			DrawMessage(gui, rect, digits);
 			return;
 		}
 
 		DrawSnipe(gui, view, rect, digits);
 	}
 
-	/// <summary>The run's time with its light in front, <paramref name="digits" /> tall and centered in the line.</summary>
+	/// <summary>
+	///     The message in segments like the clock's, or in the font if it has other characters, like a player's name can,
+	///     or is so long that segments would get too small to read.
+	/// </summary>
+	private static void DrawMessage(ImGui gui, ImRect rect, float digits)
+	{
+		string text = RunMessage.Text;
+		float fit = Mathf.Min(1f, rect.W / Mathf.Max(1f, UiSegmentLetters.Width(text, digits)));
+
+		if (fit < _smallestSegments || !UiSegmentLetters.CanWrite(text))
+		{
+			UiText.Draw(gui, text, RunMessage.Colour, rect, digits, 0.5f);
+			return;
+		}
+
+		UiSegmentLetters.Draw(gui, rect, text, RunMessage.Colour, digits * fit);
+	}
+
+	/// <summary>
+	///     The run's time, <paramref name="digits" /> tall and centered in the line, its light in front of it.
+	/// </summary>
 	private static void DrawTime(ImGui gui, RunHudView view, ImRect rect, float digits)
 	{
 		float light = digits * _lightShare;
 		float gap = gui.Style.Layout.InnerSpacing;
-		float text = Mathf.Min(UiSegments.Width(view.TimeLeft, digits), rect.W - light - gap);
-		float x = rect.X + (rect.W - light - gap - text) * 0.5f;
+		float text = Mathf.Min(UiSegments.Width(view.TimeLeft, digits), rect.W - (light + gap) * 2f);
+		float x = rect.Center.x - text * 0.5f;
 
-		DrawLive(gui, new ImRect(x, rect.Y, light, rect.H), view);
-		UiSegments.Draw(gui, new ImRect(x + light + gap, rect.Y + (rect.H - digits) * 0.5f, text, digits),
+		DrawLive(gui, new ImRect(x - gap - light, rect.Y, light, rect.H), view);
+		UiSegments.Draw(gui, new ImRect(x, rect.Y + (rect.H - digits) * 0.5f, text, digits),
 			view.TimeLeft, ClockColour(view), Color.Style.Surface.Segment);
 	}
 
-	/// <summary>"SNIPE 0:18" in red, <paramref name="digits" /> tall and centered in the line. Nothing while no window is open.</summary>
+	/// <summary>
+	///     "SNIPE 0:18" in red segments like a message, <paramref name="digits" /> tall or as small as the line needs.
+	///     Nothing while no window is open.
+	/// </summary>
 	private static void DrawSnipe(ImGui gui, RunHudView view, ImRect rect, float digits)
 	{
 		if (view.SnipeLeft == null)
@@ -246,14 +272,15 @@ public class RunOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		float size = digits * _snipeWordSize;
 		float gap = gui.Style.Layout.InnerSpacing * 2f;
-		float word = UiText.Width(gui, _snipeWord, size);
-		float time = UiSegments.Width(view.SnipeLeft, digits);
+		float natural = UiSegmentLetters.Width(_snipeWord, digits) + UiSegments.Width(view.SnipeLeft, digits);
+		float size = digits * Mathf.Min(1f, (rect.W - gap) / Mathf.Max(1f, natural));
+		float word = UiSegmentLetters.Width(_snipeWord, size);
+		float time = UiSegments.Width(view.SnipeLeft, size);
 		float x = rect.Center.x - (word + gap + time) * 0.5f;
 
-		UiText.Draw(gui, _snipeWord, Color.Style.Status.Alert, new ImRect(x, rect.Y, word, rect.H), size, 0f);
-		UiSegments.Draw(gui, new ImRect(x + word + gap, rect.Center.y - digits * 0.5f, time, digits), view.SnipeLeft,
+		UiSegmentLetters.Draw(gui, new ImRect(x, rect.Y, word, rect.H), _snipeWord, Color.Style.Status.Alert, size);
+		UiSegments.Draw(gui, new ImRect(x + word + gap, rect.Center.y - size * 0.5f, time, size), view.SnipeLeft,
 			Color.Style.Status.Alert, Color.Style.Surface.Segment);
 	}
 
@@ -545,8 +572,8 @@ public class RunOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A paused clock blinks yellow, so a stopped hour cannot be mistaken for a running one. A run that is over
-	///     keeps its zero, dimmed.
+	///     A paused clock blinks yellow, so a stopped hour cannot be mistaken for a running one. At half time it blinks
+	///     yellow and green. A run that is over keeps its zero, dimmed.
 	/// </summary>
 	private static Color32 ClockColour(RunHudView view)
 	{
@@ -555,12 +582,19 @@ public class RunOverlay : IZeepGUIDrawer
 			return Color.Style.Text.Muted;
 		}
 
-		if (!view.Paused)
+		if (view.Paused)
 		{
-			return view.TimeColour;
+			return Color32.Lerp(Color.Style.Status.Close, Color.Style.Surface.Track, PauseBlink());
 		}
 
-		return Color32.Lerp(Color.Style.Status.Close, Color.Style.Surface.Track, PauseBlink());
+		return RunMessage.ShowsHalfTime ? HalfTimeColour() : view.TimeColour;
+	}
+
+	private static Color32 HalfTimeColour()
+	{
+		bool yellow = Time.unscaledTime * _halfTimeBlinks % 1f < 0.5f;
+
+		return yellow ? Color.Style.Status.Close : Color.Style.Status.Positive;
 	}
 
 	/// <summary>0 lit, 1 dark, swinging between them <see cref="_pauseBlinks" /> times a second.</summary>

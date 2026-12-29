@@ -74,6 +74,11 @@ public abstract class MasterState : StateBase
 	{
 	}
 
+	/// <summary>The player became the host of a lobby with a hunt in it. Only the state of such a lobby runs it on.</summary>
+	public virtual void OnCommunityTakeOverRequested()
+	{
+	}
+
 	public virtual void OnRestartRequested()
 	{
 		OnStartRequested();

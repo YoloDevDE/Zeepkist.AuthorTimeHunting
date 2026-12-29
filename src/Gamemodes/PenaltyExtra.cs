@@ -11,6 +11,6 @@ public enum PenaltyExtra
 	/// <summary>A share of what the clock has left.</summary>
 	TimeLeft,
 
-	/// <summary>A share of the hunt's time limit.</summary>
-	HuntTime
+	/// <summary>A share of the time the hunt has run so far, time gained or not.</summary>
+	TimePassed
 }

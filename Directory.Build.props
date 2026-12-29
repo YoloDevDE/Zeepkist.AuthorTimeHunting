@@ -27,7 +27,7 @@
         -->
         <MinVerTagPrefix>v</MinVerTagPrefix>
 
-        <!-- Local test of the next build. Remove before the v3.0.2 tag. -->
+        <!-- The beta of 3.1.0, lower so the release wins over it. Remove before the v3.1.0 tag. -->
         <MinVerVersionOverride>3.0.2</MinVerVersionOverride>
 
         <!-- Required for file:line stack traces -->

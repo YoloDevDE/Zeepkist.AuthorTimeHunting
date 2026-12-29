@@ -27,6 +27,12 @@ public class GamemodeLibrary
 	/// <summary>The saved setups, in the order they were first saved.</summary>
 	public IReadOnlyList<SavedGamemode> All => _saved;
 
+	/// <summary>The name these rules are saved under, or null when they are not.</summary>
+	public string NameOf(string code)
+	{
+		return _saved.Find(saved => saved.Code == code)?.Name;
+	}
+
 	/// <summary>Saves a code under a name. One saved under the same name before is replaced, in its place.</summary>
 	public void Save(string name, string code)
 	{

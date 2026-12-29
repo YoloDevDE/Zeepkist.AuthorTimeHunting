@@ -192,6 +192,9 @@ public class Level
 	/// <summary>In a Community Medal Hunt, someone in the lobby took the target: it counts as taken for the player too.</summary>
 	public bool TakenByTeam { get; set; }
 
+	/// <summary>What leaving the level cost the lobby in a multiplayer hunt: Free, Failed for the penalty, else Unknown.</summary>
+	public LevelStatus LobbySkip { get; set; } = LevelStatus.Unknown;
+
 	/// <summary>The most players in the lobby while the level was raced; 0 outside a multiplayer hunt.</summary>
 	public int LobbySize { get; set; }
 
@@ -244,7 +247,7 @@ public class Level
 				return LevelStatus.Failed;
 			}
 
-			return LevelStatus.Unknown;
+			return LobbySkip;
 		}
 	}
 

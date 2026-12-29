@@ -7,7 +7,9 @@ public enum HudTarget
 	LevelCard,
 	Medals,
 	Splits,
+	TeamPanel,
 	Stopwatch,
+	StartBanner,
 	GameLevelName,
 	LiveRanking
 }

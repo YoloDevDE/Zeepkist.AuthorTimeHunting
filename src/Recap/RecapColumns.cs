@@ -31,6 +31,9 @@ public class RecapColumns
 	/// <summary>The recap just opened: the page's first widget takes the focus.</summary>
 	private bool _focusContent;
 
+	/// <summary>Show Recap was pressed: once the menu is back, its button takes the focus again.</summary>
+	private bool _refocusShow;
+
 	private RunReportView _report;
 
 	public RecapColumns(ResultsScreen results)
@@ -72,8 +75,8 @@ public class RecapColumns
 	}
 
 	/// <summary>
-	///     When and what the run was and what it came to, Share, Copy Code, and Back while a level or a trophy's levels are open:
-	///     they stay here while the page scrolls.
+	///     When and what the run was and what it came to, Show Recap, Share, Copy Code, and Back while a level or a
+	///     trophy's levels are open: they stay here while the page scrolls.
 	/// </summary>
 	private void DrawSide(ImGui gui, ImRect side)
 	{
@@ -85,9 +88,31 @@ public class RecapColumns
 		UiText.Draw(gui, _report.Kicker, Color.Style.Text.Muted, rows.Row(1f), text, 0f);
 		UiText.Draw(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, rows.Row(1.2f), text * 1.2f, 0f);
 		rows.Space(1f);
+		DrawShowRecap(gui, rows.Row(_backRows));
+		rows.Space(0.4f);
 		DrawActions(gui, rows.Row(_backRows));
 		rows.Space(0.4f);
 		DrawBack(gui, rows.Row(_backRows));
+	}
+
+	/// <summary>Plays the run's recap again, trophies first, as it came up after the run.</summary>
+	private void DrawShowRecap(ImGui gui, ImRect rect)
+	{
+		bool pressed = UiWidgets.IconButton(gui, rect, UiIcon.Trophy, "Show Recap", Color.Style.Action.Resume);
+
+		if (_refocusShow)
+		{
+			_refocusShow = false;
+			UiFocus.FocusLast();
+		}
+
+		if (!pressed)
+		{
+			return;
+		}
+
+		_refocusShow = true;
+		Plugin.Instance.Services.Recap.ShowPast(_report);
 	}
 
 	private void DrawActions(ImGui gui, ImRect row)

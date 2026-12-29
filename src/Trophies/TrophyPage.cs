@@ -13,12 +13,11 @@ using UnityEngine;
 namespace AuthorTimeHunting.Trophies;
 
 /// <summary>
-///     The ATH Menu's Trophies page: every trophy there is as a <see cref="TrophyCard" />, rarest tier first, laid
-///     out like a card collection, searched, filtered and sorted by its <see cref="TrophyFilter" />, and on the right the card under
-///     the pointer or the focus in big. A mythic trophy
-///     shows its back until it is earned. Under the trophies, the stats over every hunt. The whole collection can be
-///     shared: a picture of every earned trophy beside its progress, into the clipboard. Opening the page clears the
-///     rail's badge.
+///     The ATH Menu's Trophies page: every trophy there is as a <see cref="TrophyCard" />, laid out like a card
+///     collection, searched, filtered, grouped and sorted by its <see cref="TrophyFilter" />, and on the right the card
+///     under the pointer or the focus in big. A mythic trophy shows its back until it is earned. Under the
+///     trophies, the stats over every hunt. The whole collection can be shared: a picture of every earned trophy beside
+///     its progress, into the clipboard. Opening the page clears the rail's badge.
 /// </summary>
 public class TrophyPage
 {
@@ -51,6 +50,9 @@ public class TrophyPage
 
 	private TrophyCabinet _cabinet;
 
+	/// <summary>Whether the filters stand open over the cards. Closed each time the page opens.</summary>
+	private bool _filtersOpen;
+
 	/// <summary>The trophy shown big: the one last under the pointer or the focus.</summary>
 	private TrophyKind _pointed;
 
@@ -69,6 +71,7 @@ public class TrophyPage
 	public void Refresh()
 	{
 		_cabinet = Plugin.Instance.Services.Trophies;
+		_filtersOpen = false;
 		_fresh.Clear();
 		_fresh.UnionWith(_cabinet.Records.Where(record => record.Count > record.Seen).Select(record => record.Title));
 
@@ -103,6 +106,7 @@ public class TrophyPage
 
 		gui.AddLayoutRectWithSpacing(width, header);
 		DrawSearch(gui, top);
+		DrawFilterButton(gui, top);
 		gui.Canvas.PushClipRect(new ImRect(view.X, view.Y, view.W, view.H - band));
 
 		try
@@ -122,16 +126,12 @@ public class TrophyPage
 	}
 
 	/// <summary>
-	///     The search, between the count and Share. It is drawn before the cards: what it is typed into would lose the
+	///     The search, between the count and the filter button. It is drawn before the cards: what it is typed into would lose the
 	///     keyboard if the number of cards before it changed.
 	/// </summary>
 	private void DrawSearch(ImGui gui, ImRect row)
 	{
-		float width = row.W * _searchShare;
-		ImRect field = new(row.Right - row.W * _shareButtonShare - gui.Style.Layout.InnerSpacing - width, row.Y, width,
-			row.H);
-
-		if (!_filter.DrawSearch(gui, field))
+		if (!_filter.DrawSearch(gui, SearchField(gui, row)))
 		{
 			return;
 		}
@@ -139,13 +139,46 @@ public class TrophyPage
 		Arrange();
 	}
 
+	private static ImRect SearchField(ImGui gui, ImRect row)
+	{
+		float width = row.W * _searchShare;
+
+		return new ImRect(FilterButton(gui, row).X - gui.Style.Layout.InnerSpacing - width, row.Y, width, row.H);
+	}
+
+	private static ImRect FilterButton(ImGui gui, ImRect row)
+	{
+		float right = row.Right - row.W * _shareButtonShare - gui.Style.Layout.InnerSpacing;
+
+		return new ImRect(right - row.H, row.Y, row.H, row.H);
+	}
+
 	/// <summary>
-	///     The filters, every group's cards under its heading, then the stats, which no search is for; cut off under
+	///     Opens and closes the filters: gray, and blue while they are open or leave trophies out. They open at the top
+	///     of the page, so it scrolls there.
+	/// </summary>
+	private void DrawFilterButton(ImGui gui, ImRect row)
+	{
+		bool lit = _filtersOpen || _filter.NarrowsByChoice;
+		Color32 color = lit ? Color.Style.Action.Skip : Color.Style.Text.Muted;
+
+		if (!UiWidgets.GlyphButton(gui, FilterButton(gui, row), UiIcon.Sliders, color, true))
+		{
+			return;
+		}
+
+		_filtersOpen = !_filtersOpen;
+		gui.SetScrollOffset(Vector2.zero);
+	}
+
+	/// <summary>
+	///     The filters while they are open, every group's cards under its heading, then the stats, which no search is for; cut off under
 	///     the header, which stays on top.
 	/// </summary>
 	private void DrawGrid(ImGui gui, float width)
 	{
-		UiBlock.Draw(gui, width, () => DrawFilter(gui));
+		DrawFilters(gui, width);
+		DrawReveal(gui, width);
 
 		foreach ((string header, Color32 color, List<TrophyKind> kinds) in _groups)
 		{
@@ -161,6 +194,28 @@ public class TrophyPage
 		DrawStats(gui, width);
 	}
 
+	/// <summary>Reveal Mythics, once a mythic is earned. The search finds one by its name only while it is revealed.</summary>
+	private void DrawReveal(ImGui gui, float width)
+	{
+		if (Earned().All(kind => kind.Tier != TrophyTier.Mythic)
+		    || !MythicSwitch.Draw(gui, gui.AddLayoutRectWithSpacing(width, UiMetrics.ButtonHeight(gui))))
+		{
+			return;
+		}
+
+		Arrange();
+	}
+
+	private void DrawFilters(ImGui gui, float width)
+	{
+		if (!_filtersOpen)
+		{
+			return;
+		}
+
+		UiBlock.Draw(gui, width, () => DrawFilter(gui));
+	}
+
 	private void DrawFilter(ImGui gui)
 	{
 		if (!_filter.DrawChoices(gui))
@@ -171,7 +226,7 @@ public class TrophyPage
 		Arrange();
 	}
 
-	/// <summary>Puts the trophies the filter shows into their groups: tier by tier, or all in one in any other order.</summary>
+	/// <summary>Puts the trophies the filter shows into their groups: tier by tier, or all in one.</summary>
 	private void Arrange()
 	{
 		List<TrophyKind> kinds = _filter.Apply(TrophyCatalog.Collectible, _cabinet);
@@ -186,7 +241,7 @@ public class TrophyPage
 			return;
 		}
 
-		_pointed = kinds.Contains(_pointed) ? _pointed : kinds[0];
+		_pointed = kinds.Contains(_pointed) ? _pointed : _groups[0].Kinds[0];
 	}
 
 	/// <summary>
@@ -196,8 +251,7 @@ public class TrophyPage
 	private void DrawHeader(ImGui gui, ImRect row)
 	{
 		float button = row.W * _shareButtonShare;
-
-		float count = row.W * (1f - _shareButtonShare - _searchShare) - gui.Style.Layout.InnerSpacing * 2f;
+		float count = SearchField(gui, row).X - gui.Style.Layout.InnerSpacing - row.X;
 
 		UiText.Left(gui, _total, Color.Style.Text.Muted, new ImRect(row.X, row.Y, count - row.H, row.H));
 		DrawReset(gui, new ImRect(row.X + count - row.H, row.Y, row.H, row.H));

@@ -73,6 +73,30 @@ public class CommunityLineup
 		NextIndex = index;
 	}
 
+	/// <summary>
+	///     A new host takes over the level the last one had waiting, and asks GTR for the records only the last host
+	///     knew.
+	/// </summary>
+	public async void CarryOn()
+	{
+		List<OnlineZeeplevel> lobby = ZeepkistNetwork.CurrentLobby.Playlist;
+		int next = Ctx.PlaylistIndex + 1;
+
+		if (Ctx.Settings.RandomPlaylist && next < lobby.Count)
+		{
+			Hold(lobby[next], next);
+		}
+
+		try
+		{
+			await _community.RandomLevels.Playable(lobby);
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"CommunityLineup: Could not look up the levels' records: {ex.Message}\n{ex.StackTrace}");
+		}
+	}
+
 	/// <summary>Makes sure a level waits after the one being raced, so the game's own skip lands on a fresh one.</summary>
 	public async void Prepare()
 	{

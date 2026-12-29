@@ -70,6 +70,9 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>How tall the content came out last frame; the window is sized to it.</summary>
 	private float _contentHeight;
 
+	/// <summary>The changes since the window opened, for Undo and Redo.</summary>
+	private HudHistory _history;
+
 	/// <summary>The hunt on the HUD before the HUD Editor took its place, and whether its bar and card showed.</summary>
 	private IHuntRun _hunt;
 
@@ -77,6 +80,9 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 	/// <summary>Whether the window is folded down to one button, so the HUD behind it can be seen.</summary>
 	private bool _minimized;
+
+	/// <summary>Whether the window goes back on top of the others the next time it is drawn.</summary>
+	private bool _raise;
 
 	private bool _mouseOverWindow;
 
@@ -132,6 +138,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		_sample.Tick(Plugin.Instance.Services.Sounds);
 		ShowGameLevelName();
+		FollowChanges(gui);
 
 		if (Plugin.Instance.Services.LevelSummary.Visible)
 		{
@@ -159,6 +166,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		return Visible && _rect.Contains(pointer);
 	}
 
+	/// <summary>Back on top of the other windows, for one that just appeared over it.</summary>
+	public void Raise()
+	{
+		_raise = true;
+	}
+
 	/// <summary>Puts the made-up hunt on the HUD in place of the one there, and the window beside it.</summary>
 	public void Open(bool backToMenu)
 	{
@@ -178,6 +191,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		services.ShowHunt(_sample);
 		services.LevelCard.Visible = true;
 		_minimized = false;
+		_history = new HudHistory();
 		Visible = true;
 		Logger.LogInfo("AdjustUiWindow: Opened.");
 	}
@@ -296,6 +310,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 			ImWindowAnchor.MiddleLeft);
 		bool open = true;
 
+		if (_raise)
+		{
+			_raise = false;
+			gui.WindowManager.RequestFocus(gui.GetControlId(_windowTitle.AsSpan()));
+		}
+
 		_rect = rect;
 		ImStyleWindow style = UiWindow.Translucent(gui);
 		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
@@ -365,10 +385,54 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	{
 		UiText.Paragraph(gui, _intro, Color.Style.Text.Muted);
 		DrawShowSimulate(gui);
+		DrawUndo(gui);
 		gui.AddSpacing();
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), QuickEditHeading());
 		Plugin.Instance.Services.QuickEdit.DrawPanel(gui);
 		DrawGoBack(gui);
+	}
+
+	/// <summary>Keeps each change for Undo, a drag or a typed number once it is let go. Ctrl+Z and Ctrl+Y work too.</summary>
+	private void FollowChanges(ImGui gui)
+	{
+		if (Input.GetMouseButton(0) || UiFocus.Typing(gui))
+		{
+			return;
+		}
+
+		_history.Follow();
+
+		if (!Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+		{
+			return;
+		}
+
+		if (Input.GetKeyDown(KeyCode.Z))
+		{
+			_history.Undo();
+		}
+
+		if (Input.GetKeyDown(KeyCode.Y))
+		{
+			_history.Redo();
+		}
+	}
+
+	private void DrawUndo(ImGui gui)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Undo, "Undo", Color.Style.Action.Skip,
+			    _history.CanUndo))
+		{
+			_history.Undo();
+		}
+
+		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Redo, "Redo", Color.Style.Action.Skip,
+			    _history.CanRedo))
+		{
+			_history.Redo();
+		}
 	}
 
 	private static void DrawShowSimulate(ImGui gui)

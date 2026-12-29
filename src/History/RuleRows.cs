@@ -24,7 +24,19 @@ public static class RuleRows
 
 	private static string Target(RunSettings settings)
 	{
-		return settings.TiesCount ? settings.GoalName : $"{settings.GoalName}, ties lose";
+		string ties = GamemodeRules.Ties(settings) == null ? "" : ", ties lose";
+
+		return settings.GoalName + WithoutRecord(settings) + ties;
+	}
+
+	private static string WithoutRecord(RunSettings settings)
+	{
+		if (settings.AnyTimeSetsRecord)
+		{
+			return ", any time if none";
+		}
+
+		return settings.LeavesOutUnrecorded ? ", records only" : "";
 	}
 
 	private static string Clock(RunSettings settings)

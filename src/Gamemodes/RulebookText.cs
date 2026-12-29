@@ -38,7 +38,8 @@ public static class RulebookText
 			HuntMedal.Author => "Beat the **author time** to win a level: the time its builder drove to publish it.",
 			HuntMedal.Expert => "Beat the **expert medal** to win a level. GTR sets it a step above the author time.",
 			HuntMedal.Apex => "Beat the **apex medal** to win a level: the top medal GTR sets, above the expert medal.",
-			HuntMedal.WorldRecord => "Beat the **world record** to win a level: the fastest time anyone has driven.",
+			HuntMedal.WorldRecord => "Beat the **world record** to win a level: the fastest time anyone has driven."
+			                         + (settings.AnyTimeSetsRecord ? " Where there is none yet, any finish wins it." : ""),
 			HuntMedal.AnyTime => "**Finish** a level to win it. The time does not matter.",
 			_ => $"Beat the **{Keyword(settings.Goal)}** to win a level."
 		};

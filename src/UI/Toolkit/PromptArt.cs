@@ -36,9 +36,13 @@ public class PromptArt : IDisposable
 
 	private readonly AthImage _wheel = new("AuthorTimeHunting.Prompts.Wheel.png");
 
+	private readonly AthImage _y = new("AuthorTimeHunting.Prompts.XboxY.png");
+
 	public Texture2D A => _a.Texture;
 
 	public Texture2D B => _b.Texture;
+
+	public Texture2D Y => _y.Texture;
 
 	/// <summary>The d-pad with left and right lit.</summary>
 	public Texture2D Dpad => _dpad.Texture;
@@ -85,6 +89,7 @@ public class PromptArt : IDisposable
 		_leftStick.Dispose();
 		_rightStick.Dispose();
 		_wheel.Dispose();
+		_y.Dispose();
 		_leftBumper.Dispose();
 		_rightBumper.Dispose();
 		_keyQ.Dispose();

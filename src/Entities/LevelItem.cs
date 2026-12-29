@@ -26,6 +26,9 @@ public class LevelItem
 	/// <summary>When the level went up on the workshop. Only the GraphQL backend knows it.</summary>
 	public DateTime? CreatedAt { get; set; }
 
+	/// <summary>Whether GTR was asked for the level's records, so a 0 means there is none.</summary>
+	public bool RecordsKnown { get; set; }
+
 	/// <summary>The fastest time anyone has driven here, 0 when it was not looked up or there is none.</summary>
 	public float WorldRecordTime { get; set; }
 

@@ -25,6 +25,12 @@ public class LevelSummaryView
 
 	public string Name { get; private set; }
 
+	/// <summary>The code of the hunt's rules, or null while it is not known.</summary>
+	public string RuleCode { get; private set; }
+
+	/// <summary>The name the player saved these rules under, or null when they did not.</summary>
+	public string SavedName { get; private set; }
+
 	/// <summary>What <see cref="LevelThumbnails" /> needs to find the picture.</summary>
 	public string Uid { get; private set; }
 
@@ -87,30 +93,34 @@ public class LevelSummaryView
 
 	/// <summary>
 	///     A player's level in a Community Medal Hunt: their own level, under the team's medals, golds and penalties
-	///     and the hunt's clock as its server message has them. Without a message, the player's own run.
+	///     and the hunt's clock as its server message has them, and <paramref name="penaltiesBefore" /> from before the
+	///     level. Without a message, the player's own run.
 	/// </summary>
-	public static LevelSummaryView FromCommunity(AthCtx ctx, CommunityMessage message, TimeSpan clock)
+	public static LevelSummaryView FromCommunity(AthCtx ctx, CommunityMessage message, TimeSpan clock,
+		int penaltiesBefore)
 	{
-		LevelSummaryView view = From(ctx);
+		LevelSummaryView view = From(ctx, message?.RuleCode);
 
 		if (view == null || message == null)
 		{
 			return view;
 		}
 
+		bool penalized = ctx.CurrentLevel.LobbySkip == LevelStatus.Failed;
+
 		view.AuthorMedals = message.TeamScore;
 		view.AuthorMedalsBefore = message.TeamScore - (ctx.CurrentLevel.TakenByTeam ? 1 : 0);
 		view.GoldMedals = message.Golds;
 		view.GoldMedalsBefore = message.Golds;
-		view.Penalties = message.Penalties;
-		view.PenaltiesBefore = message.Penalties;
+		view.Penalties = penaltiesBefore + (penalized ? 1 : 0);
+		view.PenaltiesBefore = penaltiesBefore;
 		view.TimeLeftMs = clock.TotalMilliseconds;
-		view.TimeChangeMs = 0d;
+		view.TimeChangeMs = penalized ? -ctx.PenaltyOf(ctx.CurrentLevel) : 0d;
 
 		return view;
 	}
 
-	public static LevelSummaryView From(AthCtx ctx)
+	public static LevelSummaryView From(AthCtx ctx, string ruleCode)
 	{
 		Level level = ctx?.CurrentLevel;
 
@@ -124,6 +134,8 @@ public class LevelSummaryView
 		LevelSummaryView view = new()
 		{
 			Name = level.Name,
+			RuleCode = ruleCode,
+			SavedName = Plugin.Instance.Services.SavedGamemodes.NameOf(ruleCode),
 			Uid = level.LevelUid,
 			ByAuthor = $"by {level.Author}",
 			Status = status,
@@ -133,7 +145,7 @@ public class LevelSummaryView
 			TargetName = ctx.Settings.GoalName,
 			Goal = ctx.Settings.Goal,
 			SkipMedal = ctx.Settings.SkipMedal,
-			Attempts = UiNumbers.Text(level.Attempt),
+			Attempts = ctx.Settings.AttemptsText(level.Attempt),
 			Crashes = UiNumbers.Text(level.Crashes),
 			TimeHere = level.GetPlayDuration().ToFormattedString(),
 			Levels = NewestFirst(ctx.Levels),
@@ -156,6 +168,12 @@ public class LevelSummaryView
 		bool beaten = delta <= 0d;
 
 		view.Best = TimeFormatter.FormatTime(level.PersonalBestTime);
+
+		if (level.TargetTime >= TimeFormatter.NoLimit)
+		{
+			return view;
+		}
+
 		view.TargetDeltaLabel = ctx.Settings.GoalName + (beaten ? " beaten by" : " missed by");
 		view.TargetDelta = TimeFormatter.FormatDelta(delta);
 		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;

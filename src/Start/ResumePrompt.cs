@@ -44,7 +44,7 @@ public class ResumePrompt : IZeepGUIDrawer
 	/// <summary>How much more room the panel leaves inside its edge than the menu's margin.</summary>
 	private const float _padding = 1.5f;
 
-	private const string _resumeCaption = "Pick up where you left off.";
+	private const string _resumeCaption = "Hold to pick up where you left off.";
 	private const string _stopCaption = "Ends the run, keeps it in History and shows its recap.";
 	private const string _trashCaption = "Hold to throw the run away: no History, no trophies, no stats.";
 	private const string _laterCaption = "Asks again on the next menu or lobby.";
@@ -202,8 +202,8 @@ public class ResumePrompt : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Resume filled, as the choice that says "start here", Stop, Trash and Later beside it. Trash only acts once
-	///     held. Returns what the one pointed at does.
+	///     Resume filled, as the choice that says "start here", Stop, Trash and Later beside it. Resume and Trash only act
+	///     once held. Returns what the one pointed at does.
 	/// </summary>
 	private string DrawChoices(ImGui gui, ModServices services, ImRect row)
 	{
@@ -214,7 +214,8 @@ public class ResumePrompt : IZeepGUIDrawer
 		string caption = Pointed(gui, stop, _stopCaption) ?? Pointed(gui, trash, _trashCaption)
 			?? Pointed(gui, later, _laterCaption) ?? _resumeCaption;
 
-		if (UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume", Color.Style.Action.Resume))
+		if (UiHold.Button(gui, resume, "Hold Resume to resume the hunt", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume", Color.Style.Action.Resume)))
 		{
 			_offered = false;
 			AthRequests.Resume();

@@ -17,6 +17,6 @@ public class TeamRow
 	/// <summary>The best time on the level being raced, or 0 for none.</summary>
 	public float Best { get; set; }
 
-	/// <summary>How long the attempt being driven has run, or 0 while not driving.</summary>
+	/// <summary>How long the attempt being driven has run, or 0 while not driving and in the finish.</summary>
 	public float Running { get; set; }
 }

@@ -21,7 +21,8 @@ public static class ShareText
 			$"**{report.AuthorMedals}x** {report.TargetName}{SkipMedals(report)} - **{report.Penalties}x** penalty",
 			$"Driven {Row(report, "Driven")} - {Row(report, "Levels Played")} levels - {Row(report, "Attempts")} attempts",
 			TierLine(report),
-			.. report.Awards.Take(_maxAwards).Select(award => $"> **{award.Kind.SharedTitle}:** {award.Value} - {award.Caption}")
+			.. report.Awards.Take(_maxAwards).Select(award => award.ForSharing())
+				.Select(award => $"> **{award.Kind.SharedTitle}:** {award.Value} - {award.Caption}")
 		];
 
 		return string.Join("\n", lines.Where(line => line != null));

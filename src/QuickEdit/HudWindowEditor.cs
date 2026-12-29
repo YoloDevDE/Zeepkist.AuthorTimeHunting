@@ -3,6 +3,7 @@ using System.Linq;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using BepInEx.Configuration;
@@ -25,6 +26,9 @@ public static class HudWindowEditor
 
 	private const string _lightThemeWarning = "ATH is mostly tested on dark themes, so this one may look off in "
 	                                          + "places. Other themes will be tuned later.";
+
+	private const string _teamPanelHint = "Shows in multiplayer hunts. It starts at the middle left, so move the HUD "
+	                                      + "Editor aside to see it.";
 
 	/// <summary>How tall a group's heading is, in rows.</summary>
 	private const float _groupRows = 0.8f;
@@ -86,6 +90,12 @@ public static class HudWindowEditor
 			case HudTarget.Stopwatch:
 				DrawStopwatch(gui);
 				return;
+			case HudTarget.StartBanner:
+				DrawStartBanner(gui);
+				return;
+			case HudTarget.TeamPanel:
+				DrawTeamPanel(gui);
+				return;
 			case HudTarget.GameLevelName:
 				Check(gui, "Show", Shown(target));
 				return;
@@ -100,15 +110,8 @@ public static class HudWindowEditor
 		Check(gui, "Show", Shown(target));
 		Group(gui, "Place");
 		UiFields.Resettable(gui, PlaceEntries(window), () => DrawPlace(gui, target, window));
-		UiFields.Resettable(gui, [window.OffsetX],
-			() => UiFields.Drag(gui, "Offset X", window.OffsetX, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
-		UiFields.Resettable(gui, [window.OffsetY],
-			() => UiFields.Drag(gui, "Offset Y", window.OffsetY, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
-		Group(gui, "Size");
-		UiFields.Resettable(gui, [window.Scale],
-			() => UiFields.Slider(gui, "Scale", window.Scale, 5, _minPercent, _maxPercent, "%"));
-		UiFields.Resettable(gui, [window.Font],
-			() => UiFields.Slider(gui, "Font", window.Font, 5, _minPercent, _maxPercent, "%"));
+		DrawOffsets(gui, target);
+		DrawSize(gui, window.Scale, window.Font);
 		UiFields.Resettable(gui, [window.Opacity],
 			() => UiFields.Slider(gui, "Opacity", window.Opacity, 5, 0, 100, "%"));
 
@@ -161,22 +164,56 @@ public static class HudWindowEditor
 		return [config.ThemeOverride, config.Theme, .. windows];
 	}
 
-	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch, offsets and size.</summary>
+	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switches, offsets and size.</summary>
 	private static void DrawStopwatch(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		Check(gui, "Show", config.ShowStopwatch);
 		Group(gui, "Place");
-		UiFields.Resettable(gui, [config.StopwatchOffsetX],
-			() => UiFields.Drag(gui, "Offset X", config.StopwatchOffsetX, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
-		UiFields.Resettable(gui, [config.StopwatchOffsetY],
-			() => UiFields.Drag(gui, "Offset Y", config.StopwatchOffsetY, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
+		DrawOffsets(gui, HudTarget.Stopwatch);
+		DrawSize(gui, config.StopwatchScale, config.StopwatchFont);
+	}
+
+	/// <summary>The attempt, the start lights and their beep, each with its switch. Without the lights there is no beep.</summary>
+	private static void DrawStartBanner(ImGui gui)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		Check(gui, "Attempt Counter", config.StartAttempt);
+		Check(gui, "Start Lights", config.StartLights);
+		SoundControls.DrawOne(gui, config.Sound(AthSound.StartLights), config.StartLights.Value);
+	}
+
+	/// <summary>The Team Panel: its switch, offsets and size, and the running times.</summary>
+	private static void DrawTeamPanel(ImGui gui)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		UiText.Paragraph(gui, _teamPanelHint, Color.Style.Text.Muted);
+		Check(gui, "Show", config.ShowTeamPanel);
+		Group(gui, "Place");
+		DrawOffsets(gui, HudTarget.TeamPanel);
+		DrawSize(gui, config.TeamPanelScale, config.TeamPanelFont);
+		Group(gui, "Content");
+		Check(gui, "Live Times", config.LiveTimes);
+	}
+
+	private static void DrawOffsets(ImGui gui, HudTarget target)
+	{
+		(ConfigEntry<int> x, ConfigEntry<int> y) = Offsets(target);
+
+		UiFields.Resettable(gui, [x],
+			() => UiFields.Drag(gui, "Offset X", x, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
+		UiFields.Resettable(gui, [y],
+			() => UiFields.Drag(gui, "Offset Y", y, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
+	}
+
+	private static void DrawSize(ImGui gui, ConfigEntry<int> scale, ConfigEntry<int> font)
+	{
 		Group(gui, "Size");
-		UiFields.Resettable(gui, [config.StopwatchScale],
-			() => UiFields.Slider(gui, "Scale", config.StopwatchScale, 5, _minPercent, _maxPercent, "%"));
-		UiFields.Resettable(gui, [config.StopwatchFont],
-			() => UiFields.Slider(gui, "Font", config.StopwatchFont, 5, _minPercent, _maxPercent, "%"));
+		UiFields.Resettable(gui, [scale], () => UiFields.Slider(gui, "Scale", scale, 5, _minPercent, _maxPercent, "%"));
+		UiFields.Resettable(gui, [font], () => UiFields.Slider(gui, "Font", font, 5, _minPercent, _maxPercent, "%"));
 	}
 
 	private static void PickThemeOverride(ImGui gui, PluginConfig config)
@@ -209,6 +246,15 @@ public static class HudWindowEditor
 			return [config.LiveRanking, config.ShortRankingMedalNames];
 		}
 
+		if (target == HudTarget.TeamPanel)
+		{
+			return
+			[
+				config.ShowTeamPanel, config.TeamPanelOffsetX, config.TeamPanelOffsetY, config.TeamPanelScale,
+				config.TeamPanelFont, config.LiveTimes
+			];
+		}
+
 		if (target == HudTarget.Stopwatch)
 		{
 			return
@@ -216,6 +262,13 @@ public static class HudWindowEditor
 				config.ShowStopwatch, config.StopwatchOffsetX, config.StopwatchOffsetY, config.StopwatchScale,
 				config.StopwatchFont
 			];
+		}
+
+		if (target == HudTarget.StartBanner)
+		{
+			SoundSetting beep = config.Sound(AthSound.StartLights);
+
+			return [config.StartAttempt, config.StartLights, beep.Enabled, beep.Volume];
 		}
 
 		ConfigEntryBase[] own = target switch
@@ -247,20 +300,22 @@ public static class HudWindowEditor
 	{
 		return target switch
 		{
+			HudTarget.TeamPanel => "Team Panel",
 			HudTarget.Stopwatch => "Stopwatch",
+			HudTarget.StartBanner => "Attempt & Lights",
 			HudTarget.GameLevelName => "Game Level Name",
 			HudTarget.LiveRanking => "Live Ranking",
 			_ => Window(target).Name
 		};
 	}
 
-	/// <summary>Whether a drag can move the element: the HUD windows and the Stopwatch, not the game's level name or live ranking.</summary>
+	/// <summary>Whether a drag can move the element: the HUD windows, the Team Panel and the Stopwatch, not the start lights or the game's level name and live ranking.</summary>
 	public static bool Movable(HudTarget target)
 	{
-		return target is not (HudTarget.GameLevelName or HudTarget.LiveRanking);
+		return target is not (HudTarget.StartBanner or HudTarget.GameLevelName or HudTarget.LiveRanking);
 	}
 
-	/// <summary>The offsets a drag moves: the Stopwatch's, or the HUD window's.</summary>
+	/// <summary>The offsets a drag moves: the Stopwatch's, the Team Panel's, or the HUD window's.</summary>
 	public static (ConfigEntry<int> X, ConfigEntry<int> Y) Offsets(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -268,6 +323,11 @@ public static class HudWindowEditor
 		if (target == HudTarget.Stopwatch)
 		{
 			return (config.StopwatchOffsetX, config.StopwatchOffsetY);
+		}
+
+		if (target == HudTarget.TeamPanel)
+		{
+			return (config.TeamPanelOffsetX, config.TeamPanelOffsetY);
 		}
 
 		HudWindow window = Window(target);
@@ -288,12 +348,17 @@ public static class HudWindowEditor
 		};
 	}
 
-	/// <summary>Whether the window shows at all: its switch, or for the live ranking anything but Turn Off.</summary>
+	/// <summary>Whether the window shows at all: its switch, either one of two, or for the live ranking anything but Turn Off.</summary>
 	public static bool IsOn(HudTarget target)
 	{
 		if (target == HudTarget.LiveRanking)
 		{
 			return Plugin.Instance.MyConfig.LiveRanking.Value != LiveRankingMode.TurnOff;
+		}
+
+		if (target == HudTarget.StartBanner)
+		{
+			return Plugin.Instance.MyConfig.StartAttempt.Value || Plugin.Instance.MyConfig.StartLights.Value;
 		}
 
 		return Shown(target).Value;
@@ -309,6 +374,7 @@ public static class HudWindowEditor
 			HudTarget.RunBar => config.ShowRunBar,
 			HudTarget.LevelCard => config.ShowLevelCard,
 			HudTarget.Medals => config.ShowLevelCardMedals,
+			HudTarget.TeamPanel => config.ShowTeamPanel,
 			HudTarget.Stopwatch => config.ShowStopwatch,
 			HudTarget.GameLevelName => config.ShowGameLevelName,
 			_ => config.Splits

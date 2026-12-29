@@ -16,6 +16,9 @@ namespace AuthorTimeHunting.Trophies;
 /// </summary>
 public static class AwardsPanel
 {
+	/// <summary>How much of a row's heading its name takes, beside Reveal Mythics.</summary>
+	private const float _headingShare = 0.7f;
+
 	/// <summary>The time between two cards starting to appear.</summary>
 	private const float _stepSeconds = 0.45f;
 
@@ -71,7 +74,8 @@ public static class AwardsPanel
 			pointed = state == CardState.Idle ? pointed : awards[i];
 			pointedRect = state == CardState.Idle ? pointedRect : rect;
 
-			if (state != CardState.Pressed || !LeadsOn(awards[i]) || awards[i].LevelUids.Count == 0)
+			if (state != CardState.Pressed || !LeadsOn(awards[i]) || awards[i].LevelUids.Count == 0
+			    || awards[i].Kind.Hidden)
 			{
 				continue;
 			}
@@ -83,6 +87,22 @@ public static class AwardsPanel
 		Zoom(gui, pointedRect, pointed, awards);
 
 		return shown;
+	}
+
+	/// <summary>The heading over a row of trophies or stats, with Reveal Mythics at its right while a mythic is among them.</summary>
+	public static void DrawHeading(ImGui gui, string heading, IReadOnlyList<RunAward> awards)
+	{
+		ImRect row = UiMetrics.Row(gui, 1.1f);
+		ImRect title = row.TakeLeft(row.W * _headingShare, out ImRect reveal);
+
+		if (awards.All(award => award.Kind.Tier != TrophyTier.Mythic))
+		{
+			UiWidgets.Heading(gui, row, heading);
+			return;
+		}
+
+		UiWidgets.Heading(gui, title, heading);
+		MythicSwitch.Draw(gui, reveal);
 	}
 
 	/// <summary>How tall <see cref="DrawInfo" /> is: two lines.</summary>
@@ -108,9 +128,10 @@ public static class AwardsPanel
 		}
 
 		string tier = award.Kind.Tier.ToString().ToUpperInvariant();
-		string run = $"Your run: {award.Value} {award.Caption} {award.Detail}".Trim();
+		string run = award.Kind.Hidden ? "" : $"Your run: {award.Value} {award.Caption} {award.Detail}".Trim();
 
-		UiText.Draw(gui, $"{award.Title}  -  {tier}  -  {award.Kind.HowTo}", TrophyCatalog.ColorOf(award.Kind.Tier), upper,
+		UiText.Draw(gui, $"{award.Kind.ShownTitle}  -  {tier}  -  {award.Kind.ShownHowTo}",
+			TrophyCatalog.ColorOf(award.Kind.Tier), upper,
 			text, 0.5f);
 		UiText.Draw(gui, run, Color.Style.Text.Strong, lower, text * 0.9f, 0.5f);
 	}

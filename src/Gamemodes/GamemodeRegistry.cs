@@ -128,6 +128,17 @@ public class GamemodeRegistry
 		Select(Recognize(rules) ?? Selected);
 	}
 
+	/// <summary>Puts an earlier setup back. The playlist picked since then stays.</summary>
+	public void Restore(SetupStep step)
+	{
+		RunSettings rules = step.Rules.Copy();
+
+		rules.Playlist = Setup.Playlist;
+		rules.PlaylistName = Setup.PlaylistName;
+		Select(step.Preset);
+		Setup = rules;
+	}
+
 	/// <summary>
 	///     The mode a run with <paramref name="settings" /> was started as, from the id it was saved under. A custom
 	///     run keeps the name of the preset it came from. Null for an id no preset has.
@@ -318,8 +329,8 @@ public class GamemodeRegistry
 	/// <summary>The multiplayer hunts on the default's rules, in a lobby everyone finds.</summary>
 	private static GamemodeGroup OpenLobby()
 	{
-		return new GamemodeGroup("open-lobby", "Open Lobby",
-			"Hunt with everyone who wants to join: a lobby the hunt opens shows on the room list.", "",
+		return new GamemodeGroup("open-lobby", "Public Lobby",
+			"Hunt with everyone who wants to join: the lobby shows on the room list, and players come and go as they like.", "",
 			[
 				CommunityMedalHunt("community", "CommunityMedalHunt", LobbyKind.Public),
 				Free4All("free4all", "Free4All", LobbyKind.Public)
@@ -329,8 +340,8 @@ public class GamemodeRegistry
 	/// <summary>The same hunts in a lobby only its room id leads to.</summary>
 	private static GamemodeGroup ClosedLobby()
 	{
-		return new GamemodeGroup("closed-lobby", "Closed Lobby",
-			"Hunt with your friends: a lobby the hunt opens stays off the room list, players join by its room ID.", "",
+		return new GamemodeGroup("closed-lobby", "Private Lobby",
+			"Hunt with your friends: they join by the room ID, and once the hunt starts nobody new counts.", "",
 			[
 				CommunityMedalHunt("community-closed", "CommunityMedalHuntClosed", LobbyKind.Private),
 				Free4All("free4all-closed", "Free4AllClosed", LobbyKind.Private)
@@ -340,7 +351,7 @@ public class GamemodeRegistry
 	/// <summary>The hunts with a lobby for each side, all still to come.</summary>
 	private static GamemodeGroup SeparateLobby()
 	{
-		return new GamemodeGroup("separate-lobby", "Separate Lobby",
+		return new GamemodeGroup("separate-lobby", "Multi Lobby",
 			"Each side in its own lobby, at its own pace on the same levels. Coming soon - sorry Sandals, I know you are "
 			+ "waiting :(", "", []) { Multiplayer = true, ComingSoon = ["Duel Mode (Coming Soon)"] };
 	}
@@ -350,7 +361,7 @@ public class GamemodeRegistry
 		return new Gamemode(id, "Community Medal Hunt", code,
 			"The whole lobby hunts as one team: one author medal takes the level for everyone, and the end hands out "
 			+ "titles. It runs in the lobby you host, or opens one. Only you need the mod.",
-			"The whole lobby as one team.", UiIcon.People, CommunityHunt(MultiplayerMode.LobbyHunt, lobby));
+			"The whole lobby as one team.", UiIcon.People, CommunityHunt(1, 0, lobby));
 	}
 
 	private static Gamemode Free4All(string id, string code, LobbyKind lobby)
@@ -358,15 +369,16 @@ public class GamemodeRegistry
 		return new Gamemode(id, "Free4All", code,
 			"Every player for themselves: the author medals of a level score by their times, 10 points for the fastest, "
 			+ "and the most points win. It runs in the lobby you host, or opens one. Only you need the mod.",
-			"Every player for themselves.", UiIcon.People, CommunityHunt(MultiplayerMode.Free4All, lobby));
+			"Every player for themselves.", UiIcon.People, CommunityHunt(0, 1, lobby));
 	}
 
 	/// <summary>The default's rules for the whole lobby.</summary>
-	private static RunSettings CommunityHunt(MultiplayerMode mode, LobbyKind lobby)
+	private static RunSettings CommunityHunt(int teams, int teamSize, LobbyKind lobby)
 	{
 		RunSettings settings = Hunt(HuntMedal.Author, LevelPool.Any);
 		settings.Multiplayer = true;
-		settings.Mode = mode;
+		settings.Teams = teams;
+		settings.TeamSize = teamSize;
 		settings.Lobby = lobby;
 
 		return settings;
@@ -378,7 +390,14 @@ public class GamemodeRegistry
 	/// </summary>
 	private static RunSettings Hunt(HuntMedal goal, LevelPool pool)
 	{
-		return new RunSettings { DurationMs = _hourMs, PenaltyTimeMs = _fiveMinutesMs, Goal = goal, Pool = pool };
+		return new RunSettings
+		{
+			DurationMs = _hourMs,
+			PenaltyTimeMs = _fiveMinutesMs,
+			Goal = goal,
+			BonusMedal = goal,
+			Pool = pool
+		};
 	}
 
 	/// <summary>What the setup keeps when new rules come in: the playlist and its order, which no code holds.</summary>

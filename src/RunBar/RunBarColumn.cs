@@ -22,9 +22,6 @@ public class RunBarColumn
 	private const ImWindowFlag _windowFlags =
 		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
-	/// <summary>How wide the strip of the band is, in rows, where its frames give way to the bulge's.</summary>
-	private const float _seamRows = 0.3f;
-
 	/// <summary>How tall a medal's row and Skip's section are, in rows.</summary>
 	private const float _medalRows = 1.2f;
 
@@ -129,41 +126,13 @@ public class RunBarColumn
 		DrawTab(gui, body, bulge, run, view, left, reveal, back);
 	}
 
-	/// <summary>
-	///     The Warning Frame and Quick Edit's frame around the band and its bulge as one shape: each drawn around
-	///     both, but cut away where the bulge meets the band, so no line runs between them.
-	/// </summary>
+	/// <summary>The Warning Frame and Quick Edit's frame around the band and its bulge as one shape.</summary>
 	private static void DrawFrames(ImGui gui, ImRect body, ImRect bulge, bool left, RunHudView view)
 	{
-		float margin = gui.GetRowHeight();
-		float seam = gui.GetRowHeight() * _seamRows;
-		float awayX = left ? body.X - margin : body.X + seam;
-		float edgeX = left ? body.Right : bulge.X - margin;
+		BulgedBand band = new(body, bulge, left, RunBarBand.Radius(gui));
 
-		DrawFramesIn(gui, new ImRect(body.X - margin, bulge.Top, body.W + margin * 2f, body.Top + margin - bulge.Top),
-			body, RunBarBand.Radius(gui), view);
-		DrawFramesIn(gui, new ImRect(body.X - margin, body.Y - margin, body.W + margin * 2f,
-			bulge.Y - body.Y + margin), body, RunBarBand.Radius(gui), view);
-		DrawFramesIn(gui, new ImRect(awayX, bulge.Y, body.W + margin - seam, bulge.H), body, RunBarBand.Radius(gui),
-			view);
-		DrawFramesIn(gui, new ImRect(edgeX, bulge.Y - margin, bulge.W + margin, bulge.H + margin * 2f), bulge,
-			OuterRadius(gui, left), view);
-	}
-
-	/// <summary>Both frames around <paramref name="rect" />, only as far as <paramref name="clip" /> reaches.</summary>
-	private static void DrawFramesIn(ImGui gui, ImRect clip, ImRect rect, ImRectRadius radius, RunHudView view)
-	{
-		gui.Canvas.PushClipRect(clip);
-
-		try
-		{
-			UiWarningFrame.Draw(gui, rect, radius, view);
-			QuickEditFrame.Draw(gui, rect, radius, HudTarget.RunBar);
-		}
-		finally
-		{
-			gui.Canvas.PopClipRect();
-		}
+		UiWarningFrame.Draw(gui, view, (inset, thickness, colour) => band.Outline(gui, inset, thickness, colour));
+		QuickEditFrame.Draw(band.Bounds, HudTarget.RunBar, (thickness, colour) => band.Outline(gui, 0f, thickness, colour));
 	}
 
 	/// <summary>The clock under the medals: as wide as on every other layout, from the sections' edge outward.</summary>

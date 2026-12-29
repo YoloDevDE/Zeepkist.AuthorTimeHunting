@@ -155,7 +155,12 @@ public static class UiFields
 	/// <summary>The same, with a description to show while it is pointed at.</summary>
 	public static bool Toggle(ImGui gui, string label, bool value, string description)
 	{
-		ImRect row = UiMetrics.Row(gui, 1.1f);
+		return Toggle(gui, UiMetrics.Row(gui, 1.1f), label, value, description);
+	}
+
+	/// <summary>The same where the caller puts it.</summary>
+	public static bool Toggle(ImGui gui, ImRect row, string label, bool value, string description)
+	{
 		uint id = gui.GetNextControlId();
 
 		Register(id, row);
@@ -309,8 +314,8 @@ public static class UiFields
 	}
 
 	/// <summary>
-	///     A slider with a switch before it, grayed out while the switch is off. With the controller, A flips the switch
-	///     and left and right move the slider. Says whether it moved or was switched on.
+	///     A slider with a switch before it, grayed out while the switch is off. The controller reaches each on its own:
+	///     A flips the switch, or takes hold of the slider for left and right. Says whether it moved or was switched on.
 	/// </summary>
 	public static bool SwitchedSlider(ImGui gui, string label, ConfigEntry<bool> enabled, ConfigEntry<int> entry,
 		int step, int min, int max, string unit)
@@ -321,17 +326,16 @@ public static class UiFields
 		ImRect track = rest.TakeLeft(row.H * _switchRows, gap * 2f, out ImRect bar);
 		uint id = gui.GetNextControlId();
 
-		Register(id, row);
+		Register(id, track);
 		UiSounds.Add(id);
 		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
 		Describe(gui, row, label, entry.Description.Description);
 
 		bool flipped = !Disabled && (gui.InvisibleButton(id, track) || UiFocus.Accepted(id));
-		int nudge = UiFocus.Nudge(id) * step;
 
 		DrawSwitch(gui, track, enabled.Value);
 
-		int moved = SwitchedBar(gui, bar, enabled.Value, entry.Value, nudge, step, min, max, unit);
+		int moved = SwitchedBar(gui, bar, enabled.Value, entry.Value, step, min, max, unit);
 		bool changed = moved != entry.Value;
 
 		entry.Value = moved;
@@ -511,21 +515,23 @@ public static class UiFields
 	}
 
 	/// <summary>The slider and the number after it, which nothing moves while they are switched off.</summary>
-	private static int SwitchedBar(ImGui gui, ImRect bar, bool on, int value, int nudge, int step, int min, int max,
+	private static int SwitchedBar(ImGui gui, ImRect bar, bool on, int value, int step, int min, int max,
 		string unit)
 	{
 		ImRect sliderRect = bar.TakeLeft(bar.W - bar.H * _numberRows, out ImRect _);
+		uint id = gui.GetNextControlId();
 		float moved = value;
 
 		BeginDisabled(gui, !on);
 
 		try
 		{
+			Register(id, sliderRect);
 			gui.Slider(ref moved, min, max, sliderRect, step);
 			UiText.Left(gui, $"{value}{unit}", Disabled ? Color.Style.Text.Muted : Color.Style.Text.Default,
 				NumberRect(gui, bar));
 
-			return Disabled ? value : Mathf.Clamp(Mathf.RoundToInt(moved) + nudge, min, max);
+			return Disabled ? value : Mathf.Clamp(Mathf.RoundToInt(moved) + UiFocus.HeldNudge(id) * step, min, max);
 		}
 		finally
 		{

@@ -52,16 +52,27 @@ public static class GamemodeRules
 	{
 		return settings.Goal switch
 		{
-			HuntMedal.WorldRecord => "Beat the fastest time anyone has driven on the level, as GTR knows it. Where GTR "
-			                         + "has no record, the author time stands in.",
-			HuntMedal.Apex => "Beat the apex medal GTR sets above the expert medal. Where GTR has none, the author time "
-			                  + "stands in.",
-			HuntMedal.Expert => "Beat the expert medal GTR sets above the author time. Where GTR has none, the author "
-			                    + "time stands in.",
+			HuntMedal.WorldRecord =>
+				$"Beat the fastest time anyone has driven on the level, as GTR knows it. {WithoutRecord(settings)}",
+			HuntMedal.Apex => $"Beat the apex medal GTR sets above the expert medal. {WithoutRecord(settings)}",
+			HuntMedal.Expert => $"Beat the expert medal GTR sets above the author time. {WithoutRecord(settings)}",
 			HuntMedal.Author => "Beat the time the level's builder drove to publish it.",
 			HuntMedal.AnyTime => "Finish the level, however slow. For levels nobody has driven yet, like uncharted ones.",
 			_ => $"Beat the level's {Target(settings.Goal)} medal."
 		};
+	}
+
+	/// <summary>What happens to a level GTR has no such medal for.</summary>
+	private static string WithoutRecord(RunSettings settings)
+	{
+		if (settings.AnyTimeSetsRecord)
+		{
+			return "Where nobody has a time yet, any finish sets it and takes the level.";
+		}
+
+		return settings.LeavesOutUnrecorded ?
+			"Levels where GTR has none are left out." :
+			"Where GTR has none, the author time stands in.";
 	}
 
 	public static string Clock(RunSettings settings)
@@ -149,9 +160,33 @@ public static class GamemodeRules
 		};
 	}
 
+	/// <summary>Who hunts with whom in multiplayer: "1 Team", "2 Teams of 3", "Teams of 2", "Every player for themselves".</summary>
+	public static string Teams(RunSettings settings)
+	{
+		if (!settings.ScoresPoints)
+		{
+			return "1 Team";
+		}
+
+		if (!settings.HasTeams)
+		{
+			return settings.Teams > 0 ? $"{settings.Teams} players against each other" : "Every player for themselves";
+		}
+
+		if (settings.Teams <= 0)
+		{
+			return $"Teams of {settings.TeamSize}";
+		}
+
+		return settings.TeamSize > 0 ? $"{settings.Teams} Teams of {settings.TeamSize}" : $"{settings.Teams} Teams";
+	}
+
+	/// <summary>That a tie loses. Null when it counts, or when any time does.</summary>
 	public static string Ties(RunSettings settings)
 	{
-		return settings.TiesCount ? null : $"A tie with {Target(settings.Goal)} is not enough: beat it.";
+		return settings.TiesCount || settings.Goal == HuntMedal.AnyTime ?
+			null :
+			$"A tie with {Target(settings.Goal)} is not enough: beat it.";
 	}
 
 	/// <summary>How a level is lost. Null without a limit.</summary>

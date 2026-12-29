@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -15,12 +18,33 @@ public static class SoundControls
 	/// <summary>How often moving a slider plays its sound at most, so a drag does not pile the sounds up.</summary>
 	private const float _previewGapSeconds = 0.25f;
 
+	/// <summary>The silence before a sound starts over while Y is held.</summary>
+	private const float _loopGapSeconds = 0.4f;
+
 	/// <summary>The sound the master volume plays while it moves.</summary>
 	private const AthSound _masterSample = AthSound.AuthorCollected;
 
+	private const string _sortDescription = "When It Plays follows a hunt from the start lights to the recap. Category puts "
+	                                        + "the alarms first, each from A to Z. Press A-Z again to turn it around.";
+
+	private static readonly SoundSort[] _sorts = [SoundSort.Moment, SoundSort.Category, SoundSort.Name];
+
+	private static readonly SnipeHorn[] _horns = [SnipeHorn.Ship, SnipeHorn.War];
+
+	/// <summary>The categories, the most urgent first.</summary>
+	private static readonly string[] _categories = ["ALARMING", "WARNING", "INFO", "SUCCESS", "MISC"];
+
 	private static float _nextPreview;
 
-	/// <summary>The master volume, then every sound in its group, grayed out while the master is off.</summary>
+	/// <summary>When the sound may start over while Y is held.</summary>
+	private static float _nextLoop;
+
+	private static SoundSort _sort = SoundSort.Moment;
+
+	/// <summary>Whether the names run from Z to A.</summary>
+	private static bool _backward;
+
+	/// <summary>The master volume and the order, then every sound in its group, grayed out while the master is off.</summary>
 	public static void Draw(ImGui gui, PluginConfig config)
 	{
 		if (UiFields.SwitchedSlider(gui, "Master Volume", config.Sounds, config.SoundVolume, 5, 0, 100, "%"))
@@ -28,6 +52,7 @@ public static class SoundControls
 			Preview(_masterSample, true);
 		}
 
+		DrawSort(gui);
 		UiFields.BeginDisabled(gui, !config.Sounds.Value);
 
 		try
@@ -40,31 +65,122 @@ public static class SoundControls
 		}
 	}
 
-	private static void DrawSounds(ImGui gui, PluginConfig config)
+	/// <summary>One sound's row outside the Sound settings, grayed out while it cannot play.</summary>
+	public static void DrawOne(ImGui gui, SoundSetting setting, bool plays)
 	{
-		string category = null;
+		UiFields.BeginDisabled(gui, !plays || !Plugin.Instance.MyConfig.Sounds.Value);
 
-		foreach (SoundSetting setting in config.SoundSettings)
+		try
 		{
-			category = DrawCategory(gui, setting.Category, category);
 			DrawSound(gui, setting);
 		}
+		finally
+		{
+			UiFields.EndDisabled(gui);
+		}
+	}
+
+	private static void DrawSounds(ImGui gui, PluginConfig config)
+	{
+		string heading = null;
+
+		foreach (SoundSetting setting in Sorted(config.SoundSettings).ToList())
+		{
+			heading = DrawHeading(gui, Heading(setting), heading);
+			DrawSound(gui, setting);
+			DrawHorn(gui, config, setting);
+		}
+	}
+
+	/// <summary>Under Snipe Start, the horn it blows. Picking the other one plays it.</summary>
+	private static void DrawHorn(ImGui gui, PluginConfig config, SoundSetting setting)
+	{
+		if (setting.Sound != AthSound.SnipeStart)
+		{
+			return;
+		}
+
+		SnipeHorn before = config.SnipeHorn.Value;
+
+		UiFields.Resettable(gui, [config.SnipeHorn],
+			() => config.SnipeHorn.Value = UiFields.Choice(gui, "Snipe Start Horn", before, _horns, HornName,
+				config.SnipeHorn.Description.Description));
+
+		if (config.SnipeHorn.Value == before)
+		{
+			return;
+		}
+
+		Preview(AthSound.SnipeStart, false);
+	}
+
+	private static string HornName(SnipeHorn horn)
+	{
+		return horn == SnipeHorn.War ? "War Horn" : "Ship Horn";
+	}
+
+	/// <summary>The three orders side by side. A press on A-Z while it is picked turns it into Z-A.</summary>
+	private static void DrawSort(ImGui gui)
+	{
+		int pressed = UiFields.Toggles(gui, "Sort by", _sorts, sort => sort == _sort, SortName, _sortDescription);
+
+		if (pressed < 0)
+		{
+			return;
+		}
+
+		_backward = _sort == SoundSort.Name && _sorts[pressed] == SoundSort.Name && !_backward;
+		_sort = _sorts[pressed];
+	}
+
+	private static string SortName(SoundSort sort)
+	{
+		return sort switch
+		{
+			SoundSort.Moment => "When It Plays",
+			SoundSort.Category => "Category",
+			_ => _backward ? "Z-A" : "A-Z"
+		};
+	}
+
+	/// <summary>The sounds in the picked order. Inside a category they run from A to Z.</summary>
+	private static IEnumerable<SoundSetting> Sorted(IEnumerable<SoundSetting> settings)
+	{
+		return _sort switch
+		{
+			SoundSort.Category => settings.OrderBy(setting => Array.IndexOf(_categories, setting.Category))
+				.ThenBy(setting => setting.Name),
+			SoundSort.Name when _backward => settings.OrderByDescending(setting => setting.Name),
+			SoundSort.Name => settings.OrderBy(setting => setting.Name),
+			_ => settings
+		};
+	}
+
+	/// <summary>The group the sound stands in, or null sorted by name, which has none.</summary>
+	private static string Heading(SoundSetting setting)
+	{
+		return _sort switch
+		{
+			SoundSort.Moment => setting.Moment,
+			SoundSort.Category => setting.Category,
+			_ => null
+		};
 	}
 
 	/// <summary>A small heading where a new group of sounds starts. Returns the group drawn now.</summary>
-	private static string DrawCategory(ImGui gui, string category, string previous)
+	private static string DrawHeading(ImGui gui, string heading, string previous)
 	{
-		if (category == previous)
+		if (heading == previous)
 		{
-			return category;
+			return heading;
 		}
 
-		UiFields.Group(gui, category);
+		UiFields.Group(gui, heading);
 
-		return category;
+		return heading;
 	}
 
-	/// <summary>The sound's name, switch and volume, and Play at the right end.</summary>
+	/// <summary>The sound's name, switch and volume, and Play at the right end, which is Y with the controller.</summary>
 	private static void DrawSound(ImGui gui, SoundSetting setting)
 	{
 		float width = gui.GetLayoutWidth();
@@ -75,8 +191,7 @@ public static class SoundControls
 		UiBlock.Draw(gui, width - button - gui.Style.Layout.InnerSpacing,
 			() => moved = UiFields.SwitchedSlider(gui, setting.Name, setting.Enabled, setting.Volume, 5, 0, 100, "%"));
 
-		if (UiWidgets.GlyphButton(gui, new ImRect(cursor.Right - button, cursor.Top - button, button, button),
-			    UiIcon.Play, Color.Style.Action.Resume, !UiFields.Disabled))
+		if (PlayPressed(gui, new ImRect(cursor.X, cursor.Top - button, width, button)))
 		{
 			Preview(setting.Sound, false);
 		}
@@ -89,6 +204,46 @@ public static class SoundControls
 		Preview(setting.Sound, true);
 	}
 
+	/// <summary>Y with the focus on the row while a controller is used, over and over while it is held, else the button at its right end.</summary>
+	private static bool PlayPressed(ImGui gui, ImRect row)
+	{
+		if (!UiFocus.PadInUse)
+		{
+			return UiWidgets.GlyphButton(gui, new ImRect(row.Right - row.H, row.Y, row.H, row.H), UiIcon.Play,
+				Color.Style.Action.Resume, !UiFields.Disabled);
+		}
+
+		if (UiFields.Disabled)
+		{
+			return false;
+		}
+
+		// The button's id is still counted, or picking up the controller would move the focus to another row.
+		gui.GetNextControlId();
+
+		if (!UiFocus.FocusedIn(row))
+		{
+			return false;
+		}
+
+		UiFocus.Listen(UiHotkey.Y, "Play Sound (Hold to Loop)");
+
+		return UiFocus.PressedY(row) || (UiFocus.HeldY(row) && StartsOver());
+	}
+
+	/// <summary>Whether the sound played last is over, and the gap after it too.</summary>
+	private static bool StartsOver()
+	{
+		if (!Plugin.Instance.Services.Sounds.Previewing)
+		{
+			return Time.unscaledTime >= _nextLoop;
+		}
+
+		_nextLoop = Time.unscaledTime + _loopGapSeconds;
+
+		return false;
+	}
+
 	/// <summary>Plays the sound, held back while a slider is dragged and the last one has only just played.</summary>
 	private static void Preview(AthSound sound, bool dragged)
 	{
@@ -98,6 +253,7 @@ public static class SoundControls
 		}
 
 		_nextPreview = Time.unscaledTime + _previewGapSeconds;
+		_nextLoop = Time.unscaledTime + _loopGapSeconds;
 		Plugin.Instance.Services.Sounds.Preview(sound);
 	}
 }

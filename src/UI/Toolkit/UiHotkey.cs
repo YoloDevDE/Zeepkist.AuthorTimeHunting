@@ -4,5 +4,8 @@ namespace AuthorTimeHunting.UI.Toolkit;
 public enum UiHotkey
 {
 	/// <summary>LB and RB, or Q and E on the keyboard: the tab to the left and to the right.</summary>
-	Shoulders
+	Shoulders,
+
+	/// <summary>Y on the controller. The keyboard and the mouse have a button on the screen instead.</summary>
+	Y
 }

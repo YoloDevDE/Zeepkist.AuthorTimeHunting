@@ -144,6 +144,7 @@ public class Plugin : BaseUnityPlugin
 		Services.Avatar.Dispose();
 		Services.Prompts.Dispose();
 		UiIconAtlas.Release();
+		Services.Finishes.Dispose();
 		Services.Watch.Dispose();
 		Services.GameState.Dispose();
 		Services.Trace.Dispose();

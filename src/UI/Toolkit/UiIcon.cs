@@ -83,5 +83,8 @@ public enum UiIcon
 	Copy,
 	HeartArrow,
 	Cross,
-	Eye
+	Eye,
+	NoHands,
+	Undo,
+	Redo
 }

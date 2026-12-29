@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -15,7 +16,7 @@ namespace AuthorTimeHunting.Community;
 
 /// <summary>
 ///     The host's window before a Community Medal Hunt, movable and out of the way of the lobby: the players
-///     gathering, live, to kick or ban, and Start hunt. In a lobby someone else hosts it asks instead whether to open
+///     gathering, live, to put on teams, kick or ban, and Start hunt. In a lobby someone else hosts it asks instead whether to open
 ///     a new lobby.
 /// </summary>
 public class LobbySetupPanel : IZeepGUIDrawer
@@ -33,8 +34,8 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	/// <summary>The rows the window is tall before it has measured what it holds.</summary>
 	private const float _fallbackRows = 10f;
 
-	/// <summary>Name, Kick, Ban.</summary>
-	private static readonly float[] _playerColumns = [0.6f, 0.2f, 0.2f];
+	/// <summary>Name, team, Kick, Ban.</summary>
+	private static readonly float[] _playerColumns = [0.42f, 0.22f, 0.18f, 0.18f];
 
 	private float _contentHeight;
 
@@ -102,6 +103,9 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	private static void DrawPlayers(ImGui gui)
 	{
 		List<ZeepkistNetworkPlayer> players = ZeepkistNetwork.PlayerList ?? [];
+		RunSettings rules = Plugin.Instance.Services.Gamemodes.Setup;
+
+		Plugin.Instance.Services.Roster.Use(rules);
 
 		gui.Separator($"PLAYERS ({players.Count})".AsSpan());
 
@@ -109,35 +113,63 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		{
 			DrawPlayer(gui, UiMetrics.ButtonRow(gui), player);
 		}
+
+		if (rules.HasTeams && UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Restart, "Shuffle Teams",
+			    Color.Style.Action.Skip))
+		{
+			Plugin.Instance.Services.Roster.Shuffle();
+		}
 	}
 
 	private static void DrawPlayer(ImGui gui, ImRect row, ZeepkistNetworkPlayer player)
 	{
 		UiText.Left(gui, player.GetTaggedUsername(), UiText.Default(gui), UiWidgets.Cell(row, _playerColumns, 0));
 
+		DrawTeam(gui, UiWidgets.Cell(row, _playerColumns, 1), player);
+
 		if (player.IsLocal)
 		{
 			return;
 		}
 
-		if (UiWidgets.Button(gui, UiWidgets.Cell(row, _playerColumns, 1), "Kick"))
+		if (UiWidgets.Button(gui, UiWidgets.Cell(row, _playerColumns, 2), "Kick"))
 		{
 			ZeepkistNetwork.KickPlayer(player);
 		}
 
-		if (UiWidgets.Button(gui, UiWidgets.Cell(row, _playerColumns, 2), "Ban"))
+		if (UiWidgets.Button(gui, UiWidgets.Cell(row, _playerColumns, 3), "Ban"))
 		{
 			Ban(player);
 		}
+	}
+
+	/// <summary>The player's team as a button that moves them to the next one. Nothing without teams.</summary>
+	private static void DrawTeam(ImGui gui, ImRect cell, ZeepkistNetworkPlayer player)
+	{
+		if (!Plugin.Instance.Services.Gamemodes.Setup.HasTeams)
+		{
+			return;
+		}
+
+		TeamRoster roster = Plugin.Instance.Services.Roster;
+		int team = roster.TeamOf(player.SteamID);
+
+		if (!UiWidgets.Button(gui, cell, team > 0 ? $"Team {team}" : "No team"))
+		{
+			return;
+		}
+
+		roster.MoveOn(player.SteamID);
 	}
 
 	private static void DrawSetupChoices(ImGui gui)
 	{
 		gui.Separator(ReadOnlySpan<char>.Empty);
 		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect start = UiWidgets.Column(gui, row, 0, 2);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Play, "Start hunt",
-			    Color.Style.Action.Resume))
+		if (UiHold.Button(gui, start, "Hold Start hunt to start it", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, start, UiIcon.Play, "Start hunt", Color.Style.Action.Resume)))
 		{
 			AthRequests.StartCommunity();
 		}
@@ -194,9 +226,10 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		gui.Text("Someone else hosts this lobby, so ATH cannot run a Community Medal Hunt in it.".AsSpan(),
 			UiText.Default(gui), true);
 		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect lobby = UiWidgets.Column(gui, row, 0, 2);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.People, "New lobby",
-			    Color.Style.Action.Resume))
+		if (UiHold.Button(gui, lobby, "Hold New lobby to open it", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, lobby, UiIcon.People, "New lobby", Color.Style.Action.Resume)))
 		{
 			_offeringNewLobby = false;
 			AthRequests.OpenCommunityLobby();

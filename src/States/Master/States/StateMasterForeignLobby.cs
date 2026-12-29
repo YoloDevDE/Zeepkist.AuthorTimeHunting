@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -65,6 +66,21 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 	public override void OnCommunityLobbyRequested()
 	{
 		OpenCommunityLobby();
+	}
+
+	/// <summary>The hunt's host is gone and the player hosts the lobby now: their ATH runs the hunt on.</summary>
+	public override void OnCommunityTakeOverRequested()
+	{
+		CommunityHandover handover = AthMaster.Services.CommunityRun.Handover();
+
+		if (handover == null)
+		{
+			FrogNotification.Warn("You are the host now, but ATH cannot run this hunt on");
+			return;
+		}
+
+		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
+		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, handover.Rules, handover));
 	}
 
 	/// <summary>Hosted by the player, with nobody else in it - the same as the lobby a start would open.</summary>

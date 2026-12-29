@@ -21,6 +21,9 @@ public class UiDescribedPage
 	/// <summary>The row described on the right: the one last under the pointer or the focus.</summary>
 	private (string Label, string Description)? _described;
 
+	/// <summary>The room left under the card, from the last draw.</summary>
+	public ImRect Below { get; private set; }
+
 	/// <summary>
 	///     Draws the rows, then the card. Until a row was pointed at, the card shows <paramref name="title" /> and
 	///     <paramref name="text" />.
@@ -66,7 +69,7 @@ public class UiDescribedPage
 	}
 
 	/// <summary>A card at the top of the right side: the row's name and what it does, broken into lines.</summary>
-	private static void DrawCard(ImGui gui, ImRect side, string title, string words)
+	private void DrawCard(ImGui gui, ImRect side, string title, string words)
 	{
 		float pad = UiMetrics.Gap(gui);
 		float text = gui.Style.Layout.TextSize;
@@ -75,6 +78,8 @@ public class UiDescribedPage
 		float height = Mathf.Min(side.H, pad * 3f + titleHeight + wrapped);
 		ImRect card = new(side.X, side.Top - height, side.W, height);
 		UiColumn rows = new(card.WithPadding(pad), 1f);
+
+		Below = new ImRect(side.X, side.Y, side.W, Mathf.Max(0f, card.Y - pad * 2f - side.Y));
 
 		gui.Canvas.Rect(card, Color.Style.Surface.Panel, pad * 0.5f);
 		gui.Canvas.Rect(new ImRect(card.X, card.Top - 2f, card.W, 2f), Color.Zeepkist.Medal.Author);

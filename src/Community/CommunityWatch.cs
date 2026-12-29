@@ -19,45 +19,37 @@ public class CommunityWatch : IDisposable
 
 	private const byte _cleared = 3;
 
+	/// <summary>How long the note about another ATH version stays, in seconds.</summary>
+	private const float _versionNoteSeconds = 8f;
+
 	/// <summary>
 	///     How long the hunt outlives a cleared server message once a level is raced. The server clears it, vote skip
 	///     and all, when a level changes, and the host's next message follows within a second of the next level.
 	/// </summary>
 	private static readonly TimeSpan _clearGrace = TimeSpan.FromSeconds(3);
 
-	private static readonly TimeSpan _second = TimeSpan.FromSeconds(1);
-
 	private readonly GameStateObserver _gameState;
 
 	private TimeSpan _banked;
 
+	/// <summary>The last lobby whose host has another ATH version, so the player is told once.</summary>
+	private string _otherVersionLobbyId;
+
 	/// <summary>When the server last cleared its message, or null while the hunt's message stands.</summary>
 	private DateTime? _clearedAt;
 
-	/// <summary>The hunt's clock to the millisecond as it stood at <see cref="_clockReadAt" />.</summary>
-	private TimeSpan _clockBase;
-
-	/// <summary>When each countdown was last read, on <see cref="Raced" />.</summary>
-	private TimeSpan _clockReadAt;
-
-	/// <summary>
-	///     The last message or private welcome with the hunt's details, and the lobby it was for. It outlives a change
-	///     of scene: a welcome can come before the level has loaded.
-	/// </summary>
-	private CommunityMessage _details;
-
-	private string _detailsLobbyId;
+	/// <summary>When the hunt this player hosted was stopped. Its messages still on the way are old news then.</summary>
+	private DateTime _releasedAt;
 
 	private CommunityMessage _message;
 
-	private TimeSpan _nextReadAt;
+	/// <summary>When the message's times were read, on <see cref="Raced" />.</summary>
+	private TimeSpan _readAt;
 
 	/// <summary>When the local player's last race began, so a level change counts against the grace only once raced.</summary>
 	private DateTime _raceStartedAt;
 
 	private DateTime? _runningSince;
-
-	private TimeSpan _snipeReadAt;
 
 	public CommunityWatch(GameStateObserver gameState)
 	{
@@ -74,8 +66,17 @@ public class CommunityWatch : IDisposable
 		}
 	}
 
-	/// <summary>The hunt's last message, or null when the lobby runs no Community Medal Hunt.</summary>
-	public CommunityMessage Message => IsGone ? null : _message;
+	/// <summary>
+	///     The hunt this player hosts, or null. Its host reads the hunt itself and never waits for the message the
+	///     server sends back.
+	/// </summary>
+	public CommunityController Hosted { get; set; }
+
+	/// <summary>The hunt as it stands, or null when the lobby runs no Community Medal Hunt.</summary>
+	public CommunityMessage Message => Hosted == null ? Received : Hosted.Broadcast.Message;
+
+	/// <summary>The hunt's last message from the server, or null.</summary>
+	private CommunityMessage Received => IsGone ? null : _message;
 
 	/// <summary>
 	///     The hunt's clock: counting down, or up on a hunt without one. In overtime it stays at zero, and while the
@@ -85,21 +86,46 @@ public class CommunityWatch : IDisposable
 	{
 		get
 		{
-			if (IsHeld(_message))
+			if (Hosted != null)
 			{
-				return _clockBase;
+				return Hosted.Ctx.Clock < TimeSpan.Zero ? TimeSpan.Zero : Hosted.Ctx.Clock;
 			}
 
-			return _message.CountsUp ? _clockBase + (Raced - _clockReadAt) : Left(_clockBase, _clockReadAt);
+			if (IsHeld(_message))
+			{
+				return _message.Clock;
+			}
+
+			return _message.CountsUp ? _message.Clock + (Raced - _readAt) : Left(_message.Clock);
 		}
 	}
 
 	/// <summary>The snipe window's time left, or null while none is open. A cleared message is the level's end, and the window's.</summary>
-	public TimeSpan? Snipe =>
-		_message.Snipe == null || _clearedAt != null ? null : Left(_message.Snipe.Value + _second, _snipeReadAt);
+	public TimeSpan? Snipe
+	{
+		get
+		{
+			if (Hosted != null)
+			{
+				return Hosted.Racing ? Hosted.Ctx.SnipeRemaining : null;
+			}
 
-	public TimeSpan? NextLevel =>
-		_message.NextLevel == null ? null : Left(_message.NextLevel.Value + _second, _nextReadAt);
+			return _message.Snipe == null || _clearedAt != null ? null : Left(_message.Snipe.Value);
+		}
+	}
+
+	public TimeSpan? NextLevel
+	{
+		get
+		{
+			if (Hosted != null)
+			{
+				return Hosted.Broadcast.Message?.NextLevel;
+			}
+
+			return _message.NextLevel == null ? null : Left(_message.NextLevel.Value);
+		}
+	}
 
 	/// <summary>A cleared message is gone once a level has been raced past the grace: the podium and loading do not count.</summary>
 	private bool IsGone => _clearedAt != null && GameStateObserver.IsRacing && DateTime.UtcNow - LastOf(_clearedAt.Value,
@@ -117,6 +143,9 @@ public class CommunityWatch : IDisposable
 		_gameState.LocationChanged -= Clear;
 	}
 
+	/// <summary>The hunt's message came from the server, with its text. Everyone in the lobby has it now.</summary>
+	public event Action<string> Arrived;
+
 	/// <summary>The server cleared its message. The host sends the hunt's again, so everyone sees it at once.</summary>
 	public event Action Cleared;
 
@@ -124,12 +153,32 @@ public class CommunityWatch : IDisposable
 	public event Action NextAnnounced;
 
 	/// <summary>
-	///     Reads a chat line the server sent, which the host's are, for the level up next or a welcome's details. A
+	///     The player no longer runs the hunt. One that is over leaves its result until the server's message is gone;
+	///     one another host runs on goes on with that host's messages.
+	/// </summary>
+	public void Release()
+	{
+		CommunityMessage last = Hosted?.Broadcast.Message;
+
+		Hosted = null;
+
+		if (last == null || !last.IsOver)
+		{
+			return;
+		}
+
+		_message = last;
+		_releasedAt = DateTime.UtcNow;
+		_clearedAt = _releasedAt;
+	}
+
+	/// <summary>
+	///     Reads a chat line the server sent, which the host's are, for the hunt as it stands and the level up next. A
 	///     player's own line never comes here: it could claim any level.
 	/// </summary>
 	public void ReadServerChat(string text)
 	{
-		TakeWelcome(CommunityMessage.ReadWelcome(text));
+		TakeChat(CommunityMessage.ReadChat(text));
 
 		if (_message == null)
 		{
@@ -154,15 +203,6 @@ public class CommunityWatch : IDisposable
 		return message != null && !message.IsOver && message.LevelMedalists.Count > 0;
 	}
 
-	/// <summary>
-	///     What a reading the moment it changed stands for. The message shows whole seconds rounded down, so a clock
-	///     counting down has just left the second above.
-	/// </summary>
-	private static TimeSpan Exact(CommunityMessage read)
-	{
-		return read.CountsUp ? read.Clock : read.Clock + _second;
-	}
-
 	private static DateTime LastOf(DateTime first, DateTime second)
 	{
 		return first > second ? first : second;
@@ -183,68 +223,103 @@ public class CommunityWatch : IDisposable
 			return;
 		}
 
+		if (CommunityMessage.IsBrief(text))
+		{
+			return;
+		}
+
 		CommunityMessage read = CommunityMessage.Read(text);
 
 		if (read == null)
 		{
 			LogForeign(text);
+			NoteOtherVersion(text);
 			MarkCleared();
 			return;
 		}
 
-		Complete(read);
-		LogNews(Message, read);
-		Take(read);
-	}
+		Arrived?.Invoke(text);
 
-	/// <summary>The host's private welcome to a player who just joined holds the details the running messages leave out.</summary>
-	private void TakeWelcome(CommunityMessage welcome)
-	{
-		if (welcome == null)
+		if (IsOldNews(read))
 		{
 			return;
 		}
 
-		Logger.LogInfo($"CommunityWatch: The host's welcome has the hunt's details: rules {welcome.RuleCode}, "
-		               + $"{welcome.Medals.Count} players with medals.");
-		KeepDetails(welcome);
-		_message?.TakeDetails(welcome);
+		KeepGoal(read);
+		LogNews(Received, read);
+		Take(read);
 	}
 
 	/// <summary>
-	///     Fills in the details a brief message leaves out, from the last one of this lobby that had them. The hunt's
-	///     last message does not say its goal, so it keeps the one before.
+	///     The server only has a message while a level is raced, so between two levels the host's chat carries the hunt. A
+	///     message cleared until the next level stays so. Who just joined waits for their first server message.
 	/// </summary>
-	private void Complete(CommunityMessage read)
+	private void TakeChat(CommunityMessage read)
 	{
-		if (read.Brief && _details != null && _detailsLobbyId == GameStateObserver.LobbyId)
+		if (read == null || _message == null || IsOldNews(read))
 		{
-			read.TakeDetails(_details);
+			return;
 		}
 
-		if (read.IsOver && _message != null)
-		{
-			read.Goal = _message.Goal;
-		}
+		Logger.LogInfo($"CommunityWatch: The host's chat has the hunt: rules {read.RuleCode}, level {read.LevelNumber}, "
+		               + $"{read.Penalties} penalties, {read.FreeSkips} free skips, {read.Medals.Count} players with medals.");
 
-		KeepDetails(read);
+		DateTime? cleared = _clearedAt;
+
+		KeepGoal(read);
+		Take(read);
+		_clearedAt = cleared;
 	}
 
-	private void KeepDetails(CommunityMessage message)
+	/// <summary>A message still on its way when the player stopped the hunt they hosted.</summary>
+	private bool IsOldNews(CommunityMessage read)
 	{
-		_details = message;
-		_detailsLobbyId = GameStateObserver.LobbyId;
+		return !read.IsOver && DateTime.UtcNow - _releasedAt < _clearGrace;
+	}
+
+	/// <summary>The hunt's last message does not say its goal, so it keeps the one before.</summary>
+	private void KeepGoal(CommunityMessage read)
+	{
+		if (!read.IsOver || _message == null)
+		{
+			return;
+		}
+
+		read.Goal = _message.Goal;
 	}
 
 	/// <summary>Another server message took the hunt's place. It holds like a cleared one until the host's next.</summary>
 	private void LogForeign(string text)
 	{
-		if (_message == null)
+		if (_message == null || string.IsNullOrWhiteSpace(text))
 		{
 			return;
 		}
 
 		Logger.LogInfo($"CommunityWatch: Another server message took the hunt's place: {RichText.Plain(text)}");
+	}
+
+	/// <summary>The host's ATH writes messages this one cannot read, so the player only sees the server message, like without the mod.</summary>
+	private void NoteOtherVersion(string text)
+	{
+		Version needed = CommunityMessage.VersionOf(text);
+
+		if (needed == null || needed == CommunityMessage.FormatVersion || !GameStateObserver.IsRacing
+		    || _otherVersionLobbyId == GameStateObserver.LobbyId)
+		{
+			return;
+		}
+
+		_otherVersionLobbyId = GameStateObserver.LobbyId;
+
+		if (needed > CommunityMessage.FormatVersion)
+		{
+			FrogNotification.Warn($"Update ATH to {needed} or newer to see this hunt's HUD", _versionNoteSeconds);
+			return;
+		}
+
+		FrogNotification.Warn($"No HUD in this hunt: the host needs ATH {CommunityMessage.FormatVersion} or newer",
+			_versionNoteSeconds);
 	}
 
 	/// <summary>What changed since the last message, the clock and the countdowns aside.</summary>
@@ -291,68 +366,13 @@ public class CommunityWatch : IDisposable
 		Cleared?.Invoke();
 	}
 
-	/// <summary>
-	///     A countdown only shows whole seconds, and a message is sent the moment one changes - so a changed value is
-	///     the exact time left. An unchanged one is still counting, and the watch keeps counting it. A new target time
-	///     is a new level, whose countdown starts over even if it reads the same.
-	/// </summary>
+	/// <summary>The message has the exact times, which count on from now.</summary>
 	private void Take(CommunityMessage read)
 	{
-		CommunityMessage last = Message;
-		TimeSpan now = Raced;
-		bool newLevel = last == null || last.TargetTime != read.TargetTime;
-
-		FollowClock(last, read, now);
-
-		if (last == null || last.Snipe != read.Snipe)
-		{
-			_snipeReadAt = now;
-		}
-
-		if (newLevel || last.NextLevel != read.NextLevel)
-		{
-			_nextReadAt = now;
-		}
-
 		_message = read;
+		_readAt = Raced;
 		_clearedAt = null;
 		Hold(read.Paused);
-	}
-
-	/// <summary>
-	///     Once the team has the level the clock stands where it was; on the next level it runs on from there. In
-	///     between, a changed reading is the exact time.
-	/// </summary>
-	private void FollowClock(CommunityMessage last, CommunityMessage read, TimeSpan now)
-	{
-		if (IsHeld(read))
-		{
-			HoldClock(last, read);
-			return;
-		}
-
-		if (IsHeld(last))
-		{
-			_clockReadAt = now;
-		}
-
-		if (last != null && last.Clock == read.Clock && last.CountsUp == read.CountsUp)
-		{
-			return;
-		}
-
-		_clockBase = Exact(read);
-		_clockReadAt = now;
-	}
-
-	private void HoldClock(CommunityMessage last, CommunityMessage read)
-	{
-		if (IsHeld(last))
-		{
-			return;
-		}
-
-		_clockBase = last == null ? Exact(read) : Clock;
 	}
 
 	/// <summary>A paused hunt's countdowns stand still, as the host's do, and run on with it.</summary>
@@ -370,9 +390,10 @@ public class CommunityWatch : IDisposable
 		}
 	}
 
-	private TimeSpan Left(TimeSpan read, TimeSpan readAt)
+	/// <summary>What is left of a time the message had, counted down since it was read.</summary>
+	private TimeSpan Left(TimeSpan read)
 	{
-		TimeSpan left = read - (Raced - readAt);
+		TimeSpan left = read - (Raced - _readAt);
 
 		return left < TimeSpan.Zero ? TimeSpan.Zero : left;
 	}

@@ -14,9 +14,8 @@ namespace AuthorTimeHunting.History;
 
 /// <summary>
 ///     The ATH Menu's History page, as a console game lists past matches: every recorded hunt as a row, and beside
-///     them the card of the one under the pointer or the focus, with a button that copies its rule code. A press opens its recap.
-///     The newest come first, or
-///     the ones with the most medals.
+///     them the card of the one under the pointer or the focus, with a button that plays its recap and one that copies its
+///     rule code. A press opens its details. The newest come first, or the ones with the most medals.
 /// </summary>
 public class HistoryColumns
 {
@@ -34,6 +33,9 @@ public class HistoryColumns
 
 	/// <summary>B came back from a recap: the next frame puts the focus back on its run.</summary>
 	private bool _refocusRun;
+
+	/// <summary>Show Recap was pressed: once the menu is back, its button takes the focus again.</summary>
+	private bool _refocusShow;
 
 	private IReadOnlyList<HistoryRow> _runs = [];
 
@@ -81,11 +83,34 @@ public class HistoryColumns
 
 		float button = UiMetrics.ButtonHeight(gui);
 
-		DrawCopyButton(gui, new ImRect(island.X, island.Top - button, island.W, button));
+		ImRect actions = new(island.X, island.Top - button, island.W, button);
+
+		DrawShowRecap(gui, UiWidgets.Column(gui, actions, 0, 2));
+		DrawCopyButton(gui, UiWidgets.Column(gui, actions, 1, 2));
 		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Y, island.W, island.H - button - UiMetrics.Gap(gui)),
 			Detail(gui), null);
 
 		return picked;
+	}
+
+	/// <summary>Plays the recap of the run on the card, trophies first, as it came up after the run.</summary>
+	private void DrawShowRecap(ImGui gui, ImRect rect)
+	{
+		bool pressed = UiWidgets.ActionButton(gui, rect, UiIcon.Trophy, "Show Recap", Color.Style.Action.Resume, true);
+
+		if (_refocusShow)
+		{
+			_refocusShow = false;
+			UiFocus.FocusLast();
+		}
+
+		if (!pressed)
+		{
+			return;
+		}
+
+		_refocusShow = true;
+		Plugin.Instance.Services.Recap.ShowPast(HistoryPage.Report(_selected ?? _shown[0].Record));
 	}
 
 	/// <summary>Copies the rule code of the run on the card. Runs from before there were codes have none.</summary>
@@ -94,7 +119,7 @@ public class HistoryColumns
 		string code = (_selected ?? _shown[0].Record).RuleCode;
 		bool hasCode = !string.IsNullOrEmpty(code);
 
-		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Copy, hasCode ? "Copy Code" : "No Code - older than rule codes",
+		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Copy, hasCode ? "Copy Code" : "No Code",
 			    Color.Zeepkist.Medal.Author, hasCode))
 		{
 			return;

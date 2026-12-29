@@ -19,6 +19,9 @@ public static class AthRequests
 	/// <summary>Leave the lobby someone else hosts and open a new one for a Community Medal Hunt.</summary>
 	public static event Action CommunityLobbyRequested;
 
+	/// <summary>Run the lobby's hunt on: its host is gone, and the player is the host now.</summary>
+	public static event Action CommunityTakeOverRequested;
+
 	/// <summary>Carry on with the run a quit or a lost connection left behind.</summary>
 	public static event Action ResumeRequested;
 
@@ -47,6 +50,11 @@ public static class AthRequests
 	public static void OpenCommunityLobby()
 	{
 		Ask(CommunityLobbyRequested, nameof(CommunityLobbyRequested));
+	}
+
+	public static void TakeOverCommunity()
+	{
+		Ask(CommunityTakeOverRequested, nameof(CommunityTakeOverRequested));
 	}
 
 	public static void Resume()

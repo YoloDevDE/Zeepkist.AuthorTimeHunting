@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.Gamemodes;
 
-/// <summary>Who can find a multiplayer hunt's lobby: everyone on the room list, or only who has its room id.</summary>
+/// <summary>Who can join a multiplayer hunt: everyone from the room list at any time, or only who has the room id before it starts.</summary>
 public enum LobbyKind
 {
 	Public,

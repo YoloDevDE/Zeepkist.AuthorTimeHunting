@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using AuthorTimeHunting.Util;
 using TMPro;
@@ -9,7 +10,8 @@ namespace AuthorTimeHunting.Start;
 
 /// <summary>
 ///     The Start Banner: a copy of the game's "Round ending :)" text, in the same place and type, that shows the
-///     attempt and the start lights while a level starts.
+///     attempt and the start lights while a level starts, each with a setting of its own. A level's last attempt is
+///     announced as such.
 /// </summary>
 public class StartBanner
 {
@@ -24,6 +26,11 @@ public class StartBanner
 
 	/// <summary>The width every digit is drawn at, so the old number and the new one can sit on the same spot.</summary>
 	private const float _digitWidth = 0.6f;
+
+	private const string _finalAttempt = "Final Attempt - Make it count!";
+
+	/// <summary>The same on a level that only ever had one.</summary>
+	private const string _oneAttempt = "One Attempt - Make it count!";
 
 	private const int _lamps = 3;
 
@@ -62,11 +69,15 @@ public class StartBanner
 	/// <summary>The attempt that last rolled in, so each one rolls exactly once.</summary>
 	private int _rolledAttempt;
 
+	/// <summary>The text on screen, or null before the first one.</summary>
+	public TMP_Text Label => _label;
+
 	/// <summary>
 	///     Puts the attempt over the lamps, <paramref name="lit" /> of them lit, at the given opacity. Until
 	///     <paramref name="rolled" />, the last attempt is still on screen; then the new one rolls in over it.
+	///     <paramref name="limit" /> is how many attempts the level gives, 0 for any number.
 	/// </summary>
-	public void Draw(int attempt, bool rolled, int lit, float alpha)
+	public void Draw(int attempt, int limit, bool rolled, int lit, float alpha)
 	{
 		if (_label == null)
 		{
@@ -84,7 +95,7 @@ public class StartBanner
 			_rollStarted = Time.unscaledTime;
 		}
 
-		_label.text = $"Attempt {Reach()}{Number(attempt, rolled)}{Lamps(lit)}";
+		_label.text = Lines(attempt, limit, rolled, lit);
 		_label.alpha = alpha;
 		_label.gameObject.SetActive(true);
 	}
@@ -108,6 +119,49 @@ public class StartBanner
 
 		Object.Destroy(_label.gameObject);
 		_label = null;
+	}
+
+	/// <summary>The attempt over the lamps, without what the settings turn off.</summary>
+	private string Lines(int attempt, int limit, bool rolled, int lit)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+		List<string> lines = [];
+
+		if (config.StartAttempt.Value)
+		{
+			lines.Add(Caption(attempt, limit, rolled));
+		}
+
+		if (config.StartLights.Value)
+		{
+			lines.Add(Lamps(lit));
+		}
+
+		return string.Join("<br>", lines);
+	}
+
+	/// <summary>"Attempt 2", "Attempt 2 of 3" under a limit, and words in place of the number once it is the last.</summary>
+	private string Caption(int attempt, int limit, bool rolled)
+	{
+		if (limit == 1)
+		{
+			return Announcement(_oneAttempt);
+		}
+
+		if (limit > 0 && attempt >= limit && rolled)
+		{
+			return Announcement(_finalAttempt);
+		}
+
+		string total = limit > 0 ? $" of {limit}" : "";
+
+		return $"Attempt {Reach()}{Number(attempt, rolled)}{total}";
+	}
+
+	/// <summary>In amber, in a line as tall as the one with the number, so the lamps stay where they are.</summary>
+	private static string Announcement(string text)
+	{
+		return $"{Reach()}<color={_amberHex}>{text}</color>";
 	}
 
 	/// <summary>
@@ -175,18 +229,10 @@ public class StartBanner
 		return value.ToString("0.00", CultureInfo.InvariantCulture);
 	}
 
-	/// <summary>
-	///     A line under the attempt: one lamp red, then two amber, then all three green. Nothing while the start
-	///     lights are off.
-	/// </summary>
+	/// <summary>One lamp red, then two amber, then all three green.</summary>
 	private string Lamps(int lit)
 	{
-		if (!Plugin.Instance.MyConfig.StartLights.Value)
-		{
-			return "";
-		}
-
-		string lamps = "<br>";
+		string lamps = "";
 
 		for (int lamp = 0; lamp < _lamps; lamp++)
 		{

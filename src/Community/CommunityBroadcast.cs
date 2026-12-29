@@ -31,11 +31,20 @@ public class CommunityBroadcast
 	/// <summary>How many of the players who took the level the server message names; the rest is a count.</summary>
 	private const int _levelNameCount = 5;
 
-	/// <summary>How many of the players with the most points a Free4All's server message names.</summary>
+	/// <summary>How many of the players or teams with the most points the server message names.</summary>
 	private const int _standingsCount = 5;
 
-	/// <summary>How many of the players with the most points a Free4All's end names after its winner.</summary>
+	/// <summary>How many of the players or teams with the most points the end names, the winner first.</summary>
 	private const int _podiumCount = 3;
+
+	/// <summary>How long a message may take to come back from the server before it is sent again.</summary>
+	private const float _echoSeconds = 1f;
+
+	/// <summary>The least time between two brief messages, so two countdowns out of step do not send twice a second.</summary>
+	private const float _briefSeconds = 0.9f;
+
+	/// <summary>How often a whole message goes out that does not come back. After that it waits for the next news.</summary>
+	private const int _maxSends = 5;
 
 	/// <summary>The colors of ATH's HUD: the chat would otherwise paint the host's lines in its own yellow.</summary>
 	private static readonly Color32 _text = Color.HudStyle.Text.Default;
@@ -53,11 +62,23 @@ public class CommunityBroadcast
 
 	private readonly string _ruleCode;
 
-	/// <summary>The details last sent. A message only carries them again once they changed.</summary>
-	private string _lastDetails;
+	/// <summary>Who joined and has yet to drive. Until then their game may not be ready for a server message.</summary>
+	private readonly List<ZeepkistNetworkPlayer> _newcomers = [];
 
-	/// <summary>The server message last sent. Each one is a chat command, so an unchanged one is not sent again.</summary>
-	private string _lastMessage;
+	/// <summary>What the last whole message had to say. The server logs every message, so only news go out with the hidden block.</summary>
+	private string _news;
+
+	/// <summary>The last whole message, how often it was sent, and whether the server sent it back.</summary>
+	private string _wholeMessage;
+
+	private int _sends;
+
+	private bool _arrived;
+
+	/// <summary>The brief message last sent, and when any was.</summary>
+	private string _briefMessage;
+
+	private float _sentAt;
 
 	/// <summary>The championship points are the hunt's, not the lobby's own.</summary>
 	private bool _ownsPoints;
@@ -68,8 +89,11 @@ public class CommunityBroadcast
 		_ruleCode = ruleCode;
 	}
 
+	/// <summary>The hunt as it stands, which the host's own HUD goes by without waiting for the server. Null before the first level.</summary>
+	public CommunityMessage Message { get; private set; }
+
 	/// <summary>
-	///     Sets every player's championship points - their medals, or a Free4All's points - to zero. The small leaderboard stays sorted
+	///     Sets every player's championship points - their medals, or their points - to zero. The small leaderboard stays sorted
 	///     by
 	///     time, where <see cref="CommunityLeaderboard" /> can show how a run moved it.
 	/// </summary>
@@ -81,7 +105,15 @@ public class CommunityBroadcast
 		OpenVotes();
 		NameLobby();
 
-		if (_ctx.Settings.IsFree4All)
+		if (_ctx.Settings.HasTeams)
+		{
+			Chat($"<b>Team Medal Hunt</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
+			     + $"The faster your medal, the more points for your team: {PointsRule()}. The most points win.");
+			Chat(TeamsText());
+			return;
+		}
+
+		if (_ctx.Settings.ScoresPoints)
 		{
 			Chat($"<b>Free4All</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
 			     + $"The faster your medal, the more points: {PointsRule()}. The most points win.");
@@ -90,6 +122,21 @@ public class CommunityBroadcast
 
 		Chat($"<b>Community Medal Hunt</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
 		     + "One medal takes the level for the whole team.");
+	}
+
+	/// <summary>A new host runs the hunt on: the points are the hunt's already, and everyone hears who runs it.</summary>
+	public void CarryOn()
+	{
+		_ownsPoints = true;
+		SyncPoints();
+		Chat($"{PlayerName(ZeepkistNetwork.LocalPlayer.SteamID, ZeepkistNetwork.LocalPlayer.Username)} is the new host - "
+		     + "the hunt goes on");
+	}
+
+	/// <summary>The hunt is over and the lobby went on: its result is off the host's HUD.</summary>
+	public void Forget()
+	{
+		Message = null;
 	}
 
 	/// <summary>
@@ -117,9 +164,9 @@ public class CommunityBroadcast
 	/// <summary>Takes the hunt's message down.</summary>
 	public void Close()
 	{
-		_lastMessage = null;
+		_news = null;
 
-		if (!ZeepkistNetwork.IsMasterClient)
+		if (!ZeepkistNetwork.IsMasterClient || !GameStateObserver.IsRacing)
 		{
 			return;
 		}
@@ -133,8 +180,19 @@ public class CommunityBroadcast
 	/// </summary>
 	public void Resend()
 	{
-		_lastMessage = null;
-		_lastDetails = null;
+		_news = null;
+	}
+
+	/// <summary>The server sent a message to everyone. It drops those sent right after a level loaded, so only now the lobby has it.</summary>
+	public void Confirm(string text)
+	{
+		if (text.Trim() != _wholeMessage?.Trim())
+		{
+			return;
+		}
+
+		_arrived = true;
+		Logger.LogDebug("CommunityBroadcast: The lobby has the hunt's message.");
 	}
 
 	/// <summary>
@@ -146,24 +204,83 @@ public class CommunityBroadcast
 		return $"{BaseLobbyName()} - {ruleCode}";
 	}
 
-	/// <summary>The hunt as it stands, hidden, for a player who joined after its details were last sent.</summary>
-	public string Hidden(NextLevelView next)
-	{
-		return Current(next).Hidden();
-	}
-
 	/// <summary>
-	///     Sends the server message again if anything on it has changed, with the details only when they did.
+	///     Sends the server message again if anything on it has changed, with the hidden block only if there is news for it.
 	///     <paramref name="next" /> is the level up next, or null.
 	/// </summary>
 	public void Refresh(NextLevelView next)
 	{
-		CommunityMessage message = Current(next);
-		string details = message.Details();
+		GreetNewcomers();
+		Message = Current(next);
+		Send(Message);
+	}
 
-		message.Brief = details == _lastDetails;
-		_lastDetails = details;
-		ShowMessage(message.Write());
+	/// <summary>Whoever joined and drives now gets the hunt as it stands.</summary>
+	private void GreetNewcomers()
+	{
+		int ready = _newcomers.RemoveAll(player => player.Zeepkist != null && player.Zeepkist.displayRuntime > 0f);
+
+		if (ready == 0)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"CommunityBroadcast: {ready} joined and ready to race, the server message goes out again.");
+		Resend();
+	}
+
+	/// <summary>
+	///     Sends the whole message if it has news, and again until the server sends it back, else the brief one. The server
+	///     only has a message while a level is raced: from the round's end on, the chat carries the hunt.
+	/// </summary>
+	private void Send(CommunityMessage message)
+	{
+		if (!GameStateObserver.IsRacing)
+		{
+			return;
+		}
+
+		string news = message.News();
+		bool isNew = news != _news;
+
+		if (!isNew && !IsLost())
+		{
+			SendBrief(message.WriteBrief());
+			return;
+		}
+
+		_news = news;
+		_sends = isNew ? 1 : _sends + 1;
+		_wholeMessage = message.Write();
+		_briefMessage = message.WriteBrief();
+		_arrived = false;
+		SendNow(_wholeMessage);
+	}
+
+	/// <summary>A whole message still on its way goes first.</summary>
+	private void SendBrief(string message)
+	{
+		bool waits = !_arrived && _sends < _maxSends;
+
+		if (waits || message == _briefMessage || Time.unscaledTime - _sentAt < _briefSeconds)
+		{
+			return;
+		}
+
+		_briefMessage = message;
+		SendNow(message);
+	}
+
+	private void SendNow(string message)
+	{
+		_sentAt = Time.unscaledTime;
+		SendCommand($"/servermessage white 0 {message}");
+	}
+
+	/// <summary>Whether the last whole message should be back by now, and is worth another try.</summary>
+	private bool IsLost()
+	{
+		return !_arrived && _sends < _maxSends && Time.unscaledTime - _sentAt >= _echoSeconds;
 	}
 
 	private CommunityMessage Current(NextLevelView next)
@@ -197,8 +314,11 @@ public class CommunityBroadcast
 			FreeSkips = _ctx.FreeSkips,
 			QuotaNeed = _ctx.Settings.Advance == LevelAdvance.Quota ? _ctx.QuotaNeed : 0,
 			Medals = Medals(),
-			Free4All = _ctx.Settings.IsFree4All,
-			Points = Points()
+			Firsts = Firsts(),
+			Progress = _ctx.Progress(),
+			ScoresPoints = _ctx.Settings.ScoresPoints,
+			Points = Points(),
+			Teams = _ctx.PlayerTeams()
 		};
 	}
 
@@ -215,6 +335,8 @@ public class CommunityBroadcast
 	/// <summary>A player who joins mid-hunt keeps the medals or points of an earlier visit.</summary>
 	public void PlayerJoined(ZeepkistNetworkPlayer player)
 	{
+		_newcomers.Add(player);
+
 		if (!_ownsPoints)
 		{
 			return;
@@ -224,12 +346,12 @@ public class CommunityBroadcast
 	}
 
 	/// <summary>
-	///     Says who took the medal, and in a Lobby Hunt puts it on the leaderboard. The first one of a snipe window
-	///     opens it; a window of 0 seconds leaves nothing to snipe. A Free4All's points come at the level's end.
+	///     Says who took the medal, and in a hunt of one team puts it on the leaderboard. The first one of a snipe window
+	///     opens it; a window of 0 seconds leaves nothing to snipe. Points come at the level's end.
 	/// </summary>
 	public void MedalTaken(CommunityScore score, bool opensSnipe)
 	{
-		if (!_ctx.Settings.IsFree4All)
+		if (!_ctx.Settings.ScoresPoints)
 		{
 			ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(score.SteamId, score.Medals, 1, false);
 		}
@@ -245,7 +367,7 @@ public class CommunityBroadcast
 		LevelChat($"{taken} {CommunityMessage.Tinted(_dim, TakenNote(score))}");
 	}
 
-	/// <summary>Puts a Free4All level's points on the leaderboard and says who scored what. Nothing for a level nobody took.</summary>
+	/// <summary>Puts the level's points on the leaderboard and says who scored what. Nothing for a level nobody took.</summary>
 	public void LevelScored(List<CommunityScore> standings)
 	{
 		if (standings.Count == 0)
@@ -260,19 +382,24 @@ public class CommunityBroadcast
 				_ctx.PointsFor(place, standings.Count), false);
 		}
 
+		if (_ctx.Settings.HasTeams)
+		{
+			SyncPoints();
+		}
+
 		LevelChat($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", ScoredNames(standings, standings.Count))}");
 	}
 
 	/// <summary>Names the level up next in the chat: the server takes no server message until it is raced.</summary>
 	public void NextLevel(NextLevelView next)
 	{
-		if (next == null)
+		if (Message == null || next == null)
 		{
 			LevelChat("Preparing next map");
 			return;
 		}
 
-		LevelChat(CommunityMessage.PreparingNext(next));
+		LevelChat(Message.PreparingNext(next));
 	}
 
 	/// <summary>Says what leaving a level without the target cost the team. A level the team took says nothing.</summary>
@@ -302,7 +429,7 @@ public class CommunityBroadcast
 
 	public void OvertimeStarted()
 	{
-		Chat("Time is up - overtime for the runs still going. A respawn ends yours");
+		Chat($"Time is up - overtime: {CommunityMessage.Short(_ctx.OvertimeLength)} left to take the {Medal(_ctx.LevelGoal)}");
 	}
 
 	public void Broken()
@@ -316,29 +443,35 @@ public class CommunityBroadcast
 	}
 
 	/// <summary>
-	///     Ends on the team's result and the hunt's titles - nobody wins a team hunt alone. A Free4All names its
-	///     winner and podium first.
+	///     Ends on the team's result and the hunt's titles - nobody wins alone in one team. Teams or players
+	///     against each other get their winner and podium first.
 	/// </summary>
 	public void Over()
 	{
 		List<string> titles = TitleLines();
 		string titled = titles.Count == 0 ? "" : $". {string.Join(CommunityMessage.Tinted(_dim, " | "), titles)}";
-		List<string> leaders = _ctx.Settings.IsFree4All ? PodiumLines() : [];
+		List<string> leaders = _ctx.Settings.ScoresPoints ? PodiumLines() : [];
 		leaders.AddRange(titles);
 
-		Chat($"<b>Hunt over</b> - {ResultText()}{titled}");
-		ShowMessage(new CommunityMessage
+		Message = new CommunityMessage
 		{
 			Result = $"{_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")} played",
 			RuleCode = _ruleCode,
 			LevelMedalists = _ctx.LevelMedalistIds,
 			TeamScore = _ctx.TeamScore,
+			Golds = _ctx.Golds,
+			Penalties = _ctx.Penalties,
+			FreeSkips = _ctx.FreeSkips,
+			LevelNumber = _ctx.LevelCount,
 			Goal = _ctx.Settings.Goal,
 			Leaders = leaders,
 			Medals = Medals(),
-			Free4All = _ctx.Settings.IsFree4All,
-			Points = Points()
-		}.Write());
+			ScoresPoints = _ctx.Settings.ScoresPoints,
+			Points = Points(),
+			Teams = _ctx.PlayerTeams()
+		};
+		Chat($"{Message.Hidden()}<b>Hunt over</b> - {ResultText()}{titled}");
+		Send(Message);
 	}
 
 	/// <summary>A medal as its sprite and label, the way every chat line about a medal names it.</summary>
@@ -347,10 +480,30 @@ public class CommunityBroadcast
 		return $"{CommunityMessage.MedalSprite(medal)} <b>{RunSettings.LabelOf(medal)}</b>";
 	}
 
-	/// <summary>A player's name in the color they chose for the chat, as the game shows it.</summary>
+	/// <summary>A player's name in the color they chose for the chat, as the game shows it, behind their team's number.</summary>
 	private string PlayerName(ulong steamId, string name)
 	{
-		return $"<b>{CommunityMessage.Tinted(_ctx.ChatColorOf(steamId), name)}</b>";
+		return $"{_ctx.TeamTag(steamId)}<b>{CommunityMessage.Tinted(_ctx.ChatColorOf(steamId), name)}</b>";
+	}
+
+	/// <summary>"Team 1" in the team's color.</summary>
+	private static string TeamName(int team)
+	{
+		return $"<b>{CommunityMessage.Tinted(TeamColors.Of(team), $"Team {team}")}</b>";
+	}
+
+	/// <summary>Every team and who is on it, for the hunt's opening.</summary>
+	private string TeamsText()
+	{
+		Dictionary<ulong, int> teams = _ctx.PlayerTeams();
+
+		return string.Join("  ", teams.GroupBy(pair => pair.Value, pair => pair.Key).OrderBy(team => team.Key)
+			.Select(team => $"{TeamName(team.Key)} {string.Join(", ", team.Select(NameInLobby))}"));
+	}
+
+	private static string NameInLobby(ulong steamId)
+	{
+		return GameFonts.Printable(ZeepkistNetwork.PlayerList.First(player => player.SteamID == steamId).Username);
 	}
 
 	/// <summary>
@@ -359,9 +512,9 @@ public class CommunityBroadcast
 	/// </summary>
 	private List<string> LevelLines()
 	{
-		if (_ctx.Settings.IsFree4All)
+		if (_ctx.Settings.ScoresPoints)
 		{
-			return Free4AllLines();
+			return PointLines();
 		}
 
 		List<CommunityScore> medalists = _ctx.LevelMedalistScores;
@@ -380,14 +533,14 @@ public class CommunityBroadcast
 	}
 
 	/// <summary>
-	///     A Free4All's lines under the hunt: who has the level, fastest first with the points their place would
-	///     score now, then the players with the most points. No line for what nobody has yet.
+	///     The lines under a hunt for points: who has the level, fastest first with the points their place would score
+	///     now, then the players or teams with the most points. No line for what nobody has yet.
 	/// </summary>
-	private List<string> Free4AllLines()
+	private List<string> PointLines()
 	{
 		List<string> lines = [];
 		List<CommunityScore> standings = _ctx.LevelStandings();
-		List<CommunityScore> leaders = _ctx.Standings(_standingsCount);
+		List<string> leaders = PointNames(_standingsCount);
 
 		if (standings.Count > 0)
 		{
@@ -397,41 +550,47 @@ public class CommunityBroadcast
 
 		if (leaders.Count > 0)
 		{
-			lines.Add($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", leaders.Select(PointName))}");
+			lines.Add($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", leaders)}");
 		}
 
 		return lines;
 	}
 
-	/// <summary>"Winner Alice 34", then the rest of the podium: a Free4All's end. Nothing while nobody scored.</summary>
+	/// <summary>"Winner Alice 34", then the rest of the podium. Nothing while nobody scored.</summary>
 	private List<string> PodiumLines()
 	{
-		List<CommunityScore> podium = _ctx.Standings(_podiumCount);
+		List<string> podium = PointNames(_podiumCount);
 
 		if (podium.Count == 0)
 		{
 			return [];
 		}
 
-		List<string> lines = [$"{CommunityMessage.Tinted(_dim, "Winner")} {PointName(podium[0])}"];
+		List<string> lines = [$"{CommunityMessage.Tinted(_dim, "Winner")} {podium[0]}"];
 
 		if (podium.Count > 1)
 		{
-			lines.Add($"{CommunityMessage.Tinted(_dim, "Then")} {string.Join("  ", podium.Skip(1).Select(PointName))}");
+			lines.Add($"{CommunityMessage.Tinted(_dim, "Then")} {string.Join("  ", podium.Skip(1))}");
 		}
 
 		return lines;
 	}
 
-	/// <summary>How the hunt ended for the chat: who won a Free4All, or what the team took.</summary>
+	/// <summary>How the hunt ended for the chat: who won, or what the one team took.</summary>
 	private string ResultText()
 	{
-		if (!_ctx.Settings.IsFree4All)
+		if (!_ctx.Settings.ScoresPoints)
 		{
 			return $"the team took <b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")}";
 		}
 
 		CommunityScore winner = _ctx.Standings(1).FirstOrDefault();
+		CommunityTeam team = _ctx.Settings.HasTeams ? _ctx.TeamStandings(1).FirstOrDefault() : null;
+
+		if (team != null)
+		{
+			return $"{TeamName(team.Number)} wins with <b>{team.Points}</b> points";
+		}
 
 		if (winner == null)
 		{
@@ -441,10 +600,10 @@ public class CommunityBroadcast
 		return $"{PlayerName(winner.SteamId, winner.Name)} wins with <b>{winner.Points}</b> points";
 	}
 
-	/// <summary>"(place 2 so far)" in a Free4All, "(3 total)" in a Lobby Hunt.</summary>
+	/// <summary>"(place 2 so far)" in a hunt for points, "(3 total)" for one team.</summary>
 	private string TakenNote(CommunityScore score)
 	{
-		if (_ctx.Settings.IsFree4All)
+		if (_ctx.Settings.ScoresPoints)
 		{
 			return $"(place {_ctx.LevelStandings().IndexOf(score) + 1} so far)";
 		}
@@ -458,6 +617,18 @@ public class CommunityBroadcast
 		return standings.Select((score, place) => $"{PlayerName(score.SteamId, GameFonts.Printable(score.Name))} "
 		                                          + CommunityMessage.Tinted(_text, $"+{_ctx.PointsFor(place, medalists)}"))
 			.ToList();
+	}
+
+	/// <summary>The teams with the most points, or without teams the players, each with their points.</summary>
+	private List<string> PointNames(int count)
+	{
+		if (!_ctx.Settings.HasTeams)
+		{
+			return _ctx.Standings(count).Select(PointName).ToList();
+		}
+
+		return _ctx.TeamStandings(count)
+			.Select(team => $"{TeamName(team.Number)} {CommunityMessage.Tinted(_text, $"<b>{team.Points}</b>")}").ToList();
 	}
 
 	/// <summary>"Alice 34": a player and their points.</summary>
@@ -512,16 +683,26 @@ public class CommunityBroadcast
 		return _ctx.Leaders(int.MaxValue).ToDictionary(score => score.SteamId, score => score.Medals);
 	}
 
-	/// <summary>Every player's points in a Free4All, for the HUD of the players with the mod.</summary>
+	private Dictionary<ulong, int> Firsts()
+	{
+		return _ctx.Leaders(int.MaxValue).ToDictionary(score => score.SteamId, score => score.Firsts);
+	}
+
+	/// <summary>Every player's points, or their team's, for the HUD of the players with the mod.</summary>
 	private Dictionary<ulong, int> Points()
 	{
+		if (_ctx.Settings.HasTeams)
+		{
+			return _ctx.PlayerTeams().ToDictionary(pair => pair.Key, pair => _ctx.PointsOf(pair.Key));
+		}
+
 		return _ctx.Standings(int.MaxValue).ToDictionary(score => score.SteamId, score => score.Points);
 	}
 
-	/// <summary>What a player's championship points show: a Free4All's points, or a Lobby Hunt's medals.</summary>
+	/// <summary>What a player's championship points show: the points, or in a hunt of one team the medals.</summary>
 	private int ScoreOf(ulong steamId)
 	{
-		return _ctx.Settings.IsFree4All ? _ctx.PointsOf(steamId) : _ctx.MedalsOf(steamId);
+		return _ctx.Settings.ScoresPoints ? _ctx.PointsOf(steamId) : _ctx.MedalsOf(steamId);
 	}
 
 	/// <summary>Every player's championship points back to the hunt's: the server hands out its own at a round's end.</summary>
@@ -603,16 +784,5 @@ public class CommunityBroadcast
 		             || (_ctx.Settings.Advance == LevelAdvance.Quota && _ctx.Settings.LevelMinutes > 0);
 
 		return timed ? _ctx.LevelRemaining : null;
-	}
-
-	private void ShowMessage(string message)
-	{
-		if (message == _lastMessage)
-		{
-			return;
-		}
-
-		_lastMessage = message;
-		SendCommand($"/servermessage white 0 {message}");
 	}
 }

@@ -38,7 +38,8 @@ public static class RunArchive
 	///     A player's part in a multiplayer hunt goes into the history, with its trophies. Without a single finish
 	///     there is nothing to keep.
 	/// </summary>
-	public static void SaveLobby(ModServices services, AthCtx ctx, string gamemode, string ruleCode, bool aborted)
+	public static void SaveLobby(ModServices services, AthCtx ctx, string gamemode, string ruleCode, bool aborted,
+		bool ranOutOfTime)
 	{
 		if (ctx.Levels.All(level => level.PersonalBestTime < 0))
 		{
@@ -49,7 +50,7 @@ public static class RunArchive
 		RunRecord record = BuildRecord(ctx, gamemode, ruleCode, PlayerName(), DateTime.Now);
 
 		record.Aborted = aborted;
-		record.RanOutOfTime = !aborted;
+		record.RanOutOfTime = ranOutOfTime;
 		services.History.Add(record);
 		Collect(services, record);
 	}
