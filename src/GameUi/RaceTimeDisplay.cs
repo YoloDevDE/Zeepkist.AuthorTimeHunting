@@ -32,7 +32,7 @@ public class RaceTimeDisplay : IDisposable
 	private const string _minusSign = "-";
 
 	/// <summary>What the medal row says once the run is over, as wide as a time so both rows stay flush.</summary>
-	private const string _runOverWords = " RUN OVER";
+	private const string _runOverWords = "HUNT OVER";
 
 	private const string _recapHint = "Respawn for your recap";
 

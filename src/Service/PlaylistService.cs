@@ -81,7 +81,7 @@ public class PlaylistService
 		MultiplayerApi.AddLevelToPlaylist(playlistItem, true);
 		_own.Add(level.UID);
 		_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
-		Logger.LogInfo(
+		Logger.LogDebug(
 			$"PlaylistService: Added {Describe(level)} to the playlist. Playlist count is now {CurrentLobbyPlaylist.Count}, current index {CurrentPlaylistIndex}.");
 		_workshopDownloads.EnsureDownloaded(level);
 
@@ -148,7 +148,7 @@ public class PlaylistService
 	{
 		_intended = new List<OnlineZeeplevel>(CurrentLobbyPlaylist);
 		_serverMatches = true;
-		Logger.LogInfo($"PlaylistService: Took over the lobby's playlist of {_intended.Count} entries.");
+		Logger.LogDebug($"PlaylistService: Took over the lobby's playlist of {_intended.Count} entries.");
 	}
 
 	/// <summary>A new host runs the hunt on with the last one's playlist, whose levels count as ATH's own.</summary>
@@ -163,7 +163,7 @@ public class PlaylistService
 	public void StartRateLimit()
 	{
 		_lastUpdate = DateTime.UtcNow;
-		Logger.LogInfo("PlaylistService: The lobby just set its playlist, the next push waits out the rate limit.");
+		Logger.LogDebug("PlaylistService: The lobby just set its playlist, the next push waits out the rate limit.");
 	}
 
 	public Task SkipLevel()
@@ -430,7 +430,7 @@ public class PlaylistService
 		}
 
 		TimeSpan waitTime = _minUpdateInterval - sinceLastUpdate;
-		Logger.LogInfo($"PlaylistService: Rate limit active, waiting {waitTime.TotalSeconds:F1}s before applying update.");
+		Logger.LogDebug($"PlaylistService: Rate limit active, waiting {waitTime.TotalSeconds:F1}s before applying update.");
 		await Task.Delay(waitTime);
 	}
 
@@ -442,7 +442,7 @@ public class PlaylistService
 
 			if (retryWait == null)
 			{
-				Logger.LogInfo($"PlaylistService: The server took the playlist on attempt {attempt}.");
+				Logger.LogDebug($"PlaylistService: The server took the playlist on attempt {attempt}.");
 				return;
 			}
 
@@ -452,7 +452,7 @@ public class PlaylistService
 
 			if (_serverMatches == true)
 			{
-				Logger.LogInfo($"PlaylistService: Attempt {attempt} landed late, the server has the playlist.");
+				Logger.LogDebug($"PlaylistService: Attempt {attempt} landed late, the server has the playlist.");
 				return;
 			}
 		}
@@ -495,7 +495,7 @@ public class PlaylistService
 			return _minUpdateInterval;
 		}
 
-		Logger.LogInfo("PlaylistService: No answer from the server, taking the playlist as accepted.");
+		Logger.LogDebug("PlaylistService: No answer from the server, taking the playlist as accepted.");
 		_serverMatches = true;
 		return null;
 	}
@@ -531,7 +531,7 @@ public class PlaylistService
 	{
 		await PendingPush();
 		await PushAgainIfServerDiffers();
-		Logger.LogInfo(
+		Logger.LogDebug(
 			$"PlaylistService: Sending '{command}' at index {CurrentPlaylistIndex} of {CurrentLobbyPlaylist.Count} entries.");
 		ChatApi.SendMessage(command);
 	}
@@ -558,7 +558,7 @@ public class PlaylistService
 				return Task.CompletedTask;
 			}
 
-			Logger.LogInfo("PlaylistService: Holding the skip until the server has taken the playlist.");
+			Logger.LogDebug("PlaylistService: Holding the skip until the server has taken the playlist.");
 
 			return _processingTask;
 		}

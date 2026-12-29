@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Service;
 using FMOD;
 using FMOD.Studio;
 using FMODSyntax;
@@ -424,6 +425,12 @@ public class HudSounds : IDisposable
 	private static readonly Tone[] _lastSkipNotes =
 		[new(880f, 0f, 0.14f), new(698.46f, 0.15f, 0.14f), new(587.33f, 0.3f, 0.4f)];
 
+	/// <summary>
+	///     A window waits for an answer: a slow soft triad that rises and comes back to its middle note, so it stays open
+	///     like a question.
+	/// </summary>
+	private static readonly Tone[] _questionNotes = [new(523.25f, 0f, 0.45f), new(784f, 0.17f, 0.45f), new(659.25f, 0.34f, 0.9f)];
+
 	/// <summary>Half the start time gone: two calm notes up, news rather than a warning.</summary>
 	private static readonly Tone[] _halfTimeNotes = [new(659.25f, 0f, 0.35f), new(880f, 0.14f, 0.6f)];
 
@@ -474,6 +481,8 @@ public class HudSounds : IDisposable
 	private FMOD.Sound _gold;
 
 	private FMOD.Sound _halfTime;
+
+	private FMOD.Sound _question;
 
 	private FMOD.Sound _heldBeep;
 
@@ -568,6 +577,7 @@ public class HudSounds : IDisposable
 			[AthSound.LegendaryReveal] = LegendaryReveal,
 			[AthSound.MythicReveal] = MythicReveal,
 			[AthSound.RunOver] = RunOver,
+			[AthSound.Question] = Question,
 			[AthSound.MenuHover] = MenuHover,
 			[AthSound.MenuClick] = MenuClick,
 			[AthSound.InvalidCode] = InvalidCode
@@ -589,6 +599,7 @@ public class HudSounds : IDisposable
 		Release(_clockwork);
 		Release(_lastSkip);
 		Release(_halfTime);
+		Release(_question);
 		Release(_criticalSkip);
 		Release(_stamp);
 		Release(_personalBest);
@@ -625,6 +636,7 @@ public class HudSounds : IDisposable
 		_clockwork = default;
 		_lastSkip = default;
 		_halfTime = default;
+		_question = default;
 		_criticalSkip = default;
 		_countdown = default;
 		_softener = default;
@@ -885,6 +897,12 @@ public class HudSounds : IDisposable
 		Play(AthSound.TimeRunningLow, _lastSkip, default, _ownPitch, _fullVolume, _now);
 	}
 
+	public void Question()
+	{
+		Make();
+		Play(AthSound.Question, _question, default, _ownPitch, _medalVolume, _now);
+	}
+
 	public void HalfTime()
 	{
 		Make();
@@ -997,6 +1015,7 @@ public class HudSounds : IDisposable
 		_clockwork = Clip(_clockworkNotes);
 		_lastSkip = Clip(_lastSkipNotes);
 		_halfTime = Clip(_halfTimeNotes);
+		_question = Clip(_questionNotes);
 		_criticalSkip = Horn(_criticalSkipNotes);
 		_stamp = Clip(StampWave());
 		_personalBest = Clip(PersonalBestWave());
@@ -1430,7 +1449,7 @@ public class HudSounds : IDisposable
 	{
 		float own = _baseVolume * Share(which);
 
-		if (own <= 0f)
+		if (own <= 0f || LobbySilence.IsGameMuted())
 		{
 			return 0f;
 		}

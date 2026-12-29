@@ -67,7 +67,7 @@ public class GamemodeRegistry
 	{
 		Gamemode mode = Current();
 
-		return new Gamemode(mode.Id, mode.DisplayName, mode.Variant, mode.Description, mode.Tagline, mode.Icon,
+		return new Gamemode(mode.Id, mode.DisplayName, mode.Variant, mode.CardText, mode.Tagline, mode.Icon,
 			Setup.Copy());
 	}
 
@@ -229,13 +229,13 @@ public class GamemodeRegistry
 	private static GamemodeGroup AuthorTimeHunting()
 	{
 		Gamemode normal = new("normal", "Author Time Hunt", "Default",
-			"Collect as many author medals as you can before the clock runs out.",
+			"Collect as many **author medals|author** as you can before the clock runs out.",
 			"Overtime when the clock runs out.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Any));
 		Gamemode classic = new("classic", "Classic", "Classic",
-			"The hunt as it always was: when the clock hits zero, it is over.", "Zero is zero.", UiIcon.None,
+			"The hunt as it always was.\n-# When the clock hits zero, it is over.", "Zero is zero.", UiIcon.None,
 			new RunSettings { DurationMs = _hourMs, PenaltyTimeMs = _fiveMinutesMs, Overtime = false });
 		Gamemode survival = new("survival", "Survival", "Survival",
-			"Every author time buys you more time. Keep the clock alive as long as you can.",
+			"Every **author time** buys you more time.\n-# Keep the clock alive as long as you can.",
 			"15 minutes. Every AT buys more.", UiIcon.None,
 			new RunSettings
 			{
@@ -260,22 +260,23 @@ public class GamemodeRegistry
 			"MedalHunt",
 			[
 				new Gamemode("world-record", "World Record", "WorldRecord",
-					"Beat the world record on random levels. The hardest hunt there is.", "Beat the world record.",
+					"Beat the **world record** on random levels.\n-# The hardest hunt there is.", "Beat the world record.",
 					UiIcon.None, Hunt(HuntMedal.WorldRecord, LevelPool.Beaten)),
 				new Gamemode("apex", "Apex", "Apex",
-					"Beat the apex medal on random levels - the top medal, past the expert medal.", "Beat the apex medal.",
+					"Beat the **apex medal** on random levels.\n-# The top medal, past the expert medal.", "Beat the apex medal.",
 					UiIcon.None, Hunt(HuntMedal.Apex, LevelPool.Beaten)),
 				new Gamemode("expert", "Expert", "Expert",
-					"Beat the expert medal on random levels - a step past the author time.", "Beat the expert medal.",
+					"Beat the **expert medal** on random levels.\n-# A step past the author time.", "Beat the expert medal.",
 					UiIcon.None, Hunt(HuntMedal.Expert, LevelPool.Beaten)),
 				new Gamemode("author", "Author Time", "AuthorTime",
-					"Beat the author time on random levels - the Author Time Hunt as its default plays it.",
+					"Beat the **author time** on random levels.\n-# The Author Time Hunt as its default plays it.",
 					"Beat the author time.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Any)),
-				new Gamemode("gold", "Gold", "Gold", "Take gold on random levels. Silver makes a skip free.", "Take gold.",
+				new Gamemode("gold", "Gold", "Gold", "Take **gold** on random levels.\n-# **Silver** makes a skip free.",
+					"Take gold.",
 					UiIcon.None, Hunt(HuntMedal.Gold, LevelPool.Any)),
-				new Gamemode("silver", "Silver", "Silver", "Take silver on random levels. Bronze makes a skip free.",
+				new Gamemode("silver", "Silver", "Silver", "Take **silver** on random levels.\n-# **Bronze** makes a skip free.",
 					"Take silver.", UiIcon.None, Hunt(HuntMedal.Silver, LevelPool.Any)),
-				new Gamemode("bronze", "Bronze", "Bronze", "Take bronze on random levels. A warm-up, or a level tour.",
+				new Gamemode("bronze", "Bronze", "Bronze", "Take **bronze** on random levels.\n-# A warm-up, or a level tour.",
 					"Take bronze.", UiIcon.None, Hunt(HuntMedal.Bronze, LevelPool.Any))
 			]);
 	}
@@ -287,19 +288,20 @@ public class GamemodeRegistry
 			+ "record on at all.", "",
 			[
 				new Gamemode("sightreading", "Sightreading", "Sightreading",
-					"Beat the author time at first sight: one attempt per level, no practice, then the next one comes, "
-					+ "medal or not. A miss costs a minute and the level's author time, no skip is free, and the clock "
-					+ "never stops.", "One attempt per level.", UiIcon.None, Sightreading()),
-				new Gamemode("unbeaten", "Unbeaten ATs", "Unbeaten", "Author times nobody has beaten yet. Be the first.",
+					"Beat the **author time** at first sight: **one attempt** per level, no practice, then the next one comes."
+					+ "\n-# Any finish moves you on for free, but only the author time counts.",
+					"One attempt per level.", UiIcon.None, Sightreading()),
+				new Gamemode("unbeaten", "Unbeaten ATs", "Unbeaten",
+					"**Author times|author** nobody has beaten yet.\n-# Be the first.",
 					"Author times nobody has beaten.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.Unbeaten)),
 				new Gamemode("uncharted", "Uncharted Territory", "Uncharted",
-					"Levels with no records at all. No replays, no ghosts, just you and the author time. Warning: some "
-					+ "are challenge levels, some are simply impossible.",
+					"Levels with no records at all. No replays, no ghosts, just you and the **author time**."
+					+ "\n-# Warning: some are challenge levels, some are simply impossible.",
 					"Levels with no records at all.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.NoRecords))
 			]);
 	}
 
-	/// <summary>One attempt a level, no way to skip for free, and nothing but loading stops the clock.</summary>
+	/// <summary>One attempt a level, any finish is a Consolation Skip, and nothing but loading stops the clock.</summary>
 	private static RunSettings Sightreading()
 	{
 		return new RunSettings
@@ -308,7 +310,7 @@ public class GamemodeRegistry
 			PenaltyTimeMs = 60000,
 			PenaltyExtra = PenaltyExtra.MedalTime,
 			FreeSkips = 0,
-			SkipStep = 0,
+			SkipStep = RunSettings.LadderIndex(HuntMedal.AnyTime) - RunSettings.LadderIndex(HuntMedal.Author),
 			AttemptsPerLevel = 1,
 			PauseAllowed = false,
 			FinishPause = FinishPause.Never
@@ -319,8 +321,8 @@ public class GamemodeRegistry
 	{
 		return new GamemodeGroup("other", "Other", "Hunts on a playlist of your own instead of random levels.", "",
 		[
-			new Gamemode("casual", "Playlist Run", "PlaylistRun",
-				"Grind the author times of a playlist you picked. No clock unless you want one.",
+			new Gamemode("casual", "Playlist Hunt", "PlaylistRun",
+				"Grind the **author times|author** of a playlist you picked.\n-# No clock unless you want one.",
 				"Your playlist, no clock.", UiIcon.None,
 				new RunSettings { RandomPlaylist = false, RejectDuplicateLevels = false })
 		]);
@@ -359,16 +361,16 @@ public class GamemodeRegistry
 	private static Gamemode CommunityMedalHunt(string id, string code, LobbyKind lobby)
 	{
 		return new Gamemode(id, "Community Medal Hunt", code,
-			"The whole lobby hunts as one team: one author medal takes the level for everyone, and the end hands out "
-			+ "titles. It runs in the lobby you host, or opens one. Only you need the mod.",
+			"The whole lobby hunts as one team: one **author medal|author** takes the level for everyone, and the end hands out "
+			+ "titles.\n-# It runs in the lobby you host, or opens one. Only you need the mod.",
 			"The whole lobby as one team.", UiIcon.People, CommunityHunt(1, 0, lobby));
 	}
 
 	private static Gamemode Free4All(string id, string code, LobbyKind lobby)
 	{
 		return new Gamemode(id, "Free4All", code,
-			"Every player for themselves: the author medals of a level score by their times, 10 points for the fastest, "
-			+ "and the most points win. It runs in the lobby you host, or opens one. Only you need the mod.",
+			"Every player for themselves: the **author medals|author** of a level score by their times, **10** points for the fastest, "
+			+ "and the most points win.\n-# It runs in the lobby you host, or opens one. Only you need the mod.",
 			"Every player for themselves.", UiIcon.People, CommunityHunt(0, 1, lobby));
 	}
 

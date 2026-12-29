@@ -173,7 +173,7 @@ public class CommunityBroadcast
 		}
 
 		ZeepkistNetwork.ResetChampionshipPoints(false);
-		Logger.LogInfo("CommunityBroadcast: The hunt's points are off the leaderboard.");
+		Logger.LogDebug("CommunityBroadcast: The hunt's points are off the leaderboard.");
 	}
 
 	/// <summary>Takes the hunt's message down.</summary>
@@ -241,7 +241,7 @@ public class CommunityBroadcast
 			return;
 		}
 
-		Logger.LogInfo($"CommunityBroadcast: {ready} joined and ready to race, the server message goes out again.");
+		Logger.LogDebug($"CommunityBroadcast: {ready} joined and ready to race, the server message goes out again.");
 		Resend();
 	}
 
@@ -318,6 +318,7 @@ public class CommunityBroadcast
 			PenaltyMs = _ctx.NextPenaltyMs,
 			Golds = _ctx.Golds,
 			Penalties = _ctx.Penalties,
+			LostMs = _ctx.LostMs,
 			LevelMedalists = _ctx.LevelMedalistIds,
 			FixedPlaylist = !_ctx.Settings.RandomPlaylist,
 			Invalid = _ctx.Invalid,
@@ -477,6 +478,7 @@ public class CommunityBroadcast
 			TeamScore = _ctx.TeamScore,
 			Golds = _ctx.Golds,
 			Penalties = _ctx.Penalties,
+			LostMs = _ctx.LostMs,
 			FreeSkips = _ctx.FreeSkips,
 			LevelNumber = _ctx.LevelCount,
 			Goal = _ctx.Settings.Goal,

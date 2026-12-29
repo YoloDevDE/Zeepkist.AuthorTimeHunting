@@ -29,6 +29,12 @@
                           Condition="Exists('assets\icons\oiia-small.png')"/>
     </ItemGroup>
 
+    <!-- The tutorial's screenshot of the pause menu. Without the file, the page has only text. -->
+    <ItemGroup>
+        <EmbeddedResource Include="assets\media\tutorial-pause-menu.png" LogicalName="AuthorTimeHunting.PauseMenu.png"
+                          Condition="Exists('assets\media\tutorial-pause-menu.png')"/>
+    </ItemGroup>
+
     <!-- The menu's font: Barlow Semi Condensed, SIL Open Font License (see assets/fonts/OFL.txt). -->
     <ItemGroup>
         <EmbeddedResource Include="assets\fonts\BarlowSemiCondensed-Medium.ttf" LogicalName="AuthorTimeHunting.MenuFont.ttf"/>

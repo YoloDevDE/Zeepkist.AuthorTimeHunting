@@ -30,7 +30,7 @@ public class HudWindow
 		Priority = priority;
 	}
 
-	/// <summary>The window's name as its settings start: "Run Bar", "Medals".</summary>
+	/// <summary>The window's name as its settings start: "Hunt Bar", "Medals".</summary>
 	public string Name { get; }
 
 	public ConfigEntry<HudLayout> Layout { get; }

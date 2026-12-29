@@ -169,7 +169,7 @@ public class CommunityLineup
 		OnlineZeeplevel level = await Draw();
 		Task pushed = _community.Services.Playlist.AddLevelToCurrentPlaylist(level);
 		Hold(level, ZeepkistNetwork.CurrentLobby.Playlist.Count - 1);
-		Logger.LogInfo($"CommunityLineup: '{level.Name}' (UID {level.UID}) waits at index {NextIndex}.");
+		Logger.LogDebug($"CommunityLineup: '{level.Name}' (UID {level.UID}) waits at index {NextIndex}.");
 		await pushed;
 	}
 

@@ -10,9 +10,9 @@ using UnityEngine;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The Run Bar's Horizontal layout: one band along the screen's top or bottom edge, the timeline along its edge, and
+///     The Hunt Bar's Horizontal layout: one band along the screen's top or bottom edge, the timeline along its edge, and
 ///     on it the medals, the clock, Skip and Broken side by side, the clock in the middle. Under the clock, away from
-///     the edge, a tab holds the rule code, and the Run Controls slide out in it.
+///     the edge, a tab holds the rule code, and the Hunt Controls slide out in it.
 /// </summary>
 public class RunBarRow
 {
@@ -22,7 +22,7 @@ public class RunBarRow
 		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
 	/// <summary>How wide Skip's section is, in rows.</summary>
-	private const float _skipRows = 4f;
+	private const float _skipRows = 5.2f;
 
 	/// <summary>How wide the rule code gets before it breaks into another line, in rows.</summary>
 	private const float _codeRows = 12f;
@@ -137,7 +137,7 @@ public class RunBarRow
 		Divider(gui, clock.X - gap, content);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, skip.X - gap, content);
-		RunBarBand.DrawSkips(gui, skip, broken, view, _medals);
+		RunBarBand.DrawSkips(gui, skip, broken, view, _medals, false);
 
 		return clock;
 	}

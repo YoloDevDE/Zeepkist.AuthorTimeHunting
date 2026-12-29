@@ -78,14 +78,15 @@ public class GraphQLService
 		await AddRecordTimesAsync(levels);
 
 		List<LevelItem> kept = levels.Where(level => Keeps(rules, level)).ToList();
-		Logger.LogInfo($"{kept.Count} of {levels.Count} levels fit the pool {rules.Pool}.");
+		Logger.LogDebug($"{kept.Count} of {levels.Count} levels fit the pool {rules.Pool}.");
 
 		return kept;
 	}
 
 	/// <summary>
 	///     The levels with these UIDs, with their medal and record times. Empty when the backend could not be asked; a
-	///     level it does not know is left out. An adventure level comes before its workshop copies, which share its UID.
+	///     level it does not know is left out. Copies share a UID and come back as one level: an adventure level before
+	///     its workshop copies, else the oldest copy.
 	/// </summary>
 	public async Task<List<LevelItem>> GetLevelsAsync(IEnumerable<string> levelUids)
 	{
@@ -121,7 +122,8 @@ public class GraphQLService
 
 			if (response.Errors == null || !response.Errors.Any())
 			{
-				return (response.Data?.SelectToken("levelItems.nodes") ?? new JArray()).Select(LevelOf).ToList();
+				return (response.Data?.SelectToken("levelItems.nodes") ?? new JArray())
+					.GroupBy(node => node.Value<string>("fileUid")).Select(LevelOf).ToList();
 			}
 
 			Logger.LogError($"GraphQL levels failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
@@ -163,7 +165,7 @@ public class GraphQLService
 		{
 			Query = """
 			        query GetBoard($uid: String!, $bigThree: [BigInt!], $you: BigInt!) {
-			          levelItems(filter: {fileUid: {equalTo: $uid}, deleted: {equalTo: false}}, orderBy: WORKSHOP_ID_ASC, first: 1) {
+			          levelItems(filter: {fileUid: {equalTo: $uid}, deleted: {equalTo: false}}, orderBy: WORKSHOP_ID_ASC) {
 			            nodes {
 			              authorId
 			              validationTimeApex
@@ -174,6 +176,10 @@ public class GraphQLService
 			                  nodes { record { time } user { steamId } }
 			                }
 			                yours: personalBestGlobals(filter: {user: {steamId: {equalTo: $you}}}, first: 1) {
+			                  nodes { id }
+			                }
+			                unsteered: personalBestGlobals(filter: {record: {recordStatistic: {hasInputData: {equalTo: true},
+			                  turnLeftCount: {lessThanOrEqualTo: 1}, turnRightCount: {lessThanOrEqualTo: 1}}}}, first: 1) {
 			                  nodes { id }
 			                }
 			              }
@@ -192,13 +198,15 @@ public class GraphQLService
 			return null;
 		}
 
-		JToken node = response.Data?.SelectToken("levelItems.nodes[0]");
+		JToken copies = response.Data?.SelectToken("levelItems.nodes");
+		JToken node = copies?.FirstOrDefault();
 
 		if (node == null)
 		{
 			return null;
 		}
 
+		JToken medals = WithMedals(copies);
 		JToken record = node.SelectToken("level.worldRecordGlobal.record");
 		string authorId = node.Value<string>("authorId");
 
@@ -207,12 +215,13 @@ public class GraphQLService
 			WorldRecordTime = record?.Value<float?>("time") ?? 0f,
 			WorldRecordHolder = record?.SelectToken("user.steamName")?.Value<string>(),
 			WorldRecordHolderId = record?.SelectToken("user.steamId")?.Value<string>(),
-			ApexTime = node.Value<float?>("validationTimeApex") ?? 0f,
-			ExpertTime = node.Value<float?>("validationTimeExpert") ?? 0f,
+			ApexTime = medals.Value<float?>("validationTimeApex") ?? 0f,
+			ExpertTime = medals.Value<float?>("validationTimeExpert") ?? 0f,
 			AuthorId = authorId,
 			HeldByYou = you != null && record?.SelectToken("user.steamId")?.Value<string>() == you,
 			MadeByYou = you != null && authorId == you,
 			NewToYou = you != null && authorId != you && node.SelectToken("level.yours.nodes[0]") == null,
+			DrivesItself = node.SelectToken("level.unsteered.nodes[0]") != null,
 			BigThree = BigThreeTimes(node.SelectToken("level.personalBestGlobals.nodes"))
 		};
 	}
@@ -375,7 +384,7 @@ public class GraphQLService
 				});
 			}
 
-			Logger.LogInfo($"Successfully retrieved {levelItems.Count} random levels");
+			Logger.LogDebug($"Successfully retrieved {levelItems.Count} random levels");
 			return levelItems;
 		}
 		catch (Exception ex)
@@ -423,28 +432,37 @@ public class GraphQLService
 			return;
 		}
 
-		foreach (JToken node in nodes)
+		foreach (LevelItem level in levels)
 		{
-			AddRecordTimes(levels, node);
+			AddRecordTimes(level, nodes);
 		}
 	}
 
-	private static void AddRecordTimes(List<LevelItem> levels, JToken node)
+	private static void AddRecordTimes(LevelItem level, JToken nodes)
 	{
-		string uid = node.Value<string>("fileUid");
-		LevelItem level =
-			levels.FirstOrDefault(item => string.Equals(item.FileUid, uid, StringComparison.OrdinalIgnoreCase));
+		List<JToken> copies = nodes.Where(node =>
+			string.Equals(node.Value<string>("fileUid"), level.FileUid, StringComparison.OrdinalIgnoreCase)).ToList();
 
-		if (level == null)
+		if (copies.Count == 0)
 		{
 			return;
 		}
 
-		ReadRecordTimes(level, node);
+		ReadRecordTimes(level, copies);
 	}
 
-	private static LevelItem LevelOf(JToken node)
+	/// <summary>
+	///     A level uploaded more than once is several items with the same UID, and GTR may have worked the apex and expert
+	///     times out for only one of them. That one, or the first when none has them.
+	/// </summary>
+	private static JToken WithMedals(IEnumerable<JToken> copies)
 	{
+		return copies.FirstOrDefault(copy => (copy.Value<float?>("validationTimeApex") ?? 0f) > 0f) ?? copies.First();
+	}
+
+	private static LevelItem LevelOf(IEnumerable<JToken> copies)
+	{
+		JToken node = copies.First();
 		LevelItem level = new()
 		{
 			Name = node.Value<string>("name"),
@@ -459,13 +477,15 @@ public class GraphQLService
 			ValidationTimeBronze = node.Value<float>("validationTimeBronze")
 		};
 
-		ReadRecordTimes(level, node);
+		ReadRecordTimes(level, copies);
 
 		return level;
 	}
 
-	private static void ReadRecordTimes(LevelItem level, JToken node)
+	private static void ReadRecordTimes(LevelItem level, IEnumerable<JToken> copies)
 	{
+		JToken node = WithMedals(copies);
+
 		level.RecordsKnown = true;
 		level.ApexTime = node.Value<float?>("validationTimeApex") ?? 0f;
 		level.ExpertTime = node.Value<float?>("validationTimeExpert") ?? 0f;

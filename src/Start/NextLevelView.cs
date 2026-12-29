@@ -91,26 +91,11 @@ public class NextLevelView
 
 	/// <summary>
 	///     The hunt's first level, known before the lobby has queued anything: the next one on a fixed playlist, or
-	///     the first one of its own pool. A resumed run starts on the level it was left on.
+	///     the first one of its own pool.
 	/// </summary>
 	public static NextLevelView FirstOf(AthController run)
 	{
-		Level resumed = run?.Ctx.ResumedLevel;
 		RunSettings settings = SettingsOf(run);
-
-		if (resumed != null)
-		{
-			return new NextLevelView
-			{
-				LevelUid = resumed.LevelUid,
-				Name = resumed.Name,
-				Author = resumed.Author,
-				TargetTime = Formatted((float)resumed.TargetTime),
-				SkipTime = Formatted((float)resumed.SkipTime),
-				Goal = settings.Goal,
-				SkipMedal = settings.SkipMedal
-			};
-		}
 
 		if (run != null && !settings.RandomPlaylist)
 		{

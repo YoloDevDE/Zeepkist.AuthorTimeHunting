@@ -119,6 +119,11 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const float _changeHeight = 0.55f;
 
+	/// <summary>How wide and how tall the tiles beside the clock are, as shares of its row.</summary>
+	private const float _timeTileWidth = 0.2f;
+
+	private const float _timeTileHeight = 0.8f;
+
 	private const string _summaryTitle = "LEVEL SUMMARY";
 
 	private const string _nextTitle = "UP NEXT";
@@ -127,7 +132,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const string _picking = "Picking the next level...";
 
-	private const string _runTitle = "THE RUN SO FAR";
+	private const string _runTitle = "THE HUNT SO FAR";
 
 	private const string _refunded = "time refunded";
 
@@ -372,13 +377,13 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Left(gui, Effort(view), Color.Style.Text.Muted, side.Row(1f), size * _labelSize);
 	}
 
-	/// <summary>The attempts, the crashes and the time spent in one line: "2 of 3 tries - 2 crashes - 3m 57s".</summary>
+	/// <summary>The attempts, the crashes and the time spent in one line: "2 of 3 attempts - 2 crashes - 3m 57s".</summary>
 	private static string Effort(LevelSummaryView view)
 	{
-		string tries = view.Attempts + (view.Attempts is "1" or "1 of 1" ? " try" : " tries");
+		string attempts = view.Attempts + (view.Attempts is "1" or "1 of 1" ? " attempt" : " attempts");
 		string crashes = view.Crashes == "1" ? "1 crash" : $"{view.Crashes} crashes";
 
-		return $"{tries}  -  {crashes}  -  {view.TimeHere}";
+		return $"{attempts}  -  {crashes}  -  {view.TimeHere}";
 	}
 
 	/// <summary>
@@ -584,7 +589,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, columns), _medals.Of(view.Goal), view.AuthorMedalsBefore,
 			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, columns - 1, columns), view);
-		DrawClock(gui, body.Row(_scoreSize), view);
+
+		ImRect clock = body.Row(_scoreSize);
+
+		DrawClock(gui, clock, view);
+		DrawTimeLost(gui, clock, view);
+		DrawTimeGained(gui, clock, view);
 
 		if (!view.HasSkipMedal)
 		{
@@ -615,6 +625,57 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		UiSegments.Draw(gui, face, clock, Color32.Lerp(Color.Style.Text.Default, colour, glow),
 			Color.Style.Surface.Segment);
 		DrawChange(gui, face, ChangeText(view.TimeChangeMs), colour, eased);
+	}
+
+	/// <summary>What penalty skips cost the hunt so far, left of the clock. Only where a skip can cost time.</summary>
+	private void DrawTimeLost(ImGui gui, ImRect row, LevelSummaryView view)
+	{
+		if (view.TimeLostMs == null)
+		{
+			return;
+		}
+
+		ImRect tile = new(row.X, row.Center.y - row.H * _timeTileHeight * 0.5f, row.W * _timeTileWidth,
+			row.H * _timeTileHeight);
+		Color32 colour = Color.Style.Status.Bad;
+
+		DrawTimeTile(gui, tile, "Time lost", "-", view.TimeLostMs.Value, view.LostHereMs, colour,
+			square => UiWidgets.Medal(gui, square, _medals.Skull, colour));
+	}
+
+	/// <summary>What time gains put back on the clock so far, right of it. Only in a hunt with a time gain.</summary>
+	private void DrawTimeGained(ImGui gui, ImRect row, LevelSummaryView view)
+	{
+		if (view.TimeGainedMs == null)
+		{
+			return;
+		}
+
+		float width = row.W * _timeTileWidth;
+		ImRect tile = new(row.Right - width, row.Center.y - row.H * _timeTileHeight * 0.5f, width,
+			row.H * _timeTileHeight);
+		Color32 colour = Color.Style.Status.Positive;
+
+		DrawTimeTile(gui, tile, "Time gained", "+", view.TimeGainedMs.Value, view.GainedHereMs, colour,
+			square => UiIcons.Draw(gui, square, UiIcon.Hourglass, colour));
+	}
+
+	/// <summary>A total that counts this level's share in along with the clock, hopping while it does.</summary>
+	private void DrawTimeTile(ImGui gui, ImRect tile, string label, string sign, double total, double here, Color32 colour,
+		Action<ImRect> symbol)
+	{
+		float counted = Progress(_changeAt, _changeSeconds);
+		double shown = total - here * (1d - UiMotion.Ease(counted));
+		float hop = here == 0d ? 0f : Mathf.Sin(counted * Mathf.PI);
+
+		UiTile.Draw(gui, tile, label, sign + Total(shown), colour, symbol, hop);
+	}
+
+	private static string Total(double milliseconds)
+	{
+		TimeSpan time = TimeSpan.FromMilliseconds(milliseconds);
+
+		return time.ToString(time.TotalHours >= 1d ? @"h\:mm\:ss" : @"mm\:ss", CultureInfo.InvariantCulture);
 	}
 
 	/// <summary>"-5:00" or "+3:00"; null when the level did nothing to the clock.</summary>

@@ -45,13 +45,13 @@ public class StateAthWaitingForNextRun(AthPlayingController phase) : AthState(ph
 	{
 		if (AthController.Ctx.IsPaused)
 		{
-			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered for a break, the clock stays paused.");
+			Logger.LogDebug("StateAthWaitingForNextRun: Photo mode entered for a break, the clock stays paused.");
 			return;
 		}
 
 		if (!GameStateObserver.IsRacing)
 		{
-			Logger.LogInfo(
+			Logger.LogDebug(
 				"StateAthWaitingForNextRun: Photo mode entered outside a running race, keeping the clock paused.");
 			return;
 		}

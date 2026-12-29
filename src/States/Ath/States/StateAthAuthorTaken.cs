@@ -40,6 +40,8 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 
 	public override void Update()
 	{
+		AthController.Ctx.CurrentLevel.TrackDriving(GameStateObserver.CurrentDriving, Time.deltaTime);
+
 		if (Time.unscaledTime < _skipAt || IsLastLevel())
 		{
 			return;
@@ -70,6 +72,11 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		Controller.InvokeFinish();
 	}
 
+	public override void OnRoundStarted()
+	{
+		AthController.Ctx.CurrentLevel.SealAttempt();
+	}
+
 	public override void OnCrossedFinishLine(float time)
 	{
 		if (!GameStateObserver.AllCheckpointsPassed)
@@ -77,6 +84,7 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 			return;
 		}
 
+		AthController.Ctx.CurrentLevel.CompareToFastest(time);
 		AthController.Ctx.CurrentLevel.NoteLaterFinish();
 	}
 

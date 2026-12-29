@@ -274,10 +274,13 @@ public class GameStateObserver
 			bool armsUp = car.currentZeepkistState != _flyingState && car.GetArmsUpHeld();
 			int grounded = car.GetWheels().Count(wheel => wheel != null && wheel.enabled && wheel.IsGrounded());
 			float speedKmh = car.GetRB().velocity.magnitude * _speedToKmh;
-			bool touched = SteerDegrees(car, speedKmh) > _handsFreeDegrees || car.GetBrakeHeld() || car.GetArmsUpHeld();
+			bool steered = SteerDegrees(car, speedKmh) > _handsFreeDegrees;
+			bool touched = steered || car.GetBrakeHeld() || car.GetArmsUpHeld();
+			int steerDirection = steered ? Math.Sign(car.lerpedSteering) : 0;
 			double catMeters = GameCats.NearestMeters(car.GetRB().position);
 
-			return new DrivingSample(speedKmh, armsUp, grounded, spin, GameSurfaces.UnderWheels(car), touched, catMeters);
+			return new DrivingSample(speedKmh, armsUp, grounded, spin, GameSurfaces.UnderWheels(car), touched, steerDirection,
+				catMeters);
 		}
 	}
 
@@ -349,7 +352,7 @@ public class GameStateObserver
 		{
 			_lastKnownStateValid = true;
 			_lastLobbyState = state;
-			Logger.LogInfo(
+			Logger.LogDebug(
 				$"GameStateObserver: Lobby state is now {(state.HasValue ? state.Value.ToString() : "no lobby")}.");
 			Raise(() => LobbyStateChanged?.Invoke(state), nameof(LobbyStateChanged));
 		}
@@ -362,7 +365,7 @@ public class GameStateObserver
 		}
 
 		_lastIsRacing = racing;
-		Logger.LogInfo($"GameStateObserver: {(racing ? "Race is running" : "Race is not running")}.");
+		Logger.LogDebug($"GameStateObserver: {(racing ? "Race is running" : "Race is not running")}.");
 		Raise(racing ? BecameRacing : StoppedRacing, racing ? nameof(BecameRacing) : nameof(StoppedRacing));
 	}
 

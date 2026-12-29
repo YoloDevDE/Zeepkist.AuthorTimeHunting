@@ -32,7 +32,7 @@ public class HistoryPage
 	{
 		if (_history.Count == 0)
 		{
-			UiText.Left(gui, "No runs recorded yet.", Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
+			UiText.Left(gui, "No hunts recorded yet.", Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
 
 			return null;
 		}
@@ -74,6 +74,7 @@ public class HistoryPage
 		RunSettings settings = registry.ParseCode(record.RuleCode);
 		bool preset = settings != null && registry.Recognize(settings) != null;
 
-		return RunReportView.FromRecord(record).WithRules(record.Gamemode, record.RuleCode, preset, settings);
+		return RunReportView.FromRecord(record).WithEnding(record.RanOutOfTime)
+			.WithRules(record.Gamemode, record.RuleCode, preset, settings);
 	}
 }

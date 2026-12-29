@@ -6,8 +6,8 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The short message under the Run Bar's clock, like "HALF TIME". A new one takes the place of the last. Without
-///     a Run Bar on screen it comes as a toast.
+///     The short message under the Hunt Bar's clock, like "HALF TIME". A new one takes the place of the last. Without
+///     a Hunt Bar on screen it comes as a toast.
 /// </summary>
 public static class RunMessage
 {
@@ -56,7 +56,7 @@ public static class RunMessage
 
 	public static void SkipEndsRun()
 	{
-		Show("Skip Ends Run", Color.Style.Status.Alert);
+		Show("Skip Ends Hunt", Color.Style.Status.Alert);
 	}
 
 	/// <summary>A medal the rules care about, just taken, in its color. Only on the bar: the race timer says it too.</summary>

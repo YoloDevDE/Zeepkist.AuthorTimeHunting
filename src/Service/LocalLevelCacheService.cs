@@ -63,7 +63,7 @@ public class LocalLevelCacheService
 
 	private void ScanLocalPlaylists()
 	{
-		Logger.LogInfo("LocalLevelCacheService: Scanning local playlists via PlaylistApi...");
+		Logger.LogDebug("LocalLevelCacheService: Scanning local playlists via PlaylistApi...");
 
 		bool apiSuccess = TryScanViaApi();
 
@@ -82,7 +82,7 @@ public class LocalLevelCacheService
 			return;
 		}
 
-		Logger.LogInfo(
+		Logger.LogDebug(
 			$"LocalLevelCacheService: Cached {CachedLevelItems.Count} unique levels, dropped {_skippedLocalLevels} without a workshop id.");
 		TryNotifySuccess($"ATH: Loaded {CachedLevelItems.Count} levels from local playlists.");
 	}
@@ -106,7 +106,7 @@ public class LocalLevelCacheService
 				AddPlaylist(seenUids, playlist);
 			}
 
-			Logger.LogInfo(
+			Logger.LogDebug(
 				$"LocalLevelCacheService: PlaylistApi scan complete, {CachedLevelItems.Count} levels from {playlists.Count} playlists.");
 			return true;
 		}
@@ -157,7 +157,7 @@ public class LocalLevelCacheService
 				fileCount++;
 			}
 
-			Logger.LogInfo(
+			Logger.LogDebug(
 				$"LocalLevelCacheService: File system scan complete, parsed {fileCount}/{files.Length} files, {CachedLevelItems.Count} total levels.");
 		}
 		catch (Exception ex)

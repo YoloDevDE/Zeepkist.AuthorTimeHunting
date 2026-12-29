@@ -17,8 +17,10 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		{
 			LevelScriptableObject level = LevelApi.CurrentLevel;
 			LevelItem drawn = AthController.RandomLevels.Drawn(level.UID);
+			bool resumed = AthController.Ctx.ResumedLevel?.LevelUid == level.UID;
+
 			AthController.Ctx.InitializingNewLevel(level, drawn);
-			WarnWithoutRecord(level, drawn);
+			WarnWithoutRecord(level, drawn, resumed);
 			_ = AthController.Services.GraphQL.LoadBoardAsync(AthController.Ctx.CurrentLevel);
 		}
 		catch (Exception e)
@@ -44,12 +46,15 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
 	}
 
-	/// <summary>Says so when nobody has the record the hunt is after, and what takes the level instead.</summary>
-	private void WarnWithoutRecord(LevelScriptableObject level, LevelItem drawn)
+	/// <summary>
+	///     Says so when nobody has the record the hunt is after, and what takes the level instead. Not for a resumed
+	///     level: it brings its target along, and the level pool does not know it anymore.
+	/// </summary>
+	private void WarnWithoutRecord(LevelScriptableObject level, LevelItem drawn, bool resumed)
 	{
 		RunSettings settings = AthController.Ctx.Settings;
 
-		if (!settings.HuntsRecord || RunSettings.TimeOf(settings.Goal, level, drawn) > 0d)
+		if (resumed || !settings.HuntsRecord || RunSettings.TimeOf(settings.Goal, level, drawn) > 0d)
 		{
 			return;
 		}

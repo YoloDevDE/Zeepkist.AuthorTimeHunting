@@ -5,7 +5,7 @@ namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
 ///     The run came to its end. It is saved and recapped at once, the car on the track or not, but the hunt stays:
-///     the Run Bar keeps its zero, with the recap, a restart and the end of the hunt held out under it until one of
+///     the Hunt Bar keeps its zero, with the recap, a restart and the end of the hunt held out under it until one of
 ///     them is chosen.
 /// </summary>
 public class StateAthRunOver(AthController controller) : AthState(controller)

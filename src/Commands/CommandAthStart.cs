@@ -10,7 +10,7 @@ public class CommandAthStart : ILocalChatCommand
 	public string Prefix => "/";
 	public string Command => "ath start";
 
-	public string Description => "Starts a classic Author-Time-Hunting run.";
+	public string Description => "Starts a classic Author Time Hunt.";
 
 	public void Handle(string arguments)
 	{

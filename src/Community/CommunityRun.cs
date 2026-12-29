@@ -278,7 +278,8 @@ public class CommunityRun : IHuntRun
 
 	private RunReportView Report()
 	{
-		return _report ?? RunReportView.From(Ctx, RunArchive.PlayerName()).WithRules(_gamemode, null, false, null);
+		return _report ?? RunReportView.From(Ctx, RunArchive.PlayerName()).WithEnding(!_stoppedEarly)
+			.WithRules(_gamemode, null, false, null);
 	}
 
 	private void Update()
@@ -465,8 +466,18 @@ public class CommunityRun : IHuntRun
 		}
 
 		_left.NewBest = RunArchive.BeatsHistory(_left, _ruleCode, _services.History.Records);
-		RunArchive.SaveLobby(_services, _left, _gamemode, _ruleCode, true, false);
+
+		int known = _services.Trophies.Records.Count;
+		bool saved = RunArchive.SaveLobby(_services, _left, _gamemode, _ruleCode, true, false);
+
 		_left = null;
+
+		if (!saved)
+		{
+			return;
+		}
+
+		RunArchive.AnnounceSaved(_services, known);
 	}
 
 	/// <summary>The attempt being driven: its checkpoints for the Splits, and until its finish how it is driven, for the trophies.</summary>
@@ -537,7 +548,7 @@ public class CommunityRun : IHuntRun
 
 	private void Fetch(string levelUid, string name, ulong workshopId)
 	{
-		Logger.LogInfo($"CommunityRun: Fetching '{name}' (UID {levelUid}, workshop {workshopId}) and its picture.");
+		Logger.LogDebug($"CommunityRun: Fetching '{name}' (UID {levelUid}, workshop {workshopId}) and its picture.");
 		_services.WorkshopDownloads.EnsureDownloaded(new OnlineZeeplevel
 		{
 			UID = levelUid, Name = name, WorkshopID = workshopId
@@ -647,6 +658,7 @@ public class CommunityRun : IHuntRun
 		}
 
 		_leftLevel = Ctx.CurrentLevel;
+		_leftLevel.LeftBy = SkipKind.FreeSkip;
 		RunMessage.Show("Broken Skip", Color.Style.Status.Negative);
 	}
 
@@ -661,6 +673,7 @@ public class CommunityRun : IHuntRun
 		}
 
 		_leftLevel = level;
+		level.LeftBy = kind;
 		Logger.LogInfo($"CommunityRun: The lobby left '{level.Name}', it cost {kind}.");
 
 		switch (kind)

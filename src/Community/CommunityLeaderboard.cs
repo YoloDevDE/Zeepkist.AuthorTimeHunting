@@ -119,7 +119,7 @@ public class CommunityLeaderboard
 			ZeepkistNetwork.CustomLeaderBoard_SetPlayerLeaderboardOverrides(steamId);
 		}
 
-		Logger.LogInfo($"CommunityLeaderboard: Took the hunt's look off {_styled.Count} rows.");
+		Logger.LogDebug($"CommunityLeaderboard: Took the hunt's look off {_styled.Count} rows.");
 		_styled.Clear();
 	}
 

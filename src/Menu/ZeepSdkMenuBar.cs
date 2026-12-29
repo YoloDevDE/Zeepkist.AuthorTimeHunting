@@ -39,7 +39,7 @@ public static class ZeepSdkMenuBar
 		}
 
 		entry.Value = key;
-		Logger.LogInfo($"ZeepSdkMenuBar: The menu bar is on {key} now.");
+		Logger.LogDebug($"ZeepSdkMenuBar: The menu bar is on {key} now.");
 	}
 
 	private static ConfigEntry<KeyCode> Entry()

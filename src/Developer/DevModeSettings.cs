@@ -15,13 +15,13 @@ public static class DevModeSettings
 	private const int _cheatMinutesMs = 5 * 60 * 1000;
 
 	private const string _devModeHint = "Debug options for the mod's author. Nothing here is meant as progress: what "
-	                                    + "it shows lasts until the game restarts, and a run a cheat touched stays out "
+	                                    + "it shows lasts until the game restarts, and a hunt a cheat touched stays out "
 	                                    + "of the real history.";
 
 	private const string _allTrophiesHint = "Every trophy shows as earned, to look at or share. Nothing is saved: it "
 	                                        + "lasts until the game restarts or Devmode is off.";
 
-	private const string _debugInfoHint = "What a frame costs, ATH's heaviest drawer, the profile and the run's state, "
+	private const string _debugInfoHint = "What a frame costs, ATH's heaviest drawer, the profile and the hunt's state, "
 	                                      + "in the top left corner.";
 
 	private const string _trophyDebugHint = "A window with what ATH measures for one trophy, live during a hunt, and "
@@ -78,7 +78,7 @@ public static class DevModeSettings
 		bool running = ctx != null && ctx.CurrentLevel != null && !ctx.IsOver;
 		ImRect row;
 
-		UiFields.Group(gui, "RUN CHEATS   the run stays out of the real history");
+		UiFields.Group(gui, "HUNT CHEATS   the hunt stays out of the real history");
 		row = UiMetrics.ButtonRow(gui);
 
 		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Stopwatch, "+5 Minutes",

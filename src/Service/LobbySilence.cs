@@ -15,8 +15,22 @@ public class LobbySilence
 
 	private bool _muted;
 
+	/// <summary>Whether the whole game is muted, by ATH or by anything else, like another mod.</summary>
+	public static bool IsGameMuted()
+	{
+		Bus bus = MasterBus();
+
+		return bus.isValid() && bus.getMute(out bool muted) == RESULT.OK && muted;
+	}
+
+	/// <summary>A game somebody else muted already is left to them, so <see cref="Restore" /> does not unmute it.</summary>
 	public void Silence()
 	{
+		if (IsGameMuted())
+		{
+			return;
+		}
+
 		Mute(true);
 	}
 
@@ -32,21 +46,29 @@ public class LobbySilence
 
 	private void Mute(bool mute)
 	{
-		if (!RuntimeManager.IsInitialized)
-		{
-			return;
-		}
+		Bus bus = MasterBus();
 
-		RESULT found = RuntimeManager.StudioSystem.getBus(_masterBus, out Bus bus);
-
-		if (found != RESULT.OK)
+		if (!bus.isValid())
 		{
-			Logger.LogWarning($"LobbySilence: No master bus to mute ({found}).");
+			Logger.LogWarning("LobbySilence: No master bus to mute.");
 
 			return;
 		}
 
 		bus.setMute(mute);
 		_muted = mute;
+	}
+
+	/// <summary>The bus every sound of the game runs through. Not valid while FMOD is not up.</summary>
+	private static Bus MasterBus()
+	{
+		if (!RuntimeManager.IsInitialized)
+		{
+			return default;
+		}
+
+		RuntimeManager.StudioSystem.getBus(_masterBus, out Bus bus);
+
+		return bus;
 	}
 }

@@ -72,7 +72,7 @@ public class HistoryColumns
 	{
 		if (_runs.Count == 0)
 		{
-			UiText.Left(gui, "No runs recorded yet.", Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
+			UiText.Left(gui, "No hunts recorded yet.", Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
 
 			return null;
 		}
@@ -160,7 +160,7 @@ public class HistoryColumns
 		string driven = string.IsNullOrEmpty(run.Driven) ? "" : $", {run.Driven} driven";
 		string skipMedals = report.HasSkipMedal ? $", {run.GoldMedals} {RunSettings.NameOf(report.SkipMedal)}" : "";
 		string description =
-			$"{run.When}. {report.Headline}{skipMedals}, {run.Penalties} {penalties}. {levels}{driven}.{TrophyNames(run)}";
+			$"# {report.Headline}\n{levels}{driven}{skipMedals}, {run.Penalties} {penalties}\n-# {run.When}.{TrophyNames(run)}";
 
 		return new ModeDetail(run.Record.RuleCode, report.Mode ?? run.Gamemode, description, settings,
 			Color.Zeepkist.Medal.Author, (square, colour) => UiWidgets.Medal(gui, square, medal, colour));

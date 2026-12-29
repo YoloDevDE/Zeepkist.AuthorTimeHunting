@@ -17,7 +17,8 @@ public class Gamemode
 		Id = id;
 		DisplayName = displayName;
 		Variant = variant;
-		Description = description;
+		CardText = description;
+		Description = UiCardText.Plain(description);
 		Tagline = tagline;
 		Icon = icon;
 		_settings = settings;
@@ -30,6 +31,10 @@ public class Gamemode
 	/// <summary>The end of the mode's preset code, after its group's prefix: "Classic" makes "AuthorTimeHuntClassic".</summary>
 	public string Variant { get; }
 
+	/// <summary>What the mode is about as its card has it, with the formatting of <see cref="UiCardText" />.</summary>
+	public string CardText { get; }
+
+	/// <summary>The same in one plain line.</summary>
 	public string Description { get; }
 
 	/// <summary>A few words under the mode's name on its card.</summary>

@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -9,19 +7,43 @@ using UnityEngine;
 namespace AuthorTimeHunting.Menu;
 
 /// <summary>
-///     The card beside the Play page's gamemodes, as a console game shows the mode under its cursor: a picture, the
-///     name, what the mode is about, its rules, and why it cannot start right now.
+///     The card beside the menus' rows, in the look of a trophy's card: a frame in the mode's color, its name, a
+///     picture, what the mode is about, its rules, and why it cannot start right now.
 /// </summary>
 public static class ModeDetailCard
 {
-	/// <summary>The picture is as wide as the card, in the shape of a level thumbnail.</summary>
+	/// <summary>The shape of a real picture, as a level's thumbnail has it, and of the box around a symbol.</summary>
 	private const float _pictureShape = 9f / 16f;
 
-	/// <summary>How much of the picture's height the placeholder's symbol takes.</summary>
-	private const float _symbolShare = 0.55f;
+	private const float _symbolShape = 0.3f;
 
-	/// <summary>How strongly the placeholder picture is tinted with the mode's accent.</summary>
-	private const byte _tint = 56;
+	/// <summary>How much of the art box's height the symbol takes.</summary>
+	private const float _symbolShare = 0.6f;
+
+	/// <summary>How strongly the art box and each of the two circles in it are tinted with the mode's accent.</summary>
+	private const float _tint = 0.16f;
+
+	private const float _glow = 0.12f;
+
+	/// <summary>How strongly the card itself is tinted with it.</summary>
+	private const float _faceTint = 0.05f;
+
+	private const float _titleSize = 1.4f;
+
+	/// <summary>The rules against the text of the description, and the smallest the text may get to fit them all.</summary>
+	private const float _ruleSize = 0.92f;
+
+	private const float _smallest = 0.7f;
+
+	/// <summary>The room over a heading and over any other line, against the text size.</summary>
+	private const float _headingGap = 0.7f;
+
+	private const float _lineGap = 0.3f;
+
+	/// <summary>How far a rule stands in from the edge, with its dot in that room.</summary>
+	private const float _indent = 0.8f;
+
+	private const float _dotSize = 0.13f;
 
 	/// <summary>
 	///     Draws the card from the top of <paramref name="area" /> down, as tall as its words need and never taller
@@ -30,27 +52,34 @@ public static class ModeDetailCard
 	public static void Draw(ImGui gui, ImRect area, ModeDetail detail, string blocker)
 	{
 		float pad = UiMetrics.Gap(gui);
-		float width = area.W - pad * 2f;
+		float border = Mathf.Max(3f, pad * 0.35f);
+		float inset = pad + border;
+		float width = area.W - inset * 2f;
 
-		if (width <= 0f || area.H <= pad * 2f)
+		if (width <= 0f || area.H <= inset * 2f)
 		{
 			return;
 		}
 
-		List<(string Text, float Size, Color32 Colour)> blocks = Blocks(gui, detail, blocker);
-		float picture = width * _pictureShape;
-		float words = blocks.Sum(block => BlockHeight(gui, block.Text, block.Size, width));
-		float height = Mathf.Min(area.H, picture + words + pad * 3f);
+		float title = UiText.LineHeight(gui, gui.Style.Layout.TextSize * _titleSize);
+		float art = width * (detail.Picture == null ? _symbolShape : _pictureShape);
+		float room = area.H - title - art - inset * 2f - pad * 1.5f;
+		float size = FittedSize(gui, detail, blocker, width, room);
+		float height = Mathf.Min(area.H, area.H - room + WordsHeight(gui, detail, blocker, width, size));
 		ImRect card = new(area.X, area.Top - height, area.W, height);
-		float radius = pad * 0.6f;
+		ImRect inner = card.WithPadding(inset);
+		ImRect name = new(inner.X, inner.Top - title, inner.W, title);
+		ImRect picture = new(inner.X, name.Y - pad * 0.5f - art, inner.W, art);
 
-		gui.Canvas.Rect(card, Color.Style.Surface.Panel, radius);
-		gui.Canvas.RectOutline(card, detail.Accent, 2f, radius);
+		DrawFrame(gui, card, border, detail.Accent);
+		UiText.Draw(gui, detail.Title.ToUpperInvariant(), Color.Style.Text.Strong, name,
+			gui.Style.Layout.TextSize * _titleSize, 0.5f);
+		DrawPicture(gui, picture, detail);
 		gui.Canvas.PushClipRect(card);
 
 		try
 		{
-			DrawInside(gui, card.WithPadding(pad), picture, detail, blocks);
+			DrawWords(gui, new ImRect(inner.X, inner.Y, inner.W, picture.Y - pad - inner.Y), detail, blocker, size);
 		}
 		finally
 		{
@@ -58,68 +87,127 @@ public static class ModeDetailCard
 		}
 	}
 
-	/// <summary>The words under the picture, top to bottom: name, description, one line per rule, the blocker.</summary>
-	private static List<(string Text, float Size, Color32 Colour)> Blocks(ImGui gui, ModeDetail detail,
-		string blocker)
+	private static void DrawFrame(ImGui gui, ImRect card, float border, Color32 accent)
 	{
-		float text = gui.Style.Layout.TextSize;
-		List<(string Text, float Size, Color32 Colour)> blocks =
-		[
-			(detail.Title.ToUpperInvariant(), text * 1.4f, Color.Style.Text.Strong),
-			(detail.Description, text, Color.Style.Text.Default)
-		];
+		float radius = border * 3f;
+		ImRect face = card.WithPadding(border);
+		Color32 back = Color.Style.Surface.Panel;
 
-		blocks.AddRange(detail.Rules.Select(rule => ($"- {rule}", text * 0.9f, Color.Style.Text.Muted)));
-
-		if (blocker != null)
-		{
-			blocks.Add((blocker, text, Color.Style.Status.Warning));
-		}
-
-		return blocks;
+		back.a = 255;
+		gui.Canvas.Rect(card, accent, radius);
+		gui.Canvas.Rect(face, back, radius * 0.7f);
+		gui.Canvas.Rect(face, Faded(accent, _faceTint), radius * 0.7f);
 	}
 
-	private static void DrawInside(ImGui gui, ImRect inner, float pictureHeight, ModeDetail detail,
-		List<(string Text, float Size, Color32 Colour)> blocks)
-	{
-		float pad = UiMetrics.Gap(gui);
-		ImRect picture = new(inner.X, inner.Top - pictureHeight, inner.W, pictureHeight);
-		float top = picture.Y - pad;
-
-		DrawPicture(gui, picture, detail);
-
-		foreach ((string text, float size, Color32 colour) in blocks)
-		{
-			float height = UiText.WrappedHeight(gui, text, size, inner.W);
-
-			UiText.Wrapped(gui, text, colour, new ImRect(inner.X, top - height, inner.W, height), size);
-			top -= BlockHeight(gui, text, size, inner.W);
-		}
-	}
-
-	/// <summary>The mode's own picture, else a placeholder: the mode's symbol on its tinted accent.</summary>
+	/// <summary>The mode's own picture, else its symbol in a glow of its accent.</summary>
 	private static void DrawPicture(ImGui gui, ImRect rect, ModeDetail detail)
 	{
 		if (detail.Picture != null)
 		{
 			gui.Image(detail.Picture, rect);
-
 			return;
 		}
 
-		float radius = rect.H * 0.06f;
 		float side = rect.H * _symbolShare;
-		Color32 accent = detail.Accent;
 
-		gui.Canvas.Rect(rect, Color.Style.Surface.Track, radius);
-		gui.Canvas.Rect(rect, new Color32(accent.r, accent.g, accent.b, _tint), radius);
+		gui.Canvas.Rect(rect, Faded(detail.Accent, _tint), rect.H * 0.08f);
+		gui.Canvas.Circle(rect.Center, rect.H * 0.48f, Faded(detail.Accent, _glow));
+		gui.Canvas.Circle(rect.Center, rect.H * 0.42f, Faded(detail.Accent, _glow));
 		detail.Symbol(new ImRect(rect.Center.x - side * 0.5f, rect.Center.y - side * 0.5f, side, side),
 			Color.Style.Surface.White);
 	}
 
-	/// <summary>A block's lines and the room under it.</summary>
-	private static float BlockHeight(ImGui gui, string text, float size, float width)
+	/// <summary>The text size, made smaller until the words fit into <paramref name="room" />.</summary>
+	private static float FittedSize(ImGui gui, ModeDetail detail, string blocker, float width, float room)
 	{
-		return UiText.WrappedHeight(gui, text, size, width) + gui.Style.Layout.InnerSpacing;
+		float size = gui.Style.Layout.TextSize;
+		float smallest = size * _smallest;
+
+		while (size > smallest && WordsHeight(gui, detail, blocker, width, size) > room)
+		{
+			size *= 0.95f;
+		}
+
+		return size;
+	}
+
+	/// <summary>How tall <see cref="DrawWords" /> comes out.</summary>
+	private static float WordsHeight(ImGui gui, ModeDetail detail, string blocker, float width, float size)
+	{
+		float height = UiCardText.Height(gui, detail.Description, width, size);
+
+		foreach (string rule in detail.Rules)
+		{
+			height += GapOver(rule) * size + UiCardText.Height(gui, rule, width - Indent(rule, size), size * _ruleSize);
+		}
+
+		if (blocker == null)
+		{
+			return height;
+		}
+
+		return height + _headingGap * size + UiCardText.Height(gui, Warning(blocker), width, size);
+	}
+
+	/// <summary>The description in the middle, the rules at the left under their headings, and the blocker.</summary>
+	private static void DrawWords(ImGui gui, ImRect rect, ModeDetail detail, string blocker, float size)
+	{
+		float top = rect.Top - UiCardText.Height(gui, detail.Description, rect.W, size);
+
+		UiCardText.Draw(gui, detail.Description, rect, size, UiAlign.Justified);
+
+		foreach (string rule in detail.Rules)
+		{
+			float indent = Indent(rule, size);
+			float height = UiCardText.Height(gui, rule, rect.W - indent, size * _ruleSize);
+
+			top -= GapOver(rule) * size + height;
+			DrawRule(gui, new ImRect(rect.X + indent, top, rect.W - indent, height), rule, size, detail.Accent);
+		}
+
+		if (blocker == null)
+		{
+			return;
+		}
+
+		top -= _headingGap * size;
+		UiCardText.Draw(gui, Warning(blocker), new ImRect(rect.X, rect.Y, rect.W, top - rect.Y), size, UiAlign.Centered);
+	}
+
+	/// <summary>A rule with a dot in front of its first line, or a heading over the next ones.</summary>
+	private static void DrawRule(ImGui gui, ImRect rect, string rule, float size, Color32 accent)
+	{
+		UiCardText.Draw(gui, rule, rect, size * _ruleSize, UiAlign.Left);
+
+		if (UiCardText.IsHeading(rule))
+		{
+			return;
+		}
+
+		float line = UiText.LineHeight(gui, size * _ruleSize);
+
+		gui.Canvas.Circle(new Vector2(rect.X - size * _indent * 0.5f, rect.Top - line * 0.5f), size * _dotSize, accent);
+	}
+
+	private static float Indent(string rule, float size)
+	{
+		return UiCardText.IsHeading(rule) ? 0f : size * _indent;
+	}
+
+	private static float GapOver(string rule)
+	{
+		return UiCardText.IsHeading(rule) ? _headingGap : _lineGap;
+	}
+
+	private static string Warning(string blocker)
+	{
+		return $"**{blocker}|warning**";
+	}
+
+	private static Color32 Faded(Color32 colour, float opacity)
+	{
+		colour.a = (byte)(colour.a * opacity);
+
+		return colour;
 	}
 }

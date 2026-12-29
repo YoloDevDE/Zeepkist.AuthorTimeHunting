@@ -35,8 +35,6 @@ public static class UiFocus
 	/// <summary>How much the distance between centers counts. Only enough to settle a tie between two edges.</summary>
 	private const float _centerWeight = 0.01f;
 
-	private const float _ringThickness = 3f;
-
 	private static readonly Dictionary<uint, ImRect> _rects = new();
 
 	/// <summary>How many rows the focus keeps clear of a fixed header, so the row above it is nearer than the header.</summary>
@@ -85,6 +83,12 @@ public static class UiFocus
 
 	/// <summary>The next widget to register this frame takes the focus: the top of a page just entered.</summary>
 	private static bool _takeNext;
+
+	/// <summary>The widgets drawn right now are the mouse's alone.</summary>
+	private static bool _muted;
+
+	/// <summary>The focused widget is no part of what scrolls, so the window does not scroll to it this frame.</summary>
+	private static bool _fixed;
 
 	/// <summary>Where the focused widget sat when the last frame ended.</summary>
 	private static ImRect _focusedRect;
@@ -156,6 +160,8 @@ public static class UiFocus
 		_fences.Clear();
 		_hotkeys.Clear();
 		_drawing = true;
+		_muted = false;
+		_fixed = false;
 		_nudged = false;
 		_push = Vector2Int.zero;
 		_accept = false;
@@ -186,7 +192,7 @@ public static class UiFocus
 		Tab = Shoulders() + TabKeys();
 	}
 
-	/// <summary>Moves the focus by this frame's push and draws the ring around the focused widget.</summary>
+	/// <summary>Moves the focus by this frame's push and draws the frame around the focused widget.</summary>
 	public static void End(ImGui gui)
 	{
 		_drawing = false;
@@ -202,9 +208,9 @@ public static class UiFocus
 		LetGo();
 		_focusedRect = FocusedRect();
 		UiSounds.Play(gui, Active ? _focused : 0, _accept);
-		ScrollToFocus(gui, _focused != _scrolledTo, gui.GetRowHeight());
+		ScrollToFocus(gui, _focused != _scrolledTo && !_fixed, gui.GetRowHeight());
 		_scrolledTo = _focused;
-		DrawRing(gui);
+		DrawFrame(gui);
 	}
 
 	/// <summary>Puts a widget in this frame's focus order. Returns whether it is the focused one.</summary>
@@ -215,12 +221,31 @@ public static class UiFocus
 			return false;
 		}
 
+		UiSounds.Add(id);
+
+		if (_muted)
+		{
+			_last = 0;
+			return false;
+		}
+
 		_rects[id] = rect;
 		_last = id;
-		UiSounds.Add(id);
 		TakeFocus(id);
 
 		return Active && id == _focused;
+	}
+
+	/// <summary>Keeps the controller off the widgets drawn from here on, or lets it back on. The mouse still has them all.</summary>
+	public static void Mute(bool muted)
+	{
+		_muted = muted;
+	}
+
+	/// <summary>The focus is on widgets beside the scrolled page this frame, so the page stays where it is.</summary>
+	public static void HoldScroll()
+	{
+		_fixed = true;
 	}
 
 	/// <summary>
@@ -325,7 +350,7 @@ public static class UiFocus
 	/// <summary>Whether A is held down this frame on the widget registered last, the one just drawn.</summary>
 	public static bool HoldingLast()
 	{
-		return _drawing && Active && _acceptHeld && _last == _focused;
+		return _drawing && Active && _acceptHeld && _last != 0 && _last == _focused;
 	}
 
 	/// <summary>
@@ -774,18 +799,15 @@ public static class UiFocus
 		gui.SetScrollOffset(new Vector2(offset.x, offset.y - over));
 	}
 
-	private static void DrawRing(ImGui gui)
+	private static void DrawFrame(ImGui gui)
 	{
 		if (!Active || !_rects.TryGetValue(_focused, out ImRect rect))
 		{
 			return;
 		}
 
-		float grow = _ringThickness;
-		ImRect ring = new(rect.X - grow, rect.Y - grow, rect.W + grow * 2f, rect.H + grow * 2f);
-
 		Color32 colour = Holding ? Color.Style.Action.Resume : Color.Style.Surface.White;
 
-		gui.Canvas.RectOutline(ring, colour, _ringThickness, Mathf.Min(ring.W, ring.H) * 0.2f);
+		UiFocusFrame.Draw(gui, _focused, rect, colour, _acceptHeld);
 	}
 }

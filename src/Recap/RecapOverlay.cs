@@ -27,7 +27,7 @@ namespace AuthorTimeHunting.Recap;
 ///     The recap that comes up over the race when a run is over. The way a party game ends, the trophies come first,
 ///     one at a time in the middle of the screen, the fun prizes after them; then the overview with everything on one
 ///     page. Every card can be pressed: a trophy opens the levels it was earned on, the levels card all of them, and a
-///     level its detail. B steps back, the controller drives all of it. It stays, a respawn too, until Close. A past
+///     level its detail. The controller first picks the page or the buttons, A goes in and B back out. It stays, a respawn too, until Close. A past
 ///     run's comes up from the history, in place of the ATH Menu, and leads back there.
 /// </summary>
 public class RecapOverlay : IZeepGUIDrawer
@@ -94,7 +94,14 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>How many a guest in someone else's hunt gets: the hunt is not theirs to restart or end.</summary>
 	private const int _guestColumns = 2;
 
-	private const string _kicker = "RUN RECAP";
+	private const string _kicker = "HUNT RECAP";
+
+	private const string _question = "Close the recap?";
+
+	private const float _questionSize = 1.5f;
+
+	/// <summary>How dark the half of the overview gets that the controller is not on.</summary>
+	private const byte _dimAlpha = 130;
 
 	/// <summary>How long after it comes up the recap cannot be closed, unless the settings let it be skipped.</summary>
 	private const float _lockedSeconds = 5f;
@@ -133,13 +140,16 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private readonly UiFadeIn _trophiesFade = new(0.9f);
 
+	/// <summary>Where the controller is on the overview.</summary>
+	private RecapArea _area;
+
 	/// <summary>The trophy whose levels are open: its card takes the focus back on the overview.</summary>
 	private RunAward _award;
 
 	/// <summary>Whether the NEW PB stamp's thud has sounded, once per recap.</summary>
 	private bool _bestStamped;
 
-	/// <summary>The stage just changed: its first widget takes the focus.</summary>
+	/// <summary>The stage or the area just changed: its first widget takes the focus.</summary>
 	private bool _focusPage;
 
 	/// <summary>
@@ -163,6 +173,9 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	/// <summary>The frame a past run's recap closed in: the key that closed it must not reach the menu under it.</summary>
 	private int _pastClosed = -1;
+
+	/// <summary>The recap of a run ended on the way out of its lobby, until the ATH Menu opens. Null without one.</summary>
+	private RunReportView _postponed;
 
 	/// <summary>The levels card was where the levels were opened from, so it takes the focus back.</summary>
 	private bool _refocusLevels;
@@ -195,6 +208,11 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	public bool Visible => _report != null;
 
+	private bool ControllerOnPage => _stage != RecapStage.Overview || _area == RecapArea.Page;
+
+	private bool ControllerOnButtons =>
+		_stage == RecapStage.Trophies || (_stage == RecapStage.Overview && _area != RecapArea.Page);
+
 	/// <summary>Whether it shows a past run from the history rather than the one just over.</summary>
 	public bool ShowsPast { get; private set; }
 
@@ -204,6 +222,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
+		PlayPostponed();
 
 		if (_report == null || (Plugin.Instance.Services.Menu.Visible && !CoversMenu))
 		{
@@ -261,6 +280,34 @@ public class RecapOverlay : IZeepGUIDrawer
 		Begin(null, report, true, true);
 	}
 
+	/// <summary>Takes the recap down and plays it once the ATH Menu opens.</summary>
+	public void Postpone()
+	{
+		RunReportView report = _report;
+
+		Hide();
+		Postpone(report);
+	}
+
+	/// <summary>Plays the recap of a run that is over already once the ATH Menu opens.</summary>
+	public void Postpone(RunReportView report)
+	{
+		_postponed = report;
+	}
+
+	private void PlayPostponed()
+	{
+		if (_postponed == null || !Plugin.Instance.Services.Menu.Visible)
+		{
+			return;
+		}
+
+		RunReportView report = _postponed;
+
+		_postponed = null;
+		ShowPast(report);
+	}
+
 	private void Begin(IHuntRun run, RunReportView report, bool animate, bool past)
 	{
 		ShowsPast = past;
@@ -277,6 +324,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		_reveal.Start(report.Awards);
 		_award = null;
 		_refocusLevels = false;
+		_area = RecapArea.Choice;
 		_focusPage = true;
 		UiFocus.Reset();
 	}
@@ -317,6 +365,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		_sounds.StopMythic();
 		ShowsPast = false;
+		_postponed = null;
 		_report = null;
 		_run = null;
 		_sharing = false;
@@ -393,12 +442,72 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		DrawBackdrop(gui, screen);
 		DrawHeader(gui, screen);
-		DrawPageClipped(gui, page);
 
-		DrawButtons(gui, Buttons(gui, screen, page));
+		ImRect buttons = Buttons(gui, screen, page);
+
+		UiFocus.Mute(!ControllerOnPage);
+		DrawPageClipped(gui, page);
+		UiFocus.Mute(false);
+		DrawChoice(gui, page);
+		UiFocus.Mute(!ControllerOnButtons);
+		DrawButtons(gui, buttons);
+		UiFocus.Mute(false);
+		Dim(gui, page, buttons);
 		ButtonHints.Draw(gui, screen, CancelWord(), "Close");
 		UiScroll.Wheel(gui, page);
 		UiScroll.Stick(gui);
+	}
+
+	/// <summary>
+	///     The whole overview as one big button for the controller, on a layer with the buttons under it: A goes into its
+	///     details. The mouse never sees it, it has everything at once.
+	/// </summary>
+	private void DrawChoice(ImGui gui, ImRect page)
+	{
+		if (!ControllerOnPage)
+		{
+			UiFocus.HoldScroll();
+		}
+
+		if (_stage != RecapStage.Overview || _area != RecapArea.Choice)
+		{
+			return;
+		}
+
+		uint id = gui.GetNextControlId();
+
+		UiFocus.Register(id, page);
+
+		if (!UiFocus.Accepted(id))
+		{
+			return;
+		}
+
+		Enter(RecapArea.Page);
+	}
+
+	/// <summary>Moves the controller to another area. The A or B that did it is spent, so it presses nothing there.</summary>
+	private void Enter(RecapArea area)
+	{
+		_area = area;
+		_focusPage = true;
+		UiFocus.Reset();
+	}
+
+	/// <summary>
+	///     Darkens the buttons while the controller is in the page, and the page behind the question for the mouse too.
+	/// </summary>
+	private void Dim(ImGui gui, ImRect page, ImRect buttons)
+	{
+		bool asking = _stage == RecapStage.Overview && _area == RecapArea.Question;
+		bool inside = UiFocus.Active && _stage != RecapStage.Trophies && ControllerOnPage;
+
+		if (!asking && !inside)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(asking ? page : buttons, new Color32(0, 0, 0, _dimAlpha));
 	}
 
 	/// <summary>The race darkened. In the main menu a past run has the ATH Menu's backdrop, as there is no race.</summary>
@@ -431,9 +540,14 @@ public class RecapOverlay : IZeepGUIDrawer
 		_shareCard = ShareCapture.Pixels(gui, picture);
 	}
 
-	/// <summary>What B does on this stage, for the button hints: nothing on the overview, where Escape closes.</summary>
+	/// <summary>What B does here, for the button hints: nothing of its own on the overview's choice, where it closes.</summary>
 	private string CancelWord()
 	{
+		if (_stage == RecapStage.Overview && _area != RecapArea.Choice)
+		{
+			return _area == RecapArea.Question ? "Keep Open" : "Back";
+		}
+
 		return _stage switch
 		{
 			RecapStage.Trophies => SkipAllowed() ? "Skip" : null,
@@ -454,14 +568,19 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Escape closes the recap. B skips the trophies, steps back out of the levels, and on the overview closes
-	///     it. While the recap is locked, both only say how to skip it. True when the recap was closed.
+	///     Escape closes the recap. B skips the trophies, steps back out of the levels and the overview's details, and
+	///     then asks before it closes. While the recap is locked, both only say how to skip it. True when the recap was closed.
 	/// </summary>
 	private bool Cancel()
 	{
 		bool escape = Input.GetKeyDown(KeyCode.Escape);
 
 		if (!escape && !UiFocus.Cancelled)
+		{
+			return false;
+		}
+
+		if (!escape && StepOut())
 		{
 			return false;
 		}
@@ -490,6 +609,33 @@ public class RecapOverlay : IZeepGUIDrawer
 				Close();
 				return true;
 		}
+	}
+
+	/// <summary>
+	///     B on the overview: out of its details or the question to the choice, and from there to the question. A past run's
+	///     recap is a press away in the history, so it closes without one. True when B is spent.
+	/// </summary>
+	private bool StepOut()
+	{
+		if (_stage != RecapStage.Overview)
+		{
+			return false;
+		}
+
+		if (_area != RecapArea.Choice)
+		{
+			Enter(RecapArea.Choice);
+			return true;
+		}
+
+		if (ShowsPast || Locked())
+		{
+			return false;
+		}
+
+		Enter(RecapArea.Question);
+		_sounds.Question();
+		return true;
 	}
 
 	/// <summary>The space between the header and the buttons, as wide as a menu in columns.</summary>
@@ -588,6 +734,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	private void ShowOverview()
 	{
 		_stage = RecapStage.Overview;
+		_area = RecapArea.Choice;
 		_shownAt = Time.unscaledTime;
 		_focusPage = true;
 	}
@@ -796,7 +943,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		if (string.IsNullOrEmpty(_report.RuleCode))
 		{
-			Left(gui, "No rule code - this run is older than codes", Color.Style.Text.Muted, row, size);
+			Left(gui, "No rule code - this hunt is older than codes", Color.Style.Text.Muted, row, size);
 			return;
 		}
 
@@ -893,6 +1040,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	private void OpenLevelsStage()
 	{
 		_stage = RecapStage.Levels;
+		_area = RecapArea.Page;
 		_focusPage = true;
 	}
 
@@ -944,6 +1092,12 @@ public class RecapOverlay : IZeepGUIDrawer
 		ImRect upper = new(area.X, area.Top - height, area.W, height);
 		ImRect lower = new(area.X, area.Y, area.W, height);
 
+		if (_stage == RecapStage.Overview && _area == RecapArea.Question)
+		{
+			DrawQuestion(gui, upper, lower);
+			return;
+		}
+
 		if (IsGuest())
 		{
 			DrawRunButtons(gui, upper, 0, _guestColumns);
@@ -957,6 +1111,25 @@ public class RecapOverlay : IZeepGUIDrawer
 		DrawOpenMenu(gui, lower, _columns);
 		DrawClose(gui, lower, _columns);
 		DrawExitLobby(gui, lower);
+	}
+
+	/// <summary>Whether to close the recap, in place of the buttons. Keep Open is drawn first, so it has the focus.</summary>
+	private void DrawQuestion(ImGui gui, ImRect upper, ImRect lower)
+	{
+		UiText.Centre(gui, _question, Color.Style.Text.Strong, upper, gui.Style.Layout.TextSize * _questionSize);
+
+		if (UiWidgets.ActionButton(gui, Slot(gui, lower, 1, 2), UiIcon.Play, "Keep Open", Color.Style.Status.Positive, true))
+		{
+			Enter(RecapArea.Choice);
+			return;
+		}
+
+		if (!UiWidgets.ActionButton(gui, Slot(gui, lower, 0, 2), UiIcon.Exit, "Close Recap", Color.Style.Status.Bad, true))
+		{
+			return;
+		}
+
+		Close();
 	}
 
 	/// <summary>Replay Recap and Share, from the column <paramref name="first" /> on.</summary>
@@ -996,8 +1169,8 @@ public class RecapOverlay : IZeepGUIDrawer
 	{
 		ImRect restart = Slot(gui, row, 0, _columns);
 
-		if (!UiHold.Button(gui, restart, "Hold Restart Run to restart the hunt",
-			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart Run", Color.Style.Status.Positive, true)))
+		if (!UiHold.Button(gui, restart, "Hold Restart Hunt to restart the hunt",
+			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart Hunt", Color.Style.Status.Positive, true)))
 		{
 			return;
 		}

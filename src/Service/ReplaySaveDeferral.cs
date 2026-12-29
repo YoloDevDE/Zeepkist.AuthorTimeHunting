@@ -44,7 +44,7 @@ public class ReplaySaveDeferral
 		try
 		{
 			ReplayManager.Instance.SaveReplays();
-			Logger.LogInfo("ReplaySaveDeferral: Wrote the replays the game held back during the level.");
+			Logger.LogDebug("ReplaySaveDeferral: Wrote the replays the game held back during the level.");
 		}
 		catch (Exception e)
 		{

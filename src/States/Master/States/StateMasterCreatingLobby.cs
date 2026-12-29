@@ -160,7 +160,7 @@ public class StateMasterCreatingLobby : MasterState
 		AthMaster.Services.Loading.Reveal();
 	}
 
-	/// <summary>The Start Window is for a hunt. Adjust UI has none to welcome the player to.</summary>
+	/// <summary>The Start Window is for a new hunt: a resumed one goes on by itself, and Adjust UI has none.</summary>
 	private void ShowWelcome()
 	{
 		if (_purpose == LobbyPurpose.AdjustUi)
@@ -168,7 +168,13 @@ public class StateMasterCreatingLobby : MasterState
 			return;
 		}
 
-		AthMaster.Services.Loading.ShowWelcome(_gamemode, _resume);
+		if (_resume != null)
+		{
+			AthMaster.Services.Loading.Continue();
+			return;
+		}
+
+		AthMaster.Services.Loading.ShowWelcome(_gamemode);
 	}
 
 	private void HideFromTheRoomList()

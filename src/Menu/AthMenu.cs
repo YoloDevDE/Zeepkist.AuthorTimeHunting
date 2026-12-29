@@ -30,7 +30,7 @@ public class AthMenu : IZeepGUIDrawer
 
 	private const string _title = "AUTHOR TIME HUNTING";
 
-	private const string _endRunLabel = "End Run";
+	private const string _endRunLabel = "End Hunt";
 
 	/// <summary>The mode Quickstart, /ath start and the menu bar start without asking.</summary>
 	private const string _quickstartId = "normal";
@@ -160,6 +160,7 @@ public class AthMenu : IZeepGUIDrawer
 				UiFocus.Reset();
 				Plugin.Instance.Services.LevelSummary.Hide();
 				Plugin.Instance.Services.Health.Refresh();
+				Plugin.Instance.Services.ResumePrompt.Offer();
 			}
 		}
 	}
@@ -172,7 +173,7 @@ public class AthMenu : IZeepGUIDrawer
 		UiTheme.Read(gui);
 		ToggleOnKey(gui);
 
-		if (!Visible || Plugin.Instance.Services.Recap.CoversMenu)
+		if (!Visible || Plugin.Instance.Services.Recap.CoversMenu || Plugin.Instance.Services.ResumePrompt.Visible)
 		{
 			return;
 		}
@@ -218,7 +219,7 @@ public class AthMenu : IZeepGUIDrawer
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
 		Gamemode main = registry.Resolve(_quickstartId);
 
-		if (main != null)
+		if (main != null && Plugin.Instance.Services.Snapshots.Saved == null)
 		{
 			registry.Pick(main);
 		}
@@ -408,7 +409,7 @@ public class AthMenu : IZeepGUIDrawer
 
 	/// <summary>
 	///     The picture, darkened to about 85 %, with the faint hex grid over it. In a lobby only a veil and the grid,
-	///     so the race stays in view, and so while the made-up Run Bar shows under it.
+	///     so the race stays in view, and so while the made-up Hunt Bar shows under it.
 	/// </summary>
 	private void DrawBackdrop(ImGui gui, ImRect screen)
 	{
@@ -500,7 +501,7 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			AthMenuPage.Play => PlayBreadcrumb(),
 			AthMenuPage.History => "History",
-			AthMenuPage.Recap => "History  /  Run Recap",
+			AthMenuPage.Recap => "History  /  Hunt Recap",
 			AthMenuPage.Settings => "Settings",
 			_ => RailLabel(_page)
 		};
@@ -518,7 +519,12 @@ public class AthMenu : IZeepGUIDrawer
 
 	private static string RootLabel()
 	{
-		return RunActive() ? "Current Hunt" : "Quickstart";
+		if (RunActive())
+		{
+			return "Current Hunt";
+		}
+
+		return Plugin.Instance.Services.HasUnfinishedRun ? "Resume Hunt" : "Quickstart";
 	}
 
 	/// <summary>
@@ -558,7 +564,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		rows.Space(_resumeGap);
 
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Play, "Resume Run", Color.Style.Action.Resume))
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Play, "Resume Hunt", Color.Style.Action.Resume))
 		{
 			return;
 		}
@@ -692,17 +698,17 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			AthMenuPage.Play => "Every way to hunt: the Author Time Hunt and its variants, the other medals, special "
 			                    + "level pools, your playlists and the Community Medal Hunt. Or build your own.",
-			AthMenuPage.History => "Every hunt this machine has recorded, newest first. Open it and pick a run for its "
+			AthMenuPage.History => "Every hunt this machine has recorded, newest first. Open it and pick one for its "
 			                       + "full recap.",
 			AthMenuPage.Trophies => "Every trophy there is, how to earn it and how often you did. Only hunts on random "
-			                        + "levels earn them. The mythic ones stay hidden until you earn them.",
-			AthMenuPage.HudEditor => "Set up the HUD while you drive: click the Run Bar, the Level Card, the Medals, the "
+			                        + "levels earn them.\n-# The mythic ones stay hidden until you earn them",
+			AthMenuPage.HudEditor => "Set up the HUD while you drive: click the Hunt Bar, the Level Card, the Medals, the "
 			                         + "Splits or the Stopwatch to move it, size it and choose what it shows. A made-up "
-			                         + "hunt shows every change. Outside a lobby it opens a private one of its own. "
-			                         + "Hold it to open.",
+			                         + "hunt shows every change. Outside a lobby it opens a private one of its own."
+			                         + "\n-# Hold it to open",
 			AthMenuPage.Settings => "What the mod shows, where it sits and how loud it is.",
 			AthMenuPage.Credits => "Where the icons and the code the mod stands on come from, and how it was made.",
-			AthMenuPage.Exit => "Closes this menu. A running hunt keeps going.",
+			AthMenuPage.Exit => "Closes this menu.\n-# A running hunt keeps going",
 			_ => RootDescription()
 		};
 	}
@@ -712,10 +718,16 @@ public class AthMenu : IZeepGUIDrawer
 		if (RunActive())
 		{
 			return "The hunt that is running. Open it for its buttons: skip, report a broken level, pause, restart or "
-			       + "end the run.";
+			       + "end the hunt.";
 		}
 
-		return "An hour of random levels, straight away: the Author Time Hunt as it plays by default. Hold it to start.";
+		if (Plugin.Instance.Services.HasUnfinishedRun)
+		{
+			return "The hunt you left goes on right where you left it. No new one starts until it is resumed or stopped."
+			       + "\n-# Hold it to resume";
+		}
+
+		return "An hour of random levels, straight away: the Author Time Hunt as it plays by default.\n-# Hold it to start";
 	}
 
 	/// <summary>The card of the row on the rail, made the first time that row is pointed at.</summary>
@@ -746,7 +758,7 @@ public class AthMenu : IZeepGUIDrawer
 
 	private static RunSettings RailRules(AthMenuPage page)
 	{
-		if (page != AthMenuPage.Root || RunActive())
+		if (page != AthMenuPage.Root || RunActive() || Plugin.Instance.Services.HasUnfinishedRun)
 		{
 			return null;
 		}
@@ -798,7 +810,7 @@ public class AthMenu : IZeepGUIDrawer
 		UiFocus.FocusLast();
 	}
 
-	/// <summary>Quickstart and the HUD Editor start only once held, so a stray click on the rail cannot.</summary>
+	/// <summary>Quickstart, Resume Run and the HUD Editor start only once held, so a stray click on the rail cannot.</summary>
 	private void HoldToStart(ImGui gui, ImRect rect, uint id, AthMenuPage page, CardState state)
 	{
 		if (!WaitsForHold(page))
@@ -806,15 +818,24 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		bool editor = page == AthMenuPage.HudEditor;
-		string hint = editor ? "Hold HUD Editor to open it" : "Hold Quickstart to start a hunt";
-
-		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, hint, UiHold.StartSeconds))
+		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, $"Hold {RailLabel(page)} to start it",
+			    UiHold.StartSeconds))
 		{
 			return;
 		}
 
-		AfterSaving(editor ? AthRequests.AdjustUi : Quickstart);
+		AfterSaving(HeldAction(page));
+	}
+
+	/// <summary>What a row does once held.</summary>
+	private Action HeldAction(AthMenuPage page)
+	{
+		if (page == AthMenuPage.HudEditor)
+		{
+			return AthRequests.AdjustUi;
+		}
+
+		return Plugin.Instance.Services.HasUnfinishedRun ? AthRequests.Resume : Quickstart;
 	}
 
 	private static bool WaitsForHold(AthMenuPage page)

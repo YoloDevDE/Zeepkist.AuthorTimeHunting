@@ -13,7 +13,7 @@ namespace AuthorTimeHunting.Trophies;
 ///     One trophy of the collection as a trading card: a frame in its tier's color, its name, its symbol big in the
 ///     art box, the tier with a gem the way a card shows its rarity, a tag with where to earn it, how, and how often. One
 ///     not earned yet is pale; a mythic one not earned yet shows its back. Drawn small in the collection's grid and
-///     big beside it, its text growing with it. A run's recap draws the trophies it earned on the same card, with
+///     big beside it, where the art grows more than the text. A run's recap draws the trophies it earned on the same card, with
 ///     what the run did in place of how to earn it.
 /// </summary>
 public static class TrophyCard
@@ -24,17 +24,35 @@ public static class TrophyCard
 	/// <summary>How wide a card is, in rows.</summary>
 	private const float _widthRows = 5.6f;
 
-	/// <summary>The card's parts top down, as shares of its height. The text box takes what is left.</summary>
-	private const float _titleShare = 0.11f;
+	/// <summary>The card's rows top down, in lines of its text. The text box takes what the rows and the art leave.</summary>
+	private const float _titleLines = 1.16f;
 
-	/// <summary>The same on every card, small enough that a second row of tags leaves room for the text.</summary>
+	private const float _typeLines = 0.85f;
+	private const float _tagLines = 0.74f;
+
+	/// <summary>How much of a run trophy's text box its number takes.</summary>
+	private const float _valueLines = 1.1f;
+
+	private const float _footLines = 0.9f;
+
+	/// <summary>The room over the tags and under them.</summary>
+	private const float _gapLines = 0.15f;
+
+	/// <summary>How fast the text grows with the card: at 1 as much as the card, less makes it finer on a big one.</summary>
+	private const float _textGrowth = 0.6f;
+
+	/// <summary>
+	///     The art's share of the card's height: in the grid, small enough that a second row of tags leaves room for the
+	///     text, and on a card <see cref="_bigScale" /> times as wide.
+	/// </summary>
 	private const float _artShare = 0.2f;
+
+	private const float _bigArtShare = 0.34f;
+
+	private const float _bigScale = 3f;
 
 	/// <summary>How big the symbol is in the art box, against its height.</summary>
 	private const float _symbolSize = 0.74f;
-
-	private const float _typeShare = 0.08f;
-	private const float _placeShare = 0.07f;
 
 	private const float _tagSize = 0.65f;
 
@@ -43,27 +61,37 @@ public static class TrophyCard
 	/// <summary>How big the tag with the minimum target is beside the others.</summary>
 	private const float _goalTagScale = 0.9f;
 
-	private const float _footShare = 0.11f;
-
 	/// <summary>How far a card under the pointer or the focus rises, against its height.</summary>
 	private const float _lift = 0.025f;
 
 	/// <summary>How bright a card not earned yet is drawn.</summary>
 	private const float _pale = 0.5f;
 
-	/// <summary>How the text of how to earn it starts, against the card's text size, and how small it may get to fit.</summary>
-	private const float _howToSize = 0.75f;
+	/// <summary>
+	///     The text of how to earn it against the card's text: in the grid, on a card <see cref="_bigScale" /> times as
+	///     wide, and how small it may get to fit.
+	/// </summary>
+	private const float _howToSize = 0.6f;
+
+	private const float _bigHowToSize = 0.72f;
 
 	private const float _smallestHowTo = 0.5f;
+
+	/// <summary>Sizes against the card's text: a run trophy's number, how often one was earned, and the rest of the foot.</summary>
+	private const float _valueSize = 1.3f;
+
+	private const float _countSize = 0.85f;
+
+	private const float _footSize = 0.65f;
 
 	/// <summary>How far a run's trophy rises into its place as it comes, against its height.</summary>
 	private const float _rise = 0.08f;
 
-	/// <summary>How much of a run trophy's text box its number takes, against the card's height.</summary>
-	private const float _valueShare = 0.12f;
-
 	/// <summary>How much of the art box the symbol keeps when the levels' pictures stand beside it.</summary>
 	private const float _symbolShare = 0.4f;
+
+	/// <summary>How big the question mark on a card's back is, against its height.</summary>
+	private const float _markShare = 0.39f;
 
 	/// <summary>How much bigger a run's trophy under the pointer or the focus stands over the others.</summary>
 	private const float _zoom = 1.8f;
@@ -159,7 +187,7 @@ public static class TrophyCard
 	public static void ShowAward(ImGui gui, ImRect anchor, RunAward award, float turned)
 	{
 		float width = anchor.W * _zoom;
-		float text = gui.Style.Layout.TextSize * width / Width(gui);
+		float text = TextSize(gui, width);
 		bool back = award.Kind.Hidden && turned < 0.5f;
 		ImRect card = Placed(gui, anchor, width, back ? width * _aspect : ZoomedHeight(gui, award, width, text));
 
@@ -182,9 +210,38 @@ public static class TrophyCard
 		}
 	}
 
+	/// <summary>
+	///     The text on a card of <paramref name="width" />. A bigger card gets bigger text, but not as much bigger as the
+	///     card itself, so it reads as a card and not as a poster.
+	/// </summary>
+	private static float TextSize(ImGui gui, float width)
+	{
+		float scale = width / Width(gui);
+
+		return gui.Style.Layout.TextSize * (scale > 1f ? Mathf.Pow(scale, _textGrowth) : scale);
+	}
+
+	/// <summary>How tall the art is on a card of <paramref name="width" />: it takes the room the finer text leaves.</summary>
+	private static float ArtHeight(ImGui gui, float width)
+	{
+		return width * _aspect * Mathf.Lerp(_artShare, _bigArtShare, Bigness(gui, width));
+	}
+
+	/// <summary>The size of the text of how to earn it on a card of <paramref name="width" />.</summary>
+	private static float HowToSize(ImGui gui, float width)
+	{
+		return TextSize(gui, width) * Mathf.Lerp(_howToSize, _bigHowToSize, Bigness(gui, width));
+	}
+
+	/// <summary>0 for a card of the grid, 1 for one <see cref="_bigScale" /> times as wide.</summary>
+	private static float Bigness(ImGui gui, float width)
+	{
+		return Mathf.InverseLerp(1f, _bigScale, width / Width(gui));
+	}
+
 	private static void Paint(ImGui gui, ImRect card, TrophyKind kind, TrophyRecord record, bool fresh, float hover)
 	{
-		float text = gui.Style.Layout.TextSize * card.W / Width(gui);
+		float text = TextSize(gui, card.W);
 
 		if (record == null && kind.Tier == TrophyTier.Mythic)
 		{
@@ -208,19 +265,21 @@ public static class TrophyCard
 		Color32 tier = Faded(TrophyCatalog.ColorOf(kind.Tier), opacity);
 		ImRect face = DrawFrame(gui, card, tier, hover);
 		float pad = card.W * 0.05f;
-		UiColumn column = new(face.WithPadding(pad), card.H);
+		UiColumn column = new(face.WithPadding(pad), text);
 
-		UiText.Draw(gui, kind.Title, Faded(Color.Style.Text.Strong, opacity), column.Row(_titleShare), text * 0.85f,
+		UiText.Draw(gui, kind.Title, Faded(Color.Style.Text.Strong, opacity), column.Row(_titleLines), text * 0.85f,
 			0.5f);
-		DrawArt(gui, column.Row(_artShare), kind, tier, pad);
-		DrawType(gui, column.Row(_typeShare), text, kind.Tier, tier);
+		DrawArt(gui, column.Row(ArtHeight(gui, card.W) / text), kind, tier, pad);
+		DrawType(gui, column.Row(_typeLines), text, kind.Tier, tier);
 		DrawTags(gui, column, text, kind, Mathf.Max(opacity, 0.8f));
 
 		ImRect rest = column.Rest();
-		ImRect foot = new(rest.X, rest.Y, rest.W, card.H * _footShare);
+		ImRect foot = new(rest.X, rest.Y, rest.W, text * _footLines);
 
-		DrawHowTo(gui, new ImRect(rest.X, foot.Top, rest.W, rest.H - foot.H), text, kind.HowTo,
-			Faded(Color.Style.Text.Muted, Mathf.Max(opacity, 0.8f)));
+		int firstVertex = gui.MeshBuffer.VerticesCount;
+
+		DrawHowTo(gui, new ImRect(rest.X, foot.Top, rest.W, rest.H - foot.H), card.W, kind.CardText);
+		FadeIn(gui, firstVertex, Mathf.Max(opacity, 0.8f));
 		DrawFoot(gui, foot, text, record, fresh);
 	}
 
@@ -229,7 +288,7 @@ public static class TrophyCard
 	{
 		if (award.Kind.Hidden)
 		{
-			DrawBack(gui, card, gui.Style.Layout.TextSize * card.W / Width(gui), hover, _earnedSecret);
+			DrawBack(gui, card, TextSize(gui, card.W), hover, _earnedSecret);
 			return;
 		}
 
@@ -242,25 +301,24 @@ public static class TrophyCard
 	/// </summary>
 	private static void PaintFace(ImGui gui, ImRect card, RunAward award, float hover)
 	{
-		float text = gui.Style.Layout.TextSize * card.W / Width(gui);
+		float text = TextSize(gui, card.W);
 		Color32 tier = TrophyCatalog.ColorOf(award.Kind.Tier);
 		ImRect face = DrawFrame(gui, card, tier, hover);
 		float pad = card.W * 0.05f;
-		UiColumn column = new(face.WithPadding(pad), card.H);
+		UiColumn column = new(face.WithPadding(pad), text);
 
-		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleShare), text * 0.85f, 0.5f);
-		DrawAwardArt(gui, column.Row(_artShare), award, tier, pad);
-		DrawType(gui, column.Row(_typeShare), text, award.Kind.Tier, tier);
+		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleLines), text * 0.85f, 0.5f);
+		DrawAwardArt(gui, column.Row(ArtHeight(gui, card.W) / text), award, tier, pad);
+		DrawType(gui, column.Row(_typeLines), text, award.Kind.Tier, tier);
 		DrawTags(gui, column, text, award.Kind, 1f);
 
 		ImRect rest = column.Rest();
-		ImRect foot = new(rest.X, rest.Y, rest.W, card.H * _footShare);
-		ImRect value = new(rest.X, rest.Top - card.H * _valueShare, rest.W, card.H * _valueShare);
+		ImRect foot = new(rest.X, rest.Y, rest.W, text * _footLines);
+		ImRect value = new(rest.X, rest.Top - text * _valueLines, rest.W, text * _valueLines);
 
-		UiText.Draw(gui, award.Value, Color.Style.Text.Strong, value, text * 1.6f, 0.5f);
-		DrawHowTo(gui, new ImRect(rest.X, foot.Top, rest.W, value.Y - foot.Top), text, award.Caption,
-			Color.Style.Text.Muted);
-		UiText.Draw(gui, award.Detail, Color.Style.Text.LevelName, foot, text * 0.7f, 0.5f);
+		UiText.Draw(gui, award.Value, Color.Style.Text.Strong, value, text * _valueSize, 0.5f);
+		DrawHowTo(gui, new ImRect(rest.X, foot.Top, rest.W, value.Y - foot.Top), card.W, award.Caption);
+		UiText.Draw(gui, award.Detail, Color.Style.Text.LevelName, foot, text * _footSize, 0.5f);
 	}
 
 	/// <summary>The big card in the middle of its small one, kept on screen.</summary>
@@ -279,11 +337,12 @@ public static class TrophyCard
 		float normal = width * _aspect;
 		float inset = Mathf.Max(3f, width * 0.025f) + width * 0.05f;
 		float inner = width - inset * 2f;
-		float body = text * _howToSize;
-		float tags = award.Kind.MinimumTarget != null ? _placeShare * 2f : _placeShare;
-		float parts = normal * (_titleShare + _artShare + _typeShare + tags + _valueShare + _footShare);
+		float body = HowToSize(gui, width);
+		float tags = award.Kind.MinimumTarget != null ? _tagLines * 2f : _tagLines;
+		float lines = _titleLines + _typeLines + tags + _gapLines * 2f + _valueLines + _footLines;
+		float parts = ArtHeight(gui, width) + text * lines;
 		float words = UiText.WrappedHeight(gui, award.Caption, body, inner) +
-		              UiText.WrappedHeight(gui, HowTo(award), body, inner);
+		              UiCardText.Height(gui, HowTo(award), inner, body);
 
 		return Mathf.Max(normal, parts + words + body + inset * 2f);
 	}
@@ -300,19 +359,22 @@ public static class TrophyCard
 		Color32 tier = TrophyCatalog.ColorOf(award.Kind.Tier);
 		ImRect face = DrawFrame(gui, card, tier, 1f);
 		float pad = card.W * 0.05f;
-		float line = card.W * _aspect;
-		float body = text * _howToSize;
-		UiColumn column = new(face.WithPadding(pad), line);
+		float body = HowToSize(gui, card.W);
+		UiColumn column = new(face.WithPadding(pad), text);
 
-		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleShare), text * 0.85f, 0.5f);
-		DrawAwardArt(gui, column.Row(_artShare), award, tier, pad);
-		DrawType(gui, column.Row(_typeShare), text, award.Kind.Tier, tier);
+		UiText.Draw(gui, award.Title, Color.Style.Text.Strong, column.Row(_titleLines), text * 0.85f, 0.5f);
+		DrawAwardArt(gui, column.Row(ArtHeight(gui, card.W) / text), award, tier, pad);
+		DrawType(gui, column.Row(_typeLines), text, award.Kind.Tier, tier);
 		DrawTags(gui, column, text, award.Kind, 1f);
-		UiText.Draw(gui, award.Value, Color.Style.Text.Strong, column.Row(_valueShare), text * 1.6f, 0.5f);
-		DrawWords(gui, column, line, award.Caption, body, Color.Style.Text.Strong);
-		column.Space(body * 0.5f / line);
-		DrawWords(gui, column, line, HowTo(award), body, Color.Style.Text.Muted);
-		UiText.Draw(gui, award.Detail, Color.Style.Text.LevelName, column.Row(_footShare), text * 0.7f, 0.5f);
+		UiText.Draw(gui, award.Value, Color.Style.Text.Strong, column.Row(_valueLines), text * _valueSize, 0.5f);
+		DrawWords(gui, column, text, award.Caption, body, Color.Style.Text.Strong);
+		column.Space(body * 0.5f / text);
+
+		ImRect rest = column.Rest();
+
+		UiCardText.Draw(gui, HowTo(award), rest, body, UiAlign.Justified);
+		UiText.Draw(gui, award.Detail, Color.Style.Text.LevelName, new ImRect(rest.X, rest.Y, rest.W, text * _footLines),
+			text * _footSize, 0.5f);
 	}
 
 	/// <summary>Text broken into lines, centered, in a row exactly as tall as it comes out.</summary>
@@ -325,14 +387,14 @@ public static class TrophyCard
 			return;
 		}
 
-		ImTextSettings settings = new(size, 0.5f, 0.5f, true);
+		ImTextSettings settings = new(size, 0.5f, 0f, true);
 
 		gui.Text(words.AsSpan(), in settings, colour, column.Row(height / line));
 	}
 
 	private static string HowTo(RunAward award)
 	{
-		return $"How to earn: {award.Kind.HowTo}";
+		return $"-# How to earn\n{award.Kind.CardText}";
 	}
 
 	/// <summary>The art box of a run's trophy: its symbol, and the pictures of the levels it was earned on beside it.</summary>
@@ -395,7 +457,7 @@ public static class TrophyCard
 		gui.Canvas.Rect(face.WithPadding(face.W * 0.08f), Faded(tier, 0.08f), face.W * 0.05f);
 		DrawGem(gui, face.Center + Vector2.up * face.H * 0.08f, face.W * 0.32f, Faded(tier, 0.25f));
 		UiText.Centre(gui, "?", tier, new ImRect(face.X, face.Center.y - face.H * 0.1f, face.W, face.H * 0.36f),
-			text * 4f);
+			face.H * _markShare);
 		UiText.Centre(gui, note, Color.Style.Text.Muted,
 			new ImRect(face.X, face.Y + face.H * 0.06f, face.W, face.H * 0.1f), text * 0.75f);
 	}
@@ -482,12 +544,14 @@ public static class TrophyCard
 	/// </summary>
 	private static void DrawTags(ImGui gui, UiColumn column, float text, TrophyKind kind, float opacity)
 	{
+		column.Space(_gapLines);
+
 		if (kind.Tier == TrophyTier.Stats)
 		{
 			return;
 		}
 
-		ImRect row = column.Row(_placeShare);
+		ImRect row = column.Row(_tagLines);
 		float size = text * _tagSize;
 		float gap = size * 0.4f;
 		float whole = kind.Tags.Sum(tag => TagWidth(gui, tag, size)) + gap * (kind.Tags.Count - 1);
@@ -503,6 +567,7 @@ public static class TrophyCard
 		}
 
 		DrawGoalTag(gui, column, size, kind, opacity);
+		column.Space(_gapLines);
 	}
 
 	/// <summary>The slowest target it can be earned with, the medal behind the words.</summary>
@@ -513,7 +578,7 @@ public static class TrophyCard
 			return;
 		}
 
-		ImRect row = column.Row(_placeShare);
+		ImRect row = column.Row(_tagLines);
 		float height = row.H * _goalTagScale;
 		float medal = height * 0.85f;
 		float text = size * _goalTagScale;
@@ -544,23 +609,22 @@ public static class TrophyCard
 	}
 
 	/// <summary>How to earn it, broken into lines and made smaller until all of it fits.</summary>
-	private static void DrawHowTo(ImGui gui, ImRect rect, float text, string howTo, Color32 colour)
+	private static void DrawHowTo(ImGui gui, ImRect rect, float width, string howTo)
 	{
-		if (string.IsNullOrEmpty(howTo))
+		if (string.IsNullOrEmpty(howTo) || gui.Canvas.Cull(rect))
 		{
 			return;
 		}
 
-		float size = text * _howToSize;
+		float size = HowToSize(gui, width);
+		float smallest = TextSize(gui, width) * _smallestHowTo;
 
-		while (size > text * _smallestHowTo && UiText.WrappedHeight(gui, howTo, size, rect.W) > rect.H)
+		while (size > smallest && UiCardText.Height(gui, howTo, rect.W, size) > rect.H)
 		{
 			size *= 0.92f;
 		}
 
-		ImTextSettings settings = new(size, 0.5f, 0.5f, true, ImTextOverflow.Ellipsis);
-
-		gui.Text(howTo.AsSpan(), in settings, colour, rect);
+		UiCardText.Draw(gui, howTo, rect, size, UiAlign.Justified);
 	}
 
 	/// <summary>How often it was earned, and NEW or when it was earned last; or that it is still to earn.</summary>
@@ -575,7 +639,7 @@ public static class TrophyCard
 		ImRect count = new(rect.X, rect.Y, rect.W * 0.4f, rect.H);
 		ImRect when = new(count.Right, rect.Y, rect.W - count.W, rect.H);
 
-		UiText.Draw(gui, $"{UiNumbers.Text(record.Count)}x", Color.Style.Text.Strong, count, text * 1.2f, 0f);
+		UiText.Draw(gui, $"{UiNumbers.Text(record.Count)}x", Color.Style.Text.Strong, count, text * _countSize, 0f);
 
 		if (fresh)
 		{
@@ -583,7 +647,7 @@ public static class TrophyCard
 			return;
 		}
 
-		UiText.Draw(gui, record.LastEarned.ToString("yyyy-MM-dd"), Color.Style.Text.Muted, when, text * 0.65f, 1f);
+		UiText.Draw(gui, record.LastEarned.ToString("yyyy-MM-dd"), Color.Style.Text.Muted, when, text * _footSize, 1f);
 	}
 
 	/// <summary>NEW in a red pill at the right of the foot.</summary>

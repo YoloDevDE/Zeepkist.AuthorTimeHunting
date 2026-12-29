@@ -21,7 +21,7 @@ namespace AuthorTimeHunting.LevelCard;
 /// <summary>
 ///     The level being hunted, in three windows of their own: the Level Card with the level's name, who made it and
 ///     when, the attempts and the time spent, its picture beside or above them; the <see cref="MedalsCard" />; and
-///     the <see cref="SplitsPanel" />. Each sits where its settings put it, after the Run Bar and the others in the
+///     the <see cref="SplitsPanel" />. Each sits where its settings put it, after the Hunt Bar and the others in the
 ///     same place (<see cref="HudStack" />). Each Layout is its own: Compact tucks the card's picture away and the
 ///     medals' differences; Auto is Compact while an attempt is being driven.
 /// </summary>
@@ -75,7 +75,7 @@ public class LevelCard : IZeepGUIDrawer
 	/// <summary>What a block is taken to need, in rows, before it has been drawn once.</summary>
 	private const float _fallbackRows = 3f;
 
-	/// <summary>Comes in after the Run Bar.</summary>
+	/// <summary>Comes in after the Hunt Bar.</summary>
 	private readonly UiFadeIn _fade = new(1.5f);
 
 	private readonly MedalsCard _medalsCard;
@@ -146,7 +146,7 @@ public class LevelCard : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Each window measured in its own Scale and Font, then placed - after the Run Bar and the ones before it in
+	///     Each window measured in its own Scale and Font, then placed - after the Hunt Bar and the ones before it in
 	///     the same place - and drawn. A hidden window takes no room.
 	/// </summary>
 	private void DrawWindows(ImGui gui, RunHudView view, AthCtx ctx)
@@ -228,7 +228,13 @@ public class LevelCard : IZeepGUIDrawer
 			return;
 		}
 
-		DrawWindow(gui, HudTarget.LevelCard, rect, view, () => DrawHeader(gui, view, level, rect));
+		DrawWindow(gui, HudTarget.LevelCard, rect, view, () => DrawCardContent(gui, view, level, rect));
+	}
+
+	private void DrawCardContent(ImGui gui, RunHudView view, Level level, ImRect rect)
+	{
+		DrawHeader(gui, view, level, rect);
+		UiSpotlight.Draw(gui, rect, HudSpot.LevelCard);
 	}
 
 	private void DrawMedals(ImGui gui, RunHudView view, Level level, float compact, ImRect rect)

@@ -15,9 +15,9 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The Run Bar: the score, the time left, what a skip costs and the timeline - as a band along an edge
+///     The Hunt Bar: the score, the time left, what a skip costs and the timeline - as a band along an edge
 ///     (<see cref="RunBarRow" />), down a side (<see cref="RunBarColumn" />) or as an L around a corner, wherever
-///     the settings put it (<see cref="RunBarPlacement" />). Moving the mouse slides the Run Controls out; the level
+///     the settings put it (<see cref="RunBarPlacement" />). Moving the mouse slides the Hunt Controls out; the level
 ///     itself is the <see cref="LevelCard" />'s. Once the run is over the controls stay out.
 /// </summary>
 public class RunOverlay : IZeepGUIDrawer
@@ -157,7 +157,7 @@ public class RunOverlay : IZeepGUIDrawer
 	public bool Visible { get; set; }
 
 	/// <summary>
-	///     How much room the bar takes with the Run Controls all the way out, so nothing has to move when they come;
+	///     How much room the bar takes with the Hunt Controls all the way out, so nothing has to move when they come;
 	///     nothing while it is not on screen. The Level Card's windows sharing its place go after it.
 	/// </summary>
 	public Vector2 Footprint { get; private set; }
@@ -194,6 +194,7 @@ public class RunOverlay : IZeepGUIDrawer
 	public static void DrawClock(ImGui gui, RunHudView view, ImRect rect)
 	{
 		RunMessage.Tick();
+		UiSpotlight.Draw(gui, rect, HudSpot.Timer);
 
 		bool lifted = RunMessage.Shown || view.SnipeLeft != null;
 
@@ -378,7 +379,7 @@ public class RunOverlay : IZeepGUIDrawer
 		DrawSideArm(gui, run, view, side, vertical == HudVertical.Bottom, drawer, skips);
 	}
 
-	/// <summary>The L's two arms together: the one along the edge, and the skips and the Run Controls under it.</summary>
+	/// <summary>The L's two arms together: the one along the edge, and the skips and the Hunt Controls under it.</summary>
 	private static Vector2 CornerFootprint(ImGui gui, RunHudView view)
 	{
 		float edge = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth) * (1f - _skipShare);
@@ -656,6 +657,8 @@ public class RunOverlay : IZeepGUIDrawer
 
 		UiIcons.Draw(gui, Icon(penalties, y, row), UiIcon.Skull, Tint(gui, view.Penalties, Color.Style.Status.Penalty));
 		DrawCount(gui, new ImRect(penalties, y, column, row), view.Penalties, Color.Style.Status.Penalty);
+		UiSpotlight.Draw(gui, new ImRect(rect.X, rect.Y, column, rect.H), HudSpot.Target);
+		UiSpotlight.Draw(gui, rect, HudSpot.Score);
 
 		if (!view.HasSkipMedal)
 		{

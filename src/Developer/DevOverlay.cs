@@ -118,7 +118,7 @@ public class DevOverlay : IZeepGUIDrawer
 	{
 		if (ctx == null)
 		{
-			return ["No run"];
+			return ["No hunt"];
 		}
 
 		Level level = ctx.CurrentLevel;

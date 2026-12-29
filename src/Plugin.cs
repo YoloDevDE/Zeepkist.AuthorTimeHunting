@@ -130,6 +130,7 @@ public class Plugin : BaseUnityPlugin
 		Services.PauseMenu.Dispose();
 		Services.Stay.Dispose();
 		Services.ReplaySaves.Flush();
+		Services.Snapshots.Flush();
 		Services.Silence.Restore();
 		RemoveDrawers();
 		Services.RaceTime.Dispose();

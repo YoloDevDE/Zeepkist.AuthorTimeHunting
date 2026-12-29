@@ -13,7 +13,7 @@ namespace AuthorTimeHunting.LevelCard;
 ///     the other away from it; a column down the side goes on past them, a bar along the edge goes on beside them. In
 ///     the middle of an edge, a bar lines up side by side and a column one under the other. Windows in the same place
 ///     go by their priority, the top one nearest the edge, equal ones in the order they are listed. A window without a priority -
-///     the Run Bar - places itself:
+///     the Hunt Bar - places itself:
 ///     it is only counted, always first, centered in the middle of an edge and against the corner anywhere else. A
 ///     hidden window, 0 in size, takes no room.
 /// </summary>
@@ -129,7 +129,7 @@ public static class HudStack
 	}
 
 	/// <summary>
-	///     How long the part of a group is that the screen centers: all of it, or only the Run Bar when it leads the
+	///     How long the part of a group is that the screen centers: all of it, or only the Hunt Bar when it leads the
 	///     group, since it centers itself and the others go on after it.
 	/// </summary>
 	private static Vector2 Centered(List<(HudWindow Window, Vector2 Size)> stack, List<int> order,
@@ -164,7 +164,7 @@ public static class HudStack
 		       && RunBarPlacement.Column(window.Layout.Value, window.Horizontal.Value) == horizontal;
 	}
 
-	/// <summary>The window's layout, except that the Run Bar against a corner counts as standing in it.</summary>
+	/// <summary>The window's layout, except that the Hunt Bar against a corner counts as standing in it.</summary>
 	private static HudLayout Shape(HudWindow window)
 	{
 		HudLayout layout = window.Layout.Value;
@@ -179,7 +179,7 @@ public static class HudStack
 		return HudLayout.Corner;
 	}
 
-	/// <summary>Where the window goes in its place: its priority, or before every other one for the Run Bar.</summary>
+	/// <summary>Where the window goes in its place: its priority, or before every other one for the Hunt Bar.</summary>
 	private static int Rank(HudWindow window)
 	{
 		if (window.Priority == null)

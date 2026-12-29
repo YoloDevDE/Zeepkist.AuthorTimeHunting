@@ -11,12 +11,19 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	{
 		AthCtx athCtx = AthController.Ctx;
 
+		athCtx.CurrentLevel.LeftBy = LeftBy(athCtx);
 		Announce(athCtx);
 
 		athCtx.CurrentLevel.PenaltyMs = athCtx.PenaltyTimeInMilliseconds;
 		athCtx.CurrentLevel.Skipped = true;
 		athCtx.CurrentLevel.Stop();
 		Controller.TransitionTo(new StateAthLevelSummary(AthController));
+	}
+
+	/// <summary>What the skip costs, read before it is paid. A broken level costs nothing.</summary>
+	private SkipKind LeftBy(AthCtx ctx)
+	{
+		return ctx.CurrentLevel.LevelBroken ? SkipKind.FreeSkip : AthController.Hud().NextSkipKind;
 	}
 
 	private void Announce(AthCtx ctx)

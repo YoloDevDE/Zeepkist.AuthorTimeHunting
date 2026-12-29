@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.Gamemodes;
@@ -9,25 +10,55 @@ namespace AuthorTimeHunting.Gamemodes;
 /// </summary>
 public static class RulebookText
 {
-	/// <summary>What to win: as many levels as the clock allows, all of a playlist, or as many as you like.</summary>
+	/// <summary>The keywords for where the levels come from.</summary>
+	public const string RandomLevels = "random levels";
+
+	public const string SetPlaylist = "set playlist";
+
+	/// <summary>The hunt in one sentence: what to get, how much of it, in what time and on which levels.</summary>
 	public static string Goal(RunSettings settings)
 	{
+		string levels = settings.RandomPlaylist ? $"on **{RandomLevels}**" : $"from {Playlist(settings)}";
+
 		if (settings.Timed && settings.TargetBonusMs > 0)
 		{
-			return "Keep the hunt **alive** as long as you can. Every level you win buys you time.";
+			return $"Your goal: get as many **{Medals(settings.Goal)}** as you can {levels}. You start with "
+			       + $"**{Timer(settings.DurationMs)}**, and you can win more time.";
 		}
 
 		if (settings.Timed)
 		{
-			return "Win **as many levels** as you can before the clock runs out.";
+			return $"Your goal: get as many **{Medals(settings.Goal)}** as you can in **{Timer(settings.DurationMs)}** {levels}.";
 		}
 
 		if (!settings.RandomPlaylist)
 		{
-			return $"Win **every level** of {Playlist(settings)}.";
+			return $"Your goal: get the **{Keyword(settings.Goal)}** on every level {levels}. There is **no clock**.";
 		}
 
-		return "Win **as many levels** as you like.";
+		return $"Your goal: get as many **{Medals(settings.Goal)}** as you like {levels}. There is **no clock**.";
+	}
+
+	/// <summary>What happens in a hunt, roughly, and what ends it early.</summary>
+	public static string Flow(RunSettings settings)
+	{
+		string until = settings.Timed ? "until the timer hits zero" : "until you are done";
+		string end = GamemodeRules.EndAfter(settings);
+		string flow = $"ATH gives you one level after another. Get the target, go to the next level, and keep going {until}.";
+
+		return end == null ? flow : $"{flow} {end}";
+	}
+
+	/// <summary>What the clock is to the player, in a line.</summary>
+	public static string ClockRole(RunSettings settings)
+	{
+		return settings.Timed ? "Your **opponent**. At zero, the hunt is over." : "Take all the time you need.";
+	}
+
+	/// <summary>Where the levels come from, in a line.</summary>
+	public static string LevelsRole(RunSettings settings)
+	{
+		return settings.RandomPlaylist ? "Workshop levels, picked by ATH." : $"The levels {PlaylistOf(settings)}.";
 	}
 
 	/// <summary>The target and where it comes from. GTR's medals fall back to the author time where it has none.</summary>
@@ -35,26 +66,26 @@ public static class RulebookText
 	{
 		return settings.Goal switch
 		{
-			HuntMedal.Author => "Beat the **author time** to win a level: the time its builder drove to publish it.",
+			HuntMedal.Author => "The **author time** is the time the level's builder drove to validate it, like in "
+			                    + "Trackmania. Beat it, and the medal is yours.",
 			HuntMedal.Expert => "Beat the **expert medal** to win a level. GTR sets it a step above the author time.",
 			HuntMedal.Apex => "Beat the **apex medal** to win a level: the top medal GTR sets, above the expert medal.",
 			HuntMedal.WorldRecord => "Beat the **world record** to win a level: the fastest time anyone has driven."
 			                         + (settings.AnyTimeSetsRecord ? " Where there is none yet, any finish wins it." : ""),
 			HuntMedal.AnyTime => "**Finish** a level to win it. The time does not matter.",
-			_ => $"Beat the **{Keyword(settings.Goal)}** to win a level."
+			_ => $"Beat the time of the **{Keyword(settings.Goal)}** medal to win a level."
 		};
 	}
 
-	/// <summary>What the clock starts at, what fills it up, and that 00:00 ends the hunt.</summary>
+	/// <summary>Why the timer is there at all, for a timed run.</summary>
+	public static string Opponent()
+	{
+		return "The **timer** is your **opponent**. It wants you to get as few **targets** as possible.";
+	}
+
+	/// <summary>What the timer starts at, what fills it up, and that 00:00 ends the hunt.</summary>
 	public static string Clock(RunSettings settings)
 	{
-		if (!settings.Timed)
-		{
-			string end = GamemodeRules.EndAfter(settings) ?? GamemodeRules.PlaylistThrough(settings);
-
-			return "There is **no clock**. The hunt goes on until you end it." + (end == null ? "" : " " + end);
-		}
-
 		string clock = $"You start with **{Timer(settings.DurationMs)}**.";
 
 		if (settings.TargetBonusMs > 0)
@@ -63,8 +94,8 @@ public static class RulebookText
 		}
 
 		return settings.Overtime ?
-			$"{clock} At **00:00** the hunt ends. But beware: mid-run, **overtime** begins." :
-			$"{clock} At **00:00** the hunt ends - even mid-run.";
+			$"{clock} At **00:00** the hunt ends. But beware: mid-attempt, **overtime** begins." :
+			$"{clock} At **00:00** the hunt ends - even mid-attempt.";
 	}
 
 	/// <summary>When the clock runs: everything that is driving, including the mishaps and photo mode.</summary>
@@ -76,7 +107,7 @@ public static class RulebookText
 	/// <summary>When the clock stops: the finish the rules count, loading, and ATH Pause where it is allowed.</summary>
 	public static string ClockStops(RunSettings settings)
 	{
-		string pause = settings.PauseAllowed ? " and **ATH Pause**" : "";
+		string pause = settings.PauseAllowed ? " and **ATH Pause**" : ". There is **no ATH Pause** in this hunt";
 
 		return settings.FinishPause switch
 		{
@@ -92,49 +123,96 @@ public static class RulebookText
 		return settings.FinishPause switch
 		{
 			FinishPause.AllCheckpoints =>
-				"Example: you cross the finish but missed a checkpoint - the clock keeps running.",
-			FinishPause.Never => "Example: you finish and wait at the line - the clock keeps running.",
-			_ => "Example: you cross the finish but missed a checkpoint - the clock stops all the same."
+				"Example: you cross the finish but missed a checkpoint - the timer keeps running.",
+			FinishPause.Never => "Example: you finish and wait at the line - the timer keeps running.",
+			_ => "Example: you cross the finish but missed a checkpoint - the timer stops all the same."
 		};
 	}
 
-	/// <summary>Where a level comes from.</summary>
+	/// <summary>Where the levels come from.</summary>
 	public static string Source(RunSettings settings)
 	{
-		if (!settings.RandomPlaylist)
-		{
-			string order = settings.ShufflePlaylist ? "**in a new random order every run**" : "**in its order**";
+		return settings.RandomPlaylist ?
+			$"ATH picks **{RandomLevels}** from the Steam Workshop. You never know what comes next." :
+			$"The levels come from {Playlist(settings)}, one after another.";
+	}
 
-			return $"The levels come from {Playlist(settings)}, one after another {order}.";
-		}
-
+	/// <summary>What is special about the levels of the hunt's pool. Null when any level will do.</summary>
+	public static string Pool(RunSettings settings)
+	{
 		return settings.Pool switch
 		{
-			LevelPool.NoRecords => "ATH picks a **random** workshop level that **nobody has driven** yet - no ghosts, no "
-			                       + "records.",
-			LevelPool.Unbeaten => $"ATH picks a **random** workshop level whose {Keyword(settings.UnbeatenMedal)} **nobody "
-			                      + "has beaten** yet.",
-			LevelPool.Beaten => $"ATH picks a **random** workshop level whose {Keyword(settings.BeatenMedal)} **somebody "
-			                    + "already has** on GTR.",
-			_ => "ATH picks a **random** workshop level with an author time of **00:00 to 03:00**."
+			LevelPool.NoRecords => "Only levels that **nobody has driven** yet - no ghosts, no records.",
+			LevelPool.Unbeaten => $"Only levels whose **{Keyword(settings.UnbeatenMedal)}** **nobody has beaten** yet.",
+			LevelPool.Beaten => $"Only levels whose **{Keyword(settings.BeatenMedal)}** **somebody already has**, so you know "
+			                    + "it can be done.",
+			_ => null
 		};
 	}
 
-	/// <summary>How often a level may be driven, and what wins it.</summary>
+	/// <summary>How long a random level is: its author time is the measure.</summary>
+	public static string Length()
+	{
+		return "The author time is between **0 and 3 minutes**. That tells you how long a level takes.";
+	}
+
+	public static string PlaylistOrder(RunSettings settings)
+	{
+		return settings.ShufflePlaylist ?
+			"The order is **new in every hunt**." :
+			"You play them **in the order** of the playlist.";
+	}
+
+	/// <summary>What a target is, and which one this hunt has.</summary>
+	public static string Targets(RunSettings settings)
+	{
+		return "Every hunt has a target: a medal, the world record or just the finish. In this hunt it is: "
+		       + $"**{Keyword(settings.Goal)}**.";
+	}
+
+	/// <summary>When a level is won.</summary>
+	public static string Won()
+	{
+		return "Once you have the **target**, you have **won** the level.";
+	}
+
+	/// <summary>What giving up a level costs, and that running out of attempts does the same where they are limited.</summary>
+	public static string GiveUp(RunSettings settings)
+	{
+		string penalty = settings.SkipsCost ? ", and maybe a penalty on top" : "";
+		string cost = settings.Timed ? $"you **lose time**: what you spent on it{penalty}." : "it does not count for you.";
+		string giveUp = $"When you **give up** a level, {cost}";
+
+		return settings.AttemptLimit > 0 ? giveUp + " The same happens when you run out of attempts." : giveUp;
+	}
+
+	/// <summary>What brings the next level after a won one: Autoskip, or the lobby in multiplayer.</summary>
+	public static string NextLevel(RunSettings settings, AutoskipMode autoskip)
+	{
+		if (settings.Multiplayer)
+		{
+			return "The whole lobby goes to the next level **together**.";
+		}
+
+		return autoskip switch
+		{
+			AutoskipMode.OnRespawn => "Level won? Your **next respawn** brings the next one. To stay, pick Grind This Level.",
+			AutoskipMode.OnSuccess => "Level won? The next one comes **by itself**, right after the finish.",
+			_ => "Level won? Press **Skip** when you want the next one."
+		};
+	}
+
+	public static string ScoreExample(RunSettings settings)
+	{
+		return $"Example: you win 20 levels and give up 6 - your result is 20 {Medals(settings.Goal)}.";
+	}
+
+	/// <summary>How often a level may be driven, and whether a tie wins it.</summary>
 	public static string Attempts(RunSettings settings)
 	{
 		string ties = GamemodeRules.Ties(settings);
-		string attempts = $"{Tries(settings)} Beat the **{Keyword(settings.Goal)}** to win it.";
 
-		return ties == null ? attempts : $"{attempts} {ties}";
-	}
-
-	/// <summary>What happens once a level is won.</summary>
-	public static string Next(RunSettings settings)
-	{
-		const string next = "Then the **next level** loads.";
-
-		return settings.RandomPlaylist && settings.RejectDuplicateLevels ? next + " No level comes up twice." : next;
+		return ties == null ? Tries(settings) : $"{Tries(settings)} {ties}";
 	}
 
 	public static string LevelExample(RunSettings settings)
@@ -144,27 +222,15 @@ public static class RulebookText
 			return "Example: you finish in 02:13.400 - slow, but the level is won.";
 		}
 
-		return $"Example: the {Keyword(settings.Goal)} is 00:42.150, you finish in 00:41.800 - the level is won.";
+		return $"Example: {GamemodeRules.Target(settings.Goal)} is 00:42.150, you finish in 00:41.800 - the level is won.";
 	}
 
-	/// <summary>Why skipping is allowed, and how ATH picks a skip, for the chain of skips drawn under it.</summary>
+	/// <summary>Why skipping is allowed, and which skip ATH picks.</summary>
 	public static string SkipIntro(RunSettings settings)
 	{
-		const string intro = "You do not have to win every level.";
+		const string intro = "You do not have to win every level. Giving one up is called a **skip**.";
 
-		if (!settings.SkipsCost)
-		{
-			return intro;
-		}
-
-		return $"{intro} A skip always takes the **cheapest** one you have, from left to right:";
-	}
-
-	/// <summary>Why Broken stands apart from the chain: a button of its own, for what ATH cannot check.</summary>
-	public static string BrokenApart()
-	{
-		return "**Broken** in brackets is your own call, only for the exceptions on its card - ATH cannot check whether "
-		       + "a level was cheated.";
+		return settings.SkipsCost ? $"{intro} ATH always takes the **cheapest** one you have:" : intro;
 	}
 
 	public static string FreeSkip(RunSettings settings)
@@ -179,18 +245,26 @@ public static class RulebookText
 
 	public static string ConsolationSkip(RunSettings settings)
 	{
-		return $"Missed the target, but you have **{Keyword(settings.SkipMedal)}**? You move on **for free**.";
+		if (settings.SkipMedal == HuntMedal.AnyTime)
+		{
+			return "Missed the target, but you did **finish** the level? You move on **for free**.";
+		}
+
+		string article = GamemodeRules.Target(settings.SkipMedal).StartsWith("the ") ? "the " : "";
+
+		return $"Missed the target, but you have {article}**{Keyword(settings.SkipMedal)}**? You move on **for free**.";
 	}
 
 	public static string PenaltySkip(RunSettings settings)
 	{
-		return $"Any other skip costs **{PenaltyText.Short(settings)}** of your clock.";
+		return $"Any other skip costs **{PenaltyText.Short(settings)}** of your time. Worth it if the level would take "
+		       + "you longer.";
 	}
 
 	/// <summary>The skip that ends the hunt: a Penalty Skip the clock cannot pay for, or any skip in overtime.</summary>
 	public static string FinalSkip(RunSettings settings)
 	{
-		string doom = "A Penalty Skip your clock cannot pay for **ends the hunt**.";
+		string doom = "A Penalty Skip that costs more time than you have left **ends the hunt**.";
 
 		return settings.Overtime ? doom + " So does any skip in overtime." : doom;
 	}
@@ -201,47 +275,38 @@ public static class RulebookText
 		return "Skip **any level**, as often as you like, at no cost.";
 	}
 
-	/// <summary>Broken, for what cannot or should not be driven: Kacky and ZDL levels are a rule of play here.</summary>
-	public static string Broken(RunSettings settings)
+	public static string BrokenIntro()
 	{
-		const string broken = "The level **cannot be finished**, its author time is **cheated**, or it is a **Kacky** "
-		                      + "or **ZDL** level.";
-
-		return settings.Timed ? $"{broken} You move on and **get your time back**." : $"{broken} You move on.";
+		return "Some levels are not your fault. For those there is a button of its own: **Broken**.";
 	}
 
-	/// <summary>When a Penalty Skip pays off, for a run that has one. Null without.</summary>
-	public static string SkipExample(RunSettings settings)
+	/// <summary>What Broken gives back, and that it is the player's own call.</summary>
+	public static string BrokenResult(RunSettings settings)
 	{
-		if (!settings.SkipsCost)
-		{
-			return null;
-		}
+		string back = settings.Timed ? "and you **get your time back**" : "and the level does not count";
 
-		string stuck = settings.FreeSkips > 0 ? "your Free Skip is gone, you only have bronze." : "you only have bronze.";
-
-		return $"Example: {stuck} A Penalty Skip costs {PenaltyText.Short(settings)} - worth it if the level would "
-		       + "take you longer.";
+		return $"It costs nothing {back}. ATH cannot check a level, so be honest - it is your call.";
 	}
 
+	public static string PauseMenu()
+	{
+		return "Press **Start** on the controller or **Escape** on the keyboard. ATH stands beside the game's pause menu:";
+	}
+
+	public static string MenuLeft()
+	{
+		return "Open the **ATH Menu**: start a new hunt, look at your History or change the settings.";
+	}
+
+	public static string MenuRight()
+	{
+		return "**Skip** and **Broken** for this level. Under them you pause, restart or end the hunt.";
+	}
+
+	/// <summary>The ways to skip without the pause menu.</summary>
 	public static string SkipWays()
 	{
-		return "Every way skips the same - ATH picks the skip for you. Use whichever is at hand:";
-	}
-
-	public static string ChatSkip()
-	{
-		return "Type **/fs** to skip, like the game's own skip, or **/ath broken** for Broken.";
-	}
-
-	public static string HudSkip()
-	{
-		return "Press **Skip** or **Broken** on the Run Bar.";
-	}
-
-	public static string MenuSkip()
-	{
-		return "Press **Start** on the controller or **Escape**: the pause menu has **ATH Skip** and **ATH Broken**.";
+		return "The Hunt Bar has **Skip** and **Broken** too. In the chat, type **/fs** or **/ath broken**.";
 	}
 
 	/// <summary>Overtime, for a timed run that has it. Null without.</summary>
@@ -252,20 +317,8 @@ public static class RulebookText
 			return null;
 		}
 
-		return $"If the clock reaches **00:00** mid-run, finish that run: beat the **{Keyword(settings.Goal)}** and the "
-		       + "level still counts. A respawn ends the hunt.";
-	}
-
-	public static string Pause(RunSettings settings)
-	{
-		if (!settings.PauseAllowed)
-		{
-			return "**No ATH Pause** in this hunt: the clock never stops for a break.";
-		}
-
-		string held = settings.Timed ? "stops the clock" : "pauses the hunt";
-
-		return $"**Pause** in the pause menu or on the Run Bar {held}. The hunt waits until you are back.";
+		return "At **00:00** you may finish the attempt you are in. Get the **target** and the level still counts. A respawn or "
+		       + "leaving the game ends the hunt.";
 	}
 
 	/// <summary>
@@ -281,6 +334,19 @@ public static class RulebookText
 			HuntMedal.AnyTime => "finish",
 			HuntMedal.Gold or HuntMedal.Silver or HuntMedal.Bronze => RunSettings.NameOf(medal).ToLowerInvariant(),
 			_ => RunSettings.NameOf(medal).ToLowerInvariant() + " medal"
+		};
+	}
+
+	/// <summary>A medal in the plural: "author medals", "world records", "finishes".</summary>
+	public static string Medals(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "world records",
+			HuntMedal.AnyTime => "finishes",
+			HuntMedal.Author => "author medals",
+			HuntMedal.Gold or HuntMedal.Silver or HuntMedal.Bronze => Keyword(medal) + " medals",
+			_ => Keyword(medal) + "s"
 		};
 	}
 
@@ -312,6 +378,11 @@ public static class RulebookText
 
 	private static string Playlist(RunSettings settings)
 	{
-		return settings.PlaylistName == null ? "the playlist you picked" : $"**'{settings.PlaylistName}'**";
+		return settings.PlaylistName == null ? $"your **{SetPlaylist}**" : $"the **{SetPlaylist}** **'{settings.PlaylistName}'**";
+	}
+
+	private static string PlaylistOf(RunSettings settings)
+	{
+		return settings.PlaylistName == null ? "you picked" : $"of **'{settings.PlaylistName}'**";
 	}
 }

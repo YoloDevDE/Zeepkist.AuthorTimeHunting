@@ -1,6 +1,7 @@
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Master.States;
 using AuthorTimeHunting.Util;
 
@@ -12,6 +13,8 @@ namespace AuthorTimeHunting.States.Master.StateMachine;
 /// </summary>
 public abstract class MasterState : StateBase
 {
+	private const float _timedOutSeconds = 6f;
+
 	protected MasterState(AthMasterController controller) : base(controller)
 	{
 		AthMaster = controller;
@@ -30,10 +33,8 @@ public abstract class MasterState : StateBase
 	/// </summary>
 	public virtual void OnStartRequested()
 	{
-		if (AthMaster.Services.Snapshots.Saved != null)
+		if (HeldByUnfinishedRun())
 		{
-			FrogNotification.Warn("Resume or stop the unfinished run first");
-			AthMaster.Services.Menu.ShowPlay();
 			return;
 		}
 
@@ -45,6 +46,11 @@ public abstract class MasterState : StateBase
 	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
 	public virtual void OnResumeRequested()
 	{
+		if (EndTimedOutRun())
+		{
+			return;
+		}
+
 		RunSnapshot saved = AthMaster.Services.Snapshots.Saved;
 
 		if (saved == null)
@@ -56,7 +62,7 @@ public abstract class MasterState : StateBase
 
 		if (gamemode == null)
 		{
-			FrogNotification.Error("This run cannot be resumed - stop it instead");
+			FrogNotification.Error("This hunt cannot be resumed - stop it instead");
 			return;
 		}
 
@@ -104,9 +110,42 @@ public abstract class MasterState : StateBase
 	{
 	}
 
+	/// <summary>A run left behind in overtime is over: it goes into the history. False when there is none.</summary>
+	protected bool EndTimedOutRun()
+	{
+		if (!AthMaster.Services.Snapshots.TimeIsUp)
+		{
+			return false;
+		}
+
+		RunArchive.SaveTimedOut(AthMaster.Services);
+		FrogNotification.Info("You left your hunt in overtime, so it is over - its recap is in the ATH Menu", _timedOutSeconds);
+
+		return true;
+	}
+
+	/// <summary>Whether a run left behind holds the start back. If so, the player is told and asked what becomes of it.</summary>
+	protected bool HeldByUnfinishedRun()
+	{
+		if (AthMaster.Services.Snapshots.Saved == null)
+		{
+			return false;
+		}
+
+		FrogNotification.Warn("Resume or end the unfinished hunt first");
+		AthMaster.Services.Menu.ShowPlay();
+
+		return true;
+	}
+
 	/// <summary>Leaves wherever the player is and opens a public lobby for a Community Medal Hunt.</summary>
 	protected void OpenCommunityLobby()
 	{
+		if (HeldByUnfinishedRun())
+		{
+			return;
+		}
+
 		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
 
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Community));

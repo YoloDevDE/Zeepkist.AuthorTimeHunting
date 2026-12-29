@@ -75,6 +75,24 @@ public static class GameButtons
 		}
 	}
 
+	/// <summary>Writes over a copied label for good: its localizer, which would write its own word back, goes.</summary>
+	public static void Write(TMP_Text label, string text)
+	{
+		if (label == null)
+		{
+			return;
+		}
+
+		Localize localize = label.GetComponent<Localize>();
+
+		if (localize != null)
+		{
+			Object.Destroy(localize);
+		}
+
+		label.text = text;
+	}
+
 	/// <summary>The button's own color, in every state the game paints a button in.</summary>
 	public static void Paint(GenericButton button, Color hunt)
 	{
@@ -161,23 +179,6 @@ public static class GameButtons
 		image.raycastTarget = false;
 
 		return image;
-	}
-
-	private static void Write(TMP_Text label, string text)
-	{
-		if (label == null)
-		{
-			return;
-		}
-
-		Localize localize = label.GetComponent<Localize>();
-
-		if (localize != null)
-		{
-			Object.Destroy(localize);
-		}
-
-		label.text = text;
 	}
 
 	/// <summary>Half there, which is what the game means by a disabled button.</summary>

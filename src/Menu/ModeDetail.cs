@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.UI.Toolkit;
 using Imui.Core;
 using UnityEngine;
 
@@ -26,6 +27,7 @@ public class ModeDetail
 
 	public string Title { get; }
 
+	/// <summary>What the mode is about, with the formatting of <see cref="UiCardText" />, like the rules.</summary>
 	public string Description { get; }
 
 	/// <summary>The rules a press starts, or null for a card that opens the setup instead.</summary>

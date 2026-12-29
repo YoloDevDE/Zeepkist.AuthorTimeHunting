@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
@@ -15,8 +19,8 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.Start;
 
 /// <summary>
-///     The run a quit or a lost connection left behind, put in front of the player on the main menu and in every
-///     lobby: resume it, stop it, or decide later.
+///     The run a quit or a lost connection left behind, put in front of the player whenever the ATH Menu opens, in the
+///     menu's place: resume it, stop it, or decide later, which leads on to the menu.
 /// </summary>
 public class ResumePrompt : IZeepGUIDrawer
 {
@@ -25,35 +29,70 @@ public class ResumePrompt : IZeepGUIDrawer
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing | ImWindowFlag.NoMoving |
 	                                          ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton;
 
-	/// <summary>How much of the menu's column the panel is wide.</summary>
-	private const float _panelWidth = 0.7f;
+	/// <summary>Heights in lines: the banner, a heading, the run's tiles, the level's strip, a row of rules, the buttons.</summary>
+	private const float _bannerLines = 3.4f;
 
-	private const float _titleSize = 1.6f;
+	private const float _headingLines = 0.9f;
 
-	private const float _ruleRows = 0.6f;
+	private const float _statLines = 2f;
 
-	/// <summary>The room above and below the summary, in rows.</summary>
-	private const float _summaryGap = 0.4f;
+	private const float _levelLines = 2.5f;
 
-	/// <summary>How tall the row of choices is, in rows.</summary>
-	private const float _buttonRows = 1.6f;
+	private const float _ruleLines = 1.9f;
 
-	/// <summary>The room between the choices and what the one under the pointer or the focus does, in rows.</summary>
-	private const float _captionGap = 0.5f;
+	private const float _buttonLines = 1.7f;
 
-	/// <summary>How much more room the panel leaves inside its edge than the menu's margin.</summary>
-	private const float _padding = 1.5f;
+	private const float _captionLines = 1f;
+
+	/// <summary>The room under each part, in lines.</summary>
+	private const float _gapLines = 0.35f;
+
+	/// <summary>The room over and under the middle and over the buttons, in lines.</summary>
+	private const float _marginLines = 0.8f;
+
+	private const float _footerLines = _marginLines + _buttonLines + _gapLines + _captionLines + _gapLines;
+
+	/// <summary>The room at the left and right of every part of the card, as a share of its width.</summary>
+	private const float _sideShare = 0.1f;
+
+	/// <summary>How thick the card's edge and the line over the buttons are.</summary>
+	private const float _lineWidth = 2f;
+
+	/// <summary>How tall the card may get, as a share of the screen. Its lines shrink before it gets taller.</summary>
+	private const float _maxHeightShare = 0.84f;
+
+	private const float _pictureAspect = 16f / 9f;
+
+	private const float _headingSize = 0.8f;
+
+	private const string _brand = "AUTHOR TIME HUNTING";
+
+	private const string _title = "Unfinished Hunt";
+
+	private const string _runHeading = "YOUR HUNT SO FAR";
+
+	private const string _rulesHeading = "ITS RULES";
 
 	private const string _resumeCaption = "Hold to pick up where you left off.";
-	private const string _stopCaption = "Ends the run, keeps it in History and shows its recap.";
-	private const string _trashCaption = "Hold to throw the run away: no History, no trophies, no stats.";
-	private const string _laterCaption = "Asks again on the next menu or lobby.";
+	private const string _stopCaption = "Ends the hunt, keeps it in History and shows its recap.";
+	private const string _trashCaption = "Hold to throw the hunt away: no History, no trophies, no stats.";
+	private const string _laterCaption = "Asks again the next time you open the ATH Menu.";
 
 	private const int _choices = 4;
 
-	private static readonly string _title = UiScreen.Spaced("UNFINISHED RUN");
+	private const int _stats = 4;
+
+	private const int _ruleColumns = 3;
+
+	private readonly UiFadeIn _opening = new(0f);
+
+	/// <summary>The popup just opened: Resume takes the focus.</summary>
+	private bool _focus;
 
 	private bool _mouseOverWindow;
+
+	/// <summary>When the question came up, which the hop along its tiles counts from.</summary>
+	private float _openedAt;
 
 	/// <summary>Whether the popup is up, or waits for the lobby to finish loading.</summary>
 	private bool _offered;
@@ -75,7 +114,7 @@ public class ResumePrompt : IZeepGUIDrawer
 			return;
 		}
 
-		if (Plugin.Instance.Services.Snapshots.Saved == null || Plugin.Instance.Services.Menu.Visible)
+		if (!Plugin.Instance.Services.HasUnfinishedRun || !Plugin.Instance.Services.Menu.Visible)
 		{
 			_offered = false;
 			return;
@@ -84,8 +123,11 @@ public class ResumePrompt : IZeepGUIDrawer
 		if (Input.GetKeyDown(KeyCode.Escape))
 		{
 			_offered = false;
+			UiFocus.Reset();
 			return;
 		}
+
+		UiFont.Push(gui);
 
 		try
 		{
@@ -96,17 +138,30 @@ public class ResumePrompt : IZeepGUIDrawer
 			Logger.LogError($"ResumePrompt: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			_offered = false;
 		}
+		finally
+		{
+			UiFont.Pop(gui);
+		}
+
+		if (_offered)
+		{
+			return;
+		}
+
+		UiFocus.Reset();
 	}
 
 	/// <summary>Shows the popup, if a run is left behind.</summary>
 	public void Offer()
 	{
-		if (Plugin.Instance.Services.Snapshots.Saved == null)
+		if (!Plugin.Instance.Services.HasUnfinishedRun)
 		{
 			return;
 		}
 
 		_offered = true;
+		_focus = true;
+		_openedAt = Time.unscaledTime;
 		UiFocus.Reset();
 	}
 
@@ -123,6 +178,7 @@ public class ResumePrompt : IZeepGUIDrawer
 		gui.Style.Window.Box.BackColor = Color.clear;
 		gui.Style.Window.Box.BorderThickness = 0f;
 		gui.Style.Window.Box.BorderRadius = 0f;
+		_opening.Begin(gui);
 
 		try
 		{
@@ -130,6 +186,7 @@ public class ResumePrompt : IZeepGUIDrawer
 		}
 		finally
 		{
+			_opening.End(gui);
 			gui.Style.Window = previous;
 		}
 	}
@@ -157,9 +214,8 @@ public class ResumePrompt : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The game dimmed, and on it one panel: the title, what the run is, the three choices side by side, and
-	///     under them what the one under the pointer or the focus does. The hints for the buttons sit at the bottom
-	///     of the screen.
+	///     The ATH Menu's backdrop, and on it one card in three parts: the banner that says it is ATH, the run in the
+	///     middle, and the choices on a black footer of their own.
 	/// </summary>
 	private void DrawContent(ImGui gui, ImRect screen)
 	{
@@ -170,76 +226,227 @@ public class ResumePrompt : IZeepGUIDrawer
 		}
 
 		ModServices services = Plugin.Instance.Services;
-		float margin = UiMetrics.Margin(gui);
-		float pad = margin * _padding;
-		float row = gui.GetRowHeight();
-		float text = gui.Style.Layout.TextSize;
-		float width = UiScreen.Width(screen) * _panelWidth;
-		float rows = _titleSize + _ruleRows + _summaryGap * 2f + 1f + _buttonRows + _captionGap + 1f;
-		float height = row * rows + pad * 2f;
+		RunSnapshot saved = services.Snapshots.Saved;
+		List<ReportRow> rules = RuleRows.Shown(saved.Settings);
+		float info = InfoLines(saved, rules.Count);
+		float lines = _bannerLines + info + _footerLines;
+		float line = Mathf.Min(gui.GetRowHeight(), screen.H * _maxHeightShare / lines);
+		float width = UiScreen.Width(screen);
+		float height = lines * line;
+		ImRect card = new(screen.Center.x - width * 0.5f, screen.Center.y - height * 0.5f, width, height);
+		UiColumn parts = new(card, line);
+		ImRect banner = parts.Row(_bannerLines);
+		ImRect middle = parts.Row(info);
+		ImRect footer = parts.Row(_footerLines);
 
-		ImRect panel = new(screen.Center.x - width * 0.5f, screen.Center.y - height * 0.5f, width, height);
-		UiColumn column = new(panel.WithPadding(pad), row);
-		string summary = services.Snapshots.Summary(services.Gamemodes);
+		DrawBackdrop(gui, screen, services);
+		DrawCard(gui, card, banner, footer);
+		DrawBanner(gui, Inset(banner), saved, services);
+		DrawInfo(gui, new UiColumn(Inset(middle), line), saved, rules, services.Medals);
+		DrawFooter(gui, new UiColumn(Inset(footer), line), services);
+		ButtonHints.Draw(gui, screen, null, "Decide Later");
+	}
 
-		gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
-		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, margin * 0.5f);
-		gui.Canvas.RectOutline(panel, Color.Style.Surface.Outline, 1f, margin * 0.5f);
+	private static float InfoLines(RunSnapshot saved, int rules)
+	{
+		float level = saved.Unfinished == null ? 0f : _levelLines + _gapLines;
 
-		UiText.Centre(gui, _title, Color.Zeepkist.Medal.AuthorText, column.Row(_titleSize), text * _titleSize);
-		UiScreen.Rule(gui, column.Row(_ruleRows), Color.Zeepkist.Medal.Author);
-		column.Space(_summaryGap);
-		UiText.Centre(gui, summary, Color.Style.Text.Muted, column.Row(1f),
-			UiText.Fit(gui, summary, text, column.Width));
-		column.Space(_summaryGap);
+		return _marginLines * 2f + _headingLines * 2f + _statLines + _gapLines + level
+		       + RuleTiles.Rows(rules, _ruleColumns) * _ruleLines;
+	}
 
-		string caption = DrawChoices(gui, services, column.Row(_buttonRows));
+	/// <summary>A part of the card without the room at its left and right, the same for all three.</summary>
+	private static ImRect Inset(ImRect part)
+	{
+		float side = part.W * _sideShare;
 
-		column.Space(_captionGap);
-		UiText.Centre(gui, caption, Color.Style.Text.Default, column.Row(1f),
-			UiText.Fit(gui, caption, text, column.Width));
-		ButtonHints.Draw(gui, screen, null, "Later");
+		return new ImRect(part.X + side, part.Y, part.W - side * 2f, part.H);
+	}
+
+	/// <summary>The backs of the three parts, edge to edge: purple, gray, and black under a purple line.</summary>
+	private static void DrawCard(ImGui gui, ImRect card, ImRect banner, ImRect footer)
+	{
+		float radius = UiMetrics.Gap(gui) * 0.6f;
+
+		gui.Canvas.PushRectMask(card, radius);
+
+		try
+		{
+			gui.Canvas.Rect(card, Color.Style.Surface.Button);
+			UiTile.Back(gui, banner, Color.Zeepkist.Medal.AuthorText, UiTile.BannerTint, 0f);
+			gui.Canvas.Rect(footer, Color.Style.Surface.Backdrop);
+			gui.Canvas.Rect(new ImRect(footer.X, footer.Top - _lineWidth, footer.W, _lineWidth),
+				Color.Zeepkist.Medal.AuthorText);
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+		}
+
+		gui.Canvas.RectOutline(card, Color.Zeepkist.Medal.AuthorText, _lineWidth, radius);
+	}
+
+	/// <summary>How the run stands, the level it was left on, and its rules.</summary>
+	private void DrawInfo(ImGui gui, UiColumn column, RunSnapshot saved, List<ReportRow> rules, MedalArt medals)
+	{
+		column.Space(_marginLines);
+		DrawHeading(gui, column.Row(_headingLines), _runHeading);
+		DrawStats(gui, column.Row(_statLines), saved, medals);
+		column.Space(_gapLines);
+		DrawLevel(gui, column, saved.Unfinished);
+		DrawHeading(gui, column.Row(_headingLines), _rulesHeading);
+		RuleTiles.DrawAll(gui, column.Row(RuleTiles.Rows(rules.Count, _ruleColumns) * _ruleLines), rules, saved.Settings,
+			_ruleColumns, _openedAt);
+	}
+
+	/// <summary>The choices, and under them what the one under the pointer or the focus does.</summary>
+	private void DrawFooter(ImGui gui, UiColumn column, ModServices services)
+	{
+		column.Space(_marginLines);
+
+		string caption = DrawChoices(gui, services, column.Row(_buttonLines));
+
+		column.Space(_gapLines);
+		UiText.Centre(gui, caption, Color.Style.Text.Default, column.Row(_captionLines), gui.Style.Layout.TextSize);
+	}
+
+	/// <summary>The ATH Menu's picture and hex grid; in a lobby a veil, so the race stays in view.</summary>
+	private static void DrawBackdrop(ImGui gui, ImRect screen, ModServices services)
+	{
+		if (GameStateObserver.IsInOnlineLobby)
+		{
+			gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+			UiScreen.Pattern(gui, screen, services.MenuPattern.Texture);
+			return;
+		}
+
+		UiScreen.MenuBackdrop(gui, screen, services.MenuBackground.Texture, services.MenuPattern.Texture);
+		UiScreen.Credit(gui, screen);
+	}
+
+	/// <summary>The mod's picture at the left, and beside it the mod's name, the title, and what was left when.</summary>
+	private static void DrawBanner(ImGui gui, ImRect banner, RunSnapshot saved, ModServices services)
+	{
+		float pad = banner.H * 0.12f;
+		float side = banner.H - pad * 2f;
+		ImRect picture = new(banner.X, banner.Y + pad, side * _pictureAspect, side);
+		ImRect words = new(picture.Right + pad * 2f, picture.Y, banner.Right - picture.Right - pad * 2f, side);
+		ImRect brand = new(words.X, words.Y + words.H * 0.74f, words.W, words.H * 0.26f);
+		ImRect title = new(words.X, words.Y + words.H * 0.28f, words.W, words.H * 0.46f);
+		ImRect left = new(words.X, words.Y, words.W, words.H * 0.28f);
+		string gamemode = services.Gamemodes.Resolve(saved.GamemodeId, saved.Settings)?.DisplayName ?? saved.GamemodeId;
+
+		UiThumbnail.DrawCover(gui, picture, services.Thumbnail.Texture, side * 0.08f);
+		UiText.Draw(gui, _brand, Color.Zeepkist.Medal.AuthorText, brand, brand.H * 0.85f, 0f);
+		UiText.Draw(gui, _title, Color.Style.Text.Strong, title, title.H * 0.9f, 0f);
+		UiText.Draw(gui, $"{gamemode} - left {saved.SavedAt:yyyy-MM-dd HH:mm}", Color.Style.Text.Default, left, left.H * 0.8f,
+			0f);
+	}
+
+	private static void DrawHeading(ImGui gui, ImRect row, string text)
+	{
+		UiText.Draw(gui, text, Color.Style.Text.Muted, row, row.H * _headingSize, 0f);
+	}
+
+	/// <summary>The clock, the levels, the medals and the free skips left, each a tile in its color.</summary>
+	private void DrawStats(ImGui gui, ImRect row, RunSnapshot saved, MedalArt medals)
+	{
+		RunSettings settings = saved.Settings;
+		Color32 clock = Color.Style.Status.Positive;
+		Color32 level = Color.Style.Text.LevelName;
+		Color32 goal = MedalColours.Of(settings.Goal);
+		Color32 free = Color.Zeepkist.Medal.Gold;
+		int levels = saved.Levels.Count + (saved.Unfinished == null ? 0 : 1);
+
+		UiTile.Draw(gui, UiWidgets.Column(gui, row, 0, _stats), settings.Timed ? "Time left" : "Time played",
+			TimeFormatter.FormatDuration((int)saved.ClockMs), clock,
+			square => UiIcons.Draw(gui, square, UiIcon.Stopwatch, clock), 0f);
+		UiTile.Draw(gui, UiWidgets.Column(gui, row, 1, _stats), "Levels", UiNumbers.Text(levels), level,
+			square => UiIcons.Draw(gui, square, UiIcon.Flag, level), 0f);
+		UiTile.Draw(gui, UiWidgets.Column(gui, row, 2, _stats), settings.GoalName, UiNumbers.Text(saved.TargetMedals), goal,
+			square => UiWidgets.Medal(gui, square, medals.Of(settings.Goal), goal), UiMotion.Wave(_openedAt, 0));
+		UiTile.Draw(gui, UiWidgets.Column(gui, row, 3, _stats), "Free skips left", UiNumbers.Text(saved.FreeSkips), free,
+			square => UiWidgets.Medal(gui, square, medals.Supercoin, free), 0f);
+	}
+
+	/// <summary>The level the run was left on: its picture, its name and its author. Nothing between two levels.</summary>
+	private static void DrawLevel(ImGui gui, UiColumn column, LevelSnapshot level)
+	{
+		if (level == null)
+		{
+			return;
+		}
+
+		ImRect strip = column.Row(_levelLines);
+		float pad = strip.H * 0.1f;
+		float side = strip.H - pad * 2f;
+		ImRect picture = new(strip.X + pad, strip.Y + pad, side * _pictureAspect, side);
+		ImRect words = new(picture.Right + pad * 2f, picture.Y, strip.Right - picture.Right - pad * 4f, side);
+		ImRect heading = new(words.X, words.Y + words.H * 0.72f, words.W, words.H * 0.28f);
+		ImRect name = new(words.X, words.Y + words.H * 0.32f, words.W, words.H * 0.4f);
+		ImRect author = new(words.X, words.Y, words.W, words.H * 0.32f);
+
+		gui.Canvas.Rect(strip, Color.Style.Surface.Tile, strip.H * 0.12f);
+		UiThumbnail.Draw(gui, picture, level.Uid, side * 0.08f);
+		UiText.Draw(gui, "YOU LEFT OFF ON", Color.Style.Text.Muted, heading, heading.H * 0.85f, 0f);
+		UiText.Draw(gui, level.Name, Color.Style.Text.LevelName, name, name.H * 0.85f, 0f);
+		UiText.Draw(gui, "by " + level.Author, Color.Style.Text.AuthorName, author, author.H * 0.85f, 0f);
+		column.Space(_gapLines);
 	}
 
 	/// <summary>
-	///     Resume filled, as the choice that says "start here", Stop, Trash and Later beside it. Resume and Trash only act
-	///     once held. Returns what the one pointed at does.
+	///     The ways out on the left, and on the right Resume. Resume and Trash only act once held. Returns what the one pointed at does.
 	/// </summary>
 	private string DrawChoices(ImGui gui, ModServices services, ImRect row)
 	{
-		ImRect resume = UiWidgets.Column(gui, row, 0, _choices);
-		ImRect stop = UiWidgets.Column(gui, row, 1, _choices);
-		ImRect trash = UiWidgets.Column(gui, row, 2, _choices);
-		ImRect later = UiWidgets.Column(gui, row, 3, _choices);
+		ImRect stop = UiWidgets.CardColumn(gui, row, 0, _choices);
+		ImRect trash = UiWidgets.CardColumn(gui, row, 1, _choices);
+		ImRect later = UiWidgets.CardColumn(gui, row, 2, _choices);
+		ImRect resume = UiWidgets.CardColumn(gui, row, 3, _choices);
 		string caption = Pointed(gui, stop, _stopCaption) ?? Pointed(gui, trash, _trashCaption)
 			?? Pointed(gui, later, _laterCaption) ?? _resumeCaption;
 
-		if (UiHold.Button(gui, resume, "Hold Resume to resume the hunt", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume", Color.Style.Action.Resume)))
-		{
-			_offered = false;
-			AthRequests.Resume();
-		}
-
-		if (UiWidgets.ActionButton(gui, stop, UiIcon.Stop, "Stop", Color.Style.Action.Stop, true))
+		if (UiWidgets.IconButton(gui, stop, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop))
 		{
 			_offered = false;
 			RunArchive.SaveAbandoned(services);
 		}
 
-		if (UiHold.Button(gui, trash, "Hold Trash to throw the run away",
-			    () => UiWidgets.ActionButton(gui, trash, UiIcon.Trash, "Trash", Color.Style.Action.Stop, true)))
+		if (UiHold.Button(gui, trash, "Hold Delete Hunt to throw the hunt away",
+			    () => UiWidgets.IconButton(gui, trash, UiIcon.Trash, "Delete Hunt", Color.Style.Action.Off)))
 		{
 			_offered = false;
 			RunArchive.Trash(services);
 		}
 
-		if (UiWidgets.ActionButton(gui, later, UiIcon.Hourglass, "Later", Color.Style.Action.Skip, true))
+		if (UiWidgets.IconButton(gui, later, UiIcon.Hourglass, "Decide Later", Color.Style.Action.Skip))
 		{
 			_offered = false;
 		}
 
+		Focus();
+
+		if (UiHold.Button(gui, resume, "Hold Resume Hunt to resume the hunt", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume Hunt", Color.Style.Action.Resume)))
+		{
+			_offered = false;
+			AthRequests.Resume();
+		}
+
 		return caption;
+	}
+
+	/// <summary>Puts the focus on Resume, the choice on the right, and plays the question's sound, once as it opens.</summary>
+	private void Focus()
+	{
+		if (!_focus)
+		{
+			return;
+		}
+
+		_focus = false;
+		UiFocus.FocusNext();
+		Plugin.Instance.Services.Sounds.Question();
 	}
 
 	/// <summary>The caption, when the pointer or the controller's focus is on the choice; null when not.</summary>

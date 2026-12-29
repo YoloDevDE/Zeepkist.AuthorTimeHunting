@@ -44,7 +44,7 @@ public class PhotoModeLock
 		IsHeld = true;
 		_camera = Object.FindObjectOfType<FlyingCameraScript>();
 		SetCameraControls(false);
-		Logger.LogInfo("PhotoModeLock: Holding photo mode.");
+		Logger.LogDebug("PhotoModeLock: Holding photo mode.");
 	}
 
 	/// <summary>Lets go and leaves photo mode, which online restarts the level. A round that ended has already left it.</summary>
@@ -63,12 +63,12 @@ public class PhotoModeLock
 
 		if (photoMode == null || !photoMode.isPhotoMode)
 		{
-			Logger.LogInfo("PhotoModeLock: Released, photo mode was already over.");
+			Logger.LogDebug("PhotoModeLock: Released, photo mode was already over.");
 			return;
 		}
 
 		photoMode.ToggleFlyingCamera();
-		Logger.LogInfo("PhotoModeLock: Released, leaving photo mode.");
+		Logger.LogDebug("PhotoModeLock: Released, leaving photo mode.");
 	}
 
 	private void SetCameraControls(bool on)

@@ -15,7 +15,7 @@ namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
 ///     The five things a player does to a running hunt: skip, report broken, pause, restart, stop.
-///     Skip and Broken sit in the Run Bar, the run's three in the Run Controls under it, icon tiles on the menu.
+///     Skip and Broken sit in the Hunt Bar, the run's three in the Hunt Controls under it, icon tiles on the menu.
 /// </summary>
 public static class ControlPanel
 {
@@ -24,7 +24,7 @@ public static class ControlPanel
 	/// <summary>Barely wider than tall: the caption under the icon sets the width.</summary>
 	private const float _tileAspect = 1.05f;
 
-	/// <summary>How tall the Run Controls' buttons are, as a multiple of a normal button.</summary>
+	/// <summary>How tall the Hunt Controls' buttons are, as a multiple of a normal button.</summary>
 	private const float _drawerButtons = 1.2f;
 
 	/// <summary>Skip is pressed far more than Broken, so it gets most of the column.</summary>
@@ -39,7 +39,7 @@ public static class ControlPanel
 		return UiMetrics.ButtonHeight(gui) * _drawerButtons;
 	}
 
-	/// <summary>The Run Controls: pause, restart and stop, sized by how often they are pressed.</summary>
+	/// <summary>The Hunt Controls: pause, restart and stop, sized by how often they are pressed.</summary>
 	public static void Drawer(ImGui gui, ImRect rect, IHuntRun run, RunHudView view)
 	{
 		DrawRunGroup(gui, rect, run, view);
@@ -64,6 +64,9 @@ public static class ControlPanel
 		{
 			AthRequests.SkipBroken();
 		}
+
+		UiSpotlight.Draw(gui, skip, HudSpot.Skip);
+		UiSpotlight.Draw(gui, broken, HudSpot.Broken);
 	}
 
 	/// <summary>
@@ -222,7 +225,7 @@ public static class ControlPanel
 
 	/// <summary>
 	///     Why the skip costs what it does: the medal that made it free, the coin of a free skip, a red skull for the
-	///     penalty, a white one when it ends the run.
+	///     penalty, a brighter one when it ends the run.
 	/// </summary>
 	public static void SkipBadge(ImGui gui, ImRect rect, SkipKind kind, MedalArt medals, HuntMedal goal,
 		HuntMedal skipMedal)
@@ -246,7 +249,7 @@ public static class ControlPanel
 				break;
 
 			case SkipKind.EndsRun:
-				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Text.Strong);
+				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Status.Alert);
 				break;
 		}
 	}

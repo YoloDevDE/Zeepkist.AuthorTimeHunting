@@ -295,7 +295,7 @@ public static class HudWindowEditor
 		return [Shown(target), .. Window(target).Entries, .. own];
 	}
 
-	/// <summary>The window's name, for headings: "Run Bar", "Medals", "Stopwatch".</summary>
+	/// <summary>The window's name, for headings: "Hunt Bar", "Medals", "Stopwatch".</summary>
 	public static string Name(HudTarget target)
 	{
 		return target switch
@@ -381,7 +381,7 @@ public static class HudWindowEditor
 		};
 	}
 
-	/// <summary>The little screen of places; the Run Bar shows itself made up while the pointer is on it and no hunt runs.</summary>
+	/// <summary>The little screen of places; the Hunt Bar shows itself made up while the pointer is on it and no hunt runs.</summary>
 	private static void DrawPlace(ImGui gui, HudTarget target, HudWindow window)
 	{
 		if (target == HudTarget.RunBar)

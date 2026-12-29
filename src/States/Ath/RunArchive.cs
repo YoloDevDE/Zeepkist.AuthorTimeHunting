@@ -14,7 +14,10 @@ namespace AuthorTimeHunting.States.Ath;
 /// <summary>Writes a finished run into the match history and, when the settings say so, saves its playlist.</summary>
 public static class RunArchive
 {
-	public static void Save(AthController ath)
+	private const float _savedSeconds = 4f;
+
+	/// <summary>True when the run went into the history.</summary>
+	public static bool Save(AthController ath)
 	{
 		ath.Ctx.NewBest = BeatsHistory(ath.Ctx, ath.RuleCode, ath.Services.History.Records);
 
@@ -22,7 +25,7 @@ public static class RunArchive
 		{
 			Logger.LogInfo("RunArchive: A Devmode cheat touched the run, so it stays out of the history.");
 			ath.Services.Snapshots.Clear();
-			return;
+			return false;
 		}
 
 		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, ath.RuleCode, PlayerName(),
@@ -32,19 +35,60 @@ public static class RunArchive
 		Collect(ath.Services, record);
 		ath.Services.Snapshots.Clear();
 		SavePlaylistIfConfigured(ath.Ctx);
+
+		return true;
+	}
+
+	/// <summary>
+	///     The run a restart gave up goes into the history without a recap, only a notification says so. Without a single
+	///     finish there is nothing to keep.
+	/// </summary>
+	public static void SaveRestarted(AthController ath)
+	{
+		if (!HasFinish(ath.Ctx))
+		{
+			Logger.LogInfo("RunArchive: No level was finished before the restart, so nothing is saved.");
+			ath.Services.Snapshots.Clear();
+			return;
+		}
+
+		int known = ath.Services.Trophies.Records.Count;
+
+		if (!Save(ath))
+		{
+			return;
+		}
+
+		AnnounceSaved(ath.Services, known);
+	}
+
+	/// <summary>Says that the last hunt is in the history, and how many trophies it added to the <paramref name="known" /> ones.</summary>
+	public static void AnnounceSaved(ModServices services, int known)
+	{
+		int earned = services.Trophies.Records.Count - known;
+
+		if (earned == 0)
+		{
+			FrogNotification.Info("Last hunt saved in History", _savedSeconds);
+			return;
+		}
+
+		string trophies = earned == 1 ? "1 new trophy" : $"{earned} new trophies";
+
+		FrogNotification.Gold($"Last hunt saved in History - {trophies}", _savedSeconds);
 	}
 
 	/// <summary>
 	///     A player's part in a multiplayer hunt goes into the history, with its trophies. Without a single finish
-	///     there is nothing to keep.
+	///     there is nothing to keep. True when it went into the history.
 	/// </summary>
-	public static void SaveLobby(ModServices services, AthCtx ctx, string gamemode, string ruleCode, bool aborted,
+	public static bool SaveLobby(ModServices services, AthCtx ctx, string gamemode, string ruleCode, bool aborted,
 		bool ranOutOfTime)
 	{
-		if (ctx.Levels.All(level => level.PersonalBestTime < 0))
+		if (!HasFinish(ctx))
 		{
 			Logger.LogInfo("RunArchive: No level of the multiplayer hunt was finished, so nothing is saved.");
-			return;
+			return false;
 		}
 
 		RunRecord record = BuildRecord(ctx, gamemode, ruleCode, PlayerName(), DateTime.Now);
@@ -53,6 +97,8 @@ public static class RunArchive
 		record.RanOutOfTime = ranOutOfTime;
 		services.History.Add(record);
 		Collect(services, record);
+
+		return true;
 	}
 
 	/// <summary>
@@ -61,31 +107,29 @@ public static class RunArchive
 	/// </summary>
 	public static void SaveAbandoned(ModServices services)
 	{
-		RunSnapshot saved = services.Snapshots.Saved;
-
-		if (saved == null)
+		if (services.Snapshots.Saved == null)
 		{
 			return;
 		}
 
-		AthCtx ctx = Restored(saved);
-		string gamemode = services.Gamemodes.Resolve(saved.GamemodeId, saved.Settings)?.DisplayName;
-		RunRecord record = BuildRecord(ctx, gamemode, services.Gamemodes.CodeOf(saved.Settings), saved.PlayerName,
-			saved.SavedAt);
+		services.Menu.ShowRecap(HistoryPage.Report(SaveLeftBehind(services, true)));
+	}
 
-		record.Aborted = true;
-		services.History.Add(record);
-		Collect(services, record);
-		services.Snapshots.Clear();
-		SavePlaylistIfConfigured(ctx);
-		services.Menu.ShowRecap(HistoryPage.Report(record));
+	/// <summary>
+	///     The run left behind in overtime goes into the history like any run whose time ran out, and its recap plays once
+	///     the ATH Menu opens.
+	/// </summary>
+	public static void SaveTimedOut(ModServices services)
+	{
+		services.Recap.Postpone(HistoryPage.Report(SaveLeftBehind(services, false)));
+		Logger.LogInfo("RunArchive: The run left behind was in overtime, so it is over and in the history.");
 	}
 
 	/// <summary>The run left behind is thrown away: it never reaches the history, and its trophies count for nothing.</summary>
 	public static void Trash(ModServices services)
 	{
 		services.Snapshots.Clear();
-		FrogNotification.Info("Run thrown away");
+		FrogNotification.Info("Hunt thrown away");
 		Logger.LogInfo("RunArchive: The run left behind was thrown away.");
 	}
 
@@ -103,6 +147,31 @@ public static class RunArchive
 		return records
 			.Where(record => !record.Aborted && !record.Invalid && SameRules(record, code, ctx.Settings.GoalName))
 			.All(record => record.AuthorMedals < ctx.AuthorMedals);
+	}
+
+	private static bool HasFinish(AthCtx ctx)
+	{
+		return ctx.Levels.Any(level => level.PersonalBestTime >= 0);
+	}
+
+	private static RunRecord SaveLeftBehind(ModServices services, bool aborted)
+	{
+		RunSnapshot saved = services.Snapshots.Saved;
+		AthCtx ctx = Restored(saved);
+		string gamemode = services.Gamemodes.Resolve(saved.GamemodeId, saved.Settings)?.DisplayName;
+		string code = services.Gamemodes.CodeOf(saved.Settings);
+
+		ctx.NewBest = !aborted && BeatsHistory(ctx, code, services.History.Records);
+
+		RunRecord record = BuildRecord(ctx, gamemode, code, saved.PlayerName, saved.SavedAt);
+
+		record.Aborted = aborted;
+		services.History.Add(record);
+		Collect(services, record);
+		services.Snapshots.Clear();
+		SavePlaylistIfConfigured(ctx);
+
+		return record;
 	}
 
 	private static bool SameRules(RunRecord record, string code, string goalName)
@@ -224,7 +293,7 @@ public static class RunArchive
 		}
 
 		string playlistName =
-			$"ATH-RUN-{DateTime.Now.ToString($"yyyy-MM-dd_HH-mm-ss_{ctx.AuthorMedals}_{ctx.GoldMedals}_{ctx.Penalties}")}";
+			$"ATH-HUNT-{DateTime.Now.ToString($"yyyy-MM-dd_HH-mm-ss_{ctx.AuthorMedals}_{ctx.GoldMedals}_{ctx.Penalties}")}";
 		PlaylistSaveJSON playlistSaveFile = new();
 		playlistSaveFile.name = playlistName;
 		playlistSaveFile.levels = ctx.Levels.Select(level => level.ToOnlineZeepLevel()).ToList();

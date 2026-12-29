@@ -161,7 +161,7 @@ public class CommunityInfo : IDisposable
 
 		if (settings.Timed && settings.Overtime)
 		{
-			lines.Add("When the clock runs out, everyone has the time of one more target run left to still take it.");
+			lines.Add("When the clock runs out, everyone has as long as the target time once more to still take it.");
 		}
 
 		if (Plugin.Instance.MyConfig.EnableVoteSkip.Value)

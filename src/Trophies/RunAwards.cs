@@ -144,6 +144,7 @@ public static class RunAwards
 		AddRiolu(awards, stats);
 		AddKleptomancy(awards, stats);
 		AddBigThree(awards, stats);
+		AddDejaVu(awards, stats);
 		AddPhotoFinish(awards, stats);
 		AddSkyHigh(awards, stats, ctx.Settings.Goal);
 		AddUnbeaten(awards, stats);
@@ -845,6 +846,19 @@ public static class RunAwards
 
 		awards.Add(OnLevels(TrophyCatalog.BigThree,
 			$"{UiNumbers.Noun(levels.Count, "level")} faster than Kernkob, justMaki and ZOMAN", "", levels));
+	}
+
+	private static void AddDejaVu(List<RunAward> awards, RunStatistics stats)
+	{
+		List<Level> levels = stats.DejaVuLevels;
+
+		if (levels.Count == 0)
+		{
+			return;
+		}
+
+		awards.Add(OnLevels(TrophyCatalog.DejaVu, $"{UiNumbers.Noun(levels.Count, "level")} finished in the same best time twice",
+			"", levels));
 	}
 
 	private static void AddPurist(List<RunAward> awards, RunStatistics stats)

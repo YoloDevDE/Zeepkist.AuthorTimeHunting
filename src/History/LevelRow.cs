@@ -39,7 +39,7 @@ public class LevelRow
 
 	public string ByAuthor { get; }
 
-	public string StatusUpper { get; }
+	public string StatusUpper { get; private set; }
 
 	/// <summary>The best run, and how far it was from the target, "-0.451"; both null when never finished.</summary>
 	public string PersonalBest { get; }
@@ -51,8 +51,8 @@ public class LevelRow
 	public string Name { get; }
 
 	public string Author { get; }
-	public string Status { get; }
-	public Color32 StatusColour { get; }
+	public string Status { get; private set; }
+	public Color32 StatusColour { get; private set; }
 	public string Attempts { get; }
 	public string Duration { get; }
 
@@ -70,5 +70,12 @@ public class LevelRow
 		Index = index;
 
 		return this;
+	}
+
+	public void ChangeStatus(string status, Color32 colour)
+	{
+		Status = status;
+		StatusUpper = status.ToUpperInvariant();
+		StatusColour = colour;
 	}
 }

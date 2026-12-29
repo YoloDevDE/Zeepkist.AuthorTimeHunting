@@ -47,7 +47,7 @@ public class HudSimulateWindow : IZeepGUIDrawer
 	[
 		(HudSimulation.HalfTime, UiIcon.Flag, "Half Time"),
 		(HudSimulation.LowTime, UiIcon.Hourglass, "Low Time"),
-		(HudSimulation.SkipEndsRun, UiIcon.Warning, "Skip Ends Run"),
+		(HudSimulation.SkipEndsRun, UiIcon.Warning, "Skip Ends Hunt"),
 		(HudSimulation.LastMinute, UiIcon.Stopwatch, "Last Minute"),
 		(HudSimulation.LastTenSeconds, UiIcon.Alarm, "Last 10 Seconds"),
 		(HudSimulation.Overtime, UiIcon.Fire, "Overtime"),

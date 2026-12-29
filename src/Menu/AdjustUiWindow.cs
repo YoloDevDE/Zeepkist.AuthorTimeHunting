@@ -193,7 +193,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		_minimized = false;
 		_history = new HudHistory();
 		Visible = true;
-		Logger.LogInfo("AdjustUiWindow: Opened.");
+		Logger.LogDebug("AdjustUiWindow: Opened.");
 	}
 
 	/// <summary>Puts the hunt that was on the HUD back, as it was.</summary>
@@ -215,7 +215,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		services.RunOverlay.Visible = _runBarShown;
 		services.LevelCard.Visible = _levelCardShown;
 		_hunt = null;
-		Logger.LogInfo("AdjustUiWindow: Closed.");
+		Logger.LogDebug("AdjustUiWindow: Closed.");
 	}
 
 	/// <summary>

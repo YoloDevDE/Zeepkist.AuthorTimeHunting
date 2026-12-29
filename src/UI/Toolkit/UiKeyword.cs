@@ -15,4 +15,7 @@ public class UiKeyword
 
 	/// <summary>The medal drawn in front of the keyword. Null for a keyword without one.</summary>
 	public Texture2D Medal { get; }
+
+	/// <summary>Whether it is a value like "60s": slanted, and never broken over two lines.</summary>
+	public bool IsValue { get; set; }
 }

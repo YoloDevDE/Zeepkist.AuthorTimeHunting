@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.RunBar;
 using ZeepkistNetworking;
 using Logger = AuthorTimeHunting.Util.Logger;
 
@@ -9,11 +10,24 @@ namespace AuthorTimeHunting.Entities;
 
 public class Level
 {
+	/// <summary>The word for a level nothing came of, as the history stores it.</summary>
+	public const string UnknownStatus = "Unknown";
+
 	/// <summary>A finish this slow at most, yet a world record, on a level this long at least, is a Riolu.</summary>
 	public const double RioluTopKmh = 20d;
 
 	/// <summary>This close to a cat counts as having met it.</summary>
 	public const double CatMeters = 10d;
+
+	/// <summary>
+	///     A deja vu needs a level this long, and both finishes driven by hand: this share of the time with any input, and
+	///     this many steers a second, so a held button is not enough. 95% of the bests on GTR's normal levels have both.
+	/// </summary>
+	public const double DejaVuSeconds = 20d;
+
+	public const double DejaVuInputShare = 0.25d;
+
+	public const double DejaVuSteersPerSecond = 0.4d;
 
 	private const float _rioluMinSeconds = 10f;
 
@@ -21,6 +35,9 @@ public class Level
 
 	/// <summary>How long the zeepkist has been in the air in this go, 0 while a wheel is down.</summary>
 	private double _airborneFor;
+
+	/// <summary>Which way the player steers right now, 0 for neither.</summary>
+	private int _steering;
 
 	/// <summary>How long the zeepkist has been on exactly two wheels in this go.</summary>
 	private double _twoWheelsFor;
@@ -92,6 +109,9 @@ public class Level
 		AutoBroken = saved.AutoBroken;
 		IsStopped = saved.Stopped;
 		PersonalBestTime = saved.PersonalBest;
+		FastestFinish = saved.PersonalBest;
+		FastestFinishByHand = saved.FastestFinishByHand;
+		DejaVuFinish = saved.DejaVuFinish;
 		Carried = TimeSpan.FromMilliseconds(saved.PlayedMs);
 		TimeBonusMs = saved.TimeBonusMs;
 		PenaltyTime = saved.PenaltyTime;
@@ -138,6 +158,24 @@ public class Level
 	public double AttemptTopSpeedKmh { get; private set; }
 
 	public bool AttemptTouched { get; private set; }
+
+	/// <summary>How long the player steered, braked or had the arms up in this attempt, air control too.</summary>
+	public double AttemptHandsOnSeconds { get; private set; }
+
+	/// <summary>How often the player began to steer left or right in this attempt.</summary>
+	public int AttemptSteers { get; private set; }
+
+	/// <summary>The fastest finish so far, the ones after the target was taken too. Negative without one.</summary>
+	public float FastestFinish { get; private set; } = -1f;
+
+	/// <summary>Whether the fastest finish was long enough and had enough input for a deja vu.</summary>
+	public bool FastestFinishByHand { get; private set; }
+
+	/// <summary>How many milliseconds the last finish was off the fastest before it, or null until there were two.</summary>
+	public long? LastFinishGapMs { get; private set; }
+
+	/// <summary>A finish on this level hit the fastest one before it to the thousandth.</summary>
+	public bool DejaVuFinish { get; private set; }
 
 	/// <summary>The fastest the zeepkist went on this level, anywhere on it.</summary>
 	public double TopSpeedKmh { get; private set; }
@@ -205,6 +243,12 @@ public class Level
 	/// <summary>What leaving the level cost the lobby in a multiplayer hunt: Free, Failed for the penalty, else Unknown.</summary>
 	public LevelStatus LobbySkip { get; set; } = LevelStatus.Unknown;
 
+	/// <summary>
+	///     The skip the level was left by, or null while it is played. The Hunt Bar keeps showing it until the next level is
+	///     there: the free skip it took is already gone from the hunt.
+	/// </summary>
+	public SkipKind? LeftBy { get; set; }
+
 	/// <summary>The most players in the lobby while the level was raced; 0 outside a multiplayer hunt.</summary>
 	public int LobbySize { get; set; }
 
@@ -225,6 +269,9 @@ public class Level
 
 	/// <summary>What GTR knew of the level on arrival. Null until it answered, or when it does not know the level.</summary>
 	public LevelBoard Board { get; set; }
+
+	/// <summary>Whether the level can be finished without steering: the player did it in this hunt, or somebody on GTR.</summary>
+	public bool DrivesItself => HandsFreeFinish || Board?.DrivesItself == true;
 
 	public LevelStatus Status
 	{
@@ -326,7 +373,7 @@ public class Level
 				LevelStatus.Free => "Free-Skipped",
 				LevelStatus.Broken => AutoBroken ? "Autobroken" : "Broken",
 				LevelStatus.Failed => "Failed",
-				_ => "Unknown"
+				_ => UnknownStatus
 			};
 		}
 	}
@@ -470,6 +517,9 @@ public class Level
 	{
 		AttemptTopSpeedKmh = 0d;
 		AttemptTouched = false;
+		AttemptHandsOnSeconds = 0d;
+		AttemptSteers = 0;
+		_steering = 0;
 		BestSplits = BestSplits.Best(AttemptSplits);
 		AttemptSplits = SplitSet.Empty;
 	}
@@ -497,10 +547,21 @@ public class Level
 		Logger.LogInfo($"Level: Drove into a cat on '{Name}'.");
 	}
 
-	/// <summary>One frame of driving, <paramref name="seconds" /> long. Nothing while there is no zeepkist to read.</summary>
+	/// <summary>
+	///     One frame of driving, <paramref name="seconds" /> long. Nothing while there is no zeepkist to read. On a level
+	///     that is over only the hands on the controls still count.
+	/// </summary>
 	public void TrackDriving(DrivingSample sample, float seconds)
 	{
-		if (IsStopped || sample == null)
+		if (sample == null)
+		{
+			return;
+		}
+
+		AttemptHandsOnSeconds += sample.Touched ? seconds : 0d;
+		TrackSteering(sample.SteerDirection);
+
+		if (IsStopped)
 		{
 			return;
 		}
@@ -533,6 +594,37 @@ public class Level
 		FinishedWithoutWheels |= wheelsLeft == 0;
 		RioluFinish |= Board != null && Board.WorldRecordTime > 0f && time < Board.WorldRecordTime &&
 		               time > _rioluMinSeconds && AttemptTopSpeedKmh <= RioluTopKmh;
+		CompareToFastest(time);
+	}
+
+	/// <summary>
+	///     Holds a finish with every checkpoint against the fastest one so far. The same time to the thousandth is a deja
+	///     vu if both were driven by hand, on a level that does not drive itself.
+	/// </summary>
+	public void CompareToFastest(float time)
+	{
+		bool byHand = IsByHand(time);
+
+		Logger.LogDebug($"Level: Finish with input for {AttemptHandsOnSeconds:F1} s of {time:F1} s and {AttemptSteers} steers.");
+
+		if (FastestFinish < 0f)
+		{
+			FastestFinish = time;
+			FastestFinishByHand = byHand;
+			return;
+		}
+
+		LastFinishGapMs = Milliseconds(time) - Milliseconds(FastestFinish);
+		DejaVuFinish |= LastFinishGapMs == 0 && byHand && FastestFinishByHand && !DrivesItself;
+		Logger.LogDebug($"Level: The finish was {LastFinishGapMs} ms off the fastest so far.");
+
+		if (time >= FastestFinish)
+		{
+			return;
+		}
+
+		FastestFinish = time;
+		FastestFinishByHand = byHand;
 	}
 
 	/// <summary>The finish crossed with a checkpoint missed. A level without checkpoints cannot miss one.</summary>
@@ -630,6 +722,24 @@ public class Level
 		long needed = Milliseconds(medal);
 
 		return TiesCount ? run <= needed : run < needed;
+	}
+
+	/// <summary>Whether this attempt, finished in <paramref name="time" />, is long enough and had enough input for a deja vu.</summary>
+	private bool IsByHand(float time)
+	{
+		return AuthorTime >= DejaVuSeconds && time >= DejaVuSeconds && AttemptSteers >= time * DejaVuSteersPerSecond
+		       && AttemptHandsOnSeconds >= time * DejaVuInputShare;
+	}
+
+	private void TrackSteering(int direction)
+	{
+		if (direction == _steering)
+		{
+			return;
+		}
+
+		_steering = direction;
+		AttemptSteers += Math.Abs(direction);
 	}
 
 	private static long Milliseconds(double seconds)

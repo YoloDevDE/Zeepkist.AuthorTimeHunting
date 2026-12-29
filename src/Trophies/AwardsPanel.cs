@@ -138,7 +138,7 @@ public static class AwardsPanel
 		bool secret = award.Kind.Hidden && award != _turned;
 		string title = secret ? award.Kind.ShownTitle : award.Title;
 		string howTo = secret ? award.Kind.ShownHowTo : award.Kind.HowTo;
-		string run = secret ? "" : $"Your run: {award.Value} {award.Caption} {award.Detail}".Trim();
+		string run = secret ? "" : $"Your hunt: {award.Value} {award.Caption} {award.Detail}".Trim();
 
 		UiText.Draw(gui, $"{title}  -  {tier}  -  {howTo}",
 			TrophyCatalog.ColorOf(award.Kind.Tier), upper,

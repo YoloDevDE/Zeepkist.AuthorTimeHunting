@@ -14,15 +14,18 @@ using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Developer;
 
-/// <summary>A movable window for the mod's author: one trophy, the numbers behind it live, and a check or a cross for each.</summary>
+/// <summary>
+///     A window for the mod's author, to move and to size by its corner: one trophy, the numbers behind it live, and a
+///     check or a cross for each.
+/// </summary>
 public class TrophyDebugWindow : IZeepGUIDrawer
 {
 	private const string _windowTitle = "ATH Trophy Debug";
 
-	/// <summary>How wide the window is, in rows.</summary>
+	/// <summary>How big the window is the first time it opens, in rows.</summary>
 	private const float _widthRows = 24f;
 
-	private const float _fallbackRows = 10f;
+	private const float _heightRows = 18f;
 
 	/// <summary>How often the numbers are measured, in seconds.</summary>
 	private const float _measureSeconds = 0.1f;
@@ -31,8 +34,6 @@ public class TrophyDebugWindow : IZeepGUIDrawer
 	private static readonly float[] _columns = [0.06f, 0.44f, 0.28f, 0.22f];
 
 	private List<TrophyCheck> _checks = [];
-
-	private float _contentHeight;
 
 	private float _measuredAt;
 
@@ -78,13 +79,9 @@ public class TrophyDebugWindow : IZeepGUIDrawer
 	{
 		UiTheme.Read(gui);
 
-		float row = gui.GetRowHeight();
-		float height = _contentHeight > 0f ? _contentHeight : row * _fallbackRows;
-		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), row * _widthRows, height,
-			ImWindowAnchor.MiddleRight);
 		ImStyleWindow previous = UiWindow.Translucent(gui);
 		bool open = true;
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOver, rect, ImWindowFlag.NoResizing);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOver, FirstRect(gui));
 
 		gui.Style.Window = previous;
 		Developer.ShowTrophyDebug = open;
@@ -97,12 +94,21 @@ public class TrophyDebugWindow : IZeepGUIDrawer
 		try
 		{
 			DrawContent(gui);
-			_contentHeight = UiMetrics.ContentHeight(gui);
 		}
 		finally
 		{
 			gui.EndWindow();
 		}
+	}
+
+	/// <summary>Where the window opens, in the middle of the right edge. Imui keeps it where it is moved and sized after.</summary>
+	private static ImRect FirstRect(ImGui gui)
+	{
+		ImRect screen = gui.Canvas.SafeScreenRect;
+		float width = gui.GetRowHeight() * _widthRows;
+		float height = Mathf.Min(gui.GetRowHeight() * _heightRows, screen.H);
+
+		return new ImRect(screen.Right - width - UiMetrics.Margin(gui), screen.Center.y - height * 0.5f, width, height);
 	}
 
 	private void DrawContent(ImGui gui)

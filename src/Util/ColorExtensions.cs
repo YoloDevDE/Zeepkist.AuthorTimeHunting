@@ -69,6 +69,7 @@ public static class ColorExtensions
 			Status = new StatusColors(light);
 			Surface = new SurfaceColors(light);
 			Tier = new TierColors(light);
+			Value = new ValueColors(light);
 		}
 
 		public TextColors Text { get; }
@@ -80,6 +81,8 @@ public static class ColorExtensions
 		public SurfaceColors Surface { get; }
 
 		public TierColors Tier { get; }
+
+		public ValueColors Value { get; }
 	}
 
 	/// <summary>What written text is worth: body, aside, heading, and the words that carry their own color.</summary>
@@ -290,6 +293,20 @@ public static class ColorExtensions
 
 		/// <summary>A stat of the run: a calm steel blue, apart from every tier.</summary>
 		public Color32 Stats { get; }
+	}
+
+	/// <summary>The kinds of values in a description, each in the same color everywhere.</summary>
+	public class ValueColors
+	{
+		public ValueColors(bool light)
+		{
+			Time = light ? new Color32(0, 85, 160, 255) : new Color32(120, 200, 255, 255);
+			Speed = light ? new Color32(25, 120, 40, 255) : new Color32(140, 230, 120, 255);
+		}
+
+		public Color32 Time { get; }
+
+		public Color32 Speed { get; }
 	}
 
 	/// <summary>Everything the game itself gives a color to.</summary>

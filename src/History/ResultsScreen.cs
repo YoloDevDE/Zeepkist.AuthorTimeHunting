@@ -44,9 +44,9 @@ public class ResultsScreen
 	/// <summary>How long the medal counts take to count up from zero.</summary>
 	private const float _countSeconds = 1f;
 
-	private static readonly float[] _levelWeights = [0.05f, 0.28f, 0.16f, 0.15f, 0.17f, 0.07f, 0.12f];
+	private static readonly float[] _levelWeights = [0.05f, 0.26f, 0.16f, 0.15f, 0.17f, 0.09f, 0.12f];
 
-	private static readonly string[] _levelHeader = ["#", "LEVEL", "BY", "RESULT", "HIGHEST MEDAL", "TRIES", "TIME"];
+	private static readonly string[] _levelHeader = ["#", "LEVEL", "BY", "RESULT", "HIGHEST MEDAL", "ATTEMPTS", "TIME"];
 
 	private readonly MedalArt _medals;
 

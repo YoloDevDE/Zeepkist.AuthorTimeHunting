@@ -50,7 +50,7 @@ public class TeamRoster
 		_closed = false;
 		Fill();
 		_closed = rules.Lobby == LobbyKind.Private;
-		Logger.LogInfo($"TeamRoster: {_teams.Count} players on {_teams.Values.Distinct().Count()} teams, closed: {_closed}.");
+		Logger.LogDebug($"TeamRoster: {_teams.Count} players on {_teams.Values.Distinct().Count()} teams, closed: {_closed}.");
 	}
 
 	/// <summary>

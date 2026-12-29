@@ -37,6 +37,8 @@ public class LevelSnapshot
 	public bool FinishedWithoutWheels { get; set; }
 	public bool RioluFinish { get; set; }
 	public bool HandsFreeFinish { get; set; }
+	public bool DejaVuFinish { get; set; }
+	public bool FastestFinishByHand { get; set; }
 
 	public bool FirstAttemptFinish { get; set; }
 	public int Checkpoints { get; set; } = -1;

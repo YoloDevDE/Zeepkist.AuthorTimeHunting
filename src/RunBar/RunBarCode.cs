@@ -10,7 +10,7 @@ using UnityEngine;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The rule code on the Run Bar's tab: always there, with a button that copies it once the Run Controls are out.
+///     The rule code on the Hunt Bar's tab: always there, with a button that copies it once the Hunt Controls are out.
 ///     How far they are out is <c>ease</c>, from 0 to 1.
 /// </summary>
 public static class RunBarCode

@@ -7,6 +7,46 @@ These are patch notes, not commit messages. They are read on the mod page by peo
 thing, so write for a player: what they will see, what they can now do, and what it feels like. Group them under
 headings, lead with the big one, keep the internals out of it.
 
+## 3.1.1
+
+# Author Time Hunting 3.1.1
+
+### Changed
+
+- **Hunt, not run** - everything says Hunt and Attempts now instead of Run and Tries, so the Run Bar is the Hunt Bar. Your settings, History and trophies stay as they are.
+- **Sightreading** - any finish now earns a free Consolation Skip, but only the author time gives you the medal.
+- **How the hunt ended** - the last level of a hunt says Timeout or Ended Early in orange instead of Unknown.
+- **Leaving a hunt** - Quit now asks what to do with your hunt: keep playing, resume it later, or end it and see its recap in the ATH Menu.
+- **Overtime is the last chance** - leaving the game or losing the connection in overtime ends the hunt now, instead of giving you another attempt on resume.
+- **Restart Hunt** - restarting in the middle of a hunt goes straight on without a recap, and a notification says that your last hunt is in the History and how many new trophies it earned. Without a single finish it is not saved.
+- **Unfinished Hunt** - the question comes when you open the ATH Menu now, no longer in lobbies or the main menu, which only shows a small notification. Its buttons say End Hunt, Delete Hunt, Decide Later and Resume Hunt, from left to right.
+- **One hunt at a time** - while a hunt is unfinished, Quickstart becomes Resume Hunt and no new hunt starts, multiplayer included. Joining someone else's hunt still works.
+- **Skip button** - it has a new look and shows the time you gain by moving on, like +03:00 in Survival.
+- **Unfinished Hunt window** - a new look: ATH's picture, your hunt so far, the level you left and the rules as tiles with colorful icons.
+- **Start window and tutorial** - the rules of the hunt stand on tiles with colorful icons, and every tutorial page has its own color.
+- **Clearer tutorial** - it starts with your goal in one sentence, with the target, the time and the levels of your hunt, and then explains them page by page. Every page has the same size, so Next stays where it is.
+- **Tutorial points at the HUD** - the part of the HUD a page is about lights up softly, and the page about the timer counts a few seconds down.
+- **Missing Apex and Expert medals** - levels uploaded to the Workshop twice show both medals now, and they come up in random hunts too.
+- **Resume Hunt on a World Record** - it no longer says that the level has no World Record when it has one.
+- **Final Skip** - its skull is bright red now.
+- **Skip Tutorial next time** - the box is on every page now, and if you click right through the tutorial, ATH turns it off by itself and tells you.
+- **Level Summary** - tiles beside the clock show how much time you lost to penalties and gained back, if your rules have them.
+- **Skip button between levels** - after a skip it keeps showing the skip you used until the next level starts, instead of jumping to Penalty Skip.
+- **Resume Hunt** - it goes straight to your level now, without the second window in between.
+- **Pause menu** - the game's buttons stay where they always are, and ATH has two panels beside it: the ATH Menu and Autoskip on the left, your hunt on the right. With the controller, right always lands on Skip. The game's hint about random blocks moves under the left panel.
+- **Rules in the pause menu** - under the hunt's buttons stand the gamemode, its code and every rule as a tile, so your viewers can see what you play.
+- **Recap with the controller** - the overview is one big pick beside the buttons: A opens its details, B goes back out, and every button is one press away. B asks before it closes the recap.
+- **Controller selection** - four white corners glide to what you select and close in when you press it, instead of the old white frame.
+- **Question sound** - three soft notes play when ATH asks what to do with your hunt or whether to close the recap. Its volume is in the sound settings.
+- **Attempts per Level** - the rule has its full name everywhere now, so it is not taken for the attempts of the whole hunt.
+- **Smoother hunts** - saving your hunt no longer costs a small stutter every few seconds.
+- **Muted game** - ATH's sounds stay silent while another mod mutes the game, and starting a hunt no longer unmutes it.
+- **Menu cards** - the cards that describe a gamemode or a menu page have the look of the trophy cards: rules in groups for time, levels and skips, with times and medals in color.
+- **Trophy cards** - finer text with headings and small print, times, speeds and medals each in their own color, and bigger art on the big card.
+- **Mythics** - there is a new one to find.
+- **Your time after a finish** - a finish slower than your best now shows the time you just drove, no longer your best one again.
+- **Log** - small details are written as real debug entries now, no longer as info.
+
 ## 3.1.0
 
 # Author Time Hunting 3.1.0

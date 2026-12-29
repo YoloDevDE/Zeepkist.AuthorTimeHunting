@@ -34,7 +34,7 @@ public class CommunityMessage
 	///     the golds, penalties and free skips and the level's number, who took the level, in a hunt for points every player's points and team, and the level up next:
 	///     <c>
 	///         [ATH 3.1.0] ... || G 00:40.123 | 7656119...:3:1 | Penalty 300000 2 1 0 7 | 7656119... | Free4All 7656119...:18 |
-	///         Playlist | Invalid | Code Quick-Fox | Progress 6 0 -300000 754000 0 | Times 1385123 18000 -1 |
+	///         Playlist | Invalid | Code Quick-Fox | Progress 6 0 -300000 754000 0 | Times 1385123 18000 -1 | Lost 300000 |
 	///         Next uid | name | author | 00:42.310 | - | 2808079413
 	///     </c>
 	/// </summary>
@@ -80,6 +80,9 @@ public class CommunityMessage
 
 	/// <summary>Opens the clock and the countdowns to the millisecond in the hidden part, which a client's mod counts on from.</summary>
 	private const string _timesMark = "Times ";
+
+	/// <summary>Opens the time the skips cost in the hidden part, which ATH 3.1.0 did not write.</summary>
+	private const string _lostMark = "Lost ";
 
 	/// <summary>Stands for a countdown that does not run.</summary>
 	private const int _noTime = -1;
@@ -246,6 +249,9 @@ public class CommunityMessage
 	public int Golds { get; set; }
 
 	public int Penalties { get; set; }
+
+	/// <summary>What the penalty skips took off the clock so far, or null from a host whose ATH does not say.</summary>
+	public int? LostMs { get; set; }
 
 	/// <summary>Who took the level being raced, by Steam id, first one first.</summary>
 	public IReadOnlyList<ulong> LevelMedalists { get; set; } = [];
@@ -669,7 +675,7 @@ public class CommunityMessage
 	/// <summary>What stands behind the points, each with its mark.</summary>
 	private string ExtrasPart()
 	{
-		return $"{TeamsPart()}{PlaylistPart()}{InvalidPart()}{CodePart()}{ProgressPart()}{TimesPart()}{NextPart()}";
+		return $"{TeamsPart()}{PlaylistPart()}{InvalidPart()}{CodePart()}{ProgressPart()}{TimesPart()}{LostPart()}{NextPart()}";
 	}
 
 	/// <summary>"7656119...:3:1": each player's Steam id, medals and firsts.</summary>
@@ -733,6 +739,11 @@ public class CommunityMessage
 	private string TimesPart()
 	{
 		return IsOver ? "" : $"{_separator}{_timesMark}{Milliseconds(Clock)} {Milliseconds(Snipe)} {Milliseconds(NextLevel)}";
+	}
+
+	private string LostPart()
+	{
+		return LostMs == null ? "" : _separator + _lostMark + LostMs.Value.ToString(CultureInfo.InvariantCulture);
 	}
 
 	private static string Milliseconds(TimeSpan? time)
@@ -831,12 +842,14 @@ public class CommunityMessage
 		List<string> marks = extras.TakeWhile(part => !part.StartsWith(_nextMark)).ToList();
 		string points = marks.FirstOrDefault(part => part.StartsWith(_pointsMark));
 		string teams = marks.FirstOrDefault(part => part.StartsWith(_teamsMark));
+		string lost = marks.FirstOrDefault(part => part.StartsWith(_lostMark));
 		string progress = marks.FirstOrDefault(part => part.StartsWith(_progressMark));
 
 		message.FixedPlaylist = marks.Contains(_playlistMark);
 		message.Invalid = marks.Contains(_invalidMark);
 		message.RuleCode = marks.FirstOrDefault(part => part.StartsWith(_codeMark))?.Substring(_codeMark.Length);
 		message.Progress = progress == null ? null : HuntProgress.Read(progress.Substring(_progressMark.Length));
+		message.LostMs = lost == null ? null : int.Parse(lost.Substring(_lostMark.Length), CultureInfo.InvariantCulture);
 		message.Next = ReadNext(extras.Skip(marks.Count).ToList());
 		ReadTimes(message, marks.FirstOrDefault(part => part.StartsWith(_timesMark)));
 		message.Teams = teams == null ? new Dictionary<ulong, int>() : ReadCounts(teams.Substring(_teamsMark.Length), 1);

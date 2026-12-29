@@ -1,32 +1,38 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.UI.Toolkit;
 
 namespace AuthorTimeHunting.Gamemodes;
 
-/// <summary>The rules of a run in plain sentences, written from its settings, as the Start Window lists them.</summary>
+/// <summary>
+///     The rules of a run in short sentences, written from its settings, with the formatting of
+///     <see cref="UiCardText" />.
+/// </summary>
 public static class GamemodeRules
 {
+	/// <summary>Every rule under the heading of its part: the time, the levels and the skips.</summary>
 	public static IReadOnlyList<string> Of(RunSettings settings)
 	{
-		List<string> rules = [Clock(settings)];
+		List<string> rules = ["# Time", Clock(settings)];
 
 		AddIfAny(rules, Bonus(settings));
 		AddIfAny(rules, ClockEnd(settings));
+		AddIfAny(rules, FinishStop(settings));
+		AddIfAny(rules, NoPause(settings));
 		AddIfAny(rules, EndAfter(settings));
+		rules.Add("# Levels");
 		rules.Add(Levels(settings));
 		AddIfAny(rules, PlaylistThrough(settings));
-		rules.Add($"Beat {Target(settings.Goal)} and the next level {(settings.RandomPlaylist ? "is drawn" : "loads")}.");
+		rules.Add($"Beat {Marked(settings.Goal)} and the next level {(settings.RandomPlaylist ? "is drawn" : "loads")}.");
 		AddIfAny(rules, Ties(settings));
 		AddIfAny(rules, Attempts(settings));
-		rules.AddRange(Skips(settings));
-
 		if (settings.RandomPlaylist && settings.RejectDuplicateLevels)
 		{
-			rules.Add("No level is played twice in the same run.");
+			rules.Add("No level is played twice in the same hunt.");
 		}
 
 		AddIfAny(rules, Rerolls(settings));
-		AddIfAny(rules, FinishStop(settings));
-		AddIfAny(rules, NoPause(settings));
+		rules.Add("# Skips");
+		rules.AddRange(Skips(settings));
 
 		return rules;
 	}
@@ -44,6 +50,19 @@ public static class GamemodeRules
 			HuntMedal.Bronze => "bronze",
 			HuntMedal.AnyTime => "any time",
 			_ => "gold"
+		};
+	}
+
+	/// <summary><see cref="Target" /> in the medal's color.</summary>
+	private static string Marked(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "the **world record**",
+			HuntMedal.Apex => "the **apex medal**",
+			HuntMedal.Expert => "the **expert medal**",
+			HuntMedal.Author => "the **author time**",
+			_ => $"**{Target(medal)}**"
 		};
 	}
 
@@ -79,15 +98,15 @@ public static class GamemodeRules
 	{
 		if (!settings.Timed)
 		{
-			return "There is no clock. The hunt runs until it is through, or you end it.";
+			return "There is **no clock**. The hunt runs until it is through, or you end it.";
 		}
 
 		if (settings.TargetBonusMs > 0)
 		{
-			return $"You start with {Span(settings.DurationMs)}.";
+			return $"You start with **{Span(settings.DurationMs)}|time** on the clock.";
 		}
 
-		return $"You get {Span(settings.DurationMs)}.";
+		return $"You have **{Span(settings.DurationMs)}|time**.";
 	}
 
 	public static string Bonus(RunSettings settings)
@@ -97,7 +116,7 @@ public static class GamemodeRules
 			return null;
 		}
 
-		string gain = $"Beat {Target(settings.BonusMedal)} and you get {Span(settings.TargetBonusMs)} back on the "
+		string gain = $"Beat {Marked(settings.BonusMedal)} and you get **{Span(settings.TargetBonusMs)}|time** back on the "
 		              + "clock, once a level";
 
 		if (settings.ClockCapMs <= 0)
@@ -105,7 +124,7 @@ public static class GamemodeRules
 			return gain + ".";
 		}
 
-		return $"{gain} - but it never holds more than {Span(settings.ClockCapMs)}.";
+		return $"{gain} - but it never holds more than **{Span(settings.ClockCapMs)}|time**.";
 	}
 
 	public static string ClockEnd(RunSettings settings)
@@ -117,19 +136,19 @@ public static class GamemodeRules
 
 		if (!settings.Overtime)
 		{
-			return "When the clock hits zero, the hunt is over - even in the middle of a run.";
+			return "When the clock hits zero, the hunt is over - even in the middle of an attempt.";
 		}
 
-		return $"When the clock hits zero mid-run, you are in overtime: finish under {Target(settings.Goal)} to still "
+		return $"When the clock hits zero mid-attempt, you are in **overtime**: finish under {Marked(settings.Goal)} to still "
 		       + "take it. Once it is out of reach, or on a respawn, the hunt ends.";
 	}
 
 	/// <summary>The counts that end the hunt, the first one reached: "The hunt ends after 10 targets or 20 levels."</summary>
 	public static string EndAfter(RunSettings settings)
 	{
-		string targets = settings.EndTargets == 1 ? "the first target" : $"{settings.EndTargets} targets";
+		string targets = settings.EndTargets == 1 ? "the first target" : $"**{settings.EndTargets}** targets";
 		string broken = settings.EndCountsBroken ? ", broken ones included" : "";
-		string levels = (settings.EndLevels == 1 ? "the first level" : $"{settings.EndLevels} levels") + broken;
+		string levels = (settings.EndLevels == 1 ? "the first level" : $"**{settings.EndLevels}** levels") + broken;
 
 		if (settings.EndTargets > 0 && settings.EndLevels > 0)
 		{
@@ -186,7 +205,7 @@ public static class GamemodeRules
 	{
 		return settings.TiesCount || settings.Goal == HuntMedal.AnyTime ?
 			null :
-			$"A tie with {Target(settings.Goal)} is not enough: beat it.";
+			$"A tie with {Marked(settings.Goal)} is not enough: beat it.";
 	}
 
 	/// <summary>How a level is lost. Null without a limit.</summary>
@@ -197,7 +216,7 @@ public static class GamemodeRules
 			return null;
 		}
 
-		string attempts = Count(settings.AttemptLimit, "attempt");
+		string attempts = settings.AttemptLimit == 1 ? "**1** attempt" : $"**{settings.AttemptLimit}** attempts";
 
 		return $"You get {attempts} per level. Respawn after the last one and the level is lost: ATH skips it for you. "
 		       + "The last one cannot be paused.";
@@ -207,7 +226,7 @@ public static class GamemodeRules
 	{
 		if (!settings.RandomPlaylist)
 		{
-			string order = settings.ShufflePlaylist ? "in a new random order every run" : "in its order";
+			string order = settings.ShufflePlaylist ? "in a new random order every hunt" : "in its order";
 
 			return $"The levels come from {Playlist(settings)}, {order}.";
 		}
@@ -216,10 +235,10 @@ public static class GamemodeRules
 		{
 			LevelPool.NoRecords => "Random workshop levels without a single record on GTR.",
 			LevelPool.Unbeaten => "Random workshop levels whose world record on GTR is still slower than "
-			                      + $"{Target(settings.UnbeatenMedal)}.",
+			                      + $"{Marked(settings.UnbeatenMedal)}.",
 			LevelPool.Beaten => "Random workshop levels on which somebody already has "
-			                    + $"{Target(settings.BeatenMedal)} on GTR.",
-			_ => "Random workshop levels, drops included, none of them longer than a three-minute author time."
+			                    + $"{Marked(settings.BeatenMedal)} on GTR.",
+			_ => "Random workshop levels, drops included, none with an author time over **3 min|time**."
 		};
 	}
 
@@ -227,23 +246,18 @@ public static class GamemodeRules
 	{
 		if (!settings.SkipsCost)
 		{
-			return ["Every skip is free."];
+			return ["Every skip is **free**."];
 		}
 
-		string penalty = PenaltyText.Long(settings);
-		string freeMedal = settings.HasSkipMedal ?
-			$"Consolation Skip: beat only {Target(settings.SkipMedal)} and you may skip on for free." :
-			"There is no Consolation Skip: no medal under the target skips for free.";
+		string cost = PenaltyText.Long(settings).Replace(" and ", "|time** and **");
+		string penalty = $"**Penalty Skip**: any other skip costs **{cost}|time** off the clock.";
+		string freeMedal = ConsolationSkip(settings);
 
 		return settings.FreeSkips switch
 		{
-			0 => [freeMedal, $"Any other skip costs {penalty} off the clock."],
-			1 => [$"{freeMedal} So may the first skip of the run.", $"Any skip after that costs {penalty} off the clock."],
-			_ =>
-			[
-				$"{freeMedal} So may {settings.FreeSkips} skips of your choice.",
-				$"Any skip after that costs {penalty} off the clock."
-			]
+			0 => [freeMedal, penalty],
+			1 => [freeMedal, "**Free Skip**: the first skip of the hunt costs nothing.", penalty],
+			_ => [freeMedal, $"**Free Skip**: **{settings.FreeSkips}** skips of your choice cost nothing.", penalty]
 		};
 	}
 
@@ -258,8 +272,8 @@ public static class GamemodeRules
 		return settings.Rerolls switch
 		{
 			0 => "The first level drawn is the one you play.",
-			1 => "You may reroll the first level once.",
-			_ => $"You may reroll the first level {settings.Rerolls} times."
+			1 => "You may reroll the first level **once**.",
+			_ => $"You may reroll the first level **{settings.Rerolls}** times."
 		};
 	}
 
@@ -281,29 +295,29 @@ public static class GamemodeRules
 
 	public static string NoPause(RunSettings settings)
 	{
-		return settings.PauseAllowed ? null : "There is no ATH Pause: the clock never stops for a break.";
+		return settings.PauseAllowed ? null : "There is **no ATH Pause**: the clock never stops for a break.";
 	}
 
-	/// <summary>A span of time in whole units: "15 minutes", "90 seconds", "1 hour 30 minutes", "24 hours".</summary>
+	/// <summary>A span of time, short: "15 min", "90s", "1h 30 min", "24h".</summary>
 	public static string Span(int milliseconds)
 	{
 		int seconds = milliseconds / 1000;
 
 		if (seconds % 60 != 0)
 		{
-			return Count(seconds, "second");
+			return $"{seconds}s";
 		}
 
 		int minutes = seconds / 60;
 
 		if (minutes < 60)
 		{
-			return Count(minutes, "minute");
+			return $"{minutes} min";
 		}
 
-		string hours = Count(minutes / 60, "hour");
+		string hours = $"{minutes / 60}h";
 
-		return minutes % 60 == 0 ? hours : $"{hours} {Count(minutes % 60, "minute")}";
+		return minutes % 60 == 0 ? hours : $"{hours} {minutes % 60} min";
 	}
 
 	private static void AddIfAny(List<string> rules, string rule)
@@ -316,14 +330,23 @@ public static class GamemodeRules
 		rules.Add(rule);
 	}
 
+	private static string ConsolationSkip(RunSettings settings)
+	{
+		if (!settings.HasSkipMedal)
+		{
+			return "There is **no Consolation Skip**: no medal under the target skips for free.";
+		}
+
+		if (settings.SkipMedal == HuntMedal.AnyTime)
+		{
+			return "**Consolation Skip**: finish the level in **any time** and you may skip on for free.";
+		}
+
+		return $"**Consolation Skip**: beat only {Marked(settings.SkipMedal)} and you may skip on for free.";
+	}
+
 	private static string Playlist(RunSettings settings)
 	{
 		return settings.PlaylistName == null ? "the playlist you pick" : $"'{settings.PlaylistName}'";
-	}
-
-	/// <summary>"1 minute", "2 minutes".</summary>
-	private static string Count(int count, string unit)
-	{
-		return count == 1 ? $"1 {unit}" : $"{count} {unit}s";
 	}
 }

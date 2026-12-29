@@ -261,6 +261,9 @@ public class RunStatistics
 	/// <summary>The levels a world record was beaten on without ever going faster than 20 km/h.</summary>
 	public List<Level> RioluLevels => _levels.Where(level => level.RioluFinish).ToList();
 
+	/// <summary>The levels finished twice in exactly the same time, the fastest so far.</summary>
+	public List<Level> DejaVuLevels => _levels.Where(level => level.DejaVuFinish).ToList();
+
 	/// <summary>Every checkpoint of every level the hunt drove.</summary>
 	public int TotalCheckpoints => CountedCheckpoints().Sum(level => level.Checkpoints);
 

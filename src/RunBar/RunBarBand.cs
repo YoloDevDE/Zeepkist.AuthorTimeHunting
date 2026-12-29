@@ -9,8 +9,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     What the Run Bar's Horizontal and Vertical layouts are built from: one band with the timeline along its edge,
-///     the sections on it, and the tab the Run Controls slide out in. The layouts only differ in where each piece goes.
+///     What the Hunt Bar's Horizontal and Vertical layouts are built from: one band with the timeline along its edge,
+///     the sections on it, and the tab the Hunt Controls slide out in. The layouts only differ in where each piece goes.
 /// </summary>
 public static class RunBarBand
 {
@@ -29,18 +29,25 @@ public static class RunBarBand
 
 	public const float ClockHeightRows = 1.6f;
 
-	/// <summary>How tall a count's digits are, in rows. Every count on the Run Bar uses it, whatever the layout.</summary>
+	/// <summary>How tall a count's digits are, in rows. Every count on the Hunt Bar uses it, whatever the layout.</summary>
 	public const float DigitRows = 0.6f;
 
 	public const float ButtonRows = 1.5f;
 
 	private const float _iconRows = 0.9f;
 
-	/// <summary>How big the skip's cost is, as a multiple of the theme's text.</summary>
-	private const float _costSize = 0.85f;
+	/// <summary>The room inside the skip button around what is on it, in rows.</summary>
+	private const float _skipPadRows = 0.5f;
 
-	/// <summary>The room inside the skip button on either side of what is on it, in rows.</summary>
-	private const float _skipPadRows = 0.3f;
+	/// <summary>How big the skip button's arrow is, in rows.</summary>
+	private const float _arrowRows = 0.55f;
+
+	/// <summary>How strong the skip's color is on its button's face and edge, and how thick that edge is.</summary>
+	private const byte _skipFaceAlpha = 36;
+
+	private const byte _skipEdgeAlpha = 170;
+
+	private const float _skipEdge = 1.5f;
 
 	/// <summary>The room inside the tab around the controls, in rows.</summary>
 	public const float TabPadRows = 0.25f;
@@ -62,7 +69,7 @@ public static class RunBarBand
 	}
 
 	/// <summary>
-	///     The band's color: the window's, as see-through as the Run Bar's opacity setting says. Read before
+	///     The band's color: the window's, as see-through as the Hunt Bar's opacity setting says. Read before
 	///     <see cref="Bare" />, which clears the window's.
 	/// </summary>
 	public static Color32 Back(ImGui gui)
@@ -101,6 +108,9 @@ public static class RunBarBand
 
 		UiIcons.Draw(gui, Icon(gui, penalties), UiIcon.Skull, penaltyColour);
 		Count(gui, penalties, view.Penalties, penaltyColour);
+		UiSpotlight.Draw(gui, author, HudSpot.Target);
+		UiSpotlight.Draw(gui, new ImRect(author.X, penalties.Y, penalties.Right - author.X, author.Top - penalties.Y),
+			HudSpot.Score);
 
 		if (!view.HasSkipMedal)
 		{
@@ -119,12 +129,15 @@ public static class RunBarBand
 		return row * _iconRows + gui.Style.Layout.InnerSpacing + UiSegments.Width(_widestCount, row * DigitRows);
 	}
 
-	/// <summary>Skip and Broken as buttons. Both only work while a level is being raced.</summary>
-	public static void DrawSkips(ImGui gui, ImRect skip, ImRect broken, RunHudView view, MedalArt medals)
+	/// <summary>
+	///     Skip and Broken as buttons. Both only work while a level is being raced. <paramref name="stacked" /> puts the
+	///     skip's cost under its pictures, for a section too narrow for them side by side.
+	/// </summary>
+	public static void DrawSkips(ImGui gui, ImRect skip, ImRect broken, RunHudView view, MedalArt medals, bool stacked)
 	{
 		float size = Mathf.Min(gui.GetRowHeight() * ButtonRows, Mathf.Min(broken.W, broken.H));
 
-		if (SkipButton(gui, skip, view, ControlPanel.CanSkip(view), medals))
+		if (SkipButton(gui, skip, view, ControlPanel.CanSkip(view), medals, stacked))
 		{
 			ControlPanel.Skip(view);
 		}
@@ -134,6 +147,9 @@ public static class RunBarBand
 		{
 			AthRequests.SkipBroken();
 		}
+
+		UiSpotlight.Draw(gui, skip, HudSpot.Skip);
+		UiSpotlight.Draw(gui, Centered(broken, size, size), HudSpot.Broken);
 	}
 
 	/// <summary>
@@ -242,19 +258,15 @@ public static class RunBarBand
 	}
 
 	/// <summary>
-	///     The skip as a plain button, as wide as what is on it: what it costs, and beside it the badge that says
-	///     why.
+	///     The skip over its whole section, its face and edge in the color of what it does: green for a time gain, red
+	///     for a penalty, a medal's own when it is free.
 	/// </summary>
-	private static bool SkipButton(ImGui gui, ImRect section, RunHudView view, bool racing, MedalArt medals)
+	private static bool SkipButton(ImGui gui, ImRect rect, RunHudView view, bool racing, MedalArt medals, bool stacked)
 	{
-		float row = gui.GetRowHeight();
-		float width = CostWidth(gui, view) + gui.Style.Layout.InnerSpacing + row * (_iconRows + _skipPadRows * 2f);
-		ImRect rect = Centered(section, Mathf.Min(width, section.W), Mathf.Min(row * ButtonRows, section.H));
-
 		if (!racing)
 		{
 			UiWidgets.DisabledFace(gui, rect);
-			SkipContent(gui, rect, view, UiText.Muted(gui), medals);
+			SkipContent(gui, rect, view, UiText.Muted(gui), medals, stacked);
 
 			return false;
 		}
@@ -263,52 +275,77 @@ public static class RunBarBand
 		bool focused = UiFocus.Register(id, rect);
 		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
 		ImRect drawn = UiWidgets.ButtonFace(gui, rect, id, focused);
+		Color32 colour = view.SkipCostColour;
+		float radius = drawn.H * 0.2f;
 
-		SkipContent(gui, drawn, view, view.SkipCostColour, medals);
+		gui.Canvas.Rect(drawn, new Color32(colour.r, colour.g, colour.b, _skipFaceAlpha), radius);
+		gui.Canvas.RectOutline(drawn, new Color32(colour.r, colour.g, colour.b, _skipEdgeAlpha), _skipEdge, radius);
+		SkipContent(gui, drawn, view, colour, medals, stacked);
 
 		return clicked;
 	}
 
-	private static void SkipContent(ImGui gui, ImRect rect, RunHudView view, Color32 colour, MedalArt medals)
+	private static void SkipContent(ImGui gui, ImRect rect, RunHudView view, Color32 colour, MedalArt medals,
+		bool stacked)
 	{
-		float row = gui.GetRowHeight();
-		float badge = row * _iconRows;
-		float gap = gui.Style.Layout.InnerSpacing;
-		float cost = Mathf.Min(CostWidth(gui, view), rect.W - row * _skipPadRows * 2f - badge - gap);
-		float x = rect.Center.x - (cost + gap + badge) * 0.5f;
+		float pad = gui.GetRowHeight() * _skipPadRows;
 
-		Cost(gui, new ImRect(x, rect.Y, cost, rect.H), view, colour);
-		ControlPanel.SkipBadge(gui, new ImRect(x + cost + gap, rect.Center.y - badge * 0.5f, badge, badge),
-			view.NextSkipKind, medals, view.Goal, view.SkipMedal);
-	}
-
-	/// <summary>A penalty is a time, so it reads like the clock. Every other cost is a word.</summary>
-	private static void Cost(ImGui gui, ImRect cell, RunHudView view, Color32 colour)
-	{
-		if (view.NextSkipKind == SkipKind.Penalty)
+		if (stacked)
 		{
-			float height = gui.GetRowHeight() * DigitRows;
-
-			UiSegments.Draw(gui, new ImRect(cell.X, cell.Center.y - height * 0.5f, cell.W, height), view.NextSkip,
-				colour, Color.Style.Surface.Segment);
-
+			SkipStacked(gui, new ImRect(rect.X + pad, rect.Y + pad, rect.W - pad * 2f, rect.H - pad * 2f), view, colour,
+				medals);
 			return;
 		}
 
-		float size = gui.Style.Layout.TextSize * _costSize;
-		float line = UiText.LineHeight(gui, size);
-
-		UiText.Draw(gui, view.NextSkip, colour, new ImRect(cell.X, cell.Center.y - line * 0.5f, cell.W, line), size,
-			0f);
+		SkipInLine(gui, new ImRect(rect.X + pad, rect.Y, rect.W - pad * 2f, rect.H), view, colour, medals);
 	}
 
-	private static float CostWidth(ImGui gui, RunHudView view)
+	/// <summary>Why the skip costs what it does on the left, the cost in the middle, the arrow onward on the right.</summary>
+	private static void SkipInLine(ImGui gui, ImRect inner, RunHudView view, Color32 colour, MedalArt medals)
 	{
-		if (view.NextSkipKind == SkipKind.Penalty)
+		float row = gui.GetRowHeight();
+		float gap = gui.Style.Layout.InnerSpacing;
+		float badge = row * _iconRows;
+		float arrow = row * _arrowRows;
+		float middle = inner.Center.y;
+
+		SkipBadge(gui, new ImRect(inner.X, middle - badge * 0.5f, badge, badge), view, medals);
+		UiIcons.Draw(gui, new ImRect(inner.Right - arrow, middle - arrow * 0.5f, arrow, arrow), UiIcon.Skip, colour);
+		Cost(gui, new ImRect(inner.X + badge + gap, inner.Y, inner.W - badge - arrow - gap * 2f, inner.H), view, colour);
+	}
+
+	/// <summary>The badge and the arrow side by side, the cost under them.</summary>
+	private static void SkipStacked(ImGui gui, ImRect inner, RunHudView view, Color32 colour, MedalArt medals)
+	{
+		float row = gui.GetRowHeight();
+		float gap = gui.Style.Layout.InnerSpacing;
+		float badge = row * _iconRows;
+		float arrow = row * _arrowRows;
+		float x = inner.Center.x - (badge + gap + arrow) * 0.5f;
+		float middle = inner.Top - badge * 0.5f;
+
+		SkipBadge(gui, new ImRect(x, middle - badge * 0.5f, badge, badge), view, medals);
+		UiIcons.Draw(gui, new ImRect(x + badge + gap, middle - arrow * 0.5f, arrow, arrow), UiIcon.Skip, colour);
+		Cost(gui, new ImRect(inner.X, inner.Y, inner.W, inner.H - badge), view, colour);
+	}
+
+	private static void SkipBadge(ImGui gui, ImRect rect, RunHudView view, MedalArt medals)
+	{
+		ControlPanel.SkipBadge(gui, rect, view.NextSkipKind, medals, view.Goal, view.SkipMedal);
+	}
+
+	/// <summary>A penalty and a time gain are times, so they read like the clock. Every other cost is a word.</summary>
+	private static void Cost(ImGui gui, ImRect cell, RunHudView view, Color32 colour)
+	{
+		if (!view.SkipMovesClock)
 		{
-			return UiSegments.Width(view.NextSkip, gui.GetRowHeight() * DigitRows);
+			UiText.Centre(gui, view.NextSkip, colour, cell, gui.Style.Layout.TextSize);
+			return;
 		}
 
-		return UiText.Width(gui, view.NextSkip, gui.Style.Layout.TextSize * _costSize);
+		float height = gui.GetRowHeight() * DigitRows;
+
+		UiSegments.Draw(gui, new ImRect(cell.X, cell.Center.y - height * 0.5f, cell.W, height), view.NextSkip, colour,
+			Color.Style.Surface.Segment);
 	}
 }

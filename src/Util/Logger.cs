@@ -17,10 +17,9 @@ public static class Logger
 		_logSource = logSource;
 	}
 
-	/// <summary>Written as info: BepInEx leaves its own debug level out of the log file by default.</summary>
 	public static void LogDebug(string message)
 	{
-		Write(AthLogLevel.Debug, LogLevel.Info, $"[Debug] {message}");
+		Write(AthLogLevel.Debug, LogLevel.Debug, message);
 	}
 
 	public static void LogInfo(string message)

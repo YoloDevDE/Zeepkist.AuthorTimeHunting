@@ -22,7 +22,7 @@ public class QuickEditWindow : IZeepGUIDrawer
 {
 	private const string _windowTitle = "Quick Edit";
 
-	private const string _choosingText = "Click a HUD element: the Run Bar, the Level Card, the Medals, the Splits, "
+	private const string _choosingText = "Click a HUD element: the Hunt Bar, the Level Card, the Medals, the Splits, "
 	                                     + "the Stopwatch, the game's level name or its live ranking.";
 
 	private const string _allHudPage = "All HUD";
@@ -377,7 +377,7 @@ public class QuickEditWindow : IZeepGUIDrawer
 		return HudWindowEditor.IsOn(target) ? name : $"{name} (off)";
 	}
 
-	/// <summary>Turns the carousel <paramref name="step" /> pages on, All HUD being the page before the Run Bar.</summary>
+	/// <summary>Turns the carousel <paramref name="step" /> pages on, All HUD being the page before the Hunt Bar.</summary>
 	private void Turn(int step)
 	{
 		ShowPage((Page + step + PageCount) % PageCount);

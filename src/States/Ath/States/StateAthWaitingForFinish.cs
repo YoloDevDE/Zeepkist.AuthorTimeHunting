@@ -63,7 +63,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		PlayerBase.Result currentResult = networkPlayer?.CurrentResult;
 		Level currentLevel = AthController.Ctx.CurrentLevel;
 
-		currentLevel.NoteFinish(currentResult?.Time ?? time, GameStateObserver.WheelsLeft);
+		currentLevel.NoteFinish(time, GameStateObserver.WheelsLeft);
 
 		if (currentResult == null)
 		{
@@ -71,7 +71,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 			return;
 		}
 
-		AthController.Ctx.RecordFinish(currentResult.Time);
+		AthController.Ctx.RecordFinish(time);
 		AnnounceMedal(AthController.Ctx.LastRunNewMedal);
 
 		if (currentLevel.Status == LevelStatus.Target)
@@ -228,6 +228,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		AthController.Ctx.Overtime = true;
+		AthController.Services.Snapshots.Keep(AthController);
 		AthController.Services.Sounds.Overtime();
 		Logger.LogInfo("StateAthWaitingForFinish: The clock ran out mid-attempt, overtime.");
 	}

@@ -1,10 +1,11 @@
 namespace AuthorTimeHunting.Start;
 
-/// <summary>What a block of a guide page is: running text, an example under it, cards, or the chain of skips.</summary>
+/// <summary>What a block of a guide page is: a big sentence, running text, an example under it, cards, or a screenshot.</summary>
 public enum GuideBlockKind
 {
+	Lead,
 	Paragraph,
 	Example,
 	Cards,
-	Chain
+	Screenshot
 }

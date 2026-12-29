@@ -17,7 +17,7 @@ public class SettingsPage
 
 	private const string _resetLabel = "Reset All Progress";
 
-	private const string _resetDescription = "Deletes every run in your History, and the trophies and medals counted "
+	private const string _resetDescription = "Deletes every hunt in your History, and the trophies and medals counted "
 	                                         + "from them. Click it twice within a few seconds to be sure.";
 
 	private const string _nothingPointed = "Point at a setting to read what it does. LB and RB on the controller "
@@ -191,7 +191,7 @@ public class SettingsPage
 	private bool DrawReset(ImGui gui)
 	{
 		bool armed = Time.unscaledTime < _resetArmedUntil;
-		string label = armed ? "Click again to delete every run" : _resetLabel;
+		string label = armed ? "Click again to delete every hunt" : _resetLabel;
 		ImRect button = UiMetrics.ButtonRow(gui);
 
 		UiFields.Describe(gui, button, _resetLabel, _resetDescription);
@@ -210,7 +210,7 @@ public class SettingsPage
 
 		_resetArmedUntil = 0f;
 		Plugin.Instance.Services.History.Clear();
-		FrogNotification.Info("Every run deleted - a fresh start");
+		FrogNotification.Info("Every hunt deleted - a fresh start");
 
 		return true;
 	}

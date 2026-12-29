@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Util;
 
@@ -19,7 +20,7 @@ public static class RuleRows
 
 	public const string LevelsLabel = "Levels";
 
-	public const string AttemptsLabel = "Attempts";
+	public const string AttemptsLabel = "Attempts per Level";
 
 	public const string PerSkipLabel = "Per skip";
 
@@ -34,10 +35,16 @@ public static class RuleRows
 			new ReportRow(TimeGainLabel, TimeGain(settings)),
 			new ReportRow(EndsAfterLabel, EndsAfter(settings)),
 			new ReportRow(LevelsLabel, Levels(settings)),
-			new ReportRow(AttemptsLabel, settings.AttemptLimit > 0 ? $"{settings.AttemptLimit} per level" : "unlimited"),
+			new ReportRow(AttemptsLabel, settings.AttemptLimit > 0 ? settings.AttemptLimit.ToString() : "unlimited"),
 			new ReportRow(PerSkipLabel, PerSkip(settings)),
 			new ReportRow(FreeSkipsLabel, settings.SkipsCost ? settings.FreeSkips.ToString() : "every skip")
 		];
+	}
+
+	/// <summary>The rules that say something, for tiles under a heading that names the target already.</summary>
+	public static List<ReportRow> Shown(RunSettings settings)
+	{
+		return Of(settings).Where(row => row.Value != "-" && row.Label != TargetLabel).ToList();
 	}
 
 	/// <summary>The medal to beat, and what counts when nobody has it or a time ties it.</summary>

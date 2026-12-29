@@ -27,6 +27,9 @@
         -->
         <MinVerTagPrefix>v</MinVerTagPrefix>
 
+        <!-- Above the installed 3.1.0, or BepInEx may load that instead. Remove before the v3.1.1 tag. -->
+        <MinVerVersionOverride>3.1.1</MinVerVersionOverride>
+
         <!-- Required for file:line stack traces -->
         <DebugSymbols>true</DebugSymbols>
         <DebugType>portable</DebugType>

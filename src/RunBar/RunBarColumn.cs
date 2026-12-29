@@ -10,10 +10,10 @@ using UnityEngine;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The Run Bar's Vertical layout: one narrow band standing against the screen's left or right edge, the timeline
+///     The Hunt Bar's Vertical layout: one narrow band standing against the screen's left or right edge, the timeline
 ///     down its edge, and on it the medals, the clock, Skip and Broken one under the other. The clock is wider than
 ///     the band, so the band bulges out around it, away from the edge. Under the bulge a tab holds the rule code,
-///     and the Run Controls slide out in it, one under the other.
+///     and the Hunt Controls slide out in it, one under the other.
 /// </summary>
 public class RunBarColumn
 {
@@ -25,10 +25,10 @@ public class RunBarColumn
 	/// <summary>How tall a medal's row and Skip's section are, in rows.</summary>
 	private const float _medalRows = 1.2f;
 
-	private const float _skipRows = 1.4f;
+	private const float _skipRows = 2.7f;
 
 	/// <summary>How wide the medals, Skip and Broken are, in rows: a medal with two digits, a skip with its cost.</summary>
-	private const float _sectionRows = 3f;
+	private const float _sectionRows = 3.4f;
 
 	/// <summary>How wide the rule code gets before it breaks into another line, in rows, unless it gets too tall.</summary>
 	private const float _codeRows = 3f;
@@ -178,7 +178,7 @@ public class RunBarColumn
 			new ImRect(x, content.Top - medal * RunBarBand.MedalCounts(view), width, medal), view, author, _medals);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, broken.Top + gap, content);
-		RunBarBand.DrawSkips(gui, skip, broken, view, _medals);
+		RunBarBand.DrawSkips(gui, skip, broken, view, _medals, true);
 	}
 
 	private static void Divider(ImGui gui, float y, ImRect content)

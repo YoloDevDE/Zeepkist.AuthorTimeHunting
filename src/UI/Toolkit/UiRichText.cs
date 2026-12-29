@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
+using Imui.Rendering;
 using UnityEngine;
 
 namespace AuthorTimeHunting.UI.Toolkit;
@@ -10,14 +11,23 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// <summary>
 ///     Text with its keywords in bold - marked **like this** - broken into lines word by word inside a rect, so a
 ///     reader can skim from keyword to keyword. A keyword the palette knows takes its color there, and its medal in
-///     front of it.
+///     front of it. One marked **like this|name** looks like the palette's "name".
 /// </summary>
 public class UiRichText
 {
 	private const string _marker = "**";
 
+	/// <summary>Stands between a keyword and the name of its look.</summary>
+	private const char _lookMarker = '|';
+
 	/// <summary>How far the second stroke of a bold word sits beside the first, as a share of the text size.</summary>
 	private const float _boldShift = 0.05f;
+
+	/// <summary>How much wider a gap may get when a line is stretched, as a share of the text size.</summary>
+	private const float _widestStretch = 0.6f;
+
+	/// <summary>How far a value leans to the right, against its height.</summary>
+	private const float _slant = 0.2f;
 
 	/// <summary>The smallest a space may be, as a share of the text size, for a font that measures it as nothing.</summary>
 	private const float _minSpace = 0.25f;
@@ -25,10 +35,14 @@ public class UiRichText
 	/// <summary>How big a keyword's medal is, as a share of the line.</summary>
 	private const float _medalShare = 0.9f;
 
+	private readonly UiAlign _align;
 	private readonly Color32 _colour;
 
 	/// <summary>False to only lay the words out, for <see cref="Height" />.</summary>
 	private readonly bool _drawing;
+
+	/// <summary>The first vertex after each gap between two words of the line being written.</summary>
+	private readonly List<int> _gaps = [];
 
 	private readonly ImGui _gui;
 	private readonly float _line;
@@ -38,37 +52,47 @@ public class UiRichText
 
 	private readonly ImRect _rect;
 	private readonly float _size;
+
+	/// <summary>Whether every word leans to the right, not only the values.</summary>
+	private readonly bool _slanted;
+
 	private readonly float _space;
+
+	/// <summary>The first vertex of the line being written, so the finished line can be moved to its place.</summary>
+	private int _lineVertex;
 
 	private bool _spaced;
 	private float _x;
 	private float _y;
 
 	private UiRichText(ImGui gui, ImRect rect, float size, Color32 colour, IReadOnlyDictionary<string, UiKeyword> palette,
-		bool drawing)
+		UiAlign align, bool slanted, bool drawing)
 	{
 		_gui = gui;
+		_align = align;
 		_colour = colour;
 		_palette = palette;
 		_drawing = drawing;
 		_rect = rect;
 		_size = size;
+		_slanted = slanted;
 		_line = UiText.LineHeight(gui, size);
 		_space = Mathf.Max(UiText.Width(gui, " ", size), size * _minSpace);
 		_x = rect.X;
 		_y = rect.Top - _line;
+		_lineVertex = gui.MeshBuffer.VerticesCount;
 	}
 
 	/// <summary>The text from the rect's top down, its plain words in <paramref name="colour" />.</summary>
 	public static void Draw(ImGui gui, string text, Color32 colour, ImRect rect, float size,
-		IReadOnlyDictionary<string, UiKeyword> palette)
+		IReadOnlyDictionary<string, UiKeyword> palette, UiAlign align, bool slanted)
 	{
 		if (string.IsNullOrEmpty(text))
 		{
 			return;
 		}
 
-		new UiRichText(gui, rect, size, colour, palette, true).WriteAll(text);
+		new UiRichText(gui, rect, size, colour, palette, align, slanted, true).WriteAll(text);
 	}
 
 	/// <summary>How tall <see cref="Draw" /> comes out when the lines break at <paramref name="width" />.</summary>
@@ -80,7 +104,7 @@ public class UiRichText
 			return 0f;
 		}
 
-		UiRichText writer = new(gui, new ImRect(0f, 0f, width, 0f), size, default, palette, false);
+		UiRichText writer = new(gui, new ImRect(0f, 0f, width, 0f), size, default, palette, UiAlign.Left, false, false);
 
 		writer.WriteAll(text);
 
@@ -95,6 +119,8 @@ public class UiRichText
 		{
 			WritePart(parts[part], part % 2 == 1);
 		}
+
+		EndLine(true);
 	}
 
 	/// <summary>A plain stretch in the text's color, or a keyword in its own look, its medal first.</summary>
@@ -106,14 +132,24 @@ public class UiRichText
 			return;
 		}
 
-		if (!_palette.TryGetValue(part.ToLowerInvariant(), out UiKeyword keyword))
+		string[] halves = part.Split(_lookMarker);
+		string words = halves[0];
+
+		if (!_palette.TryGetValue(halves[halves.Length - 1].ToLowerInvariant(), out UiKeyword keyword))
 		{
-			Write(part, Color.Style.Text.Strong, true);
+			Write(words, Color.Style.Text.Strong, true);
 			return;
 		}
 
 		WriteMedal(keyword);
-		Write(part, keyword.Colour, true);
+
+		if (keyword.IsValue)
+		{
+			WriteValue(words, keyword.Colour);
+			return;
+		}
+
+		Write(words, keyword.Colour, true);
 	}
 
 	/// <summary>One stretch between two markers, word by word. A space in the text stays a space on screen.</summary>
@@ -125,6 +161,30 @@ public class UiRichText
 		{
 			_spaced |= word > 0;
 			WriteWord(words[word], colour, bold);
+		}
+	}
+
+	/// <summary>A value in one piece, bold and slanted.</summary>
+	private void WriteValue(string value, Color32 colour)
+	{
+		int firstVertex = _gui.MeshBuffer.VerticesCount;
+
+		WriteWord(value, colour, true);
+
+		if (!_slanted)
+		{
+			Slant(firstVertex);
+		}
+	}
+
+	/// <summary>Leans everything drawn since <paramref name="firstVertex" /> to the right: the font has no italics.</summary>
+	private void Slant(int firstVertex)
+	{
+		ImMeshBuffer buffer = _gui.MeshBuffer;
+
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Position.x += (buffer.Vertices[i].Position.y - _y - _line * _slant) * _slant;
 		}
 	}
 
@@ -178,12 +238,62 @@ public class UiRichText
 
 		if (_x > _rect.X && _x + gap + width > _rect.Right)
 		{
+			EndLine(false);
 			_x = _rect.X;
 			_y -= _line;
 			return;
 		}
 
+		if (gap > 0f)
+		{
+			_gaps.Add(_gui.MeshBuffer.VerticesCount);
+		}
+
 		_x += gap;
+	}
+
+	/// <summary>Moves the finished line, written from the left, to where it belongs, and starts the next one.</summary>
+	private void EndLine(bool last)
+	{
+		if (_slanted)
+		{
+			Slant(_lineVertex);
+		}
+
+		MoveLine(_rect.Right - _x, last);
+		_gaps.Clear();
+		_lineVertex = _gui.MeshBuffer.VerticesCount;
+	}
+
+	/// <summary>Spreads the <paramref name="free" /> room of a line over its gaps, or half of it before the line.</summary>
+	private void MoveLine(float free, bool last)
+	{
+		if (_align == UiAlign.Left)
+		{
+			return;
+		}
+
+		if (_align == UiAlign.Centered || last || free > _gaps.Count * _size * _widestStretch)
+		{
+			MoveFrom(_lineVertex, free * 0.5f);
+			return;
+		}
+
+		foreach (int gap in _gaps)
+		{
+			MoveFrom(gap, free / _gaps.Count);
+		}
+	}
+
+	/// <summary>Moves everything drawn since <paramref name="firstVertex" /> to the right.</summary>
+	private void MoveFrom(int firstVertex, float shift)
+	{
+		ImMeshBuffer buffer = _gui.MeshBuffer;
+
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Position.x += shift;
+		}
 	}
 
 	/// <summary>A word in its color: a bold one twice, a hair apart.</summary>

@@ -91,6 +91,17 @@ public class LevelSummaryView
 	/// <summary>What this level did to the time left: a refund, a time bonus, minus a penalty skip, else 0.</summary>
 	public double TimeChangeMs { get; private set; }
 
+	/// <summary>What penalty skips cost the hunt so far, this level's counted, or null when skips cost nothing.</summary>
+	public double? TimeLostMs { get; private set; }
+
+	/// <summary>What time gains put back on the clock so far, this level's counted, or null without a time gain.</summary>
+	public double? TimeGainedMs { get; private set; }
+
+	/// <summary>What this level added to the two. A broken level's refund is neither.</summary>
+	public double LostHereMs => Math.Max(0d, -TimeChangeMs);
+
+	public double GainedHereMs => Status == LevelStatus.Broken ? 0d : Math.Max(0d, TimeChangeMs);
+
 	/// <summary>
 	///     A player's level in a Community Medal Hunt: their own level, under the team's medals, golds and penalties
 	///     and the hunt's clock as its server message has them, and <paramref name="penaltiesBefore" /> from before the
@@ -116,6 +127,7 @@ public class LevelSummaryView
 		view.PenaltiesBefore = penaltiesBefore;
 		view.TimeLeftMs = clock.TotalMilliseconds;
 		view.TimeChangeMs = penalized ? -ctx.PenaltyOf(ctx.CurrentLevel) : 0d;
+		view.CountTeamTime(message, penalized && message.Penalties == penaltiesBefore);
 
 		return view;
 	}
@@ -156,7 +168,9 @@ public class LevelSummaryView
 			GoldMedalsBefore = ctx.GoldMedals - (status == LevelStatus.Second ? 1 : 0),
 			PenaltiesBefore = ctx.Penalties - (status == LevelStatus.Failed ? 1 : 0),
 			TimeLeftMs = ctx.GetClockTime().TotalMilliseconds,
-			TimeChangeMs = ctx.GetTimeChange(level)
+			TimeChangeMs = ctx.GetTimeChange(level),
+			TimeLostMs = ctx.Settings.SkipsCost ? ctx.GetAccumulatedPenaltyTime() : null,
+			TimeGainedMs = ctx.Settings.Timed && ctx.Settings.TargetBonusMs > 0 ? ctx.GetAccumulatedTimeBonus() : null
 		};
 
 		if (level.PersonalBestTime < 0)
@@ -218,6 +232,19 @@ public class LevelSummaryView
 		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
 
 		return view;
+	}
+
+	/// <summary>
+	///     The team's time lost and gained in place of the player's own. While the message is <paramref name="behind" />,
+	///     this level's penalty is not in it yet. A host whose ATH does not send them leaves both out.
+	/// </summary>
+	private void CountTeamTime(CommunityMessage message, bool behind)
+	{
+		int? change = message.Progress?.ClockChangeMs;
+		double? lost = message.LostMs;
+
+		TimeGainedMs = TimeGainedMs == null ? null : change + lost;
+		TimeLostMs = TimeLostMs == null ? null : lost + (behind ? LostHereMs : 0d);
 	}
 
 	/// <summary>How a stored level ended, from the word the history keeps for it.</summary>

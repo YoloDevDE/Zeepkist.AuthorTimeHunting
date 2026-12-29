@@ -20,7 +20,7 @@ public interface IHuntRun
 	/// <summary>What the hunt's level pool knew of the level, or null.</summary>
 	LevelItem Drawn(string levelUid);
 
-	/// <summary>What the Run Bar, the Level Card and the pause menu show of the hunt right now.</summary>
+	/// <summary>What the Hunt Bar, the Level Card and the pause menu show of the hunt right now.</summary>
 	RunHudView Hud();
 
 	/// <summary>What the Level Summary shows of the level just over, or null without one.</summary>

@@ -25,7 +25,7 @@ public class PlaylistLock
 		if (locked != _locked)
 		{
 			_locked = locked;
-			Logger.LogInfo($"PlaylistLock: The playlist menu is {(locked ? "locked for a random hunt" : "free again")}.");
+			Logger.LogDebug($"PlaylistLock: The playlist menu is {(locked ? "locked for a random hunt" : "free again")}.");
 			SetListButtons(menu, locked);
 			menu.RefreshPlaylist();
 		}

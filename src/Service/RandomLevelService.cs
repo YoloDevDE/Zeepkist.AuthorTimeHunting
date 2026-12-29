@@ -123,7 +123,7 @@ public class RandomLevelService
 		}
 
 		List<OnlineZeeplevel> recorded = playlist.Where(level => Drawn(level.UID)?.TimeOf(_rules.Goal) > 0f).ToList();
-		Logger.LogInfo($"RandomLevelService: {recorded.Count} of {playlist.Count} playlist levels have a {_rules.GoalName}.");
+		Logger.LogDebug($"RandomLevelService: {recorded.Count} of {playlist.Count} playlist levels have a {_rules.GoalName}.");
 
 		if (recorded.Count == 0)
 		{
@@ -240,7 +240,7 @@ public class RandomLevelService
 			                                                  && !AdventureLevels.IsCopy(level.FileUid, level.WorkshopId))
 				.ToList();
 
-			Logger.LogInfo($"RandomLevelService: Fetched {newLevels.Count} new levels from GraphQL.");
+			Logger.LogDebug($"RandomLevelService: Fetched {newLevels.Count} new levels from GraphQL.");
 			return newLevels;
 		}
 		catch (Exception ex)
@@ -271,7 +271,7 @@ public class RandomLevelService
 	{
 		List<LevelItem> localLevels =
 			_localLevelCache.GetRandomLevelItems(_levelBatchSize, HeldBack());
-		Logger.LogInfo($"RandomLevelService: Fetched {localLevels.Count} new levels from local playlists.");
+		Logger.LogDebug($"RandomLevelService: Fetched {localLevels.Count} new levels from local playlists.");
 		return localLevels;
 	}
 

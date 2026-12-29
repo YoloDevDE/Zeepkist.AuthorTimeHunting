@@ -4,7 +4,7 @@ using Imui.Core;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     Where the Run Bar's windows go on the screen, and which places each layout can take: a bar along the top or
+///     Where the Hunt Bar's windows go on the screen, and which places each layout can take: a bar along the top or
 ///     bottom, a column down a side, an L only in a corner.
 /// </summary>
 public static class RunBarPlacement

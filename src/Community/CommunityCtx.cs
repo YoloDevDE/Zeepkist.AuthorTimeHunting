@@ -160,6 +160,9 @@ public class CommunityCtx
 	/// <summary>What the last penalty skip cost.</summary>
 	public int LastPenaltyMs { get; private set; }
 
+	/// <summary>What every penalty skip took off the clock together.</summary>
+	public int LostMs => _penaltyMs;
+
 	/// <summary>The levels the lobby took: one medal on a level takes it. A level that comes again can be taken again.</summary>
 	public int TeamScore { get; private set; }
 
@@ -289,12 +292,13 @@ public class CommunityCtx
 		Invalid = message.Invalid;
 		Paused = message.Paused;
 		_broken = progress.Broken;
-		_bonusMs = progress.ClockChangeMs;
+		_penaltyMs = message.LostMs ?? 0;
+		_bonusMs = progress.ClockChangeMs + _penaltyMs;
 		_banked = handover.Clock;
 
 		if (Settings.Timed)
 		{
-			_banked = TimeSpan.FromMilliseconds(Settings.DurationMs + _bonusMs) - handover.Clock;
+			_banked = TimeSpan.FromMilliseconds(Settings.DurationMs + progress.ClockChangeMs) - handover.Clock;
 		}
 
 		_played.UnionWith(played);

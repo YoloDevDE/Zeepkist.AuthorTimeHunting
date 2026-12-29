@@ -6,6 +6,7 @@ using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.Trophies;
+using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.Developer;
 
@@ -25,7 +26,7 @@ public static class TrophyChecks
 		return
 		[
 			TrophyProbe.Is("Handed out if the hunt ended now", RunAwards.Build(ctx).Any(award => award.Kind == kind)),
-			TrophyProbe.Is("The run is valid", !ctx.Invalid),
+			TrophyProbe.Is("The hunt is valid", !ctx.Invalid),
 			TrophyProbe.Is($"These rules can earn it ({string.Join(", ", kind.Tags)})",
 				kind.CountsIn(ctx.LobbyMovesOn, ctx.Settings)),
 			.. _checks[kind](probe)
@@ -202,6 +203,19 @@ public static class TrophyChecks
 		[
 			TrophyProbe.Any("Levels finished hands-free", probe.Stats.HandsFreeLevels),
 			TrophyProbe.Is("Nothing touched in this attempt", !probe.Level.AttemptTouched)
+		];
+		checks[TrophyCatalog.DejaVu] = probe =>
+		[
+			TrophyProbe.Any("Levels with a deja vu", probe.Stats.DejaVuLevels),
+			TrophyProbe.AtLeast("Author time here", probe.Level.AuthorTime, Level.DejaVuSeconds, " s"),
+			TrophyProbe.Is($"A finish to match here: {TimeFormatter.FormatTime(probe.Level.FastestFinish)}",
+				probe.Level.FastestFinish >= 0f),
+			new TrophyCheck("Last finish off the fastest before it", $"{probe.Level.LastFinishGapMs?.ToString() ?? "-"} ms",
+				"0 ms", probe.Level.LastFinishGapMs == 0),
+			TrophyProbe.Is("That fastest finish was driven by hand", probe.Level.FastestFinishByHand),
+			TrophyProbe.Is("Nobody finished it without steering", !probe.Level.DrivesItself),
+			TrophyProbe.AtLeast("Input in this attempt", InputPercent(probe.Level), Level.DejaVuInputShare * 100d, "%"),
+			TrophyProbe.AtLeast("Steers in this attempt", SteersPerSecond(probe.Level), Level.DejaVuSteersPerSecond, " per s")
 		];
 		checks[TrophyCatalog.CatPerson] = probe =>
 		[
@@ -381,6 +395,21 @@ public static class TrophyChecks
 		return [TrophyProbe.Any($"Levels past the {RunSettings.NameOf(medal)}", probe.Stats.LevelsBeating(medal))];
 	}
 
+	/// <summary>How much of the attempt so far had any input.</summary>
+	private static double InputPercent(Level level)
+	{
+		double driven = GameStateObserver.RunTime;
+
+		return driven <= 0d ? 0d : level.AttemptHandsOnSeconds / driven * 100d;
+	}
+
+	private static double SteersPerSecond(Level level)
+	{
+		double driven = GameStateObserver.RunTime;
+
+		return driven <= 0d ? 0d : level.AttemptSteers / driven;
+	}
+
 	private static TrophyCheck PlayersHere(TrophyProbe probe)
 	{
 		return TrophyProbe.AtLeast("Players here", probe.Level.LobbySize, LobbyAwards.Friends, "");
@@ -408,10 +437,11 @@ public static class TrophyChecks
 
 		if (level.PersonalBestTime < 0 || level.AuthorTime <= 0d)
 		{
-			return new TrophyCheck("Best run of the author time", "none", $"<= {needed}%", false);
+			return new TrophyCheck("Best attempt at the author time", "none", $"<= {needed}%", false);
 		}
 
-		return TrophyProbe.AtMost("Best run of the author time", level.PersonalBestTime / level.AuthorTime * 100d, needed, "%");
+		return TrophyProbe.AtMost("Best attempt at the author time", level.PersonalBestTime / level.AuthorTime * 100d, needed,
+			"%");
 	}
 
 	/// <summary>The best medals of the last five levels, which have to be five different ones.</summary>

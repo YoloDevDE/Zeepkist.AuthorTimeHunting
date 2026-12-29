@@ -25,7 +25,8 @@ public class TrophyKind
 		Title = title;
 		Tier = tier;
 		Icon = icon;
-		HowTo = howTo;
+		CardText = howTo;
+		HowTo = UiCardText.Plain(howTo);
 		Fun = fun;
 	}
 
@@ -80,7 +81,10 @@ public class TrophyKind
 	/// <summary>What its card's tags say of where it can be earned: every limit, or that any hunt earns it.</summary>
 	public IReadOnlyList<string> Tags => _tags ??= BuildTags();
 
-	/// <summary>What earns it, as the trophy collection explains it.</summary>
+	/// <summary>What earns it as its card has it, with the formatting of <see cref="UiCardText" />.</summary>
+	public string CardText { get; }
+
+	/// <summary>What earns it, in one plain line.</summary>
 	public string HowTo { get; }
 
 	/// <summary>A fun prize for something that went wrong, handed out after the trophies, the way a party game does.</summary>

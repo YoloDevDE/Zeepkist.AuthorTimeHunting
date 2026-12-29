@@ -55,7 +55,7 @@ public class PlayPage
 
 	private const string _multiplayerDescription =
 		"Hunt with the whole lobby, as one team or every player for themselves, in the lobby you host or one the hunt "
-		+ "opens. Only you need the mod.";
+		+ "opens.\n-# Only you need the mod";
 
 	private const string _customDescription =
 		"The gamemodes you made yourself, ready to start, and Create Gamemode to build another, rule by rule.";
@@ -392,8 +392,8 @@ public class PlayPage
 	}
 
 	/// <summary>
-	///     Why no hunt can start right now, whatever its playlist, or null. A run left behind only holds back a hunt of
-	///     your own. Without Steam or Zeepkist's server there is no Zeepkist Online to hunt in, and without GTR no
+	///     Why no hunt can start right now, whatever its playlist, or null. A run left behind holds back every new
+	///     hunt. Without Steam or Zeepkist's server there is no Zeepkist Online to hunt in, and without GTR no
 	///     levels picked by their records. Both servers only count as down once every retry failed.
 	/// </summary>
 	private static string RunBlocker(RunSettings setup)
@@ -405,9 +405,9 @@ public class PlayPage
 			return "A hunt is already running.";
 		}
 
-		if (!setup.Multiplayer && services.Snapshots.Saved != null)
+		if (services.Snapshots.Saved != null)
 		{
-			return "Resume or stop the run above first.";
+			return "Resume or end the hunt above first.";
 		}
 
 		if (Down(services.Health.Steam))
@@ -498,29 +498,29 @@ public class PlayPage
 			return;
 		}
 
-		Section(gui, "ATH RUN DETECTED");
+		Section(gui, "ATH HUNT DETECTED");
 		UiText.Paragraph(gui, services.Snapshots.Summary(services.Gamemodes), Color.Style.Text.Muted);
 
 		ImRect row = UiMetrics.ButtonRow(gui);
 
-		ImRect resume = UiWidgets.Column(gui, row, 0, 3);
-		ImRect trash = UiWidgets.Column(gui, row, 2, 3);
+		ImRect trash = UiWidgets.Column(gui, row, 1, 3);
+		ImRect resume = UiWidgets.Column(gui, row, 2, 3);
 
-		if (UiHold.Button(gui, resume, "Hold Resume to resume the hunt", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume", Color.Style.Action.Resume)))
-		{
-			AthRequests.Resume();
-		}
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 3), UiIcon.Stop, "Stop", Color.Style.Action.Stop))
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Stop, "End Hunt", Color.Style.Action.Stop))
 		{
 			RunArchive.SaveAbandoned(services);
 		}
 
-		if (UiHold.Button(gui, trash, "Hold Trash to throw the run away: no History, no trophies, no stats",
-			    () => UiWidgets.IconButton(gui, trash, UiIcon.Trash, "Trash", Color.Style.Action.Stop)))
+		if (UiHold.Button(gui, trash, "Hold Delete Hunt to throw the hunt away: no History, no trophies, no stats",
+			    () => UiWidgets.IconButton(gui, trash, UiIcon.Trash, "Delete Hunt", Color.Style.Action.Stop)))
 		{
 			RunArchive.Trash(services);
+		}
+
+		if (UiHold.Button(gui, resume, "Hold Resume Hunt to resume the hunt", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume Hunt", Color.Style.Action.Resume)))
+		{
+			AthRequests.Resume();
 		}
 
 		gui.AddSpacing();
@@ -927,7 +927,7 @@ public class PlayPage
 
 	private static ModeDetail PresetDetail(ImGui gui, GamemodeRegistry registry, Gamemode preset)
 	{
-		ModeDetail detail = new(preset.Id, preset.DisplayName, preset.Description, preset.CreateSettings(),
+		ModeDetail detail = new(preset.Id, preset.DisplayName, preset.CardText, preset.CreateSettings(),
 			GroupAccent(registry, registry.GroupOf(preset)),
 			(square, colour) => DrawModeSymbol(gui, square, colour, preset));
 
@@ -1173,7 +1173,7 @@ public class PlayPage
 				(square, colour) => UiIcons.Draw(gui, square, UiIcon.Warning, Color.Style.Status.Bad));
 		}
 
-		return new ModeDetail(SavedKey(gamemode), gamemode.Name, $"Your own gamemode. Its code: {gamemode.Code}",
+		return new ModeDetail(SavedKey(gamemode), gamemode.Name, $"Your own gamemode.\n-# {gamemode.Code}",
 			rules, Color.Style.Action.Skip, SlidersSymbol(gui));
 	}
 
@@ -1428,7 +1428,7 @@ public class PlayPage
 		return
 		[
 			new ReportRow(RuleRows.PlayersLabel, SetupChanges.Players(setup)),
-			.. RuleRows.Of(setup).Where(row => row.Value != "-" && row.Label != RuleRows.TargetLabel)
+			.. RuleRows.Shown(setup)
 		];
 	}
 
@@ -2074,7 +2074,7 @@ public class PlayPage
 	private static void DrawRandomLevels(ImGui gui, RunSettings settings)
 	{
 		settings.Pool = Choice(gui, "Pool", settings.Pool, Preset.Pool, _pools, PoolName,
-			$"{GamemodeRules.Levels(settings)}");
+			UiCardText.Plain(GamemodeRules.Levels(settings)));
 		DrawRows(gui, settings, settings.Pool == LevelPool.Unbeaten, rules => rules.UnbeatenMedal = Choice(gui,
 			"Unbeaten Medal", rules.UnbeatenMedal, Preset.UnbeatenMedal, RunSettings.UnbeatenMedals, MedalChoiceName,
 			MedalPicture, "The medal nobody has yet. The slower the medal, the rarer such a level."));
@@ -2083,7 +2083,7 @@ public class PlayPage
 			MedalPicture, "The medal somebody already has, so you know it can be done."));
 		settings.RejectDuplicateLevels = !Choice(gui, "Repeats", !settings.RejectDuplicateLevels,
 			!Preset.RejectDuplicateLevels, _yesNo, allowed => allowed ? "Allowed" : "Never",
-			"Allowed: a level may come up again in the same run. Never: every level of a run is "
+			"Allowed: a level may come up again in the same hunt. Never: every level of a hunt is "
 			+ "a new one.");
 		DrawRows(gui, settings, !settings.Multiplayer, rules => DrawRerolls(gui, rules));
 	}
@@ -2103,7 +2103,7 @@ public class PlayPage
 		RoomyRow(gui, false, () => DrawPlaylistButton(gui, _appliedPlaylist));
 		DrawOrder(gui, settings);
 		settings.PlaylistEnd = Choice(gui, "Playlist End", settings.PlaylistEnd, Preset.PlaylistEnd, _playlistEnds,
-			PlaylistEndName, $"{GamemodeRules.PlaylistThrough(settings)}");
+			PlaylistEndName, GamemodeRules.PlaylistThrough(settings));
 	}
 
 	/// <summary>The medal that takes a level, and how many attempts it gives.</summary>
@@ -2249,7 +2249,7 @@ public class PlayPage
 	{
 		int goal = RunSettings.LadderIndex(settings.Goal);
 		List<int> steps = Enumerable.Range(0, RunSettings.Ladder.Length - goal).ToList();
-		string skips = string.Join(" ", GamemodeRules.Skips(settings));
+		string skips = UiCardText.Plain(string.Join(" ", GamemodeRules.Skips(settings)));
 
 		settings.FreeSkips = Number(gui, "Free Skips", RuleNumbers.FreeSkips, settings.FreeSkips, Preset.FreeSkips,
 			RuleCode.FreeSkipCounts, count => count.ToString(), $"The skips the hunt starts with that cost no time. {skips}");
@@ -2422,7 +2422,7 @@ public class PlayPage
 			TimedPreset.DurationMs / 60000, RuleCode.ClockMinutes, MinutesName,
 			"How long the hunt runs until the clock hits zero.") * 60000;
 		settings.Overtime = Switch(gui, "Overtime", settings.Overtime, Preset.Overtime,
-			"Enabled: when the clock hits zero mid-run, finish under the target to still take it. Disabled: the hunt is over the "
+			"Enabled: when the clock hits zero mid-attempt, finish under the target to still take it. Disabled: the hunt is over the "
 			+ "moment the clock hits zero.");
 		settings.TargetBonusMs = Number(gui, "Time Gain", RuleNumbers.TimeGain, settings.TargetBonusMs / 1000,
 			TimedPreset.TargetBonusMs / 1000, RuleCode.BonusSeconds, seconds => seconds == 0 ? "Off" : SecondsName(seconds),
@@ -2433,7 +2433,7 @@ public class PlayPage
 	/// <summary>What a skip costs: a fixed time, and on top a medal's time on the level or a share of the clock.</summary>
 	private static void DrawPenalty(ImGui gui, RunSettings settings)
 	{
-		string cost = string.Join(" ", GamemodeRules.Skips(settings));
+		string cost = UiCardText.Plain(string.Join(" ", GamemodeRules.Skips(settings)));
 
 		settings.PenaltyTimeMs = Number(gui, "Skip Penalty", RuleNumbers.Penalty, settings.PenaltyTimeMs / 1000,
 			TimedPreset.PenaltyTimeMs / 1000, RuleCode.PenaltySeconds,
@@ -2466,7 +2466,8 @@ public class PlayPage
 	private static void DrawBonus(ImGui gui, RunSettings settings)
 	{
 		settings.BonusMedal = Choice(gui, "Time Gain Medal", settings.BonusMedal, Preset.BonusMedal, RunSettings.Ladder,
-			MedalChoiceName, MedalPicture, $"The medal that puts the time back. {GamemodeRules.Bonus(settings)}");
+			MedalChoiceName, MedalPicture,
+			UiCardText.Plain($"The medal that puts the time back. {GamemodeRules.Bonus(settings)}"));
 
 		int start = settings.DurationMs / 60000;
 		int cap = Number(gui, "Max Time on Clock", RuleNumbers.TimeCap, settings.ClockCapMs / 60000, Preset.ClockCapMs / 60000,
@@ -2679,7 +2680,7 @@ public class PlayPage
 	{
 		setup.ShufflePlaylist = Choice(gui, "Order", setup.ShufflePlaylist, Preset.ShufflePlaylist, _yesNo,
 			shuffled => shuffled ? "Random" : "Playlist order",
-			"Playlist order: the levels come as the playlist lists them. Random: shuffled anew for every run.");
+			"Playlist order: the levels come as the playlist lists them. Random: shuffled anew for every hunt.");
 	}
 
 	private void ApplyPlaylist(RunSettings setup)

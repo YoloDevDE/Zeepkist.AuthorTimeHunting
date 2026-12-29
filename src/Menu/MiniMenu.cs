@@ -15,7 +15,7 @@ namespace AuthorTimeHunting.Menu;
 
 /// <summary>
 ///     The ATH Menu in a window that leaves the level in view: the same pages as tabs, opened from the menu bar. The
-///     Run Recap is shown in it too, and its Back leads here.
+///     Hunt Recap is shown in it too, and its Back leads here.
 /// </summary>
 public class MiniMenu : IZeepGUIDrawer
 {

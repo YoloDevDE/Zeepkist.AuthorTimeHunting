@@ -5,7 +5,7 @@ using Color = UnityEngine.Color;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
-/// <summary>The level's attempts are used up without its target: ATH skips it, at the price any skip has.</summary>
+/// <summary>The level's attempts are used up without its target: ATH skips it, for free with the consolation medal.</summary>
 public class StateAthLevelLost(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
 	public override void Enter()
@@ -16,12 +16,23 @@ public class StateAthLevelLost(AthPlayingController phase) : AthState(phase, pha
 		}
 
 		Logger.LogInfo($"StateAthLevelLost: Out of attempts after {AthController.Ctx.CurrentLevel.Attempt}.");
-		RunMessage.Show("Level Lost", Color.Style.Status.Bad);
+		AnnounceLoss();
 		phase.MoveOn();
 	}
 
 	public override void OnRoundEnded()
 	{
 		phase.Skip();
+	}
+
+	/// <summary>With the consolation medal nothing is lost, and the skip says so itself.</summary>
+	private void AnnounceLoss()
+	{
+		if (AthController.Ctx.CurrentLevel.SecondAcquired)
+		{
+			return;
+		}
+
+		RunMessage.Show("Level Lost", Color.Style.Status.Bad);
 	}
 }

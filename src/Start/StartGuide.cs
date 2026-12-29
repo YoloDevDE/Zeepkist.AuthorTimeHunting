@@ -1,44 +1,56 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.History;
+using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
+using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
 
 namespace AuthorTimeHunting.Start;
 
 /// <summary>
-///     The Start Window's tutorial to a mode, a page at a time like a board game's rulebook: the object of the hunt,
-///     how a level works, what to do when one is too hard, how to skip, and the special rules. An overview sums it up
-///     on the page that starts the hunt.
+///     The Start Window's tutorial to a mode, a page at a time like a board game's rulebook: first what a hunt is,
+///     then its levels, its target, how a level is won or lost, the clock, the skips and the pause menu. An overview
+///     sums it up on the page that starts the hunt.
 /// </summary>
 public class StartGuide
 {
-	/// <summary>Heights in lines: a page's title, a card's name row, the chain of skips.</summary>
-	private const float _titleLines = 0.9f;
+	/// <summary>Heights in lines: a page's banner, a card's name row, a row of rule tiles.</summary>
+	private const float _titleLines = 1.5f;
 
-	private const float _nameLines = 0.7f;
-	private const float _chainLines = 1f;
+	private const float _nameLines = 0.95f;
+	private const float _ruleLines = 1.4f;
+
+	/// <summary>How tall a screenshot is, in lines.</summary>
+	private const float _pictureLines = 7f;
 
 	/// <summary>The room under every block, and between two rows of cards, in lines.</summary>
 	private const float _blockGapLines = 0.3f;
 
 	private const float _cardGapLines = 0.25f;
 
+	/// <summary>How many rule tiles stand side by side on the start page.</summary>
+	private const int _ruleColumns = 3;
+
+	/// <summary>Where the page about the clock is, which a hunt without one leaves out.</summary>
+	private const int _timerPage = 4;
+
 	/// <summary>Sizes as a multiple of the theme's text.</summary>
-	private const float _titleSize = 0.85f;
+	private const float _titleSize = 1.3f;
 
 	private const float _nameSize = 1f;
-	private const float _bodySize = 0.95f;
-	private const float _cardSize = 0.85f;
+	private const float _leadSize = 1.25f;
+	private const float _bodySize = 1f;
+	private const float _cardSize = 0.95f;
 	private const float _costSize = 0.75f;
 
 	/// <summary>The room inside a card, as a share of a line.</summary>
 	private const float _padShare = 0.2f;
-
-	/// <summary>How wide the colored stripe down a card's left edge is, as a share of a line.</summary>
-	private const float _stripeShare = 0.08f;
 
 	/// <summary>The skip that ends the hunt.</summary>
 	private const string _finalSkip = "Final Skip";
@@ -48,194 +60,243 @@ public class StartGuide
 	/// <summary>Each keyword's look on the HUD - its color, and its medal where it names one.</summary>
 	private readonly Dictionary<string, UiKeyword> _palette;
 
+	/// <summary>The rules the start page shows as tiles.</summary>
+	private readonly List<ReportRow> _rules;
+
 	private readonly RunSettings _settings;
 
-	/// <summary>The tallest page measured last, and the width and line it was measured at: words are measured once.</summary>
-	private float _measured;
-
+	/// <summary>The width and line the pages were measured at: words are measured once.</summary>
 	private float _measuredLine;
+
 	private float _measuredWidth;
 
-	public StartGuide(RunSettings settings, string description, MedalArt medals)
+	/// <summary>How tall each page of the tutorial is, in lines.</summary>
+	private float[] _pageLines = [];
+
+	private float _tallestPage;
+
+	public StartGuide(RunSettings settings, string description, MedalArt medals, Texture2D pauseMenu)
 	{
 		_medals = medals;
 		_settings = settings;
 		_palette = Palette(settings, medals);
-		Tutorial = Pages(settings);
-		Overview = new GuidePage("AT A GLANCE", UiIcon.Flag, Color.Zeepkist.Medal.AuthorText,
-		[
-			GuideBlock.Paragraph(description),
-			GuideBlock.Cards(Loop(settings), 3),
-			GuideBlock.Paragraph(RulebookText.Clock(settings))
-		]);
-		Ready = new GuidePage("ARE YOU READY?", UiIcon.Check, Color.Style.Status.Positive,
-		[
-			GuideBlock.Paragraph("That is the whole hunt. Press Ready for the window that starts it: the first level, "
-			                     + "and Start once you want the clock to run.")
-		]);
+		Tutorial = Pages(settings, pauseMenu);
+		_rules = RuleRows.Shown(settings);
+		Overview = new GuidePage("TARGET: " + RuleRows.Target(settings).ToUpperInvariant(), UiIcon.Flag,
+			MedalColours.Of(settings.Goal), [GuideBlock.Paragraph(description)]);
 	}
 
-	/// <summary>The tutorial's pages, in order.</summary>
+	/// <summary>The tutorial's pages, in order. The last one asks whether you are ready.</summary>
 	public GuidePage[] Tutorial { get; }
 
-	/// <summary>The page that starts the hunt: the mode in a sentence, the loop, the clock.</summary>
+	/// <summary>The page that starts the hunt: its target and the mode in a sentence, over the rules as tiles.</summary>
 	public GuidePage Overview { get; }
 
-	/// <summary>The tutorial's last page, which asks whether you are ready.</summary>
-	public GuidePage Ready { get; }
-
-	/// <summary>
-	///     How tall the tallest page comes out at <paramref name="width" />, in lines of <paramref name="line" />, so
-	///     the window keeps its size from page to page.
-	/// </summary>
-	public float Lines(ImGui gui, float width, float line)
+	/// <summary>How tall the tutorial's tallest page comes out at <paramref name="width" />, in lines: every page gets that room.</summary>
+	public float TutorialLines(ImGui gui, float width, float line)
 	{
 		if (Mathf.Approximately(width, _measuredWidth) && Mathf.Approximately(line, _measuredLine))
 		{
-			return _measured;
+			return _tallestPage;
 		}
 
 		_measuredWidth = width;
 		_measuredLine = line;
-		_measured = PageLines(gui, Overview, width, line);
+		_pageLines = Tutorial.Select(page => PageLines(gui, page, width, line)).ToArray();
+		_tallestPage = _pageLines.Max();
 
-		foreach (GuidePage page in Tutorial)
-		{
-			_measured = Mathf.Max(_measured, PageLines(gui, page, width, line));
-		}
-
-		return _measured;
+		return _tallestPage;
 	}
 
 	/// <summary>How tall the overview comes out at <paramref name="width" />, in lines: the start page's middle.</summary>
 	public float OverviewLines(ImGui gui, float width, float line)
 	{
-		return PageLines(gui, Overview, width, line);
+		return PageLines(gui, Overview, width, line) + RuleTiles.Rows(_rules.Count, _ruleColumns) * _ruleLines;
 	}
 
-	public void Draw(ImGui gui, UiColumn body, float line, GuidePage page)
+	/// <summary>The start page's middle. A hop runs along its tiles from <paramref name="since" /> on.</summary>
+	public void DrawOverview(ImGui gui, UiColumn body, float line, float since)
 	{
-		Title(gui, body, page);
-
-		foreach (GuideBlock block in page.Blocks)
-		{
-			DrawBlock(gui, body, line, block);
-			body.Space(_blockGapLines);
-		}
+		Title(gui, body, Overview,
+			square => UiWidgets.Medal(gui, square, _medals.Of(_settings.Goal), Overview.Colour));
+		DrawBlocks(gui, body, line, Overview);
+		RuleTiles.DrawAll(gui, body.Row(RuleTiles.Rows(_rules.Count, _ruleColumns) * _ruleLines), _rules, _settings,
+			_ruleColumns, since);
 	}
 
-	private static GuidePage[] Pages(RunSettings settings)
+	/// <summary>A page of the tutorial: its banner on top, the rest in the middle of the room the tallest page needs.</summary>
+	public void Draw(ImGui gui, UiColumn body, float line, int index)
+	{
+		GuidePage page = Tutorial[index];
+
+		Title(gui, body, page, square => UiIcons.Draw(gui, square, page.Icon, page.Colour));
+		body.Space((_tallestPage - _pageLines[index]) * 0.5f);
+		DrawBlocks(gui, body, line, page);
+	}
+
+	private static GuidePage[] Pages(RunSettings settings, Texture2D pauseMenu)
 	{
 		List<GuidePage> pages =
 		[
-			new("OBJECT OF THE HUNT", UiIcon.Flag, Color.Zeepkist.Medal.AuthorText,
-				[GuideBlock.Cards(Objects(settings), 3)]),
-			new("WHEN THE CLOCK RUNS", UiIcon.Stopwatch, Color.Style.Status.Good, ClockRules(settings)),
-			new("HOW A LEVEL WORKS", UiIcon.Play, Color.Style.Text.LevelName,
-				[GuideBlock.Cards(Steps(settings), 3), GuideBlock.Example(RulebookText.LevelExample(settings))]),
-			new("WHEN A LEVEL IS TOO HARD", UiIcon.Warning, Color.Style.Status.Warning, TooHard(settings)),
-			new("HOW TO SKIP", UiIcon.Skip, Color.Style.Action.Skip,
-				[GuideBlock.Paragraph(RulebookText.SkipWays()), GuideBlock.Cards(Ways(), 3)]),
-			new("SPECIAL RULES", UiIcon.Info, Color.Style.Text.Strong, [GuideBlock.Cards(Specials(settings), 2)])
+			new("WELCOME TO AUTHOR TIME HUNTING", UiIcon.Flag, Color.Zeepkist.Medal.AuthorText,
+			[
+				GuideBlock.Lead(RulebookText.Goal(settings)), GuideBlock.Cards(Parameters(settings)),
+				GuideBlock.Paragraph(RulebookText.Flow(settings))
+			]),
+			new("THE LEVELS", settings.RandomPlaylist ? UiIcon.Dice : UiIcon.Playlist, Color.Style.Text.LevelName,
+				[GuideBlock.Paragraph(RulebookText.Source(settings)), GuideBlock.Cards(Levels(settings))], HudSpot.LevelCard),
+			new("YOUR TARGET", UiIcon.Bullseye, MedalColours.Of(settings.Goal), Winning(settings), HudSpot.Target),
+			new("WIN OR LOSE", UiIcon.Trophy, Color.Style.Status.Positive,
+				[GuideBlock.Cards(Outcomes(settings)), GuideBlock.Example(RulebookText.ScoreExample(settings))],
+				HudSpot.Score),
+			new("THE TIMER", UiIcon.Alarm, Color.Style.Status.Bad, Timer(settings), HudSpot.Timer),
+			new("WHEN A LEVEL IS TOO HARD", UiIcon.Skip, Color.Style.Status.Overtime,
+				[GuideBlock.Paragraph(RulebookText.SkipIntro(settings)), GuideBlock.Cards(Skips(settings))],
+				HudSpot.Skip),
+			new("BROKEN LEVELS", UiIcon.Warning, Color.Style.Status.Close,
+			[
+				GuideBlock.Paragraph(RulebookText.BrokenIntro()), GuideBlock.Cards(BrokenLevels()),
+				GuideBlock.Paragraph(RulebookText.BrokenResult(settings))
+			], HudSpot.Broken),
+			new("THE PAUSE MENU", UiIcon.Pause, Color.Style.Status.FreeSkip, Menus(pauseMenu)),
+			new("ARE YOU READY?", UiIcon.Check, Color.Style.Status.Positive,
+			[
+				GuideBlock.Lead("That is all you need to know."), GuideBlock.Cards(Parameters(settings)),
+				GuideBlock.Paragraph("Press Ready to see your first level, and Start once you want to go.")
+			])
 		];
 
 		if (!settings.Timed)
 		{
-			pages.RemoveAt(1);
+			pages.RemoveAt(_timerPage);
 		}
 
 		return pages.ToArray();
 	}
 
-	/// <summary>When the clock runs and when it stops, with an example of the stop most people do not expect.</summary>
-	private static GuideBlock[] ClockRules(RunSettings settings)
+	/// <summary>What makes this hunt: its target, its time and its levels.</summary>
+	private static GuideEntry[] Parameters(RunSettings settings)
+	{
+		string clock = settings.Timed ? RulebookText.Timer(settings.DurationMs) : "No Clock";
+		Color32 colour = settings.Timed ? Color.Style.Status.Bad : Color.Style.Status.Good;
+
+		return
+		[
+			Card(SkipKind.Author, UiIcon.None, RunSettings.NameOf(settings.Goal), "Your **target** on every level.",
+				MedalColours.Of(settings.Goal)),
+			Card(SkipKind.None, UiIcon.Alarm, clock, RulebookText.ClockRole(settings), colour),
+			Card(SkipKind.None, settings.RandomPlaylist ? UiIcon.Dice : UiIcon.Playlist,
+				settings.RandomPlaylist ? "Random Levels" : "Set Playlist", RulebookText.LevelsRole(settings),
+				Color.Style.Text.LevelName)
+		];
+	}
+
+	/// <summary>What to know about the levels: of a playlist its order and end, else which ones, how long, how often.</summary>
+	private static GuideEntry[] Levels(RunSettings settings)
+	{
+		if (!settings.RandomPlaylist)
+		{
+			return
+			[
+				Card(SkipKind.None, UiIcon.Playlist, settings.ShufflePlaylist ? "Random Order" : "In Order",
+					RulebookText.PlaylistOrder(settings), Color.Style.Text.LevelName),
+				Card(SkipKind.None, UiIcon.Flag, "At the End", GamemodeRules.PlaylistThrough(settings),
+					Color.Style.Status.Overtime)
+			];
+		}
+
+		string pool = RulebookText.Pool(settings);
+		string rerolls = GamemodeRules.Rerolls(settings);
+		List<GuideEntry> cards =
+			[Card(SkipKind.None, UiIcon.Stopwatch, "Short Levels", RulebookText.Length(), Color.Style.Status.Positive)];
+
+		if (pool != null)
+		{
+			cards.Insert(0, Card(SkipKind.None, UiIcon.Compass, "Special Levels", pool, Color.Style.Tier.Mythic));
+		}
+
+		if (settings.RejectDuplicateLevels)
+		{
+			cards.Add(Card(SkipKind.None, UiIcon.Repeat, "No Repeats", "No level comes up **twice** in a hunt.",
+				Color.Style.Tier.Epic));
+		}
+
+		if (rerolls != null)
+		{
+			cards.Add(Card(SkipKind.None, UiIcon.Restart, "First Level", rerolls, Color.Style.Status.FreeSkip));
+		}
+
+		return cards.ToArray();
+	}
+
+	/// <summary>What a target is, the one of this hunt, how often you may try, and an example.</summary>
+	private static GuideBlock[] Winning(RunSettings settings)
 	{
 		GuideEntry[] cards =
 		[
-			Card(SkipKind.None, UiIcon.Play, "Runs", RulebookText.ClockRuns(), Color.Style.Status.Good),
-			Card(SkipKind.None, UiIcon.Pause, "Stops", RulebookText.ClockStops(settings), Color.Style.Action.Pause)
-		];
-
-		return [GuideBlock.Cards(cards, 2), GuideBlock.Example(RulebookText.ClockExample(settings))];
-	}
-
-	/// <summary>The goal, the target that wins a level, and the clock.</summary>
-	private static GuideEntry[] Objects(RunSettings settings)
-	{
-		return
-		[
-			Card(SkipKind.None, UiIcon.Flag, "Goal", RulebookText.Goal(settings), Color.Zeepkist.Medal.AuthorText),
 			Card(SkipKind.Author, UiIcon.None, RunSettings.NameOf(settings.Goal), RulebookText.Target(settings),
-				Color.Zeepkist.Medal.AuthorText),
-			Card(SkipKind.None, UiIcon.Stopwatch, "Clock", RulebookText.Clock(settings), Color.Style.Status.Good)
+				MedalColours.Of(settings.Goal)),
+			Card(SkipKind.None, UiIcon.Restart, "Attempts", RulebookText.Attempts(settings), Color.Style.Text.LevelName)
+		];
+
+		return
+		[
+			GuideBlock.Paragraph(RulebookText.Targets(settings)), GuideBlock.Cards(cards),
+			GuideBlock.Example(RulebookText.LevelExample(settings))
 		];
 	}
 
-	/// <summary>A level in three steps: where it comes from, how it is won, what comes next.</summary>
-	private static GuideEntry[] Steps(RunSettings settings)
+	/// <summary>The two ways a level ends, and what brings the next one.</summary>
+	private static GuideEntry[] Outcomes(RunSettings settings)
 	{
 		return
 		[
-			Card(SkipKind.None, UiIcon.Play, "1  Drive", RulebookText.Source(settings), Color.Style.Text.LevelName),
-			Card(SkipKind.Author, UiIcon.None, "2  Win", RulebookText.Attempts(settings),
-				Color.Zeepkist.Medal.AuthorText),
-			Card(SkipKind.None, UiIcon.Skip, "3  Next Level", RulebookText.Next(settings), Color.Style.Status.Positive)
+			Card(SkipKind.None, UiIcon.Check, "Won", RulebookText.Won(), Color.Style.Status.Positive),
+			Card(SkipKind.None, UiIcon.Heartbreak, "Lost", RulebookText.GiveUp(settings), Color.Style.Status.Bad),
+			Card(SkipKind.None, UiIcon.Play, "Next Level",
+				RulebookText.NextLevel(settings, Plugin.Instance.MyConfig.Autoskip.Value), Color.Style.Text.LevelName)
 		];
 	}
 
-	/// <summary>The three steps as names alone, for the overview.</summary>
-	private static GuideEntry[] Loop(RunSettings settings)
+	/// <summary>The timer you play against: when it runs, when it stops and what comes after it.</summary>
+	private static GuideBlock[] Timer(RunSettings settings)
 	{
-		return
+		List<GuideEntry> cards =
 		[
-			Card(SkipKind.None, UiIcon.Play, "Drive", "", Color.Style.Text.LevelName),
-			Card(SkipKind.Author, UiIcon.None, "Beat the " + RunSettings.NameOf(settings.Goal), "",
-				Color.Zeepkist.Medal.AuthorText),
-			Card(SkipKind.None, UiIcon.Skip, "Next Level", "", Color.Style.Status.Positive)
+			Card(SkipKind.None, UiIcon.Play, "Runs", RulebookText.ClockRuns(), Color.Style.Status.Positive),
+			Card(SkipKind.None, UiIcon.Pause, "Stops", RulebookText.ClockStops(settings), Color.Style.Status.Close)
 		];
-	}
+		string overtime = RulebookText.Overtime(settings);
 
-	/// <summary>Why skipping is fine, the chain of skips, why Broken stands apart, the skips, and when one pays.</summary>
-	private static GuideBlock[] TooHard(RunSettings settings)
-	{
-		GuideEntry[] skips = Skips(settings);
-
-		if (!Chained(settings))
+		if (overtime != null)
 		{
-			return [GuideBlock.Paragraph(RulebookText.SkipIntro(settings)), GuideBlock.Cards(skips, 2)];
+			cards.Add(Card(SkipKind.None, UiIcon.Fire, "Overtime", overtime, Color.Style.Status.Overtime));
 		}
 
 		return
 		[
-			GuideBlock.Paragraph(RulebookText.SkipIntro(settings)),
-			GuideBlock.Chain(skips),
-			GuideBlock.Example(RulebookText.BrokenApart()),
-			GuideBlock.Cards(skips, 2),
-			GuideBlock.Example(RulebookText.SkipExample(settings))
+			GuideBlock.Lead(RulebookText.Opponent()), GuideBlock.Paragraph(RulebookText.Clock(settings)),
+			GuideBlock.Cards(cards.ToArray()),
+			GuideBlock.Example(RulebookText.ClockExample(settings))
 		];
 	}
 
 	/// <summary>
-	///     The ways past a level in the order they are used: Broken first, for the exceptions, then the cheapest
-	///     skip to the dearest, and last the Final Skip that ends the hunt. Without a penalty every skip is free, so
-	///     there is Broken and one skip.
+	///     The skips in the order they are used: the cheapest to the dearest, and last the Final Skip that ends the
+	///     hunt. Without a penalty every skip is free, so there is one.
 	/// </summary>
 	private static GuideEntry[] Skips(RunSettings settings)
 	{
-		GuideEntry broken = new(SkipKind.None, UiIcon.Warning, "Broken", RulebookText.Broken(settings), "FREE",
-			Color.Style.Action.Broken);
-
-		if (!Chained(settings))
+		if (!settings.SkipsCost)
 		{
 			return
 			[
-				broken,
 				new GuideEntry(SkipKind.FreeSkip, UiIcon.None, "Skip", RulebookText.AnySkip(), "FREE",
 					Color.Style.Status.FreeSkip)
 			];
 		}
 
-		List<GuideEntry> skips = [broken];
+		List<GuideEntry> skips = [];
 
 		if (settings.HasSkipMedal)
 		{
@@ -250,44 +311,60 @@ public class StartGuide
 		}
 
 		skips.Add(new GuideEntry(SkipKind.Penalty, UiIcon.None, "Penalty Skip", RulebookText.PenaltySkip(settings),
-			"-" + PenaltyText.Short(settings), Color.Style.Status.Penalty));
+			"-" + PenaltyText.Short(settings), Color.Style.Status.Bad));
 		skips.Add(new GuideEntry(SkipKind.EndsRun, UiIcon.None, _finalSkip, RulebookText.FinalSkip(settings), "GAME OVER",
-			Color.Style.Text.Strong));
+			Color.Style.Status.Alert));
 
 		return skips.ToArray();
 	}
 
-	/// <summary>The ways to skip: the chat, the Run Bar, and the pause menu while it has the hunt's buttons.</summary>
-	private static GuideEntry[] Ways()
+	/// <summary>What Broken is for: Kacky and ZDL levels are a rule of play here.</summary>
+	private static GuideEntry[] BrokenLevels()
 	{
-		GuideEntry chat = Card(SkipKind.None, UiIcon.Info, "Chat", RulebookText.ChatSkip(), Color.Style.Text.Strong);
-		GuideEntry runBar = Card(SkipKind.None, UiIcon.Skip, "Run Bar", RulebookText.HudSkip(), Color.Style.Action.Skip);
+		return
+		[
+			Card(SkipKind.None, UiIcon.Cone, "Impossible", "The level **cannot be finished**.", Color.Style.Status.Overtime),
+			Card(SkipKind.None, UiIcon.Thief, "Cheated", "Its author time is **cheated**, so nobody can beat it fairly.",
+				Color.Style.Status.Bad),
+			Card(SkipKind.None, UiIcon.Tornado, "Kacky or ZDL",
+				"Not meant for a hunt. Kacky levels mostly have **Kacky** or **KIZ** in "
+				+ "their name: Kacky in Zeepkist.", Color.Style.Tier.Epic)
+		];
+	}
+
+	/// <summary>How to open the pause menu, a screenshot of it where there is one, and what is on its sides.</summary>
+	private static GuideBlock[] Menus(Texture2D pauseMenu)
+	{
+		GuideBlock intro = GuideBlock.Paragraph(RulebookText.PauseMenu());
+		GuideEntry[] sides = Sides();
+		GuideBlock cards = GuideBlock.Cards(sides);
+
+		if (pauseMenu == null)
+		{
+			return [intro, cards];
+		}
+
+		return [intro, GuideBlock.Screenshot(pauseMenu), cards];
+	}
+
+	/// <summary>The two sides of the pause menu, the hunt's only while the settings show it, and the ways without it.</summary>
+	private static GuideEntry[] Sides()
+	{
+		GuideEntry left = Card(SkipKind.None, UiIcon.Flag, "Left: ATH", RulebookText.MenuLeft(),
+			Color.Zeepkist.Medal.AuthorText);
+		GuideEntry without = Card(SkipKind.None, UiIcon.Info, "Without the Menu", RulebookText.SkipWays(),
+			Color.Style.Status.Positive);
 
 		if (!Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value)
 		{
-			return [chat, runBar];
+			return [left, without];
 		}
 
 		return
 		[
-			chat, runBar,
-			Card(SkipKind.None, UiIcon.Pause, "Pause Menu", RulebookText.MenuSkip(), Color.Style.Action.Pause)
+			left, Card(SkipKind.None, UiIcon.Skip, "Right: Hunt", RulebookText.MenuRight(), Color.Style.Status.FreeSkip),
+			without
 		];
-	}
-
-	/// <summary>Overtime when the mode has it, and the pause.</summary>
-	private static GuideEntry[] Specials(RunSettings settings)
-	{
-		GuideEntry pause = Card(SkipKind.None, UiIcon.Pause, "Pause", RulebookText.Pause(settings),
-			Color.Style.Action.Pause);
-		string overtime = RulebookText.Overtime(settings);
-
-		if (overtime == null)
-		{
-			return [pause];
-		}
-
-		return [Card(SkipKind.None, UiIcon.Stopwatch, "Overtime", overtime, Color.Style.Status.Warning), pause];
 	}
 
 	private static GuideEntry Card(SkipKind skip, UiIcon icon, string name, string text, Color32 colour)
@@ -295,16 +372,12 @@ public class StartGuide
 		return new GuideEntry(skip, icon, name, text, "", colour);
 	}
 
-	/// <summary>Whether skips come in a chain, cheapest first. Without a penalty every skip is free.</summary>
-	private static bool Chained(RunSettings settings)
-	{
-		return settings.SkipsCost;
-	}
-
 	/// <summary>The keywords of the rules, each in the color the HUD shows it in, a medal in front where it names one.</summary>
 	private static Dictionary<string, UiKeyword> Palette(RunSettings settings, MedalArt medals)
 	{
-		UiKeyword goal = new(Color.Zeepkist.Medal.AuthorText, medals.Of(settings.Goal));
+		UiKeyword goal = new(MedalColours.Of(settings.Goal), medals.Of(settings.Goal));
+		UiKeyword clock = Look(Color.Style.Status.Bad);
+		UiKeyword levels = Look(Color.Style.Text.LevelName);
 		UiKeyword free = Look(Color.Style.Status.FreeSkip);
 		UiKeyword penalty = Look(Color.Style.Status.Penalty);
 		UiKeyword broken = Look(Color.Style.Action.Broken);
@@ -321,7 +394,7 @@ public class StartGuide
 			["for free"] = free,
 			["penalty skip"] = penalty,
 			["ends the hunt"] = penalty,
-			["final skip"] = Look(Color.Style.Text.Strong),
+			["final skip"] = Look(Color.Style.Status.Alert),
 			["overtime"] = warning,
 			["drive"] = Look(Color.Style.Status.Good),
 			["respawn"] = Look(Color.Style.Status.Good),
@@ -335,18 +408,31 @@ public class StartGuide
 			["cannot be finished"] = broken,
 			["cheated"] = broken,
 			["kacky"] = broken,
-			["zdl"] = broken,
+			["kiz"] = broken,
 			["skip"] = skip,
 			["/fs"] = skip,
 			["ath skip"] = skip,
 			["get your time back"] = Look(Color.Style.Status.Positive),
 			["ath pause"] = Look(Color.Style.Action.Pause),
-			["00:00"] = warning,
+			["won"] = Look(Color.Style.Status.Positive),
+			["opponent"] = clock,
+			["timer"] = clock,
+			["lose time"] = clock,
+			["00:00"] = clock,
+			["target"] = goal,
+			["targets"] = goal,
+			[RulebookText.RandomLevels] = levels,
+			[RulebookText.SetPlaylist] = levels,
+			[$"'{settings.PlaylistName}'"] = levels,
+			["give up"] = penalty,
+			["start"] = Look(Color.Style.Action.Pause),
+			["escape"] = Look(Color.Style.Action.Pause),
 			["no clock"] = Look(Color.Style.Status.Good)
 		};
 
 		palette[RulebookText.Keyword(settings.Goal)] = goal;
-		palette[RulebookText.Timer(settings.DurationMs)] = Look(Color.Style.Status.Good);
+		palette[RulebookText.Medals(settings.Goal)] = goal;
+		palette[RulebookText.Timer(settings.DurationMs)] = clock;
 		palette[RulebookText.Timer(settings.TargetBonusMs)] = Look(Color.Style.Status.Positive);
 		palette[PenaltyText.Short(settings)] = penalty;
 
@@ -368,17 +454,20 @@ public class StartGuide
 		return gui.Style.Layout.Spacing * 3f;
 	}
 
-	/// <summary>A page's name in its color, its symbol in front.</summary>
-	private static void Title(ImGui gui, UiColumn body, GuidePage page)
+	/// <summary>A page's name on a banner in its color, its symbol big in front.</summary>
+	private static void Title(ImGui gui, UiColumn body, GuidePage page, Action<ImRect> symbol)
 	{
-		ImRect row = body.Row(_titleLines);
-		float size = row.H * 0.75f;
-		ImRect symbol = new(row.X, row.Y + (row.H - size) * 0.5f, size, size);
-		float x = symbol.Right + size * 0.4f;
+		ImRect banner = body.Row(_titleLines - _blockGapLines);
+		float pad = banner.H * 0.14f;
+		float size = banner.H - pad * 2f;
+		ImRect square = new(banner.X + pad * 2f, banner.Y + pad, size, size);
+		float x = square.Right + pad * 2f;
 
-		UiIcons.Draw(gui, symbol, page.Icon, page.Colour);
-		UiText.Draw(gui, page.Title, page.Colour, new ImRect(x, row.Y, row.Right - x, row.H),
+		UiTile.Back(gui, banner, page.Colour, UiTile.BannerTint, banner.H * 0.18f);
+		symbol(square);
+		UiText.Draw(gui, page.Title, Color.Style.Text.Strong, new ImRect(x, banner.Y, banner.Right - x - pad, banner.H),
 			gui.Style.Layout.TextSize * _titleSize, 0f);
+		body.Space(_blockGapLines);
 	}
 
 	/// <summary>What the skip costs, on a dark pill at the right end of its name's row. Nothing for a card without.</summary>
@@ -395,16 +484,6 @@ public class StartGuide
 
 		gui.Canvas.Rect(pill, Color.Style.Surface.Track, height * 0.5f);
 		UiText.Centre(gui, entry.Cost, entry.Colour, pill, size);
-	}
-
-	/// <summary>A muted bracket or arrow of the chain. Returns where the next part starts.</summary>
-	private static float ChainText(ImGui gui, ImRect row, float x, string text, float size)
-	{
-		float width = UiText.Width(gui, text, size);
-
-		UiText.Draw(gui, text, UiText.Muted(gui), new ImRect(x, row.Y, width + size, row.H), size, 0f);
-
-		return x + width;
 	}
 
 	private float PageLines(ImGui gui, GuidePage page, float width, float line)
@@ -424,14 +503,15 @@ public class StartGuide
 		return block.Kind switch
 		{
 			GuideBlockKind.Cards => CardLines(gui, block, width, line),
-			GuideBlockKind.Chain => _chainLines,
-			_ => TextHeight(gui, block.Text, width) / line
+			GuideBlockKind.Screenshot => _pictureLines,
+			GuideBlockKind.Lead => TextHeight(gui, block.Text, width, _leadSize) / line,
+			_ => TextHeight(gui, block.Text, width, _bodySize) / line
 		};
 	}
 
-	private float TextHeight(ImGui gui, string text, float width)
+	private float TextHeight(ImGui gui, string text, float width, float size)
 	{
-		return UiRichText.Height(gui, text, width, gui.Style.Layout.TextSize * _bodySize, _palette);
+		return UiRichText.Height(gui, text, width, gui.Style.Layout.TextSize * size, _palette);
 	}
 
 	/// <summary>Every row of cards, each as tall as its longest rule needs, with the gaps between them.</summary>
@@ -466,6 +546,15 @@ public class StartGuide
 		return _nameLines + (text + pad * 2f) / line;
 	}
 
+	private void DrawBlocks(ImGui gui, UiColumn body, float line, GuidePage page)
+	{
+		foreach (GuideBlock block in page.Blocks)
+		{
+			DrawBlock(gui, body, line, block);
+			body.Space(_blockGapLines);
+		}
+	}
+
 	private void DrawBlock(ImGui gui, UiColumn body, float line, GuideBlock block)
 	{
 		switch (block.Kind)
@@ -473,54 +562,28 @@ public class StartGuide
 			case GuideBlockKind.Cards:
 				DrawCards(gui, body, line, block);
 				break;
-			case GuideBlockKind.Chain:
-				DrawChain(gui, body.Row(_chainLines), block.Entries);
+			case GuideBlockKind.Screenshot:
+				gui.Image(block.Picture, body.Row(_pictureLines), true);
 				break;
 			case GuideBlockKind.Example:
-				DrawText(gui, body, line, block.Text, UiText.Muted(gui));
+				DrawText(gui, body, line, block.Text, UiText.Muted(gui), _bodySize);
+				break;
+			case GuideBlockKind.Lead:
+				DrawText(gui, body, line, block.Text, Color.Style.Text.Strong, _leadSize);
 				break;
 			default:
-				DrawText(gui, body, line, block.Text, UiText.Default(gui));
+				DrawText(gui, body, line, block.Text, UiText.Default(gui), _bodySize);
 				break;
 		}
 	}
 
 	/// <summary>Running text as tall as its lines.</summary>
-	private void DrawText(ImGui gui, UiColumn body, float line, string text, Color32 colour)
+	private void DrawText(ImGui gui, UiColumn body, float line, string text, Color32 colour, float size)
 	{
-		float height = TextHeight(gui, text, body.Width);
+		float height = TextHeight(gui, text, body.Width, size);
 
-		UiRichText.Draw(gui, text, colour, body.Row(height / line), gui.Style.Layout.TextSize * _bodySize, _palette);
-	}
-
-	/// <summary>
-	///     The skips in the order a skip takes them, each as its badge and name with an arrow between: Broken in
-	///     brackets first, then the cheapest to the dearest.
-	/// </summary>
-	private void DrawChain(ImGui gui, ImRect row, GuideEntry[] skips)
-	{
-		float size = gui.Style.Layout.TextSize * _nameSize;
-		float x = ChainText(gui, row, row.X, "(", size);
-
-		x = ChainText(gui, row, ChainLink(gui, row, x, skips[0], size), ")", size);
-
-		for (int index = 1; index < skips.Length; index++)
-		{
-			x = ChainLink(gui, row, ChainText(gui, row, x, "  >  ", size), skips[index], size);
-		}
-	}
-
-	/// <summary>A skip's badge and its name in its color. Returns where the next part starts.</summary>
-	private float ChainLink(ImGui gui, ImRect row, float x, GuideEntry entry, float size)
-	{
-		float badge = row.H * 0.75f;
-		float name = x + badge * 1.25f;
-		float width = UiText.Width(gui, entry.Name, size);
-
-		DrawSymbol(gui, new ImRect(x, row.Y + (row.H - badge) * 0.5f, badge, badge), entry);
-		UiText.Draw(gui, entry.Name, entry.Colour, new ImRect(name, row.Y, width + size, row.H), size, 0f);
-
-		return name + width;
+		UiRichText.Draw(gui, text, colour, body.Row(height / line), gui.Style.Layout.TextSize * size, _palette, UiAlign.Left,
+			false);
 	}
 
 	/// <summary>The cards side by side, row after row.</summary>
@@ -549,7 +612,7 @@ public class StartGuide
 		}
 	}
 
-	/// <summary>The stripe in the card's color, its symbol and name with any cost beside, and its rule under them.</summary>
+	/// <summary>A card: its symbol and name with any cost beside, and its rule under them.</summary>
 	private void DrawCard(ImGui gui, ImRect card, GuideEntry entry, float line)
 	{
 		float pad = line * _padShare;
@@ -559,13 +622,13 @@ public class StartGuide
 		ImRect name = new(x, symbol.Y, card.Right - x - pad, size);
 
 		gui.Canvas.Rect(card, Color.Style.Surface.Tile, pad * 1.5f);
-		gui.Canvas.Rect(new ImRect(card.X, card.Y + pad * 2f, line * _stripeShare, card.H - pad * 4f), entry.Colour);
 		DrawSymbol(gui, symbol, entry);
 
 		UiText.Draw(gui, entry.Name, entry.Colour, name, gui.Style.Layout.TextSize * _nameSize, 0f);
 		DrawCost(gui, name, entry, size * 0.85f);
 		UiRichText.Draw(gui, entry.Effect, UiText.Default(gui), new ImRect(card.X + pad * 2f, card.Y + pad,
-			card.W - pad * 3f, symbol.Y - card.Y - pad * 1.5f), gui.Style.Layout.TextSize * _cardSize, _palette);
+				card.W - pad * 3f, symbol.Y - card.Y - pad * 1.5f), gui.Style.Layout.TextSize * _cardSize, _palette, UiAlign.Left,
+			false);
 	}
 
 	/// <summary>The Skip button's own picture for a skip, the icon otherwise, a dot in the entry's color without either.</summary>

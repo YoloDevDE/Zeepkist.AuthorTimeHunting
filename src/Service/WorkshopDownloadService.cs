@@ -145,7 +145,7 @@ public class WorkshopDownloadService
 		if (!SteamClient.IsValid)
 		{
 			_downloads.Remove(workshopId);
-			Logger.LogInfo($"WorkshopDownloadService: Steam is not up yet, '{levelName}' ({workshopId}) waits.");
+			Logger.LogDebug($"WorkshopDownloadService: Steam is not up yet, '{levelName}' ({workshopId}) waits.");
 
 			return false;
 		}
@@ -169,11 +169,11 @@ public class WorkshopDownloadService
 				return true;
 			}
 
-			Logger.LogInfo($"WorkshopDownloadService: Pre-downloading '{levelName}' ({workshopId}).");
+			Logger.LogDebug($"WorkshopDownloadService: Pre-downloading '{levelName}' ({workshopId}).");
 
 			if (await item.Value.DownloadAsync())
 			{
-				Logger.LogInfo($"WorkshopDownloadService: '{levelName}' ({workshopId}) is ready.");
+				Logger.LogDebug($"WorkshopDownloadService: '{levelName}' ({workshopId}) is ready.");
 				LevelThumbnails.LoadFromFolder(level.UID, levelName, item.Value.Directory);
 
 				return true;

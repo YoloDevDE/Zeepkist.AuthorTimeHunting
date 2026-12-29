@@ -72,7 +72,7 @@ public class StateMasterHunting : MasterState
 		AthMaster.Services.ReplaySaves.Flush();
 		AthMaster.Services.LoadingBackdrop.Uncover();
 		RestoreGameHud();
-		FrogNotification.Info(AthController.Abandoned ? "Run kept - resume it in the ATH menu" : "Hunt stopped");
+		AnnounceEnd();
 		AthMaster.Services.PublishRun(null);
 		AthController.StopTimer();
 		AthController.Dispose();
@@ -118,6 +118,7 @@ public class StateMasterHunting : MasterState
 	public override void OnRestartRequested()
 	{
 		_shuttingDown = true;
+		AthController.Restarted = true;
 
 		if (GameStateObserver.LobbyId != AthMaster.OwnLobbyId)
 		{
@@ -127,7 +128,7 @@ public class StateMasterHunting : MasterState
 		}
 
 		AthMaster.Services.Loading.Show("Restarting the hunt");
-		AthMaster.Services.Loading.ShowWelcome(Gamemode, null);
+		AthMaster.Services.Loading.ShowWelcome(Gamemode);
 		AthMaster.Services.Loading.Reveal();
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, Gamemode, null));
 	}
@@ -185,6 +186,23 @@ public class StateMasterHunting : MasterState
 
 		ChatCommandApi.UnregisterLocalChatCommand(_brokenCommand);
 		_brokenCommand = null;
+	}
+
+	/// <summary>A restart says for itself what became of the hunt.</summary>
+	private void AnnounceEnd()
+	{
+		if (AthController.Restarted)
+		{
+			return;
+		}
+
+		FrogNotification.Info(CanResume() ? "Hunt kept - resume it in the ATH menu" : "Hunt stopped");
+	}
+
+	/// <summary>Not a hunt left in overtime: that is over, and the state after this one says so.</summary>
+	private bool CanResume()
+	{
+		return AthController.Abandoned && !AthMaster.Services.Snapshots.TimeIsUp;
 	}
 
 	private void OnRoundStarted()

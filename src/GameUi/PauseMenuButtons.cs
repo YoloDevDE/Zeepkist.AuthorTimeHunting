@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
@@ -18,10 +19,10 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
-///     ATH's buttons in the game's own pause menu, above Continue, each in its action's color: the ATH Menu when the
-///     settings want it, and during a run the hunt buttons: Autoskip, then Pause, Restart and End Hunt as icons side by side - the
-///     last two act only once held -
-///     then Skip and Broken side by side. Skip shows what it would cost right now. The clock keeps running while the
+///     ATH's buttons on two <see cref="PauseMenuPanel" />s beside the game's pause menu, each in its action's color. Left
+///     what belongs to ATH: the ATH Menu when the settings want it, and Autoskip during a hunt. Right what the hunt can
+///     do now: Skip and Broken, then Pause, Restart and End Hunt as icons - the last two act only once held - over its
+///     <see cref="PauseMenuRules" />. Skip shows what it would cost right now. The clock keeps running while the
 ///     menu is open; Skip and Pause hand that time back, and so do the settings, which open on a break. During a
 ///     break the menu opens over the level's picture, and Pause turns into Resume.
 /// </summary>
@@ -29,19 +30,22 @@ public class PauseMenuButtons
 {
 	private const string _rowName = "ATH Row";
 
+	private const string _athTitle = "ATH";
+
+	private const string _huntTitle = "Hunt";
+
+	/// <summary>How many rows of buttons each panel has with all of them on.</summary>
+	private const int _panelRows = 2;
+
 	/// <summary>What stays empty between the buttons in the row, in the menu's own units.</summary>
 	private const float _gap = 8f;
 
 	/// <summary>How far Autoskip darkens toward black while it is disabled.</summary>
 	private const float _offShade = 0.5f;
 
-	/// <summary>The rows added above Continue, top to bottom.</summary>
-	private readonly List<GameObject> _rows = [];
-
 	private GenericButton _athMenu;
 
-	/// <summary>The row of the ATH Menu button, which has a setting of its own.</summary>
-	private GameObject _athMenuRow;
+	private PauseMenuPanel _athPanel;
 
 	private GenericButton _autoskip;
 
@@ -51,6 +55,10 @@ public class PauseMenuButtons
 	private bool _clockRan;
 
 	private GenericButton _end;
+
+	private PauseMenuPanel _huntPanel;
+
+	private PauseMenuLinks _links;
 
 	/// <summary>The pause menu the buttons were added to. A new scene brings a new one.</summary>
 	private PauseMenuUI _menu;
@@ -66,6 +74,10 @@ public class PauseMenuButtons
 
 	public IHuntRun ActiveRun { get; set; }
 
+	/// <summary>Where the hunt's rules go while the menu shows its buttons, or null.</summary>
+	public RectTransform RulesRoom =>
+		_menu != null && _menu.IsOpen && _huntPanel?.Shown == true ? _huntPanel.Room : null;
+
 	private static bool AutoskipOn => Plugin.Instance.MyConfig.Autoskip.Value != AutoskipMode.Disabled;
 
 	/// <summary>Adds the buttons the first time this menu opens, then shows them as the run stands right now.</summary>
@@ -78,7 +90,7 @@ public class PauseMenuButtons
 		{
 			Add(menu);
 			Refresh();
-			LeaveHiddenButton(menu);
+			StartInMenu(menu);
 			ShowBackdrop(menu);
 		}
 		catch (Exception e)
@@ -131,17 +143,12 @@ public class PauseMenuButtons
 	/// <summary>Takes the buttons out of the pause menu, when ATH is turned off.</summary>
 	public void Dispose()
 	{
-		foreach (GameObject row in _rows)
-		{
-			if (row == null)
-			{
-				continue;
-			}
-
-			Object.Destroy(row);
-		}
-
-		_rows.Clear();
+		_links?.Restore();
+		_athPanel?.Destroy();
+		_huntPanel?.Destroy();
+		_links = null;
+		_athPanel = null;
+		_huntPanel = null;
 		_menu = null;
 	}
 
@@ -156,13 +163,19 @@ public class PauseMenuButtons
 		_menu = menu;
 
 		Transform holder = menu.PhotoModeHolder.transform;
-		Transform anchor = menu.ContinueHolder.transform;
 
-		_athMenu = Above(holder, anchor, "ATH Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenAthMenu);
-		_athMenuRow = _rows[_rows.Count - 1];
-		_autoskip = Above(holder, anchor, AutoskipLabel(), AutoskipIcon(), AutoskipColor(), NextAutoskip);
+		_athPanel = new PauseMenuPanel(menu, _athTitle, PauseMenuPanel.Left, false);
+		_athMenu = OwnRow(holder, "ATH Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenAthMenu);
+		_autoskip = OwnRow(holder, AutoskipLabel(), AutoskipIcon(), AutoskipColor(), NextAutoskip);
 
-		Transform controls = Row(holder, anchor);
+		_huntPanel = new PauseMenuPanel(menu, _huntTitle, PauseMenuPanel.Right, true);
+
+		Transform skips = Row(holder);
+
+		_skip = InRow(holder, skips, "Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
+		_broken = InRow(holder, skips, "Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
+
+		Transform controls = Row(holder);
 
 		_pause = IconInRow(holder, controls, "ATH Pause", UiIcon.Pause, Color.Style.Action.Pause, Pause);
 		_restart = IconInRow(holder, controls, "ATH Restart", UiIcon.Restart, Color.Style.Action.Restart, Restart);
@@ -171,39 +184,37 @@ public class PauseMenuButtons
 		HoldButton.Add(_restart, "Hold Restart to restart the hunt", Restart);
 		HoldButton.Add(_end, "Hold End to end the hunt", End);
 
-		Transform skips = Row(holder, anchor);
-
-		_skip = InRow(holder, skips, "ATH Skip", UiIcon.Skip, Color.Style.Action.Skip, Skip);
-		_broken = InRow(holder, skips, "ATH Broken", UiIcon.Warning, Color.Style.Action.Broken, Broken);
-
-		Link(menu.ContinueButton, [_athMenu, _autoskip, _pause, _skip]);
-		LinkRow([_pause, _restart, _end], _autoskip, _skip);
-		LinkRow([_skip, _broken], _pause, menu.ContinueButton);
+		_links = new PauseMenuLinks(menu, _athPanel, _huntPanel);
+		_athPanel.Fit(_panelRows);
+		_huntPanel.Fit(_panelRows);
 		ClearLabels([_skip, _broken, _autoskip, _athMenu]);
-		Report(anchor);
 	}
 
-	/// <summary>
-	///     The ATH Menu as its setting says. The run's rows only during a run, photo mode too, each button only clickable
-	///     when its action makes sense right now.
-	/// </summary>
+	/// <summary>The ATH Menu as its setting says, everything else only during a hunt, photo mode too.</summary>
 	private void Refresh()
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
 		bool visible = view != null && Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value;
 
-		foreach (GameObject row in _rows)
+		if (visible)
 		{
-			row.SetActive(visible);
+			ShowHunt(view);
 		}
 
-		_athMenuRow.SetActive(ShowsAthMenu(view != null));
+		ShowRow(_athMenu, ShowsAthMenu(view != null));
+		ShowRow(_autoskip, visible);
 
-		if (!visible)
-		{
-			return;
-		}
+		List<List<GenericButton>> left = AthRows();
+		List<List<GenericButton>> right = visible ? [[_skip, _broken], [_pause, _restart, _end]] : [];
 
+		_athPanel.Show(left.Count);
+		_huntPanel.Show(right.Count);
+		_links.Link(left, right);
+	}
+
+	/// <summary>Each of the hunt's buttons only clickable when its action makes sense right now.</summary>
+	private void ShowHunt(RunHudView view)
+	{
 		_skip.disabled = !ControlPanel.CanSkip(view);
 		_broken.disabled = !ControlPanel.Counting(view);
 		_pause.disabled = !view.Paused && !CanPause(view);
@@ -215,7 +226,26 @@ public class PauseMenuButtons
 		ShowSkip(view);
 	}
 
-	/// <summary>Never on a level tested from the editor: there, one step up from Continue goes back to the editor.</summary>
+	/// <summary>The rows of the left panel that are on, one button each.</summary>
+	private List<List<GenericButton>> AthRows()
+	{
+		List<List<GenericButton>> rows = [[_athMenu], [_autoskip]];
+
+		return rows.Where(row => RowOf(row[0]).activeSelf).ToList();
+	}
+
+	private static void ShowRow(GenericButton button, bool on)
+	{
+		RowOf(button).SetActive(on);
+	}
+
+	/// <summary>The holder a button that has its row to itself sits in.</summary>
+	private static GameObject RowOf(GenericButton button)
+	{
+		return button.transform.parent.gameObject;
+	}
+
+	/// <summary>Never on a level tested from the editor.</summary>
 	private bool ShowsAthMenu(bool hunting)
 	{
 		bool online = GameStateObserver.IsInOnlineLobby;
@@ -230,12 +260,22 @@ public class PauseMenuButtons
 		};
 	}
 
-	/// <summary>The game selects the last used button again, which may be one that has been hidden since.</summary>
-	private static void LeaveHiddenButton(PauseMenuUI menu)
+	/// <summary>
+	///     The game selects the last used button again. The menu always opens on one of its own, never on a panel or
+	///     on one that has been hidden since.
+	/// </summary>
+	private void StartInMenu(PauseMenuUI menu)
 	{
 		GenericNavigator navigator = menu.GetComponentInChildren<GenericNavigator>();
 
-		if (navigator == null || navigator.currentButton.gameObject.activeInHierarchy)
+		if (navigator == null)
+		{
+			return;
+		}
+
+		GenericButton current = navigator.currentButton;
+
+		if (current.gameObject.activeInHierarchy && !_athPanel.Holds(current) && !_huntPanel.Holds(current))
 		{
 			return;
 		}
@@ -243,31 +283,24 @@ public class PauseMenuButtons
 		navigator.GoToNewButton(menu.ContinueButton);
 	}
 
-	/// <summary>
-	///     A copy of Photo Mode's holder right above Continue, under the rows added before it. Being a copy, the
-	///     menu's layout gives it the same height as every other row.
-	/// </summary>
-	private GenericButton Above(Transform holder, Transform anchor, string label, UiIcon icon, Color colour,
-		UnityAction click)
+	/// <summary>A copy of Photo Mode's holder as a row of its own on the left panel, under the rows added before it.</summary>
+	private GenericButton OwnRow(Transform holder, string label, UiIcon icon, Color colour, UnityAction click)
 	{
-		GameObject copy = Object.Instantiate(holder.gameObject, holder.parent);
+		GameObject copy = Object.Instantiate(holder.gameObject, _athPanel.Rows);
 
-		Place(copy.transform, anchor);
+		copy.SetActive(true);
 
 		return Dress(copy, label, icon, colour, click);
 	}
 
-	/// <summary>
-	///     An emptied copy of Photo Mode's holder right above Continue, so it is as tall as the others, laying its
-	///     buttons side by side with equal widths.
-	/// </summary>
-	private Transform Row(Transform holder, Transform anchor)
+	/// <summary>An emptied copy of Photo Mode's holder on the right panel, laying its buttons side by side with equal widths.</summary>
+	private Transform Row(Transform holder)
 	{
-		GameObject row = Object.Instantiate(holder.gameObject, holder.parent);
+		GameObject row = Object.Instantiate(holder.gameObject, _huntPanel.Rows);
 
 		row.name = _rowName;
 		Empty(row.transform);
-		Place(row.transform, anchor);
+		row.SetActive(true);
 
 		HorizontalLayoutGroup layout = row.GetComponent<HorizontalLayoutGroup>();
 
@@ -305,13 +338,6 @@ public class PauseMenuButtons
 		GameButtons.IconOnly(button, icon);
 
 		return button;
-	}
-
-	/// <summary>Right above Continue, which every row before it pushed down, so the rows keep their order.</summary>
-	private void Place(Transform row, Transform anchor)
-	{
-		row.SetSiblingIndex(anchor.GetSiblingIndex());
-		_rows.Add(row.gameObject);
 	}
 
 	private static void Empty(Transform row)
@@ -368,62 +394,6 @@ public class PauseMenuButtons
 		}
 	}
 
-	/// <summary>
-	///     Up from Continue runs through the new rows to whatever came before it; each row is entered through its
-	///     first button. The game's navigator steps over hidden buttons along the same direction, so the chain also
-	///     holds outside a run.
-	/// </summary>
-	private static void Link(GenericButton continueButton, List<GenericButton> column)
-	{
-		GenericButton above = continueButton.up;
-		GenericButton last = column[column.Count - 1];
-
-		Chain(column);
-		column[0].up = above;
-		last.down = continueButton;
-		continueButton.up = last;
-
-		if (above == null || above.down != continueButton)
-		{
-			return;
-		}
-
-		above.down = column[0];
-	}
-
-	private static void Chain(List<GenericButton> column)
-	{
-		for (int i = 1; i < column.Count; i++)
-		{
-			column[i - 1].down = column[i];
-			column[i].up = column[i - 1];
-		}
-	}
-
-	/// <summary>Left and right within a row, and up and down out of it from every one of its buttons.</summary>
-	private static void LinkRow(List<GenericButton> row, GenericButton above, GenericButton below)
-	{
-		for (int i = 0; i < row.Count; i++)
-		{
-			row[i].up = above;
-			row[i].down = below;
-			row[i].left = i > 0 ? row[i - 1] : null;
-			row[i].right = i < row.Count - 1 ? row[i + 1] : null;
-		}
-	}
-
-	/// <summary>The pause menu's layout lives in the scene, not in code: this says once how it took the new rows.</summary>
-	private static void Report(Transform holder)
-	{
-		Transform panel = holder.parent;
-		LayoutGroup layout = panel.GetComponent<LayoutGroup>();
-
-		Logger.LogDebug($"PauseMenuButtons: Continue's holder '{holder.name}' is row {holder.GetSiblingIndex()} "
-		                + $"of {panel.childCount} in '{panel.name}', "
-		                + $"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, "
-		                + $"with {holder.childCount} children.");
-	}
-
 	private void ShowAutoskip()
 	{
 		GameButtons.Label(_autoskip, AutoskipLabel());
@@ -443,7 +413,7 @@ public class PauseMenuButtons
 		return AutoskipOn ? on : Color.Lerp(on, Color.black, _offShade);
 	}
 
-	/// <summary>What the skip costs right now, in the color the Run Bar gives that price.</summary>
+	/// <summary>What the skip costs right now, in the color the Hunt Bar gives that price.</summary>
 	private void ShowSkip(RunHudView view)
 	{
 		GameButtons.Label(_skip, $"{view.SkipLabel}: {view.NextSkip}");

@@ -73,7 +73,7 @@ public class StateCommunityLoading(CommunityController controller, OnlineZeeplev
 		if (_skippedAt == null || Community.Ctx.WasPlayed(loaded.UID)
 		                       || !Plugin.Instance.MyConfig.CountManualLevels.Value)
 		{
-			Logger.LogInfo($"StateCommunityLoading: Waiting on for '{level.Name}', not '{loaded.Name}'.");
+			Logger.LogDebug($"StateCommunityLoading: Waiting on for '{level.Name}', not '{loaded.Name}'.");
 			return;
 		}
 

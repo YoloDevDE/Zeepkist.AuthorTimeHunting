@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
@@ -20,6 +22,9 @@ public class RunSnapshotService
 
 	private readonly IModStorage _storage;
 
+	/// <summary>The last write, done beside the game so it never holds up a frame.</summary>
+	private Task _writing = Task.CompletedTask;
+
 	public RunSnapshotService(IModStorage storage)
 	{
 		_storage = storage;
@@ -36,7 +41,13 @@ public class RunSnapshotService
 	/// <summary>The run left behind, or null when there is none.</summary>
 	public RunSnapshot Saved { get; private set; }
 
-	/// <summary>Writes the run as it stands. A run with nothing played yet is not worth a resume.</summary>
+	/// <summary>
+	///     The run left behind had no time left: it was in overtime, its last chance. Leaving ends it, so it cannot be
+	///     resumed.
+	/// </summary>
+	public bool TimeIsUp => Saved != null && Saved.Settings.Timed && Saved.ClockMs <= 0d;
+
+	/// <summary>Writes the run as it stands, in the background. A run with nothing played yet is not worth a resume.</summary>
 	public void Keep(AthController run)
 	{
 		RunSnapshot snapshot = Build(run);
@@ -47,12 +58,20 @@ public class RunSnapshotService
 		}
 
 		Saved = snapshot;
-		_storage.SaveToJson(_name, snapshot);
+		Flush();
+		_writing = Task.Run(() => _storage.SaveToJson(_name, snapshot));
+	}
+
+	/// <summary>Waits until the last write is on disk: before the file is deleted, or ATH goes.</summary>
+	public void Flush()
+	{
+		_writing.Wait();
 	}
 
 	public void Clear()
 	{
 		Saved = null;
+		Flush();
 
 		if (!_storage.JsonFileExists(_name))
 		{
@@ -124,6 +143,7 @@ public class RunSnapshotService
 		return level;
 	}
 
+	/// <summary>Holds copies of what the level still changes, as the snapshot is written while the level is played on.</summary>
 	private static LevelSnapshot ToSnapshot(Level level)
 	{
 		return new LevelSnapshot
@@ -151,6 +171,8 @@ public class RunSnapshotService
 			RioluFinish = level.RioluFinish,
 			LaterFinishes = level.LaterFinishes,
 			HandsFreeFinish = level.HandsFreeFinish,
+			DejaVuFinish = level.DejaVuFinish,
+			FastestFinishByHand = level.FastestFinishByHand,
 			FirstAttemptFinish = level.FirstAttemptFinish,
 			Checkpoints = level.Checkpoints,
 			InvalidFinish = level.InvalidFinish,
@@ -159,8 +181,8 @@ public class RunSnapshotService
 			AirSeconds = level.AirSeconds,
 			LongestTwoWheelSeconds = level.LongestTwoWheelSeconds,
 			DistanceMeters = level.DistanceMeters,
-			SurfaceSeconds = level.SurfaceSeconds,
-			WheelSeconds = level.WheelSeconds,
+			SurfaceSeconds = new Dictionary<string, double>(level.SurfaceSeconds),
+			WheelSeconds = level.WheelSeconds.ToArray(),
 			ClockAtTargetMs = level.ClockAtTargetMs,
 			Skipped = level.Skipped,
 			FreeSkipped = level.FreeSkipped,

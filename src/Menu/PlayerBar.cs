@@ -129,7 +129,7 @@ public static class PlayerBar
 	private static void DrawMedals(ImGui gui, ImRect rect, MedalTally tally)
 	{
 		float text = gui.Style.Layout.TextSize;
-		string runs = tally.Runs == 1 ? "1 RUN" : $"{UiNumbers.Text(tally.Runs)} RUNS";
+		string runs = tally.Runs == 1 ? "1 HUNT" : $"{UiNumbers.Text(tally.Runs)} HUNTS";
 		float runsWidth = UiText.Width(gui, runs, text) + UiMetrics.Gap(gui);
 		float x = rect.X + runsWidth;
 

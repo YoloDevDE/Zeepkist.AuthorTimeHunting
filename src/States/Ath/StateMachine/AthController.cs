@@ -25,7 +25,7 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 public class AthController : StateMachineBase, IHuntRun
 {
 	/// <summary>What the player reads as the run turns invalid, and for how many seconds.</summary>
-	public const string InvalidNote = "Another level was added to the playlist - this run is invalid and earns no trophies";
+	public const string InvalidNote = "Another level was added to the playlist - this hunt is invalid and earns no trophies";
 
 	public const float InvalidNoteSeconds = 8f;
 
@@ -61,6 +61,9 @@ public class AthController : StateMachineBase, IHuntRun
 
 	/// <summary>The player left the run without ending it: it is kept for a resume instead of being saved.</summary>
 	public bool Abandoned { get; set; }
+
+	/// <summary>The player gave the run up for a new one: it is saved, but without a recap.</summary>
+	public bool Restarted { get; set; }
 
 	public Gamemode Gamemode { get; }
 
@@ -230,8 +233,8 @@ public class AthController : StateMachineBase, IHuntRun
 
 	private RunReportView Report()
 	{
-		return RunReportView.From(Ctx, RunArchive.PlayerName()).WithRules(Gamemode?.DisplayName,
-			RuleCode, Services.Gamemodes.Recognize(Ctx.Settings) != null, Ctx.Settings);
+		return RunReportView.From(Ctx, RunArchive.PlayerName()).WithEnding(Ctx.IsTimeOver()).WithRules(
+			Gamemode?.DisplayName, RuleCode, Services.Gamemodes.Recognize(Ctx.Settings) != null, Ctx.Settings);
 	}
 
 	public void StartTimer()

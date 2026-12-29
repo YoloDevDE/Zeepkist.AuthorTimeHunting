@@ -80,7 +80,7 @@ public class RecapColumns
 		UiColumn rows = new(side, gui.GetRowHeight());
 		float text = gui.Style.Layout.TextSize;
 
-		UiText.Draw(gui, (_report.Mode ?? "Run").ToUpperInvariant(), Color.Style.Text.Strong, rows.Row(1.4f),
+		UiText.Draw(gui, (_report.Mode ?? "Hunt").ToUpperInvariant(), Color.Style.Text.Strong, rows.Row(1.4f),
 			text * 1.4f, 0f);
 		UiText.Draw(gui, _report.Kicker, Color.Style.Text.Muted, rows.Row(1f), text, 0f);
 		UiText.Draw(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, rows.Row(1.2f), text * 1.2f, 0f);

@@ -76,7 +76,7 @@ public class RecoveryOverlay : IZeepGUIDrawer
 	/// <summary>Puts the cover up, saying which level did not load and how many tries this is.</summary>
 	public void Show(string expected, int attempt)
 	{
-		_detail = attempt > 1 ? $"'{expected}' did not load - try {attempt}" : $"'{expected}' did not load";
+		_detail = attempt > 1 ? $"'{expected}' did not load - attempt {attempt}" : $"'{expected}' did not load";
 		_hideAt = Time.unscaledTime + _maxSeconds;
 		Visible = true;
 	}

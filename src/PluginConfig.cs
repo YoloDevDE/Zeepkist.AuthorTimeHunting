@@ -1,5 +1,7 @@
 ﻿using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
@@ -45,12 +47,18 @@ public class PluginConfig
 
 	public const int MaxSplitsCheckpoints = 20;
 
+	/// <summary>The "Run" in a setting's name at the start of its line in the file, never one in a value or a description.</summary>
+	private static readonly Regex _oldKey = new(
+		@"(?<=^(?:Show )?)Run(?= Bar [^=\r\n]*=)|(?<=^Save Playlist on )Run(?= End =)|^Run(?= Over (?:Enabled|Volume) =)",
+		RegexOptions.Multiline);
+
 	private readonly Dictionary<AthSound, SoundSetting> _sounds;
 
 	public PluginConfig(ConfigFile config)
 	{
 		// Every bind and removal would write the whole file on its own.
 		config.SaveOnConfigSet = false;
+		RenameOldKeys(config);
 
 		Enabled = config.Bind("General", "Enabled", true,
 			"Disabled, ATH leaves the game alone: no button, no menu, no hooks, until it is enabled again in the game's "
@@ -62,21 +70,22 @@ public class PluginConfig
 			+ "Disabled: nothing, you skip by hand.");
 
 		Autorespawn = config.Bind("General", "Autorespawn on Medal Miss", false,
-			"Respawns you as soon as your run is slower than the medal of the Consolation Skip, gold in an Author Time "
+			"Respawns you as soon as your attempt is slower than the medal of the Consolation Skip, gold in an Author Time "
 			+ "Hunt, even after a crash. "
 			+ "Without such a medal, the target counts. If a slower medal still gives you time back, it waits for that. Under a "
 			+ "limit of attempts, the respawn after the last one loses the level.");
 
 		ShowTutorial = config.Bind("General", "Show Tutorial", true,
-			"The ATH Intro Screen opens on the first page of the tutorial. Disabled, it opens on its overview.");
+			"The ATH Intro Screen opens on the first page of the tutorial. Disabled, it opens on its overview. Clicking "
+			+ "through the whole tutorial within a few seconds disables it.");
 
 		PauseMenuButton = config.Bind("Pause Menu", "ATH Menu Button", PauseMenuButtonMode.OnlyOnHunt,
-			"When the game's pause menu has the ATH Menu button. Only as Host: in a lobby you host. Only Online: in "
+			"When the game's pause menu has the ATH Menu button beside it. Only as Host: in a lobby you host. Only Online: in "
 			+ "any online lobby. It is never there while you test a level from the editor.");
 
 		PauseMenuHuntButtons = config.Bind("Pause Menu", "Show Hunt Buttons", true,
-			"The hunt's buttons in the game's pause menu: Autoskip, Pause, Restart, End Hunt, Skip and Broken. They are "
-			+ "only there during a hunt. Disabled, the Run Bar still has all of them but Autoskip.");
+			"The hunt beside the game's pause menu: Skip, Broken, Pause, Restart and End Hunt over its rules and code on the "
+			+ "right, Autoskip on the left. They are only there during a hunt. Disabled, the Hunt Bar still has all of them but Autoskip.");
 
 		Autostart = config.Bind("General", "Autostart", false,
 			"The ATH Intro Screen is the window before a hunt. Auto Start: its Start button counts down and starts the "
@@ -109,7 +118,7 @@ public class PluginConfig
 			+ "key; Backspace takes none.");
 
 		SkipKey = config.Bind("Hotkeys", "Skip Key", KeyCode.None,
-			"The key that skips the level at the price the Run Bar shows, or votes to skip in a hunt someone else hosts. None by default. Click it and press a "
+			"The key that skips the level at the price the Hunt Bar shows, or votes to skip in a hunt someone else hosts. None by default. Click it and press a "
 			+ "key; Backspace takes none.");
 
 		BrokenKey = config.Bind("Hotkeys", "Broken Skip Key", KeyCode.None,
@@ -148,8 +157,8 @@ public class PluginConfig
 		OverhaulWelcomeShown = config.Bind("General", "Overhaul Welcome Shown", false,
 			"Whether the window that welcomes you to 3.0 was closed once.");
 
-		SavePlaylistOnRunEnd = config.Bind("General", "Save Playlist on Run End", false,
-			"When a run ends, its levels are saved as a playlist of their own, to drive them again.");
+		SavePlaylistOnRunEnd = config.Bind("General", "Save Playlist on Hunt End", false,
+			"When a hunt ends, its levels are saved as a playlist of their own, to drive them again.");
 
 		StartLights = config.Bind("Stopwatch", "Start Lights", true,
 			"Replaces the running time with three lights during the start countdown.");
@@ -166,7 +175,7 @@ public class PluginConfig
 			                      + "7 is a fifth, 12 an octave.", new AcceptableValueRange<int>(0, 24)));
 
 		Splits = config.Bind("Checkpoint Splits", "Checkpoint Splits", true,
-			"The Splits card during a hunt: every checkpoint of the level with the gap to your best run on it, "
+			"The Splits card during a hunt: every checkpoint of the level with the gap to your best time on it, "
 			+ "instead of the one-second popup the game shows. The menu bar's ATH > HUD switches it too.");
 
 		SplitRows = config.Bind("Checkpoint Splits", "Split Rows", SplitRowMode.All,
@@ -184,34 +193,34 @@ public class PluginConfig
 			+ "one to beat. Time: no speed. Delta: only the difference. Speed: the speed and how far off it is, no "
 			+ "times. Compact: the time over its difference and the speed over its difference.");
 
-		RunBarLayout = config.Bind("HUD", "Run Bar Layout", HudLayout.Horizontal,
-			"The Run Bar's shape: a bar along the top or bottom edge, a column down the left or right side, or an L "
+		RunBarLayout = config.Bind("HUD", "Hunt Bar Layout", HudLayout.Horizontal,
+			"The Hunt Bar's shape: a bar along the top or bottom edge, a column down the left or right side, or an L "
 			+ "around a corner.");
 
-		RunBarVertical = config.Bind("HUD", "Run Bar Vertical", HudVertical.Top,
-			"Where the Run Bar sits between the top and the bottom. Middle is only for the Vertical layout - the "
-			+ "others take Top instead. At the bottom, the Run Controls slide out above it.");
+		RunBarVertical = config.Bind("HUD", "Hunt Bar Vertical", HudVertical.Top,
+			"Where the Hunt Bar sits between the top and the bottom. Middle is only for the Vertical layout - the "
+			+ "others take Top instead. At the bottom, the Hunt Controls slide out above it.");
 
-		RunBarHorizontal = config.Bind("HUD", "Run Bar Horizontal", HudHorizontal.Center,
-			"Where the Run Bar sits between the left and the right. Center is only for the Horizontal layout - the "
+		RunBarHorizontal = config.Bind("HUD", "Hunt Bar Horizontal", HudHorizontal.Center,
+			"Where the Hunt Bar sits between the left and the right. Center is only for the Horizontal layout - the "
 			+ "others take Right instead.");
 
-		RunBarOffsetX = config.Bind("HUD", "Run Bar Offset X", 0,
-			new ConfigDescription("Moves the Run Bar from its place, in pixels. More is further right.",
+		RunBarOffsetX = config.Bind("HUD", "Hunt Bar Offset X", 0,
+			new ConfigDescription("Moves the Hunt Bar from its place, in pixels. More is further right.",
 				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 
-		RunBarOffsetY = config.Bind("HUD", "Run Bar Offset Y", 0,
-			new ConfigDescription("Moves the Run Bar from its place, in pixels. More is further down.",
+		RunBarOffsetY = config.Bind("HUD", "Hunt Bar Offset Y", 0,
+			new ConfigDescription("Moves the Hunt Bar from its place, in pixels. More is further down.",
 				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
 
-		RunBarOpacity = config.Bind("HUD", "Run Bar Opacity", 82,
-			new ConfigDescription("How solid the Run Bar's background is, in percent: 100 hides the race behind it, "
+		RunBarOpacity = config.Bind("HUD", "Hunt Bar Opacity", 82,
+			new ConfigDescription("How solid the Hunt Bar's background is, in percent: 100 hides the race behind it, "
 			                      + "0 leaves only the text.", new AcceptableValueRange<int>(0, 100)));
 
 		LevelCardMedals = config.Bind("HUD", "Level Card Medals", MedalListMode.FromMinimum,
 			"Which medals the Medals card lists. Minimum: from the medal a free skip needs up, the ones the hunt "
 			+ "does not need grayed out. Relevant: only from the free skip's medal to the target. Next: only the next "
-			+ "medal your best run has not beaten. Adjacent: only the medals right around your best run, the next "
+			+ "medal your best time has not beaten. Adjacent: only the medals right around your best time, the next "
 			+ "one and the one it has. All: every medal. "
 			+ "None: only your time.");
 
@@ -237,12 +246,12 @@ public class PluginConfig
 			+ "the medals the hunt needs, gray for the rest.");
 
 		MedalTimes = config.Bind("HUD", "Medal Times", MedalTimeMode.TimeAndDelta,
-			"Which numbers the Medals card shows: the medal's time and how far your best run is from it, only one of "
+			"Which numbers the Medals card shows: the medal's time and how far your best time is from it, only one of "
 			+ "the two, or none.");
 
-		RunBarScale = SizeSetting(config, "Run Bar Scale", "How big the whole Run Bar is, its text included");
-		RunBarFont = SizeSetting(config, "Run Bar Font", "How big the Run Bar's text is, the bar keeping its size");
-		RunBarWindow = new HudWindow("Run Bar", RunBarLayout, RunBarVertical, RunBarHorizontal, RunBarOffsetX, RunBarOffsetY,
+		RunBarScale = SizeSetting(config, "Hunt Bar Scale", "How big the whole Hunt Bar is, its text included");
+		RunBarFont = SizeSetting(config, "Hunt Bar Font", "How big the Hunt Bar's text is, the bar keeping its size");
+		RunBarWindow = new HudWindow("Hunt Bar", RunBarLayout, RunBarVertical, RunBarHorizontal, RunBarOffsetX, RunBarOffsetY,
 			RunBarScale, RunBarFont, RunBarOpacity, null);
 		ThemeOverride = config.Bind("HUD", "Override ZeepSDK Theme", true,
 			"The theme everything of ATH is drawn in: the HUD, the ATH Menu, the ATH Intro Screen and the recap. Off: the "
@@ -277,19 +286,19 @@ public class PluginConfig
 			"ATH's Stopwatch in the middle during a hunt: the time with the medal still in reach under it. Off, the "
 			+ "game shows its own race timer. The menu bar's ATH > HUD switches it too.");
 
-		ShowRunBar = config.Bind("HUD", "Show Run Bar", true,
-			"The Run Bar during a hunt: the clock, the score and the buttons. The menu bar's ATH > HUD switches "
+		ShowRunBar = config.Bind("HUD", "Show Hunt Bar", true,
+			"The Hunt Bar during a hunt: the clock, the score and the buttons. The menu bar's ATH > HUD switches "
 			+ "it too.");
 
-		ShowRunBarCode = config.Bind("HUD", "Show Run Bar Rule Code", true,
-			"The hunt's rule code on the Run Bar's tab, with a button to copy it once the Run Controls are out.");
+		ShowRunBarCode = config.Bind("HUD", "Show Hunt Bar Rule Code", true,
+			"The hunt's rule code on the Hunt Bar's tab, with a button to copy it once the Hunt Controls are out.");
 
 		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
 			"The Level Card during a hunt: the level, who made it, your attempts and the time spent on it. The menu "
 			+ "bar's ATH > HUD switches it too.");
 
 		ShowLevelCardMedals = config.Bind("HUD", "Show Level Card Medals", true,
-			"The Medals card during a hunt: the level's medals and your best run among them. Off, the game's live "
+			"The Medals card during a hunt: the level's medals and your best time among them. Off, the game's live "
 			+ "ranking can still show them, as Live Ranking says. The menu bar's ATH > HUD switches it too.");
 
 		ShowTeamPanel = config.Bind("HUD", "Show Team Panel", true,
@@ -324,7 +333,7 @@ public class PluginConfig
 			+ "while you stand, after a respawn too, and Compact once you have been driving for a moment.");
 
 		MedalsLayout = config.Bind("HUD", "Medals Layout", LevelCard.LevelCardLayout.Full,
-			"How much the Medals show. Full: how far your best run is from each medal. Compact: that left out while "
+			"How much the Medals show. Full: how far your best time is from each medal. Compact: that left out while "
 			+ "the times show.");
 
 		// The Medals have no Auto any more: one saved with it shows Full.
@@ -382,7 +391,8 @@ public class PluginConfig
 
 		LogLevel = config.Bind("Developer", "Log Level", AthLogLevel.Info,
 			"How much ATH writes into the BepInEx log: the level you pick and everything worse. Info is what ATH does. "
-			+ "Debug adds the small details, like every key pressed. Fatal is only what ends a hunt.");
+			+ "Debug adds the small details, like every key pressed: in Player.log always, in LogOutput.log only if BepInEx.cfg "
+			+ "allows Debug there. Fatal is only what ends a hunt.");
 
 		GraphQlUrl = config.Bind("Backend", "GraphQL URL", "https://graphql.zeepki.st/",
 			"Where ATH asks GTR for levels and records. Only change it if you know what you are doing.");
@@ -609,6 +619,27 @@ public class PluginConfig
 		};
 	}
 
+	/// <summary>A setting saved while the hunt was still called a run keeps its value under its new name.</summary>
+	private static void RenameOldKeys(ConfigFile config)
+	{
+		if (!File.Exists(config.ConfigFilePath))
+		{
+			return;
+		}
+
+		string saved = File.ReadAllText(config.ConfigFilePath);
+		string renamed = _oldKey.Replace(saved, "Hunt");
+
+		if (renamed == saved)
+		{
+			return;
+		}
+
+		File.WriteAllText(config.ConfigFilePath, renamed);
+		config.Reload();
+		Logger.LogInfo("PluginConfig: Settings with Run in their name are called Hunt now, their values kept.");
+	}
+
 	/// <summary>What was turned off in the switches of 3.0.1 stays off in the settings that replaced them.</summary>
 	private void TakeOverOldSettings(ConfigFile config)
 	{
@@ -738,18 +769,18 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.PenaltySkip, "WARNING", "SKIPPING A LEVEL", "Penalty Skip",
 				"A skip that costs time: the game's own crash \"Blargh\"."),
 			new SoundSetting(config, AthSound.CriticalSkip, "ALARMING", "SKIPPING A LEVEL", "Critical Skip",
-				"A skip while the next penalty ends the run, so the run is lost: a sad trombone."),
+				"A skip while the next penalty ends the hunt, so the hunt is lost: a sad trombone."),
 			new SoundSetting(config, AthSound.HalfTime, "INFO", "HUNT CLOCK", "Half Time",
-				"The run clock drops to half its start time, once per run: two calm notes up."),
+				"The hunt clock drops to half its start time, once per hunt: two calm notes up."),
 			new SoundSetting(config, AthSound.LowTime, "INFO", "HUNT CLOCK", "Low Time",
-				"The clock turns yellow, one more penalty and the next one ends the run: two soft notes down."),
+				"The clock turns yellow, one more penalty and the next one ends the hunt: two soft notes down."),
 			new SoundSetting(config, AthSound.TimeRunningLow, "WARNING", "HUNT CLOCK", "Time Running Low",
-				"The next penalty skip would end the run: three urgent notes down."),
+				"The next penalty skip would end the hunt: three urgent notes down."),
 			new SoundSetting(config, AthSound.LastMinute, "ALARMING", "HUNT CLOCK", "Last Minute",
-				"The run clock's last minute: an analog clock ticking every quarter second, louder on each whole "
+				"The hunt clock's last minute: an analog clock ticking every quarter second, louder on each whole "
 				+ "second, very quiet at first and louder the closer it gets to zero."),
 			new SoundSetting(config, AthSound.LastTenSeconds, "ALARMING", "HUNT CLOCK", "Last 10 Seconds",
-				"Each of the run clock's last ten seconds, in a Community Hunt too: the countdown beep."),
+				"Each of the hunt clock's last ten seconds, in a Community Hunt too: the countdown beep."),
 			new SoundSetting(config, AthSound.Overtime, "INFO", "HUNT CLOCK", "Overtime",
 				"The clock runs out mid-attempt and overtime starts: the green start beep held long, with an air horn."),
 			new SoundSetting(config, AthSound.SnipeStart, "ALARMING", "MULTIPLAYER", "Snipe Start",
@@ -763,27 +794,30 @@ public class PluginConfig
 				"A medal counted in on the Level Summary: two high bell notes."),
 			new SoundSetting(config, AthSound.SummaryStamp, "MISC", "LEVEL SUMMARY", "Summary Stamp",
 				"The stamp with how the level ended lands on the Level Summary: a short dull thud, like a drum."),
-			new SoundSetting(config, AthSound.RunOver, "MISC", "RUN RECAP", "Run Over",
-				"The whole run is over: the game's own gift jingle."),
-			new SoundSetting(config, AthSound.PersonalBest, "SUCCESS", "RUN RECAP", "New PB",
+			new SoundSetting(config, AthSound.RunOver, "MISC", "HUNT RECAP", "Hunt Over",
+				"The whole hunt is over: the game's own gift jingle."),
+			new SoundSetting(config, AthSound.PersonalBest, "SUCCESS", "HUNT RECAP", "New PB",
 				"The NEW PB stamp lands on the recap: the stamp's thud over a timpani, then a bell ring and a sparkle of "
 				+ "high notes running up."),
-			new SoundSetting(config, AthSound.RecapAward, "SUCCESS", "RUN RECAP", "Recap Award",
+			new SoundSetting(config, AthSound.RecapAward, "SUCCESS", "HUNT RECAP", "Recap Award",
 				"Each trophy as it comes in the recap: a cling, a step higher every time."),
-			new SoundSetting(config, AthSound.CommonReveal, "SUCCESS", "RUN RECAP", "Common Reveal",
+			new SoundSetting(config, AthSound.CommonReveal, "SUCCESS", "HUNT RECAP", "Common Reveal",
 				"The Common trophies come up in the recap: two soft bell notes."),
-			new SoundSetting(config, AthSound.UncommonReveal, "SUCCESS", "RUN RECAP", "Uncommon Reveal",
+			new SoundSetting(config, AthSound.UncommonReveal, "SUCCESS", "HUNT RECAP", "Uncommon Reveal",
 				"The Uncommon trophies come up in the recap: three quick bright notes up."),
-			new SoundSetting(config, AthSound.RareReveal, "SUCCESS", "RUN RECAP", "Rare Reveal",
+			new SoundSetting(config, AthSound.RareReveal, "SUCCESS", "HUNT RECAP", "Rare Reveal",
 				"The Rare trophies come up in the recap: a sparkling run of bells up two octaves."),
-			new SoundSetting(config, AthSound.EpicReveal, "SUCCESS", "RUN RECAP", "Epic Reveal",
+			new SoundSetting(config, AthSound.EpicReveal, "SUCCESS", "HUNT RECAP", "Epic Reveal",
 				"The Epic trophies come up in the recap: three big chords climbing to the top, with a sparkle."),
-			new SoundSetting(config, AthSound.LegendaryReveal, "SUCCESS", "RUN RECAP", "Legendary Reveal",
+			new SoundSetting(config, AthSound.LegendaryReveal, "SUCCESS", "HUNT RECAP", "Legendary Reveal",
 				"The Legendary trophies come up in the recap: a trumpet fanfare over timpani, a roll and a cymbal "
 				+ "crash, the game's own kazoos quietly behind it."),
-			new SoundSetting(config, AthSound.MythicReveal, "SUCCESS", "RUN RECAP", "Mythic Reveal",
+			new SoundSetting(config, AthSound.MythicReveal, "SUCCESS", "HUNT RECAP", "Mythic Reveal",
 				"A Mythic tier comes up in the recap: the opening of Strauss' \"Also sprach Zarathustra\" - an organ, the "
 				+ "trumpet climbing, chords turning major and minor, timpani left and right - for half a minute."),
+			new SoundSetting(config, AthSound.Question, "INFO", "MENUS", "Question",
+				"ATH asks something: what to do with your hunt, or whether to close the recap. Three soft notes that end "
+				+ "open, like a question."),
 			new SoundSetting(config, AthSound.MenuHover, "MISC", "MENUS", "Menu Hover",
 				"The pointer or the controller reaches a button in ATH's menus: the game's own hover. The game's own "
 				+ "menu sound setting turns it off too."),

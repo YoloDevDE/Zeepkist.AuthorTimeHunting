@@ -38,7 +38,7 @@ public abstract class StateMachineBase
 			throw new ArgumentNullException(nameof(nextState));
 		}
 
-		Logger.LogInfo(
+		Logger.LogDebug(
 			$"StateMachine: Transitioning from {(CurrentState == null ? "null" : CurrentState.GetType().Name)} to {nextState.GetType().Name}");
 
 		if (CurrentState != null)

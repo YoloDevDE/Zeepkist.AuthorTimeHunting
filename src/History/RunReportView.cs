@@ -87,7 +87,7 @@ public class RunReportView
 
 		return new RunReportView
 		{
-			Kicker = ctx.Invalid ? "INVALID RUN" : "RUN OVER",
+			Kicker = ctx.Invalid ? "INVALID HUNT" : "HUNT OVER",
 			TargetName = ctx.Settings.GoalName,
 			Goal = ctx.Settings.Goal,
 			SkipMedal = ctx.Settings.SkipMedal,
@@ -192,6 +192,21 @@ public class RunReportView
 		return this;
 	}
 
+	/// <summary>Says on the level the hunt ended on, when nothing else came of it, how the hunt ended.</summary>
+	public RunReportView WithEnding(bool ranOutOfTime)
+	{
+		LevelRow last = Levels.LastOrDefault();
+
+		if (last == null || last.Status != Level.UnknownStatus)
+		{
+			return this;
+		}
+
+		last.ChangeStatus(ranOutOfTime ? "Timeout" : "Ended Early", Color.Style.Status.Missed);
+
+		return this;
+	}
+
 	/// <summary>Puts other trophies on the report, such as made-up ones to test the recap with.</summary>
 	public RunReportView WithAwards(IReadOnlyList<RunAward> awards)
 	{
@@ -258,10 +273,10 @@ public class RunReportView
 	{
 		if (count == 0)
 		{
-			return "No runs recorded yet";
+			return "No hunts recorded yet";
 		}
 
-		return count == 1 ? "1 run on record" : $"{count} runs on record";
+		return count == 1 ? "1 hunt on record" : $"{count} hunts on record";
 	}
 
 	private static LevelRow[] BuildLevels(IReadOnlyList<RunLevelRecord> levels)
@@ -336,7 +351,7 @@ public class RunReportView
 	{
 		if (ctx.AuthorMedals == 0)
 		{
-			return "No author times this run";
+			return "No author times this hunt";
 		}
 
 		return ctx.AuthorMedals == 1 ? "1 author time" : $"{ctx.AuthorMedals} author times";

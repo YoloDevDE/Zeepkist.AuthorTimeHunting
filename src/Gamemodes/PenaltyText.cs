@@ -13,7 +13,7 @@ public static class PenaltyText
 		return Joined(settings, TimeFormatter.FormatDuration(settings.PenaltyTimeMs), " + ", medal);
 	}
 
-	/// <summary>"5 minutes", "1 minute and the level's author time", "10% of the time left".</summary>
+	/// <summary>"5 min", "1 min and the level's author time", "10% of the time left".</summary>
 	public static string Long(RunSettings settings)
 	{
 		string medal = $"the level's {MedalTime(settings.PenaltyMedal)}";

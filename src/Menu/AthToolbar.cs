@@ -56,7 +56,7 @@ public class AthToolbar : IZeepToolbarDrawer
 	}
 
 	/// <summary>
-	///     Quickstart, or Resume Hunt while a run is left behind. Neither while a hunt runs, a lobby still loads, or the
+	///     Quickstart, or Resume Run while a run is left behind. Neither while a hunt runs, a lobby still loads, or the
 	///     ATH Menu is open, which has both.
 	/// </summary>
 	private void DrawStart(ImGui gui)
@@ -79,7 +79,6 @@ public class AthToolbar : IZeepToolbarDrawer
 			return;
 		}
 
-		_services.ResumePrompt.Hide();
 		AthRequests.Resume();
 	}
 
@@ -191,7 +190,7 @@ public class AthToolbar : IZeepToolbarDrawer
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		Heading(gui, "ATH HUD");
-		Switch(gui, "Run Bar", config.ShowRunBar);
+		Switch(gui, "Hunt Bar", config.ShowRunBar);
 		Switch(gui, "Team Panel", config.ShowTeamPanel);
 		Switch(gui, "Level Card", config.ShowLevelCard);
 		Switch(gui, "Medals", config.ShowLevelCardMedals);

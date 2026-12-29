@@ -63,7 +63,7 @@ public class ModServices
 		Results = new ResultsScreen(Medals, false);
 		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
 		Recap = new RecapOverlay(Medals, Sounds);
-		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals);
+		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals, PauseMenuPicture);
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
 		Watch = new CommunityWatch(GameState);
@@ -74,8 +74,8 @@ public class ModServices
 		FrameCost = new FrameCost([
 			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, AdjustUi, HudSimulate, QuickEdit, LevelSummary,
 			Recap,
-			Break, Menu,
-			Loading, Recovery, ResumePrompt, LobbySetup, Overhaul, DevOverlay, TrophyDebug
+			Break, PauseRules, Menu,
+			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, Overhaul, DevOverlay, TrophyDebug
 		]);
 		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
@@ -130,6 +130,9 @@ public class ModServices
 	/// <summary>The popup that offers the run left behind.</summary>
 	public ResumePrompt ResumePrompt { get; } = new();
 
+	/// <summary>The question before the game's own Quit leaves a hunt.</summary>
+	public LeavePrompt LeavePrompt { get; } = new();
+
 	/// <summary>The HUD Editor: the HUD settings beside a made-up hunt.</summary>
 	public AdjustUiWindow AdjustUi { get; } = new();
 
@@ -172,6 +175,9 @@ public class ModServices
 	/// <summary>The run's actions in the game's own pause menu.</summary>
 	public PauseMenuButtons PauseMenu { get; } = new();
 
+	/// <summary>The hunt's rules and code under them.</summary>
+	public PauseMenuRules PauseRules { get; } = new();
+
 	/// <summary>"Grind This Level" in the game's race results.</summary>
 	public StayButton Stay { get; } = new();
 
@@ -192,7 +198,8 @@ public class ModServices
 	///     Window lets go while Adjust UI takes its place.
 	/// </summary>
 	public bool KeepsPauseMenuShut =>
-		Menu.Visible || ResumePrompt.Visible || StartWindowShown || Recap.Visible || Overhaul.Visible;
+		Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
+		|| Overhaul.Visible;
 
 	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
 
@@ -232,6 +239,9 @@ public class ModServices
 	/// <summary>The game's secret medal, which the world record wears.</summary>
 	public AthImage WorldRecordMedal { get; } = new("AuthorTimeHunting.WorldRecordMedal.png");
 
+	/// <summary>The screenshot of the pause menu in the tutorial. Without the file, its page has only text.</summary>
+	public AthImage PauseMenuPicture { get; } = new("AuthorTimeHunting.PauseMenu.png");
+
 	/// <summary>Akane's medal in cherry red, which the Survival card wears.</summary>
 	public AthImage SurvivalMedal { get; } = new("AuthorTimeHunting.SurvivalMedal.png");
 
@@ -256,6 +266,12 @@ public class ModServices
 	/// <summary>The run left behind by a quit or a lost connection, kept for a resume.</summary>
 	public RunSnapshotService Snapshots { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
+	/// <summary>
+	///     Whether a run waits to be resumed or stopped. Not while a hunt is on or its Start Window is up: a running one
+	///     keeps its own snapshot, and one joined in multiplayer has nothing to do with it.
+	/// </summary>
+	public bool HasUnfinishedRun => Snapshots.Saved != null && RunOverlay.ActiveRun == null && !Loading.Visible;
+
 	public GamemodeLibrary SavedGamemodes { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
 	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
@@ -277,7 +293,7 @@ public class ModServices
 		Loading.ActiveRun = run;
 	}
 
-	/// <summary>Puts a hunt on the Run Bar, the Level Card, the pause menu and the race timer, or takes it off.</summary>
+	/// <summary>Puts a hunt on the Hunt Bar, the Level Card, the pause menu and the race timer, or takes it off.</summary>
 	public void ShowHunt(IHuntRun run)
 	{
 		RunHudView.Clear();

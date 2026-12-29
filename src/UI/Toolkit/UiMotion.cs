@@ -13,6 +13,11 @@ public static class UiMotion
 
 	private const float _pressSeconds = 0.08f;
 
+	/// <summary>How long one tile of a wave hops, and how much later the next one starts, in seconds.</summary>
+	private const float _waveSeconds = 0.45f;
+
+	private const float _waveStep = 0.08f;
+
 	private static readonly Dictionary<uint, float> _values = new();
 
 	private static readonly Dictionary<uint, int> _seen = new();
@@ -35,6 +40,14 @@ public static class UiMotion
 	public static float Ease(float t)
 	{
 		return t * t * (3f - 2f * t);
+	}
+
+	/// <summary>A hop that runs along a row of tiles from <paramref name="since" /> on: from 0 up to 1 and back.</summary>
+	public static float Wave(float since, int index)
+	{
+		float progress = Mathf.Clamp01((Time.unscaledTime - since - index * _waveStep) / _waveSeconds);
+
+		return Mathf.Sin(progress * Mathf.PI);
 	}
 
 	private static float Toward(uint key, bool active, float seconds)

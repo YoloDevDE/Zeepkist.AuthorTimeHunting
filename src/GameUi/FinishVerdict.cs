@@ -38,13 +38,13 @@ public class FinishVerdict
 
 	private const string _press = "Press";
 
-	/// <summary>Without Autoskip a respawn only respawns; ATH Skip in the pause menu is what moves on.</summary>
-	private const string _pauseThenSkip = "Pause, then ATH Skip,";
+	/// <summary>Without Autoskip a respawn only respawns; Skip in the pause menu is what moves on.</summary>
+	private const string _pauseThenSkip = "Pause, then Skip,";
 
 	/// <summary>The same without the hunt's buttons in the pause menu.</summary>
-	private const string _runBarSkip = "Skip on the Run Bar";
+	private const string _runBarSkip = "Skip on the Hunt Bar";
 
-	private const string _runOverWord = "RUN OVER";
+	private const string _runOverWord = "HUNT OVER";
 
 	/// <summary>What the prompt calls the key when the game cannot name it.</summary>
 	private const string _unnamedKey = "respawn";
@@ -144,7 +144,7 @@ public class FinishVerdict
 
 	/// <summary>
 	///     What the run was worth. Only the author medal completes a level, so only it gets the green line on top,
-	///     two lines down so it clears the Run Bar. A finish that ended the run says only that.
+	///     two lines down so it clears the Hunt Bar. A finish that ended the run says only that.
 	/// </summary>
 	private static string Headline(AthCtx ctx, MedalSpriteAsset medals)
 	{
@@ -279,7 +279,7 @@ public class FinishVerdict
 	/// <summary>
 	///     What the respawn key does now: the recap once overtime is spent, the next level once the author time is
 	///     taken, another go otherwise. After an author time without Autoskip a press only respawns, so the
-	///     prompt points to Skip in the pause menu or on the Run Bar - except in overtime, where a respawn ends the run.
+	///     prompt points to Skip in the pause menu or on the Hunt Bar - except in overtime, where a respawn ends the run.
 	/// </summary>
 	private static string Prompt(AthCtx ctx, string key)
 	{

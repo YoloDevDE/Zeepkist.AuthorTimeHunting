@@ -39,5 +39,8 @@ public class LevelBoard
 	/// </summary>
 	public Dictionary<string, float> BigThree { get; set; } = new();
 
+	/// <summary>Somebody's best time on the level was driven with next to no steering.</summary>
+	public bool DrivesItself { get; set; }
+
 	public bool Uncharted => WorldRecordTime <= 0f;
 }

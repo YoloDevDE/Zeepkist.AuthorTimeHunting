@@ -380,7 +380,7 @@ public class CommunityWatch : IDisposable
 		}
 
 		_clearedAt = DateTime.UtcNow;
-		Logger.LogInfo($"CommunityWatch: The server cleared its message, the hunt holds for {_clearGrace.TotalSeconds} s.");
+		Logger.LogDebug($"CommunityWatch: The server cleared its message, the hunt holds for {_clearGrace.TotalSeconds} s.");
 		Cleared?.Invoke();
 	}
 

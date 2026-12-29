@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.Service;
 using BepInEx.Configuration;
@@ -57,7 +58,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 		Press(gui, window, Under(gui.Input.MousePosition));
 	}
 
-	/// <summary>Notes where a HUD window is drawn this frame; one in two parts, like the Run Bar's corner, takes both.</summary>
+	/// <summary>Notes where a HUD window is drawn this frame; one in two parts, like the Hunt Bar's corner, takes both.</summary>
 	public void Offer(HudTarget target, ImRect rect)
 	{
 		if (!_offered.TryGetValue(target, out ImRect known))
@@ -94,7 +95,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 			return;
 		}
 
-		ImRect rect = OnScreen(gui, label.transform, label.textBounds.min, label.textBounds.max);
+		ImRect rect = GameRects.OnScreen(gui, label.transform, label.textBounds.min, label.textBounds.max);
 
 		if (rect.W <= 0f || rect.H <= 0f)
 		{
@@ -107,7 +108,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 	/// <summary>One frame around all rows of the game's live ranking, while it shows.</summary>
 	private static void OfferRanking(ImGui gui)
 	{
-		List<ImRect> rows = LiveRankingMedals.ShownRows().Select(row => OnScreen(gui, row, row.rect.min, row.rect.max))
+		List<ImRect> rows = LiveRankingMedals.ShownRows().Select(row => GameRects.OnScreen(gui, row, row.rect.min, row.rect.max))
 			.Where(rect => rect.W > 0f && rect.H > 0f).ToList();
 
 		if (rows.Count == 0)
@@ -120,27 +121,6 @@ public class QuickEditPicker : IZeepGUIDrawer
 		ImRect board = new(left, bottom, rows.Max(rect => rect.Right) - left, rows.Max(rect => rect.Top) - bottom);
 
 		QuickEditFrame.Draw(gui, board, default, HudTarget.LiveRanking);
-	}
-
-	/// <summary>
-	///     Where the box from <paramref name="min" /> to <paramref name="max" />, in the local space of a part of the
-	///     game's own UI, stands among ATH's windows; empty outside a canvas.
-	/// </summary>
-	private static ImRect OnScreen(ImGui gui, Transform transform, Vector3 min, Vector3 max)
-	{
-		Canvas canvas = transform.GetComponentInParent<Canvas>();
-
-		if (canvas == null)
-		{
-			return default;
-		}
-
-		Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-		Vector2 low = RectTransformUtility.WorldToScreenPoint(camera, transform.TransformPoint(min));
-		Vector2 high = RectTransformUtility.WorldToScreenPoint(camera, transform.TransformPoint(max));
-		float scale = gui.Canvas.ScreenScale;
-
-		return new ImRect(low.x / scale, low.y / scale, (high.x - low.x) / scale, (high.y - low.y) / scale);
 	}
 
 	/// <summary>
