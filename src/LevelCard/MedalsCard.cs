@@ -24,6 +24,9 @@ public class MedalsCard
 	/// <summary>The widest difference a medal shows, which Compact leaves out.</summary>
 	private const string _widestDiff = "+00:00.000";
 
+	/// <summary>The widest time a medal shows.</summary>
+	private const string _widestTime = "00:00.000";
+
 	private const string _noTime = "--:--.---";
 
 	/// <summary>What your row says when your name does not fit where the medals' labels go.</summary>
@@ -108,7 +111,7 @@ public class MedalsCard
 			x += TimeWidth(gui) + gap;
 		}
 
-		float check = row.H * _checkShare;
+		float check = Mathf.Min(row.H, Square(gui) * share) * _checkShare;
 
 		ImRect checkColumn = Placed(row, x, check);
 
@@ -121,11 +124,11 @@ public class MedalsCard
 	private void DrawLabel(ImGui gui, ImRect row, HuntMedal medal, bool needed, Color32 colour, float size)
 	{
 		MedalLabelMode mode = Plugin.Instance.MyConfig.MedalLabels.Value;
-		float icon = ShowsIcon(mode) ? row.H : 0f;
+		float icon = ShowsIcon(mode) ? Mathf.Min(row.H, Square(gui)) : 0f;
 		float textLeft = row.X + (ShowsIcon(mode) ? icon + gui.Style.Layout.InnerSpacing : 0f);
 		string text = LabelText(mode, medal);
 
-		DrawIcon(gui, Placed(row, row.X, icon), medal, needed);
+		DrawIcon(gui, RunBarBand.Centered(Placed(row, row.X, icon), icon, icon), medal, needed);
 
 		if (text.Length == 0)
 		{
@@ -252,11 +255,11 @@ public class MedalsCard
 	{
 		MedalLabelMode mode = Plugin.Instance.MyConfig.MedalLabels.Value;
 		float size = gui.Style.Layout.TextSize;
-		float icon = ShowsIcon(mode) ? gui.GetRowHeight() : 0f;
+		float icon = ShowsIcon(mode) ? Square(gui) : 0f;
 		float words = _labeled.Max(medal => UiText.Width(gui, LabelText(mode, medal), size));
 		float between = icon > 0f && words > 0f ? gui.Style.Layout.InnerSpacing : 0f;
 
-		return Mathf.Max(icon + between + words, UiText.Width(gui, _personalBest, size));
+		return Mathf.Max(icon + between + words * Stretch(), UiText.Width(gui, _personalBest, size));
 	}
 
 	private static string LabelText(MedalLabelMode mode, HuntMedal medal)
@@ -297,22 +300,34 @@ public class MedalsCard
 
 	private static float TimeWidth(ImGui gui)
 	{
-		return UiText.Width(gui, _noTime, gui.Style.Layout.TextSize);
+		return UiText.Width(gui, _widestTime, gui.Style.Layout.TextSize) * Stretch();
 	}
 
 	private static float DeltaWidth(ImGui gui, float share)
 	{
-		return UiText.Width(gui, _widestDiff, gui.Style.Layout.TextSize * share);
+		return UiText.Width(gui, _widestDiff, gui.Style.Layout.TextSize * share) * Stretch();
 	}
 
 	private static float CheckWidth(ImGui gui)
 	{
-		return gui.GetRowHeight() * _checkShare;
+		return Square(gui) * _checkShare;
 	}
 
 	private static float Gap(ImGui gui)
 	{
-		return gui.Style.Layout.InnerSpacing * 2f;
+		return gui.Style.Layout.InnerSpacing * 2f * Stretch();
+	}
+
+	/// <summary>How far the Width setting stretches the columns.</summary>
+	private static float Stretch()
+	{
+		return UiScale.Factor(Plugin.Instance.MyConfig.MedalsWindow.Width.Value);
+	}
+
+	/// <summary>How big a picture in a row is, whatever the Height setting makes of the row.</summary>
+	private static float Square(ImGui gui)
+	{
+		return gui.GetRowHeight() / UiScale.Factor(Plugin.Instance.MyConfig.MedalsWindow.Height.Value);
 	}
 
 	private static bool Mirrored()
@@ -341,11 +356,11 @@ public class MedalsCard
 		return new ImRect(row.Right - (x - row.X) - width, row.Y, width, row.H);
 	}
 
-	/// <summary>One line of text that gives way with an ellipsis; against the right edge while mirrored.</summary>
+	/// <summary>One line of text, smaller where it would not fit; against the right edge while mirrored.</summary>
 	private static void Line(ImGui gui, string text, Color32 colour, ImRect rect, float size)
 	{
 		float alignX = Mirrored() ? 1f : 0f;
-		ImTextSettings settings = new(size, alignX, 0.5f, false, ImTextOverflow.Ellipsis);
+		ImTextSettings settings = new(UiText.Fit(gui, text, size, rect.W), alignX, 0.5f, false, ImTextOverflow.Ellipsis);
 
 		gui.Text(text.AsSpan(), in settings, colour, rect);
 	}

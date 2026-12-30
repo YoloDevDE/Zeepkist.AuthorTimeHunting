@@ -89,6 +89,7 @@ public class PauseMenuButtons
 		try
 		{
 			Add(menu);
+			ShowBreak(menu);
 			Refresh();
 			StartInMenu(menu);
 			ShowBackdrop(menu);
@@ -126,18 +127,19 @@ public class PauseMenuButtons
 		_menu.Close(true);
 	}
 
-	/// <summary>Opens the game's pause menu over the break, which has Resume in it.</summary>
-	public void OpenOverBreak()
+	/// <summary>Opens the game's pause menu over the break. False when the scene has none.</summary>
+	public bool OpenOverBreak()
 	{
 		PauseMenuUI menu = _menu != null ? _menu : Object.FindObjectOfType<PauseMenuUI>(true);
 
 		if (menu == null)
 		{
-			Logger.LogWarning("PauseMenuButtons: No pause menu to open over the break.");
-			return;
+			return false;
 		}
 
 		menu.Open(true);
+
+		return true;
 	}
 
 	/// <summary>Takes the buttons out of the pause menu, when ATH is turned off.</summary>
@@ -188,6 +190,24 @@ public class PauseMenuButtons
 		_athPanel.Fit(_panelRows);
 		_huntPanel.Fit(_panelRows);
 		ClearLabels([_skip, _broken, _autoskip, _athMenu]);
+	}
+
+	/// <summary>
+	///     A break has no Photo Mode, as it holds the camera itself. The game would leave the menu by that button, so
+	///     Escape and B go by Continue instead.
+	/// </summary>
+	private void ShowBreak(PauseMenuUI menu)
+	{
+		bool onBreak = ActiveRun?.Ctx.IsPaused == true;
+
+		menu.PhotoModeHolder.SetActive(!onBreak);
+
+		if (!onBreak)
+		{
+			return;
+		}
+
+		menu.GetComponentInChildren<GenericNavigator>()?.SetCancelButton(menu.ContinueButton);
 	}
 
 	/// <summary>The ATH Menu as its setting says, everything else only during a hunt, photo mode too.</summary>
@@ -421,10 +441,15 @@ public class PauseMenuButtons
 		GameButtons.Paint(_skip, view.SkipCostColour);
 	}
 
-	/// <summary>A skull when the skip costs time or ends the run, the skip arrow when it is free.</summary>
+	/// <summary>A skull when the skip costs time or ends the run, a broken heart for a life, the skip arrow when it is free.</summary>
 	private static UiIcon SkipIcon(SkipKind kind)
 	{
-		return kind == SkipKind.Penalty || kind == SkipKind.EndsRun ? UiIcon.Skull : UiIcon.Skip;
+		return kind switch
+		{
+			SkipKind.Penalty or SkipKind.EndsRun => UiIcon.Skull,
+			SkipKind.Life => UiIcon.Heartbreak,
+			_ => UiIcon.Skip
+		};
 	}
 
 	private static string AutoskipLabel()
@@ -499,7 +524,7 @@ public class PauseMenuButtons
 			return;
 		}
 
-		ControlPanel.TogglePause(run);
+		run.TogglePause();
 	}
 
 	/// <summary>The level's picture behind the menu during a break.</summary>

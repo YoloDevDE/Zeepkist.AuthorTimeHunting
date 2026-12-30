@@ -43,6 +43,12 @@ public abstract class MasterState : StateBase
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
 	}
 
+	/// <summary>A duel starts from the lobby its players met in. Anywhere else its hunt cannot start.</summary>
+	public virtual void OnDuelStartRequested()
+	{
+		AthMaster.Services.Duel.DropStart();
+	}
+
 	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
 	public virtual void OnResumeRequested()
 	{

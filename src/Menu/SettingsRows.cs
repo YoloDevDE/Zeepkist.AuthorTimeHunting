@@ -120,7 +120,7 @@ public static class SettingsRows
 		DrawVoteSkip(gui, config);
 	}
 
-	/// <summary>What a multiplayer hunt the player hosts asks of a vote. Without the vote skip there is nothing to set.</summary>
+	/// <summary>Whether ATH runs the vote skip in the hunts the player hosts. Without it there is nothing to set.</summary>
 	private static void DrawVoteSkip(ImGui gui, PluginConfig config)
 	{
 		UiFields.Group(gui, "VOTE SKIP   in the multiplayer hunts you host");
@@ -131,6 +131,12 @@ public static class SettingsRows
 			return;
 		}
 
+		DrawVotesNeeded(gui, config);
+	}
+
+	/// <summary>How much of the lobby has to vote, by how big it is.</summary>
+	public static void DrawVotesNeeded(ImGui gui, PluginConfig config)
+	{
 		UiFields.Resettable(gui, [config.SmallLobbyVotes],
 			() => UiFields.Slider(gui, "Votes, Small Lobby", config.SmallLobbyVotes, _voteStep, PluginConfig.MinVotePercent,
 				PluginConfig.MaxVotePercent, "%"));

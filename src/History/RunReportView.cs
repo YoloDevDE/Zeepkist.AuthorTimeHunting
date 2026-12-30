@@ -186,7 +186,7 @@ public class RunReportView
 			return this;
 		}
 
-		Rules = RuleRows.Of(settings);
+		Rules = RuleRows.Of(settings).Where(row => row.Value != "-").ToList();
 		Sections = [.. Sections, new ReportSection("RULES", Rules)];
 
 		return this;

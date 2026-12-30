@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Ranking;
@@ -24,6 +25,9 @@ public class PluginConfig
 	public const int MinSizePercent = 50;
 
 	public const int MaxSizePercent = 200;
+
+	/// <summary>How narrow or flat a window can get, in percent: any less and its rows run into each other.</summary>
+	public const int MinStretchPercent = 70;
 
 	/// <summary>The shortest countdown Autostart takes, so the Start Window can still be read.</summary>
 	public const int MinAutostartSeconds = 5;
@@ -152,7 +156,8 @@ public class PluginConfig
 		_sounds = SoundSettings.ToDictionary(setting => setting.Sound);
 
 		CasualPlaylist = config.Bind("General", "Casual Playlist", "",
-			"The saved playlist a Casual hunt drives, by its file name. Picked on the ATH Menu's Play page.");
+			"The saved playlists a Playlist Hunt drives, by their file names with a | between them. Picked on the ATH Menu's "
+			+ "Play page.");
 
 		OverhaulWelcomeShown = config.Bind("General", "Overhaul Welcome Shown", false,
 			"Whether the window that welcomes you to 3.0 was closed once.");
@@ -252,7 +257,7 @@ public class PluginConfig
 		RunBarScale = SizeSetting(config, "Hunt Bar Scale", "How big the whole Hunt Bar is, its text included");
 		RunBarFont = SizeSetting(config, "Hunt Bar Font", "How big the Hunt Bar's text is, the bar keeping its size");
 		RunBarWindow = new HudWindow("Hunt Bar", RunBarLayout, RunBarVertical, RunBarHorizontal, RunBarOffsetX, RunBarOffsetY,
-			RunBarScale, RunBarFont, RunBarOpacity, null);
+			RunBarScale, RunBarFont, RunBarOpacity, null, null, null);
 		ThemeOverride = config.Bind("HUD", "Override ZeepSDK Theme", true,
 			"The theme everything of ATH is drawn in: the HUD, the ATH Menu, the ATH Intro Screen and the recap. Off: the "
 			+ "theme you picked in ZeepSDK.");
@@ -315,6 +320,9 @@ public class PluginConfig
 
 		TeamPanelScale = SizeSetting(config, "Team Panel Scale", "How big the whole Team Panel is, its text included");
 		TeamPanelFont = SizeSetting(config, "Team Panel Font", "How big the Team Panel's text is, its rows keeping their size");
+		TeamPanelWidth = StretchSetting(config, "Team Panel Width", "How wide the Team Panel is, its text keeping its size");
+		TeamPanelHeight =
+			StretchSetting(config, "Team Panel Height", "How tall the Team Panel's rows are, their text keeping its size");
 
 		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
 			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "
@@ -346,8 +354,11 @@ public class PluginConfig
 			"A level the host adds to the playlist and skips to by hand joins the Community Medal Hunt like a random "
 			+ "level. Off: the hunt moves the lobby on to its own next level.");
 
+		HuntLobby = config.Bind("Community", "Hunt Lobby", LobbyKind.Public,
+			"Who can join the multiplayer gamemodes, as last picked on their cards on the Play page.");
+
 		EnableVoteSkip = config.Bind("Community", "Enable Vote Skip", true,
-			"Turns on the game's own vote skip when you start a multiplayer hunt, so the lobby can vote a level away. "
+			"Runs the game's own vote skip in a multiplayer hunt you start, on and off as its rules have it. "
 			+ "Off: the lobby keeps the vote skip it has.");
 
 		SmallLobbyVotes = config.Bind("Community", "Votes Needed in a Small Lobby", 100,
@@ -577,9 +588,15 @@ public class PluginConfig
 
 	public ConfigEntry<int> TeamPanelFont { get; }
 
+	public ConfigEntry<int> TeamPanelWidth { get; }
+
+	public ConfigEntry<int> TeamPanelHeight { get; }
+
 	public ConfigEntry<bool> ShowGameLevelName { get; }
 
 	public ConfigEntry<bool> CountManualLevels { get; }
+
+	public ConfigEntry<LobbyKind> HuntLobby { get; }
 
 	public ConfigEntry<bool> EnableVoteSkip { get; }
 
@@ -687,7 +704,7 @@ public class PluginConfig
 
 	/// <summary>
 	///     A Level Card window's settings, under its name: its place, top right like the game's level name, its
-	///     offsets, its Scale and Font and its Opacity.
+	///     offsets, its Scale and Font, its Width and Height and its Opacity.
 	/// </summary>
 	private static HudWindow BindWindow(ConfigFile config, string name)
 	{
@@ -717,7 +734,9 @@ public class PluginConfig
 		return new HudWindow(name, layout, vertical, horizontal, offsetX, offsetY,
 			SizeSetting(config, $"{name} Scale", $"How big the whole {name} is, its text included"),
 			SizeSetting(config, $"{name} Font", $"How big the {name}'s text is, its rows keeping their size"), opacity,
-			priority);
+			priority,
+			StretchSetting(config, $"{name} Width", $"How wide the {name} is, its text keeping its size"),
+			StretchSetting(config, $"{name} Height", $"How tall the {name} is, its text keeping its size"));
 	}
 
 	/// <summary>Whether a window reads as its mirror image along one axis; Auto follows its place.</summary>
@@ -735,6 +754,14 @@ public class PluginConfig
 		return config.Bind("HUD", key, 100,
 			new ConfigDescription($"{what}, in percent.",
 				new AcceptableValueRange<int>(MinSizePercent, MaxSizePercent)));
+	}
+
+	/// <summary>How far a HUD element is stretched along one axis only, in percent of its own size.</summary>
+	private static ConfigEntry<int> StretchSetting(ConfigFile config, string key, string what)
+	{
+		return config.Bind("HUD", key, 100,
+			new ConfigDescription($"{what}, in percent.",
+				new AcceptableValueRange<int>(MinStretchPercent, MaxSizePercent)));
 	}
 
 	/// <summary>Every sound in the order a hunt plays them, with what it has to say and when it plays.</summary>

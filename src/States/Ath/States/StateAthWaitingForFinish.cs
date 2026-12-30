@@ -140,6 +140,15 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 			return;
 		}
 
+		if (AthController.Ctx.LevelClock.IsUp && TargetGone())
+		{
+			Logger.LogInfo("StateAthWaitingForFinish: The level's time is up and its target out of reach.");
+			Controller.TransitionTo(new StateAthLevelLost(phase));
+			return;
+		}
+
+		WarnOfLevelTime();
+
 		if (AthController.Ctx.CheckAndNotifyCountdownTick())
 		{
 			AthController.Services.Sounds.LastTenSeconds();
@@ -209,6 +218,31 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		AthController.Services.Sounds.LastMinuteTick(quarter % 4 == 0, 1f - (float)quarter / AthCtx.ClockworkQuarters);
+	}
+
+	/// <summary>The level's own clock: a minute left, the last seconds, and that the attempt under way is the last one.</summary>
+	private void WarnOfLevelTime()
+	{
+		LevelClock clock = AthController.Ctx.LevelClock;
+
+		if (clock.CheckCountdown())
+		{
+			AthController.Services.Sounds.LastTenSeconds();
+		}
+
+		if (clock.CheckLow())
+		{
+			AthController.Services.Sounds.ClockLow();
+			RunMessage.LevelTimeLow();
+		}
+
+		if (!clock.CheckUp())
+		{
+			return;
+		}
+
+		AthController.Services.Sounds.Overtime();
+		RunMessage.LastAttempt();
 	}
 
 	private void StartOvertime()

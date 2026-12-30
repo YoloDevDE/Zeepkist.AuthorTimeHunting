@@ -6,7 +6,7 @@ namespace AuthorTimeHunting.Service;
 /// <summary>
 ///     Holds the game in photo mode while the run is on a break. Online that takes the soapbox out of the level, so
 ///     nothing drives or finishes on its own, and leaving it restarts the level for a clean attempt. The camera's
-///     controls are switched off; the Break Screen hides the rest.
+///     controls are switched off; the pause menu and the level's picture hide the rest.
 /// </summary>
 public class PhotoModeLock
 {

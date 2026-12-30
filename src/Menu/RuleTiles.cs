@@ -90,6 +90,9 @@ public static class RuleTiles
 			RuleRows.TimeGainLabel => UiIcon.Hourglass,
 			RuleRows.EndsAfterLabel => UiIcon.Flag,
 			RuleRows.LevelsLabel => UiIcon.Dice,
+			RuleRows.LivesLabel => UiIcon.Heart,
+			RuleRows.CardsLabel => UiIcon.LayersFull,
+			RuleRows.LevelTimeLabel => UiIcon.Stopwatch,
 			_ => UiIcon.Repeat
 		};
 	}
@@ -101,9 +104,10 @@ public static class RuleTiles
 			RuleRows.PlayersLabel => Color.Style.Text.Yours,
 			RuleRows.ClockLabel => Color.Style.Status.Overtime,
 			RuleRows.TimeGainLabel => Color.Style.Status.Positive,
-			RuleRows.EndsAfterLabel => Color.Style.Tier.Mythic,
+			RuleRows.EndsAfterLabel or RuleRows.CardsLabel => Color.Style.Tier.Mythic,
 			RuleRows.LevelsLabel => Color.Style.Status.FreeSkip,
-			RuleRows.PerSkipLabel => Color.Style.Status.Bad,
+			RuleRows.PerSkipLabel or RuleRows.LivesLabel => Color.Style.Status.Bad,
+			RuleRows.LevelTimeLabel => Color.Style.Status.Overtime,
 			RuleRows.FreeSkipsLabel => Color.Zeepkist.Medal.Gold,
 			_ => Color.Style.Tier.Epic
 		};

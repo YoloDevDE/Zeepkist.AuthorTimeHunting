@@ -16,7 +16,7 @@ public static class UiText
 	private const float _nudge = 0.97f;
 
 	/// <summary>Faded share of the theme's text color for asides.</summary>
-	private const byte _mutedAlpha = 150;
+	private const byte _mutedAlpha = 180;
 
 	/// <summary>The active theme's text color, readable on a light window as on a dark one.</summary>
 	public static Color32 Default(ImGui gui)

@@ -121,7 +121,7 @@ public static class ButtonHints
 			hints.Add(([art.Dpad], "Change"));
 		}
 
-		string cancel = UiFocus.Holding ? "Done" : back ?? close;
+		string cancel = Cancel(back, close);
 
 		if (cancel != null)
 		{
@@ -129,6 +129,17 @@ public static class ButtonHints
 		}
 
 		return hints;
+	}
+
+	/// <summary>What B does: it lets go of what A holds before it goes back.</summary>
+	private static string Cancel(string back, string close)
+	{
+		if (UiPadList.IsOpen)
+		{
+			return "Close List";
+		}
+
+		return UiFocus.Holding ? "Done" : back ?? close;
 	}
 
 	private static List<(Texture2D[] Icons, string Word)> Keyboard(PromptArt art, bool scrolls, string back,
@@ -180,7 +191,7 @@ public static class ButtonHints
 		return key switch
 		{
 			UiHotkey.Shoulders => [art.LeftBumper, art.RightBumper],
-			UiHotkey.Y => [art.Y],
+			UiHotkey.Y or UiHotkey.Edit => [art.Y],
 			_ => []
 		};
 	}
@@ -190,6 +201,7 @@ public static class ButtonHints
 		return key switch
 		{
 			UiHotkey.Shoulders => [art.KeyQ, art.KeyE],
+			UiHotkey.Edit => [art.RightClick],
 			_ => []
 		};
 	}

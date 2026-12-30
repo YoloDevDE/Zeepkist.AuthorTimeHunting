@@ -185,8 +185,6 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		UiFont.Push(gui);
-
 		try
 		{
 			Draw(gui);
@@ -195,10 +193,6 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			Logger.LogError($"AthMenu: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			Visible = false;
-		}
-		finally
-		{
-			UiFont.Pop(gui);
 		}
 	}
 
@@ -511,7 +505,7 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		if (_play.PickingPlaylist)
 		{
-			return "Play  /  Pick a Playlist";
+			return "Play  /  Pick Your Levels";
 		}
 
 		return _play.Customizing ? "Play  /  Create Gamemode" : "Play";
@@ -587,7 +581,7 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		ControlPanel.TogglePause(run);
+		run.TogglePause();
 	}
 
 	private void DrawRailRow(ImGui gui, ImRect rail, ImRect rect, AthMenuPage page)

@@ -27,9 +27,9 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
-	private const float _widthFraction = 0.22f;
-	private const float _minWidth = 320f;
-	private const float _maxWidth = 480f;
+	private const float _widthFraction = 0.24f;
+	private const float _minWidth = 360f;
+	private const float _maxWidth = 540f;
 
 	/// <summary>How many players the panel lists before it only adds the player's own row.</summary>
 	private const int _maxRows = 8;
@@ -42,7 +42,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 	/// <summary>The columns' shares of the panel's width; the medal column is one row high and the name takes the rest.</summary>
 	private const float _rankShare = 0.08f;
 
-	private const float _timeShare = 0.24f;
+	private const float _timeShare = 0.2f;
 
 	private const float _medalsShare = 0.12f;
 
@@ -246,7 +246,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 		Color32 dim = Color.Style.Text.Muted;
 
 		UiText.Right(gui, message.HasTeams ? "T" : "#", dim, columns[0], size);
-		UiText.Wrapped(gui, "PLAYER", dim, columns[1], size);
+		UiText.Draw(gui, "PLAYER", dim, columns[1], size, 0f);
 		UiText.Right(gui, "THIS LEVEL", dim, columns[3], size);
 
 		if (live)
@@ -388,7 +388,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 
 		DrawRank(gui, message, player, rank, columns[0]);
-		UiText.Left(gui, player.Name, player.NameColor, columns[1]);
+		UiText.Left(gui, player.Name, UiTheme.Readable(player.NameColor), columns[1]);
 		DrawTaken(gui, message, player, columns[2]);
 		UiText.Right(gui, TimeText(player.Best), player.Best > 0f ? time : Color.Style.Text.Muted, columns[3], size);
 
@@ -408,7 +408,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 		if (team > 0)
 		{
-			UiText.Right(gui, UiNumbers.Text(team), TeamColors.Of(team), cell, size);
+			UiText.Right(gui, UiNumbers.Text(team), UiTheme.Readable(TeamColors.Of(team)), cell, size);
 			return;
 		}
 
@@ -443,7 +443,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 		_sampled = sampled;
 	}
 
-	/// <summary>The panel as big as its Scale and Font say.</summary>
+	/// <summary>The panel as big as its Scale and Font say, stretched as its Width and Height do.</summary>
 	private void DrawSized(ImGui gui, CommunityMessage message)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -451,10 +451,11 @@ public class CommunityOverlay : IZeepGUIDrawer
 		float scale = UiScale.Factor(config.TeamPanelScale.Value);
 
 		UiScale.Push(gui, scale, UiScale.Factor(config.TeamPanelFont.Value));
+		UiScale.Stretch(gui, UiScale.Factor(config.TeamPanelHeight.Value));
 
 		try
 		{
-			DrawWindow(gui, message, scale);
+			DrawWindow(gui, message, scale * UiScale.Factor(config.TeamPanelWidth.Value));
 		}
 		finally
 		{
@@ -462,9 +463,9 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 	}
 
-	private void DrawWindow(ImGui gui, CommunityMessage message, float scale)
+	private void DrawWindow(ImGui gui, CommunityMessage message, float widthScale)
 	{
-		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth) * scale;
+		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth) * widthScale;
 		float height = UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows);
 		ImRect rect = Place(gui, width, height);
 		bool live = Plugin.Instance.MyConfig.LiveTimes.Value;

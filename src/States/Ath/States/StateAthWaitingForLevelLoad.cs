@@ -41,7 +41,7 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 
 	/// <summary>
 	///     Whether the run has nothing left to play: the clock is up, the targets or levels it ends after are in, or
-	///     the playlist is through. A random playlist never runs out, it just draws another level.
+	///     the playlist is through. A hunt that draws levels never runs out, it just draws another one.
 	/// </summary>
 	private bool IsRunOut()
 	{
@@ -52,7 +52,7 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 			return true;
 		}
 
-		if (ctx.Settings.RandomPlaylist)
+		if (ctx.Settings.RandomPlaylist || ctx.Settings.DrawsAfterPlaylist)
 		{
 			return false;
 		}

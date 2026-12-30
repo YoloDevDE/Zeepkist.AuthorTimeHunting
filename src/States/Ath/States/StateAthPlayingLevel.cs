@@ -12,10 +12,11 @@ public class StateAthPlayingLevel(AthController controller)
 {
 	private AthPlayingController Playing => (AthPlayingController)Phase;
 
-	/// <summary>A break does not outlive its level - a round that ends during one takes it along.</summary>
+	/// <summary>Neither a break nor the pick of a card outlives its level - a round that ends during one takes it along.</summary>
 	public override void Exit()
 	{
 		AthController.ResumeRun();
+		AthController.Services.CardPick.Hide();
 		base.Exit();
 	}
 

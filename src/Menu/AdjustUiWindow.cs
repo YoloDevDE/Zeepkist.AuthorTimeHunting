@@ -26,9 +26,9 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing;
 
-	private const float _widthFraction = 0.26f;
-	private const float _minWidth = 420f;
-	private const float _maxWidth = 640f;
+	private const float _widthFraction = 0.28f;
+	private const float _minWidth = 460f;
+	private const float _maxWidth = 700f;
 
 	/// <summary>How much of the screen's height the window may take at most.</summary>
 	private const float _heightShare = 0.8f;
@@ -52,8 +52,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	private const string _intro = "Drive, and see how the HUD answers. The HUD shows a made-up hunt on the level you "
 	                              + "are on; click any part of it, or turn the carousel, to set it up below.";
 
-	private const string _quickEditHeading = "QUICK EDIT";
-
 	private const string _toMenuLabel = "Go Back to Main Menu";
 
 	private const string _toLoadingLabel = "Go Back";
@@ -61,8 +59,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	private const string _closeLabel = "Close HUD Editor";
 
 	private const string _savedNote = "HUD saved";
-
-	private const float _headingRows = 0.85f;
 
 	/// <summary>Whether Go Back opens the ATH Menu; opened from the loading window, that window comes back instead.</summary>
 	private bool _backToMenu;
@@ -361,12 +357,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The content in a column a little narrower than the window, with Quick Edit's Back at the bottom; minimized,
+	///     The content in a column, with Quick Edit's Back at the bottom; minimized,
 	///     only the button that brings it all back. Says how tall it came out.
 	/// </summary>
 	private float DrawBody(ImGui gui)
 	{
-		float width = gui.GetLayoutWidth() - gui.Style.Layout.InnerSpacing;
+		float width = UiMetrics.ColumnWidth(gui);
 
 		if (_minimized)
 		{
@@ -378,16 +374,14 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     What the window is for, a button that brings the Simulate window back once it was put away, Quick Edit
-	///     under its heading, and Go Back while no HUD window is picked.
+	///     What the window is for, a button that brings the Simulate window back once it was put away, the general
+	///     settings with Quick Edit under them, and Go Back while no HUD window is picked.
 	/// </summary>
 	private void DrawContent(ImGui gui)
 	{
 		UiText.Paragraph(gui, _intro, Color.Style.Text.Muted);
 		DrawShowSimulate(gui);
 		DrawUndo(gui);
-		gui.AddSpacing();
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), QuickEditHeading());
 		Plugin.Instance.Services.QuickEdit.DrawPanel(gui);
 		DrawGoBack(gui);
 	}
@@ -555,18 +549,5 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		}
 
 		_minimized = false;
-	}
-
-	/// <summary>"QUICK EDIT", and the name of the HUD window it sets up once one is picked.</summary>
-	private static string QuickEditHeading()
-	{
-		QuickEditWindow quickEdit = Plugin.Instance.Services.QuickEdit;
-
-		if (!quickEdit.Editing)
-		{
-			return _quickEditHeading;
-		}
-
-		return $"{_quickEditHeading}: {HudWindowEditor.Name(quickEdit.Target).ToUpperInvariant()}";
 	}
 }

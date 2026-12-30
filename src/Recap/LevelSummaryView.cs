@@ -154,10 +154,10 @@ public class LevelSummaryView
 			Verdict = VerdictOf(level.StatusString),
 			StatusColour = RunReportView.StatusColour(level),
 			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
-			TargetName = ctx.Settings.GoalName,
-			Goal = ctx.Settings.Goal,
-			SkipMedal = ctx.Settings.SkipMedal,
-			Attempts = ctx.Settings.AttemptsText(level.Attempt),
+			TargetName = ctx.LevelRules.GoalName,
+			Goal = ctx.LevelRules.Goal,
+			SkipMedal = ctx.LevelRules.SkipMedal,
+			Attempts = ctx.LevelRules.AttemptsText(level.Attempt),
 			Crashes = UiNumbers.Text(level.Crashes),
 			TimeHere = level.GetPlayDuration().ToFormattedString(),
 			Levels = NewestFirst(ctx.Levels),
@@ -188,7 +188,7 @@ public class LevelSummaryView
 			return view;
 		}
 
-		view.TargetDeltaLabel = ctx.Settings.GoalName + (beaten ? " beaten by" : " missed by");
+		view.TargetDeltaLabel = ctx.LevelRules.GoalName + (beaten ? " beaten by" : " missed by");
 		view.TargetDelta = TimeFormatter.FormatDelta(delta);
 		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
 

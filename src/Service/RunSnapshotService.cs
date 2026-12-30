@@ -42,10 +42,10 @@ public class RunSnapshotService
 	public RunSnapshot Saved { get; private set; }
 
 	/// <summary>
-	///     The run left behind had no time left: it was in overtime, its last chance. Leaving ends it, so it cannot be
+	///     The run left behind had no time left or was in overtime, its last chance. Leaving ends it, so it cannot be
 	///     resumed.
 	/// </summary>
-	public bool TimeIsUp => Saved != null && Saved.Settings.Timed && Saved.ClockMs <= 0d;
+	public bool TimeIsUp => Saved != null && Saved.Settings.Timed && (Saved.Overtime || Saved.ClockMs <= 0d);
 
 	/// <summary>Writes the run as it stands, in the background. A run with nothing played yet is not worth a resume.</summary>
 	public void Keep(AthController run)
@@ -125,10 +125,15 @@ public class RunSnapshotService
 			GamemodeId = run.Gamemode.Id,
 			Settings = ctx.Settings,
 			FreeSkips = ctx.AvaiableFreeSkips,
+			LivesLeft = ctx.LivesLeft,
+			ExtraLives = ctx.Cards.ExtraLives,
+			DoublesLeft = ctx.Cards.DoublesLeft,
+			Cards = ctx.Cards.ToSnapshot(),
 			Invalid = ctx.Invalid,
 			Levels = ctx.Levels.Where(level => level != unfinished).Select(ToSnapshot).ToList(),
 			Unfinished = unfinished == null ? null : ToSnapshot(unfinished),
 			ClockMs = ctx.GetClockTime().TotalMilliseconds,
+			Overtime = ctx.Overtime,
 			TargetMedals = ctx.AuthorMedals
 		};
 	}
@@ -158,6 +163,7 @@ public class RunSnapshotService
 			BronzeTime = level.BronzeTime,
 			TargetTime = level.TargetTime,
 			SkipTime = level.SkipTime,
+			Goal = level.Goal,
 			BonusTime = level.BonusTime,
 			Attempts = level.Attempt,
 			Crashes = level.Crashes,

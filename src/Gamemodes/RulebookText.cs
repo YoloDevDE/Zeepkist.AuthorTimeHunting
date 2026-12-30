@@ -15,34 +15,45 @@ public static class RulebookText
 
 	public const string SetPlaylist = "set playlist";
 
+	private const int _msPerMinute = 60000;
+
 	/// <summary>The hunt in one sentence: what to get, how much of it, in what time and on which levels.</summary>
 	public static string Goal(RunSettings settings)
 	{
 		string levels = settings.RandomPlaylist ? $"on **{RandomLevels}**" : $"from {Playlist(settings)}";
+		string medals = settings.HuntsRandomTargets ? "targets" : Medals(settings.Goal);
+
+		if (settings.LifeCount > 0)
+		{
+			return $"Your goal: get as many **{medals}** as you can {levels} before you run out of **lives**.";
+		}
 
 		if (settings.Timed && settings.TargetBonusMs > 0)
 		{
-			return $"Your goal: get as many **{Medals(settings.Goal)}** as you can {levels}. You start with "
+			return $"Your goal: get as many **{medals}** as you can {levels}. You start with "
 			       + $"**{Timer(settings.DurationMs)}**, and you can win more time.";
 		}
 
 		if (settings.Timed)
 		{
-			return $"Your goal: get as many **{Medals(settings.Goal)}** as you can in **{Timer(settings.DurationMs)}** {levels}.";
+			return $"Your goal: get as many **{medals}** as you can in **{Timer(settings.DurationMs)}** {levels}.";
 		}
 
 		if (!settings.RandomPlaylist)
 		{
-			return $"Your goal: get the **{Keyword(settings.Goal)}** on every level {levels}. There is **no clock**.";
+			string target = settings.HuntsRandomTargets ? "target" : Keyword(settings.Goal);
+
+			return $"Your goal: get the **{target}** on every level {levels}. There is **no clock**.";
 		}
 
-		return $"Your goal: get as many **{Medals(settings.Goal)}** as you like {levels}. There is **no clock**.";
+		return $"Your goal: get as many **{medals}** as you like {levels}. There is **no clock**.";
 	}
 
 	/// <summary>What happens in a hunt, roughly, and what ends it early.</summary>
 	public static string Flow(RunSettings settings)
 	{
-		string until = settings.Timed ? "until the timer hits zero" : "until you are done";
+		string untimed = settings.LifeCount > 0 ? "until your lives are gone" : "until you are done";
+		string until = settings.Timed ? "until the timer hits zero" : untimed;
 		string end = GamemodeRules.EndAfter(settings);
 		string flow = $"ATH gives you one level after another. Get the target, go to the next level, and keep going {until}.";
 
@@ -52,7 +63,25 @@ public static class RulebookText
 	/// <summary>What the clock is to the player, in a line.</summary>
 	public static string ClockRole(RunSettings settings)
 	{
-		return settings.Timed ? "Your **opponent**. At zero, the hunt is over." : "Take all the time you need.";
+		if (settings.Timed)
+		{
+			return "Your **opponent**. At zero, the hunt is over.";
+		}
+
+		return settings.LevelLimitMinutes > 0 ?
+			"Your time on **every level**. At zero, the level is lost." :
+			"Take all the time you need.";
+	}
+
+	/// <summary>The hunt's clock as a label: "60:00", "05:00 per Level" or "No Clock".</summary>
+	public static string ClockName(RunSettings settings)
+	{
+		if (settings.Timed)
+		{
+			return Timer(settings.DurationMs);
+		}
+
+		return settings.LevelLimitMinutes > 0 ? $"{Timer(settings.LevelLimitMinutes * _msPerMinute)} per Level" : "No Clock";
 	}
 
 	/// <summary>Where the levels come from, in a line.</summary>
@@ -64,6 +93,11 @@ public static class RulebookText
 	/// <summary>The target and where it comes from. GTR's medals fall back to the author time where it has none.</summary>
 	public static string Target(RunSettings settings)
 	{
+		if (settings.HuntsRandomTargets)
+		{
+			return "Every level has its **own** target, from bronze up to the world record. ATH draws it.";
+		}
+
 		return settings.Goal switch
 		{
 			HuntMedal.Author => "The **author time** is the time the level's builder drove to validate it, like in "
@@ -132,8 +166,10 @@ public static class RulebookText
 	/// <summary>Where the levels come from.</summary>
 	public static string Source(RunSettings settings)
 	{
+		string adventure = settings.MixesAdventure ? " and the game's adventure" : "";
+
 		return settings.RandomPlaylist ?
-			$"ATH picks **{RandomLevels}** from the Steam Workshop. You never know what comes next." :
+			$"ATH picks **{RandomLevels}** from the Steam Workshop{adventure}. You never know what comes next." :
 			$"The levels come from {Playlist(settings)}, one after another.";
 	}
 
@@ -166,6 +202,12 @@ public static class RulebookText
 	/// <summary>What a target is, and which one this hunt has.</summary>
 	public static string Targets(RunSettings settings)
 	{
+		if (settings.HuntsRandomTargets)
+		{
+			return
+				"Every hunt has a target: a medal, the world record or just the finish. In this hunt it is **another one on every level**.";
+		}
+
 		return "Every hunt has a target: a medal, the world record or just the finish. In this hunt it is: "
 		       + $"**{Keyword(settings.Goal)}**.";
 	}
@@ -179,6 +221,11 @@ public static class RulebookText
 	/// <summary>What giving up a level costs, and that running out of attempts does the same where they are limited.</summary>
 	public static string GiveUp(RunSettings settings)
 	{
+		if (settings.LifeCount > 0)
+		{
+			return "When you **give up** a level or run out of time or attempts on it, you lose a **life**.";
+		}
+
 		string penalty = settings.SkipsCost ? ", and maybe a penalty on top" : "";
 		string cost = settings.Timed ? $"you **lose time**: what you spent on it{penalty}." : "it does not count for you.";
 		string giveUp = $"When you **give up** a level, {cost}";
@@ -225,6 +272,22 @@ public static class RulebookText
 		return $"Example: {GamemodeRules.Target(settings.Goal)} is 00:42.150, you finish in 00:41.800 - the level is won.";
 	}
 
+	public static string GoodCard()
+	{
+		return "Take a level and pick **1** of **3**. It makes the next levels easier.";
+	}
+
+	public static string BadCard()
+	{
+		return "Lose a level and pick **1** of **3**. It makes the next levels harder.";
+	}
+
+	/// <summary>How many levels can be lost.</summary>
+	public static string Lives()
+	{
+		return "Every level you lose costs one. Without any left, the hunt is over.";
+	}
+
 	/// <summary>Why skipping is allowed, and which skip ATH picks.</summary>
 	public static string SkipIntro(RunSettings settings)
 	{
@@ -269,9 +332,14 @@ public static class RulebookText
 		return settings.Overtime ? doom + " So does any skip in overtime." : doom;
 	}
 
-	/// <summary>The one skip of a run where every skip is free.</summary>
-	public static string AnySkip()
+	/// <summary>The one skip of a run where no skip costs time.</summary>
+	public static string AnySkip(RunSettings settings)
 	{
+		if (settings.LifeCount > 0)
+		{
+			return "Skip any level you do not like. Each one costs a **life**.";
+		}
+
 		return "Skip **any level**, as often as you like, at no cost.";
 	}
 
@@ -358,6 +426,11 @@ public static class RulebookText
 
 	private static string Tries(RunSettings settings)
 	{
+		if (settings.LevelLimitMinutes > 0 && settings.AttemptLimit == 0)
+		{
+			return $"Drive it as often as you like in **{Timer(settings.LevelLimitMinutes * _msPerMinute)}**.";
+		}
+
 		return settings.AttemptLimit switch
 		{
 			0 => "Drive it **as often as you like** - respawning is free.",

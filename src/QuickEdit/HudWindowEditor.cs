@@ -14,9 +14,9 @@ using UnityEngine;
 namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
-///     One HUD window's settings for Quick Edit: its switch, its place, its offsets, how big and solid it is, and
-///     then what it shows; the Stopwatch's and the Game Level Name's; and those of the whole HUD, which
-///     belong to no window.
+///     The settings Quick Edit shows: the general ones, which are those of all of ATH, and one HUD window's own - its
+///     switch, its place, its offsets, how big and solid it is, and what it shows. The Stopwatch and the Game Level Name
+///     have some too.
 /// </summary>
 public static class HudWindowEditor
 {
@@ -24,14 +24,13 @@ public static class HudWindowEditor
 
 	private const int _maxPercent = PluginConfig.MaxSizePercent;
 
-	private const string _lightThemeWarning = "ATH is mostly tested on dark themes, so this one may look off in "
-	                                          + "places. Other themes will be tuned later.";
+	private const string _lightThemeWarning = "ATH is mostly tested on dark themes.";
 
 	private const string _teamPanelHint = "Shows in multiplayer hunts. It starts at the middle left, so move the HUD "
 	                                      + "Editor aside to see it.";
 
 	/// <summary>How tall a group's heading is, in rows.</summary>
-	private const float _groupRows = 0.8f;
+	private const float _groupRows = 1f;
 
 	private static readonly LevelCardLayout[] _cardLayouts =
 		[LevelCardLayout.Auto, LevelCardLayout.Full, LevelCardLayout.Compact];
@@ -83,6 +82,14 @@ public static class HudWindowEditor
 		SplitColumnMode.Compact
 	];
 
+	/// <summary>The settings that belong to no window but to all of ATH: its theme.</summary>
+	public static void DrawGeneral(ImGui gui)
+	{
+		Group(gui, "General Settings");
+		DrawThemeOverride(gui);
+	}
+
+	/// <summary>The window's own settings.</summary>
 	public static void Draw(ImGui gui, HudTarget target)
 	{
 		switch (target)
@@ -112,6 +119,7 @@ public static class HudWindowEditor
 		UiFields.Resettable(gui, PlaceEntries(window), () => DrawPlace(gui, target, window));
 		DrawOffsets(gui, target);
 		DrawSize(gui, window.Scale, window.Font);
+		DrawStretch(gui, window.Width, window.Height);
 		UiFields.Resettable(gui, [window.Opacity],
 			() => UiFields.Slider(gui, "Opacity", window.Opacity, 5, 0, 100, "%"));
 
@@ -133,13 +141,6 @@ public static class HudWindowEditor
 		}
 	}
 
-	/// <summary>The setting of the whole HUD: ATH's theme.</summary>
-	public static void DrawAllHud(ImGui gui)
-	{
-		Group(gui, "Theme");
-		DrawThemeOverride(gui);
-	}
-
 	/// <summary>ATH's theme over ZeepSDK's, in one dropdown whose first option, Off, keeps ZeepSDK's.</summary>
 	public static void DrawThemeOverride(ImGui gui)
 	{
@@ -155,7 +156,7 @@ public static class HudWindowEditor
 		DrawThemeWarning(gui, config.Theme.Value);
 	}
 
-	/// <summary>Every setting <see cref="Draw" /> and <see cref="DrawAllHud" /> show, for Reset All HUD.</summary>
+	/// <summary>Every setting <see cref="Draw" /> and <see cref="DrawGeneral" /> show, for Reset All HUD.</summary>
 	public static ConfigEntryBase[] AllEntries()
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -195,6 +196,7 @@ public static class HudWindowEditor
 		Group(gui, "Place");
 		DrawOffsets(gui, HudTarget.TeamPanel);
 		DrawSize(gui, config.TeamPanelScale, config.TeamPanelFont);
+		DrawStretch(gui, config.TeamPanelWidth, config.TeamPanelHeight);
 		Group(gui, "Content");
 		Check(gui, "Live Times", config.LiveTimes);
 	}
@@ -214,6 +216,20 @@ public static class HudWindowEditor
 		Group(gui, "Size");
 		UiFields.Resettable(gui, [scale], () => UiFields.Slider(gui, "Scale", scale, 5, _minPercent, _maxPercent, "%"));
 		UiFields.Resettable(gui, [font], () => UiFields.Slider(gui, "Font", font, 5, _minPercent, _maxPercent, "%"));
+	}
+
+	/// <summary>The size along one axis only. Nothing for the Hunt Bar, which has neither.</summary>
+	private static void DrawStretch(ImGui gui, ConfigEntry<int> width, ConfigEntry<int> height)
+	{
+		if (width == null || height == null)
+		{
+			return;
+		}
+
+		UiFields.Resettable(gui, [width],
+			() => UiFields.Slider(gui, "Width", width, 5, PluginConfig.MinStretchPercent, _maxPercent, "%"));
+		UiFields.Resettable(gui, [height],
+			() => UiFields.Slider(gui, "Height", height, 5, PluginConfig.MinStretchPercent, _maxPercent, "%"));
 	}
 
 	private static void PickThemeOverride(ImGui gui, PluginConfig config)
@@ -251,7 +267,7 @@ public static class HudWindowEditor
 			return
 			[
 				config.ShowTeamPanel, config.TeamPanelOffsetX, config.TeamPanelOffsetY, config.TeamPanelScale,
-				config.TeamPanelFont, config.LiveTimes
+				config.TeamPanelFont, config.TeamPanelWidth, config.TeamPanelHeight, config.LiveTimes
 			];
 		}
 
@@ -482,7 +498,7 @@ public static class HudWindowEditor
 	/// <summary>A small heading over the rows of one group: Place, Size, Content, Mirror.</summary>
 	private static void Group(ImGui gui, string title)
 	{
-		gui.AddSpacing();
+		gui.AddSpacing(UiMetrics.Gap(gui));
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, _groupRows), title);
 	}
 

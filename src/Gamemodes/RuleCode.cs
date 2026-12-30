@@ -9,7 +9,7 @@ namespace AuthorTimeHunting.Gamemodes;
 ///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints"; a multiplayer hunt adds a sixth for its
 ///     lobby and level advance, and one of teams against each other a seventh for its points. Rerolls, the clock at the finish and the pause
 ///     add one more at the end, only when they are not the defaults, and a limit of attempts the very last. Numbers
-///     between the steps and rules newer than the words follow as a letter and a number each, like "-T47-A7", see
+///     between the steps and rules newer than the words follow as one or two letters and a number each, like "-T47-VM2", see
 ///     <see cref="RuleNumbers" />. The same
 ///     rules always give the same code, and a code gives the rules back without a server. The playlist is not part of it.
 /// </summary>
@@ -25,7 +25,7 @@ public static class RuleCode
 	/// <summary>Random levels take the first 8 choices: 4 pools, each with or without repeats.</summary>
 	private const int _randomChoices = 8;
 
-	/// <summary>The random choices, then the 3 ends of a playlist.</summary>
+	/// <summary>The random choices, then the first 3 ends of a playlist. <see cref="RuleNumbers.PlaylistEnd" /> has the others.</summary>
 	private const int _levelChoices = 11;
 
 	/// <summary>How many choices <see cref="FinishPause" /> has.</summary>
@@ -89,8 +89,11 @@ public static class RuleCode
 	/// <summary>How many attempts a level gives. 0 is no limit, each other one has its word in <see cref="RuleWords" />.</summary>
 	public static readonly int[] AttemptCounts = [0, 1, 2, 3, 5, 10];
 
-	/// <summary>One number at the end of a code: its letter and its digits.</summary>
-	private static readonly Regex _number = new(@"[a-zA-Z]\d+");
+	/// <summary>
+	///     One number at the end of a code: its letters and its digits. Two letters need the dash before them, or the first
+	///     could be the end of the last word.
+	/// </summary>
+	private static readonly Regex _number = new(@"-(?<key>[a-zA-Z]{2})(?<value>\d+)|(?<key>[a-zA-Z])(?<value>\d+)");
 
 	private static readonly string[][] _words =
 	[
@@ -142,14 +145,15 @@ public static class RuleCode
 			return null;
 		}
 
-		return numbers.All(number => ReadNumber(settings, number.Value)) ? settings : null;
+		return numbers.All(number => ReadNumber(settings, number)) ? settings : null;
 	}
 
-	private static bool ReadNumber(RunSettings settings, string typed)
+	private static bool ReadNumber(RunSettings settings, Match typed)
 	{
-		RuleNumber number = RuleNumbers.All.FirstOrDefault(known => known.Key == char.ToUpperInvariant(typed[0]));
+		string key = typed.Groups["key"].Value.ToUpperInvariant();
+		RuleNumber number = RuleNumbers.All.FirstOrDefault(known => known.Key == key);
 
-		return number != null && int.TryParse(typed.Substring(1), out int value) && number.Take(settings, value);
+		return number != null && int.TryParse(typed.Groups["value"].Value, out int value) && number.Take(settings, value);
 	}
 
 	/// <summary>The rules the words of a code stand for, or null when they are no code of this version.</summary>
@@ -385,6 +389,7 @@ public static class RuleCode
 		switch (settings.Advance)
 		{
 			case LevelAdvance.SnipeWindow:
+			case LevelAdvance.SnipeOrQuota:
 				return 1 + Index(SnipeSeconds, settings.SnipeSeconds);
 			case LevelAdvance.FixedTimer:
 				return 1 + SnipeSeconds.Length + Index(LevelMinutes, settings.LevelMinutes);
@@ -458,7 +463,7 @@ public static class RuleCode
 	{
 		if (!settings.RandomPlaylist)
 		{
-			return _randomChoices + (int)settings.PlaylistEnd;
+			return _randomChoices + (settings.DrawsAfterPlaylist ? 0 : (int)settings.PlaylistEnd);
 		}
 
 		return (int)settings.Pool * 2 + (settings.RejectDuplicateLevels ? 1 : 0);

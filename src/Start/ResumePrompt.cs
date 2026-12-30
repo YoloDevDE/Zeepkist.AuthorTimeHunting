@@ -127,8 +127,6 @@ public class ResumePrompt : IZeepGUIDrawer
 			return;
 		}
 
-		UiFont.Push(gui);
-
 		try
 		{
 			Draw(gui);
@@ -137,10 +135,6 @@ public class ResumePrompt : IZeepGUIDrawer
 		{
 			Logger.LogError($"ResumePrompt: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			_offered = false;
-		}
-		finally
-		{
-			UiFont.Pop(gui);
 		}
 
 		if (_offered)
@@ -348,7 +342,7 @@ public class ResumePrompt : IZeepGUIDrawer
 		UiText.Draw(gui, text, Color.Style.Text.Muted, row, row.H * _headingSize, 0f);
 	}
 
-	/// <summary>The clock, the levels, the medals and the free skips left, each a tile in its color.</summary>
+	/// <summary>The clock, the levels, the medals and the lives or free skips left, each a tile in its color.</summary>
 	private void DrawStats(ImGui gui, ImRect row, RunSnapshot saved, MedalArt medals)
 	{
 		RunSettings settings = saved.Settings;
@@ -365,6 +359,16 @@ public class ResumePrompt : IZeepGUIDrawer
 			square => UiIcons.Draw(gui, square, UiIcon.Flag, level), 0f);
 		UiTile.Draw(gui, UiWidgets.Column(gui, row, 2, _stats), settings.GoalName, UiNumbers.Text(saved.TargetMedals), goal,
 			square => UiWidgets.Medal(gui, square, medals.Of(settings.Goal), goal), UiMotion.Wave(_openedAt, 0));
+
+		if (settings.LifeCount > 0)
+		{
+			Color32 lives = Color.Style.Status.Bad;
+
+			UiTile.Draw(gui, UiWidgets.Column(gui, row, 3, _stats), "Lives left", UiNumbers.Text(saved.LivesLeft), lives,
+				square => UiIcons.Draw(gui, square, UiIcon.Heart, lives), 0f);
+			return;
+		}
+
 		UiTile.Draw(gui, UiWidgets.Column(gui, row, 3, _stats), "Free skips left", UiNumbers.Text(saved.FreeSkips), free,
 			square => UiWidgets.Medal(gui, square, medals.Supercoin, free), 0f);
 	}

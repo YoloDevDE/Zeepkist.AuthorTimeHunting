@@ -1,12 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Developer;
+using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.History;
+using AuthorTimeHunting.Link;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Recap;
@@ -67,23 +71,28 @@ public class ModServices
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
 		Watch = new CommunityWatch(GameState);
+		Link = new HuntLink(Watch);
+		Duel = new DuelService(this);
+		DuelPanel = new DuelPanel(Duel);
+		DuelBar = new DuelBar(Duel, Medals);
 		Finishes = new FinishWatch(Watch);
 		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
 		FrameCost = new FrameCost([
-			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, AdjustUi, HudSimulate, QuickEdit, LevelSummary,
+			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate, QuickEdit,
+			LevelSummary,
 			Recap,
-			Break, PauseRules, Menu,
-			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, Overhaul, DevOverlay, TrophyDebug
+			CardPick, Break, PauseRules, Menu,
+			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Overhaul, DevOverlay, TrophyDebug
 		]);
 		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
-		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => ControllerOwned);
-		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => ControllerOwned);
-		_onlineOff = ControlsApi.OnlineInputOverride.Override(false, () => ControllerOwned);
-		_spectateOff = ControlsApi.SpectateInputOverride.Override(false, () => ControllerOwned);
-		_defaultOff = ControlsApi.DefaultInputOverride.Override(false, () => ControllerOwned);
+		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => KeepsPauseMenuShut);
+		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => KeepsPauseMenuShut);
+		_onlineOff = ControlsApi.OnlineInputOverride.Override(false, () => KeepsPauseMenuShut);
+		_spectateOff = ControlsApi.SpectateInputOverride.Override(false, () => KeepsPauseMenuShut);
+		_defaultOff = ControlsApi.DefaultInputOverride.Override(false, () => KeepsPauseMenuShut);
 	}
 
 	public AthToolbar Toolbar { get; }
@@ -101,6 +110,18 @@ public class ModServices
 
 	/// <summary>What the lobby's Community Medal Hunt says on its server message, read for the HUD.</summary>
 	public CommunityWatch Watch { get; }
+
+	/// <summary>The direct connection between a multiplayer hunt's host and its players.</summary>
+	public HuntLink Link { get; }
+
+	/// <summary>The duel the player is in, or could be challenged to.</summary>
+	public DuelService Duel { get; }
+
+	/// <summary>Where a duel's opponent is picked and a challenge is answered.</summary>
+	public DuelPanel DuelPanel { get; }
+
+	/// <summary>The scores of everyone in the duel.</summary>
+	public DuelBar DuelBar { get; }
 
 	/// <summary>Who in that hunt is past the finish.</summary>
 	public FinishWatch Finishes { get; }
@@ -129,6 +150,9 @@ public class ModServices
 
 	/// <summary>The popup that offers the run left behind.</summary>
 	public ResumePrompt ResumePrompt { get; } = new();
+
+	/// <summary>The three cards a hunt deals between two levels.</summary>
+	public CardOverlay CardPick { get; } = new();
 
 	/// <summary>The question before the game's own Quit leaves a hunt.</summary>
 	public LeavePrompt LeavePrompt { get; } = new();
@@ -170,7 +194,7 @@ public class ModServices
 	public RecapOverlay Recap { get; }
 
 	/// <summary>What a paused run shows instead of the race.</summary>
-	public BreakScreen Break { get; } = new();
+	public BreakMenu Break { get; } = new();
 
 	/// <summary>The run's actions in the game's own pause menu.</summary>
 	public PauseMenuButtons PauseMenu { get; } = new();
@@ -189,27 +213,18 @@ public class ModServices
 
 	/// <summary>
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
-	///     own menus stay out of the way.
-	/// </summary>
-	public bool ControllerOwned => KeepsPauseMenuShut || BreakShown;
-
-	/// <summary>
-	///     Whether an ATH screen keeps the game's pause menu shut. The Break Screen lets it open over it, and the Start
-	///     Window lets go while Adjust UI takes its place.
+	///     own menus, the pause menu first, stay shut. The Start Window lets go while Adjust UI takes its place.
 	/// </summary>
 	public bool KeepsPauseMenuShut =>
 		Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
-		|| Overhaul.Visible;
+		|| Overhaul.Visible || CardPick.Visible || DuelPanel.OwnsController;
 
 	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
-
-	/// <summary>The Break Screen, while none of the game's menus is open over it.</summary>
-	public bool BreakShown => Break.Visible && !GameStateObserver.IsGamePaused;
 
 	/// <summary>The level's picture behind the game's menus during a break.</summary>
 	public BreakBackdrop Backdrop { get; } = new();
 
-	/// <summary>Keeps the game in photo mode behind the Break Screen.</summary>
+	/// <summary>Keeps the game in photo mode during a break.</summary>
 	public PhotoModeLock PhotoLock { get; } = new();
 
 	/// <summary>Everything the mod says out loud, shared by the race timer and the run's states.</summary>
@@ -274,6 +289,8 @@ public class ModServices
 
 	public GamemodeLibrary SavedGamemodes { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
+	public PlaylistPicks PlaylistPicks { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
+
 	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
 	public void ReleaseController()
 	{
@@ -325,16 +342,22 @@ public class ModServices
 	/// <summary>
 	///     The level pool for a new hunt: for a random hunt on any level, the one prepared ahead, whose first level is
 	///     already downloaded, and a fresh one is prepared for the hunt after it. Other pools, repeats, a hunt for
-	///     records and one on a fixed playlist start cold.
+	///     records and one on a fixed playlist start cold. A duel's hunt plays the levels its players share.
 	/// </summary>
 	public RandomLevelService CreateRandomLevelService(RunSettings settings)
 	{
+		if (Duel.Phase == DuelPhase.Starting)
+		{
+			return Duel.Levels();
+		}
+
 		bool prepared = settings.RandomPlaylist && settings.Pool == LevelPool.Any && settings.RejectDuplicateLevels
+		                && !settings.MixesAdventure
 		                && !settings.NeedsRecordTimes;
 
 		if (!prepared)
 		{
-			return new RandomLevelService(GraphQL, LocalLevelCache, settings);
+			return ColdLevels(settings);
 		}
 
 		RandomLevelService levels = _preparedLevels ?? AnyLevels();
@@ -352,6 +375,19 @@ public class ModServices
 	{
 		_preparedLevels = AnyLevels();
 		_ = PrepareAsync(_preparedLevels);
+	}
+
+	/// <summary>A pool with nothing fetched yet. What it draws behind a playlist is none of the playlist's own levels.</summary>
+	private RandomLevelService ColdLevels(RunSettings settings)
+	{
+		RandomLevelService levels = new(GraphQL, LocalLevelCache, settings);
+
+		if (settings.DrawsAfterPlaylist)
+		{
+			levels.Exclude(settings.Playlist.Select(level => level.UID));
+		}
+
+		return levels;
 	}
 
 	private RandomLevelService AnyLevels()

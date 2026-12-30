@@ -16,6 +16,18 @@ public class ServerReplyFilter
 
 	public const string RestartReply = "Restarting this level!";
 
+	/// <summary>What the server tells the whole lobby when the host opens or closes the votes.</summary>
+	public const string VotesOpenNotice = "Voteskip enabled by host!";
+
+	public const string VotesClosedNotice = "Voteskip disabled by host!";
+
+	/// <summary>What it tells the host on top of that.</summary>
+	public const string VotesOpenReply = "[host] Voteskip enabled!";
+
+	public const string VotesClosedReply = "[host] Voteskip disabled!";
+
+	public const string VotesNeededReply = "[host] Voteskip percentage set to";
+
 	/// <summary>The server answers in the same second; a line that comes later is someone else's.</summary>
 	private static readonly TimeSpan _window = TimeSpan.FromSeconds(10);
 
@@ -25,6 +37,15 @@ public class ServerReplyFilter
 	public void Expect(string start)
 	{
 		_expected[start] = DateTime.UtcNow + _window;
+	}
+
+	/// <summary>Whether the server tells the lobby that the host opened or closed the votes.</summary>
+	public static bool IsVoteNotice(string message)
+	{
+		string text = RichText.Plain(message);
+
+		return text.StartsWith(VotesOpenNotice, StringComparison.Ordinal)
+		       || text.StartsWith(VotesClosedNotice, StringComparison.Ordinal);
 	}
 
 	/// <summary>Whether <paramref name="message" /> is an answer ATH waits for. It is then no longer expected.</summary>

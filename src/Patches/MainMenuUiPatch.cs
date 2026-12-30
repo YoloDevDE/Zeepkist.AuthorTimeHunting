@@ -11,6 +11,6 @@ public class MainMenuUiPatch
 {
 	private static bool Prefix()
 	{
-		return Plugin.Instance.Services?.ControllerOwned != true;
+		return Plugin.Instance.Services?.KeepsPauseMenuShut != true;
 	}
 }

@@ -83,6 +83,9 @@ public class CommunityBroadcast
 	/// <summary>How much of the lobby the server was last told has to vote, in percent; 0 before the first time.</summary>
 	private int _votePercent;
 
+	/// <summary>Whether the server was last told to take votes, or null before the first time.</summary>
+	private bool? _votesOpen;
+
 	public CommunityBroadcast(CommunityCtx ctx, string ruleCode)
 	{
 		_ctx = ctx;
@@ -180,6 +183,7 @@ public class CommunityBroadcast
 	public void Close()
 	{
 		_news = null;
+		ReopenVotes();
 
 		if (!ZeepkistNetwork.IsMasterClient || !GameStateObserver.IsRacing)
 		{
@@ -329,7 +333,8 @@ public class CommunityBroadcast
 			HasSkipMedal = _ctx.Settings.HasSkipMedal,
 			HasFreeSkips = _ctx.Settings.Timed && _ctx.Settings.FreeSkips > 0,
 			FreeSkips = _ctx.FreeSkips,
-			QuotaNeed = _ctx.Settings.Advance == LevelAdvance.Quota ? _ctx.QuotaNeed : 0,
+			QuotaNeed = _ctx.Settings.HasQuota ? _ctx.QuotaNeed : 0,
+			VotesClosed = _votesOpen == false,
 			Medals = Medals(),
 			Firsts = Firsts(),
 			Progress = _ctx.Progress(),
@@ -465,6 +470,8 @@ public class CommunityBroadcast
 	/// </summary>
 	public void Over()
 	{
+		ReopenVotes();
+
 		List<string> titles = TitleLines();
 		string titled = titles.Count == 0 ? "" : $". {string.Join(CommunityMessage.Tinted(_dim, " | "), titles)}";
 		List<string> leaders = _ctx.Settings.ScoresPoints ? PodiumLines() : [];
@@ -473,6 +480,7 @@ public class CommunityBroadcast
 		Message = new CommunityMessage
 		{
 			Result = $"{_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")} played",
+			RanOutOfTime = _ctx.IsTimeOver || _ctx.Overtime,
 			RuleCode = _ruleCode,
 			LevelMedalists = _ctx.LevelMedalistIds,
 			TeamScore = _ctx.TeamScore,
@@ -674,7 +682,7 @@ public class CommunityBroadcast
 		AddTitle(titles, $"Most {CommunityMessage.Plural(_ctx.Settings.Goal)}", score => score.Medals);
 		AddTitle(titles, "Most firsts", score => score.Firsts);
 
-		if (_ctx.Settings.Advance == LevelAdvance.SnipeWindow)
+		if (_ctx.Settings.HasSnipe)
 		{
 			AddTitle(titles, "Most snipes", score => score.Snipes);
 		}
@@ -773,17 +781,57 @@ public class CommunityBroadcast
 	/// </summary>
 	private void FollowVotes()
 	{
+		if (!Plugin.Instance.MyConfig.EnableVoteSkip.Value)
+		{
+			return;
+		}
+
+		SwitchVotes(_ctx.VotesOpen);
+
 		int percent = VotePercent;
 
-		if (!Plugin.Instance.MyConfig.EnableVoteSkip.Value || percent == _votePercent)
+		if (!_ctx.VotesOpen || percent == _votePercent)
 		{
 			return;
 		}
 
 		_votePercent = percent;
-		SendCommand("/vs on");
+		Plugin.Instance.Services.ServerReplies.Expect(ServerReplyFilter.VotesNeededReply);
 		SendCommand($"/vs % {percent}");
 		Logger.LogInfo($"CommunityBroadcast: A vote skip takes {percent}% of the {ZeepkistNetwork.PlayerList.Count} players.");
+	}
+
+	/// <summary>Tells the server whether it takes votes, once each time that changes.</summary>
+	private void SwitchVotes(bool open)
+	{
+		if (open == _votesOpen)
+		{
+			return;
+		}
+
+		_votesOpen = open;
+		ExpectVoteReplies(open);
+		SendCommand(open ? "/vs on" : "/vs off");
+		Logger.LogInfo($"CommunityBroadcast: The vote skip is {(open ? "on" : "off")}.");
+	}
+
+	/// <summary>A hunt that held the vote skip off gives it back to the lobby at its end.</summary>
+	private void ReopenVotes()
+	{
+		if (_votesOpen != false || !ZeepkistNetwork.IsMasterClient)
+		{
+			return;
+		}
+
+		SwitchVotes(true);
+	}
+
+	private static void ExpectVoteReplies(bool open)
+	{
+		ServerReplyFilter replies = Plugin.Instance.Services.ServerReplies;
+
+		replies.Expect(open ? ServerReplyFilter.VotesOpenNotice : ServerReplyFilter.VotesClosedNotice);
+		replies.Expect(open ? ServerReplyFilter.VotesOpenReply : ServerReplyFilter.VotesClosedReply);
 	}
 
 	private static void SendCommand(string command)

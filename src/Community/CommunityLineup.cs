@@ -12,7 +12,8 @@ namespace AuthorTimeHunting.Community;
 
 /// <summary>
 ///     The level after the one being raced. On a random hunt it is drawn ahead and waits in the lobby's playlist, so
-///     the game's own skip lands on it too; on the host's playlist it is the entry the playlist end leads to.
+///     the game's own skip lands on it too, and so is one behind the host's playlist if its end asks for more. On the
+///     playlist it is the entry that end leads to.
 /// </summary>
 public class CommunityLineup
 {
@@ -48,7 +49,7 @@ public class CommunityLineup
 			return NextLevelView.Of(_picked, _community.RandomLevels.Drawn(_picked.UID), Ctx.Settings);
 		}
 
-		if (NextLevel == null || (Ctx.Settings.RandomPlaylist && !IsWaiting()))
+		if (NextLevel == null || (Ctx.DrawsNext && !IsWaiting()))
 		{
 			return null;
 		}
@@ -112,7 +113,7 @@ public class CommunityLineup
 		List<OnlineZeeplevel> lobby = ZeepkistNetwork.CurrentLobby.Playlist;
 		int next = Ctx.PlaylistIndex + 1;
 
-		if (Ctx.Settings.RandomPlaylist && next < lobby.Count)
+		if (Ctx.DrawsNext && next < lobby.Count)
 		{
 			Hold(lobby[next], next);
 		}
@@ -155,7 +156,7 @@ public class CommunityLineup
 
 	private async Task BufferNow()
 	{
-		if (!Ctx.Settings.RandomPlaylist)
+		if (!Ctx.DrawsNext)
 		{
 			FindOnPlaylist();
 			return;

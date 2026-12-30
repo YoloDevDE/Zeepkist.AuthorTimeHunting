@@ -5,6 +5,7 @@ using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -82,6 +83,7 @@ public class StartGuide
 		_palette = Palette(settings, medals);
 		Tutorial = Pages(settings, pauseMenu);
 		_rules = RuleRows.Shown(settings);
+		Trophies = EligibleTrophies.Of(settings);
 		Overview = new GuidePage("TARGET: " + RuleRows.Target(settings).ToUpperInvariant(), UiIcon.Flag,
 			MedalColours.Of(settings.Goal), [GuideBlock.Paragraph(description)]);
 	}
@@ -91,6 +93,9 @@ public class StartGuide
 
 	/// <summary>The page that starts the hunt: its target and the mode in a sentence, over the rules as tiles.</summary>
 	public GuidePage Overview { get; }
+
+	/// <summary>The trophies the hunt can earn, beside the first level on the start page.</summary>
+	public List<TrophyKind> Trophies { get; }
 
 	/// <summary>How tall the tutorial's tallest page comes out at <paramref name="width" />, in lines: every page gets that room.</summary>
 	public float TutorialLines(ImGui gui, float width, float line)
@@ -177,18 +182,37 @@ public class StartGuide
 	/// <summary>What makes this hunt: its target, its time and its levels.</summary>
 	private static GuideEntry[] Parameters(RunSettings settings)
 	{
-		string clock = settings.Timed ? RulebookText.Timer(settings.DurationMs) : "No Clock";
-		Color32 colour = settings.Timed ? Color.Style.Status.Bad : Color.Style.Status.Good;
+		bool counts = settings.Timed || settings.LevelLimitMinutes > 0;
+		Color32 colour = counts ? Color.Style.Status.Bad : Color.Style.Status.Good;
 
-		return
+		GuideEntry[] parameters =
 		[
-			Card(SkipKind.Author, UiIcon.None, RunSettings.NameOf(settings.Goal), "Your **target** on every level.",
-				MedalColours.Of(settings.Goal)),
-			Card(SkipKind.None, UiIcon.Alarm, clock, RulebookText.ClockRole(settings), colour),
+			TargetCard(settings, "Your **target** on every level."),
+			Card(SkipKind.None, UiIcon.Alarm, RulebookText.ClockName(settings), RulebookText.ClockRole(settings), colour),
 			Card(SkipKind.None, settings.RandomPlaylist ? UiIcon.Dice : UiIcon.Playlist,
 				settings.RandomPlaylist ? "Random Levels" : "Set Playlist", RulebookText.LevelsRole(settings),
 				Color.Style.Text.LevelName)
 		];
+
+		if (settings.LifeCount == 0)
+		{
+			return parameters;
+		}
+
+		string lives = settings.LifeCount == 1 ? "1 Life" : $"{settings.LifeCount} Lives";
+
+		return [.. parameters, Card(SkipKind.None, UiIcon.Heart, lives, RulebookText.Lives(), Color.Style.Status.Bad)];
+	}
+
+	/// <summary>The hunt's target with its medal, or a die where every level has another one.</summary>
+	private static GuideEntry TargetCard(RunSettings settings, string text)
+	{
+		if (settings.HuntsRandomTargets)
+		{
+			return Card(SkipKind.None, UiIcon.Dice, settings.GoalName, text, Color.Style.Tier.Mythic);
+		}
+
+		return Card(SkipKind.Author, UiIcon.None, settings.GoalName, text, MedalColours.Of(settings.Goal));
 	}
 
 	/// <summary>What to know about the levels: of a playlist its order and end, else which ones, how long, how often.</summary>
@@ -234,8 +258,7 @@ public class StartGuide
 	{
 		GuideEntry[] cards =
 		[
-			Card(SkipKind.Author, UiIcon.None, RunSettings.NameOf(settings.Goal), RulebookText.Target(settings),
-				MedalColours.Of(settings.Goal)),
+			TargetCard(settings, RulebookText.Target(settings)),
 			Card(SkipKind.None, UiIcon.Restart, "Attempts", RulebookText.Attempts(settings), Color.Style.Text.LevelName)
 		];
 
@@ -281,17 +304,42 @@ public class StartGuide
 		];
 	}
 
+	/// <summary>What a level taken and a level lost bring in a hunt with cards.</summary>
+	private static GuideEntry[] Cards(RunSettings settings)
+	{
+		if (!settings.DealsCards)
+		{
+			return [];
+		}
+
+		return
+		[
+			Card(SkipKind.None, UiIcon.Layers, "Good Card", RulebookText.GoodCard(), Color.Style.Status.Positive),
+			Card(SkipKind.None, UiIcon.LayersFull, "Bad Card", RulebookText.BadCard(), Color.Style.Status.Bad)
+		];
+	}
+
 	/// <summary>
 	///     The skips in the order they are used: the cheapest to the dearest, and last the Final Skip that ends the
 	///     hunt. Without a penalty every skip is free, so there is one.
 	/// </summary>
 	private static GuideEntry[] Skips(RunSettings settings)
 	{
+		if (!settings.SkipsCost && settings.LifeCount > 0)
+		{
+			return
+			[
+				new GuideEntry(SkipKind.Life, UiIcon.None, "Skip", RulebookText.AnySkip(settings), "-1 LIFE",
+					Color.Style.Status.Bad),
+				.. Cards(settings)
+			];
+		}
+
 		if (!settings.SkipsCost)
 		{
 			return
 			[
-				new GuideEntry(SkipKind.FreeSkip, UiIcon.None, "Skip", RulebookText.AnySkip(), "FREE",
+				new GuideEntry(SkipKind.FreeSkip, UiIcon.None, "Skip", RulebookText.AnySkip(settings), "FREE",
 					Color.Style.Status.FreeSkip)
 			];
 		}
@@ -401,6 +449,8 @@ public class StartGuide
 			["crash"] = Look(Color.Style.Status.Good),
 			["photo mode"] = Look(Color.Style.Status.Good),
 			["cross the finish"] = Look(Color.Style.Action.Pause),
+			["life"] = penalty,
+			["lives"] = penalty,
 			["loading"] = Look(Color.Style.Action.Pause),
 			["broken"] = broken,
 			["/ath broken"] = broken,

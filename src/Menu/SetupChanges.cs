@@ -15,6 +15,8 @@ public static class SetupChanges
 
 	private const string _pointsLabel = "Points";
 
+	private const string _voteSkipLabel = "Vote Skip";
+
 	private const string _consolationLabel = "Consolation Skip";
 
 	private const string _rerollsLabel = "Rerolls";
@@ -44,9 +46,9 @@ public static class SetupChanges
 		return label switch
 		{
 			RuleRows.LevelsLabel or _rerollsLabel => SetupTab.Levels,
-			RuleRows.TargetLabel or RuleRows.AttemptsLabel => SetupTab.Target,
+			RuleRows.TargetLabel or RuleRows.AttemptsLabel or RuleRows.LevelTimeLabel => SetupTab.Target,
 			RuleRows.PerSkipLabel or RuleRows.FreeSkipsLabel or _consolationLabel => SetupTab.Skips,
-			RuleRows.PlayersLabel or _accessLabel or _pointsLabel => SetupTab.Players,
+			RuleRows.PlayersLabel or _accessLabel or _pointsLabel or _voteSkipLabel => SetupTab.Lobby,
 			_ => SetupTab.Clock
 		};
 	}
@@ -61,6 +63,7 @@ public static class SetupChanges
 			new ReportRow(RuleRows.PlayersLabel, Players(setup)),
 			new ReportRow(_accessLabel, alone ? null : setup.Lobby.ToString()),
 			new ReportRow(_pointsLabel, setup.ScoresPoints ? PlayPage.PointTableName(setup.Points) : null),
+			new ReportRow(_voteSkipLabel, alone ? null : VoteSkip(setup)),
 			.. RuleRows.Of(setup),
 			new ReportRow(_consolationLabel, setup.SkipsCost ? Consolation(setup) : null),
 			new ReportRow(_rerollsLabel, alone && setup.RandomPlaylist ? Count(setup.Rerolls) : null),
@@ -92,15 +95,52 @@ public static class SetupChanges
 		{
 			LevelAdvance.SnipeWindow when setup.SnipeSeconds > 0 => $"{name} {PlayPage.SecondsName(setup.SnipeSeconds)}",
 			LevelAdvance.FixedTimer => $"{name} {PlayPage.MinutesName(setup.LevelMinutes)}",
-			LevelAdvance.Quota => $"{name} {Quota(setup)}",
+			LevelAdvance.Quota => $"{name} {Quota(setup)}{LevelCap(setup)}",
+			LevelAdvance.SnipeOrQuota => $"Snipe {PlayPage.SecondsName(setup.SnipeSeconds)} or {Quota(setup)}",
 			_ => name
 		};
 	}
 
 	private static string Quota(RunSettings setup)
 	{
-		string quota = setup.QuotaPlayers > 0 ? $"{setup.QuotaPlayers} players" : $"{setup.QuotaPercent}%";
+		if (setup.QuotaPlayers > 0)
+		{
+			return $"{setup.QuotaPlayers} players";
+		}
 
-		return setup.LevelMinutes > 0 ? $"{quota}, max {PlayPage.MinutesName(setup.LevelMinutes)}" : quota;
+		return setup.QuotaLeast > 0 ? $"{setup.QuotaPercent}%, min {setup.QuotaLeast}" : $"{setup.QuotaPercent}%";
+	}
+
+	private static string LevelCap(RunSettings setup)
+	{
+		return setup.LevelMinutes > 0 ? $", max {PlayPage.MinutesName(setup.LevelMinutes)}" : "";
+	}
+
+	/// <summary>"none", "any time", or when the lobby cannot vote: "not in a snipe, after 2 min".</summary>
+	private static string VoteSkip(RunSettings setup)
+	{
+		if (!setup.VoteSkip)
+		{
+			return "none";
+		}
+
+		List<string> limits = [];
+
+		if (setup.HasSnipe && !setup.VoteSkipInSnipe)
+		{
+			limits.Add("not in a snipe");
+		}
+
+		if (setup.SkipsCost && !setup.VoteSkipForPenalty)
+		{
+			limits.Add("free skips only");
+		}
+
+		if (setup.VoteSkipMinutes > 0)
+		{
+			limits.Add($"after {PlayPage.MinutesName(setup.VoteSkipMinutes)}");
+		}
+
+		return limits.Count == 0 ? "any time" : string.Join(", ", limits);
 	}
 }

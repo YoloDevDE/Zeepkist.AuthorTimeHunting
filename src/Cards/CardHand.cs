@@ -1,0 +1,86 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Gamemodes;
+
+namespace AuthorTimeHunting.Cards;
+
+/// <summary>The cards the player picked in a hunt, and the rules they make for each of its levels.</summary>
+public class CardHand
+{
+	private readonly List<ActiveCard> _cards = [];
+
+	/// <summary>The lives cards gave the hunt on top of its own.</summary>
+	public int ExtraLives { get; private set; }
+
+	/// <summary>How many of the next cards still count for twice as many levels.</summary>
+	public int DoublesLeft { get; private set; }
+
+	/// <summary>Puts back the cards of a run left behind. One this version of ATH does not know is gone.</summary>
+	public void Restore(RunSnapshot saved)
+	{
+		ExtraLives = saved.ExtraLives;
+		DoublesLeft = saved.DoublesLeft;
+		_cards.AddRange(saved.Cards.Where(card => HuntCards.Of(card.Id) != null)
+			.Select(card => new ActiveCard(HuntCards.Of(card.Id), card.FirstLevel, card.LastLevel)));
+	}
+
+	public List<CardSnapshot> ToSnapshot()
+	{
+		return _cards.Select(active => new CardSnapshot
+		{
+			Id = active.Card.Id, FirstLevel = active.FirstLevel, LastLevel = active.LastLevel
+		}).ToList();
+	}
+
+	/// <summary>The cards that count on the hunt's level with this number, 1 for the first.</summary>
+	public List<ActiveCard> On(int level)
+	{
+		return _cards.Where(card => card.CountsOn(level)).ToList();
+	}
+
+	public bool HasBadCards(int level)
+	{
+		return On(level).Any(active => !active.Card.Good);
+	}
+
+	/// <summary>How many levels the card counts for if it is picked now.</summary>
+	public int LevelsOf(HuntCard card)
+	{
+		return DoublesLeft > 0 ? card.Levels * 2 : card.Levels;
+	}
+
+	/// <summary>The hunt's rules on that level with its cards in play, in the order they were picked.</summary>
+	public RunSettings RulesOn(int level, RunSettings hunt)
+	{
+		return On(level).Aggregate(hunt, (rules, active) => CardEffects.Apply(active.Card.Effect, rules));
+	}
+
+	/// <summary>
+	///     Plays a card picked at the end of a level. It counts from <paramref name="next" />, the level after it, on. One
+	///     that does its work at once has nothing to double, so it uses no double up.
+	/// </summary>
+	public void Play(HuntCard card, int next)
+	{
+		switch (card.Effect)
+		{
+			case CardEffect.ClearBadCards:
+				_cards.RemoveAll(active => !active.Card.Good);
+				return;
+
+			case CardEffect.ExtraLife:
+				ExtraLives++;
+				return;
+
+			case CardEffect.DoubleCards:
+				DoublesLeft = CardEffects.DoubledCards;
+				return;
+
+			default:
+				_cards.Add(new ActiveCard(card, next, next + LevelsOf(card) - 1));
+				DoublesLeft = Math.Max(0, DoublesLeft - 1);
+				return;
+		}
+	}
+}

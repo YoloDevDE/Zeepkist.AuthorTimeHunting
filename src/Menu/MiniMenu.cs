@@ -61,8 +61,6 @@ public class MiniMenu : IZeepGUIDrawer
 			return;
 		}
 
-		UiFont.Push(gui);
-
 		try
 		{
 			Draw(gui);
@@ -71,10 +69,6 @@ public class MiniMenu : IZeepGUIDrawer
 		{
 			Logger.LogError($"MiniMenu: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			Close();
-		}
-		finally
-		{
-			UiFont.Pop(gui);
 		}
 	}
 

@@ -4,6 +4,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
+using ZeepkistClient;
 using ZeepkistNetworking;
 using ZeepSDK.Level;
 
@@ -52,7 +53,7 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 	/// </summary>
 	private void WarnWithoutRecord(LevelScriptableObject level, LevelItem drawn, bool resumed)
 	{
-		RunSettings settings = AthController.Ctx.Settings;
+		RunSettings settings = AthController.Ctx.LevelRules;
 
 		if (resumed || !settings.HuntsRecord || RunSettings.TimeOf(settings.Goal, level, drawn) > 0d)
 		{
@@ -113,17 +114,20 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		return level.HasImpossibleMedals ? "Gold is faster than the author time" : null;
 	}
 
+	/// <summary>Puts the next level on the playlist: always on random ones, else behind the playlist's last level.</summary>
 	private async Task AddLevelAsync()
 	{
-		if (!AthController.Ctx.Settings.RandomPlaylist)
+		if (!AthController.Ctx.DrawsLevels && !IsPlaylistThrough())
 		{
 			return;
 		}
 
+		AthController.Ctx.DrawsLevels = true;
+
 		try
 		{
 			Logger.LogDebug("Adding Random Level");
-			OnlineZeeplevel level = await RandomLevels.DrawRandomLevelAsync();
+			OnlineZeeplevel level = await AthController.DrawNextLevelAsync();
 
 			await PlaylistService.AddLevelToCurrentPlaylist(level);
 		}
@@ -132,5 +136,13 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 			Logger.LogError($"StateAthWaitingForFirstRun: Could not pre-load the next level: {e.Message}");
 			FrogNotification.Warn("Could not load the next level - the playlist may run out");
 		}
+	}
+
+	/// <summary>Whether the hunt goes on behind its playlist, and no level of it waits after this one.</summary>
+	private bool IsPlaylistThrough()
+	{
+		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
+
+		return AthController.Ctx.Settings.DrawsAfterPlaylist && lobby.CurrentPlaylistIndex + 1 >= lobby.Playlist.Count;
 	}
 }

@@ -64,7 +64,7 @@ public class HuntHotkeys : IZeepGUIDrawer
 	{
 		if (UiFields.Pressed(gui, Config.PauseKey) && ControlPanel.CanPause(view))
 		{
-			Act(() => ControlPanel.TogglePause(run));
+			Act(run.TogglePause);
 			return;
 		}
 

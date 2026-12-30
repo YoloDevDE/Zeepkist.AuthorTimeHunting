@@ -50,8 +50,10 @@ public class NextLevelView
 	}
 
 	/// <summary><paramref name="known" /> is what the level pool knows of the level, or null.</summary>
-	public static NextLevelView Of(OnlineZeeplevel level, LevelItem known, RunSettings settings)
+	public static NextLevelView Of(OnlineZeeplevel level, LevelItem known, RunSettings hunt)
 	{
+		RunSettings settings = hunt.On(level.UID, known);
+
 		return new NextLevelView
 		{
 			LevelUid = level.UID,
@@ -97,9 +99,9 @@ public class NextLevelView
 	{
 		RunSettings settings = SettingsOf(run);
 
-		if (run != null && !settings.RandomPlaylist)
+		if (run != null && !run.Ctx.DrawsLevels)
 		{
-			return FromPlaylist(run.Ctx.Levels.Count, settings);
+			return FromPlaylist(run, settings);
 		}
 
 		LevelItem first = run?.RandomLevels.First;
@@ -108,6 +110,8 @@ public class NextLevelView
 		{
 			return null;
 		}
+
+		settings = settings.On(first.FileUid, first);
 
 		return new NextLevelView
 		{
@@ -122,14 +126,17 @@ public class NextLevelView
 	}
 
 	/// <summary>A level of a fixed playlist. Its times are only known once it loads.</summary>
-	private static NextLevelView FromPlaylist(int index, RunSettings settings)
+	private static NextLevelView FromPlaylist(AthController run, RunSettings settings)
 	{
+		int index = run.Ctx.Levels.Count;
+
 		if (index >= settings.Playlist.Count)
 		{
 			return null;
 		}
 
 		OnlineZeeplevel level = settings.Playlist[index];
+		RunSettings rules = settings.On(level.UID, run.Drawn(level.UID));
 
 		return new NextLevelView
 		{
@@ -138,15 +145,15 @@ public class NextLevelView
 			Author = level.Author,
 			TargetTime = _unknown,
 			SkipTime = _unknown,
-			Goal = settings.Goal,
-			SkipMedal = settings.SkipMedal
+			Goal = rules.Goal,
+			SkipMedal = rules.SkipMedal
 		};
 	}
 
-	/// <summary>Without a run, the view names the author and gold medals.</summary>
+	/// <summary>The rules on the next level. Without a run, the view names the author and gold medals.</summary>
 	private static RunSettings SettingsOf(IHuntRun run)
 	{
-		return run?.Ctx.Settings ?? new RunSettings();
+		return run?.Ctx.NextRules ?? new RunSettings();
 	}
 
 	private static OnlineZeeplevel Queued()

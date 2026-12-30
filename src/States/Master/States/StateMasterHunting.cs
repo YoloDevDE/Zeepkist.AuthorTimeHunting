@@ -75,6 +75,7 @@ public class StateMasterHunting : MasterState
 		AnnounceEnd();
 		AthMaster.Services.PublishRun(null);
 		AthController.StopTimer();
+		AthMaster.Services.CardPick.Hide();
 		AthController.Dispose();
 		RacingApi.RoundStarted -= OnRoundStarted;
 		SubStateMachine.StateMachineFinished -= Stop;

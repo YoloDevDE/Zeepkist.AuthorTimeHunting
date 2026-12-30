@@ -9,8 +9,9 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.Community;
 
 /// <summary>
-///     Reads the server message of the lobby the player is in. When it is a Community Medal Hunt's, it holds what the
-///     host wrote and counts the countdowns down between two messages, while a level is raced, like the host's clock.
+///     Reads the hunt of the lobby the player is in: straight from its host while <see cref="Link.HuntLink" /> has a
+///     connection, else from the server message. It counts the countdowns down between two messages, while a level is
+///     raced, like the host's clock.
 /// </summary>
 public class CommunityWatch : IDisposable
 {
@@ -30,7 +31,16 @@ public class CommunityWatch : IDisposable
 
 	private readonly GameStateObserver _gameState;
 
+	/// <summary>The direct connection's message about a level this player is still loading, or null.</summary>
+	private CommunityMessage _ahead;
+
 	private TimeSpan _banked;
+
+	/// <summary>The hunt comes straight from the host. The server message and the chat are only for the others then.</summary>
+	private bool _linked;
+
+	/// <summary>Whether the server message up now is a hunt's, for when the direct connection is lost.</summary>
+	private bool _serverHasHunt;
 
 	/// <summary>The last lobby whose host has another ATH version, so the player is told once.</summary>
 	private string _otherVersionLobbyId;
@@ -58,6 +68,7 @@ public class CommunityWatch : IDisposable
 		gameState.BecameRacing += OnBecameRacing;
 		gameState.BecameRacing += OnRaceStarted;
 		gameState.StoppedRacing += OnStoppedRacing;
+		gameState.StoppedRacing += CloseSnipe;
 		gameState.LocationChanged += Clear;
 
 		if (GameStateObserver.IsRacing)
@@ -78,7 +89,10 @@ public class CommunityWatch : IDisposable
 	/// <summary>The rule code of the hunt the lobby's host is setting up, or null while none is.</summary>
 	public string WaitingCode { get; private set; }
 
-	/// <summary>The hunt's last message from the server, or null.</summary>
+	/// <summary>Whether the lobby has a hunt or one being set up, even if this player's ATH has not read it yet.</summary>
+	public bool SeesHunt => Hosted != null || WaitingCode != null || Message != null || _serverHasHunt;
+
+	/// <summary>The hunt's last message from its host, or null.</summary>
 	private CommunityMessage Received => IsGone ? null : _message;
 
 	/// <summary>
@@ -143,6 +157,7 @@ public class CommunityWatch : IDisposable
 		_gameState.BecameRacing -= OnBecameRacing;
 		_gameState.BecameRacing -= OnRaceStarted;
 		_gameState.StoppedRacing -= OnStoppedRacing;
+		_gameState.StoppedRacing -= CloseSnipe;
 		_gameState.LocationChanged -= Clear;
 	}
 
@@ -181,6 +196,11 @@ public class CommunityWatch : IDisposable
 	/// </summary>
 	public void ReadServerChat(string text)
 	{
+		if (_linked)
+		{
+			return;
+		}
+
 		TakeChat(CommunityMessage.ReadChat(text));
 
 		if (_message == null)
@@ -198,6 +218,98 @@ public class CommunityWatch : IDisposable
 		Logger.LogInfo($"CommunityWatch: The host prepares '{next.Name}' (UID {next.LevelUid}).");
 		_message.Next = next;
 		NextAnnounced?.Invoke();
+	}
+
+	/// <summary>What the host sent over the direct connection: the hunt, the one being set up, or that there is none.</summary>
+	public void ReadLink(string text)
+	{
+		CommunityMessage read = CommunityMessage.Read(text);
+		string code = CommunityMessage.ReadWaiting(text);
+
+		if (read == null && code == null && text != CommunityMessage.NoHunt)
+		{
+			Logger.LogDebug($"CommunityWatch: The host's direct message is none of this version: {text}");
+			return;
+		}
+
+		if (!_linked)
+		{
+			Logger.LogInfo("CommunityWatch: The hunt comes straight from the host now.");
+		}
+
+		_linked = true;
+		FollowWaiting(text);
+
+		if (read == null)
+		{
+			DropHunt();
+			return;
+		}
+
+		if (IsAhead(read))
+		{
+			_ahead = read;
+			return;
+		}
+
+		TakeLinked(read);
+	}
+
+	/// <summary>The direct connection is gone: the hunt stands as long as the server message is one's.</summary>
+	public void LoseLink()
+	{
+		if (!_linked)
+		{
+			return;
+		}
+
+		_linked = false;
+		Logger.LogInfo("CommunityWatch: The hunt comes from the server message again.");
+
+		if (_serverHasHunt)
+		{
+			return;
+		}
+
+		MarkCleared();
+	}
+
+	/// <summary>
+	///     The host may be on the next level while this player still loads it. Until they race it, its target and medals
+	///     would land on the level before.
+	/// </summary>
+	private bool IsAhead(CommunityMessage read)
+	{
+		return !GameStateObserver.IsRacing && !read.IsOver && _message != null && !_message.IsOver
+		       && read.LevelNumber > _message.LevelNumber;
+	}
+
+	private void TakeLinked(CommunityMessage read)
+	{
+		bool isNewNext = read.Next != null && read.Next.LevelUid != _message?.Next?.LevelUid;
+
+		KeepGoal(read);
+		LogNews(Received, read);
+		Take(read);
+
+		if (!GameStateObserver.IsRacing)
+		{
+			CloseSnipe();
+		}
+
+		if (!isNewNext)
+		{
+			return;
+		}
+
+		NextAnnounced?.Invoke();
+	}
+
+	private void DropHunt()
+	{
+		_message = null;
+		_ahead = null;
+		_clearedAt = null;
 	}
 
 	/// <summary>The hunt's clock holds while the team has the level: the snipe window runs, the clock does not.</summary>
@@ -220,6 +332,13 @@ public class CommunityWatch : IDisposable
 			return;
 		}
 
+		_serverHasHunt = type != _cleared && CommunityMessage.IsHunt(text) && CommunityMessage.ReadWaiting(text) == null;
+
+		if (_linked)
+		{
+			return;
+		}
+
 		FollowWaiting(text);
 
 		if (type == _cleared)
@@ -230,6 +349,7 @@ public class CommunityWatch : IDisposable
 
 		if (CommunityMessage.IsBrief(text))
 		{
+			KeepHunt();
 			return;
 		}
 
@@ -253,6 +373,18 @@ public class CommunityWatch : IDisposable
 		KeepGoal(read);
 		LogNews(Received, read);
 		Take(read);
+	}
+
+	/// <summary>A message without news still says that the hunt goes on, so one held after a clear is no longer in doubt.</summary>
+	private void KeepHunt()
+	{
+		if (_clearedAt == null || !GameStateObserver.IsRacing || Received == null || Received.IsOver)
+		{
+			return;
+		}
+
+		Logger.LogDebug("CommunityWatch: The hunt goes on, its message is up again.");
+		_clearedAt = null;
 	}
 
 	/// <summary>Any message but the one of a lobby being set up means the host is no longer at it.</summary>
@@ -388,6 +520,7 @@ public class CommunityWatch : IDisposable
 	private void Take(CommunityMessage read)
 	{
 		_message = read;
+		_ahead = null;
 		_readAt = Raced;
 		_clearedAt = null;
 		Hold(read.Paused);
@@ -418,8 +551,8 @@ public class CommunityWatch : IDisposable
 
 	private void Clear()
 	{
-		_message = null;
-		_clearedAt = null;
+		DropHunt();
+		_linked = false;
 
 		// The message of a lobby being set up comes with the join, before the location is the lobby.
 		if (GameStateObserver.IsInOnlineLobby)
@@ -428,6 +561,7 @@ public class CommunityWatch : IDisposable
 		}
 
 		WaitingCode = null;
+		_serverHasHunt = false;
 	}
 
 	private void OnBecameRacing()
@@ -443,6 +577,24 @@ public class CommunityWatch : IDisposable
 	private void OnRaceStarted()
 	{
 		_raceStartedAt = DateTime.UtcNow;
+
+		if (_ahead == null)
+		{
+			return;
+		}
+
+		TakeLinked(_ahead);
+	}
+
+	/// <summary>A snipe window ends with its level, whatever the last message said.</summary>
+	private void CloseSnipe()
+	{
+		if (_message == null)
+		{
+			return;
+		}
+
+		_message.Snipe = null;
 	}
 
 	private void OnStoppedRacing()

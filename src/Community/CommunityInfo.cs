@@ -149,7 +149,7 @@ public class CommunityInfo : IDisposable
 		List<string> lines =
 		[
 			ScoreRule(),
-			AdvanceRule(),
+			UiCardText.Plain(GamemodeRules.Advance(settings)),
 			SkipRule()
 		];
 
@@ -166,13 +166,25 @@ public class CommunityInfo : IDisposable
 
 		if (Plugin.Instance.MyConfig.EnableVoteSkip.Value)
 		{
-			lines.Add("Everyone can vote to skip a level: type <b>/voteskip</b>, or press Vote Skip if you have the ATH mod. "
-			          + $"It takes {CommunityBroadcast.VotePercent}% of the lobby.");
+			lines.Add(VoteRule());
 		}
 
 		lines.Add(EndRule());
 
 		return lines;
+	}
+
+	private string VoteRule()
+	{
+		string rule = UiCardText.Plain(GamemodeRules.VoteSkip(_ctx.Settings));
+
+		if (!_ctx.Settings.VoteSkip)
+		{
+			return rule;
+		}
+
+		return $"{rule} Type <b>/voteskip</b>, or press Vote Skip if you have the ATH mod. "
+		       + $"It takes {CommunityBroadcast.VotePercent}% of the lobby.";
 	}
 
 	private string ScoreRule()
@@ -197,43 +209,6 @@ public class CommunityInfo : IDisposable
 		}
 
 		return "10, 8, 6, 5, 4, 3, 2, then 1 each";
-	}
-
-	private string AdvanceRule()
-	{
-		RunSettings settings = _ctx.Settings;
-
-		switch (settings.Advance)
-		{
-			case LevelAdvance.SnipeWindow when settings.SnipeSeconds == 0:
-				return "The first medal ends the level, then the next one comes.";
-			case LevelAdvance.SnipeWindow:
-				return $"Once someone has it, everyone else has {settings.SnipeSeconds} s to snipe it - then the next "
-				       + "level comes.";
-			case LevelAdvance.FixedTimer:
-				return $"Every level runs {settings.LevelMinutes} minutes.";
-			case LevelAdvance.Quota:
-				return $"The next level comes once {QuotaText()}{LevelLimitText()}.";
-			default:
-				return "The next level comes when the host or a vote skips.";
-		}
-	}
-
-	private string QuotaText()
-	{
-		RunSettings settings = _ctx.Settings;
-
-		if (settings.QuotaPlayers > 0)
-		{
-			return $"{settings.QuotaPlayers} players have it";
-		}
-
-		return $"{settings.QuotaPercent}% of the lobby have it";
-	}
-
-	private string LevelLimitText()
-	{
-		return _ctx.Settings.LevelMinutes > 0 ? $" or after {_ctx.Settings.LevelMinutes} minutes" : "";
 	}
 
 	private string SkipRule()

@@ -28,7 +28,7 @@ public class ZeepkistNetworkChatMessagePatch
 		return !services.ServerReplies.Swallows(packet.Message) && !Hides(services, packet.Message);
 	}
 
-	/// <summary>Whether it is a hunt's line about the level, while ATH's own HUD shows the hunt.</summary>
+	/// <summary>Whether it is a hunt's line about the level, or that its votes opened or closed, while ATH's own HUD shows the hunt.</summary>
 	private static bool Hides(ModServices services, string text)
 	{
 		if (Plugin.Instance.MyConfig.ShowHuntChat.Value || services.Watch.Message == null || !services.CommunityOverlay.Visible)
@@ -36,7 +36,7 @@ public class ZeepkistNetworkChatMessagePatch
 			return false;
 		}
 
-		if (!text.Contains(CommunityMessage.LevelChatMark))
+		if (!text.Contains(CommunityMessage.LevelChatMark) && !ServerReplyFilter.IsVoteNotice(text))
 		{
 			return false;
 		}

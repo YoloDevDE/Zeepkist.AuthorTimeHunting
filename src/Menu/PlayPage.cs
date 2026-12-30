@@ -40,6 +40,9 @@ public class PlayPage
 
 	private const float _modeShare = 0.23f;
 
+	/// <summary>The least room for the trophies under the columns, in rows.</summary>
+	private const float _trophyRows = 7f;
+
 	/// <summary>How many eligible trophies stand side by side under Start Hunt.</summary>
 	private const int _setupTrophyColumns = 3;
 
@@ -112,8 +115,22 @@ public class PlayPage
 	private static readonly LevelPool[] _pools =
 		[LevelPool.Any, LevelPool.NoRecords, LevelPool.Unbeaten, LevelPool.Beaten];
 
+	/// <summary>The fewest and the most records a random level can be asked for, 0 for any number.</summary>
+	private static readonly int[] _leastRecords = [0, 5, 10, 20, 50, 100, 200];
+
+	private static readonly int[] _mostRecords = [0, 5, 10, 20, 50];
+
+	/// <summary>The minutes a level can give in singleplayer, and the lives a hunt can have, 0 for no limit.</summary>
+	private static readonly int[] _levelLimits = [0, 1, 2, 3, 5, 10, 15];
+
+	private static readonly int[] _lives = [0, 1, 2, 3, 5, 10];
+
 	/// <summary>What a playlist does once it is through, in the order of their cards.</summary>
-	private static readonly PlaylistEnd[] _playlistEnds = [PlaylistEnd.EndHunt, PlaylistEnd.StartOver, PlaylistEnd.Missed];
+	private static readonly PlaylistEnd[] _playlistEnds =
+	[
+		PlaylistEnd.EndHunt, PlaylistEnd.StartOver, PlaylistEnd.Missed, PlaylistEnd.RandomLevels,
+		PlaylistEnd.AdventureLevels
+	];
 
 	private static readonly FinishPause[] _finishPauses =
 		[FinishPause.FinishLine, FinishPause.AllCheckpoints, FinishPause.Never];
@@ -148,7 +165,7 @@ public class PlayPage
 
 	private static readonly SetupTab[] _setupTabs =
 	[
-		SetupTab.Presets, SetupTab.Players, SetupTab.Levels, SetupTab.Target, SetupTab.Clock, SetupTab.Skips,
+		SetupTab.Presets, SetupTab.Lobby, SetupTab.Levels, SetupTab.Target, SetupTab.Clock, SetupTab.Skips,
 		SetupTab.Save
 	];
 
@@ -156,7 +173,16 @@ public class PlayPage
 		[PlayKind.Singleplayer, PlayKind.Multiplayer, PlayKind.Custom];
 
 	private static readonly LevelAdvance[] _advances =
-		[LevelAdvance.SnipeWindow, LevelAdvance.FixedTimer, LevelAdvance.Quota, LevelAdvance.Manual];
+	[
+		LevelAdvance.SnipeWindow, LevelAdvance.SnipeOrQuota, LevelAdvance.Quota, LevelAdvance.FixedTimer,
+		LevelAdvance.Manual
+	];
+
+	/// <summary>The fewest players a quota by share needs. 0 is no minimum.</summary>
+	private static readonly int[] _quotaLeast = [0, 2, 3, 4, 5, 6, 8, 10];
+
+	/// <summary>How many minutes a level runs before the lobby can vote it away. 0 is at once.</summary>
+	private static readonly int[] _voteMinutes = [0, 1, 2, 3, 5, 10, 15];
 
 	/// <summary>The counts that can end a hunt, without the 0 that means it is switched off.</summary>
 	private static readonly int[] _endCounts = RuleCode.EndCounts.Where(count => count > 0).ToArray();
@@ -178,7 +204,7 @@ public class PlayPage
 	/// <summary>What the player changed in the setup since it opened, null before that.</summary>
 	private SetupHistory _history;
 
-	/// <summary>The saved playlist last put into the setup, so it is copied in once, not every frame.</summary>
+	/// <summary>The picked levels last put into the setup, so they are copied in once, not every frame.</summary>
 	private PlaylistSaveJSON _appliedPlaylist;
 
 	/// <summary>The category whose modes the third column lists, by its group's id. Null until drawn.</summary>
@@ -210,6 +236,12 @@ public class PlayPage
 
 	/// <summary>A on a category: the next frame puts the focus on its first mode.</summary>
 	private bool _refocusMode;
+
+	/// <summary>B left the buttons on the card: the next frame puts the focus back on the mode it describes.</summary>
+	private bool _refocusShown;
+
+	/// <summary>Where the card sat last frame, so B knows the focus was on its buttons.</summary>
+	private ImRect _cardArea;
 
 	/// <summary>The name the setup is saved under: what the player typed, or the saved setup loaded last.</summary>
 	private string _saveName = "";
@@ -289,12 +321,20 @@ public class PlayPage
 		return start;
 	}
 
-	/// <summary>Starts the setup: as a Community Medal Hunt, or as a singleplayer hunt.</summary>
+	/// <summary>Starts the setup: as a Community Medal Hunt, as a duel once an opponent is picked, or as a singleplayer hunt.</summary>
 	public void Start()
 	{
-		if (Plugin.Instance.Services.Gamemodes.Setup.Multiplayer)
+		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
+
+		if (registry.Setup.Multiplayer)
 		{
 			AthRequests.StartCommunity();
+			return;
+		}
+
+		if (registry.GroupOf(registry.Selected).Duel)
+		{
+			Plugin.Instance.Services.Duel.Choose();
 			return;
 		}
 
@@ -357,6 +397,7 @@ public class PlayPage
 		_refocusCategory = false;
 		_refocusKind = false;
 		_refocusMode = false;
+		_refocusShown = false;
 	}
 
 	/// <summary>
@@ -373,6 +414,12 @@ public class PlayPage
 		if (CanGoBack)
 		{
 			return false;
+		}
+
+		if (UiFocus.FocusedIn(_cardArea))
+		{
+			_refocusShown = true;
+			return true;
 		}
 
 		if (UiFocus.FocusedIn(_modeColumn))
@@ -420,7 +467,7 @@ public class PlayPage
 			return "Zeepkist's server does not answer. Try again in a few minutes.";
 		}
 
-		if ((setup.Pool != LevelPool.Any || setup.LeavesOutUnrecorded) && Down(services.Health.GraphQl))
+		if ((setup.DrawPool != LevelPool.Any || setup.LeavesOutUnrecorded) && Down(services.Health.GraphQl))
 		{
 			return "GTR is down. This hunt picks its levels by their records, which only GTR has.";
 		}
@@ -446,7 +493,7 @@ public class PlayPage
 
 		if (!setup.RandomPlaylist && setup.Playlist.Count == 0)
 		{
-			return "Pick a playlist first.";
+			return "Pick a playlist or a level first.";
 		}
 
 		return null;
@@ -538,12 +585,10 @@ public class PlayPage
 		return $"{mode.DisplayName}: {mode.Tagline}";
 	}
 
-	/// <returns>True when the playlist was picked for a pressed playlist mode, which then starts.</returns>
+	/// <returns>True when the levels were picked for a pressed playlist mode, which then starts.</returns>
 	private bool DrawPlaylists(ImGui gui, RunSettings setup)
 	{
-		DrawOrder(gui, setup);
-
-		if (!_playlists.Draw(gui))
+		if (!_playlists.Draw(gui, () => DrawPlaylistRules(gui, setup), _startAfterPick))
 		{
 			return false;
 		}
@@ -570,7 +615,9 @@ public class PlayPage
 	{
 		float gap = UiMetrics.Gap(gui) * 2f;
 		float row = gui.GetRowHeight() * _menuRowRows;
-		ImRect area = gui.AddLayoutRect(gui.GetLayoutWidth(), Mathf.Max(gui.GetLayoutHeight(), row * RowCount(registry)));
+		float columns = row * RowCount(registry);
+		float least = columns + gap + gui.GetRowHeight() * _trophyRows;
+		ImRect area = gui.AddLayoutRect(gui.GetLayoutWidth(), Mathf.Max(gui.GetLayoutHeight(), least));
 		ImRect kindColumn = new(area.X, area.Y, area.W * _kindShare, area.H);
 		ImRect categoryColumn = new(kindColumn.Right + gap, area.Y, area.W * _categoryShare, area.H);
 		ImRect modeColumn = new(categoryColumn.Right + gap, area.Y, area.W * _modeShare, area.H);
@@ -583,9 +630,37 @@ public class PlayPage
 
 		_categoryColumn = categoryColumn;
 		_modeColumn = modeColumn;
+		_cardArea = island;
+		DrawTrophies(gui, new ImRect(area.X, area.Y, modeColumn.Right - area.X, area.H - columns - gap), shown);
 		ModeDetailCard.Draw(gui, island, shown, shown.Settings == null ? null : RunBlocker(shown.Settings));
+		RememberLobby(registry, shown);
 
 		return start;
+	}
+
+	/// <summary>What the mode on the card can earn, on a panel under the columns.</summary>
+	private static void DrawTrophies(ImGui gui, ImRect panel, ModeDetail shown)
+	{
+		if (shown.Trophies.Count == 0)
+		{
+			return;
+		}
+
+		float pad = UiMetrics.Gap(gui);
+
+		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, pad * 0.5f);
+		TrophyGrid.Draw(gui, panel.WithPadding(pad), shown.Trophies);
+	}
+
+	/// <summary>The lobby picked on one preset's card is the one the others start with too.</summary>
+	private static void RememberLobby(GamemodeRegistry registry, ModeDetail shown)
+	{
+		if (!shown.AsksLobby || registry.All.All(preset => preset.Id != shown.Key))
+		{
+			return;
+		}
+
+		Plugin.Instance.MyConfig.HuntLobby.Value = shown.Settings.Lobby;
 	}
 
 	/// <summary>What the picked kind has: its categories and their modes, or right away the player's own gamemodes.</summary>
@@ -602,7 +677,7 @@ public class PlayPage
 		return DrawModes(gui, registry, new UiColumn(modeColumn, row));
 	}
 
-	/// <summary>The rows the page needs: as many as its longest column, the kinds, the categories or the own gamemodes.</summary>
+	/// <summary>The rows the page needs: as many as its longest column.</summary>
 	private float RowCount(GamemodeRegistry registry)
 	{
 		if (Kind(registry) == PlayKind.Custom)
@@ -610,7 +685,14 @@ public class PlayPage
 			return Mathf.Max(_kinds.Length, 1f + _ruleRows + Plugin.Instance.Services.SavedGamemodes.All.Count);
 		}
 
-		return Mathf.Max(_kinds.Length, Categories(registry).Count);
+		return new[] { _kinds.Length, Categories(registry).Count, ModeCount(registry) }.Max();
+	}
+
+	private int ModeCount(GamemodeRegistry registry)
+	{
+		GamemodeGroup group = registry.Groups.First(candidate => candidate.Id == Category(registry));
+
+		return group.Variants.Count + group.ComingSoon.Count;
 	}
 
 	/// <summary>The categories of the picked kind: the groups of hunts of your own, or the multiplayer group.</summary>
@@ -630,7 +712,9 @@ public class PlayPage
 			return _kind.Value;
 		}
 
-		_kind = registry.Setup.Multiplayer ? PlayKind.Multiplayer : PlayKind.Singleplayer;
+		_kind = registry.Setup.Multiplayer || registry.GroupOf(registry.Selected).Duel ?
+			PlayKind.Multiplayer :
+			PlayKind.Singleplayer;
 
 		return _kind.Value;
 	}
@@ -836,6 +920,18 @@ public class PlayPage
 		UiFocus.FocusLast();
 	}
 
+	/// <summary>Puts the focus on the row just drawn, when B left the buttons of its card.</summary>
+	private void RefocusShown(string key)
+	{
+		if (!_refocusShown || !IsShown(key))
+		{
+			return;
+		}
+
+		_refocusShown = false;
+		UiFocus.FocusLast();
+	}
+
 	/// <summary>Picks a category, and the card describes it. None of its modes is lit until one is pointed at.</summary>
 	private void Choose(ImGui gui, GamemodeRegistry registry, string key)
 	{
@@ -925,9 +1021,11 @@ public class PlayPage
 		return _shown != null && _shown.Key == key;
 	}
 
+	/// <summary>A preset's card, a multiplayer one's with the lobby picked last.</summary>
 	private static ModeDetail PresetDetail(ImGui gui, GamemodeRegistry registry, Gamemode preset)
 	{
-		ModeDetail detail = new(preset.Id, preset.DisplayName, preset.CardText, preset.CreateSettings(),
+		RunSettings rules = registry.InLobby(preset, Plugin.Instance.MyConfig.HuntLobby.Value).CreateSettings();
+		ModeDetail detail = new(preset.Id, preset.DisplayName, preset.CardText, rules,
 			GroupAccent(registry, registry.GroupOf(preset)),
 			(square, colour) => DrawModeSymbol(gui, square, colour, preset));
 
@@ -1010,6 +1108,7 @@ public class PlayPage
 			LevelAdvance.SnipeWindow => "Snipe",
 			LevelAdvance.FixedTimer => "Timer",
 			LevelAdvance.Quota => "Quota",
+			LevelAdvance.SnipeOrQuota => "Snipe or Quota",
 			_ => "Manual"
 		};
 	}
@@ -1024,6 +1123,8 @@ public class PlayPage
 			LevelAdvance.FixedTimer => "Timer: every level runs as long, medal or not. Then the lobby moves on. Leaving a level "
 			                           + "nobody took costs what a skip costs.",
 			LevelAdvance.Quota => "Quota: the lobby moves on once enough of it has the medal.",
+			LevelAdvance.SnipeOrQuota => "Snipe or Quota: the first medal on a level starts a countdown. The lobby moves on when "
+			                             + "it runs out, or sooner once enough of the lobby has the medal.",
 			_ => "Manual: the lobby only moves on when the host skips."
 		};
 	}
@@ -1038,6 +1139,7 @@ public class PlayPage
 		bool held = HoldToStart(gui, rect, id, state, preset.DisplayName);
 
 		RefocusMode();
+		RefocusShown(preset.Id);
 
 		if (state == CardState.Idle)
 		{
@@ -1046,12 +1148,20 @@ public class PlayPage
 
 		Show(preset.Id, () => PresetDetail(gui, registry, preset));
 
+		if (AsksToEdit(gui, rect))
+		{
+			registry.Pick(registry.InLobby(preset, _shown.Settings.Lobby));
+			_saveName = "";
+			EditRules(registry);
+			return false;
+		}
+
 		if (!held)
 		{
 			return false;
 		}
 
-		registry.Pick(preset);
+		registry.Pick(registry.InLobby(preset, _shown.Settings.Lobby));
 
 		return Play(registry.Setup);
 	}
@@ -1098,6 +1208,7 @@ public class PlayPage
 		CardState state = UiWidgets.MenuRow(gui, rect, gamemode.Name, Color.Style.Action.Skip, IsShown(key), false);
 		bool held = HoldToStart(gui, rect, id, state, gamemode.Name);
 
+		RefocusShown(key);
 		DrawBrokenMark(gui, rect, registry, gamemode);
 
 		if (state == CardState.Idle)
@@ -1107,12 +1218,46 @@ public class PlayPage
 
 		Show(key, () => SavedDetail(gui, registry, gamemode));
 
-		if (!held || !Load(registry, gamemode))
+		bool edits = AsksToEdit(gui, rect);
+
+		if ((!held && !edits) || !Load(registry, gamemode))
 		{
 			return false;
 		}
 
-		return Play(registry.Setup);
+		registry.Setup.Lobby = _shown.Settings.Lobby;
+
+		if (!edits)
+		{
+			return Play(registry.Setup);
+		}
+
+		EditRules(registry);
+
+		return false;
+	}
+
+	/// <summary>Whether Y or a right click asks to edit the gamemode of the row under the focus or the pointer.</summary>
+	private static bool AsksToEdit(ImGui gui, ImRect row)
+	{
+		UiFocus.Listen(UiHotkey.Edit, "Edit");
+
+		return UiFocus.PressedY(row) || (Input.GetMouseButtonDown(1) && row.Contains(gui.Input.MousePosition));
+	}
+
+	/// <summary>Opens Create Gamemode past its presets, for a gamemode picked already.</summary>
+	private void EditRules(GamemodeRegistry registry)
+	{
+		_setupTab = SetupTab.Lobby;
+		_setupPage.Forget();
+		OpenSetup(registry);
+	}
+
+	/// <summary>Opens Create Gamemode with the rules in use.</summary>
+	private void OpenSetup(GamemodeRegistry registry)
+	{
+		Customizing = true;
+		_history = new SetupHistory(registry);
 	}
 
 	/// <summary>Opens the setup. A step into the own gamemodes lands on it.</summary>
@@ -1134,8 +1279,7 @@ public class PlayPage
 			return;
 		}
 
-		Customizing = true;
-		_history = new SetupHistory(Plugin.Instance.Services.Gamemodes);
+		OpenSetup(Plugin.Instance.Services.Gamemodes);
 	}
 
 	/// <summary>
@@ -1311,7 +1455,7 @@ public class PlayPage
 		{
 			SetupTab.Presets => "Presets are ready-made gamemodes. Pick one to start from, then change what you like on the "
 			                    + "other tabs.",
-			SetupTab.Players => "Who hunts: you alone or a whole lobby, in which teams, and when the lobby moves on.",
+			SetupTab.Lobby => "Who hunts: you alone or a whole lobby, in which teams, and when the lobby moves on.",
 			SetupTab.Levels => "Which levels come up: random ones, or a playlist of yours.",
 			SetupTab.Target => "The medal that wins a level.",
 			SetupTab.Clock => "When the hunt ends, how its clock runs, and what stops it.",
@@ -1716,7 +1860,7 @@ public class PlayPage
 	/// <returns>True when this preset was picked.</returns>
 	private static bool DrawPresetOption(ImGui gui, GamemodeRegistry registry, ImRect rect, Gamemode preset)
 	{
-		bool selected = preset == registry.Selected;
+		bool selected = preset == registry.InLobby(registry.Selected, LobbyKind.Public);
 		Color32 accent = selected ? GroupAccent(registry, registry.GroupOf(preset)) : Color.Style.Action.Restart;
 
 		UiFields.Describe(gui, rect, preset.DisplayName, preset.Description);
@@ -1962,6 +2106,38 @@ public class PlayPage
 		settings.Advance = Choice(gui, "Moves On By", settings.Advance, Preset.Advance, _advances, AdvanceName,
 			AdvanceNote(settings.Advance));
 		DrawAdvance(gui, settings);
+		Section(gui, "VOTE SKIP");
+		DrawVoteSkip(gui, settings);
+	}
+
+	/// <summary>Whether the lobby can vote a level away, when it cannot, and how many votes it takes.</summary>
+	private static void DrawVoteSkip(ImGui gui, RunSettings settings)
+	{
+		if (!Plugin.Instance.MyConfig.EnableVoteSkip.Value)
+		{
+			UiText.Paragraph(gui, "Enable Vote Skip is off in the settings: ATH leaves the lobby's vote skip as it is.",
+				Color.Style.Text.Muted);
+			return;
+		}
+
+		settings.VoteSkip = Switch(gui, "Vote Skip", settings.VoteSkip, Preset.VoteSkip,
+			"Whether the lobby can vote a level away. Disabled: only the host skips.");
+		DrawRows(gui, settings, settings.VoteSkip, rules => DrawVoteLimits(gui, rules));
+	}
+
+	private static void DrawVoteLimits(ImGui gui, RunSettings settings)
+	{
+		DrawRows(gui, settings, settings.HasSnipe, rules => rules.VoteSkipInSnipe = Choice(gui, "During a Snipe",
+			rules.VoteSkipInSnipe, Preset.VoteSkipInSnipe, _yesNo, allowed => allowed ? "Allowed" : "Forbidden",
+			"Forbidden: once the first medal has started the countdown, nobody can vote the level away from who still "
+			+ "tries to snipe it."));
+		DrawRows(gui, settings, settings.SkipsCost, rules => rules.VoteSkipForPenalty = Choice(gui, "Penalty Skips",
+			rules.VoteSkipForPenalty, Preset.VoteSkipForPenalty, _yesNo, allowed => allowed ? "Allowed" : "Forbidden",
+			"Forbidden: the lobby can only vote while the skip is free. Then a vote never takes time off the clock."));
+		settings.VoteSkipMinutes = Number(gui, "Votes Open After", RuleNumbers.VoteSkipMinutes, settings.VoteSkipMinutes,
+			Preset.VoteSkipMinutes, _voteMinutes, minutes => minutes == 0 ? "At once" : MinutesName(minutes),
+			"How long every level runs before the lobby can vote it away.");
+		SettingsRows.DrawVotesNeeded(gui, Plugin.Instance.MyConfig);
 	}
 
 	/// <summary>One lobby for everyone, and the lobby for each side a duel needs, which is still to come.</summary>
@@ -2011,9 +2187,10 @@ public class PlayPage
 	{
 		LevelAdvance advance = settings.Advance;
 
-		DrawRows(gui, settings, advance == LevelAdvance.SnipeWindow, rules => DrawSnipe(gui, rules));
+		DrawRows(gui, settings, settings.HasSnipe, rules => DrawSnipe(gui, rules));
 		DrawRows(gui, settings, advance == LevelAdvance.FixedTimer, rules => DrawLevelTime(gui, rules));
-		DrawRows(gui, settings, advance == LevelAdvance.Quota, rules => DrawQuota(gui, rules));
+		DrawRows(gui, settings, settings.HasQuota, rules => DrawQuota(gui, rules));
+		DrawRows(gui, settings, advance == LevelAdvance.Quota, rules => DrawLevelCap(gui, rules));
 	}
 
 	private static void DrawSnipe(ImGui gui, RunSettings settings)
@@ -2033,7 +2210,7 @@ public class PlayPage
 			"How long every level runs, medal or not.");
 	}
 
-	/// <summary>The quota as a number of players or as a share of the lobby - one of the two - and its time cap.</summary>
+	/// <summary>The quota as a number of players or as a share of the lobby, one of the two.</summary>
 	private static void DrawQuota(ImGui gui, RunSettings settings)
 	{
 		bool players = Choice(gui, "Quota Counts", settings.QuotaPlayers > 0, Preset.QuotaPlayers > 0, _yesNo,
@@ -2043,12 +2220,20 @@ public class PlayPage
 		DrawRows(gui, settings, !players, rules => rules.QuotaPercent = Number(gui, "Quota Share", RuleNumbers.QuotaShare,
 			rules.QuotaPercent, Preset.QuotaPercent, RuleCode.QuotaPercents, percent => $"{percent}%",
 			"The share of the lobby that needs the medal before the lobby moves on."));
+		DrawRows(gui, settings, !players, rules => rules.QuotaLeast = Number(gui, "Quota at Least", RuleNumbers.QuotaLeast,
+			rules.QuotaLeast, Preset.QuotaLeast, _quotaLeast, count => count == 0 ? "No minimum" : $"{count} players",
+			"The fewest players the share needs, so the level does not end too soon in a small lobby. In an even smaller one, "
+			+ "everyone does."));
 		DrawRows(gui, settings, players, rules => rules.QuotaPlayers = Number(gui, "Quota Players",
 			RuleNumbers.QuotaPlayers, Math.Max(rules.QuotaPlayers, 1), Math.Max(Preset.QuotaPlayers, 1),
 			RuleCode.QuotaPlayers, count => count.ToString(),
 			"How many players need the medal before the lobby moves on. In a smaller lobby, everyone does."));
 
 		settings.QuotaPlayers = players ? Math.Max(settings.QuotaPlayers, 1) : 0;
+	}
+
+	private static void DrawLevelCap(ImGui gui, RunSettings settings)
+	{
 		settings.LevelMinutes = Number(gui, "Level Time Cap", RuleNumbers.LevelTimeCap, settings.LevelMinutes,
 			Preset.LevelMinutes, RuleCode.QuotaMinutes, minutes => minutes == 0 ? "No cap" : MinutesName(minutes),
 			"The longest a level runs while the quota is not met. Leaving a level nobody took costs what a skip costs. No cap "
@@ -2060,7 +2245,7 @@ public class PlayPage
 	{
 		setup.RandomPlaylist = Choice(gui, "Levels", setup.RandomPlaylist, Preset.RandomPlaylist, _yesNo,
 			random => random ? "Random" : "Playlist",
-			"Random: workshop levels drawn from a pool. Playlist: one of your saved playlists.");
+			"Random: workshop levels drawn from a pool. Playlist: your saved playlists and single levels you picked.");
 
 		if (!setup.RandomPlaylist)
 		{
@@ -2081,11 +2266,43 @@ public class PlayPage
 		DrawRows(gui, settings, settings.Pool == LevelPool.Beaten, rules => rules.BeatenMedal = Choice(gui,
 			"Beaten Medal", rules.BeatenMedal, Preset.BeatenMedal, RunSettings.BeatenMedals, MedalChoiceName,
 			MedalPicture, "The medal somebody already has, so you know it can be done."));
+		DrawRows(gui, settings, settings.HasRecordRange, rules => DrawRecordRange(gui, rules));
+		DrawRows(gui, settings, settings.HasRecordRange && !settings.Multiplayer, rules => rules.NewLevelsOnly = Choice(gui,
+			"Levels You Know", rules.NewLevelsOnly, Preset.NewLevelsOnly, _yesNo,
+			left => left ? "Left out" : "Included",
+			"Left out: only levels you have no record on yet come up."));
+		DrawRows(gui, settings, settings.HasRecordRange && settings.MostRecords == 0, rules => rules.AdventureLevels = Choice(gui,
+			"Adventure Levels", rules.AdventureLevels, Preset.AdventureLevels, _yesNo,
+			included => included ? "Included" : "Left out",
+			"Included: the game's own adventure levels come up between the workshop levels. Altered ones do not count."));
+		DrawRepeats(gui, settings);
+		DrawRows(gui, settings, !settings.Multiplayer, rules => DrawRerolls(gui, rules));
+	}
+
+	/// <summary>The fewest and the most records of a level. The most is never under the fewest.</summary>
+	private static void DrawRecordRange(ImGui gui, RunSettings settings)
+	{
+		settings.LeastRecords = Number(gui, "Least Records", RuleNumbers.LeastRecords, settings.LeastRecords,
+			Preset.LeastRecords, _leastRecords, RecordsName,
+			"How many records a level needs on GTR to come up. Many records mean a popular level. One player can have several.");
+
+		int most = Number(gui, "Most Records", RuleNumbers.MostRecords, settings.MostRecords, Preset.MostRecords,
+			_mostRecords, RecordsName, "How many records a level may have on GTR. Few records mean hardly anybody drove it.");
+
+		settings.MostRecords = most == 0 ? 0 : Math.Max(most, settings.LeastRecords);
+	}
+
+	private static string RecordsName(int records)
+	{
+		return records == 0 ? "Any" : records.ToString();
+	}
+
+	private static void DrawRepeats(ImGui gui, RunSettings settings)
+	{
 		settings.RejectDuplicateLevels = !Choice(gui, "Repeats", !settings.RejectDuplicateLevels,
 			!Preset.RejectDuplicateLevels, _yesNo, allowed => allowed ? "Allowed" : "Never",
 			"Allowed: a level may come up again in the same hunt. Never: every level of a hunt is "
 			+ "a new one.");
-		DrawRows(gui, settings, !settings.Multiplayer, rules => DrawRerolls(gui, rules));
 	}
 
 	/// <summary>How often the ATH Intro Screen may draw another first level.</summary>
@@ -2097,20 +2314,35 @@ public class PlayPage
 			+ "the first level drawn is the one you play.");
 	}
 
-	/// <summary>The playlist, its order and what it does once it is through.</summary>
 	private void DrawPlaylistLevels(ImGui gui, RunSettings settings)
 	{
 		RoomyRow(gui, false, () => DrawPlaylistButton(gui, _appliedPlaylist));
+		DrawPlaylistRules(gui, settings);
+	}
+
+	/// <summary>The order of a playlist, whether a level comes twice, and what comes after its last one.</summary>
+	private static void DrawPlaylistRules(ImGui gui, RunSettings settings)
+	{
 		DrawOrder(gui, settings);
-		settings.PlaylistEnd = Choice(gui, "Playlist End", settings.PlaylistEnd, Preset.PlaylistEnd, _playlistEnds,
-			PlaylistEndName, GamemodeRules.PlaylistThrough(settings));
+		DrawRepeats(gui, settings);
+		settings.PlaylistEnd = FitsRepeats(settings, settings.PlaylistEnd) ? settings.PlaylistEnd : PlaylistEnd.EndHunt;
+		settings.PlaylistEnd = Resettable(gui, settings.PlaylistEnd, Preset.PlaylistEnd, PlaylistEndName(Preset.PlaylistEnd),
+			() => UiFields.Dropdown(gui, "Playlist End", settings.PlaylistEnd, _playlistEnds, PlaylistEndName,
+				end => FitsRepeats(settings, end), $"{GamemodeRules.PlaylistThrough(settings)} The gray ones need Repeats."));
+	}
+
+	/// <summary>A playlist that plays its levels again only fits a hunt with repeats.</summary>
+	private static bool FitsRepeats(RunSettings settings, PlaylistEnd end)
+	{
+		return !settings.RejectDuplicateLevels || end is not (PlaylistEnd.StartOver or PlaylistEnd.Missed);
 	}
 
 	/// <summary>The medal that takes a level, and how many attempts it gives.</summary>
 	private static void DrawMedal(ImGui gui, RunSettings setup)
 	{
-		SetGoal(setup, Choice(gui, "Target", setup.Goal, Preset.Goal, RunSettings.Ladder, MedalChoiceName, MedalPicture,
-			GamemodeRules.Goal(setup)));
+		DrawRows(gui, setup, !setup.Multiplayer, rules => DrawRandomTargets(gui, rules));
+		DrawRows(gui, setup, !setup.HuntsRandomTargets, rules => SetGoal(rules, Choice(gui, "Target", rules.Goal, Preset.Goal,
+			RunSettings.Ladder, MedalChoiceName, MedalPicture, GamemodeRules.Goal(rules))));
 
 		DrawRows(gui, setup, setup.MayLackRecord && WithoutRecordChoices(setup).Count > 1,
 			rules => DrawWithoutRecord(gui, rules));
@@ -2119,6 +2351,26 @@ public class PlayPage
 			rules.TiesCount, Preset.TiesCount, _yesNo, count => count ? "Count" : "Don't count",
 			"Count: a time equal to the target takes it too. Don't count: only a faster time does."));
 		DrawRows(gui, setup, !setup.Multiplayer, rules => DrawAttempts(gui, rules));
+		DrawRows(gui, setup, !setup.Multiplayer, rules => rules.MinutesPerLevel = Number(gui, "Time per Level",
+			RuleNumbers.MinutesPerLevel, rules.MinutesPerLevel, Preset.MinutesPerLevel, _levelLimits,
+			minutes => minutes == 0 ? "Unlimited" : MinutesName(minutes),
+			"How long you can drive a level before it is lost. When the time is up, you may still finish your attempt while the "
+			+ "target is in reach."));
+	}
+
+	/// <summary>Another target on every level. The hunt's own goes back to the author time, as it no longer counts.</summary>
+	private static void DrawRandomTargets(ImGui gui, RunSettings setup)
+	{
+		bool random = Switch(gui, "Random Targets", setup.RandomTargets, Preset.RandomTargets,
+			"Every level gets a random medal as its target, from bronze up to the world record.");
+
+		if (random == setup.RandomTargets)
+		{
+			return;
+		}
+
+		setup.RandomTargets = random;
+		SetGoal(setup, HuntMedal.Author);
 	}
 
 	/// <summary>The time gain follows the target to the new medal, unless it was on another one.</summary>
@@ -2294,6 +2546,13 @@ public class PlayPage
 			"The hunt ends once this many medals are taken. In multiplayer a level counts once, however many players take it."));
 		DrawRows(gui, setup, setup.EndLevels > 0, rules => DrawEndLevels(gui, rules));
 		gui.EndIndent();
+		DrawRows(gui, setup, !setup.Multiplayer, rules => rules.Lives = Number(gui, "Lives", RuleNumbers.Lives, rules.Lives,
+			Preset.Lives, _lives, count => count == 0 ? "Unlimited" : count.ToString(),
+			"Every level you leave without its target costs a life, and without lives the hunt is over. A free skip or a broken "
+			+ "level costs none."));
+		DrawRows(gui, setup, !setup.Multiplayer, rules => rules.Cards = Switch(gui, "Cards", rules.Cards, Preset.Cards,
+			"After every level you pick 1 of 3 cards: good ones when you took it, bad ones when you lost it. They change the "
+			+ "next levels."));
 	}
 
 	/// <summary>The ends as checkboxes, as they go together, and under them No Limit, which clears them all.</summary>
@@ -2629,8 +2888,10 @@ public class PlayPage
 	{
 		return end switch
 		{
-			PlaylistEnd.StartOver => "Start over",
+			PlaylistEnd.StartOver => "Repeat playlist",
 			PlaylistEnd.Missed => "Missed ones again",
+			PlaylistEnd.RandomLevels => "Random levels",
+			PlaylistEnd.AdventureLevels => "Adventure levels",
 			_ => "Hunt ends"
 		};
 	}
@@ -2685,24 +2946,24 @@ public class PlayPage
 
 	private void ApplyPlaylist(RunSettings setup)
 	{
-		PlaylistSaveJSON picked = _playlists.Picked();
+		PlaylistSaveJSON picked = Plugin.Instance.Services.PlaylistPicks.Picked();
 
-		if (picked == null || ReferenceEquals(picked, _appliedPlaylist))
+		if (ReferenceEquals(picked, _appliedPlaylist))
 		{
 			return;
 		}
 
 		_appliedPlaylist = picked;
-		setup.Playlist = [.. picked.levels];
-		setup.PlaylistName = picked.name;
+		setup.Playlist = picked == null ? [] : [.. picked.levels];
+		setup.PlaylistName = picked?.name;
 	}
 
-	/// <summary>Which playlist the hunt drives, as a button that opens the picker for another.</summary>
+	/// <summary>Which levels the hunt drives, as a button that opens the picker for others.</summary>
 	private void DrawPlaylistButton(ImGui gui, PlaylistSaveJSON playlist)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 
-		UiFields.Describe(gui, row, "Playlist", "The playlist the hunt drives. Press it to pick another.");
+		UiFields.Describe(gui, row, "Playlist", "The levels the hunt drives. Press it to pick playlists and single levels.");
 
 		if (UiFields.Disabled)
 		{
@@ -2724,7 +2985,7 @@ public class PlayPage
 	{
 		if (playlist == null)
 		{
-			return "Pick a playlist";
+			return "Pick playlists or levels";
 		}
 
 		return $"Playlist: {playlist.name} ({playlist.levels.Count} {UiNumbers.Noun(playlist.levels.Count, "level")})";

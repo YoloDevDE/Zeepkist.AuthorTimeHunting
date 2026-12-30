@@ -27,6 +27,10 @@ public class Plugin : BaseUnityPlugin
 
 	private readonly CommandAth _athCommand = new();
 
+	private readonly CommandAthDuelAccept _duelAcceptCommand = new();
+
+	private readonly CommandAthDuel _duelCommand = new();
+
 	private readonly CommandAthStart _startCommand = new();
 
 	private Harmony _harmony;
@@ -66,6 +70,7 @@ public class Plugin : BaseUnityPlugin
 		RankingMotion.Animate();
 	}
 
+	/// <summary>The drawers stay: ZeepSDK goes down together with the mods and may already be gone here.</summary>
 	private void OnDestroy()
 	{
 		TurnOff();
@@ -92,6 +97,7 @@ public class Plugin : BaseUnityPlugin
 			return;
 		}
 
+		RemoveDrawers();
 		TurnOff();
 	}
 
@@ -104,6 +110,8 @@ public class Plugin : BaseUnityPlugin
 		Services.PrepareNextHunt();
 		ChatCommandApi.RegisterLocalChatCommand(_athCommand);
 		ChatCommandApi.RegisterLocalChatCommand(_startCommand);
+		ChatCommandApi.RegisterLocalChatCommand(_duelCommand);
+		ChatCommandApi.RegisterLocalChatCommand(_duelAcceptCommand);
 		_masterStateMachine = new AthMasterController(Services);
 		_masterStateMachine.Init();
 		Services.GameState.LocationChanged += Services.Sounds.Prepare;
@@ -124,6 +132,8 @@ public class Plugin : BaseUnityPlugin
 		Services.GameState.LocationChanged -= Services.Sounds.Prepare;
 		ChatCommandApi.UnregisterLocalChatCommand(_athCommand);
 		ChatCommandApi.UnregisterLocalChatCommand(_startCommand);
+		ChatCommandApi.UnregisterLocalChatCommand(_duelCommand);
+		ChatCommandApi.UnregisterLocalChatCommand(_duelAcceptCommand);
 		CommandAth.CommandTrigger -= Services.Menu.Toggle;
 		Services.ReleaseController();
 		Services.PlayMenu.Dispose();
@@ -132,7 +142,6 @@ public class Plugin : BaseUnityPlugin
 		Services.ReplaySaves.Flush();
 		Services.Snapshots.Flush();
 		Services.Silence.Restore();
-		RemoveDrawers();
 		Services.RaceTime.Dispose();
 		Services.Sounds.Dispose();
 		Services.Loading.Dispose();
@@ -146,6 +155,8 @@ public class Plugin : BaseUnityPlugin
 		Services.Prompts.Dispose();
 		UiIconAtlas.Release();
 		Services.Finishes.Dispose();
+		Services.Duel.Dispose();
+		Services.Link.Dispose();
 		Services.Watch.Dispose();
 		Services.GameState.Dispose();
 		Services.Trace.Dispose();

@@ -329,12 +329,18 @@ public static class SplitsPanel
 		float text = gui.Style.Layout.TextSize;
 
 		return columns.Select(column => Mathf.Max(UiText.Width(gui, column.Widest, text * scale),
-			UiText.Width(gui, column.Header, text * _smallSize))).ToArray();
+			UiText.Width(gui, column.Header, text * _smallSize)) * Stretch()).ToArray();
 	}
 
 	private static float Gap(ImGui gui)
 	{
-		return gui.Style.Layout.Spacing * 4.5f;
+		return gui.Style.Layout.InnerSpacing * 2f * Stretch();
+	}
+
+	/// <summary>How far the Width setting stretches the columns.</summary>
+	private static float Stretch()
+	{
+		return UiScale.Factor(Plugin.Instance.MyConfig.SplitsWindow.Width.Value);
 	}
 
 	/// <summary>Before the hunt's first level only the empty finish row, so the frame is already in place.</summary>

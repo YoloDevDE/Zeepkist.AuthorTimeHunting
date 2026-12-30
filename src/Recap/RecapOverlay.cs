@@ -231,33 +231,12 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		try
 		{
-			DrawInFont(gui);
+			Draw(gui);
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"RecapOverlay: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			Hide();
-		}
-	}
-
-	/// <summary>The shared picture is in the narrow menu font, so more of its small text fits at a readable size.</summary>
-	private void DrawInFont(ImGui gui)
-	{
-		if (!_sharing)
-		{
-			Draw(gui);
-			return;
-		}
-
-		UiFont.Push(gui);
-
-		try
-		{
-			Draw(gui);
-		}
-		finally
-		{
-			UiFont.Pop(gui);
 		}
 	}
 

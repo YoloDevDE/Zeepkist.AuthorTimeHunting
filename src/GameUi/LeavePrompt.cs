@@ -126,12 +126,12 @@ public class LeavePrompt : IZeepGUIDrawer
 	{
 		UiTheme.Read(gui);
 
-		if (!Visible)
+		if (_menu == null)
 		{
 			return;
 		}
 
-		if (Hunt == null || Input.GetKeyDown(KeyCode.Escape))
+		if (!_menu.IsOpen || Hunt == null || Input.GetKeyDown(KeyCode.Escape))
 		{
 			Close();
 			return;
@@ -165,6 +165,7 @@ public class LeavePrompt : IZeepGUIDrawer
 	private void Leave()
 	{
 		Close();
+		Plugin.Instance.Services.Break.Hide();
 		Logger.LogInfo("LeavePrompt: The player leaves the hunt.");
 		_leaving = true;
 

@@ -17,6 +17,16 @@ public class RunSnapshot
 
 	public int FreeSkips { get; set; }
 
+	/// <summary>How many more levels could be lost, in a hunt with lives.</summary>
+	public int LivesLeft { get; set; }
+
+	/// <summary>The lives cards gave the hunt, how many of the next cards are doubled, and the cards still in play.</summary>
+	public int ExtraLives { get; set; }
+
+	public int DoublesLeft { get; set; }
+
+	public List<CardSnapshot> Cards { get; set; } = [];
+
 	/// <summary>Something else than ATH added a level to the hunt.</summary>
 	public bool Invalid { get; set; }
 
@@ -28,6 +38,9 @@ public class RunSnapshot
 
 	/// <summary>What the clock showed: the time left, or on a run without a clock the time played.</summary>
 	public double ClockMs { get; set; }
+
+	/// <summary>The hunt was on its last chance, even if a time gain has put time back on the clock since.</summary>
+	public bool Overtime { get; set; }
 
 	public int TargetMedals { get; set; }
 }

@@ -4,11 +4,11 @@ using System.Linq;
 namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
-///     A number a rule code can carry at its end: its letter, the steps the code's words already hold, and its limit.
+///     A number a rule code can carry at its end: its letters, the steps the code's words already hold, and its limit.
 ///     Most can also be typed into the setup.
 /// </summary>
 public class RuleNumber(
-	char key,
+	string key,
 	int[] steps,
 	int most,
 	string unit,
@@ -16,8 +16,8 @@ public class RuleNumber(
 	Func<RunSettings, int> read,
 	Action<RunSettings, int> write)
 {
-	/// <summary>The letter in front of the number in a rule code, like the T of "-T47".</summary>
-	public char Key { get; } = key;
+	/// <summary>The one or two letters in front of the number in a rule code, like the T of "-T47".</summary>
+	public string Key { get; } = key;
 
 	public int[] Steps { get; } = steps;
 

@@ -16,7 +16,8 @@ public class HudWindow
 
 	public HudWindow(string name, ConfigEntry<HudLayout> layout, ConfigEntry<HudVertical> vertical,
 		ConfigEntry<HudHorizontal> horizontal, ConfigEntry<int> offsetX, ConfigEntry<int> offsetY,
-		ConfigEntry<int> scale, ConfigEntry<int> font, ConfigEntry<int> opacity, ConfigEntry<int> priority)
+		ConfigEntry<int> scale, ConfigEntry<int> font, ConfigEntry<int> opacity, ConfigEntry<int> priority,
+		ConfigEntry<int> width, ConfigEntry<int> height)
 	{
 		Name = name;
 		Layout = layout;
@@ -28,6 +29,8 @@ public class HudWindow
 		Font = font;
 		Opacity = opacity;
 		Priority = priority;
+		Width = width;
+		Height = height;
 	}
 
 	/// <summary>The window's name as its settings start: "Hunt Bar", "Medals".</summary>
@@ -52,6 +55,11 @@ public class HudWindow
 	/// <summary>Where the window goes among the others in its place, 1 first; null for one that never shares a place.</summary>
 	public ConfigEntry<int> Priority { get; }
 
+	/// <summary>How far the window is stretched sideways and up and down; null for the Hunt Bar, which keeps its shape.</summary>
+	public ConfigEntry<int> Width { get; }
+
+	public ConfigEntry<int> Height { get; }
+
 	/// <summary>Every one of its settings, for a button that puts them back.</summary>
 	public ConfigEntryBase[] Entries
 	{
@@ -64,7 +72,7 @@ public class HudWindow
 				return placed;
 			}
 
-			return [.. placed, Priority];
+			return [.. placed, Priority, Width, Height];
 		}
 	}
 

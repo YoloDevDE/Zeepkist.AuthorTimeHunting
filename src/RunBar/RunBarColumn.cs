@@ -13,7 +13,7 @@ namespace AuthorTimeHunting.RunBar;
 ///     The Hunt Bar's Vertical layout: one narrow band standing against the screen's left or right edge, the timeline
 ///     down its edge, and on it the medals, the clock, Skip and Broken one under the other. The clock is wider than
 ///     the band, so the band bulges out around it, away from the edge. Under the bulge a tab holds the rule code,
-///     and the Hunt Controls slide out in it, one under the other.
+///     and the Hunt Controls slide out in it, one under the other; a message slides out over it.
 /// </summary>
 public class RunBarColumn
 {
@@ -32,6 +32,9 @@ public class RunBarColumn
 
 	/// <summary>How wide the rule code gets before it breaks into another line, in rows, unless it gets too tall.</summary>
 	private const float _codeRows = 3f;
+
+	/// <summary>How wide a message gets before it is written smaller, in rows.</summary>
+	private const float _messageRows = 9f;
 
 	private readonly MedalArt _medals;
 
@@ -58,7 +61,7 @@ public class RunBarColumn
 		float reveal, Color32 author)
 	{
 		float height = BodyHeight(gui, view);
-		float tab = TabSize(gui, view, UiMotion.Ease(reveal)).x;
+		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).x, MessageWidth(gui));
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui) + Mathf.Max(Bulge(gui), tab),
 			height, height);
 		Color32 back = RunBarBand.Back(gui);
@@ -123,6 +126,7 @@ public class RunBarColumn
 			body.H - pad * 2f), view.Timeline, view.Minute);
 
 		DrawSections(gui, content, clock, view, author);
+		DrawMessage(gui, body, bulge, left, back);
 		DrawTab(gui, body, bulge, run, view, left, reveal, back);
 	}
 
@@ -186,6 +190,33 @@ public class RunBarColumn
 		RunBarBand.Divider(gui, new ImRect(content.X + content.W * 0.15f, y, content.W * 0.7f, 1f));
 	}
 
+	/// <summary>A message sliding down from the clock's bulge, over the tab.</summary>
+	private static void DrawMessage(ImGui gui, ImRect body, ImRect bulge, bool left, Color32 back)
+	{
+		float height = MessageDrawer.Height(gui);
+		float width = MessageWidth(gui);
+		ImRect drawer = new(left ? body.Right : body.X - width, bulge.Y - height, width, height);
+
+		if (height <= 0f)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(drawer, back, OuterRadius(gui, left));
+		MessageDrawer.Draw(gui, drawer, false);
+	}
+
+	/// <summary>Never narrower than the bulge it slides out of, and nothing while it is in.</summary>
+	private static float MessageWidth(ImGui gui)
+	{
+		if (RunMessage.Out <= 0f)
+		{
+			return 0f;
+		}
+
+		return Mathf.Max(MessageDrawer.Width(gui, gui.GetRowHeight() * _messageRows), Bulge(gui));
+	}
+
 	/// <summary>
 	///     The tab under the bulge, on the side away from the edge: the rule code at its outer end, and the controls
 	///     between it and the band as far as they are out.
@@ -196,7 +227,8 @@ public class RunBarColumn
 		float ease = UiMotion.Ease(reveal);
 		float code = CodeSize(gui, view, ease).x;
 		Vector2 size = TabSize(gui, view, ease);
-		ImRect tab = new(left ? body.Right : body.X - size.x, bulge.Y - size.y, size.x, size.y);
+		ImRect tab = new(left ? body.Right : body.X - size.x, bulge.Y - MessageDrawer.Height(gui) - size.y, size.x,
+			size.y);
 
 		if (size.x <= 0f)
 		{

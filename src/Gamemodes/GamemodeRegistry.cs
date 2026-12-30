@@ -19,12 +19,12 @@ public class GamemodeRegistry
 
 	private readonly List<GamemodeGroup> _groups = BuildGroups();
 
-	/// <summary>Every preset of every group, in the order of the cards.</summary>
+	/// <summary>Every preset of every group, in the order of the cards, the private lobbies' behind their group's.</summary>
 	private readonly List<Gamemode> _presets;
 
 	public GamemodeRegistry()
 	{
-		_presets = _groups.SelectMany(group => group.Variants).ToList();
+		_presets = _groups.SelectMany(group => group.Variants.Concat(group.PrivateVariants)).ToList();
 		Pick(_presets[0]);
 	}
 
@@ -73,7 +73,22 @@ public class GamemodeRegistry
 
 	public GamemodeGroup GroupOf(Gamemode preset)
 	{
-		return _groups.First(group => group.Variants.Contains(preset));
+		return _groups.First(group => group.Variants.Contains(preset) || group.PrivateVariants.Contains(preset));
+	}
+
+	/// <summary>The same preset in a lobby of this kind. A hunt of your own and a duel have only the one.</summary>
+	public Gamemode InLobby(Gamemode preset, LobbyKind lobby)
+	{
+		GamemodeGroup group = GroupOf(preset);
+
+		if (group.PrivateVariants.Count == 0)
+		{
+			return preset;
+		}
+
+		int index = Math.Max(group.Variants.ToList().IndexOf(preset), group.PrivateVariants.ToList().IndexOf(preset));
+
+		return lobby == LobbyKind.Private ? group.PrivateVariants[index] : group.Variants[index];
 	}
 
 	/// <summary>
@@ -223,7 +238,7 @@ public class GamemodeRegistry
 
 	private static List<GamemodeGroup> BuildGroups()
 	{
-		return [AuthorTimeHunting(), MedalHunts(), Special(), Other(), OpenLobby(), ClosedLobby(), SeparateLobby()];
+		return [AuthorTimeHunting(), MedalHunts(), Special(), Other(), CommunityHunts(), Duels()];
 	}
 
 	private static GamemodeGroup AuthorTimeHunting()
@@ -284,9 +299,13 @@ public class GamemodeRegistry
 	private static GamemodeGroup Special()
 	{
 		return new GamemodeGroup("special", "Special",
-			"Hunts with a twist: one attempt per level, author times nobody has beaten yet, or levels nobody has a "
+			"Hunts with a twist: lives, one attempt per level, author times nobody has beaten yet, or levels nobody has a "
 			+ "record on at all.", "",
 			[
+				new Gamemode("roguelike", "Roguelike", "Roguelike",
+					"**3** lives and **5 min|time** for every **author time**. Take a level and pick a good card, miss it and pick a "
+					+ "bad one.\n-# How far do you get?",
+					"3 lives, 5 minutes per level, and cards.", UiIcon.Heart, Roguelike()),
 				new Gamemode("sightreading", "Sightreading", "Sightreading",
 					"Beat the **author time** at first sight: **one attempt** per level, no practice, then the next one comes."
 					+ "\n-# Any finish moves you on for free, but only the author time counts.",
@@ -299,6 +318,12 @@ public class GamemodeRegistry
 					+ "\n-# Warning: some are challenge levels, some are simply impossible.",
 					"Levels with no records at all.", UiIcon.None, Hunt(HuntMedal.Author, LevelPool.NoRecords))
 			]);
+	}
+
+	/// <summary>No clock for the hunt but one for every level, nothing under the target saves a life, and cards after each level.</summary>
+	private static RunSettings Roguelike()
+	{
+		return new RunSettings { SkipStep = 0, MinutesPerLevel = 5, Lives = 3, Cards = true };
 	}
 
 	/// <summary>One attempt a level, any finish is a Consolation Skip, and nothing but loading stops the clock.</summary>
@@ -328,34 +353,46 @@ public class GamemodeRegistry
 		]);
 	}
 
-	/// <summary>The multiplayer hunts on the default's rules, in a lobby everyone finds.</summary>
-	private static GamemodeGroup OpenLobby()
+	/// <summary>The multiplayer hunts on the default's rules, each in a public and a private lobby.</summary>
+	private static GamemodeGroup CommunityHunts()
 	{
-		return new GamemodeGroup("open-lobby", "Public Lobby",
-			"Hunt with everyone who wants to join: the lobby shows on the room list, and players come and go as they like.", "",
+		return new GamemodeGroup("community-hunts", "Community Hunts",
+			"Hunt together or against each other in one lobby. The card of each gamemode sets who can join.",
+			"",
 			[
 				CommunityMedalHunt("community", "CommunityMedalHunt", LobbyKind.Public),
+				CommunityQuotaHunt("community-quota", "CommunityQuotaHunt", LobbyKind.Public),
 				Free4All("free4all", "Free4All", LobbyKind.Public)
-			]) { Multiplayer = true };
-	}
-
-	/// <summary>The same hunts in a lobby only its room id leads to.</summary>
-	private static GamemodeGroup ClosedLobby()
-	{
-		return new GamemodeGroup("closed-lobby", "Private Lobby",
-			"Hunt with your friends: they join by the room ID, and once the hunt starts nobody new counts.", "",
+			])
+		{
+			Multiplayer = true,
+			PrivateVariants =
 			[
 				CommunityMedalHunt("community-closed", "CommunityMedalHuntClosed", LobbyKind.Private),
+				CommunityQuotaHunt("community-quota-closed", "CommunityQuotaHuntClosed", LobbyKind.Private),
 				Free4All("free4all-closed", "Free4AllClosed", LobbyKind.Private)
-			]) { Multiplayer = true };
+			]
+		};
 	}
 
-	/// <summary>The hunts with a lobby for each side, all still to come.</summary>
-	private static GamemodeGroup SeparateLobby()
+	/// <summary>Everyone hunts the same levels alone, in a lobby of their own.</summary>
+	private static GamemodeGroup Duels()
 	{
-		return new GamemodeGroup("separate-lobby", "Multi Lobby",
-			"Each side in its own lobby, at its own pace on the same levels. Coming soon - sorry Sandals, I know you are "
-			+ "waiting :(", "", []) { Multiplayer = true, ComingSoon = ["Duel Mode (Coming Soon)"] };
+		RunSettings settings = Hunt(HuntMedal.Author, LevelPool.Any);
+		settings.EndTargets = 10;
+		settings.FreeSkips = 3;
+		settings.Rerolls = 0;
+
+		return new GamemodeGroup("duels", "Duel",
+			"One against one on the same levels, each in a lobby of your own, with the other one's progress always in view."
+			+ "\n-# Both of you need this version of ATH", "",
+			[
+				new Gamemode("duel", "Duel", "Duel",
+					"The first to **10** **author medals|author** wins, by the time on your hunt clock: loading costs nobody "
+					+ "anything, a penalty skip does.\n-# Meet in one lobby, start it there and pick your opponent. ATH splits the "
+					+ "lobby once they accept.",
+					"First to 10, on the same levels.", UiIcon.People, settings)
+			]) { Multiplayer = true, Duel = true, ComingSoon = ["Roguelike Duel (Coming Soon)"] };
 	}
 
 	private static Gamemode CommunityMedalHunt(string id, string code, LobbyKind lobby)
@@ -364,6 +401,20 @@ public class GamemodeRegistry
 			"The whole lobby hunts as one team: one **author medal|author** takes the level for everyone, and the end hands out "
 			+ "titles.\n-# It runs in the lobby you host, or opens one. Only you need the mod.",
 			"The whole lobby as one team.", UiIcon.People, CommunityHunt(1, 0, lobby));
+	}
+
+	/// <summary>The same as one team, but a level ends early once a quarter of the lobby has it, three players at least.</summary>
+	private static Gamemode CommunityQuotaHunt(string id, string code, LobbyKind lobby)
+	{
+		RunSettings settings = CommunityHunt(1, 0, lobby);
+		settings.Advance = LevelAdvance.SnipeOrQuota;
+		settings.QuotaPercent = 25;
+		settings.QuotaLeast = 3;
+
+		return new Gamemode(id, "Community Quota Hunt", code,
+			"The whole lobby hunts as one team. The first **author medal|author** starts the **snipe window**, and the level "
+			+ "ends early once enough players have it.\n-# It runs in the lobby you host, or opens one. Only you need the mod.",
+			"Snipe or quota, whichever comes first.", UiIcon.People, settings);
 	}
 
 	private static Gamemode Free4All(string id, string code, LobbyKind lobby)

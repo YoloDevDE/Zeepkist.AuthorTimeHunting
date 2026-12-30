@@ -166,6 +166,7 @@ public static class RunArchive
 		RunRecord record = BuildRecord(ctx, gamemode, code, saved.PlayerName, saved.SavedAt);
 
 		record.Aborted = aborted;
+		record.RanOutOfTime = !aborted;
 		services.History.Add(record);
 		Collect(services, record);
 		services.Snapshots.Clear();

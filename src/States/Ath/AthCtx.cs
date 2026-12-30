@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
@@ -44,7 +45,9 @@ public class AthCtx
 	public AthCtx(RunSettings settings)
 	{
 		Settings = settings;
+		LevelRules = settings;
 		Duration = settings.DurationMs;
+		DrawsLevels = settings.RandomPlaylist;
 		AvaiableFreeSkips = settings.FreeSkips;
 	}
 
@@ -53,13 +56,33 @@ public class AthCtx
 	{
 		AvaiableFreeSkips = saved.FreeSkips;
 		Invalid = saved.Invalid;
+		Cards.Restore(saved);
 		Levels.AddRange(saved.Levels.Select(level => new Level(level, Settings.TiesCount)));
 		ResumedLevel = saved.Unfinished == null ? null : new Level(saved.Unfinished, Settings.TiesCount);
+		DrawsLevels |= Settings.DrawsAfterPlaylist && Levels.Count >= Settings.Playlist.Count;
 	}
 
 	public RunSettings Settings { get; }
 
+	/// <summary>The rules on the current level: the hunt's, with its cards in play and the level's own target if it has one.</summary>
+	public RunSettings LevelRules { get; private set; }
+
+	/// <summary>The rules on the level after the current one, as far as its cards are picked by now.</summary>
+	public RunSettings NextRules => Cards.RulesOn(LevelNumber + 1, Settings);
+
+	/// <summary>The cards the player picked. Empty in a hunt without them.</summary>
+	public CardHand Cards { get; } = new();
+
+	/// <summary>The current level's number, 0 before the first. A broken level has none, so it uses up no card.</summary>
+	public int LevelNumber => Levels.Count(level => !level.LevelBroken);
+
+	/// <summary>The current level's own clock. Null before the first level, and in multiplayer.</summary>
+	public LevelClock LevelClock { get; private set; }
+
 	public int Duration { get; }
+
+	/// <summary>Whether ATH draws the hunt's levels by now: always on random ones, else once the playlist is through.</summary>
+	public bool DrawsLevels { get; set; }
 
 	/// <summary>What a penalty skip of the current level would cost right now.</summary>
 	public int PenaltyTimeInMilliseconds => PenaltyAt(GetRemainingTime().TotalMilliseconds);
@@ -108,6 +131,9 @@ public class AthCtx
 	/// <summary>The player ended a multiplayer hunt with more medals than anyone else in it.</summary>
 	public bool CarriedLobby { get; set; }
 
+	/// <summary>Nothing is left to hunt for, like in a duel already lost: the hunt ends before the next level.</summary>
+	public bool EndedEarly { get; set; }
+
 	/// <summary>The run is over and saved. The hunt stays open for the recap until it is ended or restarted.</summary>
 	public bool IsOver { get; set; }
 
@@ -129,14 +155,34 @@ public class AthCtx
 
 	public int Penalties => Levels.Count(level => level.Status == LevelStatus.Failed);
 
-	/// <summary>Whether the targets or the levels the hunt was set to end after are in. The level being played counts.</summary>
+	/// <summary>How many more levels can be lost. Only means something with a <see cref="RunSettings.LifeCount" />.</summary>
+	public int LivesLeft => Math.Max(0, Settings.LifeCount + Cards.ExtraLives - Penalties);
+
+	/// <summary>Whether losing another level ends the hunt.</summary>
+	public bool OnLastLife => Settings.LifeCount > 0 && LivesLeft <= 1;
+
+	/// <summary>Whether a skip without any medal costs neither time nor a life.</summary>
+	public bool NextSkipIsFree => Settings.SkipsCost ? AvaiableFreeSkips > 0 : Settings.LifeCount == 0;
+
+	/// <summary>Whether the Hunt Bar counts the level's time down, as the hunt has no clock of its own.</summary>
+	public bool CountsLevelDown => !Settings.Timed && LevelRules.LevelLimitMinutes > 0;
+
+	/// <summary>What the clock has used up: the time played and every skip penalty.</summary>
+	public int SpentMs => (int)GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime();
+
+	/// <summary>
+	///     Whether the hunt was ended early, the lives are gone, or the targets or the levels the hunt was set to end after are in. The level being
+	///     played counts.
+	/// </summary>
 	public bool HasReachedEnd =>
-		(Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets)
+		EndedEarly
+		|| (Settings.LifeCount > 0 && LivesLeft == 0)
+		|| (Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets)
 		|| (Settings.EndLevels > 0 && Levels.Count(CountsForEnd) >= Settings.EndLevels);
 
-	/// <summary>Whether the level's last attempt has begun: the next respawn loses the level.</summary>
+	/// <summary>Whether the level's last attempt has begun, by number or by time: the next respawn loses the level.</summary>
 	public bool OnLastAttempt =>
-		Settings.AttemptLimit > 0 && CurrentLevel.Attempt >= Settings.AttemptLimit;
+		LevelClock?.IsUp == true || (LevelRules.AttemptLimit > 0 && CurrentLevel.Attempt >= LevelRules.AttemptLimit);
 
 	public bool IsTimeRunningLow =>
 		Settings.Timed && GetRemainingTime().TotalMilliseconds <= PenaltyTimeInMilliseconds;
@@ -190,6 +236,17 @@ public class AthCtx
 	public TimeSpan GetClockTime()
 	{
 		return Settings.Timed ? GetRemainingTime() : GetTotalLevelPlayDuration();
+	}
+
+	/// <summary>What the Hunt Bar's clock shows: the level's time left where that is what counts, else the hunt's clock.</summary>
+	public TimeSpan GetHudTime()
+	{
+		if (!CountsLevelDown)
+		{
+			return GetClockTime();
+		}
+
+		return LevelClock == null ? TimeSpan.FromMinutes(LevelRules.LevelLimitMinutes) : LevelClock.Left;
 	}
 
 	public TimeSpan GetRemainingTimeWithoutPunishments()
@@ -304,7 +361,12 @@ public class AthCtx
 	/// <summary><paramref name="drawn" /> is what the level pool knew of it, or null.</summary>
 	public void InitializingNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn)
 	{
-		Level level = TakeResumedLevel(levelScriptableObject.UID) ?? StartNewLevel(levelScriptableObject, drawn);
+		Level resumed = TakeResumedLevel(levelScriptableObject.UID);
+		RunSettings rules = NextRules;
+		Level level = resumed ?? StartNewLevel(levelScriptableObject, drawn, rules);
+
+		LevelRules = rules.HuntsRandomTargets || rules.DealsCards ? rules.WithGoal(level.Goal) : rules;
+		LevelClock = new LevelClock(level, rules.LevelLimitMinutes);
 		CurrentLevel = level;
 		Levels.Add(level);
 
@@ -379,17 +441,17 @@ public class AthCtx
 
 		if (status == LevelStatus.Target)
 		{
-			taken.Add(Settings.Goal);
+			taken.Add(LevelRules.Goal);
 		}
 
 		if (status == LevelStatus.Second)
 		{
-			taken.Add(Settings.SkipMedal);
+			taken.Add(LevelRules.SkipMedal);
 		}
 
 		if (Settings.TargetBonusMs > 0 && CurrentLevel.HasBonus)
 		{
-			taken.Add(Settings.BonusMedal);
+			taken.Add(LevelRules.BonusMedal);
 		}
 
 		return taken.OrderBy(RunSettings.LadderIndex).Select(medal => (HuntMedal?)medal).FirstOrDefault();
@@ -469,9 +531,9 @@ public class AthCtx
 		return resumed;
 	}
 
-	private Level StartNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn)
+	private Level StartNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn, RunSettings rules)
 	{
-		Level level = NewLevel(levelScriptableObject, drawn);
+		Level level = NewLevel(levelScriptableObject, drawn, rules.On(levelScriptableObject.UID, drawn));
 		level.PenaltyTime = Settings.PenaltyMedalTime(levelScriptableObject);
 		level.Start();
 
@@ -491,19 +553,19 @@ public class AthCtx
 	}
 
 	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>
-	private Level NewLevel(LevelScriptableObject level, LevelItem drawn)
+	private Level NewLevel(LevelScriptableObject level, LevelItem drawn, RunSettings rules)
 	{
-		double target = Settings.HuntTimeOf(Settings.Goal, level, drawn);
-		double skip = Settings.SkipTimeOf(level, drawn);
-		double bonus = Settings.HuntTimeOf(Settings.BonusMedal, level, drawn);
+		double target = rules.HuntTimeOf(rules.Goal, level, drawn);
+		double skip = rules.SkipTimeOf(level, drawn);
+		double bonus = rules.HuntTimeOf(rules.BonusMedal, level, drawn);
 		ulong workshopId = WorkshopIdOf(level, drawn);
 
 		if (target > 0d && skip > 0d)
 		{
-			return new Level(level, target, skip, bonus, workshopId, Settings.TiesCount);
+			return new Level(level, target, skip, bonus, workshopId, Settings.TiesCount) { Goal = rules.Goal };
 		}
 
-		Logger.LogWarning($"AthCtx: No {Settings.GoalName} known for '{level.Name}', hunting its author time.");
+		Logger.LogWarning($"AthCtx: No {rules.GoalName} known for '{level.Name}', hunting its author time.");
 
 		return new Level(level, level.TimeAuthor, level.TimeGold, bonus, workshopId, Settings.TiesCount);
 	}

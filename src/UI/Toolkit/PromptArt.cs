@@ -32,6 +32,8 @@ public class PromptArt : IDisposable
 
 	private readonly AthImage _rightBumper = new("AuthorTimeHunting.Prompts.XboxRB.png");
 
+	private readonly AthImage _rightClick = new("AuthorTimeHunting.Prompts.RightClick.png");
+
 	private readonly AthImage _rightStick = new("AuthorTimeHunting.Prompts.XboxStickRight.png");
 
 	private readonly AthImage _wheel = new("AuthorTimeHunting.Prompts.Wheel.png");
@@ -60,6 +62,9 @@ public class PromptArt : IDisposable
 	/// <summary>The mouse with its left button lit.</summary>
 	public Texture2D Click => _click.Texture;
 
+	/// <summary>The mouse with its right button lit.</summary>
+	public Texture2D RightClick => _rightClick.Texture;
+
 	public Texture2D LeftStick => _leftStick.Texture;
 
 	/// <summary>The right stick, pushed up and down: scrolling.</summary>
@@ -86,6 +91,7 @@ public class PromptArt : IDisposable
 		_backspace.Dispose();
 		_arrows.Dispose();
 		_click.Dispose();
+		_rightClick.Dispose();
 		_leftStick.Dispose();
 		_rightStick.Dispose();
 		_wheel.Dispose();

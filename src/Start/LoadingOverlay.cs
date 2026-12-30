@@ -5,6 +5,7 @@ using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using BepInEx.Configuration;
@@ -90,6 +91,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	/// <summary>The start page under the overview: the first level, what the window waits for, the buttons.</summary>
 	private const float _levelLines = 7.6f;
+
+	/// <summary>How much of its row the first level takes, the trophies the hunt can earn have the rest.</summary>
+	private const float _levelShare = 0.42f;
 
 	/// <summary>How tall the line under the mode's name is: the preset a custom mode came from, or a preset's code.</summary>
 	private const float _subtitleLines = 0.8f;
@@ -212,8 +216,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>The guide to the run about to start.</summary>
 	private StartGuide _guide;
 
-	/// <summary>When the tutorial's first page was left.</summary>
-	private float _firstPageLeftAt;
+	/// <summary>When the tutorial's first page was left for the first time, or null while it was not.</summary>
+	private float? _firstPageLeftAt;
 
 	private float _hideAt;
 
@@ -329,8 +333,6 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		ComeBack();
 
-		UiFont.Push(gui);
-
 		try
 		{
 			Draw(gui);
@@ -339,10 +341,6 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		{
 			Logger.LogError($"LoadingOverlay: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
 			Visible = false;
-		}
-		finally
-		{
-			UiFont.Pop(gui);
 		}
 	}
 
@@ -385,10 +383,11 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		_gamemode = gamemode.DisplayName;
 		Name(gamemode, settings);
-		_clockColour = settings.Timed ? Color.Style.Status.Bad : Color.Style.Status.Good;
-		_duration = settings.Timed ? TimeFormatter.FormatDuration(settings.DurationMs) : "No clock";
+		_clockColour = settings.Timed || settings.LevelLimitMinutes > 0 ? Color.Style.Status.Bad : Color.Style.Status.Good;
+		_duration = RulebookText.ClockName(settings);
 		_guide = new StartGuide(settings, gamemode.Description, _medals, _pauseMenu.Texture);
 		_page = Plugin.Instance.MyConfig.ShowTutorial.Value ? 0 : StartPage();
+		_firstPageLeftAt = null;
 	}
 
 	/// <summary>A resumed hunt goes to its level by itself, as soon as that is downloaded.</summary>
@@ -754,17 +753,34 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		DrawStartPage(gui, body);
 	}
 
-	/// <summary>The first level across the window, what it waits for under it, and its buttons in the middle.</summary>
+	/// <summary>The first level beside the trophies, what it waits for under them, and its buttons in the middle.</summary>
 	private void DrawStartPage(ImGui gui, UiColumn body)
 	{
 		ImRect level = body.Row(_levelLines);
 		ImRect status = body.Row(_statusLines);
 		ImRect buttons = body.Row(_buttonLines);
 
-		DrawFirstLevel(gui, level);
+		DrawLevelRow(gui, level);
 		_statusFade.Begin(gui);
 		UiText.Draw(gui, Status(), UiText.Default(gui), status, gui.Style.Layout.TextSize, 0.5f);
 		DrawStartButtons(gui, buttons);
+		_statusFade.End(gui);
+	}
+
+	/// <summary>The first level, in the middle while the hunt has no trophies to show beside it.</summary>
+	private void DrawLevelRow(ImGui gui, ImRect row)
+	{
+		if (_guide == null || _guide.Trophies.Count == 0)
+		{
+			DrawFirstLevel(gui, row);
+			return;
+		}
+
+		ImRect level = row.TakeLeft(row.W * _levelShare, UiMetrics.Gap(gui) * 2f, out ImRect trophies);
+
+		DrawFirstLevel(gui, level);
+		_statusFade.Begin(gui);
+		TrophyGrid.Draw(gui, trophies, _guide.Trophies);
 		_statusFade.End(gui);
 	}
 
@@ -991,7 +1007,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		if (_page == 0)
 		{
-			_firstPageLeftAt = Time.unscaledTime;
+			_firstPageLeftAt ??= Time.unscaledTime;
 		}
 
 		_page = Mathf.Clamp(page, 0, StartPage());
@@ -1013,7 +1029,12 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		ConfigEntry<bool> showTutorial = Plugin.Instance.MyConfig.ShowTutorial;
 		float reading = (_guide.Tutorial.Length - 1) * _rushedPageSeconds;
 
-		if (OnTutorial() || !showTutorial.Value || Time.unscaledTime - _firstPageLeftAt > reading)
+		if (OnTutorial() || !showTutorial.Value || _firstPageLeftAt == null)
+		{
+			return;
+		}
+
+		if (Time.unscaledTime - _firstPageLeftAt.Value > reading)
 		{
 			return;
 		}
@@ -1101,7 +1122,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		gui.Canvas.Rect(rect, Color.Style.Surface.Tile, pad);
 		UiIcons.Draw(gui, new ImRect(rect.X + pad, rect.Y + pad, icon, icon), UiIcon.Stopwatch, _clockColour);
 		UiText.Draw(gui, _duration, _clockColour, new ImRect(rect.X + icon + pad * 2f, rect.Y,
-			rect.W - icon - pad * 3f, rect.H), rect.H * 0.6f, 0.5f);
+			rect.W - icon - pad * 3f, rect.H), UiText.Fit(gui, _duration, rect.H * 0.6f, rect.W - icon - pad * 3f), 0.5f);
 	}
 
 	/// <summary>Only a new hunt on random levels with rerolls in its rules rerolls its first level.</summary>
@@ -1213,6 +1234,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		Logger.LogInfo($"LoadingOverlay: {reason}, going to the first level.");
+		_hideAt = Time.unscaledTime + _maxSeconds;
 		_start.TrySetResult(true);
 	}
 

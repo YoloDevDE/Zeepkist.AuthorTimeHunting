@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -6,8 +7,9 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The short message under the Hunt Bar's clock, like "HALF TIME". A new one takes the place of the last. Without
-///     a Hunt Bar on screen it comes as a toast.
+///     The short message in the Hunt Bar's <see cref="MessageDrawer" />, like "HALF TIME". A new one takes the place
+///     of the last; without one, an open snipe window counts down there. Without a Hunt Bar on screen a message comes
+///     as a toast.
 /// </summary>
 public static class RunMessage
 {
@@ -15,18 +17,31 @@ public static class RunMessage
 
 	private const string _halfTime = "HALF TIME";
 
+	/// <summary>How long the drawer takes to slide out, and back in.</summary>
+	private const float _slideSeconds = 0.25f;
+
 	/// <summary>How much longer the message shows, in seconds.</summary>
 	private static float _left;
 
-	/// <summary>What the bar shows right now, in capitals.</summary>
-	public static string Text { get; private set; }
+	private static float _slide;
 
-	public static Color32 Colour { get; private set; }
+	/// <summary>The last message, in capitals.</summary>
+	private static string _text = "";
 
-	public static bool Shown => _left > 0f;
+	private static Color32 _colour;
+
+	/// <summary>What is on the drawer: the message or the snipe window, and the last of them while it slides back in.</summary>
+	public static string Line { get; private set; } = "";
+
+	public static Color32 LineColour { get; private set; }
+
+	/// <summary>How far the drawer is out: 0 in, 1 all the way out.</summary>
+	public static float Out => UiMotion.Ease(_slide);
 
 	/// <summary>Whether it is the half time message, which the clock blinks with.</summary>
-	public static bool ShowsHalfTime => Shown && Text == _halfTime;
+	public static bool ShowsHalfTime => Shown && _text == _halfTime;
+
+	private static bool Shown => _left > 0f;
 
 	private static bool HasBar => Plugin.Instance.Services.RunOverlay.Footprint != Vector2.zero;
 
@@ -39,8 +54,8 @@ public static class RunMessage
 		}
 
 		Logger.LogInfo($"Run Bar message: {message}");
-		Text = message.ToUpperInvariant();
-		Colour = colour;
+		_text = message.ToUpperInvariant();
+		_colour = colour;
 		_left = seconds;
 	}
 
@@ -59,6 +74,16 @@ public static class RunMessage
 		Show("Skip Ends Hunt", Color.Style.Status.Alert);
 	}
 
+	public static void LevelTimeLow()
+	{
+		Show("1 Minute Left", Color.Style.Status.Warning);
+	}
+
+	public static void LastAttempt()
+	{
+		Show("Last Attempt", Color.Style.Status.Alert);
+	}
+
 	/// <summary>A medal the rules care about, just taken, in its color. Only on the bar: the race timer says it too.</summary>
 	public static void MedalTaken(HuntMedal medal)
 	{
@@ -70,9 +95,17 @@ public static class RunMessage
 		Show(TakenText(medal), MedalColours.Of(medal));
 	}
 
-	/// <summary>Called once a frame by the bar that draws it. Under the Level Summary the message waits.</summary>
-	public static void Tick()
+	/// <summary>
+	///     Called once a frame by the bar that draws it, with the time left in an open <paramref name="snipe" /> window
+	///     or null. Under the Level Summary the message waits.
+	/// </summary>
+	public static void Tick(string snipe)
 	{
+		bool wanted = Shown || snipe != null;
+
+		PickLine(snipe);
+		_slide = Mathf.MoveTowards(_slide, wanted ? 1f : 0f, Time.unscaledDeltaTime / _slideSeconds);
+
 		if (Plugin.Instance.Services.LevelSummary.Visible)
 		{
 			return;
@@ -84,6 +117,25 @@ public static class RunMessage
 	public static void Clear()
 	{
 		_left = 0f;
+	}
+
+	/// <summary>The message while one shows, else the snipe window. Without either, the last one stays.</summary>
+	private static void PickLine(string snipe)
+	{
+		if (Shown)
+		{
+			Line = _text;
+			LineColour = _colour;
+			return;
+		}
+
+		if (snipe == null)
+		{
+			return;
+		}
+
+		Line = $"SNIPE {snipe}";
+		LineColour = Color.Style.Status.Alert;
 	}
 
 	/// <summary>Short enough for the clock's digits.</summary>

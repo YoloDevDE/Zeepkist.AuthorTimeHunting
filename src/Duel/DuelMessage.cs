@@ -1,0 +1,45 @@
+using System.Collections.Generic;
+using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Util;
+using Newtonsoft.Json;
+
+namespace AuthorTimeHunting.Duel;
+
+/// <summary>One message between two players of a duel, sent as JSON.</summary>
+public class DuelMessage
+{
+	private static readonly JsonSerializerSettings _format = new() { DefaultValueHandling = DefaultValueHandling.Ignore };
+
+	public DuelMessageKind Kind { get; set; }
+
+	/// <summary>A challenge only: the ATH it comes from. Another version may read the rules differently.</summary>
+	public string Version { get; set; }
+
+	/// <summary>A challenge only.</summary>
+	public string RuleCode { get; set; }
+
+	/// <summary>A challenge only: the levels everyone plays, in their order.</summary>
+	public List<LevelItem> Levels { get; set; }
+
+	/// <summary>A score only.</summary>
+	public DuelScore Score { get; set; }
+
+	public string Write()
+	{
+		return JsonConvert.SerializeObject(this, _format);
+	}
+
+	/// <summary>The message <paramref name="text" /> holds, or null when it is none.</summary>
+	public static DuelMessage Read(string text)
+	{
+		try
+		{
+			return JsonConvert.DeserializeObject<DuelMessage>(text, _format);
+		}
+		catch (JsonException e)
+		{
+			Logger.LogWarning($"DuelMessage: A message makes no sense: {e.Message}");
+			return null;
+		}
+	}
+}

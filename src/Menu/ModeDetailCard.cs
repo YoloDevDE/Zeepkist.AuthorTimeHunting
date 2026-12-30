@@ -8,7 +8,7 @@ namespace AuthorTimeHunting.Menu;
 
 /// <summary>
 ///     The card beside the menus' rows, in the look of a trophy's card: a frame in the mode's color, its name, a
-///     picture, what the mode is about, its rules, and why it cannot start right now.
+///     picture, what the mode is about, its rules, why it cannot start right now, and who can join a multiplayer one.
 /// </summary>
 public static class ModeDetailCard
 {
@@ -63,7 +63,8 @@ public static class ModeDetailCard
 
 		float title = UiText.LineHeight(gui, gui.Style.Layout.TextSize * _titleSize);
 		float art = width * (detail.Picture == null ? _symbolShape : _pictureShape);
-		float room = area.H - title - art - inset * 2f - pad * 1.5f;
+		float lobby = detail.AsksLobby ? LobbyButtons.Height(gui) + pad : 0f;
+		float room = area.H - title - art - lobby - inset * 2f - pad * 1.5f;
 		float size = FittedSize(gui, detail, blocker, width, room);
 		float height = Mathf.Min(area.H, area.H - room + WordsHeight(gui, detail, blocker, width, size));
 		ImRect card = new(area.X, area.Top - height, area.W, height);
@@ -79,12 +80,20 @@ public static class ModeDetailCard
 
 		try
 		{
-			DrawWords(gui, new ImRect(inner.X, inner.Y, inner.W, picture.Y - pad - inner.Y), detail, blocker, size);
+			DrawWords(gui, new ImRect(inner.X, inner.Y + lobby, inner.W, picture.Y - pad - inner.Y - lobby), detail, blocker,
+				size);
 		}
 		finally
 		{
 			gui.Canvas.PopClipRect();
 		}
+
+		if (!detail.AsksLobby)
+		{
+			return;
+		}
+
+		LobbyButtons.Draw(gui, new ImRect(inner.X, inner.Y, inner.W, LobbyButtons.Height(gui)), detail.Settings);
 	}
 
 	private static void DrawFrame(ImGui gui, ImRect card, float border, Color32 accent)

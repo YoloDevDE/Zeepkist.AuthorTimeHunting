@@ -88,7 +88,7 @@ public static class RunBarBand
 		gui.Canvas.Rect(line, Color.Style.Surface.Track);
 	}
 
-	/// <summary>How many counts the medals' section has: the target medals, the skip medals if there are any, the penalties.</summary>
+	/// <summary>How many counts the medals' section has: the target medals, the skip medals if there are any, the penalties or lives.</summary>
 	public static int MedalCounts(RunHudView view)
 	{
 		return view.HasSkipMedal ? 3 : 2;
@@ -101,13 +101,13 @@ public static class RunBarBand
 	public static void DrawMedals(ImGui gui, ImRect author, ImRect gold, ImRect penalties, RunHudView view,
 		Color32 authorColour, MedalArt medals)
 	{
-		Color32 penaltyColour = Tint(gui, view.Penalties, Color.Style.Status.Penalty);
+		Color32 penaltyColour = Tint(gui, view.LossCount, Color.Style.Status.Penalty);
 
 		UiWidgets.Medal(gui, Icon(gui, author), medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
 		Count(gui, author, view.AuthorMedals, authorColour);
 
-		UiIcons.Draw(gui, Icon(gui, penalties), UiIcon.Skull, penaltyColour);
-		Count(gui, penalties, view.Penalties, penaltyColour);
+		UiIcons.Draw(gui, Icon(gui, penalties), view.LossIcon, penaltyColour);
+		Count(gui, penalties, view.LossCount, penaltyColour);
 		UiSpotlight.Draw(gui, author, HudSpot.Target);
 		UiSpotlight.Draw(gui, new ImRect(author.X, penalties.Y, penalties.Right - author.X, author.Top - penalties.Y),
 			HudSpot.Score);

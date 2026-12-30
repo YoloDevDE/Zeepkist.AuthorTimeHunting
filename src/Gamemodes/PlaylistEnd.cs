@@ -12,5 +12,11 @@ public enum PlaylistEnd
 	StartOver,
 
 	/// <summary>Like <see cref="StartOver" />, but levels already taken are skipped; the hunt ends once all are taken.</summary>
-	Missed
+	Missed,
+
+	/// <summary>Random workshop levels come after the playlist.</summary>
+	RandomLevels,
+
+	/// <summary>The game's own adventure levels come after the playlist, in random order.</summary>
+	AdventureLevels
 }

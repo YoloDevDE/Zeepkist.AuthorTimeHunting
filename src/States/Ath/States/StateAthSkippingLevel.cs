@@ -42,14 +42,14 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 			return;
 		}
 
-		if (!ctx.Settings.SkipsCost)
+		if (!ctx.Settings.SkipsCost && ctx.Settings.LifeCount == 0)
 		{
 			HandleCostlessSkip(ctx);
 
 			return;
 		}
 
-		if (ctx.AvaiableFreeSkips > 0)
+		if (ctx.Settings.SkipsCost && ctx.AvaiableFreeSkips > 0)
 		{
 			HandleFreeSkip(ctx);
 
@@ -59,6 +59,13 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		if (ctx.IsTimeRunningLow)
 		{
 			HandleTimeExpiredSkip();
+
+			return;
+		}
+
+		if (ctx.Settings.LifeCount > 0)
+		{
+			HandleLostLife(ctx);
 
 			return;
 		}
@@ -85,7 +92,7 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		AthController.Services.Sounds.FreeSkip();
 	}
 
-	/// <summary>Without a clock or a penalty there is nothing a skip could cost.</summary>
+	/// <summary>Without lives, and without a clock or a penalty, there is nothing a skip could cost.</summary>
 	private void HandleCostlessSkip(AthCtx ctx)
 	{
 		ctx.CurrentLevel.FreeSkipped = true;
@@ -97,6 +104,23 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	{
 		FrogNotification.Error("Well... I tried to warn you... The hunt is over once the level is loaded.", 10f);
 		AthController.Services.Sounds.CriticalSkip();
+	}
+
+	/// <summary>The lives left once this level counts as lost. With none the hunt is over as soon as the next one loads.</summary>
+	private void HandleLostLife(AthCtx ctx)
+	{
+		int left = ctx.LivesLeft - 1;
+
+		if (left <= 0)
+		{
+			RunMessage.Show("No Lives Left", Color.Style.Status.Alert);
+			AthController.Services.Sounds.CriticalSkip();
+
+			return;
+		}
+
+		RunMessage.Show(left == 1 ? "1 Life Left" : $"{left} Lives Left", Color.Style.Status.Bad);
+		AthController.Services.Sounds.PenaltySkip();
 	}
 
 	private void HandlePenaltySkip()

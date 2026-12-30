@@ -13,6 +13,9 @@ public static class AthRequests
 	/// <summary>Start a singleplayer hunt with the rules on the Play page, in a lobby of its own.</summary>
 	public static event Action StartRequested;
 
+	/// <summary>Start the player's own hunt of the duel both players said yes to.</summary>
+	public static event Action DuelStartRequested;
+
 	/// <summary>Set up a Community Medal Hunt, or on the Lobby Setup panel start it.</summary>
 	public static event Action CommunityStartRequested;
 
@@ -40,6 +43,11 @@ public static class AthRequests
 	public static void Start()
 	{
 		Ask(StartRequested, nameof(StartRequested));
+	}
+
+	public static void StartDuel()
+	{
+		Ask(DuelStartRequested, nameof(DuelStartRequested));
 	}
 
 	public static void StartCommunity()

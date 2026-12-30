@@ -76,6 +76,9 @@ public class CommunityCtx
 
 	private int _penaltyMs;
 
+	/// <summary>The last host's ATH did not say what the skips cost before this player took over.</summary>
+	private bool _lostUnknown;
+
 	/// <summary>The time of the medal the rules price a skip of the level being raced by, in seconds.</summary>
 	private double _penaltyTime;
 
@@ -100,6 +103,10 @@ public class CommunityCtx
 
 	/// <summary>Where the level being raced sits in the lobby's playlist.</summary>
 	public int PlaylistIndex { get; set; }
+
+	/// <summary>Whether ATH draws the level after the one being raced: always on random ones, else behind the playlist's last.</summary>
+	public bool DrawsNext => Settings.RandomPlaylist
+	                         || (Settings.DrawsAfterPlaylist && PlaylistIndex + 1 >= Settings.Playlist.Count);
 
 	/// <summary>How many levels the hunt has started.</summary>
 	public int LevelCount { get; private set; }
@@ -160,8 +167,8 @@ public class CommunityCtx
 	/// <summary>What the last penalty skip cost.</summary>
 	public int LastPenaltyMs { get; private set; }
 
-	/// <summary>What every penalty skip took off the clock together.</summary>
-	public int LostMs => _penaltyMs;
+	/// <summary>What every penalty skip took off the clock together, or null when the last host did not say.</summary>
+	public int? LostMs => _lostUnknown ? null : _penaltyMs;
 
 	/// <summary>The levels the lobby took: one medal on a level takes it. A level that comes again can be taken again.</summary>
 	public int TeamScore { get; private set; }
@@ -173,7 +180,7 @@ public class CommunityCtx
 
 	/// <summary>
 	///     How many players need the medal before a quota moves the lobby on: a set number, or everyone in a smaller
-	///     lobby, or a share of the lobby rounded up. 0 while the lobby is empty.
+	///     lobby, or a share of the lobby rounded up, with the fewest it takes. 0 while the lobby is empty.
 	/// </summary>
 	public int QuotaNeed
 	{
@@ -184,7 +191,9 @@ public class CommunityCtx
 				return Math.Min(Settings.QuotaPlayers, LobbySize);
 			}
 
-			return (Settings.QuotaPercent * LobbySize + 99) / 100;
+			int share = (Settings.QuotaPercent * LobbySize + 99) / 100;
+
+			return Math.Min(Math.Max(share, Settings.QuotaLeast), LobbySize);
 		}
 	}
 
@@ -211,6 +220,14 @@ public class CommunityCtx
 	public bool LevelTimeUp => Settings.LevelMinutes > 0 && LevelRemaining <= TimeSpan.Zero;
 
 	public TimeSpan? SnipeRemaining => SnipeEndsAt == null ? null : SnipeEndsAt.Value - LevelPlayed;
+
+	/// <summary>Whether a snipe window is open and still has time left.</summary>
+	public bool Sniping => SnipeRemaining > TimeSpan.Zero;
+
+	/// <summary>Whether the rules let the lobby vote the level away right now.</summary>
+	public bool VotesOpen => Settings.VoteSkip && LevelPlayed >= TimeSpan.FromMinutes(Settings.VoteSkipMinutes)
+	                                           && (!Sniping || Settings.VoteSkipInSnipe)
+	                                           && (Settings.VoteSkipForPenalty || NextSkip() != SkipKind.Penalty);
 
 	public bool IsTimeOver => Settings.Timed && Remaining <= TimeSpan.Zero;
 
@@ -292,6 +309,7 @@ public class CommunityCtx
 		Invalid = message.Invalid;
 		Paused = message.Paused;
 		_broken = progress.Broken;
+		_lostUnknown = message.LostMs == null;
 		_penaltyMs = message.LostMs ?? 0;
 		_bonusMs = progress.ClockChangeMs + _penaltyMs;
 		_banked = handover.Clock;

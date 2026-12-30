@@ -28,9 +28,9 @@ public class HudSimulateWindow : IZeepGUIDrawer
 
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing;
 
-	private const float _widthFraction = 0.22f;
-	private const float _minWidth = 360f;
-	private const float _maxWidth = 520f;
+	private const float _widthFraction = 0.24f;
+	private const float _minWidth = 400f;
+	private const float _maxWidth = 560f;
 
 	/// <summary>How tall the window is taken to be before it has been drawn once, in rows.</summary>
 	private const float _fallbackRows = 8f;
@@ -182,7 +182,7 @@ public class HudSimulateWindow : IZeepGUIDrawer
 
 		try
 		{
-			_contentHeight = UiBlock.Draw(gui, gui.GetLayoutWidth() - gui.Style.Layout.InnerSpacing,
+			_contentHeight = UiBlock.Draw(gui, UiMetrics.ColumnWidth(gui),
 				() => DrawDeck(gui, Plugin.Instance.Services.AdjustUi.Sample));
 		}
 		finally
@@ -250,7 +250,7 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		(HudSimulation Simulation, UiIcon Icon, string Label) button)
 	{
 		bool on = sample.Simulated.HasFlag(button.Simulation);
-		Color32 accent = on ? Color.Style.Action.Resume : Color.Style.Surface.Track;
+		Color32 accent = on ? Color.Style.Action.Resume : Color.Style.Action.Off;
 
 		if (!UiWidgets.IconTile(gui, rect, button.Icon, button.Label, accent, true))
 		{

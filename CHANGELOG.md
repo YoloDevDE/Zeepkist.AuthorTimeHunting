@@ -17,6 +17,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Sightreading** - any finish now earns a free Consolation Skip, but only the author time gives you the medal.
 - **How the hunt ended** - the last level of a hunt says Timeout or Ended Early in orange instead of Unknown.
 - **Leaving a hunt** - Quit now asks what to do with your hunt: keep playing, resume it later, or end it and see its recap in the ATH Menu.
+- **Multiplayer straight from the host** - if you and the host both have this version, score, clock and next level come over a direct Steam connection, also between two levels. Everyone else keeps the server message.
 - **Overtime is the last chance** - leaving the game or losing the connection in overtime ends the hunt now, instead of giving you another attempt on resume.
 - **Restart Hunt** - restarting in the middle of a hunt goes straight on without a recap, and a notification says that your last hunt is in the History and how many new trophies it earned. Without a single finish it is not saved.
 - **Unfinished Hunt** - the question comes when you open the ATH Menu now, no longer in lobbies or the main menu, which only shows a small notification. Its buttons say End Hunt, Delete Hunt, Decide Later and Resume Hunt, from left to right.
@@ -33,6 +34,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Level Summary** - tiles beside the clock show how much time you lost to penalties and gained back, if your rules have them.
 - **Skip button between levels** - after a skip it keeps showing the skip you used until the next level starts, instead of jumping to Penalty Skip.
 - **Resume Hunt** - it goes straight to your level now, without the second window in between.
+- **ATH Pause** - it always opens the pause menu now, over the picture of your level, and Continue takes you straight back to the race.
 - **Pause menu** - the game's buttons stay where they always are, and ATH has two panels beside it: the ATH Menu and Autoskip on the left, your hunt on the right. With the controller, right always lands on Skip. The game's hint about random blocks moves under the left panel.
 - **Rules in the pause menu** - under the hunt's buttons stand the gamemode, its code and every rule as a tile, so your viewers can see what you play.
 - **Recap with the controller** - the overview is one big pick beside the buttons: A opens its details, B goes back out, and every button is one press away. B asks before it closes the recap.
@@ -46,6 +48,33 @@ headings, lead with the big one, keep the internals out of it.
 - **Mythics** - there is a new one to find.
 - **Your time after a finish** - a finish slower than your best now shows the time you just drove, no longer your best one again.
 - **Log** - small details are written as real debug entries now, no longer as info.
+- **How a multiplayer hunt ended** - the History no longer says that the clock ran out when the hunt ended another way.
+- **Easier to read** - all of ATH, the HUD included, has a bolder and narrower font now, and more room around everything.
+- **Light themes** - windows are almost solid now, and text, player names and buttons are dark enough to read.
+- **General Settings** - the HUD Editor and Quick Edit start with the theme of all of ATH, and under a line you pick the window to set up.
+- **Width and Height** - the Level Card, Medals, Splits and Team Panel can be made only wider or only taller.
+- **Messages on the Hunt Bar** - they slide out of a drawer between the clock and the Hunt Controls, and the clock keeps its size.
+- **Closing the game** - ATH no longer writes an error into the log when it shuts down.
+- **Several playlists** - a Playlist Hunt takes as many of your playlists as you like, one after the other.
+- **Single levels** - search any level by its name, or add the one you are on, and hunt it without making a playlist first.
+- **Playlist End** - after the last level the hunt can also go on with random levels or with the game's adventure levels. Repeating the playlist is gray while Repeats is on Never.
+- **Adventure levels** - random hunts can mix in the game's own adventure levels.
+- **Roguelike** - a new gamemode: 3 lives and 5 minutes per level. Take a level and pick 1 of 3 good cards, lose it and it costs a life and you pick 1 of 3 bad ones. The cards change your next levels, Double Down makes your next 3 cards last twice as long, good or bad, and you can turn them on in your own gamemodes too.
+- **Lives** - give your own gamemodes a number of lives. Without any left, the hunt is over.
+- **Time per Level** - set how long you can drive a level before it is lost. An attempt under way may still be finished.
+- **Random Targets** - every level gets another medal as its target, from bronze up to the world record.
+- **Least and Most Records** - hunt only popular levels, or only ones hardly anybody drove.
+- **Levels You Know** - leave out every random level you already have a record on.
+- **Duel** - challenge someone in your lobby to be the first to 10 author medals: ATH gives each of you a lobby of your own with the same levels, and a progress bar shows how the other one is doing. In the chat, /ath duel and /ath duel accept do the same. Both of you need this version.
+- **Community Quota Hunt** - a new multiplayer gamemode: the next level comes when the snipe time is over, or sooner once 25% of the lobby, but at least 3 players, have the medal.
+- **Vote Skip rules** - your own multiplayer gamemodes choose whether the lobby may vote, whether a vote costs the penalty and how long a level is safe from votes. During a snipe votes are off, unless you allow them.
+- **Public or Private** - every multiplayer gamemode has the choice as buttons at the bottom of its card, instead of a group of its own.
+- **Start window** - it stays until the first level is there, also when you waited a while before you pressed Start.
+- **Dropdowns with the controller** - A opens the list now, up and down go through it, A takes an option and B closes it.
+- **Edit a gamemode** - right-click any gamemode, or press Y on the controller, and Create Gamemode opens with its rules.
+- **Lobby tab** - the Players tab in Create Gamemode is called Lobby now.
+- **Trophies on playlists** - 17 more trophies count in a Playlist Hunt now, like NEVER GIVE UP and DAREDEVIL.
+- **Eligible Trophies** - the cards of all gamemodes and the Start window show which trophies the hunt can earn, and which you already have.
 
 ## 3.1.0
 

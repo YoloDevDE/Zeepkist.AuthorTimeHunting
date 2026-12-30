@@ -19,13 +19,17 @@ public static class GamemodeRules
 		AddIfAny(rules, FinishStop(settings));
 		AddIfAny(rules, NoPause(settings));
 		AddIfAny(rules, EndAfter(settings));
+		AddIfAny(rules, Lives(settings));
 		rules.Add("# Levels");
 		rules.Add(Levels(settings));
+		AddIfAny(rules, Records(settings));
+		AddIfAny(rules, NewLevels(settings));
 		AddIfAny(rules, PlaylistThrough(settings));
-		rules.Add($"Beat {Marked(settings.Goal)} and the next level {(settings.RandomPlaylist ? "is drawn" : "loads")}.");
+		rules.Add(Beat(settings));
 		AddIfAny(rules, Ties(settings));
+		AddIfAny(rules, LevelTime(settings));
 		AddIfAny(rules, Attempts(settings));
-		if (settings.RandomPlaylist && settings.RejectDuplicateLevels)
+		if ((settings.RandomPlaylist || settings.DrawsAfterPlaylist) && settings.RejectDuplicateLevels)
 		{
 			rules.Add("No level is played twice in the same hunt.");
 		}
@@ -33,6 +37,20 @@ public static class GamemodeRules
 		AddIfAny(rules, Rerolls(settings));
 		rules.Add("# Skips");
 		rules.AddRange(Skips(settings));
+
+		if (settings.DealsCards)
+		{
+			rules.AddRange(["# Cards", .. Cards()]);
+		}
+
+		if (!settings.Multiplayer)
+		{
+			return rules;
+		}
+
+		rules.Add(VoteSkip(settings));
+		rules.Add("# Lobby");
+		rules.Add(Advance(settings));
 
 		return rules;
 	}
@@ -64,6 +82,19 @@ public static class GamemodeRules
 			HuntMedal.Author => "the **author time**",
 			_ => $"**{Target(medal)}**"
 		};
+	}
+
+	/// <summary>What takes a level: the hunt's medal, or the one drawn for it.</summary>
+	private static string Beat(RunSettings settings)
+	{
+		string next = settings.RandomPlaylist ? "is drawn" : "loads";
+
+		if (settings.HuntsRandomTargets)
+		{
+			return $"Every level has a **random medal** as its target. Beat it and the next level {next}.";
+		}
+
+		return $"Beat {Marked(settings.Goal)} and the next level {next}.";
 	}
 
 	/// <summary>What the target asks of a level, in a sentence or two.</summary>
@@ -98,7 +129,9 @@ public static class GamemodeRules
 	{
 		if (!settings.Timed)
 		{
-			return "There is **no clock**. The hunt runs until it is through, or you end it.";
+			return settings.LifeCount > 0 ?
+				"There is **no clock** for the hunt. It runs until your lives are gone, or you end it." :
+				"There is **no clock**. The hunt runs until it is through, or you end it.";
 		}
 
 		if (settings.TargetBonusMs > 0)
@@ -163,6 +196,68 @@ public static class GamemodeRules
 		return settings.EndLevels > 0 ? $"The hunt ends after {levels}." : null;
 	}
 
+	/// <summary>When a hunt with cards deals them, and how long they count.</summary>
+	private static string[] Cards()
+	{
+		return
+		[
+			"Take a level and pick **1** of **3** good cards. Lose one and pick **1** of **3** bad ones.",
+			"A card counts for the next level or the next few. Broken levels use none up."
+		];
+	}
+
+	/// <summary>How many levels can be lost, and what loses one. Null without a limit.</summary>
+	public static string Lives(RunSettings settings)
+	{
+		if (settings.LifeCount == 0)
+		{
+			return null;
+		}
+
+		string lives = settings.LifeCount == 1 ? "**1** life" : $"**{settings.LifeCount}** lives";
+
+		return $"You have {lives}. Leaving a level without its target costs one, and without lives the hunt is over.";
+	}
+
+	/// <summary>How long a level can be driven before it is lost. Null without a limit.</summary>
+	public static string LevelTime(RunSettings settings)
+	{
+		if (settings.LevelLimitMinutes == 0)
+		{
+			return null;
+		}
+
+		return $"You have **{settings.LevelLimitMinutes} min|time** per level. After that you may finish your attempt while the "
+		       + "target is in reach, then the level is lost.";
+	}
+
+	/// <summary>How many records the random levels have. Null for any number.</summary>
+	public static string Records(RunSettings settings)
+	{
+		if (!settings.HasRecordRange || (settings.LeastRecords == 0 && settings.MostRecords == 0))
+		{
+			return null;
+		}
+
+		if (settings.MostRecords == 0)
+		{
+			return $"Only levels with **{settings.LeastRecords}** records or more on GTR come up.";
+		}
+
+		if (settings.LeastRecords == 0)
+		{
+			return $"Only levels with **{settings.MostRecords}** records or fewer on GTR come up.";
+		}
+
+		return $"Only levels with **{settings.LeastRecords}** to **{settings.MostRecords}** records on GTR come up.";
+	}
+
+	/// <summary>That the levels the player knows are left out. Null when they are not.</summary>
+	public static string NewLevels(RunSettings settings)
+	{
+		return settings.LeavesOutDriven ? "Levels you already have a record on are left out." : null;
+	}
+
 	public static string PlaylistThrough(RunSettings settings)
 	{
 		if (settings.RandomPlaylist)
@@ -175,8 +270,69 @@ public static class GamemodeRules
 			PlaylistEnd.StartOver => "After its last level the playlist starts over.",
 			PlaylistEnd.Missed => "After its last level the playlist starts over with only the levels you missed, until "
 			                      + "every one is taken.",
+			PlaylistEnd.RandomLevels => "After its last level the hunt goes on with random workshop levels.",
+			PlaylistEnd.AdventureLevels => "After its last level the hunt goes on with the game's adventure levels, in random "
+			                               + "order.",
 			_ => "Its last level ends the hunt."
 		};
+	}
+
+	/// <summary>When the lobby moves on to the next level.</summary>
+	public static string Advance(RunSettings settings)
+	{
+		return settings.Advance switch
+		{
+			LevelAdvance.SnipeWindow => Snipe(settings),
+			LevelAdvance.FixedTimer => $"Every level runs **{settings.LevelMinutes} min|time**.",
+			LevelAdvance.Quota => $"The next level comes once {Quota(settings)} have it{LevelLimit(settings)}.",
+			LevelAdvance.SnipeOrQuota => $"{Snipe(settings)} It comes sooner once {Quota(settings)} have it.",
+			_ => settings.VoteSkip ?
+				"The next level comes when the host or a vote skips." :
+				"The next level comes when the host skips."
+		};
+	}
+
+	/// <summary>Whether the lobby can vote a level away, and when it cannot.</summary>
+	public static string VoteSkip(RunSettings settings)
+	{
+		if (!settings.VoteSkip)
+		{
+			return "There is **no Vote Skip**: only the host skips a level.";
+		}
+
+		List<string> limits = [];
+
+		if (settings.VoteSkipMinutes > 0)
+		{
+			limits.Add($"in the first **{settings.VoteSkipMinutes} min|time** of a level");
+		}
+
+		if (settings.HasSnipe && !settings.VoteSkipInSnipe)
+		{
+			limits.Add("during a snipe");
+		}
+
+		if (settings.SkipsCost && !settings.VoteSkipForPenalty)
+		{
+			limits.Add("while the skip costs time");
+		}
+
+		string vote = "**Vote Skip**: the lobby can vote a level away";
+
+		return limits.Count == 0 ? $"{vote}." : $"{vote}, but not {string.Join(" or ", limits)}.";
+	}
+
+	/// <summary>How many players a quota needs: "3 players", "25% of the lobby, at least 3 players".</summary>
+	public static string Quota(RunSettings settings)
+	{
+		if (settings.QuotaPlayers > 0)
+		{
+			return $"**{settings.QuotaPlayers}** players";
+		}
+
+		string share = $"**{settings.QuotaPercent}%** of the lobby";
+
+		return settings.QuotaLeast > 0 ? $"{share}, but at least **{settings.QuotaLeast}** players," : share;
 	}
 
 	/// <summary>Who hunts with whom in multiplayer: "1 Team", "2 Teams of 3", "Teams of 2", "Every player for themselves".</summary>
@@ -231,6 +387,8 @@ public static class GamemodeRules
 			return $"The levels come from {Playlist(settings)}, {order}.";
 		}
 
+		string adventure = settings.MixesAdventure ? " The game's own **adventure levels** come up too." : "";
+
 		return settings.Pool switch
 		{
 			LevelPool.NoRecords => "Random workshop levels without a single record on GTR.",
@@ -239,11 +397,16 @@ public static class GamemodeRules
 			LevelPool.Beaten => "Random workshop levels on which somebody already has "
 			                    + $"{Marked(settings.BeatenMedal)} on GTR.",
 			_ => "Random workshop levels, drops included, none with an author time over **3 min|time**."
-		};
+		} + adventure;
 	}
 
 	public static IEnumerable<string> Skips(RunSettings settings)
 	{
+		if (!settings.SkipsCost && settings.LifeCount > 0)
+		{
+			return [ConsolationSkip(settings), "Any other skip costs a **life**, broken levels aside."];
+		}
+
 		if (!settings.SkipsCost)
 		{
 			return ["Every skip is **free**."];
@@ -318,6 +481,22 @@ public static class GamemodeRules
 		string hours = $"{minutes / 60}h";
 
 		return minutes % 60 == 0 ? hours : $"{hours} {minutes % 60} min";
+	}
+
+	private static string Snipe(RunSettings settings)
+	{
+		if (settings.SnipeSeconds == 0)
+		{
+			return "The first medal ends the level, then the next one comes.";
+		}
+
+		return
+			$"Once someone has it, everyone else has **{settings.SnipeSeconds}s|time** to snipe it, then the next level comes.";
+	}
+
+	private static string LevelLimit(RunSettings settings)
+	{
+		return settings.LevelMinutes > 0 ? $", or after **{settings.LevelMinutes} min|time**" : "";
 	}
 
 	private static void AddIfAny(List<string> rules, string rule)

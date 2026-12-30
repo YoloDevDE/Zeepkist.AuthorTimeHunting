@@ -23,9 +23,15 @@ public class RandomLevelService
 	/// <summary>Of a hundred levels, not even one has an unbeaten bronze on average.</summary>
 	private const int _rarePoolAttempts = 20;
 
+	/// <summary>How many adventure levels are mixed into a batch, far more than their share of all levels.</summary>
+	private const int _adventureBatchSize = 20;
+
+	private static readonly Random _random = new();
+
 	private readonly GraphQLService _graphQL;
 	private readonly LocalLevelCacheService _localLevelCache;
-	private readonly RunSettings _rules;
+
+	private RunSettings _rules;
 
 	/// <summary><paramref name="rules" /> say which levels the pool holds and whether one may come twice.</summary>
 	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, RunSettings rules)
@@ -49,7 +55,8 @@ public class RandomLevelService
 	public LevelItem First => PlayedLevels.Count > 0 ? PlayedLevels[0] : CachedLevels.FirstOrDefault();
 
 	/// <summary>Whether only GTR knows which levels fit, so local playlists are no stand-in.</summary>
-	private bool NeedsGtr => _rules.Pool != LevelPool.Any || _rules.LeavesOutUnrecorded;
+	private bool NeedsGtr => _rules.DrawPool != LevelPool.Any || _rules.LeavesOutUnrecorded || _rules.FiltersByRecords
+	                         || _rules.LeastAuthorSeconds > 0 || _rules.MostAuthorSeconds > 0;
 
 	private HashSet<string> FetchedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -63,6 +70,33 @@ public class RandomLevelService
 
 	/// <summary>Levels rerolled away, which not even a pool with repeats hands out again.</summary>
 	private HashSet<string> RejectedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+	/// <summary>
+	///     Draws by other rules from now on. Levels fetched for another pool and not handed out yet are dropped, and can come
+	///     up again later.
+	/// </summary>
+	public void Follow(RunSettings rules)
+	{
+		bool samePool = rules.DrawsLike(_rules);
+
+		_rules = rules;
+
+		if (samePool)
+		{
+			return;
+		}
+
+		FetchedLevelUids.ExceptWith(CachedLevels.Select(level => level.FileUid));
+		CachedLevels.Clear();
+	}
+
+	/// <summary>Hands out these levels before any other, in this order, like the ones the players of a duel share.</summary>
+	public void HandOutFirst(List<LevelItem> levels)
+	{
+		CachedLevels.InsertRange(0, levels);
+		Track(levels);
+		LastSource = "the duel";
+	}
 
 	/// <summary>Levels this pool must never hand out, such as the ones a resumed run has already had.</summary>
 	public void Exclude(IEnumerable<string> levelUids)
@@ -170,13 +204,13 @@ public class RandomLevelService
 
 	public async Task<List<LevelItem>> GetRandomLevelsAsync()
 	{
-		List<LevelItem> newLevels = await FetchFromGraphQlAsync();
+		List<LevelItem> newLevels = await FetchPoolAsync();
 		LastSource = "GraphQL";
 
 		if (newLevels.Count == 0 && NeedsGtr)
 		{
 			throw new InvalidOperationException(
-				$"RandomLevelService: GraphQL gave no levels for the pool {_rules.Pool}, and local playlists cannot tell which fit.");
+				$"RandomLevelService: GraphQL gave no levels for the pool {_rules.DrawPool}, and local playlists cannot tell which fit.");
 		}
 
 		if (newLevels.Count == 0)
@@ -195,6 +229,36 @@ public class RandomLevelService
 		newLevels = Distinct(newLevels);
 		Track(newLevels);
 		return newLevels;
+	}
+
+	/// <summary>
+	///     The next batch: random levels, with some adventure levels among them if the rules want any, or only those.
+	///     Once a hunt without repeats had every adventure level, random ones take over.
+	/// </summary>
+	private async Task<List<LevelItem>> FetchPoolAsync()
+	{
+		List<LevelItem> adventure = _rules.MixesAdventure || _rules.DrawsOnlyAdventure ? await FetchAdventureAsync() : [];
+
+		if (_rules.DrawsOnlyAdventure && adventure.Count > 0)
+		{
+			return adventure;
+		}
+
+		List<LevelItem> random = await FetchFromGraphQlAsync();
+
+		return random.Concat(adventure.Take(_adventureBatchSize)).OrderBy(_ => _random.Next()).ToList();
+	}
+
+	/// <summary>The adventure levels the hunt can still draw, in random order.</summary>
+	private async Task<List<LevelItem>> FetchAdventureAsync()
+	{
+		HashSet<string> heldBack = HeldBack();
+		List<LevelItem> levels = (await _graphQL.GetAdventureLevelsAsync(_rules))
+			.Where(level => !heldBack.Contains(level.FileUid)).OrderBy(_ => _random.Next()).ToList();
+
+		Logger.LogInfo($"RandomLevelService: {levels.Count} adventure levels fit the hunt.");
+
+		return levels;
 	}
 
 	private async Task<List<LevelItem>> FetchFromGraphQlAsync()
@@ -217,7 +281,7 @@ public class RandomLevelService
 			return 1;
 		}
 
-		bool rare = _rules.Pool == LevelPool.Unbeaten && _rules.UnbeatenMedal != HuntMedal.Author;
+		bool rare = _rules.DrawPool == LevelPool.Unbeaten && _rules.UnbeatenMedal != HuntMedal.Author;
 
 		return rare ? _rarePoolAttempts : _narrowPoolAttempts;
 	}
@@ -237,7 +301,7 @@ public class RandomLevelService
 			HashSet<string> heldBack = HeldBack();
 			List<LevelItem> newLevels = levels.Where(level => !string.IsNullOrEmpty(level?.FileUid)
 			                                                  && !heldBack.Contains(level.FileUid)
-			                                                  && !AdventureLevels.IsCopy(level.FileUid, level.WorkshopId))
+			                                                  && AdventureLevels.Find(level.FileUid) == null)
 				.ToList();
 
 			Logger.LogDebug($"RandomLevelService: Fetched {newLevels.Count} new levels from GraphQL.");

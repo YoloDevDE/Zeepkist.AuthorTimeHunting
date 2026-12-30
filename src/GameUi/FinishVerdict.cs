@@ -157,11 +157,11 @@ public class FinishVerdict
 		{
 			case LevelStatus.Target:
 				return $"<br><br><color={_aheadColor}>{_completed}</color>{Tick(medals)}{_lineGap}"
-				       + Medal(medals, MedalSpriteAsset.Of(ctx.Settings.Goal), MedalWord(ctx.Settings.Goal), _authorColor,
+				       + Medal(medals, MedalSpriteAsset.Of(ctx.LevelRules.Goal), MedalWord(ctx.LevelRules.Goal), _authorColor,
 					       _acquired);
 
 			case LevelStatus.Second when ctx.LastRunMedalWasNew:
-				return Medal(medals, MedalSpriteAsset.Of(ctx.Settings.SkipMedal), MedalWord(ctx.Settings.SkipMedal), _gap,
+				return Medal(medals, MedalSpriteAsset.Of(ctx.LevelRules.SkipMedal), MedalWord(ctx.LevelRules.SkipMedal), _gap,
 					_acquired);
 
 			default:
@@ -212,7 +212,7 @@ public class FinishVerdict
 	{
 		double yours = ctx.LastRunTime;
 		double target = ctx.CurrentLevel?.TargetTime ?? 0d;
-		string label = ctx.Settings.GoalLabel;
+		string label = ctx.LevelRules.GoalLabel;
 
 		if (target <= 0d)
 		{

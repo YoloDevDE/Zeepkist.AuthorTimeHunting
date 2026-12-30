@@ -6,8 +6,8 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
-///     The level's picture behind the game's pause menu and settings during a break, darkened like on the Break
-///     Screen, so the menus do not open over the photo mode camera.
+///     The level's picture behind the game's pause menu and settings during a break, darkened, so the menus do not open
+///     over the photo mode camera.
 /// </summary>
 public class BreakBackdrop
 {

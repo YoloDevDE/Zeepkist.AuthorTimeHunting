@@ -25,12 +25,20 @@ public static class EligibleTrophies
 
 	private const string _note = "The mythics you have not found yet are not listed.";
 
+	/// <summary>The trophies a hunt with these rules can earn, the rarest first, without the mythics not found yet.</summary>
+	public static List<TrophyKind> Of(RunSettings rules)
+	{
+		TrophyCabinet cabinet = Plugin.Instance.Services.Trophies;
+
+		return TrophyCatalog.Collectible.Where(kind => kind.IsEligible(rules))
+			.Where(kind => kind.Tier != TrophyTier.Mythic || cabinet.Of(kind.Title) != null)
+			.OrderByDescending(kind => kind.Tier).ToList();
+	}
+
 	public static void Draw(ImGui gui, RunSettings rules, int columns)
 	{
 		TrophyCabinet cabinet = Plugin.Instance.Services.Trophies;
-		List<TrophyKind> kinds = TrophyCatalog.Collectible.Where(kind => kind.IsEligible(rules))
-			.Where(kind => kind.Tier != TrophyTier.Mythic || cabinet.Of(kind.Title) != null)
-			.OrderByDescending(kind => kind.Tier).ToList();
+		List<TrophyKind> kinds = Of(rules);
 
 		float pad = UiMetrics.Gap(gui);
 		float gap = pad * 0.5f;

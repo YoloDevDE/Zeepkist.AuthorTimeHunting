@@ -30,7 +30,7 @@ public class StateAthWaitingForReplacementLevel(AthPreparingController phase) : 
 
 		try
 		{
-			OnlineZeeplevel newLevel = await RandomLevels.DrawRandomLevelAsync();
+			OnlineZeeplevel newLevel = await AthController.DrawNextLevelAsync();
 
 			await PlaylistService.ReplaceLevelInCurrentPlaylist(brokenLevel, newLevel);
 			await AthController.Services.WorkshopDownloads.WaitUntilReadyAsync(newLevel);

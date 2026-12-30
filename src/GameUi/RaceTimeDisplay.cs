@@ -203,8 +203,8 @@ public class RaceTimeDisplay : IDisposable
 	private bool HuntsTarget =>
 		ActiveRun.IsDriving && !ActiveRun.Ctx.IsOver && !ActiveRun.Ctx.CurrentLevel.TargetBeaten;
 
-	/// <summary>The run's rules, which name the medal it hunts and the one below it.</summary>
-	private RunSettings Settings => ActiveRun.Ctx.Settings;
+	/// <summary>The rules on the level, which name the medal it is hunted for and the one below it.</summary>
+	private RunSettings Settings => ActiveRun.Ctx.LevelRules;
 
 	private string GoldCell => Cell(MedalSpriteAsset.Of(Settings.SkipMedal), Settings.SkipLabel, _goldHex, _plainHex);
 

@@ -8,6 +8,8 @@ namespace AuthorTimeHunting.History;
 /// <summary>A run's rules as short label and value rows, for the RULES card of the recap.</summary>
 public static class RuleRows
 {
+	private const int _msPerMinute = 60000;
+
 	public const string PlayersLabel = "Players";
 
 	public const string TargetLabel = "Target";
@@ -18,7 +20,13 @@ public static class RuleRows
 
 	public const string EndsAfterLabel = "Ends after";
 
+	public const string LivesLabel = "Lives";
+
+	public const string CardsLabel = "Cards";
+
 	public const string LevelsLabel = "Levels";
+
+	public const string LevelTimeLabel = "Time per Level";
 
 	public const string AttemptsLabel = "Attempts per Level";
 
@@ -34,11 +42,24 @@ public static class RuleRows
 			new ReportRow(ClockLabel, Clock(settings)),
 			new ReportRow(TimeGainLabel, TimeGain(settings)),
 			new ReportRow(EndsAfterLabel, EndsAfter(settings)),
+			new ReportRow(LivesLabel, settings.LifeCount > 0 ? settings.LifeCount.ToString() : "-"),
+			new ReportRow(CardsLabel, settings.DealsCards ? "1 of 3 after a level" : "-"),
 			new ReportRow(LevelsLabel, Levels(settings)),
+			new ReportRow(LevelTimeLabel, LevelTime(settings)),
 			new ReportRow(AttemptsLabel, settings.AttemptLimit > 0 ? settings.AttemptLimit.ToString() : "unlimited"),
 			new ReportRow(PerSkipLabel, PerSkip(settings)),
-			new ReportRow(FreeSkipsLabel, settings.SkipsCost ? settings.FreeSkips.ToString() : "every skip")
+			new ReportRow(FreeSkipsLabel, FreeSkips(settings))
 		];
+	}
+
+	private static string FreeSkips(RunSettings settings)
+	{
+		if (settings.SkipsCost)
+		{
+			return settings.FreeSkips.ToString();
+		}
+
+		return settings.LifeCount > 0 ? "-" : "every skip";
 	}
 
 	/// <summary>The rules that say something, for tiles under a heading that names the target already.</summary>
@@ -119,11 +140,15 @@ public static class RuleRows
 			{
 				PlaylistEnd.StartOver => "Playlist, starts over",
 				PlaylistEnd.Missed => "Playlist, missed ones again",
+				PlaylistEnd.RandomLevels => "Playlist, then random",
+				PlaylistEnd.AdventureLevels => "Playlist, then adventure",
 				_ => "Playlist"
 			} + order;
 		}
 
+		string adventure = settings.MixesAdventure ? ", adventure" : "";
 		string repeats = settings.RejectDuplicateLevels ? "" : ", repeats";
+		string extras = adventure + repeats + Records(settings) + Lengths(settings);
 
 		return settings.Pool switch
 		{
@@ -131,11 +156,47 @@ public static class RuleRows
 			LevelPool.Unbeaten => $"Random, unbeaten {RunSettings.LabelOf(settings.UnbeatenMedal)}",
 			LevelPool.Beaten => $"Random, beaten {RunSettings.LabelOf(settings.BeatenMedal)}",
 			_ => "Random"
-		} + repeats;
+		} + extras;
+	}
+
+	private static string LevelTime(RunSettings settings)
+	{
+		return settings.LevelLimitMinutes > 0 ? TimeFormatter.FormatDuration(settings.LevelLimitMinutes * _msPerMinute) : "-";
+	}
+
+	/// <summary>What the records leave out: ", new to you, 10-50 records", or nothing.</summary>
+	private static string Records(RunSettings settings)
+	{
+		string fresh = settings.LeavesOutDriven ? ", new to you" : "";
+
+		if (!settings.HasRecordRange || (settings.LeastRecords == 0 && settings.MostRecords == 0))
+		{
+			return fresh;
+		}
+
+		string range = settings.MostRecords > 0 ? $"{settings.LeastRecords}-{settings.MostRecords}" : $"{settings.LeastRecords}+";
+
+		return $"{fresh}, {range} records";
+	}
+
+	/// <summary>The author times a card allows: ", up to 30s", ", 60s or more", or nothing.</summary>
+	private static string Lengths(RunSettings settings)
+	{
+		if (settings.MostAuthorSeconds > 0)
+		{
+			return $", up to {settings.MostAuthorSeconds}s";
+		}
+
+		return settings.LeastAuthorSeconds > 0 ? $", {settings.LeastAuthorSeconds}s or more" : "";
 	}
 
 	private static string PerSkip(RunSettings settings)
 	{
+		if (!settings.SkipsCost && settings.LifeCount > 0)
+		{
+			return "1 life";
+		}
+
 		if (!settings.SkipsCost)
 		{
 			return "free";

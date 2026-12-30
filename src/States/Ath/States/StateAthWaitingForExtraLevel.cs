@@ -25,7 +25,7 @@ public class StateAthWaitingForExtraLevel(AthPreparingController phase) : AthSta
 
 		try
 		{
-			OnlineZeeplevel newLevel = await RandomLevels.DrawRandomLevelAsync();
+			OnlineZeeplevel newLevel = await AthController.DrawNextLevelAsync();
 
 			await PlaylistService.AddLevelToCurrentPlaylist(newLevel);
 

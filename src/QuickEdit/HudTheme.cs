@@ -2,15 +2,23 @@ using System.Collections.Generic;
 using AuthorTimeHunting.UI.Toolkit;
 using Imui.Core;
 using Imui.Style;
+using UnityEngine;
 
 namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
-///     The theme all of ATH is drawn in: the one that overrides ZeepSDK's, or ZeepSDK's own. Each theme is built once
-///     and kept.
+///     The theme all of ATH is drawn in: the one that overrides ZeepSDK's, or ZeepSDK's own, with more room around
+///     everything than Imui leaves. Each theme is built once and kept.
 /// </summary>
 public static class HudTheme
 {
+	/// <summary>The room between rows, between things in a row and inside a window's edge, against the text size.</summary>
+	private const float _spacing = 0.3f;
+
+	private const float _innerSpacing = 0.4f;
+
+	private const float _padding = 0.8f;
+
 	private static readonly Dictionary<ZeepStyle, ImStyleSheet> _sheets = new();
 
 	/// <summary>Puts ATH's theme on and hands back the style it replaced, for <see cref="Pop" />.</summary>
@@ -24,6 +32,7 @@ public static class HudTheme
 			gui.Style = Sheet(gui, config.Theme.Value);
 		}
 
+		Widen(gui);
 		UiTheme.Read(gui);
 
 		return previous;
@@ -44,6 +53,16 @@ public static class HudTheme
 			ZeepStyle.DarkTouch => "Dark Touch",
 			_ => style.ToString()
 		};
+	}
+
+	/// <summary>Never less room than the theme itself leaves.</summary>
+	private static void Widen(ImGui gui)
+	{
+		float text = gui.Style.Layout.TextSize;
+
+		gui.Style.Layout.Spacing = Mathf.Max(gui.Style.Layout.Spacing, text * _spacing);
+		gui.Style.Layout.InnerSpacing = Mathf.Max(gui.Style.Layout.InnerSpacing, text * _innerSpacing);
+		gui.Style.Window.ContentPadding = text * _padding;
 	}
 
 	/// <summary>The theme's style, built the first time it is asked for.</summary>

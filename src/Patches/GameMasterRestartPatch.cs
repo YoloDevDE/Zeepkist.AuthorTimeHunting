@@ -5,7 +5,7 @@ namespace AuthorTimeHunting.Patches;
 
 /// <summary>
 ///     No restart while <see cref="PhotoModeLock" /> holds photo mode. A restart spawns a fresh soapbox, which would
-///     put a car back into the level behind the Break Screen.
+///     put a car back into the level behind the pause menu.
 /// </summary>
 [HarmonyPatch(typeof(GameMaster), nameof(GameMaster.RestartLevel))]
 public class GameMasterRestartPatch

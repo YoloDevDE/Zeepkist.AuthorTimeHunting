@@ -59,12 +59,13 @@ public static class PlaylistLibrary
 		}
 	}
 
-	private static bool IsPlayable(OnlineZeeplevel level)
+	public static bool IsPlayable(OnlineZeeplevel level)
 	{
 		return AdventureLevels.IsPlayable(level.UID, level.WorkshopID);
 	}
 
-	private static OnlineZeeplevel Level(ZeeplistLevel level)
+	/// <summary>The level as the server takes it.</summary>
+	public static OnlineZeeplevel Level(ZeeplistLevel level)
 	{
 		ulong.TryParse(level.WorkshopID, out ulong workshopId);
 

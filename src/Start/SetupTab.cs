@@ -4,7 +4,7 @@ namespace AuthorTimeHunting.Start;
 public enum SetupTab
 {
 	Presets,
-	Players,
+	Lobby,
 	Levels,
 	Target,
 	Clock,

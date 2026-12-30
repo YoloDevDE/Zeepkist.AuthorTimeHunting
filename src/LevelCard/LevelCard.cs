@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
@@ -59,10 +60,13 @@ public class LevelCard : IZeepGUIDrawer
 	/// <summary>How big the level's name is, and the day it went up, as a multiple of the theme's text.</summary>
 	private const float _nameSize = 1.15f;
 
-	private const float _dateSize = 0.8f;
+	private const float _dateSize = 0.85f;
 
-	/// <summary>How big a heading is, as a multiple of the theme's text, as <see cref="UiWidgets.Heading" /> draws it.</summary>
-	private const float _headingSize = 0.85f;
+	/// <summary>The room inside a window around what it holds, as a multiple of the room between things in a row.</summary>
+	private const float _padShare = 2.5f;
+
+	/// <summary>The most the stopwatch grows to in a taller row, as a multiple of the text beside it.</summary>
+	private const float _iconSize = 1.2f;
 
 	private const string _medalsLabel = "Medals";
 
@@ -211,12 +215,16 @@ public class LevelCard : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>ATH's theme a little smaller, then as big as the window's Scale and Font say. Hands back the style it replaced.</summary>
+	/// <summary>
+	///     ATH's theme a little smaller, then as big as the window's Scale and Font say, its rows as tall as its Height
+	///     does. Hands back the style it replaced.
+	/// </summary>
 	private static ImStyleSheet Enter(ImGui gui, HudWindow window)
 	{
 		ImStyleSheet previous = gui.Style;
 
 		UiScale.Push(gui, _scale * UiScale.Factor(window.Scale.Value), UiScale.Factor(window.Font.Value));
+		UiScale.Stretch(gui, UiScale.Factor(window.Height.Value));
 
 		return previous;
 	}
@@ -363,7 +371,7 @@ public class LevelCard : IZeepGUIDrawer
 
 	private static float BlockPad(ImGui gui)
 	{
-		return gui.Style.Layout.InnerSpacing * 2f;
+		return gui.Style.Layout.InnerSpacing * _padShare;
 	}
 
 	/// <summary>A block's height as last drawn, or a few rows before it has been.</summary>
@@ -406,7 +414,7 @@ public class LevelCard : IZeepGUIDrawer
 	private void DrawWideHeader(ImGui gui, RunHudView view, Level level, ImRect header)
 	{
 		ImRect inner = header.WithPadding(BlockPad(gui));
-		float picture = inner.H * _thumbnailAspect;
+		float picture = PictureSize(gui).x;
 		float shown = Mathf.Max(0f, header.W - TextWidth(gui) - BlockPad(gui) * 3f);
 		PluginConfig config = Plugin.Instance.MyConfig;
 		bool mirrored = config.LevelCardWindow.Mirrored(config.LevelCardMirrorHorizontal);
@@ -414,7 +422,7 @@ public class LevelCard : IZeepGUIDrawer
 		ImRect visible = new(mirrored ? inner.X : inner.Right - shown, inner.Y, shown, inner.H);
 		float left = mirrored ? visible.Right - picture : visible.X;
 
-		DrawPicture(gui, visible, new ImRect(left, visible.Y, picture, visible.H), level);
+		DrawPicture(gui, visible, Covering(new ImRect(left, visible.Y, picture, visible.H)), level);
 		DrawWords(gui, view, new ImRect(textLeft, inner.Y, TextWidth(gui), inner.H));
 	}
 
@@ -427,13 +435,13 @@ public class LevelCard : IZeepGUIDrawer
 		PluginConfig config = Plugin.Instance.MyConfig;
 		bool flipped = config.LevelCardWindow.Flipped(config.LevelCardMirrorVertical);
 		ImRect inner = header.WithPadding(BlockPad(gui));
-		float picture = inner.W / _thumbnailAspect;
+		float picture = PictureSize(gui).y;
 		float shown = Mathf.Max(0f, header.H - WordsHeight(gui) - BlockPad(gui) * 3f);
 		ImRect visible = new(inner.X, flipped ? inner.Y : inner.Top - shown, inner.W, shown);
 		float pictureY = flipped ? visible.Top - picture : inner.Top - picture;
 		float wordsY = flipped ? inner.Top - WordsHeight(gui) : inner.Y;
 
-		DrawPicture(gui, visible, new ImRect(inner.X, pictureY, inner.W, picture), level);
+		DrawPicture(gui, visible, Covering(new ImRect(inner.X, pictureY, inner.W, picture)), level);
 		DrawWords(gui, view, new ImRect(inner.X, wordsY, inner.W, WordsHeight(gui)));
 	}
 
@@ -463,6 +471,50 @@ public class LevelCard : IZeepGUIDrawer
 		}
 
 		DrawEffort(gui, view, rows.Row(1f));
+
+		foreach (ActiveCard card in CardsInPlay())
+		{
+			int left = card.LeftOn(Plugin.Instance.Services.SoloRun.Ctx.LevelNumber);
+
+			DrawCardInPlay(gui, card.Card, left == 1 ? "last level" : $"{left} levels", rows.Row(1f));
+		}
+
+		int doubles = DoublesLeft();
+
+		if (doubles == 0)
+		{
+			return;
+		}
+
+		DrawCardInPlay(gui, HuntCards.DoubleDown, doubles == 1 ? "1 card" : $"{doubles} cards", rows.Row(1f));
+	}
+
+	/// <summary>The cards that count on this level, in a hunt that deals any.</summary>
+	private static List<ActiveCard> CardsInPlay()
+	{
+		AthCtx ctx = Plugin.Instance.Services.SoloRun?.Ctx;
+
+		return ctx == null ? [] : ctx.Cards.On(ctx.LevelNumber);
+	}
+
+	/// <summary>How many of the next cards are doubled, 0 in a hunt without cards.</summary>
+	private static int DoublesLeft()
+	{
+		return Plugin.Instance.Services.SoloRun?.Ctx.Cards.DoublesLeft ?? 0;
+	}
+
+	/// <summary>A card's symbol and name in its color, and how long it still counts.</summary>
+	private static void DrawCardInPlay(ImGui gui, HuntCard card, string left, ImRect row)
+	{
+		float size = gui.Style.Layout.TextSize;
+		float icon = Mathf.Min(row.H * 0.8f, size * _iconSize);
+		float gap = gui.Style.Layout.InnerSpacing;
+		float room = UiText.Width(gui, left, size);
+		Color32 accent = CardFace.Accent(card);
+
+		UiIcons.Draw(gui, new ImRect(row.X, row.Y + (row.H - icon) * 0.5f, icon, icon), card.Icon, accent);
+		Line(gui, card.Name, accent, new ImRect(row.X + icon + gap, row.Y, row.W - icon - room - gap * 2f, row.H), size);
+		UiText.Right(gui, left, UiText.Muted(gui), row, size);
 	}
 
 	/// <summary>
@@ -501,14 +553,40 @@ public class LevelCard : IZeepGUIDrawer
 
 		if (Vertical())
 		{
-			float tall = (TextWidth(gui) / _thumbnailAspect + pad) * showing;
+			float tall = (PictureSize(gui).y + pad) * showing;
 
 			return new Vector2(TextWidth(gui) + pad * 2f, words + tall + pad * 2f);
 		}
 
-		float wide = (words * _thumbnailAspect + pad) * showing;
+		float wide = (PictureSize(gui).x + pad) * showing;
 
 		return new Vector2(TextWidth(gui) + wide + pad * 2f, words + pad * 2f);
+	}
+
+	/// <summary>
+	///     The place of the picture beside or above the words. Its Width and Height only stretch the place along their
+	///     own axis; the picture itself is never distorted.
+	/// </summary>
+	private static Vector2 PictureSize(ImGui gui)
+	{
+		HudWindow window = Plugin.Instance.MyConfig.LevelCardWindow;
+		float width = UiScale.Factor(window.Width.Value);
+		float height = UiScale.Factor(window.Height.Value);
+
+		if (Vertical())
+		{
+			return new Vector2(TextWidth(gui), TextWidth(gui) / width / _thumbnailAspect * height);
+		}
+
+		return new Vector2(WordsHeight(gui) / height * _thumbnailAspect * width, WordsHeight(gui));
+	}
+
+	/// <summary>The level's picture as big as it has to be to fill <paramref name="place" />, in its own shape.</summary>
+	private static ImRect Covering(ImRect place)
+	{
+		float width = Mathf.Max(place.W, place.H * _thumbnailAspect);
+
+		return RunBarBand.Centered(place, width, width / _thumbnailAspect);
 	}
 
 	/// <summary>Whether the picture goes above the words: as the setting says, or on Auto while the card stands in a column.</summary>
@@ -524,7 +602,7 @@ public class LevelCard : IZeepGUIDrawer
 		};
 	}
 
-	/// <summary>How tall the words are: the rows their settings show, and the attempts always.</summary>
+	/// <summary>How tall the words are: the rows their settings show, the attempts always, and a row for every card in play.</summary>
 	private static float WordsHeight(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -532,13 +610,16 @@ public class LevelCard : IZeepGUIDrawer
 		float author = config.ShowLevelCardAuthor.Value ? 1f : 0f;
 		float age = config.ShowLevelCardAge.Value ? _dateSize : 0f;
 
-		return gui.GetRowHeight() * (name + author + age + 1f);
+		float doubles = DoublesLeft() > 0 ? 1f : 0f;
+
+		return gui.GetRowHeight() * (name + author + age + 1f + CardsInPlay().Count + doubles);
 	}
 
-	/// <summary>How wide the name, the author and the attempts may be, grown and shrunk with the card's Scale.</summary>
+	/// <summary>How wide the name, the author and the attempts may be, grown and shrunk with the card's Scale and Width.</summary>
 	private static float TextWidth(ImGui gui)
 	{
-		float scale = _scale * UiScale.Factor(Plugin.Instance.MyConfig.LevelCardWindow.Scale.Value);
+		HudWindow window = Plugin.Instance.MyConfig.LevelCardWindow;
+		float scale = _scale * UiScale.Factor(window.Scale.Value) * UiScale.Factor(window.Width.Value);
 
 		return UiMetrics.Width(gui, _widthFraction * scale, _minWidth * scale, _maxWidth * scale);
 	}
@@ -549,7 +630,7 @@ public class LevelCard : IZeepGUIDrawer
 		float size = gui.Style.Layout.TextSize;
 		float half = row.W * 0.5f;
 		float label = UiText.Width(gui, _attemptsLabel, size);
-		float icon = row.H * 0.8f;
+		float icon = Mathf.Min(row.H * 0.8f, size * _iconSize);
 		float gap = gui.Style.Layout.InnerSpacing;
 
 		Line(gui, _attemptsLabel, UiText.Muted(gui), new ImRect(row.X, row.Y, label, row.H), size);
@@ -559,7 +640,8 @@ public class LevelCard : IZeepGUIDrawer
 		UiIcons.Draw(gui, new ImRect(row.X + half, row.Y + (row.H - icon) * 0.5f, icon, icon), UiIcon.Stopwatch,
 			UiText.Muted(gui));
 		Line(gui, view.LevelDuration, Color.Style.Text.Strong,
-			new ImRect(row.X + half + icon + gap, row.Y, half - icon - gap, row.H), size);
+			new ImRect(row.X + half + icon + gap, row.Y, half - icon - gap, row.H),
+			UiText.Fit(gui, view.LevelDuration, size, half - icon - gap));
 	}
 
 	/// <summary>"by" and the author, each in the color every other ATH screen gives them.</summary>
@@ -605,6 +687,6 @@ public class LevelCard : IZeepGUIDrawer
 
 	private static float HeadingWidth(ImGui gui, string label)
 	{
-		return UiText.Width(gui, label, gui.Style.Layout.TextSize * _headingSize);
+		return UiText.Width(gui, label, gui.Style.Layout.TextSize * UiWidgets.HeadingSize);
 	}
 }

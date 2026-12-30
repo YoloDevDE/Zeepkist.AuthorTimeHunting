@@ -90,7 +90,7 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 
 		foreach (CommunityScore score in taken)
 		{
-			bool opensSnipe = Ctx.Settings.Advance == LevelAdvance.SnipeWindow && Ctx.SnipeEndsAt == null;
+			bool opensSnipe = Ctx.Settings.HasSnipe && Ctx.SnipeEndsAt == null && !MovesOnByQuota();
 
 			if (opensSnipe)
 			{
@@ -135,8 +135,15 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 			LevelAdvance.SnipeWindow => Ctx.SnipeRemaining <= TimeSpan.Zero,
 			LevelAdvance.FixedTimer => Ctx.LevelRemaining <= TimeSpan.Zero,
 			LevelAdvance.Quota => Ctx.LevelTimeUp || IsQuotaReached(),
+			LevelAdvance.SnipeOrQuota => Ctx.SnipeRemaining <= TimeSpan.Zero || IsQuotaReached(),
 			_ => false
 		};
+	}
+
+	/// <summary>Whether the quota already sends the lobby on, which leaves nothing to snipe.</summary>
+	private bool MovesOnByQuota()
+	{
+		return Ctx.Settings.HasQuota && IsQuotaReached();
 	}
 
 	/// <summary>

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
@@ -10,126 +9,146 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.Menu;
 
-/// <summary>The ATH Menu's page for Casual's playlist: the saved playlists, ten at a time, the picked one marked.</summary>
+/// <summary>
+///     The page a playlist hunt gets its levels on: any number of saved playlists, single levels, and the rules for
+///     what comes when.
+/// </summary>
 public class PlaylistPicker
 {
 	private const int _perPage = 10;
 
-	/// <summary>How tall a playlist's tile is, in rows.</summary>
-	private const float _rowSize = 1.3f;
+	/// <summary>How much of the row over the tabs says what is picked, beside the button.</summary>
+	private const float _summaryShare = 0.6f;
 
-	/// <summary>How much of a tile the level count takes, at its right end.</summary>
-	private const float _countShare = 0.25f;
+	private static readonly PickTab[] _tabs = [PickTab.Playlists, PickTab.Levels, PickTab.Rules];
 
-	private const int _pagerColumns = 3;
+	private readonly LevelPicker _levels = new();
 
-	private int _page;
+	private readonly UiPager _pager = new(_perPage);
 
-	private List<PlaylistSaveJSON> _playlists;
+	private readonly UiScrollColumn _rows = new();
 
-	/// <summary>Reads the folder again, so a playlist saved since the last look shows up, and turns to the picked one.</summary>
+	private readonly UiTabs _tabBar = new();
+
+	private PickTab _tab = PickTab.Playlists;
+
+	private static PlaylistPicks Picks => Plugin.Instance.Services.PlaylistPicks;
+
+	/// <summary>Reads the playlists again and turns to the first picked one.</summary>
 	public void Open()
 	{
-		_playlists = PlaylistLibrary.Load();
-		_page = Math.Max(0, _playlists.FindIndex(IsPicked)) / _perPage;
+		Picks.Reload();
+		_pager.Show(Picks.Saved.ToList().FindIndex(playlist => Picks.PlaceOf(playlist) > 0));
 	}
 
-	/// <summary>The playlist picked last, while its file is still there with levels the server can play.</summary>
-	public PlaylistSaveJSON Picked()
+	/// <summary><paramref name="rules" /> draws the last tab. The button starts the hunt if it <paramref name="starts" />.</summary>
+	/// <returns>True once the button was pressed: the picks are made.</returns>
+	public bool Draw(ImGui gui, Action rules, bool starts)
 	{
-		_playlists ??= PlaylistLibrary.Load();
+		ImRect view = gui.AddLayoutRect(gui.GetLayoutWidth(), gui.GetLayoutHeight());
+		ImRect column = new(view.X, view.Y, view.W - UiScrollColumn.Aside(gui), view.H);
+		bool done = false;
 
-		return _playlists.FirstOrDefault(IsPicked);
+		_rows.Draw(gui, column, view, () => done = DrawHeader(gui, starts), () => DrawTab(gui, rules));
+
+		return done;
 	}
 
-	/// <returns>True once a playlist was picked, which is all the page is for.</returns>
-	public bool Draw(ImGui gui)
+	/// <summary>How many levels are picked, the button that is done with picking, and the tabs.</summary>
+	private bool DrawHeader(ImGui gui, bool starts)
 	{
-		if (_playlists.Count == 0)
+		PlaylistSaveJSON picked = Picks.Picked();
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect summary = row.TakeLeft(row.W * _summaryShare, UiMetrics.Gap(gui), out ImRect button);
+		string words = picked == null ? "Pick playlists or single levels." : Summary(picked);
+
+		UiText.Draw(gui, words, Color.Style.Text.Strong, summary,
+			UiText.Fit(gui, words, gui.Style.Layout.TextSize, summary.W), 0f);
+
+		bool done = UiWidgets.IconButton(gui, button, starts ? UiIcon.Play : UiIcon.Check, starts ? "Start Hunt" : "Done",
+			Color.Style.Action.Resume, picked != null || !starts);
+
+		gui.AddSpacing(UiMetrics.Gap(gui));
+
+		PickTab open = _tabBar.Bar(gui, _tabs, _tab, TabName, _ => false);
+
+		if (open != _tab)
+		{
+			_tab = open;
+			_rows.ToTop();
+		}
+
+		return done;
+	}
+
+	private static string Summary(PlaylistSaveJSON picked)
+	{
+		return $"{picked.name}: {picked.levels.Count} {UiNumbers.Noun(picked.levels.Count, "level")}";
+	}
+
+	private static string TabName(PickTab tab)
+	{
+		return tab switch
+		{
+			PickTab.Levels => "Single Levels",
+			PickTab.Rules => "Order and End",
+			_ => "Playlists"
+		};
+	}
+
+	/// <summary>The rows of the open tab, in its folder.</summary>
+	private bool DrawTab(ImGui gui, Action rules)
+	{
+		_tabBar.Begin(gui);
+
+		switch (_tab)
+		{
+			case PickTab.Levels:
+				_levels.Draw(gui);
+				break;
+			case PickTab.Rules:
+				rules();
+				break;
+			default:
+				DrawPlaylists(gui);
+				break;
+		}
+
+		_tabBar.End(gui);
+
+		return true;
+	}
+
+	/// <summary>The saved playlists. A click picks one or takes it out again; several drive one after the other.</summary>
+	private void DrawPlaylists(ImGui gui)
+	{
+		if (Picks.Saved.Count == 0)
 		{
 			UiText.Paragraph(gui, "No saved playlist has a workshop level. Make one in the game's playlist menu, "
-			                      + "then come back.", Color.Style.Text.Muted);
-
-			return false;
+			                      + "or pick single levels.", Color.Style.Text.Muted);
+			return;
 		}
 
-		bool picked = DrawRows(gui);
+		UiText.Paragraph(gui, "Pick as many as you like. They come in the order you picked them.", Color.Style.Text.Muted);
 
-		DrawPager(gui);
-
-		return picked;
-	}
-
-	private static bool IsPicked(PlaylistSaveJSON playlist)
-	{
-		return playlist.name == Plugin.Instance.MyConfig.CasualPlaylist.Value;
-	}
-
-	private bool DrawRows(ImGui gui)
-	{
-		foreach (PlaylistSaveJSON playlist in _playlists.Skip(_page * _perPage).Take(_perPage))
+		foreach (PlaylistSaveJSON playlist in Picks.Saved.Skip(_pager.First).Take(_perPage).ToList())
 		{
-			if (!DrawRow(gui, playlist))
-			{
-				continue;
-			}
-
-			Plugin.Instance.MyConfig.CasualPlaylist.Value = playlist.name;
-
-			return true;
+			DrawPlaylist(gui, playlist);
 		}
 
-		return false;
+		_pager.Draw(gui, Picks.Saved.Count);
 	}
 
-	/// <summary>The playlist's name and how many levels it has, the picked one in the hunt's color.</summary>
-	private static bool DrawRow(ImGui gui, PlaylistSaveJSON playlist)
+	private static void DrawPlaylist(ImGui gui, PlaylistSaveJSON playlist)
 	{
-		ImRect tile = UiMetrics.Row(gui, _rowSize);
-		bool picked = IsPicked(playlist);
+		int place = Picks.PlaceOf(playlist);
+		string levels = $"{playlist.levels.Count} {UiNumbers.Noun(playlist.levels.Count, "level")}";
 
-		gui.Canvas.Rect(tile, picked ? Color.Style.Surface.TileHovered : Color.Style.Surface.Tile, tile.H * 0.2f);
-
-		bool clicked = UiWidgets.Clickable(gui, tile);
-		float pad = gui.Style.Layout.Spacing * 1.5f;
-		ImRect row = new(tile.X + pad, tile.Y, tile.W - pad * 2f, tile.H);
-		ImRect name = row.TakeLeft(row.W * (1f - _countShare), out ImRect count);
-
-		UiText.Left(gui, playlist.name, picked ? Color.Zeepkist.Medal.AuthorText : Color.Style.Text.Default, name);
-		UiText.Right(gui, $"{playlist.levels.Count} {UiNumbers.Noun(playlist.levels.Count, "level")}", Color.Style.Text.Muted,
-			count,
-			gui.Style.Layout.TextSize);
-
-		return clicked;
-	}
-
-	/// <summary>Previous and Next with the page between them, only when there is more than one page.</summary>
-	private void DrawPager(ImGui gui)
-	{
-		int pages = (_playlists.Count + _perPage - 1) / _perPage;
-
-		if (pages <= 1)
+		if (!PickRow.Draw(gui, playlist.name, place > 0 ? $"No. {place}, {levels}" : levels, place > 0))
 		{
 			return;
 		}
 
-		gui.AddSpacing();
-
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, _pagerColumns), UiIcon.Back, "Previous",
-			    Color.Style.Action.Restart, _page > 0))
-		{
-			_page--;
-		}
-
-		UiText.Centre(gui, $"Page {_page + 1} of {pages}", Color.Style.Text.Muted,
-			UiWidgets.Column(gui, row, 1, _pagerColumns), gui.Style.Layout.TextSize);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 2, _pagerColumns), UiIcon.Skip, "Next",
-			    Color.Style.Action.Restart, _page < pages - 1))
-		{
-			_page++;
-		}
+		Picks.Toggle(playlist);
 	}
 }

@@ -12,7 +12,7 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// </summary>
 public static class UiSegmentLetters
 {
-	/// <summary>A letter's width, a space's, a segment's thickness and the gap between two letters, as shares of the height.</summary>
+	/// <summary>A letter's width, a space's and a colon's, a segment's thickness and the gap between two letters, as shares of the height.</summary>
 	private const float _letterAspect = 0.55f;
 
 	private const float _spaceAspect = 0.3f;
@@ -27,7 +27,7 @@ public static class UiSegmentLetters
 	/// <summary>
 	///     Where each segment runs in a letter, from its bottom left (0, 0) to its top right (1, 1): a to f around it as
 	///     on a digit, g and h the middle's halves, then from the middle to the top left, top, top right, bottom left,
-	///     bottom and bottom right.
+	///     bottom and bottom right. o and p are a colon's dots.
 	/// </summary>
 	private static readonly Dictionary<char, (Vector2 From, Vector2 To)> _segments = new()
 	{
@@ -44,7 +44,9 @@ public static class UiSegmentLetters
 		['k'] = (new Vector2(1f, 1f), new Vector2(0.5f, 0.5f)),
 		['l'] = (new Vector2(0f, 0f), new Vector2(0.5f, 0.5f)),
 		['m'] = (new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f)),
-		['n'] = (new Vector2(1f, 0f), new Vector2(0.5f, 0.5f))
+		['n'] = (new Vector2(1f, 0f), new Vector2(0.5f, 0.5f)),
+		['o'] = (new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.64f)),
+		['p'] = (new Vector2(0.5f, 0.36f), new Vector2(0.5f, 0.18f))
 	};
 
 	/// <summary>The lit segments of every character it can write.</summary>
@@ -52,6 +54,7 @@ public static class UiSegmentLetters
 	{
 		[' '] = "",
 		['-'] = "gh",
+		[':'] = "op",
 		['0'] = "abcdef",
 		['1'] = "bc",
 		['2'] = "abdegh",
@@ -90,7 +93,7 @@ public static class UiSegmentLetters
 		['Z'] = "adkl"
 	};
 
-	/// <summary>Whether it has every character of <paramref name="text" />: capitals, digits, spaces and dashes.</summary>
+	/// <summary>Whether it has every character of <paramref name="text" />: capitals, digits, spaces, dashes and colons.</summary>
 	public static bool CanWrite(string text)
 	{
 		return text.All(_characters.ContainsKey);
@@ -119,7 +122,7 @@ public static class UiSegmentLetters
 
 	private static float CharacterWidth(char character, float height)
 	{
-		return height * (character == ' ' ? _spaceAspect : _letterAspect);
+		return height * (character is ' ' or ':' ? _spaceAspect : _letterAspect);
 	}
 
 	private static void Character(ImGui gui, ImRect cell, char character, Color32 colour)

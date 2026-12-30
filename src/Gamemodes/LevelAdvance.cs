@@ -16,5 +16,8 @@ public enum LevelAdvance
 	Quota,
 
 	/// <summary>Only a skip moves the lobby on, the host's or a vote.</summary>
-	Manual
+	Manual,
+
+	/// <summary>The first medal starts the countdown, and enough medals end the level before it runs out.</summary>
+	SnipeOrQuota
 }

@@ -67,7 +67,7 @@ public static class UiFocus
 
 	private static uint _focused;
 
-	/// <summary>The slider A took hold of, which left and right move until it is let go, or 0.</summary>
+	/// <summary>The slider or the open list A took hold of, which the d-pad moves until it is let go, or 0.</summary>
 	private static uint _gripped;
 
 	/// <summary>Y was pressed this frame.</summary>
@@ -122,7 +122,7 @@ public static class UiFocus
 	/// <summary>B was pressed this frame.</summary>
 	public static bool Cancelled { get; private set; }
 
-	/// <summary>Whether A holds a slider, so B lets go of it and does not go back.</summary>
+	/// <summary>Whether A holds a slider or an open list, so B lets go of it and does not go back.</summary>
 	public static bool Holding => _gripped != 0;
 
 	/// <summary>The focus sits on a value row this frame, so left and right change it.</summary>
@@ -390,6 +390,41 @@ public static class UiFocus
 		return _gripped == id ? Nudge(id) : 0;
 	}
 
+	/// <summary>Whether A holds this widget.</summary>
+	public static bool Holds(uint id)
+	{
+		return _gripped == id;
+	}
+
+	/// <summary>A takes hold of this widget until <see cref="Release" />, B, the mouse or another focus lets it go.</summary>
+	public static void Grip(uint id)
+	{
+		_gripped = id;
+	}
+
+	public static void Release(uint id)
+	{
+		_gripped = Holds(id) ? 0 : _gripped;
+	}
+
+	/// <summary>
+	///     Up or down on a held list: -1 for the row above, 1 for the one below, else 0. The list takes every push, so the
+	///     focus stays on its dropdown.
+	/// </summary>
+	public static int HeldStep(uint id)
+	{
+		if (!_drawing || !Active || !Holds(id))
+		{
+			return 0;
+		}
+
+		int step = -_push.y;
+
+		_push = Vector2Int.zero;
+
+		return step;
+	}
+
 	/// <summary>Whether Y was pressed this frame with the focus inside <paramref name="area" />.</summary>
 	public static bool PressedY(ImRect area)
 	{
@@ -485,7 +520,7 @@ public static class UiFocus
 		CancelHold();
 	}
 
-	/// <summary>B while A holds a slider only lets go of it.</summary>
+	/// <summary>B while A holds a slider or a list only lets go of it.</summary>
 	private static void CancelHold()
 	{
 		if (!Cancelled || _gripped == 0)
@@ -497,7 +532,7 @@ public static class UiFocus
 		Cancelled = false;
 	}
 
-	/// <summary>A held slider is let go once the focus leaves it or the mouse takes over.</summary>
+	/// <summary>A held slider or list is let go once the focus leaves it or the mouse takes over.</summary>
 	private static void LetGo()
 	{
 		if (Active && _focused == _gripped)

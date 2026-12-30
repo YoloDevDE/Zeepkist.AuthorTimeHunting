@@ -59,6 +59,7 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 	public override void Exit()
 	{
 		AthMaster.Services.LobbySetup.Hide();
+		AthMaster.Services.Link.SetupCode = null;
 	}
 
 	public override void OnLocationChanged()
@@ -116,6 +117,7 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 	{
 		_checkedAt = Time.unscaledTime;
 		_sentCode = code;
+		AthMaster.Services.Link.SetupCode = code;
 		ChatApi.SendMessage($"/servermessage white 0 {CommunityMessage.Waiting(code)}");
 	}
 

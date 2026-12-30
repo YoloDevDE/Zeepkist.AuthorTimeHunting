@@ -24,7 +24,7 @@ public static class UiFields
 	private const string _pressKey = "Press a key";
 
 	/// <summary>How tall a group's heading is, in rows.</summary>
-	private const float _groupRows = 0.85f;
+	private const float _groupRows = 1f;
 
 	/// <summary>How wide the number after a slider is, in heights of its row.</summary>
 	private const float _numberRows = 4f;
@@ -88,7 +88,7 @@ public static class UiFields
 	/// <summary>A small heading over the rows of one group.</summary>
 	public static void Group(ImGui gui, string title)
 	{
-		gui.AddSpacing();
+		gui.AddSpacing(UiMetrics.Gap(gui));
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, _groupRows), title);
 	}
 
@@ -395,7 +395,7 @@ public static class UiFields
 	{
 		if (options.Count > _maxSideBySide)
 		{
-			return Dropdown(gui, label, value, options, name, picture, description);
+			return Dropdown(gui, label, value, options, name, picture, _ => true, description);
 		}
 
 		ImRect row = UiMetrics.ButtonRow(gui);
@@ -422,13 +422,20 @@ public static class UiFields
 	}
 
 	/// <summary>
-	///     A label and a dropdown with the chosen option on it. A click opens the list; with the controller, left and
-	///     right move the choice.
+	///     A label and a dropdown with the chosen option on it. A click or A opens the list; with the controller, left and
+	///     right move the choice without it.
 	/// </summary>
 	public static T Dropdown<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
 		string description)
 	{
-		return Dropdown(gui, label, value, options, name, null, description);
+		return Dropdown(gui, label, value, options, name, null, _ => true, description);
+	}
+
+	/// <summary>The same with options that cannot be picked right now, shown gray.</summary>
+	public static T Dropdown<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
+		Func<T, bool> enabled, string description)
+	{
+		return Dropdown(gui, label, value, options, name, null, enabled, description);
 	}
 
 	/// <summary>
@@ -606,15 +613,19 @@ public static class UiFields
 
 	/// <summary>The dropdown with the chosen option's picture before it, when options have pictures.</summary>
 	private static T Dropdown<T>(ImGui gui, string label, T value, IReadOnlyList<T> options, Func<T, string> name,
-		Func<T, Texture2D> picture, string description)
+		Func<T, Texture2D> picture, Func<T, bool> enabled, string description)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect labelRect = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect valueRect);
 		uint id = gui.GetNextControlId();
 		int chosen = Math.Max(0, options.ToList().IndexOf(value));
-		int picked = Mathf.Clamp(chosen + UiFocus.Nudge(id), 0, options.Count - 1);
 
 		Register(id, row);
+
+		int taken = UiPadList.Follow(gui, id, chosen, (from, push) => Nudged(options, enabled, from, push));
+		int marked = UiPadList.MarkedIn(id);
+		int picked = marked < 0 ? Nudged(options, enabled, taken, UiFocus.Nudge(id)) : taken;
+
 		UiText.Left(gui, label, Color.Style.Text.Muted, labelRect);
 		Describe(gui, row, label, description);
 
@@ -630,12 +641,30 @@ public static class UiFields
 
 		try
 		{
-			return options[Listed(gui, options, name, picture, chosen, picked)];
+			return options[Listed(gui, options, name, picture, enabled, chosen, marked, picked)];
 		}
 		finally
 		{
 			gui.EndDropdown();
 		}
+	}
+
+	/// <summary>The next option the controller can go to in that direction, or the chosen one when there is none.</summary>
+	private static int Nudged<T>(IReadOnlyList<T> options, Func<T, bool> enabled, int chosen, int nudge)
+	{
+		int next = chosen + nudge;
+
+		while (nudge != 0 && next >= 0 && next < options.Count)
+		{
+			if (enabled(options[next]))
+			{
+				return next;
+			}
+
+			next += nudge;
+		}
+
+		return chosen;
 	}
 
 	/// <summary>Opens the dropdown's list, its words gray while the rows are.</summary>
@@ -673,13 +702,19 @@ public static class UiFields
 
 	/// <summary>The open dropdown's options, the chosen one marked. Says the one clicked, or <paramref name="picked" />.</summary>
 	private static int Listed<T>(ImGui gui, IReadOnlyList<T> options, Func<T, string> name,
-		Func<T, Texture2D> picture, int chosen, int picked)
+		Func<T, Texture2D> picture, Func<T, bool> enabled, int chosen, int marked, int picked)
 	{
 		int clicked = picked;
 
 		for (int index = 0; index < options.Count; index++)
 		{
-			if (!ListRow(gui, options[index], name, picture, index == chosen))
+			if (!enabled(options[index]))
+			{
+				DrawGrayRow(gui, name(options[index]));
+				continue;
+			}
+
+			if (!MarkedRow(gui, index == marked, options[index], name, picture, index == chosen))
 			{
 				continue;
 			}
@@ -689,6 +724,43 @@ public static class UiFields
 		}
 
 		return clicked;
+	}
+
+	/// <summary>An option, lit like under the mouse while the controller has it marked.</summary>
+	private static bool MarkedRow<T>(ImGui gui, bool marked, T option, Func<T, string> name, Func<T, Texture2D> picture,
+		bool chosen)
+	{
+		ImStyleButton previous = gui.Style.Menu.ItemNormal;
+
+		gui.Style.Menu.ItemNormal = marked ? gui.Style.Menu.ItemActive : previous;
+
+		try
+		{
+			return ListRow(gui, option, name, picture, chosen);
+		}
+		finally
+		{
+			gui.Style.Menu.ItemNormal = previous;
+		}
+	}
+
+	/// <summary>An option that cannot be picked right now: gray, and a click does nothing.</summary>
+	private static void DrawGrayRow(ImGui gui, string name)
+	{
+		ImStyleButton previous = gui.Style.Menu.ItemNormal;
+
+		gui.Style.Menu.ItemNormal.Normal.FrontColor = Color.Style.Text.Muted;
+		gui.Style.Menu.ItemNormal.Hovered = gui.Style.Menu.ItemNormal.Normal;
+		gui.Style.Menu.ItemNormal.Pressed = gui.Style.Menu.ItemNormal.Normal;
+
+		try
+		{
+			gui.Menu(name.AsSpan(), false);
+		}
+		finally
+		{
+			gui.Style.Menu.ItemNormal = previous;
+		}
 	}
 
 	/// <summary>One option of an open dropdown, its picture before its name when the options have pictures.</summary>

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.Gamemodes;
 
 namespace AuthorTimeHunting.Entities;
 
@@ -21,6 +22,9 @@ public class LevelSnapshot
 
 	public double TargetTime { get; set; }
 	public double SkipTime { get; set; }
+
+	/// <summary>The medal the target time belongs to. The author time in a snapshot written before it was kept.</summary>
+	public HuntMedal Goal { get; set; } = HuntMedal.Author;
 
 	/// <summary>What earns the time gain. 0 in a snapshot written before it was kept: the target then.</summary>
 	public double BonusTime { get; set; }

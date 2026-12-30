@@ -1,3 +1,4 @@
+using Imui.Controls;
 using Imui.Core;
 using Imui.Style;
 
@@ -24,6 +25,12 @@ public static class UiScale
 		gui.Style.Layout.Indent = previous.Indent * scale;
 
 		return previous;
+	}
+
+	/// <summary>Makes every row <paramref name="height" /> times as tall, the text and the gaps keeping their size.</summary>
+	public static void Stretch(ImGui gui, float height)
+	{
+		gui.Style.Layout.ExtraRowHeight += gui.GetRowHeight() * (height - 1f);
 	}
 
 	/// <summary>A size setting in percent as a factor: 100 is 1.</summary>

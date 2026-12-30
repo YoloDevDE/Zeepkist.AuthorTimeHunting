@@ -8,5 +8,8 @@ public enum SkipKind
 	Gold,
 	FreeSkip,
 	Penalty,
-	EndsRun
+	EndsRun,
+
+	/// <summary>One of the hunt's lives.</summary>
+	Life
 }

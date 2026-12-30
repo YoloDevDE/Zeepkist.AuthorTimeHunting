@@ -17,6 +17,7 @@ public class AthMasterController : StateMachineBase
 		Services = services;
 
 		AthRequests.StartRequested += OnStartRequested;
+		AthRequests.DuelStartRequested += OnDuelStartRequested;
 		AthRequests.CommunityStartRequested += OnCommunityStartRequested;
 		AthRequests.CommunityLobbyRequested += OnCommunityLobbyRequested;
 		AthRequests.CommunityTakeOverRequested += OnCommunityTakeOverRequested;
@@ -43,6 +44,7 @@ public class AthMasterController : StateMachineBase
 	public void FollowGame()
 	{
 		OwnLobbyId = null;
+		Services.Duel.DropStart();
 		StateBase next = StateForLocation();
 
 		if (CurrentState != null && CurrentState.GetType() == next.GetType())
@@ -58,6 +60,7 @@ public class AthMasterController : StateMachineBase
 	{
 		Current?.OnShutdown();
 		AthRequests.StartRequested -= OnStartRequested;
+		AthRequests.DuelStartRequested -= OnDuelStartRequested;
 		AthRequests.CommunityStartRequested -= OnCommunityStartRequested;
 		AthRequests.CommunityLobbyRequested -= OnCommunityLobbyRequested;
 		AthRequests.CommunityTakeOverRequested -= OnCommunityTakeOverRequested;
@@ -73,6 +76,11 @@ public class AthMasterController : StateMachineBase
 	private void OnStartRequested()
 	{
 		Current?.OnStartRequested();
+	}
+
+	private void OnDuelStartRequested()
+	{
+		Current?.OnDuelStartRequested();
 	}
 
 	private void OnCommunityStartRequested()

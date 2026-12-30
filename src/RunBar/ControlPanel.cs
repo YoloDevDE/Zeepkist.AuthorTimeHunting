@@ -4,6 +4,7 @@ using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
+using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -134,20 +135,6 @@ public static class ControlPanel
 		TogglePauseFromMenu(run, view);
 	}
 
-	/// <summary>Pauses, or ends the break the way the Break Screen does: counting down first.</summary>
-	public static void TogglePause(IHuntRun run)
-	{
-		BreakScreen breakScreen = Plugin.Instance.Services.Break;
-
-		if (breakScreen.Visible)
-		{
-			breakScreen.Resume();
-			return;
-		}
-
-		run.TogglePause();
-	}
-
 	/// <summary>Five tiles of the given height, centered in the row.</summary>
 	public static ImRect Centred(ImGui gui, ImRect row, float height)
 	{
@@ -179,7 +166,7 @@ public static class ControlPanel
 	/// <summary>Whether Skip works: while a level is raced, for who may act on the hunt or vote in it.</summary>
 	public static bool CanSkip(RunHudView view)
 	{
-		return (view.Controls || view.Votes) && OnLevel(view);
+		return (view.Controls || (view.Votes && !view.VotesClosed)) && OnLevel(view);
 	}
 
 	/// <summary>
@@ -191,7 +178,10 @@ public static class ControlPanel
 		return Racing(view) && !view.Overtime;
 	}
 
-	/// <summary>Skips the level the way the game does: the forced-skip vote in the chat. A guest's is one vote of many.</summary>
+	/// <summary>
+	///     Skips the level the way the game does: the forced-skip vote in the chat. A guest's is one vote of many. A hunt
+	///     with cards deals them first.
+	/// </summary>
 	public static void Skip(RunHudView view)
 	{
 		if (view.Votes)
@@ -200,14 +190,18 @@ public static class ControlPanel
 			return;
 		}
 
+		AthController solo = Plugin.Instance.Services.SoloRun;
+
+		if (solo != null && solo.Ctx.Settings.DealsCards)
+		{
+			solo.SkipLevel();
+			return;
+		}
+
 		ChatApi.SendMessage("/fs");
 	}
 
-	/// <summary>
-	///     Pause while the clock counts, Resume while it is paused - for a player who may act on the hunt, under rules
-	///     that allow a pause.
-	/// </summary>
-	/// <summary>Like <see cref="TogglePause" />, and a break ending closes the ATH Menu to show its countdown.</summary>
+	/// <summary>Pauses, or resumes and closes the ATH Menu, so the player is back in the race.</summary>
 	private static void TogglePauseFromMenu(IHuntRun run, RunHudView view)
 	{
 		if (view.Paused)
@@ -215,9 +209,13 @@ public static class ControlPanel
 			Plugin.Instance.Services.Menu.Visible = false;
 		}
 
-		TogglePause(run);
+		run.TogglePause();
 	}
 
+	/// <summary>
+	///     Pause while the clock counts, Resume while it is paused - for a player who may act on the hunt, under rules
+	///     that allow a pause.
+	/// </summary>
 	public static bool CanPause(RunHudView view)
 	{
 		return view.Controls && view.PauseAllowed && (Counting(view) || view.Paused);
@@ -250,6 +248,10 @@ public static class ControlPanel
 
 			case SkipKind.EndsRun:
 				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Status.Alert);
+				break;
+
+			case SkipKind.Life:
+				UiIcons.Draw(gui, rect, UiIcon.Heartbreak, Color.Style.Status.Bad);
 				break;
 		}
 	}

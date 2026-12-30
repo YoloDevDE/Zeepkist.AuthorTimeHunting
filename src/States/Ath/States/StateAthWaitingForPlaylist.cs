@@ -54,7 +54,7 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 	{
 		ZeepkistNetwork.CurrentLobby.RoundTime = PlaylistService.DayLongRoundSeconds;
 
-		if (!AthController.Ctx.Settings.RandomPlaylist)
+		if (!AthController.Ctx.DrawsLevels)
 		{
 			await PushFixedPlaylist(stopped);
 			return;
@@ -140,7 +140,7 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 	{
 		try
 		{
-			OnlineZeeplevel level = await RandomLevels.DrawRandomLevelAsync();
+			OnlineZeeplevel level = await AthController.DrawNextLevelAsync();
 			List<OnlineZeeplevel> levels = PlayedBefore(level);
 
 			levels.Add(level);

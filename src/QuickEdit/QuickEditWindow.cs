@@ -39,14 +39,16 @@ public class QuickEditWindow : IZeepGUIDrawer
 
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoMovingAndResizing;
 
+	private const float _headingRows = 1f;
+
 	/// <summary>How tall the room for the pointed setting's description is, in rows, and how big its text is.</summary>
 	private const float _descriptionRows = 3.4f;
 
 	private const float _descriptionSize = 0.8f;
 
-	private const float _widthFraction = 0.26f;
-	private const float _minWidth = 420f;
-	private const float _maxWidth = 640f;
+	private const float _widthFraction = 0.28f;
+	private const float _minWidth = 460f;
+	private const float _maxWidth = 700f;
 
 	/// <summary>How tall the window is taken to be before it has been drawn once, in rows.</summary>
 	private const float _fallbackRows = 14f;
@@ -161,11 +163,16 @@ public class QuickEditWindow : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The carousel, then the picked window's settings; or the button that starts choosing one, with
-	///     the settings of the whole HUD and Reset All HUD under it; or while choosing, how.
+	///     The general settings, and under a line the carousel with the picked window's settings; or the button that
+	///     starts choosing one, with Reset All HUD under it; or while choosing, how.
 	/// </summary>
 	public void DrawPanel(ImGui gui)
 	{
+		UiFields.Pointed = null;
+		HudWindowEditor.DrawGeneral(gui);
+		gui.AddSpacing(UiMetrics.Gap(gui));
+		UiWidgets.Rule(gui);
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, _headingRows), _windowTitle);
 		DrawCarousel(gui);
 
 		if (Editing)
@@ -181,8 +188,7 @@ public class QuickEditWindow : IZeepGUIDrawer
 		}
 
 		DrawChoose(gui);
-		HudWindowEditor.DrawAllHud(gui);
-		gui.AddSpacing();
+		gui.AddSpacing(UiMetrics.Gap(gui));
 		DrawResetAllHud(gui);
 	}
 
@@ -255,12 +261,11 @@ public class QuickEditWindow : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The content in a column a little narrower than the window, so it never runs out sideways and only ever
-	///     scrolls up and down. Says how tall it came out, from its first row to past its last.
+	///     The content in a column, so it never runs out sideways and only ever scrolls up and down. Says how tall it came out, from its first row to past its last.
 	/// </summary>
 	private float DrawNarrowed(ImGui gui)
 	{
-		float width = gui.GetLayoutWidth() - gui.Style.Layout.InnerSpacing;
+		float width = UiMetrics.ColumnWidth(gui);
 
 		return DrawAboveBack(gui, () => UiBlock.Draw(gui, width, () => DrawPanel(gui)));
 	}
@@ -293,13 +298,13 @@ public class QuickEditWindow : IZeepGUIDrawer
 			gui.Canvas.PopClipRect();
 		}
 
-		DrawBack(gui, new ImRect(window.X, window.Y, window.W - gui.Style.Layout.InnerSpacing, button));
+		DrawBack(gui, new ImRect(window.X, window.Y, UiMetrics.ColumnWidth(gui), button));
 
 		return height;
 	}
 
 	/// <summary>
-	///     The carousel on top: arrows either side of the page shown, which go round All HUD and every HUD window in
+	///     The carousel: arrows either side of the page shown, which go round All HUD and every HUD window in
 	///     turn, switched-off ones too, since those cannot be clicked on the screen. A click on the page's name drops
 	///     down every page to pick one.
 	/// </summary>
@@ -433,10 +438,9 @@ public class QuickEditWindow : IZeepGUIDrawer
 	/// </summary>
 	private void DrawSettings(ImGui gui)
 	{
-		UiFields.Pointed = null;
 		HudWindowEditor.Draw(gui, Target);
 		_described = UiFields.Pointed?.Description ?? _described;
-		gui.AddSpacing();
+		gui.AddSpacing(UiMetrics.Gap(gui));
 		DrawDescription(gui);
 		DrawResetAll(gui);
 		UiMetrics.ButtonRow(gui);

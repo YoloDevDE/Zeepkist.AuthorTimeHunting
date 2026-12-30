@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Community;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -28,15 +29,21 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 			return;
 		}
 
-		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
+		TakeLobbyOver(AthMaster.Services.Gamemodes.ForRun());
+	}
 
-		Logger.LogInfo("StateMasterForeignLobby: The player hosts this lobby alone, the hunt starts in it.");
-		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
-		AthMaster.Services.LoadingBackdrop.Cover();
-		AthMaster.Services.Loading.Show("Taking over your lobby");
-		AthMaster.Services.Loading.ShowWelcome(gamemode);
-		AthMaster.Services.Loading.Reveal();
-		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode, null));
+	/// <summary>Whoever still hosts the lobby the duel's players met in stays, the others open one of their own.</summary>
+	public override void OnDuelStartRequested()
+	{
+		Gamemode gamemode = AthMaster.Services.Duel.Gamemode;
+
+		if (IsOwnEmptyLobby())
+		{
+			TakeLobbyOver(gamemode);
+			return;
+		}
+
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
 	}
 
 	/// <summary>A lobby the player is already in is good enough to set up the HUD in.</summary>
@@ -86,6 +93,17 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 
 		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
 		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, handover.Rules, handover));
+	}
+
+	private void TakeLobbyOver(Gamemode gamemode)
+	{
+		Logger.LogInfo("StateMasterForeignLobby: The player hosts this lobby alone, the hunt starts in it.");
+		AthMaster.OwnLobbyId = GameStateObserver.LobbyId;
+		AthMaster.Services.LoadingBackdrop.Cover();
+		AthMaster.Services.Loading.Show("Taking over your lobby");
+		AthMaster.Services.Loading.ShowWelcome(gamemode);
+		AthMaster.Services.Loading.Reveal();
+		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode, null));
 	}
 
 	/// <summary>Hosted by the player, with nobody else in it - the same as the lobby a start would open.</summary>

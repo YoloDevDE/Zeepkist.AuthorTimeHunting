@@ -9,7 +9,7 @@ namespace AuthorTimeHunting.Trophies;
 
 /// <summary>
 ///     Every trophy there is, in the order a recap hands them out, each with its tier and how to earn it, and the
-///     run's stats after them. Only a hunt on random levels earns most of them: a playlist could be picked for them.
+///     run's stats after them. A playlist earns only those that picking easy levels does not make easier.
 /// </summary>
 public static class TrophyCatalog
 {
@@ -73,7 +73,10 @@ public static class TrophyCatalog
 	};
 
 	public static readonly TrophyKind BigThree = new("THE BIG 3", TrophyTier.Mythic, UiIcon.Three,
-		"Beat **Kernkob**, **justMaki** and **ZOMAN** on a level all three have a time on", false) { Needs = HasRecords };
+		"Beat **Kernkob**, **justMaki** and **ZOMAN** on a level all three have a time on", false)
+	{
+		CountsOnPlaylists = true, Needs = HasRecords
+	};
 
 	public static readonly TrophyKind Purist = new("PURIST", TrophyTier.Legendary, UiIcon.Shield,
 		"Take **15** targets or more and never skip or write a level off\n-# Autobroken levels aside", false)
@@ -142,7 +145,7 @@ public static class TrophyCatalog
 	};
 
 	public static readonly TrophyKind Sightseer = new("SIGHTSEER", TrophyTier.Epic, UiIcon.Binoculars,
-		"Spend **5 min|time** in photo mode in one hunt\n-# Outside an ATH Pause", false);
+		"Spend **5 min|time** in photo mode in one hunt\n-# Outside an ATH Pause", false) { CountsOnPlaylists = true };
 
 	public static readonly TrophyKind LoveAtFirstSight = new("LOVE AT FIRST SIGHT", TrophyTier.Epic, UiIcon.HeartArrow,
 		"Take a level on the first attempt, then grind it\n-# Finish it **10** more times", false)
@@ -168,11 +171,14 @@ public static class TrophyCatalog
 	public static readonly TrophyKind Daredevil = new("DAREDEVIL", TrophyTier.Rare, UiIcon.Sunglasses,
 		"Take a target on a level you crashed on **10** times or more", false)
 	{
-		MinimumTarget = HuntMedal.Author, Needs = settings => HasAttempts(settings, 11)
+		CountsOnPlaylists = true, MinimumTarget = HuntMedal.Author, Needs = settings => HasAttempts(settings, 11)
 	};
 
 	public static readonly TrophyKind Sleeptime = new("SLEEPTIME", TrophyTier.Rare, UiIcon.Sleep,
-		"Take an ATH Pause of **5 min|time** or more", true) { Needs = settings => settings.PauseAllowed };
+		"Take an ATH Pause of **5 min|time** or more", true)
+	{
+		CountsOnPlaylists = true, Needs = settings => settings.PauseAllowed
+	};
 
 	public static readonly TrophyKind WheelieKing = new("WHEELIE KING", TrophyTier.Rare, UiIcon.Bicycle,
 		"Drive on just **2** wheels for **10s|time** in one go", false);
@@ -187,10 +193,13 @@ public static class TrophyCatalog
 		"Play a level made more than **5 years|time** ago", false);
 
 	public static readonly TrophyKind UnderArrest = new("UNDER ARREST", TrophyTier.Rare, UiIcon.ArmsUp,
-		"Keep your arms up for **3 min|time** in one hunt", false);
+		"Keep your arms up for **3 min|time** in one hunt", false) { CountsOnPlaylists = true };
 
 	public static readonly TrophyKind HateAtFirstSight = new("HATE AT FIRST SIGHT", TrophyTier.Rare, UiIcon.Heartbreak,
-		"Skip a level within **10s|time** of arriving on it", true) { Place = TrophyPlace.Singleplayer };
+		"Skip a level within **10s|time** of arriving on it", true)
+	{
+		CountsOnPlaylists = true, Place = TrophyPlace.Singleplayer
+	};
 
 	public static readonly TrophyKind StreakTwo =
 		new("HOT STREAK II", TrophyTier.Uncommon, UiIcon.Lightning, "Take **5** targets in a row", false)
@@ -227,13 +236,14 @@ public static class TrophyCatalog
 	public static readonly TrophyKind Pioneer = new("PIONEER", TrophyTier.Uncommon, UiIcon.Compass,
 		"Finish a level nobody has a record on\n-# Outside Uncharted", false)
 	{
-		Needs = settings => settings.Pool == LevelPool.Any && !settings.LeavesOutUnrecorded
+		Needs = settings => settings.Pool == LevelPool.Any && !settings.LeavesOutUnrecorded && settings.LeastRecords == 0
+		                    && !settings.DealsCards
 	};
 
 	public static readonly TrophyKind NeverGiveUp = new("NEVER GIVE UP", TrophyTier.Uncommon, UiIcon.Fire,
 		"Take a target after **30** attempts or more", false)
 	{
-		MinimumTarget = HuntMedal.Author, Needs = settings => HasAttempts(settings, 30)
+		CountsOnPlaylists = true, MinimumTarget = HuntMedal.Author, Needs = settings => HasAttempts(settings, 30)
 	};
 
 	public static readonly TrophyKind Spotless = new("SPOTLESS", TrophyTier.Uncommon, UiIcon.Sparkles,
@@ -249,13 +259,19 @@ public static class TrophyCatalog
 		};
 
 	public static readonly TrophyKind NightOwl = new("NIGHT OWL", TrophyTier.Uncommon, UiIcon.Coffee,
-		"Finish a hunt between **00:00|time** and **05:00|time**", false);
+		"Finish a hunt between **00:00|time** and **05:00|time**", false) { CountsOnPlaylists = true };
 
 	public static readonly TrophyKind Flatliner =
-		new("FLATLINER", TrophyTier.Common, UiIcon.Flatline, "Miss **3** levels in a row", true) { Levels = 3 };
+		new("FLATLINER", TrophyTier.Common, UiIcon.Flatline, "Miss **3** levels in a row", true)
+		{
+			CountsOnPlaylists = true, Levels = 3
+		};
 
 	public static readonly TrophyKind StayHydrated = new("STAY HYDRATED!", TrophyTier.Common, UiIcon.Droplet,
-		"Take an ATH Pause of **30s|time** or more", true) { Needs = settings => settings.PauseAllowed };
+		"Take an ATH Pause of **30s|time** or more", true)
+	{
+		CountsOnPlaylists = true, Needs = settings => settings.PauseAllowed
+	};
 
 	public static readonly TrophyKind OwnMap = new("I WAS THERE WHEN IT WAS WRITTEN", TrophyTier.Uncommon, UiIcon.Pencil,
 		"Get one of your own levels in a hunt on fully random levels", true)
@@ -264,7 +280,10 @@ public static class TrophyCatalog
 	};
 
 	public static readonly TrophyKind Stubborn = new("STUBBORN", TrophyTier.Uncommon, UiIcon.Angry,
-		"Miss a target after **25** attempts or more", true) { Needs = settings => HasAttempts(settings, 25) };
+		"Miss a target after **25** attempts or more", true)
+	{
+		CountsOnPlaylists = true, Needs = settings => HasAttempts(settings, 25)
+	};
 
 	public static readonly TrophyKind Haunted =
 		new("HAUNTED", TrophyTier.Uncommon, UiIcon.Moon, "Miss **2** levels by the same author", true) { Levels = 2 };
@@ -293,27 +312,32 @@ public static class TrophyCatalog
 	public static readonly TrophyKind RunnerUp =
 		new("RUNNER-UP", TrophyTier.Common, UiIcon.Award, "Leave a level with a Consolation Skip", true)
 		{
-			Needs = settings => settings.HasSkipMedal
+			CountsOnPlaylists = true, Needs = settings => settings.HasSkipMedal
 		};
 
 	public static readonly TrophyKind TimeSink =
-		new("TIME SINK", TrophyTier.Common, UiIcon.Hourglass, "Spend **5 min|time** or more on one level", true);
+		new("TIME SINK", TrophyTier.Common, UiIcon.Hourglass, "Spend **5 min|time** or more on one level", true)
+		{
+			CountsOnPlaylists = true
+		};
 
 	public static readonly TrophyKind SkipHappy =
 		new("SKIP HAPPY", TrophyTier.Common, UiIcon.Skip, "Pay for **3** skips in one hunt", true)
 		{
-			Place = TrophyPlace.Singleplayer, Levels = 3, Needs = settings => settings.SkipsCost
+			CountsOnPlaylists = true, Place = TrophyPlace.Singleplayer, Levels = 3, Needs = settings => settings.SkipsCost
 		};
 
 	public static readonly TrophyKind WrittenOff =
 		new("WRITTEN OFF", TrophyTier.Common, UiIcon.Trash, "Write a level off as broken", true)
 		{
-			Place = TrophyPlace.Singleplayer
+			CountsOnPlaylists = true, Place = TrophyPlace.Singleplayer
 		};
 
-	public static readonly TrophyKind Crashes = new("CRASH TEST DUMMY", TrophyTier.Common, UiIcon.Cone, "Crash", true);
+	public static readonly TrophyKind Crashes =
+		new("CRASH TEST DUMMY", TrophyTier.Common, UiIcon.Cone, "Crash", true) { CountsOnPlaylists = true };
 
-	public static readonly TrophyKind Wheels = new("WHEEL COLLECTOR", TrophyTier.Common, UiIcon.Wheel, "Lose a wheel", true);
+	public static readonly TrophyKind Wheels =
+		new("WHEEL COLLECTOR", TrophyTier.Common, UiIcon.Wheel, "Lose a wheel", true) { CountsOnPlaylists = true };
 
 	public static readonly TrophyKind FullHouse = new("FULL HOUSE", TrophyTier.Epic, UiIcon.Dice,
 		"Everyone in a lobby of **4** or more takes the same level", false)
@@ -521,12 +545,18 @@ public static class TrophyCatalog
 	/// <summary>Not where the lobby moves on before all 4 players of a small lobby can have the medal.</summary>
 	private static bool WaitsForEveryone(RunSettings settings)
 	{
-		if (settings.Advance != LevelAdvance.Quota)
+		return WaitsForSecond(settings) && (!settings.HasQuota || QuotaTakesFour(settings));
+	}
+
+	/// <summary>Whether a quota needs the medal of everyone in a lobby of 4.</summary>
+	private static bool QuotaTakesFour(RunSettings settings)
+	{
+		if (settings.QuotaPlayers > 0)
 		{
-			return WaitsForSecond(settings);
+			return settings.QuotaPlayers >= 4;
 		}
 
-		return settings.QuotaPlayers == 0 ? settings.QuotaPercent > 75 : settings.QuotaPlayers >= 4;
+		return settings.QuotaPercent > 75 || settings.QuotaLeast >= 4;
 	}
 
 	/// <summary>Not where the first medal already moves the lobby on.</summary>
@@ -536,6 +566,7 @@ public static class TrophyCatalog
 		{
 			LevelAdvance.SnipeWindow => settings.SnipeSeconds > 0,
 			LevelAdvance.Quota => settings.QuotaPlayers != 1,
+			LevelAdvance.SnipeOrQuota => settings.SnipeSeconds > 0 && settings.QuotaPlayers != 1,
 			_ => true
 		};
 	}

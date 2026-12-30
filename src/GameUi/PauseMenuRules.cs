@@ -76,7 +76,8 @@ public class PauseMenuRules : IZeepGUIDrawer
 		try
 		{
 			Read(menu.ActiveRun);
-			DrawInFont(gui, room);
+			UiTheme.Read(gui);
+			Draw(gui, GameRects.OnScreen(gui, room, room.rect.min, room.rect.max));
 		}
 		catch (Exception e)
 		{
@@ -86,7 +87,7 @@ public class PauseMenuRules : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The rules as the menu opens. A player in someone else's lobby only knows them by the host's code.
+	///     The rules as the menu opens, with cards the ones on this level. A player in someone else's lobby only knows them by the host's code.
 	/// </summary>
 	private void Read(IHuntRun run)
 	{
@@ -99,9 +100,11 @@ public class PauseMenuRules : IZeepGUIDrawer
 		AthCtx ctx = run.Ctx;
 
 		_code = RunHudView.ForFrame(run)?.RuleCode;
-		_settings = SettingsOf(registry, ctx);
+		RunSettings hunt = SettingsOf(registry, ctx);
+
+		_settings = hunt.DealsCards ? ctx.LevelRules : hunt;
 		_rules = RuleRows.Shown(_settings);
-		_name = registry.Recognize(_settings)?.DisplayName ?? _customName;
+		_name = registry.Recognize(hunt)?.DisplayName ?? _customName;
 		_shownAt = Time.unscaledTime;
 		_shown = true;
 	}
@@ -114,21 +117,6 @@ public class PauseMenuRules : IZeepGUIDrawer
 		}
 
 		return registry.ParseCode(_code) ?? ctx.Settings;
-	}
-
-	private void DrawInFont(ImGui gui, RectTransform room)
-	{
-		UiTheme.Read(gui);
-		UiFont.Push(gui);
-
-		try
-		{
-			Draw(gui, GameRects.OnScreen(gui, room, room.rect.min, room.rect.max));
-		}
-		finally
-		{
-			UiFont.Pop(gui);
-		}
 	}
 
 	/// <summary>The card at the bottom of the room, as tall as its rules need.</summary>

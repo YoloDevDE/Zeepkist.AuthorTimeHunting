@@ -37,6 +37,10 @@ public class RunSettings
 	public static readonly HuntMedal[] PenaltyMedals =
 		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
 
+	private const string _randomTarget = "Random Medal";
+
+	private const string _randomTargetLabel = "Targets";
+
 	private static readonly Random _random = new();
 
 	public int DurationMs { get; set; }
@@ -106,6 +110,23 @@ public class RunSettings
 	/// <summary>The medal somebody already has on the levels of <see cref="LevelPool.Beaten" />.</summary>
 	public HuntMedal BeatenMedal { get; set; } = HuntMedal.Apex;
 
+	/// <summary>Whether a pool of random levels has the game's own adventure levels in it too.</summary>
+	public bool AdventureLevels { get; set; }
+
+	/// <summary>The fewest records a random level may have on GTR, where one player can have several. 0 is any number.</summary>
+	public int LeastRecords { get; set; }
+
+	/// <summary>The most records a random level may have on GTR. 0 is any number.</summary>
+	public int MostRecords { get; set; }
+
+	/// <summary>The setup's <see cref="LeavesOutDriven" />, which a switch to multiplayer leaves alone.</summary>
+	public bool NewLevelsOnly { get; set; }
+
+	/// <summary>The shortest and the longest author time of a random level, in seconds. 0 is no bound. Only cards set them.</summary>
+	public int LeastAuthorSeconds { get; set; }
+
+	public int MostAuthorSeconds { get; set; }
+
 	/// <summary>Whether the attempt the clock runs out on may still be finished, or the hunt ends on the spot.</summary>
 	public bool Overtime { get; set; } = true;
 
@@ -117,6 +138,18 @@ public class RunSettings
 
 	/// <summary>The setup's <see cref="AttemptLimit" />, which a switch to multiplayer leaves alone.</summary>
 	public int AttemptsPerLevel { get; set; }
+
+	/// <summary>The setup's <see cref="LevelLimitMinutes" />, which a switch to multiplayer leaves alone.</summary>
+	public int MinutesPerLevel { get; set; }
+
+	/// <summary>The setup's <see cref="LifeCount" />, which a switch to multiplayer leaves alone.</summary>
+	public int Lives { get; set; }
+
+	/// <summary>The setup's <see cref="HuntsRandomTargets" />, which a switch to multiplayer leaves alone.</summary>
+	public bool RandomTargets { get; set; }
+
+	/// <summary>The setup's <see cref="DealsCards" />, which a switch to multiplayer leaves alone.</summary>
+	public bool Cards { get; set; }
 
 	/// <summary>Whether ATH Pause may stop the clock. Off for a hunt without any break.</summary>
 	public bool PauseAllowed { get; set; } = true;
@@ -149,6 +182,51 @@ public class RunSettings
 	/// <summary>Multiplayer only: how many players with the medal make the quota. 0 counts <see cref="QuotaPercent" /> instead.</summary>
 	public int QuotaPlayers { get; set; }
 
+	/// <summary>Multiplayer only: the fewest players a quota by share needs, so a small lobby waits for more than its share.</summary>
+	public int QuotaLeast { get; set; }
+
+	/// <summary>Multiplayer only: whether the lobby can vote a level away.</summary>
+	public bool VoteSkip { get; set; } = true;
+
+	/// <summary>Whether a vote skip still works once the first medal has started the snipe window.</summary>
+	public bool VoteSkipInSnipe { get; set; }
+
+	/// <summary>Whether a vote skip works while leaving the level costs time.</summary>
+	public bool VoteSkipForPenalty { get; set; } = true;
+
+	/// <summary>How many minutes a level runs before a vote skip works. 0 is at once.</summary>
+	public int VoteSkipMinutes { get; set; }
+
+	/// <summary>Whether the first medal on a level starts a countdown.</summary>
+	public bool HasSnipe => Advance is LevelAdvance.SnipeWindow or LevelAdvance.SnipeOrQuota;
+
+	/// <summary>Whether enough medals on a level move the lobby on.</summary>
+	public bool HasQuota => Advance is LevelAdvance.Quota or LevelAdvance.SnipeOrQuota;
+
+	/// <summary>The pool of the levels ATH draws. What it draws behind a playlist can be any level.</summary>
+	public LevelPool DrawPool => RandomPlaylist ? Pool : LevelPool.Any;
+
+	/// <summary>Whether the random levels can have records at all, so their number says something.</summary>
+	public bool HasRecordRange => RandomPlaylist && Pool != LevelPool.NoRecords;
+
+	/// <summary>Whether the random levels leave out the ones the player has a record on. Never in multiplayer.</summary>
+	public bool LeavesOutDriven => HasRecordRange && !Multiplayer && NewLevelsOnly;
+
+	/// <summary>Whether only GTR's records tell which random levels fit.</summary>
+	public bool FiltersByRecords => LeavesOutDriven || (HasRecordRange && (LeastRecords > 0 || MostRecords > 0));
+
+	/// <summary>Whether the adventure levels are mixed into the random ones. All of them have more records than any limit.</summary>
+	public bool MixesAdventure => HasRecordRange && AdventureLevels && MostRecords == 0;
+
+	/// <summary>Whether the hunt goes on with drawn levels once its playlist is through.</summary>
+	public bool DrawsAfterPlaylist => !RandomPlaylist && PlaylistEnd is PlaylistEnd.RandomLevels or PlaylistEnd.AdventureLevels;
+
+	/// <summary>Whether levels of the playlist come up again once it is through, which no hunt without repeats can do.</summary>
+	public bool RepeatsPlaylist => !RandomPlaylist && PlaylistEnd is PlaylistEnd.StartOver or PlaylistEnd.Missed;
+
+	/// <summary>Whether every level ATH draws is an adventure level.</summary>
+	public bool DrawsOnlyAdventure => !RandomPlaylist && PlaylistEnd == PlaylistEnd.AdventureLevels;
+
 	/// <summary>Whether the goal depends on the records GTR has, and a level can be without it.</summary>
 	public bool HuntsRecord => IsRecordMedal(Goal);
 
@@ -161,21 +239,48 @@ public class RunSettings
 	public bool LeavesOutUnrecorded =>
 		WithoutRecord == WithoutRecord.SkipLevel && MayLackRecord && !(RandomPlaylist && Pool == LevelPool.NoRecords);
 
+	/// <summary>The record medal every level of the pool has, or null when none is asked for.</summary>
+	private HuntMedal? NeededRecord => LeavesOutUnrecorded ? Goal : null;
+
 	/// <summary>Whether any finish takes a level nobody has a record on: it sets the world record the hunt is after.</summary>
 	public bool AnyTimeSetsRecord =>
 		WithoutRecord == WithoutRecord.AnyTime && Goal == HuntMedal.WorldRecord && MayLackRecord;
 
-	/// <summary>The slowest medal that can take a level of the hunt.</summary>
-	public HuntMedal EasiestGoal => AnyTimeSetsRecord ? HuntMedal.AnyTime : Goal;
+	/// <summary>Whether every level has a medal of its own as its target, drawn from its times. Never in multiplayer.</summary>
+	public bool HuntsRandomTargets => !Multiplayer && RandomTargets;
+
+	/// <summary>Whether every level ends with a pick of cards that change the next ones. Never in multiplayer.</summary>
+	public bool DealsCards => !Multiplayer && Cards;
+
+	/// <summary>The slowest medal that can take a level of the hunt. Cards can bring it down.</summary>
+	public HuntMedal EasiestGoal
+	{
+		get
+		{
+			if (HuntsRandomTargets || DealsCards)
+			{
+				return HuntMedal.Bronze;
+			}
+
+			return AnyTimeSetsRecord ? HuntMedal.AnyTime : Goal;
+		}
+	}
 
 	/// <summary>Whether the rules need a time only GTR's records give.</summary>
-	public bool NeedsRecordTimes => HuntsRecord || (Timed && TargetBonusMs > 0 && IsRecordMedal(BonusMedal));
+	public bool NeedsRecordTimes =>
+		HuntsRandomTargets || HuntsRecord || (Timed && TargetBonusMs > 0 && IsRecordMedal(BonusMedal));
 
 	/// <summary>Whether the run has a clock at all. Without one it only ends when the playlist does, or by hand.</summary>
 	public bool Timed => DurationMs > 0;
 
 	/// <summary>How many attempts a level gives before it is lost and skipped. 0 is no limit, as always in multiplayer.</summary>
 	public int AttemptLimit => Multiplayer ? 0 : AttemptsPerLevel;
+
+	/// <summary>How many minutes a level gives before it is lost and skipped. 0 is no limit, as always in multiplayer.</summary>
+	public int LevelLimitMinutes => Multiplayer ? 0 : MinutesPerLevel;
+
+	/// <summary>How many levels can be lost before the hunt ends. 0 is no limit, as always in multiplayer.</summary>
+	public int LifeCount => Multiplayer ? 0 : Lives;
 
 	/// <summary>Whether a skip can take time off the clock. Without a clock or a penalty every skip is free.</summary>
 	public bool SkipsCost => Timed && (PenaltyTimeMs > 0 || PenaltyExtra != PenaltyExtra.None);
@@ -195,9 +300,9 @@ public class RunSettings
 	/// <summary>Whether a medal under the goal lets a level be skipped for free.</summary>
 	public bool HasSkipMedal => SkipMedal != Goal;
 
-	public string GoalName => NameOf(Goal);
+	public string GoalName => HuntsRandomTargets ? _randomTarget : NameOf(Goal);
 
-	public string GoalLabel => LabelOf(Goal);
+	public string GoalLabel => HuntsRandomTargets ? _randomTargetLabel : LabelOf(Goal);
 
 	public string SkipName => NameOf(SkipMedal);
 
@@ -211,17 +316,46 @@ public class RunSettings
 		return copy;
 	}
 
-	/// <summary>A copy for a run about to start: a shuffled playlist gets its order for this run here.</summary>
+	/// <summary>
+	///     A copy for a run about to start: a shuffled playlist gets its order for this run here, and without repeats each
+	///     level stays in it once.
+	/// </summary>
 	public RunSettings ForNewRun()
 	{
 		RunSettings copy = Copy();
+
+		if (RejectDuplicateLevels && !RepeatsPlaylist)
+		{
+			copy.Playlist = Playlist.GroupBy(level => level.UID).Select(copies => copies.First()).ToList();
+		}
 
 		if (!ShufflePlaylist)
 		{
 			return copy;
 		}
 
-		copy.Playlist = Playlist.OrderBy(_ => _random.Next()).ToList();
+		copy.Playlist = copy.Playlist.OrderBy(_ => _random.Next()).ToList();
+
+		return copy;
+	}
+
+	/// <summary>
+	///     The rules as they are on one level: a hunt for random targets gets the level's own there, always the same one.
+	///     <paramref name="drawn" /> is what the level pool knows of the level, or null.
+	/// </summary>
+	public RunSettings On(string levelUid, LevelItem drawn)
+	{
+		return HuntsRandomTargets ? WithGoal(RandomGoal(levelUid ?? "", drawn)) : this;
+	}
+
+	/// <summary>A copy that hunts one medal on every level. The time gain follows it, unless it was on another one.</summary>
+	public RunSettings WithGoal(HuntMedal goal)
+	{
+		RunSettings copy = Copy();
+
+		copy.RandomTargets = false;
+		copy.BonusMedal = BonusMedal == Goal ? goal : BonusMedal;
+		copy.Goal = goal;
 
 		return copy;
 	}
@@ -282,6 +416,25 @@ public class RunSettings
 	public bool SameRules(RunSettings other)
 	{
 		return RuleCode.Of(this) == RuleCode.Of(other);
+	}
+
+	/// <summary>Whether both rules draw their random levels from the same pool, so a level drawn under one fits the other.</summary>
+	public bool DrawsLike(RunSettings other)
+	{
+		return LeastRecords == other.LeastRecords && MostRecords == other.MostRecords
+		                                          && LeastAuthorSeconds == other.LeastAuthorSeconds
+		                                          && MostAuthorSeconds == other.MostAuthorSeconds
+		                                          && NeedsRecordTimes == other.NeedsRecordTimes
+		                                          && NeededRecord == other.NeededRecord;
+	}
+
+	/// <summary>One of the medals the level has a time for. Its UID picks it, so asking twice gives the same.</summary>
+	private static HuntMedal RandomGoal(string levelUid, LevelItem drawn)
+	{
+		List<HuntMedal> medals = Ladder.Where(medal => medal != HuntMedal.AnyTime)
+			.Where(medal => !IsRecordMedal(medal) || drawn?.TimeOf(medal) > 0f).ToList();
+
+		return medals[levelUid.Sum(letter => letter) % medals.Count];
 	}
 
 	/// <summary>Whether any finish on the level sets the world record. Not when GTR could not be asked for its records.</summary>

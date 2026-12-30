@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
@@ -126,7 +127,7 @@ public class AthController : StateMachineBase, IHuntRun
 		return NextLevelView.From(this);
 	}
 
-	/// <summary>The Break Screen while the run is on, back to the run during a break.</summary>
+	/// <summary>A break while the run is on, back to the race during one.</summary>
 	public void TogglePause()
 	{
 		if (Ctx.IsPaused)
@@ -138,8 +139,38 @@ public class AthController : StateMachineBase, IHuntRun
 		PauseRun();
 	}
 
+	/// <summary>
+	///     The next level under the rules its cards give it. Where no level fits them, one under the hunt's own rules is
+	///     better than none.
+	/// </summary>
+	public async Task<OnlineZeeplevel> DrawNextLevelAsync()
+	{
+		RunSettings rules = Ctx.NextRules;
+
+		RandomLevels.Follow(rules);
+
+		try
+		{
+			return await RandomLevels.DrawRandomLevelAsync();
+		}
+		catch (Exception ex) when (!rules.DrawsLike(Ctx.Settings))
+		{
+			Logger.LogWarning($"AthController: No level fits the cards, drawing any the hunt allows: {ex.Message}");
+			RandomLevels.Follow(Ctx.Settings);
+
+			return await RandomLevels.DrawRandomLevelAsync();
+		}
+	}
+
+	/// <summary>A hunt with cards deals them before it leaves the level.</summary>
 	public async void SkipLevel()
 	{
+		if (Ctx.Settings.DealsCards && CurrentState is StateAthPlayingLevel { Phase: AthPlayingController playing })
+		{
+			playing.LeaveLevel();
+			return;
+		}
+
 		try
 		{
 			await Services.Playlist.SkipLevel();
@@ -152,8 +183,8 @@ public class AthController : StateMachineBase, IHuntRun
 	}
 
 	/// <summary>
-	///     Stops the clock and puts the Break Screen up, with the game held in photo mode behind it so the level
-	///     cannot be driven or finished during the break. The pause menu comes over it if it has the hunt's buttons.
+	///     Stops the clock and opens the game's pause menu over the level's picture, with the game held in photo mode
+	///     behind it so the level cannot be driven or finished during the break.
 	/// </summary>
 	public void PauseRun()
 	{
@@ -162,7 +193,7 @@ public class AthController : StateMachineBase, IHuntRun
 			return;
 		}
 
-		if (!Ctx.Settings.PauseAllowed)
+		if (!Ctx.LevelRules.PauseAllowed)
 		{
 			RunMessage.Show("No Pause Allowed", Color.Style.Status.Negative);
 			return;
@@ -178,17 +209,11 @@ public class AthController : StateMachineBase, IHuntRun
 		Ctx.CurrentLevel?.PauseTiming();
 		Services.RunOverlay.Visible = false;
 		Services.LevelCard.Visible = false;
+		Services.Menu.Visible = false;
 		Services.PhotoLock.Hold();
-		Services.Break.Show(this);
 		RunHudView.Clear();
 		Logger.LogInfo("AthStateMachine: Run paused.");
-
-		if (!Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value)
-		{
-			return;
-		}
-
-		Services.PauseMenu.OpenOverBreak();
+		Services.Break.Show(this);
 	}
 
 	/// <summary>Ends the break. Leaving photo mode restarts the level, so the run goes on with a fresh attempt.</summary>
@@ -229,6 +254,19 @@ public class AthController : StateMachineBase, IHuntRun
 
 		Services.Recap.Show(this, Report(), !Ctx.RecapShown);
 		Ctx.RecapShown = true;
+	}
+
+	/// <summary>Ends the hunt at once while a level is played, else before the next one, and shows its recap.</summary>
+	public void EndEarly()
+	{
+		Ctx.EndedEarly = true;
+
+		if (CurrentState is not StateAthPlayingLevel playing)
+		{
+			return;
+		}
+
+		playing.Phase.RunOut();
 	}
 
 	private RunReportView Report()
@@ -365,10 +403,10 @@ public class AthController : StateMachineBase, IHuntRun
 		Ctx.CurrentLevel?.RegisterCatHit();
 	}
 
-	/// <summary>Another mod put a level into a random hunt: the run goes on, but it is invalid. Devmode may add levels.</summary>
+	/// <summary>Another mod put a level between the drawn ones: the run goes on, but it is invalid. Devmode may add levels.</summary>
 	private void OnForeignLevelFound(OnlineZeeplevel level)
 	{
-		if (Ctx.Invalid || Ctx.IsOver || !Ctx.Settings.RandomPlaylist || Developer.Developer.On)
+		if (Ctx.Invalid || Ctx.IsOver || !Ctx.DrawsLevels || Developer.Developer.On)
 		{
 			return;
 		}

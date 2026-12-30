@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.States.Ath.States;
 using AuthorTimeHunting.Util;
 
@@ -33,7 +34,32 @@ public class AthPlayingController : AthPhaseController
 
 	public override StateBase FinalState { get; }
 
-	/// <summary>Asks for the next level, once it is in the playlist. Asking twice would skip two levels.</summary>
+	/// <summary>
+	///     The player gives the level up, or is done with one already taken. Not before its round starts: only then is
+	///     the next level on its way.
+	/// </summary>
+	public void LeaveLevel()
+	{
+		if (MovingOn || CurrentState is StateAthWaitingForFirstRun)
+		{
+			return;
+		}
+
+		Ath.ResumeRun();
+
+		if (CurrentState is StateAthAuthorTaken)
+		{
+			MoveOn();
+			return;
+		}
+
+		TransitionTo(new StateAthLevelLost(this));
+	}
+
+	/// <summary>
+	///     Asks for the next level, once it is in the playlist and the hunt has dealt its cards. Asking twice would skip
+	///     two levels.
+	/// </summary>
 	public async void MoveOn()
 	{
 		if (MovingOn)
@@ -48,6 +74,13 @@ public class AthPlayingController : AthPhaseController
 			await NextLevel;
 
 			if (IsOver)
+			{
+				return;
+			}
+
+			await new CardDealer(Ath).DealAsync();
+
+			if (IsOver || !Ath.IsTimerRunning)
 			{
 				return;
 			}

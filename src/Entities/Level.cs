@@ -79,6 +79,7 @@ public class Level
 		BronzeTime = saved.BronzeTime;
 		TargetTime = saved.TargetTime;
 		SkipTime = saved.SkipTime;
+		Goal = saved.Goal;
 		BonusTime = saved.BonusTime > 0d ? saved.BonusTime : saved.TargetTime;
 		Attempt = saved.Attempts;
 		LaterFinishes = saved.LaterFinishes;
@@ -132,6 +133,9 @@ public class Level
 
 	/// <summary>What the hunt is after on this level: the author time, or the world record, apex or expert time.</summary>
 	public double TargetTime { get; }
+
+	/// <summary>The medal the target time belongs to.</summary>
+	public HuntMedal Goal { get; set; } = HuntMedal.Author;
 
 	/// <summary>The medal one below the target: gold in an author hunt. It is what earns a free skip.</summary>
 	public double SkipTime { get; }

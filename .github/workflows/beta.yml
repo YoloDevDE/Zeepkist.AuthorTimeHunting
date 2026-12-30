@@ -1,0 +1,95 @@
+name: Beta
+
+# Pushing a `beta-*` tag, like `beta-2.20.0`, puts that build on the beta project on mod.io, live at once. The real mod
+# page is never touched: that is what `v*` tags and release.yml are for.
+#
+# The version comes from the tag's name and beats the MinVerVersionOverride in Directory.Build.props. Keep it below the
+# released version: BepInEx loads the highest one, so whoever has both installed keeps playing the release.
+on:
+  push:
+    tags: [ 'beta-*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  beta:
+    runs-on: windows-latest
+
+    env:
+      PROJECT: AuthorTimeHunting
+      MODIO_TOKEN: ${{ secrets.MODIO_BETA_TOKEN }}
+      MODIO_BETA_MOD_ID: ${{ vars.MODIO_BETA_MOD_ID }}
+      MODIO_RELEASE_MOD_ID: ${{ vars.MODIO_MOD_ID }}
+      MODIO_API: https://g-3213.modapi.io/v1/games/3213/mods/${{ vars.MODIO_BETA_MOD_ID }}/files
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the settings and the version
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "$MODIO_TOKEN" ] || [ -z "$MODIO_BETA_MOD_ID" ]; then
+            echo "::error::MODIO_BETA_TOKEN (secret) or MODIO_BETA_MOD_ID (variable) is missing"
+            exit 1
+          fi
+          if [ "$MODIO_BETA_MOD_ID" = "$MODIO_RELEASE_MOD_ID" ]; then
+            echo "::error::MODIO_BETA_MOD_ID is the real mod, not the beta project"
+            exit 1
+          fi
+          version="${GITHUB_REF_NAME#beta-}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$GITHUB_REF_NAME' is not a beta tag like beta-2.20.0"
+            exit 1
+          fi
+          status=$(curl -sS -o files.json -w '%{http_code}' \
+            -H "Authorization: Bearer $MODIO_TOKEN" -H "Accept: application/json" "$MODIO_API?_limit=100")
+          if [ "$status" != "200" ]; then
+            echo "::error::mod.io returned $status - 401 means the token is wrong or expired"
+            cat files.json
+            exit 1
+          fi
+          if grep -qF "\"version\":\"$version\"" files.json; then
+            echo "::error::The beta project already has a file for version $version"
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build
+        shell: bash
+        run: dotnet build -c Release "-p:MinVerVersionOverride=$VERSION"
+
+      # The DLL and PDB sit flat in the zip: the game's mod loader creates the folder itself.
+      - name: Package
+        shell: pwsh
+        run: |
+          $dll = "bin/Release/net472/$env:PROJECT.dll"
+          $built = [Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path $dll)).FileVersion
+          if ($built -ne "$env:VERSION.0") { throw "The DLL says $built, the tag says $env:VERSION" }
+          Compress-Archive -Path $dll, "bin/Release/net472/$env:PROJECT.pdb" -DestinationPath "$env:PROJECT-$env:VERSION.zip"
+
+      - name: Upload to the beta project
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip="$PROJECT-$VERSION.zip"
+          status=$(curl -sS -o upload.json -w '%{http_code}' -X POST \
+            -H "Authorization: Bearer $MODIO_TOKEN" -H "Accept: application/json" \
+            -F "filedata=@$zip" \
+            --form-string "version=$VERSION" \
+            --form-string "changelog=Test build $VERSION from commit ${GITHUB_SHA:0:7}." \
+            --form-string "filehash=$(md5sum "$zip" | cut -d' ' -f1)" \
+            --form-string "active=true" \
+            "$MODIO_API")
+          if [ "$status" != "201" ] && [ "$status" != "200" ]; then
+            echo "::error::mod.io upload failed with $status"
+            cat upload.json
+            exit 1
+          fi
+          echo "Uploaded $zip to the beta project"

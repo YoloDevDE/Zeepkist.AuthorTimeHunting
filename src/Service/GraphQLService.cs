@@ -20,6 +20,11 @@ public class GraphQLService
 
 	private const int _maxAuthorTime = 180;
 
+	/// <summary>How many levels each half of a search asks for, and how many different ones it shows.</summary>
+	private const int _searchSize = 40;
+
+	private const int _searchShown = 10;
+
 	/// <summary>The backend only calculates apex and expert medals once a level has enough records.</summary>
 	private const int _minRecordsForMedals = 10;
 
@@ -61,16 +66,16 @@ public class GraphQLService
 	/// </summary>
 	public async Task<List<LevelItem>> GetRandomLevelsAsync(RunSettings rules)
 	{
-		List<LevelItem> fetched = await GetRandomLevelsAsync(RecordBounds(rules));
+		List<LevelItem> fetched = await GetRandomLevelsAsync($"{TimeBounds(rules)} {RecordBounds(rules)}");
 
 		if (fetched == null)
 		{
 			return null;
 		}
 
-		List<LevelItem> levels = fetched.Where(Huntable).ToList();
+		List<LevelItem> levels = await WithoutDrivenAsync(rules, fetched.Where(Huntable).ToList());
 
-		if (rules.Pool is LevelPool.Any or LevelPool.NoRecords && !rules.NeedsRecordTimes)
+		if (rules.DrawPool is LevelPool.Any or LevelPool.NoRecords && !rules.NeedsRecordTimes)
 		{
 			return levels;
 		}
@@ -78,9 +83,59 @@ public class GraphQLService
 		await AddRecordTimesAsync(levels);
 
 		List<LevelItem> kept = levels.Where(level => Keeps(rules, level)).ToList();
-		Logger.LogDebug($"{kept.Count} of {levels.Count} levels fit the pool {rules.Pool}.");
+		Logger.LogDebug($"{kept.Count} of {levels.Count} levels fit the pool {rules.DrawPool}.");
 
 		return kept;
+	}
+
+	/// <summary>The adventure levels that fit the pool, by the same measure as the random ones. Empty when GTR has no answer.</summary>
+	public async Task<List<LevelItem>> GetAdventureLevelsAsync(RunSettings rules)
+	{
+		List<LevelItem> levels = await GetLevelsAsync(AdventureLevels.Uids());
+
+		return await WithoutDrivenAsync(rules, levels.Where(level => level.WorkshopId == 0 && Huntable(level))
+			.Where(level => level.ValidationTimeAuthor >= rules.LeastAuthorSeconds
+			                && level.ValidationTimeAuthor <= MostAuthorSeconds(rules) && Keeps(rules, level)).ToList());
+	}
+
+	/// <summary>
+	///     Levels by their name, the ones that start with <paramref name="name" /> before those that only have it
+	///     somewhere. Each level once, however often it was uploaded. Null when GTR has no answer.
+	/// </summary>
+	public async Task<List<LevelItem>> SearchLevelsAsync(string name)
+	{
+		GraphQLRequest query = new()
+		{
+			Query = $$$"""
+			           query SearchLevels($name: String!) {
+			             starts: levelItems(filter: {name: {startsWithInsensitive: $name}, deleted: {equalTo: false}},
+			               first: {{{_searchSize}}}, orderBy: NAME_ASC) { nodes { ...found } }
+			             others: levelItems(filter: {name: {includesInsensitive: $name}, deleted: {equalTo: false}},
+			               first: {{{_searchSize}}}, orderBy: NAME_ASC) { nodes { ...found } }
+			           }
+			           fragment found on LevelItem { name fileUid fileAuthor workshopId validationTimeAuthor }
+			           """,
+			Variables = new { name }
+		};
+
+		try
+		{
+			GraphQLResponse<JObject> response = await _graphQLClient.SendQueryAsync<JObject>(query).ConfigureAwait(false);
+
+			if (response.Errors == null || !response.Errors.Any())
+			{
+				return response.Data.SelectTokens("$.*.nodes[*]").GroupBy(node => node.Value<string>("fileUid"))
+					.Select(copies => FoundLevel(copies.First())).Take(_searchShown).ToList();
+			}
+
+			Logger.LogError($"GraphQL level search failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"GraphQLService: Could not search for '{name}': {e.Message}");
+		}
+
+		return null;
 	}
 
 	/// <summary>
@@ -253,20 +308,83 @@ public class GraphQLService
 		return times.Count == _bigThree.Length ? times : new Dictionary<string, float>();
 	}
 
-	/// <summary>The fewest records a level needs for the pool and, when levels without it are left out, for the goal.</summary>
+	/// <summary>The levels without the ones the player has a record on, where the rules leave those out.</summary>
+	private async Task<List<LevelItem>> WithoutDrivenAsync(RunSettings rules, List<LevelItem> levels)
+	{
+		if (!rules.LeavesOutDriven || !SteamClient.IsValid)
+		{
+			return levels;
+		}
+
+		HashSet<int> driven = await DrivenAsync(levels);
+		Logger.LogDebug($"{driven.Count} of {levels.Count} levels have a record of the player and are left out.");
+
+		return levels.Where(level => !driven.Contains(level.LevelId)).ToList();
+	}
+
+	/// <summary>The level ids of those levels the player has a record on. None when GTR has no answer.</summary>
+	private async Task<HashSet<int>> DrivenAsync(List<LevelItem> levels)
+	{
+		GraphQLRequest query = new()
+		{
+			Query = """
+			        query GetDriven($ids: [Int!], $you: BigInt) {
+			          levels(filter: {id: {in: $ids}, personalBestGlobals: {some: {user: {steamId: {equalTo: $you}}}}}) {
+			            nodes { id }
+			          }
+			        }
+			        """,
+			Variables = new
+			{
+				ids = levels.Select(level => level.LevelId).Distinct().ToArray(), you = SteamClient.SteamId.Value.ToString()
+			}
+		};
+
+		GraphQLResponse<JObject> response = await _graphQLClient.SendQueryAsync<JObject>(query).ConfigureAwait(false);
+
+		if (response.Errors != null && response.Errors.Any())
+		{
+			Logger.LogError($"GraphQL own records failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
+			return [];
+		}
+
+		return [.. response.Data.SelectTokens("levels.nodes[*].id").Select(id => id.Value<int>())];
+	}
+
+	private static string TimeBounds(RunSettings rules)
+	{
+		return $"pMinAuthorTime: {rules.LeastAuthorSeconds} pMaxAuthorTime: {MostAuthorSeconds(rules)}";
+	}
+
+	private static int MostAuthorSeconds(RunSettings rules)
+	{
+		return rules.MostAuthorSeconds > 0 ? rules.MostAuthorSeconds : _maxAuthorTime;
+	}
+
+	/// <summary>
+	///     How many records a level needs for the pool, for the number the rules ask for and, when levels without it are
+	///     left out, for the goal. The most never falls under the fewest.
+	/// </summary>
 	private static string RecordBounds(RunSettings rules)
 	{
-		if (rules.Pool == LevelPool.NoRecords)
+		if (rules.DrawPool == LevelPool.NoRecords)
 		{
 			return "pMaxRecords: 0";
 		}
 
-		int pool = rules.Pool == LevelPool.Beaten ? RecordsFor(rules.BeatenMedal) : 0;
+		int pool = rules.DrawPool == LevelPool.Beaten ? RecordsFor(rules.BeatenMedal) : 0;
 		int goal = rules.LeavesOutUnrecorded ? RecordsFor(rules.Goal) : 0;
-		int unbeaten = rules.Pool == LevelPool.Unbeaten ? 1 : 0;
-		int least = Math.Max(Math.Max(pool, goal), unbeaten);
+		int unbeaten = rules.DrawPool == LevelPool.Unbeaten ? 1 : 0;
+		int asked = rules.HasRecordRange ? rules.LeastRecords : 0;
+		int least = Math.Max(Math.Max(pool, goal), Math.Max(unbeaten, asked));
+		string bounds = least > 0 ? $"pMinRecords: {least}" : "";
 
-		return least > 0 ? $"pMinRecords: {least}" : "";
+		if (!rules.HasRecordRange || rules.MostRecords == 0)
+		{
+			return bounds;
+		}
+
+		return $"{bounds} pMaxRecords: {Math.Max(rules.MostRecords, least)}";
 	}
 
 	/// <summary>How many records a level needs before the medal can be on it.</summary>
@@ -282,7 +400,7 @@ public class GraphQLService
 			return false;
 		}
 
-		return rules.Pool switch
+		return rules.DrawPool switch
 		{
 			LevelPool.Unbeaten => Unbeaten(level, level.TimeOf(rules.UnbeatenMedal)),
 			LevelPool.Beaten => level.WorldRecordTime > 0f && level.WorldRecordTime <= level.TimeOf(rules.BeatenMedal),
@@ -304,19 +422,18 @@ public class GraphQLService
 		return level.ValidationTimeAuthor > 0f && level.ValidationTimeGold >= level.ValidationTimeAuthor;
 	}
 
-	private async Task<List<LevelItem>> GetRandomLevelsAsync(string recordBounds)
+	private async Task<List<LevelItem>> GetRandomLevelsAsync(string bounds)
 	{
 		try
 		{
-			Logger.LogDebug($"Fetching {_batchSize} random levels with max author time of {_maxAuthorTime} seconds.");
+			Logger.LogDebug($"Fetching {_batchSize} random levels with {bounds}.");
 			GraphQLRequest query = new()
 			{
 				Query = $$$"""
 				           query GetRandomLevel {
 				             zRtm(
-				               pMaxAuthorTime: {{{_maxAuthorTime}}}
 				               pSampleSize: {{{_batchSize}}}
-				               {{{recordBounds}}}
+				               {{{bounds}}}
 				               filter: {deleted: {equalTo: false}, amountFinishes: {notEqualTo: 0}}
 				               first: {{{_batchSize}}}
 				             ) {
@@ -338,7 +455,6 @@ public class GraphQLService
 				           """
 			};
 			GraphQLResponse<Root> response = await _graphQLClient.SendQueryAsync<Root>(query).ConfigureAwait(false);
-			Logger.LogDebug($"Fetched random levels with max author time of {_maxAuthorTime} seconds.");
 
 			if (response.Errors != null && response.Errors.Any())
 			{
@@ -458,6 +574,18 @@ public class GraphQLService
 	private static JToken WithMedals(IEnumerable<JToken> copies)
 	{
 		return copies.FirstOrDefault(copy => (copy.Value<float?>("validationTimeApex") ?? 0f) > 0f) ?? copies.First();
+	}
+
+	private static LevelItem FoundLevel(JToken node)
+	{
+		return new LevelItem
+		{
+			Name = node.Value<string>("name"),
+			FileUid = node.Value<string>("fileUid"),
+			FileAuthor = node.Value<string>("fileAuthor"),
+			WorkshopId = ParseId(node.Value<string>("workshopId")),
+			ValidationTimeAuthor = node.Value<float?>("validationTimeAuthor") ?? 0f
+		};
 	}
 
 	private static LevelItem LevelOf(IEnumerable<JToken> copies)

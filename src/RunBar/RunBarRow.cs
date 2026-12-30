@@ -12,7 +12,7 @@ namespace AuthorTimeHunting.RunBar;
 /// <summary>
 ///     The Hunt Bar's Horizontal layout: one band along the screen's top or bottom edge, the timeline along its edge, and
 ///     on it the medals, the clock, Skip and Broken side by side, the clock in the middle. Under the clock, away from
-///     the edge, a tab holds the rule code, and the Hunt Controls slide out in it.
+///     the edge, a tab holds the rule code, and the Hunt Controls slide out in it; a message slides out over it.
 /// </summary>
 public class RunBarRow
 {
@@ -52,7 +52,7 @@ public class RunBarRow
 		float reveal, Color32 author)
 	{
 		float height = BodyHeight(gui);
-		float tab = TabSize(gui, view, UiMotion.Ease(reveal)).y;
+		float tab = TabSize(gui, view, UiMotion.Ease(reveal)).y + MessageDrawer.Height(gui);
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui, view), height + tab, height);
 		Color32 back = RunBarBand.Back(gui);
 		ImStyleWindow previous = gui.Style.Window;
@@ -112,6 +112,7 @@ public class RunBarRow
 
 		ImRect clock = DrawSections(gui, content, view, author);
 
+		DrawMessage(gui, body, clock, TabSize(gui, view, UiMotion.Ease(reveal)).x, bottom, back);
 		DrawTab(gui, body, clock, run, view, bottom, reveal, back);
 	}
 
@@ -148,6 +149,28 @@ public class RunBarRow
 	}
 
 	/// <summary>
+	///     A message sliding out of the band under the clock, over the tab: never narrower than it, and round where it
+	///     is wider.
+	/// </summary>
+	private static void DrawMessage(ImGui gui, ImRect body, ImRect clock, float tab, bool bottom, Color32 back)
+	{
+		float height = MessageDrawer.Height(gui);
+		float radius = RunBarBand.Radius(gui);
+		float width = Mathf.Max(MessageDrawer.Width(gui, body.W - radius * 2f), tab);
+		float outer = width > tab ? radius : 0f;
+		ImRect drawer = new(clock.Center.x - width * 0.5f, bottom ? body.Top : body.Y - height, width, height);
+		ImRectRadius corners = bottom ? new ImRectRadius(outer, outer) : new ImRectRadius(0f, 0f, outer, outer);
+
+		if (height <= 0f)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(drawer, back, corners);
+		MessageDrawer.Draw(gui, drawer, bottom);
+	}
+
+	/// <summary>
 	///     The tab under the clock - over it at the bottom of the screen: the rule code along its outer edge, and the
 	///     controls between it and the band as far as they are out.
 	/// </summary>
@@ -157,8 +180,10 @@ public class RunBarRow
 		float ease = UiMotion.Ease(reveal);
 		float radius = RunBarBand.Radius(gui);
 		float code = CodeSize(gui, view, ease).y;
+		float message = MessageDrawer.Height(gui);
 		Vector2 size = TabSize(gui, view, ease);
-		ImRect tab = new(clock.Center.x - size.x * 0.5f, bottom ? body.Top : body.Y - size.y, size.x, size.y);
+		ImRect tab = new(clock.Center.x - size.x * 0.5f, bottom ? body.Top + message : body.Y - message - size.y, size.x,
+			size.y);
 		ImRectRadius corners = bottom ? new ImRectRadius(radius, radius) : new ImRectRadius(0f, 0f, radius, radius);
 
 		if (size.y <= 0f)

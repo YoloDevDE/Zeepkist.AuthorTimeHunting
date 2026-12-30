@@ -48,6 +48,9 @@ public class CommunityMessage
 	/// <summary>Opens a chat line about the level or a message without the hidden block, unseen, so the mod can tell them.</summary>
 	public const string LevelChatMark = _hiddenOpen + _hiddenClose;
 
+	/// <summary>What a direct connection says when the host has no hunt, or none any more.</summary>
+	public const string NoHunt = _hiddenOpen + " No hunt" + _hiddenClose;
+
 	/// <summary>Ends the hunt's plain text in the hidden block, before what only a client's mod needs.</summary>
 	private const string _dataEnd = " || ";
 
@@ -75,6 +78,9 @@ public class CommunityMessage
 	/// <summary>Opens the hunt's rule code in the hidden part.</summary>
 	private const string _codeMark = "Code ";
 
+	/// <summary>The mark of a level the lobby cannot vote away right now.</summary>
+	private const string _votesClosedMark = "NoVotes";
+
 	/// <summary>Opens what only a new host needs in the hidden part.</summary>
 	private const string _progressMark = "Progress ";
 
@@ -83,6 +89,9 @@ public class CommunityMessage
 
 	/// <summary>Opens the time the skips cost in the hidden part, which ATH 3.1.0 did not write.</summary>
 	private const string _lostMark = "Lost ";
+
+	/// <summary>Marks a hunt that ended because its clock ran out in the hidden part.</summary>
+	private const string _timeoutMark = "Timeout";
 
 	/// <summary>Stands for a countdown that does not run.</summary>
 	private const int _noTime = -1;
@@ -190,6 +199,9 @@ public class CommunityMessage
 	/// <summary>How many players a quota needs with the medal before the next level; 0 without a quota. Only drawn.</summary>
 	public int QuotaNeed { get; set; }
 
+	/// <summary>Whether the hunt holds the lobby's vote skip off right now.</summary>
+	public bool VotesClosed { get; set; }
+
 	/// <summary>Every player with medals, by Steam id. The game's championship points drift from them.</summary>
 	public Dictionary<ulong, int> Medals { get; set; } = new();
 
@@ -261,6 +273,9 @@ public class CommunityMessage
 
 	public bool IsOver => Result != null;
 
+	/// <summary>The hunt is over because its clock ran out.</summary>
+	public bool RanOutOfTime { get; set; }
+
 	/// <summary>
 	///     Whether <paramref name="text" /> is a Community Hunt's message, without reading it: the game runs every
 	///     server message through its word filter before it shows it, which may change what a read needs.
@@ -329,7 +344,7 @@ public class CommunityMessage
 		{
 			return WithHidden(WithSkip(Parse(parts), hiddenParts[0]), hiddenParts);
 		}
-		catch (FormatException e)
+		catch (Exception e) when (e is FormatException or OverflowException or ArgumentException)
 		{
 			Logger.LogWarning($"CommunityMessage: Could not read '{text}': {e.Message}");
 
@@ -675,7 +690,8 @@ public class CommunityMessage
 	/// <summary>What stands behind the points, each with its mark.</summary>
 	private string ExtrasPart()
 	{
-		return $"{TeamsPart()}{PlaylistPart()}{InvalidPart()}{CodePart()}{ProgressPart()}{TimesPart()}{LostPart()}{NextPart()}";
+		return $"{TeamsPart()}{PlaylistPart()}{InvalidPart()}{VotesPart()}{CodePart()}{ProgressPart()}{TimesPart()}"
+		       + $"{LostPart()}{TimeoutPart()}{NextPart()}";
 	}
 
 	/// <summary>"7656119...:3:1": each player's Steam id, medals and firsts.</summary>
@@ -725,6 +741,11 @@ public class CommunityMessage
 		return Invalid ? _separator + _invalidMark : "";
 	}
 
+	private string VotesPart()
+	{
+		return VotesClosed ? _separator + _votesClosedMark : "";
+	}
+
 	private string CodePart()
 	{
 		return RuleCode == null ? "" : _separator + _codeMark + RuleCode;
@@ -744,6 +765,11 @@ public class CommunityMessage
 	private string LostPart()
 	{
 		return LostMs == null ? "" : _separator + _lostMark + LostMs.Value.ToString(CultureInfo.InvariantCulture);
+	}
+
+	private string TimeoutPart()
+	{
+		return RanOutOfTime ? _separator + _timeoutMark : "";
 	}
 
 	private static string Milliseconds(TimeSpan? time)
@@ -847,6 +873,8 @@ public class CommunityMessage
 
 		message.FixedPlaylist = marks.Contains(_playlistMark);
 		message.Invalid = marks.Contains(_invalidMark);
+		message.RanOutOfTime = marks.Contains(_timeoutMark);
+		message.VotesClosed = marks.Contains(_votesClosedMark);
 		message.RuleCode = marks.FirstOrDefault(part => part.StartsWith(_codeMark))?.Substring(_codeMark.Length);
 		message.Progress = progress == null ? null : HuntProgress.Read(progress.Substring(_progressMark.Length));
 		message.LostMs = lost == null ? null : int.Parse(lost.Substring(_lostMark.Length), CultureInfo.InvariantCulture);

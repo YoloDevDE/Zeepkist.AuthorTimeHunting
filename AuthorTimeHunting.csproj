@@ -35,9 +35,9 @@
                           Condition="Exists('assets\media\tutorial-pause-menu.png')"/>
     </ItemGroup>
 
-    <!-- The menu's font: Barlow Semi Condensed, SIL Open Font License (see assets/fonts/OFL.txt). -->
+    <!-- ATH's font: Barlow Semi Condensed SemiBold, SIL Open Font License (see assets/fonts/OFL.txt). -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\fonts\BarlowSemiCondensed-Medium.ttf" LogicalName="AuthorTimeHunting.MenuFont.ttf"/>
+        <EmbeddedResource Include="assets\fonts\BarlowSemiCondensed-SemiBold.ttf" LogicalName="AuthorTimeHunting.MenuFont.ttf"/>
     </ItemGroup>
 
     <!-- The game's secret medal, given by its developer. ATH shows it for the world record. -->
@@ -66,6 +66,7 @@
         <EmbeddedResource Include="assets\prompts\keyboard_backspace.png" LogicalName="AuthorTimeHunting.Prompts.Backspace.png"/>
         <EmbeddedResource Include="assets\prompts\keyboard_arrows_horizontal.png" LogicalName="AuthorTimeHunting.Prompts.Arrows.png"/>
         <EmbeddedResource Include="assets\prompts\mouse_left.png" LogicalName="AuthorTimeHunting.Prompts.Click.png"/>
+        <EmbeddedResource Include="assets\prompts\mouse_right.png" LogicalName="AuthorTimeHunting.Prompts.RightClick.png"/>
         <EmbeddedResource Include="assets\prompts\mouse_scroll_vertical.png" LogicalName="AuthorTimeHunting.Prompts.Wheel.png"/>
         <EmbeddedResource Include="assets\prompts\xbox_stick_l.png" LogicalName="AuthorTimeHunting.Prompts.XboxStickLeft.png"/>
         <EmbeddedResource Include="assets\prompts\xbox_stick_r_vertical.png" LogicalName="AuthorTimeHunting.Prompts.XboxStickRight.png"/>

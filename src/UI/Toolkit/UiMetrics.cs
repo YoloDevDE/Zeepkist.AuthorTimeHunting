@@ -34,6 +34,12 @@ public static class UiMetrics
 		return Mathf.Clamp(gui.Canvas.SafeScreenRect.W * fraction, low, high);
 	}
 
+	/// <summary>How wide the column in a window is: a hair narrower than its room, so it never scrolls sideways.</summary>
+	public static float ColumnWidth(ImGui gui)
+	{
+		return gui.GetLayoutWidth() - 1f;
+	}
+
 	public static float LabelWidth(float rowWidth)
 	{
 		return Mathf.Clamp(rowWidth * 0.45f, 80f, 240f);

@@ -8,6 +8,7 @@ using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 
@@ -29,6 +30,8 @@ public class RunHudView
 	private const double _lowSeconds = 60d;
 
 	private const int _secondMs = 1000;
+
+	private const int _minuteMs = 60000;
 
 	private static int _frame = -1;
 
@@ -52,6 +55,9 @@ public class RunHudView
 
 	/// <summary>Whether the player can only vote to skip a level: a guest in a Community Hunt.</summary>
 	public bool Votes { get; private set; }
+
+	/// <summary>Whether the rules hold the vote skip off right now, as in a snipe window.</summary>
+	public bool VotesClosed { get; private set; }
 
 	public string SkipLabel => Votes ? "Vote Skip" : "Skip";
 
@@ -106,6 +112,14 @@ public class RunHudView
 	public int AuthorMedals { get; private set; }
 	public int GoldMedals { get; private set; }
 	public int Penalties { get; private set; }
+
+	/// <summary>How many more levels can be lost, or null in a hunt without lives.</summary>
+	public int? LivesLeft { get; private set; }
+
+	/// <summary>What stands behind the medals: the lives left where the hunt has any, else the penalties so far.</summary>
+	public int LossCount => LivesLeft ?? Penalties;
+
+	public UiIcon LossIcon => LivesLeft == null ? UiIcon.Skull : UiIcon.Heart;
 
 	public string LevelName { get; private set; }
 
@@ -173,11 +187,12 @@ public class RunHudView
 
 		if (level == null)
 		{
-			return Waiting(ctx, run.RuleCode, ctx.GetClockTime(), ctx.GetBudget(), ctx.Settings.Timed, true);
+			return Waiting(ctx, run.RuleCode, ctx.GetHudTime(), ctx.GetBudget(),
+				ctx.Settings.Timed || ctx.CountsLevelDown, true);
 		}
 
 		bool paused = ctx.IsPaused;
-		double clock = ctx.GetClockTime().TotalMilliseconds - Unsettled(ctx, level);
+		double clock = ctx.GetHudTime().TotalMilliseconds - Unsettled(ctx, level);
 		double budget = ctx.GetBudget() - level.TimeBonusMs;
 
 		bool running = !paused && level.IsTiming;
@@ -191,12 +206,12 @@ public class RunHudView
 			DrivingLastAttempt = run.IsDrivingLastAttempt,
 			HasLevel = true,
 			Controls = true,
-			PauseAllowed = ctx.Settings.PauseAllowed,
+			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = paused,
 			Overtime = ctx.Overtime,
 			Over = ctx.IsOver,
 			Running = running,
-			Timed = ctx.Settings.Timed,
+			Timed = ctx.Settings.Timed || ctx.CountsLevelDown,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock)),
 			TimeColour = timeColour,
 			Timeline = BuildTimeline(ctx, budget, timeColour),
@@ -204,20 +219,21 @@ public class RunHudView
 			AuthorMedals = ctx.AuthorMedals - UnsettledCount(ctx, level, LevelStatus.Target),
 			GoldMedals = ctx.GoldMedals - UnsettledCount(ctx, level, LevelStatus.Second),
 			Penalties = ctx.Penalties - UnsettledCount(ctx, level, LevelStatus.Failed),
+			LivesLeft = LivesOf(ctx, UnsettledCount(ctx, level, LevelStatus.Failed)),
 			NextSkip = NextSkipLabel(skip, PenaltyMsOf(level, ctx.PenaltyTimeInMilliseconds), ctx.IsOver),
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
 			Warning = WarningOf(ctx),
-			Attempts = ctx.Settings.AttemptsText(level.Attempt),
-			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
+			Attempts = ctx.LevelRules.AttemptsText(level.Attempt),
+			LevelDuration = LevelTimeOf(ctx, level),
 			LevelName = level.Name,
 			Author = level.Author,
 			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
-			TargetName = ctx.Settings.GoalName,
+			TargetName = ctx.LevelRules.GoalName,
 			SkipTime = TimeFormatter.FormatTime(level.SkipTime),
-			SkipName = ctx.Settings.SkipName,
-			Goal = ctx.Settings.Goal,
-			SkipMedal = ctx.Settings.SkipMedal,
+			SkipName = ctx.LevelRules.SkipName,
+			Goal = ctx.LevelRules.Goal,
+			SkipMedal = ctx.LevelRules.SkipMedal,
 			Released = ReleasedOf(run, level),
 			ReleasedAgo = ReleasedAgoOf(run, level),
 			SkipOwned = level.SecondAcquired,
@@ -262,7 +278,8 @@ public class RunHudView
 			HasLevel = true,
 			Controls = controls,
 			Votes = !controls,
-			PauseAllowed = ctx.Settings.PauseAllowed,
+			VotesClosed = message.VotesClosed,
+			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = message.Paused,
 			Overtime = message.Overtime,
 			Over = message.IsOver,
@@ -278,7 +295,7 @@ public class RunHudView
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
 			Warning = CommunityWarning(message, clock, snipe),
-			Attempts = ctx.Settings.AttemptsText(level.Attempt),
+			Attempts = ctx.LevelRules.AttemptsText(level.Attempt),
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
 			LevelName = level.Name,
 			Author = level.Author,
@@ -291,6 +308,21 @@ public class RunHudView
 			SkipOwned = level.SecondAcquired,
 			TargetOwned = level.TargetAcquired || level.TakenByTeam
 		};
+	}
+
+	/// <summary>The time spent on the level, and how much there is if it is limited: "02:10 of 05:00".</summary>
+	private static string LevelTimeOf(AthCtx ctx, Level level)
+	{
+		string spent = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds);
+		int minutes = ctx.LevelRules.LevelLimitMinutes;
+
+		return minutes == 0 ? spent : $"{spent} of {TimeFormatter.FormatDuration(minutes * _minuteMs)}";
+	}
+
+	/// <summary>The lives left, with <paramref name="unsettled" /> lost ones held back, or null in a hunt without lives.</summary>
+	private static int? LivesOf(AthCtx ctx, int unsettled)
+	{
+		return ctx.Settings.LifeCount == 0 ? null : ctx.LivesLeft + unsettled;
 	}
 
 	private static string ReleasedOf(AthController run, Level level)
@@ -350,7 +382,7 @@ public class RunHudView
 		RunHudView view = Preview();
 		Level level = ctx.CurrentLevel;
 
-		view.Attempts = ctx.Settings.AttemptsText(1);
+		view.Attempts = ctx.LevelRules.AttemptsText(1);
 
 		if (level != null)
 		{
@@ -422,7 +454,7 @@ public class RunHudView
 	/// <summary>The level's time gain in place of "Free", once it is earned and the clock's cap left at least a second of it.</summary>
 	private void GainOnSkip(AthCtx ctx, Level level)
 	{
-		bool costs = NextSkipKind == SkipKind.Penalty || NextSkipKind == SkipKind.EndsRun;
+		bool costs = NextSkipKind is SkipKind.Penalty or SkipKind.EndsRun or SkipKind.Life;
 
 		if (costs || !ctx.Settings.Timed || level.TimeBonusMs < _secondMs)
 		{
@@ -451,14 +483,15 @@ public class RunHudView
 		{
 			RuleCode = ruleCode,
 			Controls = controls,
-			PauseAllowed = ctx.Settings.PauseAllowed,
+			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Timed = timed,
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
 			TimeColour = Color.Style.Text.Muted,
+			LivesLeft = LivesOf(ctx, 0),
 			Minute = MinuteOf(budget),
 			NextSkip = _placeholder,
 			SkipCostColour = Color.Style.Text.Muted,
-			Attempts = ctx.Settings.AttemptsText(0),
+			Attempts = ctx.LevelRules.AttemptsText(0),
 			LevelDuration = _placeholder,
 			LevelName = _placeholder,
 			Author = _placeholder,
@@ -578,7 +611,7 @@ public class RunHudView
 			return Color.Style.Text.Muted;
 		}
 
-		if (ctx.IsTimeRunningLow)
+		if (ctx.IsTimeRunningLow || (ctx.CountsLevelDown && ctx.LevelClock.RunsLow))
 		{
 			return Color.Style.Status.Danger;
 		}
@@ -635,12 +668,17 @@ public class RunHudView
 			return SkipKind.Gold;
 		}
 
-		if (!ctx.Settings.SkipsCost || ctx.AvaiableFreeSkips > 0)
+		if (ctx.NextSkipIsFree)
 		{
 			return SkipKind.FreeSkip;
 		}
 
-		return ctx.IsTimeRunningLow ? SkipKind.EndsRun : SkipKind.Penalty;
+		if (ctx.IsTimeRunningLow || ctx.OnLastLife)
+		{
+			return SkipKind.EndsRun;
+		}
+
+		return ctx.Settings.SkipsCost ? SkipKind.Penalty : SkipKind.Life;
 	}
 
 	/// <summary>What the penalty took once the level was left by one, else what it would take now.</summary>
@@ -656,6 +694,7 @@ public class RunHudView
 		{
 			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(penaltyMs),
 			SkipKind.EndsRun => over ? "Hunt over" : "Ends hunt",
+			SkipKind.Life => "-1 Life",
 			_ => "Free"
 		};
 	}

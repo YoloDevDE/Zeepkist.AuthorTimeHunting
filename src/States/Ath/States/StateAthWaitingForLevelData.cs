@@ -122,11 +122,12 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 		return true;
 	}
 
-	/// <summary>Only random levels are rejected as duplicates: a playlist decides itself what comes again.</summary>
+	/// <summary>Only a hunt that draws levels rejects a duplicate: a playlist decides itself what comes again.</summary>
 	private bool IsDuplicateLevel(Level level)
 	{
 		RunSettings settings = AthController.Ctx.Settings;
 
-		return settings.RandomPlaylist && settings.RejectDuplicateLevels && AthController.Ctx.Levels.Contains(level);
+		return (settings.RandomPlaylist || settings.DrawsAfterPlaylist) && settings.RejectDuplicateLevels
+		                                                                && AthController.Ctx.Levels.Contains(level);
 	}
 }

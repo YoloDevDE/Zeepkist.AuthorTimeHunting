@@ -7,5 +7,8 @@ public enum UiHotkey
 	Shoulders,
 
 	/// <summary>Y on the controller. The keyboard and the mouse have a button on the screen instead.</summary>
-	Y
+	Y,
+
+	/// <summary>Y on the controller or a right click: edits the row.</summary>
+	Edit
 }

@@ -296,12 +296,12 @@ public class CommunityController : StateMachineBase
 	}
 
 	/// <summary>
-	///     Another mod or player put a level into a random hunt: it goes on, but it is invalid, and the server message
+	///     Another mod or player put a level between the drawn ones: it goes on, but it is invalid, and the server message
 	///     tells everyone. Devmode may add levels.
 	/// </summary>
 	private void OnForeignLevelFound(OnlineZeeplevel level)
 	{
-		if (Ctx.Invalid || !Ctx.Settings.RandomPlaylist || Developer.Developer.On)
+		if (Ctx.Invalid || !Ctx.DrawsNext || Developer.Developer.On)
 		{
 			return;
 		}

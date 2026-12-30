@@ -92,7 +92,7 @@ public static class ColorExtensions
 		{
 			Default = light ? new Color32(28, 30, 34, 255) : new Color32(230, 230, 230, 255);
 			Strong = light ? new Color32(10, 10, 12, 255) : new Color32(255, 255, 255, 255);
-			Muted = light ? new Color32(80, 80, 80, 255) : new Color32(153, 153, 153, 255);
+			Muted = light ? new Color32(64, 64, 64, 255) : new Color32(172, 172, 172, 255);
 			Section = light ? new Color32(150, 75, 10, 255) : new Color32(255, 212, 166, 255);
 			Command = light ? new Color32(15, 115, 25, 255) : new Color32(122, 255, 122, 255);
 			LevelName = light ? new Color32(0, 90, 150, 255) : new Color32(100, 210, 255, 255);
@@ -137,7 +137,7 @@ public static class ColorExtensions
 		public StatusColors(bool light)
 		{
 			Good = light ? new Color32(30, 120, 30, 255) : new Color32(66, 179, 54, 255);
-			Warning = light ? new Color32(125, 100, 0, 255) : new Color32(179, 179, 0, 255);
+			Warning = light ? new Color32(120, 80, 0, 255) : new Color32(179, 179, 0, 255);
 			Positive = light ? new Color32(15, 120, 35, 255) : new Color32(80, 228, 81, 255);
 			Negative = light ? new Color32(155, 100, 0, 255) : new Color32(237, 178, 39, 255);
 			Bad = light ? new Color32(185, 30, 30, 255) : new Color32(255, 90, 90, 255);
@@ -205,19 +205,19 @@ public static class ColorExtensions
 		public SurfaceColors(bool light)
 		{
 			Panel = light ? new Color32(244, 245, 248, 230) : new Color32(12, 14, 18, 214);
-			Track = light ? new Color32(0, 0, 0, 30) : new Color32(255, 255, 255, 38);
+			Track = light ? new Color32(0, 0, 0, 44) : new Color32(255, 255, 255, 38);
 			Segment = light ? new Color32(0, 0, 0, 12) : new Color32(255, 255, 255, 12);
 			Backdrop = light ? new Color32(236, 238, 242, 242) : new Color32(8, 9, 12, 242);
 			Veil = light ? new Color32(236, 238, 242, 176) : new Color32(8, 9, 12, 176);
 			Shade = light ? new Color32(236, 238, 242, 208) : new Color32(8, 9, 12, 208);
 			Dim = light ? new Color32(236, 238, 242, 130) : new Color32(8, 9, 12, 130);
 			Pattern = light ? new Color32(0, 0, 0, 18) : new Color32(255, 255, 255, 14);
-			Tile = light ? new Color32(0, 0, 0, 20) : new Color32(255, 255, 255, 20);
-			TileHovered = light ? new Color32(0, 0, 0, 44) : new Color32(255, 255, 255, 48);
+			Tile = light ? new Color32(0, 0, 0, 30) : new Color32(255, 255, 255, 20);
+			TileHovered = light ? new Color32(0, 0, 0, 56) : new Color32(255, 255, 255, 48);
 			Button = light ? new Color32(226, 229, 235, 255) : new Color32(30, 33, 40, 255);
 			ButtonHovered = light ? new Color32(210, 214, 222, 255) : new Color32(46, 50, 60, 255);
 			ButtonPressed = light ? new Color32(192, 197, 206, 255) : new Color32(20, 22, 27, 255);
-			Outline = light ? new Color32(0, 0, 0, 60) : new Color32(255, 255, 255, 40);
+			Outline = light ? new Color32(0, 0, 0, 84) : new Color32(255, 255, 255, 40);
 			Unlit = light ? new Color32(190, 190, 190, 255) : new Color32(64, 64, 64, 255);
 		}
 

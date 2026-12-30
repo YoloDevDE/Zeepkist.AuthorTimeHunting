@@ -47,7 +47,7 @@ public class PlaylistLock
 
 	private static bool IsRandomHunt(AthCtx ctx)
 	{
-		return ctx != null && !ctx.IsOver && ctx.Settings.RandomPlaylist;
+		return ctx != null && !ctx.IsOver && ctx.DrawsLevels;
 	}
 
 	private static void SetListButtons(PlaylistMenu menu, bool disabled)

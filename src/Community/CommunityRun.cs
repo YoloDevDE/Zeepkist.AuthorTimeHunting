@@ -80,8 +80,8 @@ public class CommunityRun : IHuntRun
 	/// <summary>The level a round has started on, or null between two levels: an attempt runs on it.</summary>
 	private string _roundUid;
 
-	/// <summary>The player stopped the hunt they host before its end.</summary>
-	private bool _stoppedEarly;
+	/// <summary>The hunt ended because its clock ran out, as the host said.</summary>
+	private bool _ranOutOfTime;
 
 	/// <summary>The player became the lobby's host and takes the hunt over once a level is raced.</summary>
 	private bool _takesOver;
@@ -209,7 +209,6 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
-		_stoppedEarly = !Ctx.IsOver;
 		_services.LevelSummary.Hide();
 		Follow(message);
 		ShowRecap();
@@ -278,7 +277,7 @@ public class CommunityRun : IHuntRun
 
 	private RunReportView Report()
 	{
-		return _report ?? RunReportView.From(Ctx, RunArchive.PlayerName()).WithEnding(!_stoppedEarly)
+		return _report ?? RunReportView.From(Ctx, RunArchive.PlayerName()).WithEnding(_ranOutOfTime)
 			.WithRules(_gamemode, null, false, null);
 	}
 
@@ -395,7 +394,7 @@ public class CommunityRun : IHuntRun
 		_left = null;
 		_report = null;
 		_noted = null;
-		_stoppedEarly = false;
+		_ranOutOfTime = false;
 		_pausedSince = null;
 		_lobbyId = GameStateObserver.LobbyId;
 		_gamemode = NameOf(message);
@@ -707,10 +706,11 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
+		_ranOutOfTime = message.RanOutOfTime;
 		Ctx.CarriedLobby = HasMostMedals(message);
 		Ctx.NewBest = RunArchive.BeatsHistory(Ctx, _ruleCode, _services.History.Records);
 		_report = Report();
-		RunArchive.SaveLobby(_services, Ctx, _gamemode, _ruleCode, false, !_stoppedEarly);
+		RunArchive.SaveLobby(_services, Ctx, _gamemode, _ruleCode, false, _ranOutOfTime);
 		_services.Sounds.RunOver();
 	}
 

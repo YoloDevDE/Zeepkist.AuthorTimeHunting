@@ -15,6 +15,9 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// </summary>
 public static class UiWidgets
 {
+	/// <summary>How big a heading is, as a multiple of the theme's text.</summary>
+	public const float HeadingSize = 0.95f;
+
 	/// <summary>How far a card's outline reaches past the card: its 2 px offset and its widest stroke.</summary>
 	private const float _outlineRoom = 4f;
 
@@ -367,7 +370,7 @@ public static class UiWidgets
 
 	public static void Heading(ImGui gui, ImRect rect, string text)
 	{
-		UiText.Draw(gui, text, Color.Style.Text.Section, rect, gui.Style.Layout.TextSize * 0.85f, 0f);
+		UiText.Draw(gui, text, Color.Style.Text.Section, rect, gui.Style.Layout.TextSize * HeadingSize, 0f);
 	}
 
 	/// <summary>A hairline across the layout with room above and below it, so what follows reads as its own section.</summary>

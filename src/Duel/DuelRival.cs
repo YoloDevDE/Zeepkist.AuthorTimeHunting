@@ -1,0 +1,144 @@
+using System;
+using AuthorTimeHunting.Link;
+using AuthorTimeHunting.Util;
+using Steamworks;
+using Steamworks.Data;
+using UnityEngine;
+using Logger = AuthorTimeHunting.Util.Logger;
+
+namespace AuthorTimeHunting.Duel;
+
+/// <summary>
+///     Another player of the duel: their score, and the player's own line to them. What they say comes in through the
+///     <see cref="DuelSocket" />, so everyone's part is the same however many play.
+/// </summary>
+public class DuelRival(ulong steamId, string name)
+{
+	private const float _retrySeconds = 3f;
+
+	private LinkConnection _line;
+
+	/// <summary>What goes out first on every new connection. Null until there is something to say.</summary>
+	private DuelMessage _opening;
+
+	private float _retryAt;
+
+	public ulong SteamId { get; } = steamId;
+
+	public string Name { get; } = name;
+
+	public DuelScore Score { get; set; } = new();
+
+	/// <summary>They gave up, or their connection stayed away too long.</summary>
+	public bool Gone { get; set; }
+
+	/// <summary>When their last message came in.</summary>
+	public float HeardAt { get; set; } = Time.unscaledTime;
+
+	/// <summary>Whether the opening is out on the connection as it stands.</summary>
+	public bool IsReached { get; private set; }
+
+	/// <summary>Says <paramref name="opening" /> first on every connection from now on, and makes one if there is none.</summary>
+	public void Call(int port, DuelMessage opening)
+	{
+		_opening = opening;
+
+		if (_line != null)
+		{
+			return;
+		}
+
+		Connect(port);
+	}
+
+	/// <summary>
+	///     Keeps the line up, and connects anew after a while when it is lost. Gives the reason they hung up for, or null
+	///     when they did not.
+	/// </summary>
+	public DuelEnd? Tick(int port)
+	{
+		if (_opening == null || Gone)
+		{
+			return null;
+		}
+
+		if (_line == null)
+		{
+			Reconnect(port);
+			return null;
+		}
+
+		if (_line.Lost)
+		{
+			return Drop();
+		}
+
+		if (_line.Connected && !IsReached)
+		{
+			IsReached = true;
+			Send(_opening);
+		}
+
+		return null;
+	}
+
+	public void Send(DuelMessage message)
+	{
+		if (!IsReached)
+		{
+			return;
+		}
+
+		Result result = _line.Connection.SendMessage(message.Write());
+
+		if (result != Result.OK)
+		{
+			Logger.LogDebug($"DuelRival: A {message.Kind} to {SteamId} did not go out: {result}.");
+		}
+	}
+
+	/// <summary>Ends the line for good. What was sent before still arrives.</summary>
+	public void HangUp(DuelEnd reason)
+	{
+		_line?.Close(true, (int)reason, reason.ToString());
+		_line = null;
+		_opening = null;
+		IsReached = false;
+	}
+
+	private DuelEnd Drop()
+	{
+		DuelEnd reason = (DuelEnd)(int)_line.ConnectionInfo.EndReason;
+
+		_line = null;
+		IsReached = false;
+		_retryAt = Time.unscaledTime + _retrySeconds;
+
+		return reason;
+	}
+
+	private void Reconnect(int port)
+	{
+		if (Time.unscaledTime < _retryAt)
+		{
+			return;
+		}
+
+		Connect(port);
+	}
+
+	private void Connect(int port)
+	{
+		_retryAt = Time.unscaledTime + _retrySeconds;
+
+		try
+		{
+			_line = SteamNetworkingSockets.ConnectRelay<LinkConnection>(SteamId, port);
+			Logger.LogInfo($"DuelRival: Connecting to {SteamId}.");
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"DuelRival: Steam made no connection to {SteamId}: {e.Message}");
+		}
+	}
+}
