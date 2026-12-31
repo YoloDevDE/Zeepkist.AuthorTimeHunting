@@ -15,7 +15,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.Developer;
 
 /// <summary>
-///     A window for the mod's author, to move and to size by its corner: one trophy, the numbers behind it live, and a
+///     A window for Devmode, to move and to size by its corner: one trophy, the numbers behind it live, and a
 ///     check or a cross for each.
 /// </summary>
 public class TrophyDebugWindow : IZeepGUIDrawer

@@ -521,8 +521,7 @@ public class AthCtx
 		{
 			Logger.LogWarning($"AthCtx: The run was left on '{resumed.Name}' (UID {resumed.LevelUid}, workshop "
 			                  + $"{resumed.WorkshopId}), but UID {levelUid} loaded. It stays in the run as broken.");
-			resumed.LevelBroken = true;
-			resumed.AutoBroken = true;
+			resumed.WriteOff("The level did not load again");
 			Levels.Add(resumed);
 
 			return null;

@@ -4,6 +4,7 @@ using System.Linq;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Recap;
@@ -37,6 +38,11 @@ public class CommunityRun : IHuntRun
 
 	/// <summary>How long the note that someone took the level stays, in seconds.</summary>
 	private const float _takenNoteSeconds = 3f;
+
+	private const float _skipNoteSeconds = 4f;
+
+	/// <summary>How close to its end a level's time limit is what ended the level.</summary>
+	private static readonly TimeSpan _timeUp = TimeSpan.FromSeconds(1);
 
 	private readonly ModServices _services;
 
@@ -104,6 +110,9 @@ public class CommunityRun : IHuntRun
 	/// <summary>The code of the host's rules, or null until a message had it.</summary>
 	private string _ruleCode;
 
+	/// <summary>The host's rules out of that code, or null while they are not known.</summary>
+	private RunSettings _rules;
+
 	/// <summary>The level a guest last fetched ahead, so each is asked for once.</summary>
 	private string _fetchedUid;
 
@@ -122,6 +131,7 @@ public class CommunityRun : IHuntRun
 		PhotoModeApi.PhotoModeEntered += OnPhotoModeEntered;
 		PhotoModeApi.PhotoModeExited += OnPhotoModeExited;
 		services.Watch.NextAnnounced += services.LevelSummary.RefreshNext;
+		services.Votes.Counted += OnVoteCounted;
 		ZeepkistNetwork.MasterChanged += OnMasterChanged;
 		TickBehaviour.Create(nameof(CommunityRun), Update);
 	}
@@ -135,6 +145,9 @@ public class CommunityRun : IHuntRun
 	public bool IsDriving => Ctx?.CurrentLevel != null && !Ctx.IsOver && GameStateObserver.IsRacing
 	                         && Ctx.CurrentLevel.LevelUid == LevelApi.CurrentLevel?.UID;
 
+	/// <summary>Whether the Hunt Bar shows the votes to skip, in place of the game's own text.</summary>
+	public bool ShowsVotes => Ctx != null && !UiSwitch.Hidden && _services.RunOverlay.Footprint != Vector2.zero;
+
 	public LevelItem Drawn(string levelUid)
 	{
 		return null;
@@ -145,7 +158,10 @@ public class CommunityRun : IHuntRun
 		return RunHudView.FromCommunity(Ctx, _services.Watch, Hunt);
 	}
 
-	/// <summary>The clock of the player's own run never runs: the hunt's comes from its server message.</summary>
+	/// <summary>
+	///     The level just over with the lobby on it. The clock of the player's own run never runs: the hunt's comes from its
+	///     server message.
+	/// </summary>
 	public LevelSummaryView Summary()
 	{
 		CommunityMessage message = _services.Watch.Message;
@@ -163,7 +179,38 @@ public class CommunityRun : IHuntRun
 			clock -= TimeSpan.FromMilliseconds(Ctx.CurrentLevel.PenaltyMs);
 		}
 
-		return LevelSummaryView.FromCommunity(Ctx, message, clock, _penaltiesBefore);
+		LevelSummaryView view = LevelSummaryView.FromCommunity(Ctx, message, clock, _penaltiesBefore);
+
+		return view?.WithLobby(Lobby(message));
+	}
+
+	private LobbyLevelView Lobby(CommunityMessage message)
+	{
+		Level level = Ctx.CurrentLevel;
+
+		return new LobbyLevelView(ZeepkistNetwork.PlayerList.Select(player => RowOf(player, message, level)), level.TargetTime,
+			_rules, level.LevelBroken);
+	}
+
+	private LobbyRow RowOf(ZeepkistNetworkPlayer player, CommunityMessage message, Level level)
+	{
+		float best = Math.Max(0f, player.CurrentResult?.Time ?? 0f);
+		int finishes = _services.Finishes.CountOf(player.SteamID);
+		bool hasTarget = message.LevelMedalists.Contains(player.SteamID)
+		                 || (best > 0f && level.MedalFor(best) == LevelStatus.Target);
+
+		return new LobbyRow
+		{
+			Name = player.GetTaggedUsername(),
+			NameColour = player.IsLocal ? PlayerManager.Instance.GetChatColor() : player.chatColor,
+			IsLocal = player.IsLocal,
+			Best = best,
+			Medal = best > 0f ? level.FastestMedal(best) : null,
+			HasTarget = hasTarget,
+			IsFirst = message.LevelMedalists.FirstOrDefault() == player.SteamID,
+			SnipeLeft = _services.Snipes.LeftOf(player.SteamID),
+			Finishes = best > 0f ? Math.Max(1, finishes) : finishes
+		};
 	}
 
 	/// <summary>The host's message names the next level. While it does not yet, the lobby is asked.</summary>
@@ -174,10 +221,10 @@ public class CommunityRun : IHuntRun
 		return next == null ? NextLevelView.From(this) : next.WithRules(Ctx.Settings);
 	}
 
-	/// <summary>The host moves the lobby on. A guest votes for it, and the server counts the votes.</summary>
+	/// <summary>A vote, which the server counts. A host whose rules have no votes moves the lobby on alone.</summary>
 	public void SkipLevel()
 	{
-		if (Hunt == null)
+		if (Hunt == null || Hunt.SkipsByVote)
 		{
 			VoteSkip();
 			return;
@@ -245,10 +292,53 @@ public class CommunityRun : IHuntRun
 	}
 
 	/// <summary>The local player's vote to skip the level, as the game's own chat command.</summary>
-	public static void VoteSkip()
+	public void VoteSkip()
 	{
 		Logger.LogInfo("CommunityRun: Voting to skip the level.");
+		_services.Votes.NoteOwnVote();
 		ChatApi.SendMessage("/voteskip");
+	}
+
+	/// <summary>
+	///     Whether ATH takes a line the player typed instead of the server. The host's own skip becomes a vote; other
+	///     skips and changes to the votes would go past the hunt's rules.
+	/// </summary>
+	public bool CatchesTyped(string message)
+	{
+		TypedSkip typed = SkipCommands.Read(message);
+
+		if (typed == TypedSkip.Vote)
+		{
+			_services.Votes.NoteOwnVote();
+			return false;
+		}
+
+		if (typed == TypedSkip.None || Hunt == null || !Hunt.SkipsByVote || Ctx == null || Ctx.IsOver)
+		{
+			return false;
+		}
+
+		if (typed == TypedSkip.Other)
+		{
+			FrogNotification.Warn("ATH runs the Vote Skip in this hunt. Press Skip to vote", _skipNoteSeconds);
+			return true;
+		}
+
+		return Hunt.Racing && VotesInstead();
+	}
+
+	/// <summary>The host's typed skip as a vote, or why there is none right now.</summary>
+	private bool VotesInstead()
+	{
+		if (_services.Watch.Message?.VotesClosed == true)
+		{
+			FrogNotification.Warn("Nobody can skip this level right now", _skipNoteSeconds);
+			return true;
+		}
+
+		VoteSkip();
+
+		return true;
 	}
 
 	/// <summary>The settings a client can know: the goal and the free skip medal, and no clock of the player's own.</summary>
@@ -309,7 +399,9 @@ public class CommunityRun : IHuntRun
 		BeepClock(message);
 		NoteHalfTime(message);
 		BeepSnipe();
+		FollowVotes(message);
 		TakeOver(message);
+		MakeRoom();
 
 		if (!IsDriving)
 		{
@@ -317,6 +409,17 @@ public class CommunityRun : IHuntRun
 		}
 
 		AutoRespawn.Check(Ctx);
+	}
+
+	/// <summary>Every frame, as each level brings a new game HUD, also for someone who only watches.</summary>
+	private void MakeRoom()
+	{
+		if (Ctx.IsOver)
+		{
+			return;
+		}
+
+		GameHud.MakeRoom();
 	}
 
 	/// <summary>The host took the hunt down before the player's next respawn, which would have opened the recap.</summary>
@@ -386,6 +489,8 @@ public class CommunityRun : IHuntRun
 		{
 			SaveLeft();
 			_ruleCode = null;
+			_rules = null;
+			_levelNumber = 0;
 			_halfTimeMs = 0d;
 			_names.Clear();
 		}
@@ -442,6 +547,7 @@ public class CommunityRun : IHuntRun
 		if (_services.SoloRun == null)
 		{
 			_services.ShowHunt(null);
+			GameHud.Restore();
 		}
 	}
 
@@ -525,6 +631,7 @@ public class CommunityRun : IHuntRun
 		Ctx.IsOver = true;
 		Logger.LogInfo($"CommunityRun: The hunt is over with {message.TeamScore} for the lobby, {message.Result}.");
 		Ctx.CurrentLevel?.Stop();
+		GameHud.Restore();
 		Finish(message);
 	}
 
@@ -571,6 +678,7 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
+		_rules = rules;
 		Ctx.Settings.Pool = rules.Pool;
 		_halfTimeMs = rules.DurationMs / 2d;
 	}
@@ -649,16 +757,34 @@ public class CommunityRun : IHuntRun
 		return message.Golds > _goldsBefore ? SkipKind.Gold : SkipKind.None;
 	}
 
+	/// <summary>
+	///     The host wrote the level off. The round may have ended before word of it came, with the level taken for a
+	///     normal skip: that is undone, also on a Level Summary already open.
+	/// </summary>
 	private void NoteBroken()
 	{
-		if (_leftLevel == Ctx.CurrentLevel)
+		Level level = Ctx.CurrentLevel;
+
+		if (level.LevelBroken)
 		{
 			return;
 		}
 
-		_leftLevel = Ctx.CurrentLevel;
-		_leftLevel.LeftBy = SkipKind.FreeSkip;
+		_leftLevel = level;
+		level.MarkBroken("Marked by host");
+		_services.BrokenLevels.Add(level);
+		level.LeftBy = SkipKind.FreeSkip;
+		level.LobbySkip = LevelStatus.Unknown;
+		level.PenaltyMs = -1;
+		Logger.LogInfo($"CommunityRun: The host wrote '{level.Name}' off as broken.");
 		RunMessage.Show("Broken Skip", Color.Style.Status.Negative);
+
+		if (!_services.LevelSummary.Visible)
+		{
+			return;
+		}
+
+		_services.LevelSummary.Show(this);
 	}
 
 	/// <summary>The lobby left the level: what it cost, with the sound and the note of a singleplayer skip, once a level.</summary>
@@ -741,6 +867,7 @@ public class CommunityRun : IHuntRun
 
 		List<ulong> lobby = ZeepkistNetwork.PlayerList.Select(player => player.SteamID).ToList();
 		level.LobbySize = Math.Max(level.LobbySize, lobby.Count);
+		_services.Snipes.Follow(message.LevelMedalists, _services.Watch.Snipe);
 
 		if (message.LevelMedalists.Count == 0)
 		{
@@ -930,8 +1057,69 @@ public class CommunityRun : IHuntRun
 		_services.Sounds.SnipeTick();
 	}
 
+	private void OnVoteCounted()
+	{
+		if (Ctx == null || Ctx.IsOver)
+		{
+			return;
+		}
+
+		VoteMessage.Count(_services.Votes.Cast, _services.Votes.Needed);
+		_services.Sounds.VoteCast();
+	}
+
+	/// <summary>The votes go off the Hunt Bar once the server or the rules drop them.</summary>
+	private void FollowVotes(CommunityMessage message)
+	{
+		if (message.VotesClosed)
+		{
+			_services.Votes.Forget();
+		}
+
+		if (_services.Votes.Running)
+		{
+			return;
+		}
+
+		VoteMessage.Withdraw();
+	}
+
+	/// <summary>The round is over: a vote that ended it lights up.</summary>
+	private void EndVotes(CommunityMessage message)
+	{
+		bool passed = _services.Votes.EndRound(message == null || MovedOnByRules(message));
+
+		VoteMessage.Withdraw();
+
+		if (!passed)
+		{
+			return;
+		}
+
+		VoteMessage.Passed();
+		_services.Sounds.VotePassed();
+	}
+
+	/// <summary>
+	///     Whether the hunt itself moves the lobby on. Its host knows; for a guest it is a level written off or already
+	///     paid for, a quota that is reached, or a countdown at its end.
+	/// </summary>
+	private bool MovedOnByRules(CommunityMessage message)
+	{
+		if (Hunt != null)
+		{
+			return !Hunt.Racing;
+		}
+
+		bool quota = message.QuotaNeed > 0 && message.LevelMedalists.Count >= message.QuotaNeed;
+		bool timeUp = _services.Watch.NextLevel <= _timeUp || _lastSnipeBeep <= 1;
+
+		return quota || timeUp || message.IsOver || _leftLevel == Ctx.CurrentLevel;
+	}
+
 	private void StartLevel(CommunityMessage message)
 	{
+		ForgetLastLevel(message);
 		_levelNumber = message.LevelNumber;
 		_penaltiesBefore = message.Penalties;
 		_freeSkipsBefore = message.FreeSkips;
@@ -941,6 +1129,19 @@ public class CommunityRun : IHuntRun
 		Ctx.StartSharedLevel(LevelApi.CurrentLevel, message.TargetTime, message.SkipTime);
 		_ = _services.GraphQL.LoadBoardAsync(Ctx.CurrentLevel);
 		FetchCurrent();
+	}
+
+	/// <summary>What the lobby did on the level before. A level started once more with other times keeps it.</summary>
+	private void ForgetLastLevel(CommunityMessage message)
+	{
+		if (message.LevelNumber == _levelNumber)
+		{
+			return;
+		}
+
+		_services.Votes.Forget();
+		_services.Finishes.NewLevel();
+		_services.Snipes.NewLevel();
 	}
 
 	/// <summary>A guest's first level was never the next one, so its picture is fetched as it is raced.</summary>
@@ -1046,6 +1247,8 @@ public class CommunityRun : IHuntRun
 
 		CommunityMessage message = _services.Watch.Message;
 
+		EndVotes(message);
+
 		if (message != null)
 		{
 			FollowPrice(message);
@@ -1079,6 +1282,7 @@ public class CommunityRun : IHuntRun
 		level.PauseTiming();
 		level.NoteFinish(time, GameStateObserver.WheelsLeft);
 		Ctx.RecordFinish(time);
+		_services.Finishes.NoteFinish(ZeepkistNetwork.LocalPlayer.SteamID);
 
 		if (Ctx.LastRunNewMedal != null)
 		{

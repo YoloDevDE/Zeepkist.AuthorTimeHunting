@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Service;
 using System;
 using AuthorTimeHunting.Util;
 using TMPro;
@@ -34,6 +35,12 @@ public class PlayMenuButton
 	public void Listen()
 	{
 		SceneManager.sceneLoaded += OnSceneLoaded;
+		Refresh();
+	}
+
+	/// <summary>The button on the menu on screen: there, or away while ATH's UI is hidden.</summary>
+	public void Refresh()
+	{
 		OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
 	}
 
@@ -41,7 +48,11 @@ public class PlayMenuButton
 	public void Dispose()
 	{
 		SceneManager.sceneLoaded -= OnSceneLoaded;
+		Hide();
+	}
 
+	private static void Hide()
+	{
 		GameObject existing = Existing();
 
 		if (existing == null)
@@ -56,6 +67,12 @@ public class PlayMenuButton
 	{
 		if (scene.name != _menuScene)
 		{
+			return;
+		}
+
+		if (UiSwitch.Hidden)
+		{
+			Hide();
 			return;
 		}
 

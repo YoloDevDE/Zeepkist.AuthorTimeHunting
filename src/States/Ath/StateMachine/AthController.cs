@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
@@ -127,7 +128,7 @@ public class AthController : StateMachineBase, IHuntRun
 		return NextLevelView.From(this);
 	}
 
-	/// <summary>A break while the run is on, back to the race during one.</summary>
+	/// <summary>A break while the run is on, back to the race during one. In a duel the opponent has to agree to a break.</summary>
 	public void TogglePause()
 	{
 		if (Ctx.IsPaused)
@@ -136,15 +137,25 @@ public class AthController : StateMachineBase, IHuntRun
 			return;
 		}
 
+		if (Services.Duel.Controls.MustAsk(DuelAsk.Pause))
+		{
+			return;
+		}
+
 		PauseRun();
 	}
 
 	/// <summary>
 	///     The next level under the rules its cards give it. Where no level fits them, one under the hunt's own rules is
-	///     better than none.
+	///     better than none. A duel's levels come in the order its players share, whatever the cards.
 	/// </summary>
 	public async Task<OnlineZeeplevel> DrawNextLevelAsync()
 	{
+		if (Ctx.Settings.Duel)
+		{
+			return await RandomLevels.DrawRandomLevelAsync();
+		}
+
 		RunSettings rules = Ctx.NextRules;
 
 		RandomLevels.Follow(rules);

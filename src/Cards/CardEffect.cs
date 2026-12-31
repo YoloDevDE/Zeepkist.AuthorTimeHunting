@@ -16,5 +16,7 @@ public enum CardEffect
 	NoPause,
 	ClearBadCards,
 	ExtraLife,
-	DoubleCards
+	DoubleCards,
+	RandomRespawns,
+	LoseLife
 }

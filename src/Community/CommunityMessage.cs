@@ -144,6 +144,9 @@ public class CommunityMessage
 
 	private const string _paused = "Paused";
 
+	/// <summary>The game's sparkle, put over the medal before it.</summary>
+	public const string Sparkle = "<pos=0><sprite=\"Zeepkist\" name=\"Sparkle\">";
+
 	/// <summary>The version of the messages this ATH reads and writes.</summary>
 	public static readonly Version FormatVersion = new(_formatVersion);
 

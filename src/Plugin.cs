@@ -185,6 +185,7 @@ public class Plugin : BaseUnityPlugin
 			UIApi.AddZeepGUIDrawer(drawer);
 		}
 
+		UIApi.AddZeepGUIDrawer(Services.UiSwitch);
 		UIApi.AddToolbarDrawer(Services.Toolbar);
 	}
 
@@ -195,6 +196,7 @@ public class Plugin : BaseUnityPlugin
 			UIApi.RemoveZeepGUIDrawer(drawer);
 		}
 
+		UIApi.RemoveZeepGUIDrawer(Services.UiSwitch);
 		UIApi.RemoveToolbarDrawer(Services.Toolbar);
 	}
 

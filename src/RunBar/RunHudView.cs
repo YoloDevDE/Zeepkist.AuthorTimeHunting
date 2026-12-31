@@ -53,11 +53,31 @@ public class RunHudView
 	/// <summary>Whether this player may act on the hunt: always in singleplayer, only the host in a Community Hunt.</summary>
 	public bool Controls { get; private set; }
 
-	/// <summary>Whether the player can only vote to skip a level: a guest in a Community Hunt.</summary>
+	/// <summary>Whether a skip is only a vote: everyone's in a Community Hunt, the host's too unless its rules have no votes.</summary>
 	public bool Votes { get; private set; }
 
 	/// <summary>Whether the rules hold the vote skip off right now, as in a snipe window.</summary>
 	public bool VotesClosed { get; private set; }
+
+	/// <summary>Whether the hunt can start over. A duel only can while it is on.</summary>
+	public bool CanRestart { get; private set; }
+
+	/// <summary>Whether the hunt is a duel still open, so the opponent has a say in its controls.</summary>
+	public bool InDuel { get; private set; }
+
+	/// <summary>The word on the button that ends the hunt.</summary>
+	public string StopLabel
+	{
+		get
+		{
+			if (InDuel)
+			{
+				return "End Duel";
+			}
+
+			return Over ? "End" : "Stop";
+		}
+	}
 
 	public string SkipLabel => Votes ? "Vote Skip" : "Skip";
 
@@ -206,6 +226,8 @@ public class RunHudView
 			DrivingLastAttempt = run.IsDrivingLastAttempt,
 			HasLevel = true,
 			Controls = true,
+			CanRestart = !ctx.Settings.Duel || Plugin.Instance.Services.Duel.IsRacing,
+			InDuel = Plugin.Instance.Services.Duel.IsRacing,
 			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = paused,
 			Overtime = ctx.Overtime,
@@ -277,7 +299,8 @@ public class RunHudView
 			RuleCode = message.RuleCode,
 			HasLevel = true,
 			Controls = controls,
-			Votes = !controls,
+			CanRestart = controls,
+			Votes = hunt == null || hunt.SkipsByVote,
 			VotesClosed = message.VotesClosed,
 			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = message.Paused,
@@ -411,10 +434,18 @@ public class RunHudView
 
 	/// <summary>
 	///     The clock warns the way a hunt's does at the time it shows: yellow once a skip would leave too little,
-	///     red once the next skip ends the run, then the last ten seconds. Overtime is a word. A break dims it.
+	///     red once the next skip ends the run, then the last ten seconds. Overtime is a word. A break dims it. An open
+	///     snipe window has a clock of its own beside the hunt's.
 	/// </summary>
 	private void SimulateClock(HudSimulation simulated, int clockMs, int penaltyMs)
 	{
+		if (simulated.HasFlag(HudSimulation.Snipe))
+		{
+			Warning = clockMs <= _finalSeconds * 1000d ? RunWarning.FinalSeconds : RunWarning.Snipe;
+			SnipeLeft = CommunityMessage.Short(TimeSpan.FromMilliseconds(clockMs));
+			return;
+		}
+
 		if (simulated.HasFlag(HudSimulation.Overtime))
 		{
 			Overtime = true;

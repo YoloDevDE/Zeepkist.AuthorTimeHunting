@@ -23,7 +23,7 @@
         <!--
             No <Version> anywhere. MinVer derives it from the nearest v* tag, so the plugin,
             the zip, the mod.io release and the tag can never disagree: there is only one place
-            to change it, and that place is `git tag`.
+            to change it, and that place is `git tag`. Only a Debug build is always 100.0.0, see the .csproj.
         -->
         <MinVerTagPrefix>v</MinVerTagPrefix>
 
@@ -31,7 +31,7 @@
             The beta's version, the same as the newest beta-* tag. A released ATH installed beside it wins, so unsubscribe
             that one to test. Remove before the v3.1.1 tag.
         -->
-        <MinVerVersionOverride>2.20.0</MinVerVersionOverride>
+        <MinVerVersionOverride>2.20.1</MinVerVersionOverride>
 
         <!-- Required for file:line stack traces -->
         <DebugSymbols>true</DebugSymbols>
@@ -78,7 +78,8 @@
         1.0.0 default while the assembly itself carried the right number. This forces MinVer to
         go first.
     -->
-    <Target Name="MinVerBeforePluginInfo" BeforeTargets="AddGeneratedFile" DependsOnTargets="MinVer">
+    <Target Name="MinVerBeforePluginInfo" BeforeTargets="AddGeneratedFile" DependsOnTargets="MinVer"
+            Condition="'$(MinVerSkip)' != 'true'">
         <!--
             BepInEx parses PLUGIN_VERSION with System.Version and skips the plugin outright if it
             fails - no error, just "version is invalid" in the log. MinVer hands out a pre-release

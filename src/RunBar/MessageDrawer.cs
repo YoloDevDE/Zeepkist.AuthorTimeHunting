@@ -6,8 +6,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
-///     The drawer <see cref="RunMessage" /> comes out in: between the Hunt Bar's clock and the Hunt Controls, which it
-///     pushes away from the clock as far as it is out.
+///     A drawer that slides out of the Hunt Bar with a line in segments on it: <see cref="RunMessage" /> between the
+///     clock and the Hunt Controls, and <see cref="VoteMessage" /> under the Skip button.
 /// </summary>
 public static class MessageDrawer
 {
@@ -22,25 +22,25 @@ public static class MessageDrawer
 	/// <summary>How big the font is for a message as tall as one in segments.</summary>
 	private const float _fontSize = 1.3f;
 
-	/// <summary>How tall it is right now, 0 while it is in.</summary>
-	public static float Height(ImGui gui)
+	/// <summary>How tall it is with <paramref name="slid" /> of it out, 0 while it is in.</summary>
+	public static float Height(ImGui gui, float slid)
 	{
-		return gui.GetRowHeight() * _heightRows * RunMessage.Out;
+		return gui.GetRowHeight() * _heightRows * slid;
 	}
 
-	/// <summary>As wide as its message and the room around it, never wider than <paramref name="most" />.</summary>
-	public static float Width(ImGui gui, float most)
+	/// <summary>As wide as its <paramref name="text" /> and the room around it, never wider than <paramref name="most" />.</summary>
+	public static float Width(ImGui gui, string text, float most)
 	{
-		float text = UiSegmentLetters.Width(RunMessage.Line, Digits(gui));
+		float letters = UiSegmentLetters.Width(text, Digits(gui));
 
-		return Mathf.Min(most, text + gui.GetRowHeight() * _padRows * 2f);
+		return Mathf.Min(most, letters + gui.GetRowHeight() * _padRows * 2f);
 	}
 
 	/// <summary>
-	///     The message at the drawer's outer end, so it slides out with it: down, or <paramref name="up" /> at the
+	///     The <paramref name="text" /> at the drawer's outer end, so it slides out with it: down, or <paramref name="up" /> at the
 	///     bottom of the screen. Only as much of it shows as <paramref name="shown" /> has room for.
 	/// </summary>
-	public static void Draw(ImGui gui, ImRect shown, bool up)
+	public static void Draw(ImGui gui, ImRect shown, string text, Color32 colour, bool up)
 	{
 		if (shown.H <= 0f)
 		{
@@ -54,7 +54,8 @@ public static class MessageDrawer
 
 		try
 		{
-			DrawLine(gui, new ImRect(shown.X + pad, up ? shown.Top - height : shown.Y, shown.W - pad * 2f, height));
+			DrawLine(gui, new ImRect(shown.X + pad, up ? shown.Top - height : shown.Y, shown.W - pad * 2f, height), text,
+				UiTheme.Readable(colour));
 		}
 		finally
 		{
@@ -66,10 +67,8 @@ public static class MessageDrawer
 	///     In segments like the clock's, or in the font if it has other characters, like a player's name can, or is so
 	///     long that segments would get too small to read.
 	/// </summary>
-	private static void DrawLine(ImGui gui, ImRect rect)
+	private static void DrawLine(ImGui gui, ImRect rect, string text, Color32 colour)
 	{
-		string text = RunMessage.Line;
-		Color32 colour = UiTheme.Readable(RunMessage.LineColour);
 		float digits = Digits(gui);
 		float fit = Mathf.Min(1f, rect.W / Mathf.Max(1f, UiSegmentLetters.Width(text, digits)));
 

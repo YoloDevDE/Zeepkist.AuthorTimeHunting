@@ -418,6 +418,13 @@ public class HudSounds : IDisposable
 	/// <summary>A medal counted in on the level summary: two high bell notes, a ring rather than a fanfare.</summary>
 	private static readonly Tone[] _chimeNotes = [new(1567.98f, 0f, 0.7f), new(2093f, 0.04f, 0.9f)];
 
+	/// <summary>A vote to skip the level: one short wooden tap.</summary>
+	private static readonly Tone[] _voteCastNotes = [new(1174.66f, 0f, 0.14f)];
+
+	/// <summary>The vote passed: the tap twice, then a fifth up that rings.</summary>
+	private static readonly Tone[] _votePassedNotes =
+		[new(1174.66f, 0f, 0.12f), new(1174.66f, 0.1f, 0.12f), new(1760f, 0.2f, 0.6f)];
+
 	/// <summary>The run clock turning yellow: two soft notes down.</summary>
 	private static readonly Tone[] _clockLowNotes = [new(784f, 0f, 0.18f), new(659.25f, 0.16f, 0.3f)];
 
@@ -539,6 +546,10 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _tick;
 
+	private FMOD.Sound _voteCast;
+
+	private FMOD.Sound _votePassed;
+
 	private FMOD.Sound _uncommonReveal;
 
 	private FMOD.Sound _warning;
@@ -569,6 +580,8 @@ public class HudSounds : IDisposable
 			[AthSound.SummaryTick] = Tick,
 			[AthSound.SnipeStart] = SnipeStart,
 			[AthSound.SnipeTick] = SnipeTick,
+			[AthSound.VoteCast] = VoteCast,
+			[AthSound.VotePassed] = VotePassed,
 			[AthSound.RecapAward] = () => Award(0),
 			[AthSound.CommonReveal] = CommonReveal,
 			[AthSound.UncommonReveal] = UncommonReveal,
@@ -605,6 +618,8 @@ public class HudSounds : IDisposable
 		Release(_personalBest);
 		Release(_chime);
 		Release(_tick);
+		Release(_voteCast);
+		Release(_votePassed);
 		Release(_warning);
 		Release(_alert);
 		Release(_missed);
@@ -647,6 +662,8 @@ public class HudSounds : IDisposable
 		_personalBest = default;
 		_chime = default;
 		_tick = default;
+		_voteCast = default;
+		_votePassed = default;
 		_warning = default;
 		_alert = default;
 		_missed = default;
@@ -885,6 +902,20 @@ public class HudSounds : IDisposable
 		Play(AthSound.SnipeTick, _tick, default, _ownPitch, _tickVolume, _now);
 	}
 
+	/// <summary>Someone voted to skip the level.</summary>
+	public void VoteCast()
+	{
+		Make();
+		Play(AthSound.VoteCast, _voteCast, default, _ownPitch, _medalVolume, _now);
+	}
+
+	/// <summary>The lobby voted the level away.</summary>
+	public void VotePassed()
+	{
+		Make();
+		Play(AthSound.VotePassed, _votePassed, default, _ownPitch, _medalVolume, _now);
+	}
+
 	public void ClockLow()
 	{
 		Make();
@@ -1021,6 +1052,8 @@ public class HudSounds : IDisposable
 		_personalBest = Clip(PersonalBestWave());
 		_chime = Clip(_chimeNotes);
 		_tick = Clip(TickNotes());
+		_voteCast = Clip(_voteCastNotes);
+		_votePassed = Clip(_votePassedNotes);
 		_warning = Pips(_warningPips);
 		_alert = Pips(_alertPips);
 		_missed = Pips(_missedPips);

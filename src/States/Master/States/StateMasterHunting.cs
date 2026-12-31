@@ -1,6 +1,8 @@
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -44,7 +46,7 @@ public class StateMasterHunting : MasterState
 	{
 		IsActive = true;
 		AthMaster.Services.LoadingBackdrop.Cover();
-		RacingApi.RoundStarted += OnRoundStarted;
+		RacingApi.RoundStarted += GameHud.MakeRoom;
 		SubStateMachine.StateMachineFinished += Stop;
 		ChatCommandApi.RegisterLocalChatCommand(_stopCommand);
 		AthMaster.Services.GameState.BecameRacing += RegisterBrokenCommand;
@@ -55,9 +57,7 @@ public class StateMasterHunting : MasterState
 			RegisterBrokenCommand();
 		}
 
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.TimeLeftText.enabled = false;
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled =
-			Plugin.Instance.MyConfig.ShowGameLevelName.Value;
+		GameHud.MakeRoom();
 		PlayerManager.Instance.currentMaster.OnlineGameplayUI.ChatUI.ClearChat();
 		AthMaster.Services.Results.Close();
 		AthMaster.Services.Recap.Hide();
@@ -71,13 +71,13 @@ public class StateMasterHunting : MasterState
 		IsActive = false;
 		AthMaster.Services.ReplaySaves.Flush();
 		AthMaster.Services.LoadingBackdrop.Uncover();
-		RestoreGameHud();
+		GameHud.Restore();
 		AnnounceEnd();
 		AthMaster.Services.PublishRun(null);
 		AthController.StopTimer();
 		AthMaster.Services.CardPick.Hide();
 		AthController.Dispose();
-		RacingApi.RoundStarted -= OnRoundStarted;
+		RacingApi.RoundStarted -= GameHud.MakeRoom;
 		SubStateMachine.StateMachineFinished -= Stop;
 		AthMaster.Services.GameState.BecameRacing -= RegisterBrokenCommand;
 		AthMaster.Services.GameState.StoppedRacing -= UnregisterBrokenCommand;
@@ -118,6 +118,17 @@ public class StateMasterHunting : MasterState
 	/// </summary>
 	public override void OnRestartRequested()
 	{
+		if (AthMaster.Services.Duel.Controls.MustAsk(DuelAsk.Restart))
+		{
+			return;
+		}
+
+		if (AthController.Ctx.Settings.Duel && AthMaster.Services.Duel.Phase != DuelPhase.Starting)
+		{
+			FrogNotification.Warn("This duel is over");
+			return;
+		}
+
 		_shuttingDown = true;
 		AthController.Restarted = true;
 
@@ -134,8 +145,14 @@ public class StateMasterHunting : MasterState
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, Gamemode, null));
 	}
 
+	/// <summary>A duel ends for both at once if the opponent agrees.</summary>
 	public override void OnStopRequested()
 	{
+		if (AthMaster.Services.Duel.Controls.MustAsk(DuelAsk.End))
+		{
+			return;
+		}
+
 		Stop();
 	}
 
@@ -153,12 +170,12 @@ public class StateMasterHunting : MasterState
 
 	public override void OnSkipBrokenRequested()
 	{
-		if (AthController.Ctx.CurrentLevel == null)
+		if (AthController.Ctx.CurrentLevel == null || AthMaster.Services.Duel.Controls.MustAsk(DuelAsk.Broken))
 		{
 			return;
 		}
 
-		AthController.Ctx.CurrentLevel.LevelBroken = true;
+		AthController.Ctx.CurrentLevel.MarkBroken("Marked by user");
 		ChatApi.SendMessage("/fs");
 	}
 
@@ -206,13 +223,6 @@ public class StateMasterHunting : MasterState
 		return AthController.Abandoned && !AthMaster.Services.Snapshots.TimeIsUp;
 	}
 
-	private void OnRoundStarted()
-	{
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.TimeLeftText.enabled = false;
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled =
-			Plugin.Instance.MyConfig.ShowGameLevelName.Value;
-	}
-
 	private void Stop()
 	{
 		if (_shuttingDown)
@@ -223,17 +233,5 @@ public class StateMasterHunting : MasterState
 		_shuttingDown = true;
 		AthMaster.Services.Loading.Hide();
 		AthMaster.FollowGame();
-	}
-
-	private static void RestoreGameHud()
-	{
-		if (PlayerManager.Instance == null || PlayerManager.Instance.currentMaster == null ||
-		    PlayerManager.Instance.currentMaster.OnlineGameplayUI == null)
-		{
-			return;
-		}
-
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.TimeLeftText.enabled = true;
-		PlayerManager.Instance.currentMaster.OnlineGameplayUI.GameLevelText.enabled = true;
 	}
 }

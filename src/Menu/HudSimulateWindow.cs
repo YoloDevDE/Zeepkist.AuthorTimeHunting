@@ -1,7 +1,5 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using AuthorTimeHunting.History;
+using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
@@ -40,8 +38,9 @@ public class HudSimulateWindow : IZeepGUIDrawer
 
 	private const float _deckButtons = 1.6f;
 
-	/// <summary>How many made-up cards Preview Recap hands out of each tier.</summary>
-	private const int _cardsPerTier = 5;
+	/// <summary>The tiers Preview Recap shows. Mythic stays out, so it stays a surprise.</summary>
+	private static readonly TrophyTier[] _tiers =
+		[TrophyTier.Common, TrophyTier.Uncommon, TrophyTier.Rare, TrophyTier.Epic, TrophyTier.Legendary];
 
 	private static readonly (HudSimulation Simulation, UiIcon Icon, string Label)[] _deck =
 	[
@@ -74,7 +73,7 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		{
 			ModServices services = Plugin.Instance.Services;
 
-			return Shown && services.AdjustUi.Sample != null && !services.Recap.Visible
+			return Shown && services.AdjustUi.Edits && !services.Recap.Visible
 			       && !services.LevelSummary.Visible;
 		}
 	}
@@ -118,28 +117,6 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		}
 
 		return (simulated & ~AdjustUiRun.ClockWarnings) | flip;
-	}
-
-	/// <summary>
-	///     The last run's report with made-up cards of every tier from Common to Legendary on the levels it drove.
-	///     Mythic stays out, so it stays a surprise.
-	/// </summary>
-	private static RunReportView SampleReport()
-	{
-		RunRecord last = Plugin.Instance.Services.History.Records.LastOrDefault();
-		List<string> levels = (last?.Levels ?? []).Select(level => level.Uid).Where(uid => !string.IsNullOrEmpty(uid))
-			.Take(2).ToList();
-		List<RunAward> awards = TrophyCatalog.All.Where(kind => kind.Tier < TrophyTier.Mythic)
-			.GroupBy(kind => kind.Tier).SelectMany(tier => SampleTier(tier.ToList(), levels)).ToList();
-
-		return RunReportView.FromRecord(last ?? new RunRecord()).WithAwards(awards);
-	}
-
-	private static IEnumerable<RunAward> SampleTier(List<TrophyKind> kinds, List<string> levels)
-	{
-		return Enumerable.Range(0, _cardsPerTier).Select(i => kinds[i % kinds.Count]).Select((kind, i) =>
-			new RunAward(kind, UiNumbers.Text(i + 1), "made up for the HUD Editor's Preview Recap", "Sample trophy",
-				levels, TrophyCatalog.ColorOf(kind.Tier)));
 	}
 
 	/// <summary>
@@ -234,7 +211,7 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		if (UiWidgets.IconTile(gui, UiWidgets.CardColumn(gui, row, 0, 2), UiIcon.Trophy, "Preview Recap",
 			    Color.Style.Action.Restart, true))
 		{
-			Plugin.Instance.Services.Recap.Show(null, SampleReport(), true);
+			Plugin.Instance.Services.Recap.Show(null, SampleRecap.Of(_tiers), true);
 		}
 
 		if (!UiWidgets.IconTile(gui, UiWidgets.CardColumn(gui, row, 1, 2), UiIcon.Layers, "Preview Level Summary",

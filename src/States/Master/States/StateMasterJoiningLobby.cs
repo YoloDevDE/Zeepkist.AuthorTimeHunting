@@ -1,0 +1,130 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AuthorTimeHunting.Service;
+using AuthorTimeHunting.States.Master.StateMachine;
+using AuthorTimeHunting.Util;
+using ZeepkistClient;
+using ZeepkistNetworking;
+
+namespace AuthorTimeHunting.States.Master.States;
+
+/// <summary>Joins a lobby by its id from the lobby server, for the way back after a duel. ATH leaves it alone from there.</summary>
+public class StateMasterJoiningLobby(AthMasterController controller, string lobbyId) : MasterState(controller)
+{
+	private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
+
+	/// <summary>The level the lobby is on still has to be downloaded and built.</summary>
+	private static readonly TimeSpan _levelTimeout = TimeSpan.FromSeconds(60);
+
+	private readonly CancellationTokenSource _cts = new();
+
+	private bool _left;
+
+	private bool _refused;
+
+	public override async void Enter()
+	{
+		ZeepkistNetwork.JoinLobbyFailed += OnJoinFailed;
+		AthMaster.Services.Loading.Show("Going back to the lobby");
+
+		try
+		{
+			Finish(await Join());
+		}
+		catch (OperationCanceledException)
+		{
+		}
+		catch (Exception e)
+		{
+			Logger.LogFatal($"StateMasterJoiningLobby: {e.Message}\n{e.StackTrace}");
+			Finish(false);
+		}
+	}
+
+	public override void Exit()
+	{
+		_left = true;
+		ZeepkistNetwork.JoinLobbyFailed -= OnJoinFailed;
+		_cts.Cancel();
+		_cts.Dispose();
+	}
+
+	/// <summary>Getting into the lobby is this state's own doing.</summary>
+	public override void OnLocationChanged()
+	{
+	}
+
+	public override void OnStartRequested()
+	{
+		FrogNotification.Warn("ATH is still going back to the lobby");
+	}
+
+	public override void OnResumeRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnAdjustUiRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnDuelLobbyRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnStopRequested()
+	{
+		Close();
+	}
+
+	private void OnJoinFailed(JoinLobbyResult reason)
+	{
+		Logger.LogWarning($"StateMasterJoiningLobby: The server did not let the player in: {reason}.");
+		_refused = true;
+	}
+
+	private async Task<bool> Join()
+	{
+		ZeepkistNetwork.JoinLobby(lobbyId);
+
+		if (!await Wait.UntilAsync(() => _refused || GameStateObserver.LobbyId == lobbyId, _timeout, _cts.Token) || _refused)
+		{
+			return false;
+		}
+
+		StateMasterCreatingLobby.EnterTheGameScene();
+		await Wait.UntilAsync(() => GameStateObserver.IsLevelReady, _levelTimeout, _cts.Token);
+
+		return true;
+	}
+
+	private void Finish(bool joined)
+	{
+		if (_left)
+		{
+			return;
+		}
+
+		if (!joined)
+		{
+			FrogNotification.Error("The lobby the duel began in is gone");
+		}
+
+		Close();
+	}
+
+	private void Close()
+	{
+		AthMaster.Services.LoadingBackdrop.Uncover();
+		AthMaster.Services.Loading.Hide();
+		AthMaster.FollowGame();
+	}
+}

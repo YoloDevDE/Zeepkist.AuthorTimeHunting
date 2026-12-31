@@ -97,6 +97,9 @@ public class ResumePrompt : IZeepGUIDrawer
 	/// <summary>Whether the popup is up, or waits for the lobby to finish loading.</summary>
 	private bool _offered;
 
+	/// <summary>A made-up run shown in place of the one left behind, or null. Its choices only close the popup.</summary>
+	private RunSnapshot _preview;
+
 	/// <summary>
 	///     On screen. In a lobby the popup waits until the level has loaded: leaving a lobby that is still loading
 	///     hangs the game on its loading screen.
@@ -104,6 +107,8 @@ public class ResumePrompt : IZeepGUIDrawer
 	public bool Visible => _offered && !LobbyLoading;
 
 	private static bool LobbyLoading => GameStateObserver.IsInOnlineLobby && !GameStateObserver.IsLevelReady;
+
+	private static bool IsWanted => Plugin.Instance.Services.HasUnfinishedRun && Plugin.Instance.Services.Menu.Visible;
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -114,7 +119,7 @@ public class ResumePrompt : IZeepGUIDrawer
 			return;
 		}
 
-		if (!Plugin.Instance.Services.HasUnfinishedRun || !Plugin.Instance.Services.Menu.Visible)
+		if (_preview == null && !IsWanted)
 		{
 			_offered = false;
 			return;
@@ -153,15 +158,28 @@ public class ResumePrompt : IZeepGUIDrawer
 			return;
 		}
 
-		_offered = true;
-		_focus = true;
-		_openedAt = Time.unscaledTime;
-		UiFocus.Reset();
+		_preview = null;
+		Open();
+	}
+
+	/// <summary>Shows the popup for the made-up <paramref name="run" />, over the race.</summary>
+	public void Preview(RunSnapshot run)
+	{
+		_preview = run;
+		Open();
 	}
 
 	public void Hide()
 	{
 		_offered = false;
+	}
+
+	private void Open()
+	{
+		_offered = true;
+		_focus = true;
+		_openedAt = Time.unscaledTime;
+		UiFocus.Reset();
 	}
 
 	private void Draw(ImGui gui)
@@ -220,7 +238,7 @@ public class ResumePrompt : IZeepGUIDrawer
 		}
 
 		ModServices services = Plugin.Instance.Services;
-		RunSnapshot saved = services.Snapshots.Saved;
+		RunSnapshot saved = _preview ?? services.Snapshots.Saved;
 		List<ReportRow> rules = RuleRows.Shown(saved.Settings);
 		float info = InfoLines(saved, rules.Count);
 		float lines = _bannerLines + info + _footerLines;
@@ -412,15 +430,13 @@ public class ResumePrompt : IZeepGUIDrawer
 
 		if (UiWidgets.IconButton(gui, stop, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop))
 		{
-			_offered = false;
-			RunArchive.SaveAbandoned(services);
+			Choose(() => RunArchive.SaveAbandoned(services));
 		}
 
 		if (UiHold.Button(gui, trash, "Hold Delete Hunt to throw the hunt away",
 			    () => UiWidgets.IconButton(gui, trash, UiIcon.Trash, "Delete Hunt", Color.Style.Action.Off)))
 		{
-			_offered = false;
-			RunArchive.Trash(services);
+			Choose(() => RunArchive.Trash(services));
 		}
 
 		if (UiWidgets.IconButton(gui, later, UiIcon.Hourglass, "Decide Later", Color.Style.Action.Skip))
@@ -433,11 +449,22 @@ public class ResumePrompt : IZeepGUIDrawer
 		if (UiHold.Button(gui, resume, "Hold Resume Hunt to resume the hunt", UiHold.StartSeconds,
 			    () => UiWidgets.IconButton(gui, resume, UiIcon.Play, "Resume Hunt", Color.Style.Action.Resume)))
 		{
-			_offered = false;
-			AthRequests.Resume();
+			Choose(AthRequests.Resume);
 		}
 
 		return caption;
+	}
+
+	private void Choose(Action action)
+	{
+		_offered = false;
+
+		if (_preview != null)
+		{
+			return;
+		}
+
+		action();
 	}
 
 	/// <summary>Puts the focus on Resume, the choice on the right, and plays the question's sound, once as it opens.</summary>

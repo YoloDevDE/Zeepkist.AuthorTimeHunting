@@ -46,6 +46,11 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
 	}
 
+	public override void OnDuelReturnRequested()
+	{
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.DuelReturn));
+	}
+
 	/// <summary>A lobby the player is already in is good enough to set up the HUD in.</summary>
 	public override void OnAdjustUiRequested()
 	{

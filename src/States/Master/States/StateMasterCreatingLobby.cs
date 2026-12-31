@@ -63,7 +63,7 @@ public class StateMasterCreatingLobby : MasterState
 
 	private bool _roundStarted;
 
-	/// <summary><paramref name="gamemode" /> is null when the lobby is for Adjust UI.</summary>
+	/// <summary><paramref name="gamemode" /> is null when the lobby is for no hunt.</summary>
 	public StateMasterCreatingLobby(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
 		LobbyPurpose purpose) : base(controller)
 	{
@@ -160,10 +160,10 @@ public class StateMasterCreatingLobby : MasterState
 		AthMaster.Services.Loading.Reveal();
 	}
 
-	/// <summary>The Start Window is for a new hunt: a resumed one goes on by itself, and Adjust UI has none.</summary>
+	/// <summary>The Start Window is for a new hunt: a resumed one goes on by itself, and a lobby without a hunt has none.</summary>
 	private void ShowWelcome()
 	{
-		if (_purpose == LobbyPurpose.AdjustUi)
+		if (_gamemode == null)
 		{
 			return;
 		}
@@ -196,7 +196,8 @@ public class StateMasterCreatingLobby : MasterState
 		return GameStateObserver.LobbyId != null && GameStateObserver.LobbyId != previousLobbyId;
 	}
 
-	private static void EnterTheGameScene()
+	/// <summary>Loads the scene a lobby is played in, unless the online menu is on screen and does it by itself.</summary>
+	public static void EnterTheGameScene()
 	{
 		if (Object.FindObjectOfType<LobbyManager>() != null)
 		{
@@ -272,7 +273,7 @@ public class StateMasterCreatingLobby : MasterState
 		{
 			AthMaster.Services.LoadingBackdrop.Uncover();
 			AthMaster.Services.Loading.Hide();
-			FrogNotification.Error("Could not open a lobby, the hunt did not start");
+			FrogNotification.Error("Could not open a lobby");
 			AthMaster.FollowGame();
 
 			return;
@@ -286,6 +287,15 @@ public class StateMasterCreatingLobby : MasterState
 
 		// A Community Hunt's lobby makes its rounds a day long on the Lobby Setup; a lobby of your own does it here.
 		AthMaster.Services.Playlist.UseDayLongRounds();
+
+		if (_purpose == LobbyPurpose.DuelMeeting)
+		{
+			AthMaster.Services.LoadingBackdrop.Uncover();
+			AthMaster.Services.Loading.Hide();
+			AthMaster.FollowGame();
+			AthMaster.Services.Duel.ChooseHere();
+			return;
+		}
 
 		if (_purpose == LobbyPurpose.AdjustUi)
 		{

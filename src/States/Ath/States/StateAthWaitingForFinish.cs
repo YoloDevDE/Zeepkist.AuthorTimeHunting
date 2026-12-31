@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.RunBar;
@@ -18,6 +19,8 @@ namespace AuthorTimeHunting.States.Ath.States;
 /// </summary>
 public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
+	private readonly Gremlin _gremlin = new(phase.Ath.Ctx);
+
 	private double _gameStart;
 
 	/// <summary>When the attempt began, in real seconds and in the game's own seconds, for the drift check.</summary>
@@ -174,6 +177,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 			RunMessage.SkipEndsRun();
 		}
 
+		_gremlin.Check();
 		AutoRespawn.Check(AthController.Ctx);
 	}
 
@@ -299,6 +303,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		AthController.Ctx.CurrentLevel.Attempt++;
 		Logger.LogInfo($"StateAthWaitingForFinish: Attempt {AthController.Ctx.CurrentLevel.Attempt}.");
 		AthController.Ctx.LastRunTime = -1;
+		_gremlin.Arm();
 	}
 
 	/// <summary>

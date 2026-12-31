@@ -15,7 +15,7 @@ public static class LobbyButtons
 
 	private const float _noteRows = 0.9f;
 
-	private const int _columns = 3;
+	private const int _columns = 2;
 
 	public static float Height(ImGui gui)
 	{
@@ -33,8 +33,6 @@ public static class LobbyButtons
 
 		DrawKind(gui, UiWidgets.Column(gui, row, 0, _columns), rules, LobbyKind.Public);
 		DrawKind(gui, UiWidgets.Column(gui, row, 1, _columns), rules, LobbyKind.Private);
-		UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 2, _columns), UiIcon.Layers, "Multi",
-			Color.Style.Action.Restart, false);
 
 		string note = Note(rules.Lobby);
 		ImRect line = rows.Row(_noteRows);
@@ -47,8 +45,8 @@ public static class LobbyButtons
 	{
 		return kind switch
 		{
-			LobbyKind.Private => "Joined by room ID before the start. Multi comes later.",
-			_ => "Everyone can join at any time. Multi comes later."
+			LobbyKind.Private => "Joined by room ID before the start.",
+			_ => "Everyone can join at any time."
 		};
 	}
 

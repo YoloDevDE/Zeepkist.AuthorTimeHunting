@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
 using TMPro;
 using UnityEngine;
@@ -87,7 +88,7 @@ public class LoadingBackdrop
 	/// <summary>A scene change destroys the picture with the loading screen, so a new one gets a new picture.</summary>
 	private void Place()
 	{
-		if (_backdrop != null || _picture.Texture == null)
+		if (_backdrop != null || _picture.Texture == null || UiSwitch.Hidden)
 		{
 			return;
 		}

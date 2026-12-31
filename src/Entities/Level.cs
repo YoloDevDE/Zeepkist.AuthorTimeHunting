@@ -108,6 +108,7 @@ public class Level
 		FreeSkipped = saved.FreeSkipped;
 		LevelBroken = saved.Broken;
 		AutoBroken = saved.AutoBroken;
+		BrokenReason = saved.BrokenReason;
 		IsStopped = saved.Stopped;
 		PersonalBestTime = saved.PersonalBest;
 		FastestFinish = saved.PersonalBest;
@@ -236,10 +237,13 @@ public class Level
 
 	public bool Skipped { get; set; }
 	public bool FreeSkipped { get; set; }
-	public bool LevelBroken { get; set; }
+	public bool LevelBroken { get; private set; }
 
 	/// <summary>A broken level ATH wrote off by itself, not the player.</summary>
-	public bool AutoBroken { get; set; }
+	public bool AutoBroken { get; private set; }
+
+	/// <summary>Why the level counts as broken, or null when it does not, or for a hunt saved before it was kept.</summary>
+	public string BrokenReason { get; private set; }
 
 	/// <summary>In a Community Medal Hunt, someone in the lobby took the target: it counts as taken for the player too.</summary>
 	public bool TakenByTeam { get; set; }
@@ -426,11 +430,12 @@ public class Level
 	/// </summary>
 	public HuntMedal? BestMedal()
 	{
-		if (PersonalBestTime < 0)
-		{
-			return null;
-		}
+		return PersonalBestTime < 0 ? null : FastestMedal(PersonalBestTime);
+	}
 
+	/// <summary>The best medal a run of <paramref name="time" /> earns out of all the level has, or null for none.</summary>
+	public HuntMedal? FastestMedal(double time)
+	{
 		(HuntMedal Medal, double Time)[] ladder =
 		[
 			(HuntMedal.WorldRecord, Board?.WorldRecordTime ?? 0d), (HuntMedal.Apex, Board?.ApexTime ?? 0d),
@@ -438,7 +443,7 @@ public class Level
 			(HuntMedal.Silver, SilverTime), (HuntMedal.Bronze, BronzeTime)
 		];
 
-		return ladder.Where(step => step.Time > 0d && Reaches(PersonalBestTime, step.Time))
+		return ladder.Where(step => step.Time > 0d && Reaches(time, step.Time))
 			.Select(step => (HuntMedal?)step.Medal).FirstOrDefault();
 	}
 
@@ -692,6 +697,20 @@ public class Level
 	public void Refund(TimeSpan time)
 	{
 		Refunded += time;
+	}
+
+	/// <summary>Someone wrote the level off, with the <paramref name="reason" /> its stamp gives.</summary>
+	public void MarkBroken(string reason)
+	{
+		LevelBroken = true;
+		BrokenReason = reason;
+	}
+
+	/// <summary>ATH writes the level off by itself, with the <paramref name="reason" /> its stamp gives.</summary>
+	public void WriteOff(string reason)
+	{
+		MarkBroken(reason);
+		AutoBroken = true;
 	}
 
 	public OnlineZeeplevel ToOnlineZeepLevel()

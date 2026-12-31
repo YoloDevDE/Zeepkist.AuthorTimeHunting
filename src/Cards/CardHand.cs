@@ -11,7 +11,7 @@ public class CardHand
 {
 	private readonly List<ActiveCard> _cards = [];
 
-	/// <summary>The lives cards gave the hunt on top of its own.</summary>
+	/// <summary>The lives cards gave the hunt on top of its own, less the ones they took.</summary>
 	public int ExtraLives { get; private set; }
 
 	/// <summary>How many of the next cards still count for twice as many levels.</summary>
@@ -71,6 +71,10 @@ public class CardHand
 
 			case CardEffect.ExtraLife:
 				ExtraLives++;
+				return;
+
+			case CardEffect.LoseLife:
+				ExtraLives--;
 				return;
 
 			case CardEffect.DoubleCards:

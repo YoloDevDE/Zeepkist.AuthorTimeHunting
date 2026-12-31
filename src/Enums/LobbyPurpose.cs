@@ -10,5 +10,11 @@ public enum LobbyPurpose
 	Community,
 
 	/// <summary>Setting up the HUD, in a private lobby without a hunt.</summary>
-	AdjustUi
+	AdjustUi,
+
+	/// <summary>Waiting for an opponent, in a private lobby without a hunt.</summary>
+	DuelMeeting,
+
+	/// <summary>No lobby of its own: back to the one the last duel began in.</summary>
+	DuelReturn
 }

@@ -64,6 +64,8 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	private readonly MedalArt _medals;
 
+	private readonly SnipeLog _snipes;
+
 	private readonly CommunityWatch _watch;
 
 	private float _contentHeight;
@@ -73,10 +75,11 @@ public class CommunityOverlay : IZeepGUIDrawer
 	/// <summary>Whether the panel was drawn made up last frame.</summary>
 	private bool _sampled;
 
-	public CommunityOverlay(CommunityWatch watch, FinishWatch finishes, MedalArt medals)
+	public CommunityOverlay(CommunityWatch watch, FinishWatch finishes, SnipeLog snipes, MedalArt medals)
 	{
 		_watch = watch;
 		_finishes = finishes;
+		_snipes = snipes;
 		_medals = medals;
 	}
 
@@ -106,12 +109,28 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>Whether the made-up panel shows: in the HUD Editor unless the Duel Progress has its place, or in the Animation Test.</summary>
+	private static bool Samples
+	{
+		get
+		{
+			ModServices services = Plugin.Instance.Services;
+
+			if (services.AdjustUi.Testing)
+			{
+				return services.AnimationTest.Deck.ShowsTeamPanel;
+			}
+
+			return !services.QuickEdit.Edits(HudTarget.DuelProgress);
+		}
+	}
+
 	/// <summary>A made-up hunt while the HUD Editor is open, or null.</summary>
 	private static CommunityMessage Sample()
 	{
 		AdjustUiRun sample = Plugin.Instance.Services.AdjustUi.Visible ? Plugin.Instance.Services.AdjustUi.Sample : null;
 
-		if (sample == null || ZeepkistNetwork.LocalPlayer == null)
+		if (sample == null || ZeepkistNetwork.LocalPlayer == null || !Samples)
 		{
 			return null;
 		}
@@ -372,7 +391,10 @@ public class CommunityOverlay : IZeepGUIDrawer
 		return ZeepkistNetwork.PlayerList.Select(RowOf);
 	}
 
-	/// <summary>One player's row; the player's own sits on a lighter band, and a time that took the level is green.</summary>
+	/// <summary>
+	///     One player's row; the player's own sits on a lighter band, and a time that took the level is green. The name of
+	///     who just sniped it flashes red.
+	/// </summary>
 	private void DrawPlayer(ImGui gui, CommunityMessage message, TeamRow player, int rank, bool live)
 	{
 		ImRect row = Row(gui);
@@ -388,7 +410,8 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 
 		DrawRank(gui, message, player, rank, columns[0]);
-		UiText.Left(gui, player.Name, UiTheme.Readable(player.NameColor), columns[1]);
+		UiText.Left(gui, player.Name, Color32.Lerp(UiTheme.Readable(player.NameColor), Color.Style.Status.Alert,
+			_snipes.GlowOf(player.SteamId)), columns[1]);
 		DrawTaken(gui, message, player, columns[2]);
 		UiText.Right(gui, TimeText(player.Best), player.Best > 0f ? time : Color.Style.Text.Muted, columns[3], size);
 

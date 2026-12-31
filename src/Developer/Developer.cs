@@ -2,20 +2,17 @@ using System.IO;
 using AuthorTimeHunting.Trophies;
 using BepInEx;
 using BepInEx.Configuration;
-using Steamworks;
 using ZeepSDK.Storage;
 
 namespace AuthorTimeHunting.Developer;
 
 /// <summary>
-///     Devmode: debug options only the mod's author sees, signed in with his own Steam account. Nothing in it is
-///     meant as progress: what it shows lasts until the game restarts, a run it touched stays out of the real
-///     history, and a fresh profile keeps its files apart from the real ones.
+///     Devmode: debug options that only a Debug build has. Nothing in it is meant as progress: what it shows lasts
+///     until the game restarts, a run it touched stays out of the real history, and a fresh profile keeps its files
+///     apart from the real ones.
 /// </summary>
 public static class Developer
 {
-	private const ulong _authorSteamId = 76561198091849339UL;
-
 	private const string _stateName = "developer";
 
 	/// <summary>What a fresh profile's stored files and settings file start with, beside the real ones.</summary>
@@ -31,10 +28,15 @@ public static class Developer
 
 	private static bool _showTrophyDebug;
 
-	/// <summary>Whether the player is the mod's author: only then does Devmode show.</summary>
-	public static bool IsAuthor => SteamClient.IsValid && SteamClient.SteamId.Value == _authorSteamId;
+	/// <summary>Whether this is a Debug build. The releases and betas on mod.io are not, so they have no Devmode at all.</summary>
+	public static bool IsDevBuild =>
+#if DEBUG
+		true;
+#else
+		false;
+#endif
 
-	public static bool On => IsAuthor && _state.DevMode;
+	public static bool On => IsDevBuild && _state.DevMode;
 
 	/// <summary>Whether this start plays the fresh profile. Fixed at the start, so files never mix mid-session.</summary>
 	public static bool FreshProfile { get; private set; }
@@ -76,7 +78,7 @@ public static class Developer
 			_state = _storage.LoadFromJson<DevState>(_stateName) ?? new DevState();
 		}
 
-		FreshProfile = _state.FreshProfile;
+		FreshProfile = IsDevBuild && _state.FreshProfile;
 	}
 
 	public static void SetDevMode(bool on)

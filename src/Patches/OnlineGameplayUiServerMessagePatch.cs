@@ -1,4 +1,5 @@
 using AuthorTimeHunting.Community;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Util;
 using HarmonyLib;
 using TMPro;
@@ -21,7 +22,7 @@ public class OnlineGameplayUiServerMessagePatch
 			return;
 		}
 
-		if (!CommunityMessage.IsHunt(text))
+		if (UiSwitch.Hidden || !CommunityMessage.IsHunt(text))
 		{
 			return;
 		}

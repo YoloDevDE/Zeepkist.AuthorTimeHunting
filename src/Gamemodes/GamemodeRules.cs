@@ -40,7 +40,7 @@ public static class GamemodeRules
 
 		if (settings.DealsCards)
 		{
-			rules.AddRange(["# Cards", .. Cards()]);
+			rules.AddRange(["# Cards", .. Cards(settings)]);
 		}
 
 		if (!settings.Multiplayer)
@@ -197,8 +197,17 @@ public static class GamemodeRules
 	}
 
 	/// <summary>When a hunt with cards deals them, and how long they count.</summary>
-	private static string[] Cards()
+	private static string[] Cards(RunSettings settings)
 	{
+		if (settings.Duel)
+		{
+			return
+			[
+				"Take a level and throw **1** of **3** bad cards at your opponent. Who is behind throws the worst ones.",
+				"Lose a level while you are behind and pick **1** of **3** good cards for yourself."
+			];
+		}
+
 		return
 		[
 			"Take a level and pick **1** of **3** good cards. Lose one and pick **1** of **3** bad ones.",
@@ -287,7 +296,7 @@ public static class GamemodeRules
 			LevelAdvance.Quota => $"The next level comes once {Quota(settings)} have it{LevelLimit(settings)}.",
 			LevelAdvance.SnipeOrQuota => $"{Snipe(settings)} It comes sooner once {Quota(settings)} have it.",
 			_ => settings.VoteSkip ?
-				"The next level comes when the host or a vote skips." :
+				"The next level comes when the lobby votes to skip." :
 				"The next level comes when the host skips."
 		};
 	}
@@ -297,7 +306,7 @@ public static class GamemodeRules
 	{
 		if (!settings.VoteSkip)
 		{
-			return "There is **no Vote Skip**: only the host skips a level.";
+			return "There is **no Vote Skip**: the host skips a level alone.";
 		}
 
 		List<string> limits = [];
@@ -317,7 +326,7 @@ public static class GamemodeRules
 			limits.Add("while the skip costs time");
 		}
 
-		string vote = "**Vote Skip**: the lobby can vote a level away";
+		string vote = "**Vote Skip**: the lobby can vote a level away, the host with one vote like everyone";
 
 		return limits.Count == 0 ? $"{vote}." : $"{vote}, but not {string.Join(" or ", limits)}.";
 	}

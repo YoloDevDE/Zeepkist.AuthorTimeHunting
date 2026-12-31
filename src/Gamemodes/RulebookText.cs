@@ -272,13 +272,23 @@ public static class RulebookText
 		return $"Example: {GamemodeRules.Target(settings.Goal)} is 00:42.150, you finish in 00:41.800 - the level is won.";
 	}
 
-	public static string GoodCard()
+	public static string GoodCard(RunSettings settings)
 	{
+		if (settings.Duel)
+		{
+			return "Lose a level while you are behind and pick **1** of **3** for yourself.";
+		}
+
 		return "Take a level and pick **1** of **3**. It makes the next levels easier.";
 	}
 
-	public static string BadCard()
+	public static string BadCard(RunSettings settings)
 	{
+		if (settings.Duel)
+		{
+			return "Take a level and throw **1** of **3** at your opponent.";
+		}
+
 		return "Lose a level and pick **1** of **3**. It makes the next levels harder.";
 	}
 

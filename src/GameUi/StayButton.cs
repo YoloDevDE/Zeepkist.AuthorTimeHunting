@@ -1,5 +1,6 @@
 using System;
 using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.States.Ath.States;
 using AuthorTimeHunting.Util;
@@ -68,7 +69,7 @@ public class StayButton
 			return;
 		}
 
-		Show(Stayable() != null);
+		Show(Stayable() != null && !UiSwitch.Hidden);
 	}
 
 	/// <summary>Takes the button out of the results window, when ATH is turned off.</summary>

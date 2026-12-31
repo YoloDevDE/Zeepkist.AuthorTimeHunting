@@ -73,6 +73,8 @@ public class LeavePrompt : IZeepGUIDrawer
 
 	private const string _leaveCaption = "Quits. Your hunt is in the ATH Menu under History.";
 
+	private const string _giveUpCaption = "Ends the hunt for good and saves it. Your opponent wins the duel.";
+
 	private static readonly string _title = UiScreen.Spaced("LEAVE THE HUNT?");
 
 	/// <summary>The frame the prompt closed in: the button that closed it must not reach the game's menu behind it.</summary>
@@ -106,10 +108,11 @@ public class LeavePrompt : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Asks over the game's menu, and leaves by <paramref name="leave" />. False when there is no hunt to ask for.</summary>
+	/// <summary>Asks over the game's menu, and leaves by <paramref name="leave" />. False when there is no hunt to ask
+	///     for, or ATH's UI is hidden.</summary>
 	public bool Ask(BaseUI menu, Action leave)
 	{
-		if (_leaving || Hunt == null)
+		if (_leaving || Hunt == null || UiSwitch.Hidden)
 		{
 			return false;
 		}
@@ -158,6 +161,13 @@ public class LeavePrompt : IZeepGUIDrawer
 	private void End()
 	{
 		AthRequests.Stop();
+		Plugin.Instance.Services.Recap.Postpone();
+		Leave();
+	}
+
+	private void GiveUp()
+	{
+		Plugin.Instance.Services.Duel.Controls.GiveUp();
 		Plugin.Instance.Services.Recap.Postpone();
 		Leave();
 	}
@@ -288,6 +298,11 @@ public class LeavePrompt : IZeepGUIDrawer
 		if (hunt.IsOver || hunt.LobbyMovesOn)
 		{
 			return DrawTwo(gui, row, "Leave", _leaveCaption, Leave);
+		}
+
+		if (Plugin.Instance.Services.Duel.IsRacing)
+		{
+			return DrawTwo(gui, row, "Give Up", _giveUpCaption, GiveUp);
 		}
 
 		return hunt.Overtime ? DrawTwo(gui, row, "End Hunt", _overtimeCaption, End) : DrawThree(gui, row);

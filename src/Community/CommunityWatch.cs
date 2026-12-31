@@ -192,15 +192,11 @@ public class CommunityWatch : IDisposable
 
 	/// <summary>
 	///     Reads a chat line the server sent, which the host's are, for the hunt as it stands and the level up next. A
-	///     player's own line never comes here: it could claim any level.
+	///     player's own line never comes here: it could claim any level. Also with a direct connection, as only the chat is
+	///     sure to be here before the round ends.
 	/// </summary>
 	public void ReadServerChat(string text)
 	{
-		if (_linked)
-		{
-			return;
-		}
-
 		TakeChat(CommunityMessage.ReadChat(text));
 
 		if (_message == null)
@@ -406,7 +402,7 @@ public class CommunityWatch : IDisposable
 	/// </summary>
 	private void TakeChat(CommunityMessage read)
 	{
-		if (read == null || _message == null || IsOldNews(read))
+		if (read == null || _message == null || IsOldNews(read) || read.LevelNumber < _message.LevelNumber)
 		{
 			return;
 		}

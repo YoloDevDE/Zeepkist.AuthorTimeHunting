@@ -5,6 +5,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -32,6 +33,9 @@ public static class LiveRankingMedals
 	/// <summary>How see-through a medal the hunt does not need is, as the alpha of its gray.</summary>
 	private const string _unneededAlpha = "B0";
 
+	/// <summary>How long the Animation Test shows a new medal.</summary>
+	private const float _previewSeconds = 3.5f;
+
 	private static readonly string _checkColour = Color.ToHex(Color.HudStyle.Status.Positive);
 
 	/// <summary>The ranking the game drew last, so it can be drawn again once the medals change.</summary>
@@ -47,9 +51,14 @@ public static class LiveRankingMedals
 	/// <summary>Whether Turn Off took the rows away, so they come back once it no longer does.</summary>
 	private static bool _hidden;
 
+	/// <summary>Until when the Animation Test shows your medal as a new one.</summary>
+	private static float _previewUntil;
+
+	private static bool Previewing => Time.unscaledTime < _previewUntil;
+
 	/// <summary>Whether Live Ranking is on Turn Off while a hunt is on the HUD.</summary>
-	private static bool TurnedOff => Plugin.Instance.Services?.RunOverlay.ActiveRun != null
-	                                 && Plugin.Instance.MyConfig.LiveRanking.Value == LiveRankingMode.TurnOff;
+	private static bool TurnedOff => !UiSwitch.Hidden && Plugin.Instance.Services?.RunOverlay.ActiveRun != null
+	                                                  && Plugin.Instance.MyConfig.LiveRanking.Value == LiveRankingMode.TurnOff;
 
 	/// <summary>Rewrites the rows the game has just filled, the medals merged in. A player pushed past the last row goes.</summary>
 	public static void Merge(OnlineGameplayUI ui, List<GUI_OnlineLeaderboardPosition> rows,
@@ -112,6 +121,24 @@ public static class LiveRankingMedals
 		_ui.DrawSmallLeaderboard(_rows, _yours);
 	}
 
+	/// <summary>Has every row slide into its place, to look at.</summary>
+	public static void Replay()
+	{
+		if (_ui == null || !_ui.isActiveAndEnabled)
+		{
+			return;
+		}
+
+		RankingMotion.Mirror();
+		_ui.DrawSmallLeaderboard(_rows, _yours);
+	}
+
+	/// <summary>Has your medal sparkle like a new one in multiplayer, to look at.</summary>
+	public static void PreviewNewMedal()
+	{
+		_previewUntil = Time.unscaledTime + _previewSeconds;
+	}
+
 	/// <summary>The ranking's rows while it shows, for Quick Edit's frame; none while it is off or not drawn.</summary>
 	public static IEnumerable<RectTransform> ShownRows()
 	{
@@ -168,12 +195,12 @@ public static class LiveRankingMedals
 		_ui.DrawSmallLeaderboard(_rows, _yours);
 	}
 
-	/// <summary>What the Level Card shows this frame, or null while no hunt runs or points are ranked.</summary>
+	/// <summary>What the Level Card shows this frame, or null while no hunt runs, points are ranked or ATH's UI is hidden.</summary>
 	private static RunHudView View()
 	{
 		IHuntRun run = Plugin.Instance.Services?.RunOverlay.ActiveRun;
 
-		if (run == null || ZeepkistNetwork.sortSmallLeaderboardByChampionship)
+		if (run == null || UiSwitch.Hidden || ZeepkistNetwork.sortSmallLeaderboardByChampionship)
 		{
 			return null;
 		}
@@ -230,7 +257,7 @@ public static class LiveRankingMedals
 		bool shortNames = Plugin.Instance.MyConfig.ShortRankingMedalNames.Value;
 		Level level = medals.Count == 0 ? null : Level();
 
-		return shortNames + ";" + string.Join(";",
+		return shortNames + ";" + Previewing + ";" + string.Join(";",
 			medals.Select(medal => $"{medal.Medal}={medal.Time}={MedalLadder.Beaten(level, medal.Time)}"));
 	}
 
@@ -244,8 +271,8 @@ public static class LiveRankingMedals
 	}
 
 	/// <summary>
-	///     Your row with your best medal where your place would be, your name in your chat color and your time
-	///     blank until you have one; anyone else's as it is.
+	///     Your row with your best medal where your place would be, sparkling while the host says it is new, your name in
+	///     your chat color and your time blank until you have one; anyone else's as it is.
 	/// </summary>
 	private static RankingRow Yours(RankingRow row, HuntMedal? best)
 	{
@@ -259,6 +286,11 @@ public static class LiveRankingMedals
 		string name = $"<color={Color.ToHex(you.chatColor)}>{row.Name}</color>";
 		string time = string.IsNullOrEmpty(row.Time) ? _noTime : row.Time;
 		string medal = best == null ? "" : CommunityMessage.MedalSprite(best.Value);
+
+		if (best != null && (Previewing || row.Position?.Contains(CommunityMessage.Sparkle) == true))
+		{
+			medal += CommunityMessage.Sparkle;
+		}
 
 		return new RankingRow(row.SteamId, name, time, medal, Color.white, best != null, row.Sort);
 	}

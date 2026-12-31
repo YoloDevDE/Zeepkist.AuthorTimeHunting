@@ -212,6 +212,10 @@ public static class RuleNumbers
 	public static readonly RuleNumber Cards = new("CD", [], 1, "", settings => settings.DealsCards,
 		settings => settings.Cards ? 1 : 0, (settings, _) => settings.Cards = true);
 
+	/// <summary>1 when the hunt is a duel.</summary>
+	public static readonly RuleNumber Duel = new("DL", [], 1, "", settings => !settings.Multiplayer,
+		settings => settings.Duel ? 1 : 0, (settings, _) => settings.Duel = true);
+
 	/// <summary>All of them, in the order a rule code lists them.</summary>
 	public static readonly RuleNumber[] All =
 	[
@@ -220,7 +224,7 @@ public static class RuleNumbers
 		PenaltyOfTimeLeft, PenaltyOfTimePassed, BeatenMedal, WithoutRecord, Teams, TeamSize,
 		SnipeQuotaShare, SnipeQuotaPlayers, QuotaLeast, VoteSkipOff, VoteSkipInSnipe, VoteSkipFreeOnly, VoteSkipMinutes,
 		AdventureLevels, PlaylistEnd, NoRepeats, LeastRecords, MostRecords, NewLevelsOnly, MinutesPerLevel, Lives,
-		RandomTargets, Cards
+		RandomTargets, Cards, Duel
 	];
 
 	private static bool CostsExtra(RunSettings settings, PenaltyExtra extra)

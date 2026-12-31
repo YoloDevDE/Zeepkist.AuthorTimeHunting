@@ -18,6 +18,8 @@ public class AthMasterController : StateMachineBase
 
 		AthRequests.StartRequested += OnStartRequested;
 		AthRequests.DuelStartRequested += OnDuelStartRequested;
+		AthRequests.DuelLobbyRequested += OnDuelLobbyRequested;
+		AthRequests.DuelReturnRequested += OnDuelReturnRequested;
 		AthRequests.CommunityStartRequested += OnCommunityStartRequested;
 		AthRequests.CommunityLobbyRequested += OnCommunityLobbyRequested;
 		AthRequests.CommunityTakeOverRequested += OnCommunityTakeOverRequested;
@@ -61,6 +63,8 @@ public class AthMasterController : StateMachineBase
 		Current?.OnShutdown();
 		AthRequests.StartRequested -= OnStartRequested;
 		AthRequests.DuelStartRequested -= OnDuelStartRequested;
+		AthRequests.DuelLobbyRequested -= OnDuelLobbyRequested;
+		AthRequests.DuelReturnRequested -= OnDuelReturnRequested;
 		AthRequests.CommunityStartRequested -= OnCommunityStartRequested;
 		AthRequests.CommunityLobbyRequested -= OnCommunityLobbyRequested;
 		AthRequests.CommunityTakeOverRequested -= OnCommunityTakeOverRequested;
@@ -81,6 +85,16 @@ public class AthMasterController : StateMachineBase
 	private void OnDuelStartRequested()
 	{
 		Current?.OnDuelStartRequested();
+	}
+
+	private void OnDuelLobbyRequested()
+	{
+		Current?.OnDuelLobbyRequested();
+	}
+
+	private void OnDuelReturnRequested()
+	{
+		Current?.OnDuelReturnRequested();
 	}
 
 	private void OnCommunityStartRequested()

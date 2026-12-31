@@ -65,7 +65,21 @@ headings, lead with the big one, keep the internals out of it.
 - **Random Targets** - every level gets another medal as its target, from bronze up to the world record.
 - **Least and Most Records** - hunt only popular levels, or only ones hardly anybody drove.
 - **Levels You Know** - leave out every random level you already have a record on.
-- **Duel** - challenge someone in your lobby to be the first to 10 author medals: ATH gives each of you a lobby of your own with the same levels, and a progress bar shows how the other one is doing. In the chat, /ath duel and /ath duel accept do the same. Both of you need this version.
+- **Test Duel** - challenge someone to be the first to 5 author medals in 15 minutes: ATH gives each of you a lobby of your own with the same levels. It is under Multiplayer, Multi Lobby, and opens a private lobby to wait in when you start it from the main menu. In the chat, /ath duel and /ath duel accept do the same. Both of you need this version.
+- **Roguelike Duel** - 3 lives, 5 minutes per level, the same levels for both. Take a level and throw 1 of 3 bad cards at your opponent. Who is behind may throw the worst ones, and gets a good card for a lost level.
+- **Duel Progress** - shows what your opponent does right now: level, attempt, best time, medals, lives and cards. Choose vertical or horizontal in the HUD Editor.
+- **Ask in a duel** - Pause, Restart, End Duel and Broken ask your opponent first, and only happen when they agree. All pauses of a duel are 2 minutes together. Giving up needs no yes.
+- **End of a duel** - when one of you gives up, the other has 30 seconds to say that they keep hunting, then both go back to the lobby you came from.
+- **Broken in multiplayer** - a level the host skips as broken gets the Broken stamp for everyone now, no longer Penalty Skip or no stamp at all.
+- **Broken with a reason** - over the stamp it says why the level was written off: what ATH found, or that you or the host did it.
+- **Trophies in the recap** - the light behind the cards fills the whole screen now, without an edge.
+- **Hide ATH UI Key** - a new hotkey takes everything ATH shows off the screen and brings it back, while the hunt goes on. You pick the key in the settings under Hotkeys.
+- **Round timer in multiplayer** - the game's own round timer is away during a multiplayer hunt too, and Show Game Level Name works there.
+- **Live Ranking in multiplayer** - the medal stands before the name in place of the position, once per player, and sparkles when it is new. The arrows and NEW! are gone.
+- **Vote Skip on the Hunt Bar** - a small drawer under the Skip button counts the votes, like VOTE SKIP 1/3, and lights up when the vote goes through. Each vote and a passed vote have a sound of their own in the sound settings.
+- **The host votes too** - with Vote Skip on, the host's Skip button, hotkey, /fs and /skip count as one vote like everyone else's. Broken is still the host's call, and with Vote Skip off the host skips alone as before.
+- **Level Summary in multiplayer** - the whole lobby is in front now: everyone's medal, best time, finishes and points, the fastest last and biggest, with titles like First Medal, Sniper, So Close and Most Finishes. Your own time and the next level are below.
+- **Snipers blink red** - whoever takes the medal during the snipe time has their name in red for a moment, in the Team Panel and in the Live Ranking.
 - **Community Quota Hunt** - a new multiplayer gamemode: the next level comes when the snipe time is over, or sooner once 25% of the lobby, but at least 3 players, have the medal.
 - **Vote Skip rules** - your own multiplayer gamemodes choose whether the lobby may vote, whether a vote costs the penalty and how long a level is safe from votes. During a snipe votes are off, unless you allow them.
 - **Public or Private** - every multiplayer gamemode has the choice as buttons at the bottom of its card, instead of a group of its own.

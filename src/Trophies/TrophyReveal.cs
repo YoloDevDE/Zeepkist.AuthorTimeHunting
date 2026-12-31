@@ -12,7 +12,7 @@ namespace AuthorTimeHunting.Trophies;
 /// <summary>
 ///     The run's trophies at the start of the recap, a tier at a time from Common up to Mythic: the tier's name, then
 ///     its cards one after another, held a while before the next tier comes. Legendary and Mythic come in a
-///     spotlight: the page goes dark and the tier's color turns behind the cards in rays.
+///     spotlight: the screen goes dark and the tier's color turns behind the cards in rays.
 /// </summary>
 public class TrophyReveal
 {
@@ -148,7 +148,7 @@ public class TrophyReveal
 		DrawHeading(gui, heading, awards, since);
 		Announce(DrawCards(gui, grid, awards, cards, columns));
 		DrawFoot(gui, stage, grid, tier, progress);
-		DrawFlash(gui, page, tier, since);
+		DrawFlash(gui, tier, since);
 	}
 
 	private void Show(int tier)
@@ -334,14 +334,26 @@ public class TrophyReveal
 	}
 
 	/// <summary>The white flash Mythic bursts in with, fading out over the cards.</summary>
-	private static void DrawFlash(ImGui gui, ImRect page, TrophyTier tier, float since)
+	private static void DrawFlash(ImGui gui, TrophyTier tier, float since)
 	{
 		if (tier != TrophyTier.Mythic || since >= _flashSeconds)
 		{
 			return;
 		}
 
-		gui.Canvas.Rect(page, new Color32(255, 255, 255, (byte)(200 * (1f - since / _flashSeconds))));
+		gui.Canvas.PushNoClipRect();
+		gui.Canvas.PushNoRectMask();
+
+		try
+		{
+			gui.Canvas.Rect(UiScreen.Full(gui),
+				new Color32(255, 255, 255, (byte)(200 * (1f - since / _flashSeconds))));
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+			gui.Canvas.PopClipRect();
+		}
 	}
 
 	private static bool Special(TrophyTier tier)
@@ -450,14 +462,36 @@ public class TrophyReveal
 	}
 
 	/// <summary>
-	///     The page goes dark, the tier's color turns behind it in rays, and a glow sits in the middle. Epic gets
-	///     only the shimmer: its color glowing and slowly turning behind the cards, the page left as it is.
+	///     The tier's light over the whole screen, not only the page: the header is behind it too, and the buttons, drawn
+	///     later, stay on top.
 	/// </summary>
 	private static void DrawSpotlight(ImGui gui, ImRect page, TrophyTier tier, float since)
 	{
+		gui.Canvas.PushNoClipRect();
+		gui.Canvas.PushNoRectMask();
+
+		try
+		{
+			DrawLight(gui, page, tier, since);
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+			gui.Canvas.PopClipRect();
+		}
+	}
+
+	/// <summary>
+	///     The screen goes dark, the tier's color turns behind the cards in rays, and a glow sits in the middle. Epic
+	///     gets only the shimmer: its color glowing and slowly turning behind the cards, the screen left as it is.
+	/// </summary>
+	private static void DrawLight(ImGui gui, ImRect page, TrophyTier tier, float since)
+	{
+		ImRect screen = UiScreen.Full(gui);
+
 		if (tier == TrophyTier.Epic)
 		{
-			DrawShimmer(gui, page, since, UiMotion.Ease(Mathf.Clamp01(since / 0.6f)));
+			DrawShimmer(gui, screen, since, UiMotion.Ease(Mathf.Clamp01(since / 0.6f)));
 			return;
 		}
 
@@ -469,36 +503,19 @@ public class TrophyReveal
 		Color32 colour = TrophyCatalog.ColorOf(tier);
 		float dim = UiMotion.Ease(Mathf.Clamp01(since / 0.6f));
 		float pulse = 1f + Mathf.Sin(since * 3f) * 0.06f;
-		float length = new Vector2(page.W, page.H).magnitude;
+		float length = new Vector2(screen.W, screen.H).magnitude;
 
 		if (tier == TrophyTier.Mythic)
 		{
-			DrawScreenDark(gui);
+			gui.Canvas.Rect(screen, new Color32(0, 0, 0, 215));
 			DrawRainbowRays(gui, page.Center, length, since);
 			DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.45f * pulse, colour, 1f);
 			return;
 		}
 
-		gui.Canvas.Rect(page, new Color32(0, 0, 0, (byte)(150 * dim)));
+		gui.Canvas.Rect(screen, new Color32(0, 0, 0, (byte)(150 * dim)));
 		DrawRays(gui, page.Center, length, colour, since, dim, 12);
 		DrawGlow(gui, page.Center, Mathf.Min(page.W, page.H) * 0.45f * pulse * dim, colour, dim);
-	}
-
-	/// <summary>The whole screen dark behind Mythic's cards, the header too; the buttons, drawn later, stay on top.</summary>
-	private static void DrawScreenDark(ImGui gui)
-	{
-		gui.Canvas.PushNoClipRect();
-		gui.Canvas.PushNoRectMask();
-
-		try
-		{
-			gui.Canvas.Rect(UiScreen.Full(gui), new Color32(0, 0, 0, 215));
-		}
-		finally
-		{
-			gui.Canvas.PopRectMask();
-			gui.Canvas.PopClipRect();
-		}
 	}
 
 	/// <summary>Mythic's rays: every one its own color, all of them turning through the rainbow.</summary>

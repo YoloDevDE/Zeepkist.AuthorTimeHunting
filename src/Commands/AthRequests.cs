@@ -16,6 +16,12 @@ public static class AthRequests
 	/// <summary>Start the player's own hunt of the duel both players said yes to.</summary>
 	public static event Action DuelStartRequested;
 
+	/// <summary>Open a private lobby to wait for an opponent in.</summary>
+	public static event Action DuelLobbyRequested;
+
+	/// <summary>Go back to the lobby the last duel began in.</summary>
+	public static event Action DuelReturnRequested;
+
 	/// <summary>Set up a Community Medal Hunt, or on the Lobby Setup panel start it.</summary>
 	public static event Action CommunityStartRequested;
 
@@ -48,6 +54,16 @@ public static class AthRequests
 	public static void StartDuel()
 	{
 		Ask(DuelStartRequested, nameof(DuelStartRequested));
+	}
+
+	public static void OpenDuelLobby()
+	{
+		Ask(DuelLobbyRequested, nameof(DuelLobbyRequested));
+	}
+
+	public static void ReturnToDuelLobby()
+	{
+		Ask(DuelReturnRequested, nameof(DuelReturnRequested));
 	}
 
 	public static void StartCommunity()
@@ -87,6 +103,14 @@ public static class AthRequests
 
 	public static void AdjustUi()
 	{
+		Plugin.Instance.Services.AdjustUi.Testing = false;
+		Ask(AdjustUiRequested, nameof(AdjustUiRequested));
+	}
+
+	/// <summary>Opens Devmode's Animation Test, which takes the HUD Editor's way to a level and its made-up hunt.</summary>
+	public static void TestAnimations()
+	{
+		Plugin.Instance.Services.AdjustUi.Testing = true;
 		Ask(AdjustUiRequested, nameof(AdjustUiRequested));
 	}
 

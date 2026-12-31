@@ -25,6 +25,8 @@ public enum AthSound
 	SummaryTick,
 	SnipeStart,
 	SnipeTick,
+	VoteCast,
+	VotePassed,
 	RecapAward,
 	CommonReveal,
 	UncommonReveal,

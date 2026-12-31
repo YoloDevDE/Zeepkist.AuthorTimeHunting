@@ -72,7 +72,7 @@ public static class RuleTiles
 			case RuleRows.LevelsLabel when !setup.RandomPlaylist:
 				UiIcons.Draw(gui, rect, UiIcon.Playlist, accent);
 				return;
-			case RuleRows.PlayersLabel when !setup.Multiplayer:
+			case RuleRows.PlayersLabel when !setup.HasOthers:
 				UiIcons.Draw(gui, rect, UiIcon.One, accent);
 				return;
 			default:

@@ -35,6 +35,16 @@ public static class RankingMotion
 		_places = places;
 	}
 
+	/// <summary>Takes every row to have been where its mirror image is, so the next writing moves them all.</summary>
+	public static void Mirror()
+	{
+		int last = _places.Values.DefaultIfEmpty().Max();
+		Dictionary<string, int> mirrored = _places.ToDictionary(row => row.Key, row => last - row.Value);
+
+		Stop();
+		_places = mirrored;
+	}
+
 	public static void Animate()
 	{
 		foreach (KeyValuePair<int, RankingMove> move in _moves.ToList())

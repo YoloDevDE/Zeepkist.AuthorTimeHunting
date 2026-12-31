@@ -46,7 +46,7 @@ public class StateMasterConnectingToServer : MasterState
 
 	/// <summary>
 	///     <paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.
-	///     <paramref name="gamemode" /> is null when the lobby is for Adjust UI.
+	///     <paramref name="gamemode" /> is null when the lobby is for no hunt.
 	/// </summary>
 	public StateMasterConnectingToServer(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
 		LobbyPurpose purpose) : base(controller)
@@ -167,9 +167,15 @@ public class StateMasterConnectingToServer : MasterState
 		{
 			AthMaster.Services.LoadingBackdrop.Uncover();
 			AthMaster.Services.Loading.Hide();
-			FrogNotification.Error("Could not reach the lobby server, the hunt did not start");
+			FrogNotification.Error("Could not reach the lobby server");
 			AthMaster.FollowGame();
 
+			return;
+		}
+
+		if (_purpose == LobbyPurpose.DuelReturn)
+		{
+			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.Duel.MeetingLobbyId));
 			return;
 		}
 

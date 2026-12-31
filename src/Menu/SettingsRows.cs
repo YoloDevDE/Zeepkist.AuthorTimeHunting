@@ -72,6 +72,7 @@ public static class SettingsRows
 		UiFields.Group(gui, "MENUS");
 		Key(gui, "ATH Menu", config.AthMenuKey);
 		Key(gui, "HUD Editor", config.HudEditorKey);
+		Key(gui, "Hide ATH UI", config.HideUiKey);
 
 		UiFields.Group(gui, "DURING A HUNT");
 		Key(gui, "Pause / Resume", config.PauseKey);

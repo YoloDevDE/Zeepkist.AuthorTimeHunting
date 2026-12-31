@@ -53,6 +53,10 @@ public class LevelRow
 	public string Author { get; }
 	public string Status { get; private set; }
 	public Color32 StatusColour { get; private set; }
+
+	/// <summary>Why the level counts as broken, or null.</summary>
+	public string BrokenReason { get; set; }
+
 	public string Attempts { get; }
 	public string Duration { get; }
 

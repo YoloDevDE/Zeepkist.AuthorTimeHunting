@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.RunBar;
@@ -15,7 +16,8 @@ namespace AuthorTimeHunting.Cards;
 
 /// <summary>
 ///     Deals three cards when a level is over: good ones for a level taken, bad ones for a level lost. The next level is
-///     on the playlist by then, so a card that changes which levels come up swaps it for another one.
+///     on the playlist by then, so a card that changes which levels come up swaps it for another one. In a duel, whose
+///     players hunt the same levels, it stays.
 /// </summary>
 public class CardDealer(AthController ath)
 {
@@ -31,7 +33,7 @@ public class CardDealer(AthController ath)
 		}
 
 		int next = ctx.LevelNumber + 1;
-		List<HuntCard> dealt = HuntCards.Deal(good.Value, ctx.NextRules, ctx.Cards, next);
+		List<HuntCard> dealt = Deal(good.Value, next);
 
 		if (dealt.Count == 0)
 		{
@@ -40,14 +42,44 @@ public class CardDealer(AthController ath)
 		}
 
 		Logger.LogInfo($"CardDealer: Dealing {string.Join(", ", dealt.Select(card => card.Name))}.");
-		HuntCard picked = await ath.Services.CardPick.PickAsync(good.Value, dealt, ctx.Cards, next);
+		bool throws = ctx.Settings.Duel && good.Value;
+		HuntCard picked = await ath.Services.CardPick.PickAsync(good.Value, Question(good.Value), dealt, ctx.Cards, next);
 
 		if (picked == null || !ath.IsTimerRunning)
 		{
 			return;
 		}
 
+		if (throws)
+		{
+			ath.Services.Duel.Throw(picked);
+			return;
+		}
+
 		await PlayAsync(picked, next);
+	}
+
+	private List<HuntCard> Deal(bool good, int next)
+	{
+		AthCtx ctx = ath.Ctx;
+
+		if (ctx.Settings.Duel)
+		{
+			return DuelCards.Deal(good, ctx, ath.Services.Duel.Rivals);
+		}
+
+		return HuntCards.Deal(good, ctx.NextRules, ctx.Cards, next);
+	}
+
+	/// <summary>In a duel a level taken is a card for the opponent, and a level lost one to catch up with.</summary>
+	private string Question(bool good)
+	{
+		if (ath.Ctx.Settings.Duel)
+		{
+			return good ? "Pick a card to throw at your opponent" : "You are behind - pick a card to help you";
+		}
+
+		return good ? "Pick a card to help you" : "Pick the card that hurts least";
 	}
 
 	/// <summary>
@@ -80,7 +112,7 @@ public class CardDealer(AthController ath)
 		ctx.Cards.Play(card, next);
 		Logger.LogInfo($"CardDealer: '{card.Name}' is in play from level {next} on.");
 
-		if (!ctx.DrawsLevels || ctx.NextRules.DrawsLike(before))
+		if (!ctx.DrawsLevels || ctx.Settings.Duel || ctx.NextRules.DrawsLike(before))
 		{
 			return;
 		}

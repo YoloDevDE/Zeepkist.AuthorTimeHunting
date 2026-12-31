@@ -49,6 +49,17 @@ public abstract class MasterState : StateBase
 		AthMaster.Services.Duel.DropStart();
 	}
 
+	/// <summary>Opens a private lobby without a hunt, for a duel's players to meet in.</summary>
+	public virtual void OnDuelLobbyRequested()
+	{
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.DuelMeeting));
+	}
+
+	/// <summary>A decided duel is over once the player is out of its hunt, so only the state of a lobby without one goes back.</summary>
+	public virtual void OnDuelReturnRequested()
+	{
+	}
+
 	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
 	public virtual void OnResumeRequested()
 	{

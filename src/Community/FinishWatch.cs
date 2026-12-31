@@ -24,6 +24,9 @@ public class FinishWatch : IDisposable
 
 	private readonly TickBehaviour _behaviour;
 
+	/// <summary>How often everyone finished the level being raced, by Steam id.</summary>
+	private readonly Dictionary<ulong, int> _finishes = new();
+
 	private readonly Dictionary<ulong, GhostRun> _runs = new();
 
 	private readonly CommunityWatch _watch;
@@ -51,6 +54,22 @@ public class FinishWatch : IDisposable
 		}
 
 		return _runs.TryGetValue(player.SteamID, out GhostRun run) && run.Finished;
+	}
+
+	/// <summary>How often the player finished the level being raced, as far as this player saw.</summary>
+	public int CountOf(ulong steamId)
+	{
+		return _finishes.TryGetValue(steamId, out int finishes) ? finishes : 0;
+	}
+
+	public void NoteFinish(ulong steamId)
+	{
+		_finishes[steamId] = CountOf(steamId) + 1;
+	}
+
+	public void NewLevel()
+	{
+		_finishes.Clear();
 	}
 
 	private void Tick()
@@ -90,6 +109,7 @@ public class FinishWatch : IDisposable
 		if (!run.Finished && ((best > 0f && best != run.Best) || CrossesFinish(run.Head, head)))
 		{
 			run.Finished = true;
+			NoteFinish(player.SteamID);
 			Logger.LogDebug($"FinishWatch: {player.SteamID} is in the finish at {time:F2}.");
 		}
 

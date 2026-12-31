@@ -1,4 +1,5 @@
 ﻿using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using Color = UnityEngine.Color;
@@ -75,7 +76,10 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 
 	private void HandleBrokenSkip()
 	{
-		RunMessage.Show(AthController.Ctx.CurrentLevel.AutoBroken ? "Autobroken" : "Broken Skip", Color.Style.Status.Negative);
+		Level level = AthController.Ctx.CurrentLevel;
+
+		RunMessage.Show(level.AutoBroken ? "Autobroken" : "Broken Skip", Color.Style.Status.Negative);
+		AthController.Services.BrokenLevels.Add(level);
 	}
 
 	private void HandleConsolationSkip()

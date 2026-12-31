@@ -27,7 +27,7 @@ public class AdjustUiRun : IHuntRun
 	/// <summary>The clock's warnings show one at a time, so turning one on turns the others off.</summary>
 	public const HudSimulation ClockWarnings = HudSimulation.HalfTime | HudSimulation.LowTime | HudSimulation.SkipEndsRun
 	                                           | HudSimulation.LastMinute | HudSimulation.LastTenSeconds
-	                                           | HudSimulation.Overtime;
+	                                           | HudSimulation.Overtime | HudSimulation.Snipe;
 
 	/// <summary>Where the clock starts without a warning: well into an hour.</summary>
 	private const int _sampleClockMs = 42 * 60000 + 17000;
@@ -41,6 +41,8 @@ public class AdjustUiRun : IHuntRun
 	private const int _lastMinuteMs = 60000;
 
 	private const int _lastTenSecondsMs = 10000;
+
+	private const int _snipeMs = 20000;
 
 	/// <summary>How many made-up levels the Level Summary preview stacks under its cards: as many as it ever shows.</summary>
 	private const int _runSoFar = 8;
@@ -70,6 +72,9 @@ public class AdjustUiRun : IHuntRun
 	}
 
 	public HudSimulation Simulated { get; private set; }
+
+	/// <summary>The made-up lobby the Level Summary shows, or null for singleplayer's.</summary>
+	public LobbyLevelView Lobby { get; set; }
 
 	/// <summary>The time left on the made-up clock, starting over from its start at zero.</summary>
 	public int ClockMs => StartMs - (int)(_spentMs % StartMs);
@@ -106,7 +111,7 @@ public class AdjustUiRun : IHuntRun
 
 		Ctx.Levels.Clear();
 
-		return view;
+		return Lobby == null ? view : view.WithLobby(Lobby);
 	}
 
 	public void SkipLevel()
@@ -193,6 +198,11 @@ public class AdjustUiRun : IHuntRun
 			sounds.Overtime();
 		}
 
+		if (added.HasFlag(HudSimulation.Snipe))
+		{
+			sounds.SnipeStart();
+		}
+
 		if (added.HasFlag(HudSimulation.GoldTaken))
 		{
 			sounds.Gold();
@@ -214,6 +224,12 @@ public class AdjustUiRun : IHuntRun
 	/// </summary>
 	private void Sound(HudSounds sounds, int before, int shown)
 	{
+		if (Simulated.HasFlag(HudSimulation.Snipe))
+		{
+			SoundSnipe(sounds, before, shown);
+			return;
+		}
+
 		if (Simulated.HasFlag(HudSimulation.HalfTime) && Passed(before, shown, _halfTimeMs))
 		{
 			sounds.HalfTime();
@@ -249,6 +265,19 @@ public class AdjustUiRun : IHuntRun
 		sounds.LastTenSeconds();
 	}
 
+	/// <summary>The snipe window only beeps through its last ten seconds.</summary>
+	private static void SoundSnipe(HudSounds sounds, int before, int shown)
+	{
+		int second = (int)Math.Ceiling(shown / 1000d);
+
+		if (second >= (int)Math.Ceiling(before / 1000d) || second <= 0 || second > _lastTenSecondsMs / 1000)
+		{
+			return;
+		}
+
+		sounds.SnipeTick();
+	}
+
 	private static bool Passed(int before, int shown, int mark)
 	{
 		return before > mark && shown <= mark;
@@ -256,6 +285,11 @@ public class AdjustUiRun : IHuntRun
 
 	private int StartOf(HudSimulation simulated)
 	{
+		if (simulated.HasFlag(HudSimulation.Snipe))
+		{
+			return _snipeMs;
+		}
+
 		if (simulated.HasFlag(HudSimulation.HalfTime))
 		{
 			return _halfTimeMs;

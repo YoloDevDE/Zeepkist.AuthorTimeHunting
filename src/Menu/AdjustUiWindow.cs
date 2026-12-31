@@ -99,6 +99,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 	public bool Visible { get; private set; }
 
+	/// <summary>Whether the made-up hunt is there for Devmode's Animation Test instead, with nothing to set up.</summary>
+	public bool Testing { get; set; }
+
+	/// <summary>Whether the HUD can be set up: the window is open, and not for the Animation Test.</summary>
+	public bool Edits => Visible && !Testing;
+
 	/// <summary>The made-up hunt on the HUD while the window is open, for the Simulate window; null while it is closed.</summary>
 	public AdjustUiRun Sample => _sample;
 
@@ -112,7 +118,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		{
 			ModServices services = Plugin.Instance.Services;
 
-			return Visible && !_minimized && !services.Recap.Visible && !services.LevelSummary.Visible;
+			return Edits && !_minimized && !services.Recap.Visible && !services.LevelSummary.Visible;
 		}
 	}
 
@@ -139,6 +145,11 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		if (Plugin.Instance.Services.LevelSummary.Visible)
 		{
 			CloseSummaryOnClick();
+			return;
+		}
+
+		if (Testing)
+		{
 			return;
 		}
 
@@ -202,7 +213,13 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		ModServices services = Plugin.Instance.Services;
 
+		if (Testing)
+		{
+			services.AnimationTest.Deck.Stop();
+		}
+
 		Visible = false;
+		Testing = false;
 		services.QuickEdit.Close();
 		services.LevelSummary.Hide();
 		_sample.Dispose();
@@ -220,8 +237,16 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// </summary>
 	public void Finish()
 	{
+		bool tested = Testing;
+
 		Close();
 		Finished?.Invoke();
+
+		if (tested)
+		{
+			return;
+		}
+
 		FrogNotification.Success(_savedNote, 3f);
 	}
 
@@ -389,7 +414,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>Keeps each change for Undo, a drag or a typed number once it is let go. Ctrl+Z and Ctrl+Y work too.</summary>
 	private void FollowChanges(ImGui gui)
 	{
-		if (Input.GetMouseButton(0) || UiFocus.Typing(gui))
+		if (Testing || Input.GetMouseButton(0) || UiFocus.Typing(gui))
 		{
 			return;
 		}

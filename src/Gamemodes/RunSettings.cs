@@ -37,6 +37,9 @@ public class RunSettings
 	public static readonly HuntMedal[] PenaltyMedals =
 		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
 
+	/// <summary>What the first places among a level's medals score on the fixed point table. Every place after scores 1.</summary>
+	private static readonly int[] _fixedPoints = [10, 8, 6, 5, 4, 3, 2];
+
 	private const string _randomTarget = "Random Medal";
 
 	private const string _randomTargetLabel = "Targets";
@@ -156,6 +159,12 @@ public class RunSettings
 
 	/// <summary>A Community Medal Hunt for the whole lobby, not a hunt of the player's own.</summary>
 	public bool Multiplayer { get; set; }
+
+	/// <summary>A hunt of your own against someone who hunts the same levels in another lobby. Never with <see cref="Multiplayer" />.</summary>
+	public bool Duel { get; set; }
+
+	/// <summary>Whether anyone else plays along, in the same lobby or in another one.</summary>
+	public bool HasOthers => Multiplayer || Duel;
 
 	/// <summary>Multiplayer only: how many teams there are. 1 is the whole lobby together, 0 as many as the players fill.</summary>
 	public int Teams { get; set; } = 1;
@@ -307,6 +316,20 @@ public class RunSettings
 	public string SkipName => NameOf(SkipMedal);
 
 	public string SkipLabel => LabelOf(SkipMedal);
+
+	/// <summary>
+	///     What the place, counted from 0, scores among <paramref name="medalists" /> medals on a level: the fixed
+	///     table, or as many points for the first as there are medals.
+	/// </summary>
+	public int PointsFor(int place, int medalists)
+	{
+		if (Points == PointTable.ByCount)
+		{
+			return medalists - place;
+		}
+
+		return place < _fixedPoints.Length ? _fixedPoints[place] : 1;
+	}
 
 	public RunSettings Copy()
 	{

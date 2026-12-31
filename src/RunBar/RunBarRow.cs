@@ -12,7 +12,8 @@ namespace AuthorTimeHunting.RunBar;
 /// <summary>
 ///     The Hunt Bar's Horizontal layout: one band along the screen's top or bottom edge, the timeline along its edge, and
 ///     on it the medals, the clock, Skip and Broken side by side, the clock in the middle. Under the clock, away from
-///     the edge, a tab holds the rule code, and the Hunt Controls slide out in it; a message slides out over it.
+///     the edge, a tab holds the rule code, and the Hunt Controls slide out in it; a message slides out over it, and the votes
+///     to skip under Skip.
 /// </summary>
 public class RunBarRow
 {
@@ -52,7 +53,9 @@ public class RunBarRow
 		float reveal, Color32 author)
 	{
 		float height = BodyHeight(gui);
-		float tab = TabSize(gui, view, UiMotion.Ease(reveal)).y + MessageDrawer.Height(gui);
+		float message = MessageDrawer.Height(gui, RunMessage.Out);
+		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).y + message,
+			MessageDrawer.Height(gui, VoteMessage.Out));
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui, view), height + tab, height);
 		Color32 back = RunBarBand.Back(gui);
 		ImStyleWindow previous = gui.Style.Window;
@@ -114,6 +117,8 @@ public class RunBarRow
 
 		DrawMessage(gui, body, clock, TabSize(gui, view, UiMotion.Ease(reveal)).x, bottom, back);
 		DrawTab(gui, body, clock, run, view, bottom, reveal, back);
+		DrawVotes(gui, body, clock, Mathf.Max(MessageWidth(gui, body), TabSize(gui, view, UiMotion.Ease(reveal)).x), bottom,
+			back);
 	}
 
 	/// <summary>
@@ -154,9 +159,9 @@ public class RunBarRow
 	/// </summary>
 	private static void DrawMessage(ImGui gui, ImRect body, ImRect clock, float tab, bool bottom, Color32 back)
 	{
-		float height = MessageDrawer.Height(gui);
+		float height = MessageDrawer.Height(gui, RunMessage.Out);
 		float radius = RunBarBand.Radius(gui);
-		float width = Mathf.Max(MessageDrawer.Width(gui, body.W - radius * 2f), tab);
+		float width = Mathf.Max(MessageWidth(gui, body), tab);
 		float outer = width > tab ? radius : 0f;
 		ImRect drawer = new(clock.Center.x - width * 0.5f, bottom ? body.Top : body.Y - height, width, height);
 		ImRectRadius corners = bottom ? new ImRectRadius(outer, outer) : new ImRectRadius(0f, 0f, outer, outer);
@@ -167,7 +172,44 @@ public class RunBarRow
 		}
 
 		gui.Canvas.Rect(drawer, back, corners);
-		MessageDrawer.Draw(gui, drawer, bottom);
+		MessageDrawer.Draw(gui, drawer, RunMessage.Line, RunMessage.LineColour, bottom);
+	}
+
+	/// <summary>How wide the message is, or 0 while it is in.</summary>
+	private static float MessageWidth(ImGui gui, ImRect body)
+	{
+		if (RunMessage.Out <= 0f)
+		{
+			return 0f;
+		}
+
+		return MessageDrawer.Width(gui, RunMessage.Line, body.W - RunBarBand.Radius(gui) * 2f);
+	}
+
+	/// <summary>
+	///     The votes to skip, sliding out of the band under Skip, beside what is out under the clock,
+	///     <paramref name="taken" /> wide: it moves aside for that, and gets narrower at the band's end.
+	/// </summary>
+	private static void DrawVotes(ImGui gui, ImRect body, ImRect clock, float taken, bool bottom, Color32 back)
+	{
+		float row = gui.GetRowHeight();
+		float height = MessageDrawer.Height(gui, VoteMessage.Out);
+		float radius = RunBarBand.Radius(gui);
+		float left = clock.Center.x + taken * 0.5f + row * RunBarBand.SectionGapRows;
+		float right = body.Right - radius;
+		float width = MessageDrawer.Width(gui, VoteMessage.Line, right - left);
+		float skip = clock.Right + row * (RunBarBand.SectionGapRows * 2f + _skipRows * 0.5f);
+		ImRect drawer = new(Mathf.Clamp(skip - width * 0.5f, left, right - width), bottom ? body.Top : body.Y - height,
+			width, height);
+		ImRectRadius corners = bottom ? new ImRectRadius(radius, radius) : new ImRectRadius(0f, 0f, radius, radius);
+
+		if (height <= 0f || width <= 0f)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(drawer, back, corners);
+		MessageDrawer.Draw(gui, drawer, VoteMessage.Line, VoteMessage.LineColour, bottom);
 	}
 
 	/// <summary>
@@ -180,7 +222,7 @@ public class RunBarRow
 		float ease = UiMotion.Ease(reveal);
 		float radius = RunBarBand.Radius(gui);
 		float code = CodeSize(gui, view, ease).y;
-		float message = MessageDrawer.Height(gui);
+		float message = MessageDrawer.Height(gui, RunMessage.Out);
 		Vector2 size = TabSize(gui, view, ease);
 		ImRect tab = new(clock.Center.x - size.x * 0.5f, bottom ? body.Top + message : body.Y - message - size.y, size.x,
 			size.y);

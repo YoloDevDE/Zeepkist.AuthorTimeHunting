@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States;
@@ -233,7 +234,7 @@ public class RaceTimeDisplay : IDisposable
 
 	public void LateUpdate()
 	{
-		if (!IsActive)
+		if (!IsActive || UiSwitch.Hidden)
 		{
 			Restore();
 			return;
@@ -366,7 +367,7 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>
 	private void RestBanner()
 	{
-		if (!Plugin.Instance.Services.AdjustUi.Visible)
+		if (!Plugin.Instance.Services.AdjustUi.Edits)
 		{
 			_banner.Hide();
 			return;

@@ -401,7 +401,7 @@ public class CommunityBroadcast
 		{
 			CommunityScore score = standings[place];
 			ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(score.SteamId, score.Points,
-				_ctx.PointsFor(place, standings.Count), false);
+				_ctx.Settings.PointsFor(place, standings.Count), false);
 		}
 
 		if (_ctx.Settings.HasTeams)
@@ -641,7 +641,8 @@ public class CommunityBroadcast
 	private List<string> ScoredNames(List<CommunityScore> standings, int medalists)
 	{
 		return standings.Select((score, place) => $"{PlayerName(score.SteamId, GameFonts.Printable(score.Name))} "
-		                                          + CommunityMessage.Tinted(_text, $"+{_ctx.PointsFor(place, medalists)}"))
+		                                          + CommunityMessage.Tinted(_text,
+			                                          $"+{_ctx.Settings.PointsFor(place, medalists)}"))
 			.ToList();
 	}
 

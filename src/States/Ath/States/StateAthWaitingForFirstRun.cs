@@ -93,8 +93,7 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		Logger.LogWarning(
 			$"StateAthWaitingForFirstRun: '{level.Name}' (author {level.AuthorTime}, gold {level.GoldTime}): {reason}, writing it off as Autobroken.");
 		FrogNotification.Warn($"{reason} - Autobroken", 4f);
-		level.AutoBroken = true;
-		level.LevelBroken = true;
+		level.WriteOff(reason);
 		phase.MoveOn();
 	}
 

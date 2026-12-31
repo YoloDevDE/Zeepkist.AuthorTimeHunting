@@ -314,8 +314,8 @@ public class StartGuide
 
 		return
 		[
-			Card(SkipKind.None, UiIcon.Layers, "Good Card", RulebookText.GoodCard(), Color.Style.Status.Positive),
-			Card(SkipKind.None, UiIcon.LayersFull, "Bad Card", RulebookText.BadCard(), Color.Style.Status.Bad)
+			Card(SkipKind.None, UiIcon.Layers, "Good Card", RulebookText.GoodCard(settings), Color.Style.Status.Positive),
+			Card(SkipKind.None, UiIcon.LayersFull, "Bad Card", RulebookText.BadCard(settings), Color.Style.Status.Bad)
 		];
 	}
 

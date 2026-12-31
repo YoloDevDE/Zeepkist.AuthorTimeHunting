@@ -35,9 +35,6 @@ public class GamemodeGroup
 	/// <summary>The modes still to come, shown under the presets grayed out, with nothing to press.</summary>
 	public IReadOnlyList<string> ComingSoon { get; set; } = [];
 
-	/// <summary>Its presets are duels: Start asks for an opponent first.</summary>
-	public bool Duel { get; set; }
-
 	/// <summary>Its presets are hunts with a lobby rather than of your own.</summary>
 	public bool Multiplayer { get; set; }
 }

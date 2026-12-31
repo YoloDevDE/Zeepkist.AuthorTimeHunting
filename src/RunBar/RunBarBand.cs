@@ -184,13 +184,13 @@ public static class RunBarBand
 		ImRect stop = new(first.x + step.x * 2f, first.y + step.y * 2f, size, size);
 
 		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
-			    () => UiWidgets.GlyphButton(gui, restart, UiIcon.Restart, Color.Style.Action.Restart, view.Controls))
-		    && view.Controls)
+			    () => UiWidgets.GlyphButton(gui, restart, UiIcon.Restart, Color.Style.Action.Restart, view.CanRestart))
+		    && view.CanRestart)
 		{
 			AthRequests.Restart();
 		}
 
-		if (UiHold.Button(gui, stop, "Hold Stop to stop the hunt",
+		if (UiHold.Button(gui, stop, $"Hold {view.StopLabel} to stop the hunt",
 			    () => UiWidgets.GlyphButton(gui, stop, UiIcon.Stop, Color.Style.Action.Stop, view.Controls))
 		    && view.Controls)
 		{

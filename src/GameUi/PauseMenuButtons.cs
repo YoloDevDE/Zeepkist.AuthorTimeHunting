@@ -102,13 +102,14 @@ public class PauseMenuButtons
 
 	/// <summary>
 	///     The settings are about to open: a run that can pause takes its break first, so nothing is driven or
-	///     finished behind them. Photo mode closes the menus it opens over, so it has to come before the settings.
+	///     finished behind them. Photo mode closes the menus it opens over, so it has to come before the settings. Not in a
+	///     duel, where a break takes both players.
 	/// </summary>
 	public void OnSettings()
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
 
-		if (view == null || view.DrivingLastAttempt || !CanPause(view))
+		if (view == null || ActiveRun.Ctx.Settings.Duel || view.DrivingLastAttempt || !CanPause(view))
 		{
 			return;
 		}
@@ -140,6 +141,19 @@ public class PauseMenuButtons
 		menu.Open(true);
 
 		return true;
+	}
+
+	/// <summary>Shows or hides everything of ATH in a pause menu already open, once its UI was hidden or came back.</summary>
+	public void Redraw()
+	{
+		if (_menu == null || !_menu.IsOpen)
+		{
+			return;
+		}
+
+		Refresh();
+		StartInMenu(_menu);
+		ShowBackdrop(_menu);
 	}
 
 	/// <summary>Takes the buttons out of the pause menu, when ATH is turned off.</summary>
@@ -214,7 +228,7 @@ public class PauseMenuButtons
 	private void Refresh()
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
-		bool visible = view != null && Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value;
+		bool visible = view != null && Plugin.Instance.MyConfig.PauseMenuHuntButtons.Value && !UiSwitch.Hidden;
 
 		if (visible)
 		{
@@ -240,7 +254,7 @@ public class PauseMenuButtons
 		_pause.disabled = !view.Paused && !CanPause(view);
 		GameButtons.Icon(_pause, view.Paused ? UiIcon.Play : UiIcon.Pause);
 		GameButtons.Paint(_pause, view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause);
-		_restart.disabled = !view.Controls;
+		_restart.disabled = !view.CanRestart;
 		_end.disabled = !view.Controls;
 		ShowAutoskip();
 		ShowSkip(view);
@@ -268,6 +282,11 @@ public class PauseMenuButtons
 	/// <summary>Never on a level tested from the editor.</summary>
 	private bool ShowsAthMenu(bool hunting)
 	{
+		if (UiSwitch.Hidden)
+		{
+			return false;
+		}
+
 		bool online = GameStateObserver.IsInOnlineLobby;
 
 		return Plugin.Instance.MyConfig.PauseMenuButton.Value switch
@@ -475,12 +494,12 @@ public class PauseMenuButtons
 		return run;
 	}
 
-	/// <summary>The time the menu was open goes back on the clock, if the clock ran.</summary>
+	/// <summary>The time the menu was open goes back on the clock, if the clock ran. In a duel it is spent.</summary>
 	private void Refund(IHuntRun run)
 	{
 		Level level = run?.Ctx.CurrentLevel;
 
-		if (level == null || !_clockRan)
+		if (level == null || !_clockRan || run.Ctx.Settings.Duel)
 		{
 			return;
 		}
@@ -530,6 +549,12 @@ public class PauseMenuButtons
 	/// <summary>The level's picture behind the menu during a break.</summary>
 	private void ShowBackdrop(PauseMenuUI menu)
 	{
+		if (UiSwitch.Hidden)
+		{
+			Plugin.Instance.Services.Backdrop.Hide();
+			return;
+		}
+
 		if (ActiveRun?.Ctx.IsPaused != true)
 		{
 			return;

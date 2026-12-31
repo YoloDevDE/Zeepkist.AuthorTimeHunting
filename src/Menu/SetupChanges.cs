@@ -34,9 +34,14 @@ public static class SetupChanges
 			.Select(rule => new SetupChange(rule.Label, Shown(rule.Value), Shown(before[rule.Label]))).ToList();
 	}
 
-	/// <summary>"Singleplayer", or a multiplayer hunt's teams and how it moves on: "2 Teams of 3, Snipe 30 s".</summary>
+	/// <summary>"Singleplayer", "Duel", or a multiplayer hunt's teams and how it moves on: "2 Teams of 3, Snipe 30 s".</summary>
 	public static string Players(RunSettings setup)
 	{
+		if (setup.Duel)
+		{
+			return "Duel";
+		}
+
 		return setup.Multiplayer ? $"{GamemodeRules.Teams(setup)}, {Advance(setup)}" : "Singleplayer";
 	}
 

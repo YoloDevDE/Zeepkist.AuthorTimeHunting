@@ -1,4 +1,8 @@
+using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Duel;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
+using AuthorTimeHunting.States.Master.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Core;
@@ -7,14 +11,14 @@ using UnityEngine;
 namespace AuthorTimeHunting.Developer;
 
 /// <summary>
-///     The Devmode part of the Developer settings, only for the mod's author: its switch, and while it is on the
+///     The Devmode part of the Developer settings, only in a Debug build: its switch, and while it is on the
 ///     debug options - every trophy for a moment, the debug numbers, cheats for the run, and a fresh profile.
 /// </summary>
 public static class DevModeSettings
 {
 	private const int _cheatMinutesMs = 5 * 60 * 1000;
 
-	private const string _devModeHint = "Debug options for the mod's author. Nothing here is meant as progress: what "
+	private const string _devModeHint = "Debug options, only in a dev build. Nothing here is meant as progress: what "
 	                                    + "it shows lasts until the game restarts, and a hunt a cheat touched stays out "
 	                                    + "of the real history.";
 
@@ -31,7 +35,7 @@ public static class DevModeSettings
 
 	public static void Draw(ImGui gui)
 	{
-		if (!Developer.IsAuthor)
+		if (!Developer.IsDevBuild)
 		{
 			return;
 		}
@@ -54,6 +58,7 @@ public static class DevModeSettings
 			_allTrophiesHint);
 		Developer.ShowDebugInfo = UiFields.Switch(gui, "Show Debug Info", Developer.ShowDebugInfo, _debugInfoHint);
 		DrawTrophyDebug(gui);
+		DrawAnimationTest(gui);
 		DrawRunCheats(gui);
 		DrawProfile(gui);
 	}
@@ -69,6 +74,24 @@ public static class DevModeSettings
 
 		Developer.DebuggedTrophy = UiFields.Dropdown(gui, "Trophy", Developer.DebuggedTrophy, TrophyDebugWindow.Choices,
 			kind => kind.Title, _debuggedTrophyHint);
+	}
+
+	/// <summary>The Animation Test, only while no hunt or duel is on: what it plays would get in the way of a real one.</summary>
+	private static void DrawAnimationTest(ImGui gui)
+	{
+		ModServices services = Plugin.Instance.Services;
+		bool free = services.RunOverlay.ActiveRun == null && services.Duel.Phase == DuelPhase.Idle
+		                                                  && !StateMasterCommunityHunt.IsActive;
+
+		UiFields.Group(gui, "ANIMATIONS   only without a hunt");
+
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Open Animation Test", Color.Style.Action.Resume,
+			    free))
+		{
+			return;
+		}
+
+		AthRequests.TestAnimations();
 	}
 
 	/// <summary>Time on or off the clock and a free skip, while a run is on. The run then stays out of the history.</summary>

@@ -23,7 +23,8 @@ namespace AuthorTimeHunting.Recap;
 /// <summary>
 ///     The screen that comes up between levels. The level just played and the one up next sit side by side on
 ///     top, the medal counts under them, the run so far at the bottom - all fading in together, then the medal and
-///     then the clock counted in. Painted on the canvas, not a window, so it takes no clicks.
+///     then the clock counted in. Painted on the canvas, not a window, so it takes no clicks. In multiplayer the
+///     <see cref="LobbySummary" /> is in its place.
 /// </summary>
 public class LevelSummaryOverlay : IZeepGUIDrawer
 {
@@ -136,6 +137,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const string _refunded = "time refunded";
 
+	/// <summary>How big the lines under and over the stamp are.</summary>
+	private const float _stampNote = 0.85f;
+
 	/// <summary>
 	///     When the stamp with how the level ended lands, the first animation once the screen is in, how long it
 	///     takes, how much bigger it starts, and its size as a multiple of the theme's text.
@@ -162,6 +166,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	private static readonly float[] _weights = [0.38f, 0.2f, 0.22f, 0.07f, 0.13f];
 
 	private readonly UiFadeIn _fade = new(0f);
+
+	private readonly LobbySummary _lobby;
 
 	private readonly MedalArt _medals;
 
@@ -190,6 +196,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	{
 		_medals = medals;
 		_sounds = sounds;
+		_lobby = new LobbySummary(medals, sounds);
 	}
 
 	public bool Visible => _view != null;
@@ -223,6 +230,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_next = null;
 		_shownAt = Time.unscaledTime;
 		_scroll = 0f;
+		_lobby.Restart();
 		_chimed = false;
 		_stamped = false;
 		_ticked = false;
@@ -285,6 +293,14 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_next ??= _run.Next();
 
 		gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
+
+		if (view.Lobby != null)
+		{
+			_lobby.Draw(gui, view, _next, Time.unscaledTime - _shownAt, (picture, size) => DrawStamp(gui, picture, view, size,
+				UiMotion.Ease(Progress(_stampAt, _stampSeconds))));
+			Stamp(view);
+			return;
+		}
 
 		UiColumn body = new(UiScreen.Column(screen), text * _lineHeight);
 
@@ -388,8 +404,8 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	/// <summary>
 	///     A stamp on the lower part of the level's picture with how it ended. It lands once the screen has faded in,
-	///     shrinking into place like one pressed onto paper. A broken level's picture is dimmed under it, and its time
-	///     came back.
+	///     shrinking into place like one pressed onto paper. A broken level's picture is dimmed under it, its time came
+	///     back, and over the stamp stands why it was written off.
 	/// </summary>
 	private void DrawStamp(ImGui gui, ImRect card, LevelSummaryView view, float text, float press)
 	{
@@ -428,7 +444,17 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 
 		UiText.Centre(gui, _refunded, Faded(Color.Style.Text.Strong, press),
-			new ImRect(pill.X - width, pill.Y - height, width * 3f, height), text * 0.85f);
+			new ImRect(pill.X - width, pill.Y - height, width * 3f, height), text * _stampNote);
+
+		if (view.BrokenReason == null)
+		{
+			return;
+		}
+
+		ImRect above = new(picture.X, pill.Top, picture.W, height);
+
+		UiText.Centre(gui, view.BrokenReason, Faded(Color.Style.Text.Strong, press), above,
+			UiText.Fit(gui, view.BrokenReason, text * _stampNote, above.W * 0.95f));
 	}
 
 	/// <summary>The medal a level was won or skipped with, else a symbol for how it ended.</summary>

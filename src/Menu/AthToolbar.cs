@@ -46,6 +46,12 @@ public class AthToolbar : IZeepToolbarDrawer
 
 	private void DrawItems(ImGui gui)
 	{
+		if (UiSwitch.Hidden)
+		{
+			DrawShowUi(gui);
+			return;
+		}
+
 		DrawStart(gui);
 		DrawMenuItem(gui);
 		DrawSettings(gui);
@@ -53,6 +59,17 @@ public class AthToolbar : IZeepToolbarDrawer
 		gui.Separator();
 		DrawHud(gui);
 		DrawGameplay(gui);
+	}
+
+	/// <summary>The only item while ATH's UI is hidden, for whoever forgot the key.</summary>
+	private void DrawShowUi(ImGui gui)
+	{
+		if (!gui.Menu("Show ATH UI".AsSpan()))
+		{
+			return;
+		}
+
+		_services.UiSwitch.Toggle();
 	}
 
 	/// <summary>
@@ -163,7 +180,9 @@ public class AthToolbar : IZeepToolbarDrawer
 
 	private void DrawCloseEditor(ImGui gui)
 	{
-		if (!gui.Menu("Close HUD Editor".AsSpan()))
+		string label = _services.AdjustUi.Testing ? "Close Animation Test" : "Close HUD Editor";
+
+		if (!gui.Menu(label.AsSpan()))
 		{
 			return;
 		}
@@ -192,6 +211,7 @@ public class AthToolbar : IZeepToolbarDrawer
 		Heading(gui, "ATH HUD");
 		Switch(gui, "Hunt Bar", config.ShowRunBar);
 		Switch(gui, "Team Panel", config.ShowTeamPanel);
+		Switch(gui, "Duel Progress", config.ShowDuelProgress);
 		Switch(gui, "Level Card", config.ShowLevelCard);
 		Switch(gui, "Medals", config.ShowLevelCardMedals);
 		Switch(gui, "Stopwatch", config.ShowStopwatch);
@@ -221,7 +241,7 @@ public class AthToolbar : IZeepToolbarDrawer
 	/// <summary>The Simulate window on and off, only while the HUD Editor is open.</summary>
 	private void DrawSimulate(ImGui gui)
 	{
-		if (!_services.AdjustUi.Visible)
+		if (!_services.AdjustUi.Edits)
 		{
 			return;
 		}

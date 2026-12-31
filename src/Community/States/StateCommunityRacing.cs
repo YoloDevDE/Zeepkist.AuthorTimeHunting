@@ -86,6 +86,11 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 	{
 		List<CommunityScore> taken = Ctx.TakeMedals();
 
+		if (Ctx.Sniping)
+		{
+			Community.Leaderboard.Sniped(taken);
+		}
+
 		Community.Leaderboard.OnLeaderboardUpdated();
 
 		foreach (CommunityScore score in taken)

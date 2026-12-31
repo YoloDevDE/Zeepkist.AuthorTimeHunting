@@ -194,6 +194,7 @@ public class RunSnapshotService
 			FreeSkipped = level.FreeSkipped,
 			Broken = level.LevelBroken,
 			AutoBroken = level.AutoBroken,
+			BrokenReason = level.BrokenReason,
 			Stopped = level.IsStopped,
 			PersonalBest = level.PersonalBestTime,
 			PlayedMs = level.GetPlayDuration().TotalMilliseconds,

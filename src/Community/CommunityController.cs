@@ -75,6 +75,9 @@ public class CommunityController : StateMachineBase
 	/// <summary>Whether the lobby races one of the hunt's levels, the only time Skip, Broken and Pause work.</summary>
 	public bool Racing => CurrentState is StateCommunityRacing;
 
+	/// <summary>Whether the host votes to skip a level like everyone else, rather than skipping it alone.</summary>
+	public bool SkipsByVote => Ctx.Settings.VoteSkip && Plugin.Instance.MyConfig.EnableVoteSkip.Value;
+
 	private CommunityState Current => CurrentState as CommunityState;
 
 	public void Dispose()

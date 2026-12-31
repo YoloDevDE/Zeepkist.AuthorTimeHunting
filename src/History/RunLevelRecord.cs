@@ -12,6 +12,9 @@ public class RunLevelRecord
 
 	public string Status { get; set; }
 
+	/// <summary>Why the level counts as broken, or null. Also null for a run saved before it was kept.</summary>
+	public string BrokenReason { get; set; }
+
 	public int Attempts { get; set; }
 	public int Crashes { get; set; }
 	public int WheelsLost { get; set; }

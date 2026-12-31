@@ -44,8 +44,14 @@ public class HuntHotkeys : IZeepGUIDrawer
 			return;
 		}
 
-		CheckHold(gui, Config.RestartKey, "Hold the Restart Hunt key to restart the hunt", AthRequests.Restart);
 		CheckHold(gui, Config.StopKey, "Hold the Stop Hunt key to stop the hunt", AthRequests.Stop);
+
+		if (!view.CanRestart)
+		{
+			return;
+		}
+
+		CheckHold(gui, Config.RestartKey, "Hold the Restart Hunt key to restart the hunt", AthRequests.Restart);
 	}
 
 	/// <summary>

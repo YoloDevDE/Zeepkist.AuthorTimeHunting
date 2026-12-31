@@ -1149,7 +1149,9 @@ public class RecapOverlay : IZeepGUIDrawer
 		ImRect restart = Slot(gui, row, 0, _columns);
 
 		if (!UiHold.Button(gui, restart, "Hold Restart Hunt to restart the hunt",
-			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart Hunt", Color.Style.Status.Positive, true)))
+			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart Hunt", Color.Style.Status.Positive,
+				    !IsDuel()))
+		    || IsDuel())
 		{
 			return;
 		}
@@ -1225,6 +1227,12 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 
 		return _run != null && _run == Plugin.Instance.Services.SoloRun;
+	}
+
+	/// <summary>Whether the recap is of a duel just played, which cannot be restarted.</summary>
+	private bool IsDuel()
+	{
+		return _run?.Ctx.Settings.Duel == true;
 	}
 
 	/// <summary>Whether the recap is of a multiplayer hunt someone else hosts.</summary>

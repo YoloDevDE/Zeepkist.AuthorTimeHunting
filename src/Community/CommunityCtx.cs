@@ -20,9 +20,6 @@ namespace AuthorTimeHunting.Community;
 /// </summary>
 public class CommunityCtx
 {
-	/// <summary>What the first places among a level's medals score on the fixed point table. Every place after scores 1.</summary>
-	private static readonly int[] _fixedPoints = [10, 8, 6, 5, 4, 3, 2];
-
 	/// <summary>How much longer overtime waits for a finish still on its way here.</summary>
 	private static readonly TimeSpan _finishGrace = TimeSpan.FromSeconds(1);
 
@@ -500,20 +497,6 @@ public class CommunityCtx
 		return _medalists.OrderBy(steamId => _levelTimes[steamId]).Select(steamId => _scores[steamId]).ToList();
 	}
 
-	/// <summary>
-	///     What the place, counted from 0, scores among <paramref name="medalists" /> medals on a level: the fixed
-	///     table, or as many points for the first as there are medals.
-	/// </summary>
-	public int PointsFor(int place, int medalists)
-	{
-		if (Settings.Points == PointTable.ByCount)
-		{
-			return medalists - place;
-		}
-
-		return place < _fixedPoints.Length ? _fixedPoints[place] : 1;
-	}
-
 	/// <summary>Scores the level being raced as it stands, for the players and their teams, and returns its standings.</summary>
 	public List<CommunityScore> AwardPoints()
 	{
@@ -521,7 +504,7 @@ public class CommunityCtx
 
 		for (int place = 0; place < standings.Count; place++)
 		{
-			int points = PointsFor(place, standings.Count);
+			int points = Settings.PointsFor(place, standings.Count);
 
 			_awards++;
 			standings[place].AddPoints(points, _awards);

@@ -304,7 +304,7 @@ public class RunReportView
 				finished ? TimeFormatter.FormatDelta(level.PersonalBest - target) : null,
 				level.Crashes.ToString(),
 				level.WheelsLost.ToString(),
-				MedalOf(level.Medal));
+				MedalOf(level.Medal)) { BrokenReason = level.BrokenReason };
 		}
 
 		return rows;
@@ -425,7 +425,7 @@ public class RunReportView
 			finished ? TimeFormatter.FormatDelta(delta) : null,
 			UiNumbers.Text(level.Crashes),
 			UiNumbers.Text(level.WheelsLost),
-			level.BestMedal());
+			level.BestMedal()) { BrokenReason = level.BrokenReason };
 	}
 
 	/// <summary>A saved medal by its name, or null for none or for a run saved before medals were kept.</summary>

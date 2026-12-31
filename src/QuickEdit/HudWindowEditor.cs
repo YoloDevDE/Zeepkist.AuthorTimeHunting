@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.RunBar;
@@ -29,6 +30,9 @@ public static class HudWindowEditor
 	private const string _teamPanelHint = "Shows in multiplayer hunts. It starts at the middle left, so move the HUD "
 	                                      + "Editor aside to see it.";
 
+	private const string _duelProgressHint = "Shows in duels. It starts at the middle left, so move the HUD Editor aside "
+	                                         + "to see it.";
+
 	/// <summary>How tall a group's heading is, in rows.</summary>
 	private const float _groupRows = 1f;
 
@@ -39,6 +43,8 @@ public static class HudWindowEditor
 
 	private static readonly CardOrientation[] _orientations =
 		[CardOrientation.Auto, CardOrientation.Horizontal, CardOrientation.Vertical];
+
+	private static readonly DuelLayout[] _duelLayouts = [DuelLayout.Vertical, DuelLayout.Horizontal];
 
 	private static readonly MedalListMode[] _medalModes =
 	[
@@ -102,6 +108,9 @@ public static class HudWindowEditor
 				return;
 			case HudTarget.TeamPanel:
 				DrawTeamPanel(gui);
+				return;
+			case HudTarget.DuelProgress:
+				DrawDuelProgress(gui);
 				return;
 			case HudTarget.GameLevelName:
 				Check(gui, "Show", Shown(target));
@@ -201,6 +210,20 @@ public static class HudWindowEditor
 		Check(gui, "Live Times", config.LiveTimes);
 	}
 
+	/// <summary>The Duel Progress: its switch, layout, offsets and size.</summary>
+	private static void DrawDuelProgress(ImGui gui)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		UiText.Paragraph(gui, _duelProgressHint, Color.Style.Text.Muted);
+		Check(gui, "Show", config.ShowDuelProgress);
+		Choice(gui, "Layout", config.DuelProgressLayout, _duelLayouts, layout => layout.ToString());
+		Group(gui, "Place");
+		DrawOffsets(gui, HudTarget.DuelProgress);
+		DrawSize(gui, config.DuelProgressScale, config.DuelProgressFont);
+		DrawStretch(gui, config.DuelProgressWidth, config.DuelProgressHeight);
+	}
+
 	private static void DrawOffsets(ImGui gui, HudTarget target)
 	{
 		(ConfigEntry<int> x, ConfigEntry<int> y) = Offsets(target);
@@ -271,6 +294,15 @@ public static class HudWindowEditor
 			];
 		}
 
+		if (target == HudTarget.DuelProgress)
+		{
+			return
+			[
+				config.ShowDuelProgress, config.DuelProgressLayout, config.DuelProgressOffsetX, config.DuelProgressOffsetY,
+				config.DuelProgressScale, config.DuelProgressFont, config.DuelProgressWidth, config.DuelProgressHeight
+			];
+		}
+
 		if (target == HudTarget.Stopwatch)
 		{
 			return
@@ -317,6 +349,7 @@ public static class HudWindowEditor
 		return target switch
 		{
 			HudTarget.TeamPanel => "Team Panel",
+			HudTarget.DuelProgress => "Duel Progress",
 			HudTarget.Stopwatch => "Stopwatch",
 			HudTarget.StartBanner => "Attempt & Lights",
 			HudTarget.GameLevelName => "Game Level Name",
@@ -325,13 +358,13 @@ public static class HudWindowEditor
 		};
 	}
 
-	/// <summary>Whether a drag can move the element: the HUD windows, the Team Panel and the Stopwatch, not the start lights or the game's level name and live ranking.</summary>
+	/// <summary>Whether a drag can move the element: the HUD windows, the two panels and the Stopwatch, not the start lights or the game's level name and live ranking.</summary>
 	public static bool Movable(HudTarget target)
 	{
 		return target is not (HudTarget.StartBanner or HudTarget.GameLevelName or HudTarget.LiveRanking);
 	}
 
-	/// <summary>The offsets a drag moves: the Stopwatch's, the Team Panel's, or the HUD window's.</summary>
+	/// <summary>The offsets a drag moves: the Stopwatch's, one of the two panels', or the HUD window's.</summary>
 	public static (ConfigEntry<int> X, ConfigEntry<int> Y) Offsets(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -344,6 +377,11 @@ public static class HudWindowEditor
 		if (target == HudTarget.TeamPanel)
 		{
 			return (config.TeamPanelOffsetX, config.TeamPanelOffsetY);
+		}
+
+		if (target == HudTarget.DuelProgress)
+		{
+			return (config.DuelProgressOffsetX, config.DuelProgressOffsetY);
 		}
 
 		HudWindow window = Window(target);
@@ -391,6 +429,7 @@ public static class HudWindowEditor
 			HudTarget.LevelCard => config.ShowLevelCard,
 			HudTarget.Medals => config.ShowLevelCardMedals,
 			HudTarget.TeamPanel => config.ShowTeamPanel,
+			HudTarget.DuelProgress => config.ShowDuelProgress,
 			HudTarget.Stopwatch => config.ShowStopwatch,
 			HudTarget.GameLevelName => config.ShowGameLevelName,
 			_ => config.Splits

@@ -52,7 +52,10 @@ public static class HuntCards
 			"Every level has a **random medal** as its target."),
 		new("few-shots", "Few Shots", false, CardEffect.FewAttempts, 2, _often, UiIcon.Bullseye,
 			$"Only **{CardEffects.Attempts}** attempts per level."),
-		new("no-breaks", "No Breaks", false, CardEffect.NoPause, 3, _often, UiIcon.Coffee, "No **ATH Pause**.")
+		new("no-breaks", "No Breaks", false, CardEffect.NoPause, 3, _often, UiIcon.Coffee, "No **ATH Pause**."),
+		new("gremlin", "Gremlin", false, CardEffect.RandomRespawns, 2, _often, UiIcon.Restart,
+			"**Respawns** you in the middle of an attempt, every now and then."),
+		new("heartbreaker", "Heartbreaker", false, CardEffect.LoseLife, 0, _rare, UiIcon.Heartbreak, "**One** life less.")
 	];
 
 	/// <summary>The card with this id, or null when this version of ATH has none.</summary>
@@ -67,7 +70,13 @@ public static class HuntCards
 	/// </summary>
 	public static List<HuntCard> Deal(bool good, RunSettings rules, CardHand hand, int level)
 	{
-		List<HuntCard> deck = _all.Where(card => card.Good == good && CardEffects.Fits(card.Effect, rules, hand, level)).ToList();
+		return Deal(_all.Where(card => card.Good == good && CardEffects.Fits(card.Effect, rules, hand, level)));
+	}
+
+	/// <summary>Up to three cards out of these, no two with the same effect.</summary>
+	public static List<HuntCard> Deal(IEnumerable<HuntCard> cards)
+	{
+		List<HuntCard> deck = cards.ToList();
 		List<HuntCard> dealt = [];
 
 		while (dealt.Count < _dealt && deck.Count > 0)

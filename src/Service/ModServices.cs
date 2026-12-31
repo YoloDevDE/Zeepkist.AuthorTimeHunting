@@ -61,6 +61,7 @@ public class ModServices
 		Medals = new MedalArt(WorldRecordMedal);
 		RaceTime = new RaceTimeDisplay(Sounds, WorldRecordMedal);
 		Toolbar = new AthToolbar(this);
+		UiSwitch = new UiSwitch(this);
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
 		LevelCard = new LevelCard.LevelCard(Medals);
@@ -71,16 +72,19 @@ public class ModServices
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
 		Watch = new CommunityWatch(GameState);
+		Votes = new LobbyVotes();
 		Link = new HuntLink(Watch);
 		Duel = new DuelService(this);
 		DuelPanel = new DuelPanel(Duel);
-		DuelBar = new DuelBar(Duel, Medals);
+		DuelBar = new DuelBar(Duel);
 		Finishes = new FinishWatch(Watch);
-		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Medals);
+		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Snipes, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
+		AnimationTest = new AnimationTestWindow(this);
 		FrameCost = new FrameCost([
-			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate, QuickEdit,
+			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate, AnimationTest,
+			QuickEdit,
 			LevelSummary,
 			Recap,
 			CardPick, Break, PauseRules, Menu,
@@ -97,6 +101,9 @@ public class ModServices
 
 	public AthToolbar Toolbar { get; }
 
+	/// <summary>Hides all of ATH's UI and brings it back.</summary>
+	public UiSwitch UiSwitch { get; }
+
 	/// <summary>The welcome to 3.0, on its first start.</summary>
 	public OverhaulWindow Overhaul { get; }
 
@@ -110,6 +117,12 @@ public class ModServices
 
 	/// <summary>What the lobby's Community Medal Hunt says on its server message, read for the HUD.</summary>
 	public CommunityWatch Watch { get; }
+
+	/// <summary>Who sniped the level's medal.</summary>
+	public SnipeLog Snipes { get; } = new();
+
+	/// <summary>The lobby's votes to skip the level.</summary>
+	public LobbyVotes Votes { get; }
 
 	/// <summary>The direct connection between a multiplayer hunt's host and its players.</summary>
 	public HuntLink Link { get; }
@@ -163,6 +176,9 @@ public class ModServices
 	/// <summary>The Simulate window beside the HUD Editor.</summary>
 	public HudSimulateWindow HudSimulate { get; } = new();
 
+	/// <summary>Devmode's buttons for every animation, on the HUD Editor's made-up hunt.</summary>
+	public AnimationTestWindow AnimationTest { get; }
+
 	/// <summary>One HUD window's settings, opened by the Edit button on it.</summary>
 	public QuickEditWindow QuickEdit { get; } = new();
 
@@ -213,11 +229,12 @@ public class ModServices
 
 	/// <summary>
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
-	///     own menus, the pause menu first, stay shut. The Start Window lets go while Adjust UI takes its place.
+	///     own menus, the pause menu first, stay shut. The Start Window lets go while Adjust UI takes its place, and every
+	///     screen while ATH's UI is hidden.
 	/// </summary>
 	public bool KeepsPauseMenuShut =>
-		Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
-		|| Overhaul.Visible || CardPick.Visible || DuelPanel.OwnsController;
+		!UiSwitch.Hidden && (Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
+		                     || Overhaul.Visible || CardPick.Visible || DuelPanel.OwnsController);
 
 	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
 
@@ -288,6 +305,8 @@ public class ModServices
 	public bool HasUnfinishedRun => Snapshots.Saved != null && RunOverlay.ActiveRun == null && !Loading.Visible;
 
 	public GamemodeLibrary SavedGamemodes { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
+
+	public BrokenLevels BrokenLevels { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
 	public PlaylistPicks PlaylistPicks { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 

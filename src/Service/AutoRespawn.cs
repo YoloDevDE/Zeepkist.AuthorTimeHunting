@@ -23,15 +23,29 @@ public static class AutoRespawn
 			return;
 		}
 
-		GameMaster master = PlayerManager.Instance.currentMaster;
+		double time = GameStateObserver.RunTime;
 
-		if (master.isPhotoMode || master.IsRestartDebounce(nameof(AutoRespawn)))
+		if (!Respawn())
 		{
 			return;
 		}
 
-		Logger.LogInfo($"AutoRespawn: Too slow for every medal at {GameStateObserver.RunTime:F3} s, respawning.");
+		Logger.LogInfo($"AutoRespawn: Too slow for every medal at {time:F3} s, respawned.");
+	}
+
+	/// <summary>Starts the level over. False in photo mode, and right after the last respawn.</summary>
+	public static bool Respawn()
+	{
+		GameMaster master = PlayerManager.Instance.currentMaster;
+
+		if (master.isPhotoMode || master.IsRestartDebounce(nameof(AutoRespawn)))
+		{
+			return false;
+		}
+
 		master.RestartLevel();
+
+		return true;
 	}
 
 	/// <summary>Whether the attempt still runs and can take no medal any more. A level already taken is driven freely.</summary>

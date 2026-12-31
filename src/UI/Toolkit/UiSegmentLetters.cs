@@ -55,6 +55,7 @@ public static class UiSegmentLetters
 		[' '] = "",
 		['-'] = "gh",
 		[':'] = "op",
+		['/'] = "kl",
 		['0'] = "abcdef",
 		['1'] = "bc",
 		['2'] = "abdegh",
@@ -93,7 +94,7 @@ public static class UiSegmentLetters
 		['Z'] = "adkl"
 	};
 
-	/// <summary>Whether it has every character of <paramref name="text" />: capitals, digits, spaces, dashes and colons.</summary>
+	/// <summary>Whether it has every character of <paramref name="text" />: capitals, digits, spaces, dashes, slashes and colons.</summary>
 	public static bool CanWrite(string text)
 	{
 		return text.All(_characters.ContainsKey);

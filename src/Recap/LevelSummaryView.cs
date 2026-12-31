@@ -41,6 +41,9 @@ public class LevelSummaryView
 	/// <summary>How the level ended, in capitals: "SUCCESS", "SILVER SKIP", "BROKEN"; null while it is unknown.</summary>
 	public string Verdict { get; private set; }
 
+	/// <summary>Why the level counts as broken, or null.</summary>
+	public string BrokenReason { get; private set; }
+
 	public string Best { get; private set; }
 
 	/// <summary>"Author Time beaten by" or "World Record missed by", whichever the best run did.</summary>
@@ -70,6 +73,9 @@ public class LevelSummaryView
 
 	/// <summary>Every level of the run, newest first, like a stack each level is laid on top of.</summary>
 	public IReadOnlyList<LevelRow> Levels { get; private set; }
+
+	/// <summary>How the whole lobby did on the level, or null in singleplayer and for a player alone in the lobby.</summary>
+	public LobbyLevelView Lobby { get; private set; }
 
 	public int AuthorMedals { get; private set; }
 	public int GoldMedals { get; private set; }
@@ -132,6 +138,14 @@ public class LevelSummaryView
 		return view;
 	}
 
+	/// <summary>The same summary with the lobby in front, unless the player is alone in it.</summary>
+	public LevelSummaryView WithLobby(LobbyLevelView lobby)
+	{
+		Lobby = lobby.Rows.Count > 1 ? lobby : null;
+
+		return this;
+	}
+
 	public static LevelSummaryView From(AthCtx ctx, string ruleCode)
 	{
 		Level level = ctx?.CurrentLevel;
@@ -152,6 +166,7 @@ public class LevelSummaryView
 			ByAuthor = $"by {level.Author}",
 			Status = status,
 			Verdict = VerdictOf(level.StatusString),
+			BrokenReason = level.BrokenReason,
 			StatusColour = RunReportView.StatusColour(level),
 			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
 			TargetName = ctx.LevelRules.GoalName,
@@ -209,6 +224,7 @@ public class LevelSummaryView
 			ByAuthor = row.ByAuthor,
 			Status = status,
 			Verdict = VerdictOf(row.Status),
+			BrokenReason = row.BrokenReason,
 			StatusColour = row.StatusColour,
 			TargetTime = row.TargetTime,
 			TargetName = report.TargetName,

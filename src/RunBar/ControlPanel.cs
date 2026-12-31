@@ -100,9 +100,11 @@ public static class ControlPanel
 		ImRect restart = Tile(gui, strip, 3);
 		ImRect stop = Tile(gui, strip, 4);
 
+		stopLabel = view.InDuel ? view.StopLabel : stopLabel;
+
 		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
-			    () => UiWidgets.IconTile(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, view.Controls))
-		    && view.Controls)
+			    () => UiWidgets.IconTile(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, view.CanRestart))
+		    && view.CanRestart)
 		{
 			AthRequests.Restart();
 		}
@@ -163,10 +165,12 @@ public static class ControlPanel
 		return view.Controls && OnLevel(view);
 	}
 
-	/// <summary>Whether Skip works: while a level is raced, for who may act on the hunt or vote in it.</summary>
+	/// <summary>Whether Skip works: while a level is raced, and where it takes a vote, while the rules allow one.</summary>
 	public static bool CanSkip(RunHudView view)
 	{
-		return (view.Controls || (view.Votes && !view.VotesClosed)) && OnLevel(view);
+		bool may = view.Votes ? !view.VotesClosed : view.Controls;
+
+		return may && OnLevel(view);
 	}
 
 	/// <summary>
@@ -179,14 +183,14 @@ public static class ControlPanel
 	}
 
 	/// <summary>
-	///     Skips the level the way the game does: the forced-skip vote in the chat. A guest's is one vote of many. A hunt
-	///     with cards deals them first.
+	///     Skips the level the way the game does: by its command in the chat. In a multiplayer hunt it is one vote of many.
+	///     A hunt with cards deals them first.
 	/// </summary>
 	public static void Skip(RunHudView view)
 	{
 		if (view.Votes)
 		{
-			CommunityRun.VoteSkip();
+			Plugin.Instance.Services.CommunityRun.VoteSkip();
 			return;
 		}
 
@@ -266,11 +270,12 @@ public static class ControlPanel
 
 		ImRect restart = Part(gui, group, _runWeights, 1);
 		ImRect stop = Part(gui, group, _runWeights, 2);
-		string stopLabel = view.Over ? "End" : "Stop";
+		string stopLabel = view.StopLabel;
 
 		if (UiHold.Button(gui, restart, "Hold Restart to restart the hunt",
-			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart, view.Controls))
-		    && view.Controls)
+			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart", Color.Style.Action.Restart,
+				    view.CanRestart))
+		    && view.CanRestart)
 		{
 			AthRequests.Restart();
 		}

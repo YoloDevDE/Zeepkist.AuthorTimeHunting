@@ -26,5 +26,8 @@ public enum DuelPhase
 	Racing,
 
 	/// <summary>The result is in. The hunt may still be on.</summary>
-	Decided
+	Decided,
+
+	/// <summary>The duel is over, and the player goes back to the lobby it began in unless they say no.</summary>
+	Returning
 }

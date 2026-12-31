@@ -18,11 +18,20 @@ public class DuelMessage
 	/// <summary>A challenge only.</summary>
 	public string RuleCode { get; set; }
 
-	/// <summary>A challenge only: the levels everyone plays, in their order.</summary>
+	/// <summary>A challenge, or the question for a restart: the levels everyone plays, in their order.</summary>
 	public List<LevelItem> Levels { get; set; }
 
 	/// <summary>A score only.</summary>
 	public DuelScore Score { get; set; }
+
+	/// <summary>What a question or its answer is about.</summary>
+	public DuelAsk Ask { get; set; }
+
+	/// <summary>An answer only.</summary>
+	public bool Agrees { get; set; }
+
+	/// <summary>A thrown card only: its id.</summary>
+	public string Card { get; set; }
 
 	public string Write()
 	{

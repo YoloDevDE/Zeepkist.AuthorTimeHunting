@@ -7,5 +7,17 @@ public enum DuelMessageKind
 
 	Accept,
 
-	Score
+	Score,
+
+	/// <summary>Asks the opponent for something both have to agree on.</summary>
+	Ask,
+
+	/// <summary>Agrees or not, or takes the own question back.</summary>
+	Answer,
+
+	/// <summary>The break both agreed on is over.</summary>
+	Resume,
+
+	/// <summary>A card thrown at the opponent.</summary>
+	Card
 }

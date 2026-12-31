@@ -2,6 +2,7 @@
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.LevelCard;
@@ -117,13 +118,17 @@ public class PluginConfig
 			"The key that opens the HUD Editor while you are on a level, and closes it again like its X. Click it and "
 			+ "press a key; Backspace takes none.");
 
+		HideUiKey = config.Bind("Hotkeys", "Hide ATH UI Key", KeyCode.None,
+			"The key that takes everything ATH shows off the screen, and brings it back. The hunt goes on meanwhile. None by "
+			+ "default. Click it and press a key; Backspace takes none.");
+
 		PauseKey = config.Bind("Hotkeys", "Pause / Resume Key", KeyCode.None,
 			"The key that pauses the hunt and lets it run again, like the Pause button. None by default. Click it and press a "
 			+ "key; Backspace takes none.");
 
 		SkipKey = config.Bind("Hotkeys", "Skip Key", KeyCode.None,
-			"The key that skips the level at the price the Hunt Bar shows, or votes to skip in a hunt someone else hosts. None by default. Click it and press a "
-			+ "key; Backspace takes none.");
+			"The key that skips the level at the price the Hunt Bar shows, or votes to skip in a multiplayer "
+			+ "hunt. None by default. Click it and press a key; Backspace takes none.");
 
 		BrokenKey = config.Bind("Hotkeys", "Broken Skip Key", KeyCode.None,
 			"The key that writes the level off as broken, which costs nothing. None by default. Click it and press a "
@@ -324,9 +329,33 @@ public class PluginConfig
 		TeamPanelHeight =
 			StretchSetting(config, "Team Panel Height", "How tall the Team Panel's rows are, their text keeping its size");
 
+		ShowDuelProgress = config.Bind("HUD", "Show Duel Progress", true,
+			"How far everyone in a duel is and what they do right now. The menu bar's ATH > HUD switches it too.");
+
+		DuelProgressLayout = config.Bind("HUD", "Duel Progress Layout", DuelLayout.Vertical,
+			"Vertical: the players side by side, their bars filling upward. Horizontal: one under the other, their bars "
+			+ "filling to the right.");
+
+		DuelProgressOffsetX = config.Bind("HUD", "Duel Progress Offset X", 0,
+			new ConfigDescription("Moves the Duel Progress from its place, in pixels. More is further right.",
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
+
+		DuelProgressOffsetY = config.Bind("HUD", "Duel Progress Offset Y", 0,
+			new ConfigDescription("Moves the Duel Progress from its place, in pixels. More is further down.",
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
+
+		DuelProgressScale =
+			SizeSetting(config, "Duel Progress Scale", "How big the whole Duel Progress is, its text included");
+		DuelProgressFont =
+			SizeSetting(config, "Duel Progress Font", "How big the Duel Progress's text is, its rows keeping their size");
+		DuelProgressWidth =
+			StretchSetting(config, "Duel Progress Width", "How wide the Duel Progress is, its text keeping its size");
+		DuelProgressHeight = StretchSetting(config, "Duel Progress Height",
+			"How tall the Duel Progress's rows are, their text keeping its size");
+
 		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
 			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "
-			+ "Card says it alone. Takes effect on the next level, and at once in the HUD Editor.");
+			+ "Card says it alone. Takes effect on the next level, and at once in multiplayer and in the HUD Editor.");
 
 		LiveRanking = config.Bind("HUD", "Live Ranking", LiveRankingMode.FromMinimum,
 			"What ATH does to the game's live ranking during a hunt. Do Nothing: the game's ranking as it is. Turn "
@@ -359,7 +388,7 @@ public class PluginConfig
 
 		EnableVoteSkip = config.Bind("Community", "Enable Vote Skip", true,
 			"Runs the game's own vote skip in a multiplayer hunt you start, on and off as its rules have it. "
-			+ "Off: the lobby keeps the vote skip it has.");
+			+ "You then vote like everyone else. Off: the lobby keeps the vote skip it has, and your skip needs no vote.");
 
 		SmallLobbyVotes = config.Bind("Community", "Votes Needed in a Small Lobby", 100,
 			new ConfigDescription("How much of a small lobby has to vote to skip a level, in percent.",
@@ -450,6 +479,8 @@ public class PluginConfig
 	public ConfigEntry<KeyCode> AthMenuKey { get; }
 
 	public ConfigEntry<KeyCode> HudEditorKey { get; }
+
+	public ConfigEntry<KeyCode> HideUiKey { get; }
 
 	public ConfigEntry<KeyCode> PauseKey { get; }
 
@@ -591,6 +622,22 @@ public class PluginConfig
 	public ConfigEntry<int> TeamPanelWidth { get; }
 
 	public ConfigEntry<int> TeamPanelHeight { get; }
+
+	public ConfigEntry<bool> ShowDuelProgress { get; }
+
+	public ConfigEntry<DuelLayout> DuelProgressLayout { get; }
+
+	public ConfigEntry<int> DuelProgressOffsetX { get; }
+
+	public ConfigEntry<int> DuelProgressOffsetY { get; }
+
+	public ConfigEntry<int> DuelProgressScale { get; }
+
+	public ConfigEntry<int> DuelProgressFont { get; }
+
+	public ConfigEntry<int> DuelProgressWidth { get; }
+
+	public ConfigEntry<int> DuelProgressHeight { get; }
 
 	public ConfigEntry<bool> ShowGameLevelName { get; }
 
@@ -815,6 +862,10 @@ public class PluginConfig
 				+ "war horn echoing far away, over a deep ship horn."),
 			new SoundSetting(config, AthSound.SnipeTick, "MISC", "MULTIPLAYER", "Snipe Tick",
 				"Each of the last ten seconds of a Community Hunt's snipe window: a soft tick."),
+			new SoundSetting(config, AthSound.VoteCast, "INFO", "MULTIPLAYER", "Vote Cast",
+				"Someone votes to skip the level in a multiplayer hunt: one short tap."),
+			new SoundSetting(config, AthSound.VotePassed, "INFO", "MULTIPLAYER", "Vote Passed",
+				"The lobby voted the level away in a multiplayer hunt: two taps and a ringing note up."),
 			new SoundSetting(config, AthSound.SummaryTick, "MISC", "LEVEL SUMMARY", "Summary Tick",
 				"The clock counting on the Level Summary: quick soft ticks."),
 			new SoundSetting(config, AthSound.SummaryChime, "SUCCESS", "LEVEL SUMMARY", "Summary Chime",

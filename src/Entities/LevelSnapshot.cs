@@ -62,6 +62,10 @@ public class LevelSnapshot
 	public bool FreeSkipped { get; set; }
 	public bool Broken { get; set; }
 	public bool AutoBroken { get; set; }
+
+	/// <summary>Null for a level that is not broken, and in a snapshot written before it was kept.</summary>
+	public string BrokenReason { get; set; }
+
 	public bool Stopped { get; set; }
 
 	public float PersonalBest { get; set; }

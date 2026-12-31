@@ -42,6 +42,8 @@ public static class CardEffects
 			CardEffect.ClearBadCards => hand.HasBadCards(level),
 			CardEffect.ExtraLife => rules.LifeCount > 0,
 			CardEffect.DoubleCards => hand.DoublesLeft == 0,
+			CardEffect.RandomRespawns => rules.Duel,
+			CardEffect.LoseLife => rules.Duel && rules.LifeCount > 0,
 			_ => false
 		};
 	}

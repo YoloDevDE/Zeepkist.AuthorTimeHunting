@@ -68,6 +68,9 @@ public class CardOverlay : IZeepGUIDrawer
 
 	private HuntCard _picked;
 
+	/// <summary>What the player picks a card for.</summary>
+	private string _question;
+
 	private float _shownAt;
 
 	/// <summary>What <see cref="PickAsync" /> waits for, or null while the screen is down.</summary>
@@ -79,9 +82,10 @@ public class CardOverlay : IZeepGUIDrawer
 	private bool AllIn => Progress(_dealt.Count - 1) >= 1f;
 
 	/// <summary>Shows the cards and waits for the pick. Null when the level went away before there was one.</summary>
-	public Task<HuntCard> PickAsync(bool good, List<HuntCard> dealt, CardHand hand, int next)
+	public Task<HuntCard> PickAsync(bool good, string question, List<HuntCard> dealt, CardHand hand, int next)
 	{
 		_good = good;
+		_question = question;
 		_dealt = dealt;
 		_levels = dealt.Select(hand.LevelsOf).ToList();
 		_inPlay = InPlayText(hand, next);
@@ -180,8 +184,7 @@ public class CardOverlay : IZeepGUIDrawer
 		gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
 		UiText.Centre(gui, UiScreen.Spaced(_good ? "LEVEL TAKEN" : "LEVEL LOST"), Accent(_good), above.Row(_titleRows),
 			text * _titleSize);
-		UiText.Centre(gui, _good ? "Pick a card to help you" : "Pick the card that hurts least", Color.Style.Text.Default,
-			above.Row(_textRows), text * _textSize);
+		UiText.Centre(gui, _question, Color.Style.Text.Default, above.Row(_textRows), text * _textSize);
 
 		for (int index = 0; index < _dealt.Count; index++)
 		{

@@ -125,6 +125,7 @@ public class RunOverlay : IZeepGUIDrawer
 		{
 			field = value;
 			RunMessage.Clear();
+			VoteMessage.Clear();
 
 			if (value != null)
 			{
@@ -245,6 +246,7 @@ public class RunOverlay : IZeepGUIDrawer
 		HudHorizontal horizontal = RunBarPlacement.Column(layout, config.RunBarHorizontal.Value);
 
 		RunMessage.Tick(view.SnipeLeft);
+		VoteMessage.Tick();
 		_mouseOverWindow = _mouseOverWindow && layout == HudLayout.Corner;
 		_mouseOverArm = _mouseOverArm && layout == HudLayout.Corner;
 
@@ -288,7 +290,8 @@ public class RunOverlay : IZeepGUIDrawer
 
 		ImRect edge = RunBarPlacement.Place(gui, vertical, horizontal, width, bar + Chrome(gui), bar + Chrome(gui));
 		ImRect side = RunBarPlacement.SideArm(edge, vertical, horizontal, ArmWidth(gui),
-			skips + drawer + CodeRoom(gui, view, UiMotion.Ease(_reveal)) + MessageDrawer.Height(gui) + Chrome(gui),
+			skips + drawer + CodeRoom(gui, view, UiMotion.Ease(_reveal)) + MessageDrawer.Height(gui, RunMessage.Out)
+			+ MessageDrawer.Height(gui, VoteMessage.Out) + Chrome(gui),
 			gui.Style.Layout.Spacing);
 
 		DrawEdgeArm(gui, view, edge, horizontal == HudHorizontal.Left);
@@ -338,12 +341,16 @@ public class RunOverlay : IZeepGUIDrawer
 			UiWarningFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, view);
 			QuickEditFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius.TopLeft, HudTarget.RunBar);
 			float code = CodeRoom(gui, view, UiMotion.Ease(_reveal));
-			float message = MessageDrawer.Height(gui);
-			ImRect arm = gui.AddLayoutRect(gui.GetLayoutWidth(), drawer + code + skips + message);
-			ImRect content = new(arm.X, bottom ? arm.Y + message : arm.Y + drawer + code, arm.W, skips);
+			float message = MessageDrawer.Height(gui, RunMessage.Out);
+			float votes = MessageDrawer.Height(gui, VoteMessage.Out);
+			ImRect arm = gui.AddLayoutRect(gui.GetLayoutWidth(), drawer + code + votes + skips + message);
+			ImRect content = new(arm.X, bottom ? arm.Y + message : arm.Y + drawer + code, arm.W, skips + votes);
 
-			MessageDrawer.Draw(gui, new ImRect(arm.X, bottom ? arm.Y : content.Top, arm.W, message), bottom);
-			DrawSkips(gui, view, content);
+			MessageDrawer.Draw(gui, new ImRect(arm.X, bottom ? arm.Y : content.Top, arm.W, message), RunMessage.Line,
+				RunMessage.LineColour, bottom);
+			DrawSkips(gui, view, new ImRect(arm.X, bottom ? content.Y : content.Y + votes, arm.W, skips));
+			MessageDrawer.Draw(gui, new ImRect(arm.X, bottom ? content.Y + skips : content.Y, arm.W, votes), VoteMessage.Line,
+				VoteMessage.LineColour, bottom);
 			DrawControls(gui, run, view, content, bottom);
 			DrawCode(gui, view, new ImRect(content.X, bottom ? content.Top + drawer : content.Y - drawer - code,
 				content.W, code), bottom);

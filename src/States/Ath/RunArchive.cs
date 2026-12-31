@@ -267,6 +267,7 @@ public static class RunArchive
 			Name = level.Name,
 			Author = level.Author,
 			Status = level.StatusString,
+			BrokenReason = level.BrokenReason,
 			Attempts = level.Attempt,
 			Crashes = level.Crashes,
 			WheelsLost = level.WheelsLost,

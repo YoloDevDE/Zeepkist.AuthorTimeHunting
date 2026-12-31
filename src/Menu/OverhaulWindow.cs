@@ -93,6 +93,9 @@ public class OverhaulWindow : IZeepGUIDrawer
 	/// <summary>The welcome has not been closed yet, on this start or an earlier one.</summary>
 	private bool _pending;
 
+	/// <summary>Whether the welcome is only looked at, wherever the game is.</summary>
+	private bool _previews;
+
 	public OverhaulWindow(AthImage thumbnail)
 	{
 		_thumbnail = thumbnail;
@@ -129,9 +132,30 @@ public class OverhaulWindow : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>Plays the welcome again, from its start.</summary>
+	public void Preview()
+	{
+		_previews = true;
+		_pending = true;
+		_announced = false;
+		_menuAt = Time.unscaledTime - _settleSeconds;
+	}
+
+	public void Close()
+	{
+		_previews = false;
+		_pending = false;
+		Plugin.Instance.MyConfig.OverhaulWelcomeShown.Value = true;
+	}
+
 	/// <summary>The time in the main menu starts when the game gets there and stops when it leaves.</summary>
 	private void FollowMenu()
 	{
+		if (_previews)
+		{
+			return;
+		}
+
 		if (GameStateObserver.Location != GameLocation.MainMenu)
 		{
 			_menuAt = float.PositiveInfinity;
@@ -259,11 +283,5 @@ public class OverhaulWindow : IZeepGUIDrawer
 		}
 
 		Close();
-	}
-
-	private void Close()
-	{
-		_pending = false;
-		Plugin.Instance.MyConfig.OverhaulWelcomeShown.Value = true;
 	}
 }

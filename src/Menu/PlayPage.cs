@@ -332,7 +332,7 @@ public class PlayPage
 			return;
 		}
 
-		if (registry.GroupOf(registry.Selected).Duel)
+		if (registry.Setup.Duel)
 		{
 			Plugin.Instance.Services.Duel.Choose();
 			return;
@@ -712,9 +712,7 @@ public class PlayPage
 			return _kind.Value;
 		}
 
-		_kind = registry.Setup.Multiplayer || registry.GroupOf(registry.Selected).Duel ?
-			PlayKind.Multiplayer :
-			PlayKind.Singleplayer;
+		_kind = registry.Setup.HasOthers ? PlayKind.Multiplayer : PlayKind.Singleplayer;
 
 		return _kind.Value;
 	}
@@ -1125,7 +1123,7 @@ public class PlayPage
 			LevelAdvance.Quota => "Quota: the lobby moves on once enough of it has the medal.",
 			LevelAdvance.SnipeOrQuota => "Snipe or Quota: the first medal on a level starts a countdown. The lobby moves on when "
 			                             + "it runs out, or sooner once enough of the lobby has the medal.",
-			_ => "Manual: the lobby only moves on when the host skips."
+			_ => "Manual: the lobby only moves on by a skip - a vote, or the host's where there is no Vote Skip."
 		};
 	}
 
@@ -2076,25 +2074,37 @@ public class PlayPage
 	}
 
 	/// <summary>
-	///     Players: a hunt of your own, or the Community Medal Hunt. The lobby's rules stand under it, for a
-	///     multiplayer hunt only.
+	///     Players: a hunt of your own, or one with others. For those the lobby type comes under it, and under that
+	///     the rules of a lobby everyone shares.
 	/// </summary>
 	private void DrawPlayers(ImGui gui, RunSettings setup)
 	{
-		setup.Multiplayer = Choice(gui, "Players", setup.Multiplayer, Preset.Multiplayer, _players,
+		bool others = Choice(gui, "Players", setup.HasOthers, Preset.HasOthers, _players,
 			multiplayer => multiplayer ? "Multiplayer" : "Singleplayer",
-			"Singleplayer: a hunt of your own, in a private lobby. Multiplayer: it runs in the lobby you host, or "
-			+ "opens one of its own. Only you need the mod: everyone else follows it on the server message, the "
-			+ "leaderboard and the chat.");
+			"Singleplayer: a hunt of your own, in a private lobby. Multiplayer: with others, in one lobby or in one for "
+			+ "each of you.");
+
+		setup.Multiplayer = others && !setup.Duel;
+		setup.Duel = others && setup.Duel;
 		DrawCommunityStop(gui);
+		DrawRows(gui, setup, others, rules => DrawLobbyType(gui, rules));
 		DrawRows(gui, setup, setup.Multiplayer, rules => DrawMultiplayer(gui, rules));
 	}
 
-	/// <summary>The lobby, its teams and when it moves on, with what each way of moving on needs.</summary>
-	private static void DrawMultiplayer(ImGui gui, RunSettings settings)
+	/// <summary>One lobby for everyone, or one for each player, which is a duel.</summary>
+	private static void DrawLobbyType(ImGui gui, RunSettings settings)
 	{
 		Section(gui, "LOBBY");
-		RoomyRow(gui, false, () => DrawLobbyType(gui));
+		settings.Duel = Choice(gui, "Lobby", settings.Duel, Preset.Duel, _players,
+			duel => duel ? "Multi Lobby" : "Single Lobby",
+			"Single Lobby: everyone races in the lobby you host, and only you need the mod. Multi Lobby: a duel, each of "
+			+ "you in a lobby of your own on the same levels, and both need this version of ATH.");
+		settings.Multiplayer = !settings.Duel;
+	}
+
+	/// <summary>Who gets into the lobby, its teams and when it moves on, with what each way of moving on needs.</summary>
+	private static void DrawMultiplayer(ImGui gui, RunSettings settings)
+	{
 		settings.Lobby = Choice(gui, "Access", settings.Lobby, Preset.Lobby, _lobbyKinds, kind => kind.ToString(),
 			AccessNote(settings.Lobby));
 		gui.AddSpacing(UiMetrics.Gap(gui));
@@ -2121,7 +2131,8 @@ public class PlayPage
 		}
 
 		settings.VoteSkip = Switch(gui, "Vote Skip", settings.VoteSkip, Preset.VoteSkip,
-			"Whether the lobby can vote a level away. Disabled: only the host skips.");
+			"The lobby votes a level away, and the host has one vote like everyone. Disabled: the host skips alone. "
+			+ "Broken always stays the host's decision.");
 		DrawRows(gui, settings, settings.VoteSkip, rules => DrawVoteLimits(gui, rules));
 	}
 
@@ -2138,25 +2149,6 @@ public class PlayPage
 			Preset.VoteSkipMinutes, _voteMinutes, minutes => minutes == 0 ? "At once" : MinutesName(minutes),
 			"How long every level runs before the lobby can vote it away.");
 		SettingsRows.DrawVotesNeeded(gui, Plugin.Instance.MyConfig);
-	}
-
-	/// <summary>One lobby for everyone, and the lobby for each side a duel needs, which is still to come.</summary>
-	private static void DrawLobbyType(ImGui gui)
-	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect label = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect value);
-		ImRect single = UiWidgets.Column(gui, value, 0, 2);
-		ImRect multi = UiWidgets.Column(gui, value, 1, 2);
-
-		UiText.Left(gui, "Lobby", Color.Style.Text.Muted, label);
-		UiFields.Describe(gui, row, "Lobby", "Single Lobby: everyone races in the lobby you host. Multi Lobby: each side in "
-		                                     + "its own lobby on the same levels, for the Duel Mode. Coming soon.");
-		gui.Canvas.Rect(single, UiFields.Disabled ? Color.Style.Surface.Track : Color.Style.Action.Skip, single.H * 0.16f);
-		UiText.Centre(gui, "Single Lobby", UiFields.Disabled ? Color.Style.Text.Muted : Color.Style.Surface.White, single,
-			gui.Style.Layout.TextSize);
-		UiWidgets.DisabledFace(gui, multi);
-		UiText.Centre(gui, "Multi Lobby (Coming soon)", Color.Style.Text.Muted, multi,
-			UiText.Fit(gui, "Multi Lobby (Coming soon)", gui.Style.Layout.TextSize, multi.W * 0.9f));
 	}
 
 	/// <summary>How many teams there are, and what counts once there are several.</summary>

@@ -13,7 +13,8 @@ namespace AuthorTimeHunting.RunBar;
 ///     The Hunt Bar's Vertical layout: one narrow band standing against the screen's left or right edge, the timeline
 ///     down its edge, and on it the medals, the clock, Skip and Broken one under the other. The clock is wider than
 ///     the band, so the band bulges out around it, away from the edge. Under the bulge a tab holds the rule code,
-///     and the Hunt Controls slide out in it, one under the other; a message slides out over it.
+///     and the Hunt Controls slide out in it, one under the other; a message slides out over it, and the votes
+///     to skip beside Skip.
 /// </summary>
 public class RunBarColumn
 {
@@ -61,7 +62,8 @@ public class RunBarColumn
 		float reveal, Color32 author)
 	{
 		float height = BodyHeight(gui, view);
-		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).x, MessageWidth(gui));
+		float drawers = Mathf.Max(MessageWidth(gui), VotesWidth(gui));
+		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).x, drawers);
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui) + Mathf.Max(Bulge(gui), tab),
 			height, height);
 		Color32 back = RunBarBand.Back(gui);
@@ -128,6 +130,8 @@ public class RunBarColumn
 		DrawSections(gui, content, clock, view, author);
 		DrawMessage(gui, body, bulge, left, back);
 		DrawTab(gui, body, bulge, run, view, left, reveal, back);
+		DrawVotes(gui, body, clock, bulge.Y - MessageDrawer.Height(gui, RunMessage.Out) - TabHeight(gui, view, reveal), left,
+			back);
 	}
 
 	/// <summary>The Warning Frame and Quick Edit's frame around the band and its bulge as one shape.</summary>
@@ -193,7 +197,7 @@ public class RunBarColumn
 	/// <summary>A message sliding down from the clock's bulge, over the tab.</summary>
 	private static void DrawMessage(ImGui gui, ImRect body, ImRect bulge, bool left, Color32 back)
 	{
-		float height = MessageDrawer.Height(gui);
+		float height = MessageDrawer.Height(gui, RunMessage.Out);
 		float width = MessageWidth(gui);
 		ImRect drawer = new(left ? body.Right : body.X - width, bulge.Y - height, width, height);
 
@@ -203,7 +207,7 @@ public class RunBarColumn
 		}
 
 		gui.Canvas.Rect(drawer, back, OuterRadius(gui, left));
-		MessageDrawer.Draw(gui, drawer, false);
+		MessageDrawer.Draw(gui, drawer, RunMessage.Line, RunMessage.LineColour, false);
 	}
 
 	/// <summary>Never narrower than the bulge it slides out of, and nothing while it is in.</summary>
@@ -214,7 +218,43 @@ public class RunBarColumn
 			return 0f;
 		}
 
-		return Mathf.Max(MessageDrawer.Width(gui, gui.GetRowHeight() * _messageRows), Bulge(gui));
+		return Mathf.Max(MessageDrawer.Width(gui, RunMessage.Line, gui.GetRowHeight() * _messageRows), Bulge(gui));
+	}
+
+	/// <summary>
+	///     The votes to skip, sliding out sideways beside Skip, or lower where the tab hangs down to
+	///     <paramref name="free" />.
+	/// </summary>
+	private static void DrawVotes(ImGui gui, ImRect body, ImRect clock, float free, bool left, Color32 back)
+	{
+		float row = gui.GetRowHeight();
+		float width = VotesWidth(gui);
+		float height = MessageDrawer.Height(gui, 1f);
+		float skip = clock.Y - row * (RunBarBand.SectionGapRows * 2f + _skipRows * 0.5f);
+		float y = Mathf.Max(body.Y, Mathf.Min(skip - height * 0.5f, free - row * RunBarBand.SectionGapRows - height));
+		ImRect drawer = new(left ? body.Right : body.X - width, y, width, height);
+
+		if (width <= 0f)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(drawer, back, OuterRadius(gui, left));
+		MessageDrawer.Draw(gui, drawer, VoteMessage.Line, VoteMessage.LineColour, false);
+	}
+
+	/// <summary>How far the votes are out to the side.</summary>
+	private static float VotesWidth(ImGui gui)
+	{
+		return MessageDrawer.Width(gui, VoteMessage.Line, gui.GetRowHeight() * _messageRows) * VoteMessage.Out;
+	}
+
+	/// <summary>How far the tab hangs down under the bulge, or 0 while nothing is in it.</summary>
+	private static float TabHeight(ImGui gui, RunHudView view, float reveal)
+	{
+		Vector2 size = TabSize(gui, view, UiMotion.Ease(reveal));
+
+		return size.x <= 0f ? 0f : size.y;
 	}
 
 	/// <summary>
@@ -227,8 +267,8 @@ public class RunBarColumn
 		float ease = UiMotion.Ease(reveal);
 		float code = CodeSize(gui, view, ease).x;
 		Vector2 size = TabSize(gui, view, ease);
-		ImRect tab = new(left ? body.Right : body.X - size.x, bulge.Y - MessageDrawer.Height(gui) - size.y, size.x,
-			size.y);
+		ImRect tab = new(left ? body.Right : body.X - size.x, bulge.Y - MessageDrawer.Height(gui, RunMessage.Out) - size.y,
+			size.x, size.y);
 
 		if (size.x <= 0f)
 		{

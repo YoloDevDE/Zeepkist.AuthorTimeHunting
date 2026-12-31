@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
@@ -31,7 +32,7 @@ public class DuelService : IDisposable
 	private const float _tickSeconds = 0.1f;
 
 	/// <summary>How often the score goes out without any news, so the others see that the player is still there.</summary>
-	private const float _scoreSeconds = 2f;
+	private const float _scoreSeconds = 1f;
 
 	/// <summary>How long a player can be silent before they count as gone.</summary>
 	private const float _silenceSeconds = 120f;
@@ -51,9 +52,18 @@ public class DuelService : IDisposable
 
 	private const float _noteSeconds = 6f;
 
+	/// <summary>How long the player can say no before the hunt of a decided duel ends.</summary>
+	private const float _closeSeconds = 30f;
+
+	/// <summary>How long the player can say no before they go back to the lobby the duel began in.</summary>
+	private const float _returnSeconds = 10f;
+
 	private readonly TickBehaviour _behaviour;
 
 	private readonly ModServices _services;
+
+	/// <summary>When the hunt ends or the player goes back, or null while nothing is about to happen.</summary>
+	private float? _closesAt;
 
 	private List<LevelItem> _levels = [];
 
@@ -74,10 +84,17 @@ public class DuelService : IDisposable
 	public DuelService(ModServices services)
 	{
 		_services = services;
+		Controls = new DuelControls(this, services);
 		_behaviour = TickBehaviour.Create(nameof(DuelService), Tick);
 	}
 
 	public DuelPhase Phase { get; private set; } = DuelPhase.Idle;
+
+	/// <summary>Pause, restart, end and broken level, which the players only have together.</summary>
+	public DuelControls Controls { get; }
+
+	/// <summary>The player's own hunt of the duel, or null before it.</summary>
+	public AthController Run => _run;
 
 	/// <summary>Everyone the player duels with.</summary>
 	public IReadOnlyList<DuelRival> Rivals => _rivals;
@@ -87,8 +104,25 @@ public class DuelService : IDisposable
 
 	public RunSettings Rules { get; private set; }
 
+	/// <summary>How the duel went, once it is over: "You won the duel! You 5 - Akane 3".</summary>
+	public string Outcome { get; private set; }
+
+	/// <summary>The lobby the last duel began in, where its players come back together.</summary>
+	public string MeetingLobbyId { get; private set; }
+
+	/// <summary>How many seconds are left to say no to what happens next, or null while nothing does.</summary>
+	public int? ClosesIn =>
+		_closesAt == null ? null : Mathf.Max(0, Mathf.CeilToInt(_closesAt.Value - Time.unscaledTime));
+
+	/// <summary>Whether there are scores to show: from the start of the player's hunt until they are done with the duel.</summary>
+	public bool ShowsScores => Phase is DuelPhase.Racing or DuelPhase.Decided;
+
+	/// <summary>Whether the player still fights for the duel, so ending the hunt gives it up.</summary>
+	public bool IsRacing => Phase == DuelPhase.Racing && !Score.Over;
+
 	/// <summary>The hunt the duel is played as.</summary>
-	public Gamemode Gamemode => _services.Gamemodes.Resolve(_gamemodeId, Rules);
+	public Gamemode Gamemode =>
+		_services.Gamemodes.Recognize(Rules) ?? _services.Gamemodes.Resolve(_gamemodeId, Rules);
 
 	/// <summary>Whether the duel's hunt is on screen, so its scores are worth showing.</summary>
 	public bool IsOnScreen => _run != null && _services.SoloRun == _run;
@@ -114,19 +148,34 @@ public class DuelService : IDisposable
 		StopListening();
 	}
 
-	/// <summary>Start on the Play page: the player picks an opponent from the lobby, for a duel by the rules set there.</summary>
+	/// <summary>
+	///     Start on the Play page: the player picks an opponent from the lobby, for a duel by the rules set there. Outside a
+	///     lobby ATH opens a private one first.
+	/// </summary>
 	public void Choose()
 	{
 		string problem = IsBusy ? "Finish what you are doing first" : ProblemWith(_services.Gamemodes.Setup);
 
-		if (problem == null && !GameStateObserver.IsInOnlineLobby)
-		{
-			problem = "Meet in a lobby first, then start the duel there";
-		}
-
 		if (problem != null)
 		{
 			FrogNotification.Warn(problem, _noteSeconds);
+			return;
+		}
+
+		if (!GameStateObserver.IsInOnlineLobby)
+		{
+			AthRequests.OpenDuelLobby();
+			return;
+		}
+
+		MoveTo(DuelPhase.Choosing);
+	}
+
+	/// <summary>The lobby ATH opened for a duel stands: the player waits there for an opponent.</summary>
+	public void ChooseHere()
+	{
+		if (IsBusy || !GameStateObserver.IsInOnlineLobby)
+		{
 			return;
 		}
 
@@ -139,7 +188,7 @@ public class DuelService : IDisposable
 		GamemodeRegistry registry = _services.Gamemodes;
 
 		// A multiplayer hunt being set up plays by the picked rules, so they stay while the player is busy.
-		if (!IsBusy && !registry.GroupOf(registry.Selected).Duel)
+		if (!IsBusy && !registry.Setup.Duel)
 		{
 			registry.Pick(registry.Resolve(_gamemodeId));
 		}
@@ -155,15 +204,7 @@ public class DuelService : IDisposable
 		Prepare(rival, _services.Gamemodes.Setup.Copy());
 		MoveTo(DuelPhase.Waiting);
 
-		try
-		{
-			_levels = await DrawAsync(Rules);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"DuelService: Could not draw the levels: {e.Message}");
-			_levels = [];
-		}
+		_levels = await DrawAsync();
 
 		if (Phase != DuelPhase.Waiting || !_rivals.Contains(rival))
 		{
@@ -188,9 +229,15 @@ public class DuelService : IDisposable
 			});
 	}
 
-	/// <summary>Says yes. The chat command can come without any challenge to say yes to.</summary>
+	/// <summary>Says yes, to a challenge or to what the opponent asks for in the duel. The chat command can come without any challenge to say yes to.</summary>
 	public void Accept()
 	{
+		if (Controls.Vote?.Own == false)
+		{
+			Controls.Answer(true);
+			return;
+		}
+
 		if (Phase != DuelPhase.Asked)
 		{
 			FrogNotification.Warn("Nobody is challenging you right now", _noteSeconds);
@@ -210,6 +257,39 @@ public class DuelService : IDisposable
 	public void Cancel()
 	{
 		End(DuelEnd.TakenBack);
+	}
+
+	/// <summary>No to what happens next: the hunt goes on after the duel, or the player stays where they are.</summary>
+	public void Stay()
+	{
+		_closesAt = null;
+
+		if (Phase != DuelPhase.Returning)
+		{
+			return;
+		}
+
+		End(DuelEnd.Finished);
+	}
+
+	/// <summary>Not waiting for the countdown: the hunt ends, or the player goes back to the lobby.</summary>
+	public void CloseNow()
+	{
+		if (Phase == DuelPhase.Returning)
+		{
+			End(DuelEnd.Finished);
+			_services.CloseMenus();
+			AthRequests.ReturnToDuelLobby();
+			return;
+		}
+
+		if (Phase != DuelPhase.Decided || !IsOnScreen)
+		{
+			return;
+		}
+
+		_closesAt = null;
+		AthRequests.Stop();
 	}
 
 	/// <summary>The hunt did not start, or could not: the player's part in the duel is over before it began.</summary>
@@ -234,17 +314,47 @@ public class DuelService : IDisposable
 		return pool;
 	}
 
+	/// <summary>Says something to every other player.</summary>
+	public void Send(DuelMessage message)
+	{
+		foreach (DuelRival rival in _rivals)
+		{
+			rival.Send(message);
+		}
+	}
+
+	/// <summary>Both agreed to start over: the same rules on other levels.</summary>
+	public void Restart(List<LevelItem> levels)
+	{
+		_levels = levels;
+		_run = null;
+		Score = new DuelScore();
+		Controls.Reset();
+
+		foreach (DuelRival rival in _rivals)
+		{
+			rival.Score = new DuelScore();
+			rival.HeardAt = Time.unscaledTime;
+		}
+
+		MoveTo(DuelPhase.Starting);
+		AthRequests.Restart();
+	}
+
+	/// <summary>Throws a card at the opponent. It counts from their next level on.</summary>
+	public void Throw(HuntCard card)
+	{
+		Logger.LogInfo($"DuelService: The player throws '{card.Name}'.");
+		Send(new DuelMessage { Kind = DuelMessageKind.Card, Card = card.Id });
+		FrogNotification.Success($"You threw {card.Name}", _noteSeconds);
+	}
+
 	/// <summary>Why these rules make no duel, or null when they do.</summary>
 	private static string ProblemWith(RunSettings rules)
 	{
 		if (rules.Multiplayer || !rules.RandomPlaylist)
 		{
 			return "A duel needs random levels";
-		}
-
-		if (rules.Cards)
-		{
-			return "A duel has no cards yet - they would give each of you other levels";
 		}
 
 		if (!rules.Timed && rules.EndTargets == 0 && rules.EndLevels == 0)
@@ -255,14 +365,22 @@ public class DuelService : IDisposable
 		return null;
 	}
 
-	private async Task<List<LevelItem>> DrawAsync(RunSettings rules)
+	/// <summary>Levels for a duel by its rules, or none when there are none to get.</summary>
+	public async Task<List<LevelItem>> DrawAsync()
 	{
-		RandomLevelService pool = new(_services.GraphQL, _services.LocalLevelCache, rules);
+		RandomLevelService pool = new(_services.GraphQL, _services.LocalLevelCache, Rules);
 		List<LevelItem> levels = [];
 
-		for (int attempt = 0; attempt < _drawAttempts && levels.Count < _levelCount; attempt++)
+		try
 		{
-			levels.AddRange(await pool.GetRandomLevelsAsync());
+			for (int attempt = 0; attempt < _drawAttempts && levels.Count < _levelCount; attempt++)
+			{
+				levels.AddRange(await pool.GetRandomLevelsAsync());
+			}
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"DuelService: Could not draw the levels: {e.Message}");
 		}
 
 		return levels.GroupBy(level => level.FileUid).Select(copies => copies.First()).Take(_levelCount).ToList();
@@ -277,6 +395,7 @@ public class DuelService : IDisposable
 		_rivals = [rival];
 		_run = null;
 		_socket?.Rivals.Add(rival.SteamId);
+		Controls.Reset();
 	}
 
 	private void MoveTo(DuelPhase phase)
@@ -387,9 +506,61 @@ public class DuelService : IDisposable
 				Begin();
 				break;
 			case DuelMessageKind.Score when rival != null && message.Score != null:
-				rival.Score = message.Score;
+				Take(rival, message.Score);
+				break;
+			case DuelMessageKind.Ask when rival != null && Phase == DuelPhase.Racing:
+				Controls.OnAsked(rival, message.Ask, Playable(message.Levels));
+				break;
+			case DuelMessageKind.Answer when rival != null && Phase == DuelPhase.Racing:
+				Controls.OnAnswered(rival, message.Ask, message.Agrees);
+				break;
+			case DuelMessageKind.Resume when rival != null:
+				Controls.OnResumed();
+				break;
+			case DuelMessageKind.Card when rival != null:
+				OnCard(rival, HuntCards.Of(message.Card));
 				break;
 		}
+	}
+
+	private void Take(DuelRival rival, DuelScore score)
+	{
+		string news = ShowsScores ? DuelNews.Of(rival.Name, rival.Score, score) : null;
+
+		rival.Score = score;
+
+		if (news == null)
+		{
+			return;
+		}
+
+		FrogNotification.Info(news, _noteSeconds);
+	}
+
+	/// <summary>The opponent throws a card at the player.</summary>
+	private void OnCard(DuelRival rival, HuntCard card)
+	{
+		if (!IsRacing || !IsOnScreen || !Rules.DealsCards || !DuelCards.CanBeThrown(card))
+		{
+			return;
+		}
+
+		if (card.Effect == CardEffect.LoseLife && _run.Ctx.LivesLeft <= 1)
+		{
+			FrogNotification.Info($"{rival.Name} threw {card.Name}, but your last life is safe", _noteSeconds);
+			return;
+		}
+
+		_run.Ctx.Cards.Play(card, _run.Ctx.LevelNumber + 1);
+		_services.Sounds.Stamp();
+		Logger.LogInfo($"DuelService: {rival.SteamId} throws '{card.Name}' at the player.");
+		FrogNotification.Error($"{rival.Name} throws {card.Name} at you! {card.Span(card.Levels)}", _noteSeconds);
+	}
+
+	/// <summary>The levels another player sent that can be played, or null when they sent none.</summary>
+	private static List<LevelItem> Playable(List<LevelItem> levels)
+	{
+		return levels?.Where(level => !string.IsNullOrEmpty(level?.FileUid)).Take(_levelCount).ToList();
 	}
 
 	/// <summary>A challenge comes again whenever its connection does, which changes nothing.</summary>
@@ -409,8 +580,7 @@ public class DuelService : IDisposable
 		}
 
 		RunSettings rules = RulesOf(challenge);
-		List<LevelItem> levels = challenge.Levels?.Where(level => !string.IsNullOrEmpty(level?.FileUid)).Take(_levelCount)
-			.ToList();
+		List<LevelItem> levels = Playable(challenge.Levels);
 
 		if (rules == null || levels == null || levels.Count == 0 || ProblemWith(rules) != null)
 		{
@@ -457,7 +627,7 @@ public class DuelService : IDisposable
 				CallOff($"{rival.Name} took the challenge back");
 				break;
 			case DuelEnd.GaveUp:
-				Leave(rival, "gave up");
+				Drop(rival, "gave up");
 				break;
 			case DuelEnd.Finished:
 				rival.Score.Over = true;
@@ -478,7 +648,7 @@ public class DuelService : IDisposable
 		End(DuelEnd.TakenBack);
 	}
 
-	private void Leave(DuelRival rival, string how)
+	private void Drop(DuelRival rival, string how)
 	{
 		rival.Gone = true;
 		rival.HangUp(DuelEnd.Finished);
@@ -495,6 +665,7 @@ public class DuelService : IDisposable
 	private void Begin()
 	{
 		MoveTo(DuelPhase.Splitting);
+		MeetingLobbyId = GameStateObserver.LobbyId;
 
 		foreach (DuelRival rival in _rivals)
 		{
@@ -535,6 +706,13 @@ public class DuelService : IDisposable
 			case DuelPhase.Decided:
 				SendScore(FollowRun());
 				CloseDecided();
+				CloseInTime();
+				break;
+			case DuelPhase.Returning when HasMovedOn():
+				End(DuelEnd.Finished);
+				break;
+			case DuelPhase.Returning:
+				CloseInTime();
 				break;
 		}
 	}
@@ -610,16 +788,18 @@ public class DuelService : IDisposable
 		if (!IsOnScreen && !Score.Over)
 		{
 			Logger.LogInfo("DuelService: The player left the duel's hunt.");
-			FrogNotification.Info("You gave up the duel", _noteSeconds);
-			End(DuelEnd.GaveUp);
+			Outcome = "You gave up the duel.";
+			FrogNotification.Info(Outcome, _noteSeconds);
+			Leave(DuelEnd.GaveUp);
 			return;
 		}
 
 		SendScore(news);
+		Controls.Tick();
 
 		foreach (DuelRival rival in _rivals.Where(IsSilent).ToList())
 		{
-			Leave(rival, "lost the connection");
+			Drop(rival, "lost the connection");
 		}
 
 		DuelResult result = DuelJudge.Of(Score, _rivals.Where(rival => !rival.Gone).Select(rival => rival.Score).ToList(),
@@ -646,17 +826,8 @@ public class DuelService : IDisposable
 			return false;
 		}
 
-		int spent = _run.Ctx.SpentMs;
-		int targets = _run.Ctx.AuthorMedals;
-		DuelScore next = new()
-		{
-			Targets = targets,
-			Level = _run.Ctx.LevelNumber,
-			SpentMs = spent,
-			LastTargetMs = targets == Score.Targets ? Score.LastTargetMs : spent,
-			Over = _run.Ctx.IsOver
-		};
-		bool news = next.Targets != Score.Targets || next.Level != Score.Level || next.Over;
+		DuelScore next = DuelScoreReader.Read(_run.Ctx, Score);
+		bool news = next.IsNewsAfter(Score);
 
 		Score = next;
 
@@ -671,38 +842,44 @@ public class DuelService : IDisposable
 		}
 
 		_sentAt = Time.unscaledTime;
-
-		foreach (DuelRival rival in _rivals)
-		{
-			rival.Send(new DuelMessage { Kind = DuelMessageKind.Score, Score = Score });
-		}
+		Send(new DuelMessage { Kind = DuelMessageKind.Score, Score = Score });
 	}
 
-	/// <summary>Says how it went. A hunt still on ends with a lost duel; after a won one it can go on.</summary>
+	/// <summary>Says how it went. A hunt still on ends with a lost duel; after a won one it does unless the player says no.</summary>
 	private void Decide(DuelResult result)
 	{
 		MoveTo(DuelPhase.Decided);
+		Controls.Reset();
 		Logger.LogInfo($"DuelService: {result} with {Score.Targets} targets after {Score.SpentMs} ms.");
 
 		switch (result)
 		{
 			case DuelResult.Won:
-				FrogNotification.Gold($"You won the duel! {Standing()}", _noteSeconds);
+				Outcome = $"You won the duel! {Standing()}";
+				FrogNotification.Gold(Outcome, _noteSeconds);
 				break;
 			case DuelResult.Lost:
-				FrogNotification.Error($"You lost the duel. {Standing()}", _noteSeconds);
+				Outcome = $"You lost the duel. {Standing()}";
+				FrogNotification.Error(Outcome, _noteSeconds);
 				break;
 			default:
-				FrogNotification.Info($"The duel is a draw. {Standing()}", _noteSeconds);
+				Outcome = $"The duel is a draw. {Standing()}";
+				FrogNotification.Info(Outcome, _noteSeconds);
 				break;
 		}
 
-		if (result != DuelResult.Lost || !IsOnScreen)
+		if (!IsOnScreen || _run.Ctx.IsOver)
 		{
 			return;
 		}
 
-		_run.EndEarly();
+		if (result == DuelResult.Lost)
+		{
+			_run.EndEarly();
+			return;
+		}
+
+		_closesAt = Time.unscaledTime + _closeSeconds;
 	}
 
 	/// <summary>"You 7 - Akane 10".</summary>
@@ -716,16 +893,71 @@ public class DuelService : IDisposable
 	{
 		if (IsOnScreen)
 		{
+			CloseOver();
 			return;
 		}
 
 		Score.Over = true;
 		SendScore(true);
-		End(DuelEnd.Finished);
+		Leave(DuelEnd.Finished);
+	}
+
+	/// <summary>A hunt that is over ends for good once its recap is closed.</summary>
+	private void CloseOver()
+	{
+		if (!_run.Ctx.IsOver)
+		{
+			return;
+		}
+
+		_closesAt = null;
+
+		if (!_run.Ctx.RecapShown || _services.Recap.Visible)
+		{
+			return;
+		}
+
+		AthRequests.Stop();
+	}
+
+	/// <summary>The countdown back to the lobby waits while the player reads the recap or is in the ATH Menu.</summary>
+	private void CloseInTime()
+	{
+		if (Phase == DuelPhase.Returning && (_services.Recap.Visible || _services.Menu.Visible))
+		{
+			_closesAt = Time.unscaledTime + _returnSeconds;
+			return;
+		}
+
+		if (_closesAt == null || Time.unscaledTime < _closesAt)
+		{
+			return;
+		}
+
+		CloseNow();
+	}
+
+	/// <summary>
+	///     The player is done with the duel. Everyone goes back to the lobby it began in, whose host never left it. Who went
+	///     out to the menus stays there.
+	/// </summary>
+	private void Leave(DuelEnd reason)
+	{
+		End(reason);
+
+		if (MeetingLobbyId == null || !GameStateObserver.IsInOnlineLobby || GameStateObserver.LobbyId == MeetingLobbyId)
+		{
+			return;
+		}
+
+		MoveTo(DuelPhase.Returning);
+		_closesAt = Time.unscaledTime + _returnSeconds;
 	}
 
 	private void End(DuelEnd reason)
 	{
+		_closesAt = null;
+
 		foreach (DuelRival rival in _rivals)
 		{
 			rival.HangUp(reason);
@@ -736,6 +968,7 @@ public class DuelService : IDisposable
 		_rivals = [];
 		_levels = [];
 		_run = null;
+		Controls.Reset();
 		MoveTo(DuelPhase.Idle);
 	}
 }

@@ -379,20 +379,38 @@ public class GamemodeRegistry
 	private static GamemodeGroup Duels()
 	{
 		RunSettings settings = Hunt(HuntMedal.Author, LevelPool.Any);
-		settings.EndTargets = 10;
+		settings.Duel = true;
+		settings.DurationMs = 900000;
+		settings.EndTargets = 5;
 		settings.FreeSkips = 3;
 		settings.Rerolls = 0;
 
-		return new GamemodeGroup("duels", "Duel",
-			"One against one on the same levels, each in a lobby of your own, with the other one's progress always in view."
+		return new GamemodeGroup("duels", "Multi Lobby",
+			"Everyone in a lobby of their own, on the same levels, with the other one's progress always in view."
 			+ "\n-# Both of you need this version of ATH", "",
 			[
-				new Gamemode("duel", "Duel", "Duel",
-					"The first to **10** **author medals|author** wins, by the time on your hunt clock: loading costs nobody "
-					+ "anything, a penalty skip does.\n-# Meet in one lobby, start it there and pick your opponent. ATH splits the "
-					+ "lobby once they accept.",
-					"First to 10, on the same levels.", UiIcon.People, settings)
-			]) { Multiplayer = true, Duel = true, ComingSoon = ["Roguelike Duel (Coming Soon)"] };
+				new Gamemode("duel", "Test Duel", "TestDuel",
+					"One against one: the first to **5** **author medals|author** wins, or who has more after **15 min|time**. "
+					+ "Your hunt clock counts: loading costs nobody anything, a penalty skip does.\n-# Outside a lobby ATH opens "
+					+ "a private one, where you wait for your opponent. Once they accept, ATH splits the lobby.",
+					"First to 5, on the same levels.", UiIcon.People, settings),
+				new Gamemode("roguelike-duel", "Roguelike Duel", "RoguelikeDuel",
+					"Roguelike against someone: **3** lives, **5 min|time** per level, first to **5** **author medals|author**. Take "
+					+ "a level and throw a **bad card** at your opponent. Who is behind throws the worst ones, and gets a good card "
+					+ "for a lost level.\n-# Same levels for both, each in a lobby of your own.",
+					"Lives, and cards against each other.", UiIcon.Heart, RoguelikeDuel())
+			]) { Multiplayer = true };
+	}
+
+	private static RunSettings RoguelikeDuel()
+	{
+		RunSettings settings = Roguelike();
+
+		settings.Duel = true;
+		settings.EndTargets = 5;
+		settings.Rerolls = 0;
+
+		return settings;
 	}
 
 	private static Gamemode CommunityMedalHunt(string id, string code, LobbyKind lobby)
