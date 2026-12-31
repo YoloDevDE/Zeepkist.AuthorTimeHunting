@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.UI.Toolkit;
-using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
 
@@ -51,13 +50,8 @@ public static class RuleList
 	/// <summary>The same in text as big as all of them fit into <paramref name="rect" />, cut off where even the smallest does not.</summary>
 	public static void DrawFitted(ImGui gui, ImRect rect, IReadOnlyList<string> rules, Color32 accent)
 	{
-		float size = gui.Style.Layout.TextSize;
-		float smallest = size * _smallest;
-
-		while (size > smallest && Height(gui, rules, rect.W, size) > rect.H)
-		{
-			size *= 0.95f;
-		}
+		float size = UiCardText.FittedSize(gui.Style.Layout.TextSize, _smallest, rect.H,
+			tried => Height(gui, rules, rect.W, tried));
 
 		gui.Canvas.PushClipRect(rect);
 

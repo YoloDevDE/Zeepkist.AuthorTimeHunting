@@ -105,9 +105,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>Whether the HUD can be set up: the window is open, and not for the Animation Test.</summary>
 	public bool Edits => Visible && !Testing;
 
-	/// <summary>Whether the window opens minimized the next time.</summary>
-	public bool OpensFolded { get; set; }
-
 	/// <summary>The made-up hunt on the HUD while the window is open, for the Simulate window; null while it is closed.</summary>
 	public AdjustUiRun Sample => _sample;
 
@@ -183,6 +180,12 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		_raise = true;
 	}
 
+	/// <summary>Folds the window down to its buttons, so the HUD behind it can be dragged around.</summary>
+	public void Fold()
+	{
+		_minimized = true;
+	}
+
 	/// <summary>Back on top of the other windows, for one that just appeared over it.</summary>
 	public void Raise()
 	{
@@ -207,8 +210,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		_sample = new AdjustUiRun(services.Gamemodes.ForRun().CreateSettings());
 		services.ShowHunt(_sample);
 		services.LevelCard.Visible = true;
-		_minimized = OpensFolded;
-		OpensFolded = false;
+		_minimized = false;
 		_history = new HudHistory();
 		Visible = true;
 		Logger.LogDebug("AdjustUiWindow: Opened.");

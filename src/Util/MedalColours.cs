@@ -19,4 +19,16 @@ public static class MedalColours
 			_ => Color.Zeepkist.Medal.Gold
 		};
 	}
+
+	/// <summary>Gold, silver and bronze for the first three places, counted from 1, and muted for everyone else.</summary>
+	public static Color32 OfPlace(int place)
+	{
+		return place switch
+		{
+			1 => Color.Zeepkist.Medal.Gold,
+			2 => Color.Zeepkist.Medal.Silver,
+			3 => Color.Zeepkist.Medal.Bronze,
+			_ => Color.Style.Text.Muted
+		};
+	}
 }

@@ -10,11 +10,11 @@ public class LobbyTally
 {
 	private readonly Dictionary<ulong, int> _finishes = new();
 
-	/// <summary>Who took each of <see cref="_levels" /> first, or null for a level nobody took.</summary>
-	private readonly List<LobbyRow> _firsts = [];
-
-	/// <summary>The levels counted. One that came up twice is in it twice.</summary>
-	private readonly List<Level> _levels = [];
+	/// <summary>
+	///     The levels counted and who took each first, or null for one nobody took. One that came up twice is in it twice:
+	///     two levels are equal by their UID, so they are only told apart by the object.
+	/// </summary>
+	private readonly List<(Level Level, LobbyRow First)> _firsts = [];
 
 	/// <summary>Everyone seen at a level's end, by Steam id, as they were seen last.</summary>
 	private readonly Dictionary<ulong, LobbyRow> _players = new();
@@ -29,13 +29,12 @@ public class LobbyTally
 			_players[player.SteamId] = player;
 		}
 
-		if (IndexOf(level) >= 0)
+		if (_firsts.Exists(counted => ReferenceEquals(counted.Level, level)))
 		{
 			return;
 		}
 
-		_levels.Add(level);
-		_firsts.Add(lobby.FirstOrDefault(player => player.IsFirst));
+		_firsts.Add((level, lobby.FirstOrDefault(player => player.IsFirst)));
 
 		foreach (LobbyRow player in lobby)
 		{
@@ -46,19 +45,11 @@ public class LobbyTally
 	/// <summary>Who took the level first, or null when nobody did.</summary>
 	public LobbyRow FirstOn(Level level)
 	{
-		int index = IndexOf(level);
-
-		return index < 0 ? null : _firsts[index];
+		return _firsts.Find(counted => ReferenceEquals(counted.Level, level)).First;
 	}
 
 	public int FinishesOf(ulong steamId)
 	{
 		return _finishes.TryGetValue(steamId, out int finishes) ? finishes : 0;
-	}
-
-	/// <summary>Two levels are equal by their UID, so the same level played again is only told apart by the object.</summary>
-	private int IndexOf(Level level)
-	{
-		return _levels.FindIndex(counted => ReferenceEquals(counted, level));
 	}
 }

@@ -69,8 +69,7 @@ public static class QuickSetup
 		bool hadRecord = RunSettings.IsRecordMedal(rules.Goal);
 		bool hasRecord = RunSettings.IsRecordMedal(goal);
 
-		rules.BonusMedal = rules.BonusMedal == rules.Goal ? goal : rules.BonusMedal;
-		rules.Goal = goal;
+		rules.SetGoal(goal);
 
 		if (hasRecord && rules.Pool == LevelPool.Any)
 		{

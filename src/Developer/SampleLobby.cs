@@ -47,7 +47,11 @@ public static class SampleLobby
 		int[] points = rules.HasTeams ? [93, 41, 93, 41, 93] : [58, 61, 29, 6, 0];
 		List<LobbyRow> lobby = names.Select((name, i) => new LobbyRow
 		{
-			SteamId = (ulong)i + 1, Name = name, NameColour = colors[i], IsLocal = i == 0, Finishes = 11 - i * 2
+			SteamId = (ulong)i + 1,
+			Name = name,
+			NameColour = colors[i],
+			IsLocal = i == 0,
+			Finishes = 11 - i * 2
 		}).ToList();
 		LobbyTally tally = new();
 		CommunityMessage message = new()
@@ -66,12 +70,13 @@ public static class SampleLobby
 		tally.Note(new Level(LevelApi.CurrentLevel), lobby);
 
 		return new LobbyRecapView(message, tally, new Dictionary<ulong, string>(),
-			own.Levels.Select((level, i) => new LobbyRecapLevel(level, i % 4 == 3 ? null : lobby[i % 3])).ToList(), rules.HasSnipe);
+			own.Levels.Select((level, i) => new LobbyRecapLevel(level, i % 4 == 3 ? null : lobby[i % 3])).ToList(),
+			rules.HasSnipe);
 	}
 
 	private static Dictionary<ulong, int> ById(int[] counts)
 	{
-		return counts.Select((count, i) => (Id: (ulong)i + 1, Count: count)).ToDictionary(row => row.Id, row => row.Count);
+		return Enumerable.Range(0, counts.Length).ToDictionary(i => (ulong)i + 1, i => counts[i]);
 	}
 
 	private static LobbyRow Row(Level level, string name, Color32 colour, float best, int finishes)

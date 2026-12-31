@@ -43,7 +43,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 	private Dictionary<HudTarget, ImRect> _shown = new();
 
-	/// <summary>The HUD window under the pointer while choosing, or null.</summary>
+	/// <summary>The HUD window under the pointer while a press can pick it, or null.</summary>
 	public HudTarget? Hovered { get; private set; }
 
 	public void OnZeepGUI(ImGui gui)
@@ -52,6 +52,13 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 		(_shown, _offered) = (_offered, _shown);
 		_offered.Clear();
+
+		if (!Plugin.Instance.Services.AdjustUi.Visible)
+		{
+			Hovered = null;
+			return;
+		}
+
 		Hovered = Plugin.Instance.Services.AdjustUi.Picks ? Under(gui.Input.MousePosition) : null;
 		OfferText(gui, Plugin.Instance.Services.RaceTime.Label, HudTarget.Stopwatch);
 		OfferText(gui, Plugin.Instance.Services.RaceTime.StartLabel, HudTarget.StartBanner);
@@ -66,7 +73,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 			return;
 		}
 
-		Press(gui, window, Under(gui.Input.MousePosition));
+		Press(gui, window, Hovered);
 	}
 
 	/// <summary>Notes where a HUD window is drawn this frame; one in two parts, like the Hunt Bar's corner, takes both.</summary>
@@ -168,11 +175,6 @@ public class QuickEditPicker : IZeepGUIDrawer
 	/// <summary>The press picks the element unless it is picked already, and goes no further.</summary>
 	private static void PickOnPress(ImGui gui, HudEditorPanel window, HudTarget target)
 	{
-		if (!Plugin.Instance.Services.AdjustUi.Picks)
-		{
-			return;
-		}
-
 		gui.Input.UseMouseEvent();
 
 		if (window.Edits(target))

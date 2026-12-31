@@ -384,14 +384,20 @@ public class RunSettings
 		return HuntsRandomTargets ? WithGoal(RandomGoal(levelUid ?? "", drawn)) : this;
 	}
 
-	/// <summary>A copy that hunts one medal on every level. The time gain follows it, unless it was on another one.</summary>
+	/// <summary>Hunts another medal. The time gain follows it, unless it was on another one.</summary>
+	public void SetGoal(HuntMedal goal)
+	{
+		BonusMedal = BonusMedal == Goal ? goal : BonusMedal;
+		Goal = goal;
+	}
+
+	/// <summary>A copy that hunts one medal on every level, as <see cref="SetGoal" /> does.</summary>
 	public RunSettings WithGoal(HuntMedal goal)
 	{
 		RunSettings copy = Copy();
 
 		copy.RandomTargets = false;
-		copy.BonusMedal = BonusMedal == Goal ? goal : BonusMedal;
-		copy.Goal = goal;
+		copy.SetGoal(goal);
 
 		return copy;
 	}

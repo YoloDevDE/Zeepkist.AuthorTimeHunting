@@ -63,7 +63,8 @@ public static class ModeDetailCard
 		float art = Mathf.Min(width * (detail.Picture == null ? _symbolShape : _pictureShape),
 			Mathf.Max(free, area.H * _leastPicture));
 		float room = area.H - title - art - inset * 2f - pad * 1.5f;
-		float size = FittedSize(gui, detail, rules, blocker, width, room);
+		float size = UiCardText.FittedSize(gui.Style.Layout.TextSize, _smallest, room,
+			tried => WordsHeight(gui, detail, rules, blocker, width, tried));
 		float height = Mathf.Min(area.H, area.H - room + WordsHeight(gui, detail, rules, blocker, width, size));
 		ImRect card = new(area.X, area.Top - height, area.W, height);
 		ImRect inner = card.WithPadding(inset);
@@ -116,21 +117,6 @@ public static class ModeDetailCard
 			Color.Style.Surface.White);
 	}
 
-	/// <summary>The text size, made smaller until the words fit into <paramref name="room" />.</summary>
-	private static float FittedSize(ImGui gui, ModeDetail detail, IReadOnlyList<string> rules, string blocker, float width,
-		float room)
-	{
-		float size = gui.Style.Layout.TextSize;
-		float smallest = size * _smallest;
-
-		while (size > smallest && WordsHeight(gui, detail, rules, blocker, width, size) > room)
-		{
-			size *= 0.95f;
-		}
-
-		return size;
-	}
-
 	/// <summary>How tall <see cref="DrawWords" /> comes out.</summary>
 	private static float WordsHeight(ImGui gui, ModeDetail detail, IReadOnlyList<string> rules, string blocker, float width,
 		float size)
@@ -154,14 +140,13 @@ public static class ModeDetailCard
 		UiCardText.Draw(gui, detail.Description, rect, size, UiAlign.Justified);
 
 		RuleList.Draw(gui, new ImRect(rect.X, rect.Y, rect.W, top - rect.Y), rules, size, detail.Accent);
-		top -= RuleList.Height(gui, rules, rect.W, size);
 
 		if (blocker == null)
 		{
 			return;
 		}
 
-		top -= _blockerGap * size;
+		top -= RuleList.Height(gui, rules, rect.W, size) + _blockerGap * size;
 		UiCardText.Draw(gui, Warning(blocker), new ImRect(rect.X, rect.Y, rect.W, top - rect.Y), size, UiAlign.Centered);
 	}
 

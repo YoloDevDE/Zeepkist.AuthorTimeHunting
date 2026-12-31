@@ -158,7 +158,7 @@ public class HudToolbar : IZeepGUIDrawer
 
 		if (UiWidgets.Button(gui, smaller, "-"))
 		{
-			Resize(scale, -_sizeStep);
+			scale.Value -= _sizeStep;
 		}
 
 		if (!UiWidgets.Button(gui, bigger, "+"))
@@ -166,12 +166,7 @@ public class HudToolbar : IZeepGUIDrawer
 			return;
 		}
 
-		Resize(scale, _sizeStep);
-	}
-
-	private static void Resize(ConfigEntry<int> scale, int by)
-	{
-		scale.Value = Mathf.Clamp(scale.Value + by, PluginConfig.MinSizePercent, PluginConfig.MaxSizePercent);
+		scale.Value += _sizeStep;
 	}
 
 	/// <summary>The eye is green while the element shows and red while it is hidden.</summary>

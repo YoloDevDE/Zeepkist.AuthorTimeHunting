@@ -30,6 +30,7 @@ public class LobbyRecapView
 		HasTeams = message.HasTeams;
 		KnowsFirsts = message.Firsts.Values.Any(firsts => firsts > 0);
 		ShowsSnipes = hasSnipe && KnowsFirsts;
+		Counts = ShownCounts();
 
 		List<LobbyStanding> players = tally.Players.Select(player => player.SteamId).Concat(message.Medals.Keys)
 			.Concat(message.Points.Keys).Distinct().Select(steamId => Standing(steamId, message, tally, names)).ToList();
@@ -63,6 +64,9 @@ public class LobbyRecapView
 
 	public bool ShowsSnipes { get; }
 
+	/// <summary>The counts' columns: the points where they decide, and the firsts and snipes only when they are known.</summary>
+	public IReadOnlyList<LobbyCount> Counts { get; }
+
 	/// <summary>What the lobby did together, or who won: "7 ATs for the lobby", "Alice wins with 34 points".</summary>
 	public string Headline { get; }
 
@@ -73,8 +77,6 @@ public class LobbyRecapView
 		IReadOnlyDictionary<ulong, string> names)
 	{
 		LobbyRow seen = tally.Players.FirstOrDefault(player => player.SteamId == steamId);
-		int medals = CountOf(message.Medals, steamId);
-		int firsts = CountOf(message.Firsts, steamId);
 
 		return new LobbyStanding
 		{
@@ -82,9 +84,8 @@ public class LobbyRecapView
 			NameColour = seen?.NameColour ?? Color.Style.Text.Default,
 			IsLocal = seen?.IsLocal == true,
 			Team = CountOf(message.Teams, steamId),
-			Medals = medals,
-			Firsts = firsts,
-			Snipes = medals - firsts,
+			Medals = CountOf(message.Medals, steamId),
+			Firsts = CountOf(message.Firsts, steamId),
 			Finishes = tally.FinishesOf(steamId),
 			Points = CountOf(message.Points, steamId)
 		};
@@ -93,6 +94,32 @@ public class LobbyRecapView
 	private static int CountOf(IReadOnlyDictionary<ulong, int> counts, ulong steamId)
 	{
 		return counts.TryGetValue(steamId, out int count) ? count : 0;
+	}
+
+	private List<LobbyCount> ShownCounts()
+	{
+		List<LobbyCount> counts = [];
+
+		if (ScoresPoints)
+		{
+			counts.Add(LobbyCount.Points);
+		}
+
+		counts.Add(LobbyCount.Medals);
+
+		if (KnowsFirsts)
+		{
+			counts.Add(LobbyCount.Firsts);
+		}
+
+		if (ShowsSnipes)
+		{
+			counts.Add(LobbyCount.Snipes);
+		}
+
+		counts.Add(LobbyCount.Finishes);
+
+		return counts;
 	}
 
 	/// <summary>How many places are ahead of the player: other teams with more points, or players who did better.</summary>

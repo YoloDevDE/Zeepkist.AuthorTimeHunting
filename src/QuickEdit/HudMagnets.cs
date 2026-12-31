@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.UI.Toolkit;
@@ -44,10 +43,10 @@ public class HudMagnets
 	{
 		float reach = gui.GetRowHeight() * _reachRows;
 		ImRect screen = Edge(gui);
-		List<(HudVertical Vertical, HudHorizontal Horizontal)> close = _places
-			.Where(place => Distance(screen, dragged, place) <= reach).OrderBy(place => Distance(screen, dragged, place)).ToList();
+		(HudVertical Vertical, HudHorizontal Horizontal) nearest = _places.OrderBy(place => Distance(screen, dragged, place))
+			.First();
 
-		_near = close.Count == 0 ? null : close[0];
+		_near = Distance(screen, dragged, nearest) <= reach ? nearest : null;
 
 		foreach ((HudVertical Vertical, HudHorizontal Horizontal) place in _places)
 		{
@@ -70,7 +69,6 @@ public class HudMagnets
 		window.Horizontal.Value = horizontal;
 		window.OffsetX.Value = 0;
 		window.OffsetY.Value = 0;
-		_near = null;
 	}
 
 	public void Forget()

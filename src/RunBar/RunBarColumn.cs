@@ -313,6 +313,11 @@ public class RunBarColumn
 	private static void DrawTab(ImGui gui, ImRect body, ImRect bulge, IHuntRun run, RunHudView view, bool left,
 		float reveal, float open, Color32 back)
 	{
+		if (open <= 0f)
+		{
+			return;
+		}
+
 		float ease = UiMotion.Ease(reveal);
 		float code = CodeSize(gui, view, ease).x;
 		Vector2 size = TabSize(gui, view, ease, open);
@@ -382,6 +387,11 @@ public class RunBarColumn
 	/// <summary>The tab as far as it is out. With the controls in, it is only as big as the rule code, and compact there is none.</summary>
 	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease, float open)
 	{
+		if (open <= 0f)
+		{
+			return Vector2.zero;
+		}
+
 		Vector2 controls = ControlsSize(gui) * ease;
 		Vector2 code = CodeSize(gui, view, ease);
 

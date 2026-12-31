@@ -100,14 +100,8 @@ public static class CardFace
 	/// <summary>The words in the middle of their room, smaller when they need more of it.</summary>
 	private static void DrawText(ImGui gui, ImRect room, string text)
 	{
-		float size = room.W * _textShare;
-		float smallest = size * _smallest;
-
-		while (size > smallest && UiCardText.Height(gui, text, room.W, size) > room.H)
-		{
-			size *= 0.95f;
-		}
-
+		float size = UiCardText.FittedSize(room.W * _textShare, _smallest, room.H,
+			tried => UiCardText.Height(gui, text, room.W, tried));
 		float height = UiCardText.Height(gui, text, room.W, size);
 
 		UiCardText.Draw(gui, text, new ImRect(room.X, room.Center.y - height * 0.5f, room.W, height), size,

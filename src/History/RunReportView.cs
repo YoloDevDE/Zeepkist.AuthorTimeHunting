@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
-using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
@@ -112,7 +112,7 @@ public class RunReportView
 			],
 			Levels = BuildLevels(ctx.Levels),
 			Awards = RunAwards.Build(ctx),
-			Cards = CardsBar.Known(ctx.Cards.Picked)
+			Cards = HuntCards.Known(ctx.Cards.Picked)
 		};
 	}
 
@@ -173,7 +173,7 @@ public class RunReportView
 			],
 			Levels = BuildLevels(levels),
 			Awards = (record.Awards ?? []).Select(ToAward).ToList(),
-			Cards = CardsBar.Known(record.Cards)
+			Cards = HuntCards.Known(record.Cards)
 		};
 	}
 

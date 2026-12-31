@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
 
@@ -64,6 +65,12 @@ public static class HuntCards
 	public static HuntCard Of(string id)
 	{
 		return _all.FirstOrDefault(card => card.Id == id);
+	}
+
+	/// <summary>The cards this version of ATH knows: one from another version has no name or symbol here.</summary>
+	public static List<PickedCard> Known(IEnumerable<PickedCard> cards)
+	{
+		return (cards ?? []).Where(card => Of(card.Id) != null).ToList();
 	}
 
 	/// <summary>

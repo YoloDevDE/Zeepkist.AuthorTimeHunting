@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Duel;
@@ -150,56 +148,17 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 		ImRect inner = Card(gui, card, line);
 		ImRect head = new(inner.X, inner.Top - line * _headLines, inner.W, line * _headLines);
 		float size = gui.Style.Layout.TextSize * _headText;
-		string[] titles = CountTitles();
-		ImRect[] columns = Columns(head, titles.Length);
+		ImRect[] columns = Columns(head, _view.Counts.Count);
 
 		UiText.Draw(gui, "LOBBY", Color.Style.Text.Section, columns[1], size, 0f);
 
-		for (int i = 0; i < titles.Length; i++)
+		for (int i = 0; i < _view.Counts.Count; i++)
 		{
-			UiText.Centre(gui, titles[i], Color.Style.Text.Muted, columns[i + 2], UiText.Fit(gui, titles[i], size,
-				columns[i + 2].W));
+			UiText.Centre(gui, _view.Counts[i].ToString().ToUpperInvariant(), Color.Style.Text.Muted, columns[i + 2], size);
 		}
 
 		_players.Draw(gui, new ImRect(inner.X, inner.Y, inner.W, head.Y - inner.Y), _view.Players.Count, line * _leastLines,
 			line * _playerLines, (row, index) => DrawPlayer(gui, row, _view.Players[index]));
-	}
-
-	/// <summary>The counts' columns: the points where they decide, and the firsts and snipes only when they are known.</summary>
-	private string[] CountTitles()
-	{
-		List<string> titles = ["MEDALS"];
-
-		if (_view.ScoresPoints)
-		{
-			titles.Insert(0, "POINTS");
-		}
-
-		if (_view.KnowsFirsts)
-		{
-			titles.Add("FIRSTS");
-		}
-
-		if (_view.ShowsSnipes)
-		{
-			titles.Add("SNIPES");
-		}
-
-		titles.Add("FINISHES");
-
-		return titles.ToArray();
-	}
-
-	private static int CountOf(LobbyStanding player, string title)
-	{
-		return title switch
-		{
-			"POINTS" => player.Points,
-			"FIRSTS" => player.Firsts,
-			"SNIPES" => player.Snipes,
-			"FINISHES" => player.Finishes,
-			_ => player.Medals
-		};
 	}
 
 	/// <summary>The place, the name, and the counts at the right.</summary>
@@ -223,19 +182,18 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 
 	private void DrawPlayer(ImGui gui, ImRect row, LobbyStanding player)
 	{
-		string[] titles = CountTitles();
 		ImRect tile = new(row.X, row.Y + row.H * 0.05f, row.W, row.H * 0.9f);
-		ImRect[] columns = Columns(tile, titles.Length);
+		ImRect[] columns = Columns(tile, _view.Counts.Count);
 		float size = Mathf.Min(gui.Style.Layout.TextSize, row.H * _rowText);
 
 		gui.Canvas.Rect(tile, player.IsLocal ? Color.Style.Surface.TileHovered : Color.Style.Surface.Tile, tile.H * 0.15f);
 		DrawTeam(gui, tile, player.Team);
-		UiText.Centre(gui, UiNumbers.Text(player.Place), PlaceColour(player.Place), columns[0], size);
+		UiText.Centre(gui, UiNumbers.Text(player.Place), MedalColours.OfPlace(player.Place), columns[0], size);
 		DrawName(gui, columns[1], player, size);
 
-		for (int i = 0; i < titles.Length; i++)
+		for (int i = 0; i < _view.Counts.Count; i++)
 		{
-			DrawCount(gui, columns[i + 2], titles[i], CountOf(player, titles[i]), size);
+			DrawCount(gui, columns[i + 2], _view.Counts[i], player.CountOf(_view.Counts[i]), size);
 		}
 	}
 
@@ -260,7 +218,7 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 		ImRect name = new(cell.X, cell.Y, width, cell.H);
 		float x = name.Right + gap * 1.5f;
 
-		UiText.Draw(gui, player.Name, UiTheme.Readable(player.NameColour), name, UiText.Fit(gui, player.Name, size, width), 0f);
+		UiText.Draw(gui, player.Name, UiTheme.Readable(player.NameColour), name, size, 0f);
 
 		foreach (LobbyTitle title in player.Titles)
 		{
@@ -270,11 +228,11 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 	}
 
 	/// <summary>A count in the color of the title it can earn, muted at 0. The medals stand beside the hunt's medal.</summary>
-	private void DrawCount(ImGui gui, ImRect cell, string title, int count, float size)
+	private void DrawCount(ImGui gui, ImRect cell, LobbyCount kind, int count, float size)
 	{
-		Color32 colour = count == 0 ? Color.Style.Text.Muted : CountColour(title);
+		Color32 colour = count == 0 ? Color.Style.Text.Muted : CountColour(kind);
 
-		if (title != "MEDALS")
+		if (kind != LobbyCount.Medals)
 		{
 			UiText.Centre(gui, UiNumbers.Text(count), colour, cell, size);
 			return;
@@ -290,20 +248,9 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 			cell.H), size, 0f);
 	}
 
-	private static Color32 CountColour(string title)
+	private static Color32 CountColour(LobbyCount kind)
 	{
-		return title == "POINTS" ? Color.Zeepkist.Medal.Gold : Color.Style.Text.Default;
-	}
-
-	private static Color32 PlaceColour(int place)
-	{
-		return place switch
-		{
-			1 => Color.Zeepkist.Medal.Gold,
-			2 => Color.Zeepkist.Medal.Silver,
-			3 => Color.Zeepkist.Medal.Bronze,
-			_ => Color.Style.Text.Muted
-		};
+		return kind == LobbyCount.Points ? Color.Zeepkist.Medal.Gold : Color.Style.Text.Default;
 	}
 
 	private void DrawLevels(ImGui gui, ImRect card, float line)
@@ -330,8 +277,8 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 		Color32 colour = level.First == null ? Color.Style.Text.Muted : UiTheme.Readable(level.First.NameColour);
 
 		UiThumbnail.Draw(gui, picture, level.Level.Uid, height * 0.12f);
-		UiText.Draw(gui, level.Level.Name, Color.Style.Text.LevelName, name, UiText.Fit(gui, level.Level.Name, size, name.W), 0f);
-		UiText.Right(gui, taken, colour, first, UiText.Fit(gui, taken, size, first.W));
+		UiText.Draw(gui, level.Level.Name, Color.Style.Text.LevelName, name, size, 0f);
+		UiText.Right(gui, taken, colour, first, size);
 	}
 
 	/// <summary>The panel, and the room in it.</summary>

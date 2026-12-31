@@ -673,26 +673,10 @@ public class PlayPage
 		QuickAction action = QuickSetup.Draw(gui, new ImRect(island.X, island.Y, island.W, quick - UiMetrics.Gap(gui)), shown,
 			blocker == null);
 
-		if (shown.Follow())
-		{
-			shown.Code = registry.CodeOf(shown.Settings);
-		}
-
+		shown.Follow();
 		RememberLobby(registry, shown);
 
-		if (action == QuickAction.None || !Take(registry, shown))
-		{
-			return false;
-		}
-
-		if (action == QuickAction.Play)
-		{
-			return Play(registry.Setup);
-		}
-
-		EditRules(registry);
-
-		return false;
+		return StartOrEdit(registry, action == QuickAction.Play, action == QuickAction.EditAll);
 	}
 
 	/// <summary>How tall the quick edit under a card is with the gap over it, or 0 for a card that is no gamemode's.</summary>
@@ -728,7 +712,8 @@ public class PlayPage
 
 	private bool LoadSaved(GamemodeRegistry registry, string key)
 	{
-		SavedGamemode saved = Plugin.Instance.Services.SavedGamemodes.All.FirstOrDefault(gamemode => SavedKey(gamemode) == key);
+		SavedGamemode saved =
+			Plugin.Instance.Services.SavedGamemodes.All.FirstOrDefault(gamemode => SavedKey(gamemode.Name) == key);
 
 		return saved != null && Load(registry, saved);
 	}
@@ -736,7 +721,7 @@ public class PlayPage
 	/// <summary>A gamemode was saved or deleted: its card and what was changed under it are of the old one.</summary>
 	private void ForgetCard(string name)
 	{
-		_quickRules.Remove($"{_savedKey}:{name}");
+		_quickRules.Remove(SavedKey(name));
 		_shown = null;
 		_pinned = false;
 	}
@@ -756,9 +741,9 @@ public class PlayPage
 
 		ImRect inner = rules.WithPadding(pad);
 		float code = gui.GetRowHeight() * _codeRows;
-		float size = UiText.Fit(gui, shown.Code, gui.Style.Layout.TextSize * _codeSize, inner.W);
 
-		UiText.Draw(gui, shown.Code, Color.Style.Text.Strong, new ImRect(inner.X, inner.Top - code, inner.W, code), size, 0f);
+		UiText.Draw(gui, shown.Code, Color.Style.Text.Strong, new ImRect(inner.X, inner.Top - code, inner.W, code),
+			gui.Style.Layout.TextSize * _codeSize, 0f);
 		RuleList.DrawFitted(gui, new ImRect(inner.X, inner.Y, inner.W, inner.H - code), shown.Rules, shown.Accent);
 		DrawTrophies(gui, UiWidgets.CardColumn(gui, room, 1, 2), shown);
 	}
@@ -1187,7 +1172,6 @@ public class PlayPage
 			(square, colour) => DrawModeSymbol(gui, square, colour, preset));
 
 		detail.Standard = standard;
-		detail.Code = registry.CodeOf(rules);
 		detail.Picture = _officialPictureModes.Contains(preset.Id) ? Plugin.Instance.Services.Thumbnail.Texture : null;
 
 		return detail;
@@ -1312,11 +1296,11 @@ public class PlayPage
 		return StartOrEdit(registry, held, edits);
 	}
 
-	/// <summary>Starts the shown gamemode once it was held, or opens all of its rules.</summary>
+	/// <summary>Starts the shown gamemode, or opens all of its rules.</summary>
 	/// <returns>True when the hunt can start right away.</returns>
-	private bool StartOrEdit(GamemodeRegistry registry, bool held, bool edits)
+	private bool StartOrEdit(GamemodeRegistry registry, bool starts, bool edits)
 	{
-		if ((!held && !edits) || !Take(registry, _shown))
+		if ((!starts && !edits) || !Take(registry, _shown))
 		{
 			return false;
 		}
@@ -1373,7 +1357,7 @@ public class PlayPage
 	/// <returns>True when it was held and can start right away.</returns>
 	private bool DrawSavedRow(ImGui gui, GamemodeRegistry registry, ImRect rect, SavedGamemode gamemode)
 	{
-		string key = SavedKey(gamemode);
+		string key = SavedKey(gamemode.Name);
 		uint id = gui.GetNextControlId();
 		CardState state = UiWidgets.MenuRow(gui, rect, gamemode.Name, Color.Style.Action.Skip, IsShown(key), false);
 		bool held = HoldToStart(gui, rect, id, state, gamemode.Name);
@@ -1455,9 +1439,9 @@ public class PlayPage
 			Color.Style.Status.Bad);
 	}
 
-	private static string SavedKey(SavedGamemode gamemode)
+	private static string SavedKey(string name)
 	{
-		return $"{_savedKey}:{gamemode.Name}";
+		return $"{_savedKey}:{name}";
 	}
 
 	/// <summary>A saved setup's card. One whose code no longer reads says so, under the Broken symbol in red.</summary>
@@ -1467,16 +1451,16 @@ public class PlayPage
 
 		if (standard == null)
 		{
-			return new ModeDetail(SavedKey(gamemode), gamemode.Name,
+			return new ModeDetail(SavedKey(gamemode.Name), gamemode.Name,
 				$"Its code {gamemode.Code} is from an older version and no longer reads, so it cannot start. Delete it "
 				+ "under Create Gamemode and save the rules again.", null, Color.Style.Status.Bad,
 				(square, colour) => UiIcons.Draw(gui, square, UiIcon.Warning, Color.Style.Status.Bad));
 		}
 
-		RunSettings rules = QuickRules(SavedKey(gamemode), standard);
+		RunSettings rules = QuickRules(SavedKey(gamemode.Name), standard);
 
-		return new ModeDetail(SavedKey(gamemode), gamemode.Name, "Your own gamemode.", rules, Color.Style.Action.Skip,
-			SlidersSymbol(gui)) { Standard = standard, Code = registry.CodeOf(rules) };
+		return new ModeDetail(SavedKey(gamemode.Name), gamemode.Name, "Your own gamemode.", rules, Color.Style.Action.Skip,
+			SlidersSymbol(gui)) { Standard = standard };
 	}
 
 	private static ModeDetail CreateDetail(ImGui gui)
@@ -2536,7 +2520,7 @@ public class PlayPage
 	private static void DrawMedal(ImGui gui, RunSettings setup)
 	{
 		DrawRows(gui, setup, !setup.Multiplayer, rules => DrawRandomTargets(gui, rules));
-		DrawRows(gui, setup, !setup.HuntsRandomTargets, rules => SetGoal(rules, Choice(gui, "Target", rules.Goal, Preset.Goal,
+		DrawRows(gui, setup, !setup.HuntsRandomTargets, rules => rules.SetGoal(Choice(gui, "Target", rules.Goal, Preset.Goal,
 			RunSettings.Ladder, MedalChoiceName, MedalPicture, GamemodeRules.Goal(rules))));
 
 		DrawRows(gui, setup, setup.MayLackRecord && WithoutRecordChoices(setup).Count > 1,
@@ -2565,14 +2549,7 @@ public class PlayPage
 		}
 
 		setup.RandomTargets = random;
-		SetGoal(setup, HuntMedal.Author);
-	}
-
-	/// <summary>The time gain follows the target to the new medal, unless it was on another one.</summary>
-	private static void SetGoal(RunSettings setup, HuntMedal goal)
-	{
-		setup.BonusMedal = setup.BonusMedal == setup.Goal ? goal : setup.BonusMedal;
-		setup.Goal = goal;
+		setup.SetGoal(HuntMedal.Author);
 	}
 
 	/// <summary>Says so when no level of the hunt can have the target, as the pool only has levels without records.</summary>

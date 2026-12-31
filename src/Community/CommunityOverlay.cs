@@ -316,13 +316,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 			return Color.Style.Text.Muted;
 		}
 
-		return rank switch
-		{
-			1 => Color.Zeepkist.Medal.Gold,
-			2 => Color.Zeepkist.Medal.Silver,
-			3 => Color.Zeepkist.Medal.Bronze,
-			_ => Color.Style.Text.Muted
-		};
+		return MedalColours.OfPlace(rank);
 	}
 
 	/// <summary>The end, a pause, the snipe window in red, or the time to the next level; nothing when none of them runs.</summary>

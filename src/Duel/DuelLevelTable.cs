@@ -44,8 +44,7 @@ public class DuelLevelTable(MedalArt medals)
 	/// <summary>The name in front of a timeline, the timeline, the time behind it.</summary>
 	private static readonly float[] _barColumns = [0.16f, 0.75f, 0.09f];
 
-	/// <summary>How far the levels are scrolled down, in pixels.</summary>
-	private float _scroll;
+	private readonly UiRowList _rows = new();
 
 	public void Draw(ImGui gui, ImRect card, DuelRecapView view, float line)
 	{
@@ -78,28 +77,8 @@ public class DuelLevelTable(MedalArt medals)
 	/// <summary>All levels if they fit, else the wheel and the right stick scroll them.</summary>
 	private void DrawLevels(ImGui gui, ImRect area, IReadOnlyList<DuelLevelRow> levels, float line)
 	{
-		if (levels.Count == 0)
-		{
-			return;
-		}
-
-		float height = Mathf.Clamp(area.H / levels.Count, line * _leastLevelLines, line * _levelLines);
-		float hidden = Mathf.Max(0f, height * levels.Count - area.H);
-
-		_scroll = Mathf.Clamp(_scroll + UiScroll.Pull(gui), 0f, hidden);
-		gui.Canvas.PushClipRect(area);
-
-		try
-		{
-			for (int i = 0; i < levels.Count; i++)
-			{
-				DrawLevel(gui, new ImRect(area.X, area.Top + _scroll - height * (i + 1), area.W, height), levels[i], i + 1);
-			}
-		}
-		finally
-		{
-			gui.Canvas.PopClipRect();
-		}
+		_rows.Draw(gui, area, levels.Count, line * _leastLevelLines, line * _levelLines,
+			(row, index) => DrawLevel(gui, row, levels[index], index + 1));
 	}
 
 	private void DrawLevel(ImGui gui, ImRect row, DuelLevelRow level, int number)

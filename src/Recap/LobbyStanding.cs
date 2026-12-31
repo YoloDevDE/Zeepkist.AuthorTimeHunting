@@ -24,7 +24,7 @@ public class LobbyStanding
 	/// <summary>The medals that were the first on their level, and the ones that came after someone else's.</summary>
 	public int Firsts { get; set; }
 
-	public int Snipes { get; set; }
+	public int Snipes => Medals - Firsts;
 
 	public int Finishes { get; set; }
 
@@ -32,4 +32,16 @@ public class LobbyStanding
 	public int Points { get; set; }
 
 	public List<LobbyTitle> Titles { get; } = [];
+
+	public int CountOf(LobbyCount count)
+	{
+		return count switch
+		{
+			LobbyCount.Points => Points,
+			LobbyCount.Firsts => Firsts,
+			LobbyCount.Snipes => Snipes,
+			LobbyCount.Finishes => Finishes,
+			_ => Medals
+		};
+	}
 }

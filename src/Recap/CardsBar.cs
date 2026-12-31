@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.UI.Toolkit;
@@ -45,6 +44,11 @@ public static class CardsBar
 
 	public static void Draw(ImGui gui, ImRect area, IReadOnlyList<PickedCard> cards)
 	{
+		if (cards.Count == 0)
+		{
+			return;
+		}
+
 		float text = gui.Style.Layout.TextSize;
 		float title = gui.GetRowHeight() * _titleRows;
 		float gap = Gap(gui);
@@ -62,12 +66,6 @@ public static class CardsBar
 
 			DrawChip(gui, new ImRect(x, top - height, width, height), HuntCards.Of(cards[i].Id), cards[i].Level);
 		}
-	}
-
-	/// <summary>The cards this version of ATH knows: one from another version has no name or symbol here.</summary>
-	public static List<PickedCard> Known(IEnumerable<PickedCard> cards)
-	{
-		return (cards ?? []).Where(card => HuntCards.Of(card.Id) != null).ToList();
 	}
 
 	/// <summary>The card's symbol, and beside it its name over the level it was picked after.</summary>
@@ -92,7 +90,7 @@ public static class CardsBar
 		}
 
 		UiText.Draw(gui, card.Name, accent, new ImRect(words.X, words.Center.y, words.W, words.H * 0.5f),
-			UiText.Fit(gui, card.Name, text * _nameSize, words.W), 0f);
+			text * _nameSize, 0f);
 		UiText.Draw(gui, $"Level {level}", Color.Style.Text.Muted, new ImRect(words.X, words.Y, words.W, words.H * 0.5f),
 			text * _levelSize, 0f);
 	}

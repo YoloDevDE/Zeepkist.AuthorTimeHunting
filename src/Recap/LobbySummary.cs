@@ -369,13 +369,7 @@ public class LobbySummary
 			return Color.Style.Text.Muted;
 		}
 
-		return index switch
-		{
-			0 => Color.Zeepkist.Medal.Gold,
-			1 => Color.Zeepkist.Medal.Silver,
-			2 => Color.Zeepkist.Medal.Bronze,
-			_ => Color.Style.Text.Muted
-		};
+		return MedalColours.OfPlace(index + 1);
 	}
 
 	/// <summary>The medal of the player's best time, shrinking into its place as it is pressed on.</summary>

@@ -196,7 +196,7 @@ public class ModServices
 	/// <summary>Devmode's buttons for every animation, on the HUD Editor's made-up hunt.</summary>
 	public AnimationTestWindow AnimationTest { get; }
 
-	/// <summary>One HUD window's settings, opened by the Edit button on it.</summary>
+	/// <summary>What the HUD Editor has under its general settings: the HUD, one element at a time.</summary>
 	public HudEditorPanel HudPanel { get; } = new();
 
 	/// <summary>The small toolbar at the HUD element picked in the HUD Editor.</summary>

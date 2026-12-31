@@ -258,6 +258,11 @@ public class RunBarRow
 	private static void DrawTab(ImGui gui, ImRect body, ImRect clock, IHuntRun run, RunHudView view, bool bottom,
 		float reveal, float open, Color32 back)
 	{
+		if (open <= 0f)
+		{
+			return;
+		}
+
 		float ease = UiMotion.Ease(reveal);
 		float radius = RunBarBand.Radius(gui);
 		float code = CodeSize(gui, view, ease).y;

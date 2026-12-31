@@ -82,6 +82,22 @@ public static class UiCardText
 		}
 	}
 
+	/// <summary>
+	///     The text size, made smaller until what <paramref name="height" /> says fits into <paramref name="room" />, but
+	///     never under <paramref name="smallest" /> of it.
+	/// </summary>
+	public static float FittedSize(float size, float smallest, float room, Func<float, float> height)
+	{
+		float fitted = size;
+
+		while (fitted > size * smallest && height(fitted) > room)
+		{
+			fitted *= 0.95f;
+		}
+
+		return fitted;
+	}
+
 	/// <summary>Whether this line of a text is a heading.</summary>
 	public static bool IsHeading(string line)
 	{

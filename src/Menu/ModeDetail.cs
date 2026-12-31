@@ -31,8 +31,8 @@ public class ModeDetail
 
 	public string Title { get; }
 
-	/// <summary>The code of the rules as they are right now, over the rules on the Play page. Null for a card that shows none.</summary>
-	public string Code { get; set; }
+	/// <summary>The code of the rules as they are right now, over the rules on the Play page. Null without <see cref="Settings" />.</summary>
+	public string Code { get; private set; }
 
 	/// <summary>What the mode is about, with the formatting of <see cref="UiCardText" />, like the rules.</summary>
 	public string Description { get; }
@@ -56,20 +56,19 @@ public class ModeDetail
 	/// <summary>The mode's own picture for the card, or null for the symbol on its accent.</summary>
 	public Texture2D Picture { get; set; }
 
-	/// <summary>Reads the rules and the trophies from the settings again, once those have changed. True when they had.</summary>
-	public bool Follow()
+	/// <summary>Reads the rules, their code and the trophies from the settings again, once those have changed.</summary>
+	public void Follow()
 	{
 		string code = Settings == null ? null : RuleCode.Of(Settings);
 
 		if (code == _followed)
 		{
-			return false;
+			return;
 		}
 
 		_followed = code;
+		Code = Settings == null ? null : Plugin.Instance.Services.Gamemodes.CodeOf(Settings);
 		Rules = GamemodeRules.Of(Settings);
 		Trophies = EligibleTrophies.Of(Settings);
-
-		return true;
 	}
 }
