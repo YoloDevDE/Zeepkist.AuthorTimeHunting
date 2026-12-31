@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.QuickEdit;
 
-/// <summary>A HUD window Quick Edit can set up.</summary>
+/// <summary>A HUD window the HUD Editor can set up.</summary>
 public enum HudTarget
 {
 	RunBar,

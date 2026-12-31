@@ -20,7 +20,7 @@ namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
 ///     ATH's buttons on two <see cref="PauseMenuPanel" />s beside the game's pause menu, each in its action's color. Left
-///     what belongs to ATH: the ATH Menu when the settings want it, and Autoskip during a hunt. Right what the hunt can
+///     what belongs to ATH: the ATH Menu when the settings want it, and during a hunt Autoskip and Move HUD. Right what the hunt can
 ///     do now: Skip and Broken, then Pause, Restart and End Hunt as icons - the last two act only once held - over its
 ///     <see cref="PauseMenuRules" />. Skip shows what it would cost right now. The clock keeps running while the
 ///     menu is open; Skip and Pause hand that time back, and so do the settings, which open on a break. During a
@@ -65,6 +65,8 @@ public class PauseMenuButtons
 
 	/// <summary>When the menu opened, in the clock's own terms.</summary>
 	private DateTime _openedAt;
+
+	private GenericButton _moveHud;
 
 	private GenericButton _pause;
 
@@ -183,6 +185,7 @@ public class PauseMenuButtons
 		_athPanel = new PauseMenuPanel(menu, _athTitle, PauseMenuPanel.Left, false);
 		_athMenu = OwnRow(holder, "ATH Menu", UiIcon.Flag, Color.HudZeepkist.Medal.Author, OpenAthMenu);
 		_autoskip = OwnRow(holder, AutoskipLabel(), AutoskipIcon(), AutoskipColor(), NextAutoskip);
+		_moveHud = OwnRow(holder, "Move HUD", UiIcon.Sliders, Color.Style.Action.Skip, MoveHud);
 
 		_huntPanel = new PauseMenuPanel(menu, _huntTitle, PauseMenuPanel.Right, true);
 
@@ -203,7 +206,7 @@ public class PauseMenuButtons
 		_links = new PauseMenuLinks(menu, _athPanel, _huntPanel);
 		_athPanel.Fit(_panelRows);
 		_huntPanel.Fit(_panelRows);
-		ClearLabels([_skip, _broken, _autoskip, _athMenu]);
+		ClearLabels([_skip, _broken, _autoskip, _athMenu, _moveHud]);
 	}
 
 	/// <summary>
@@ -226,7 +229,7 @@ public class PauseMenuButtons
 
 	/// <summary>
 	///     The ATH Menu as its setting says, everything else only during a hunt, photo mode too. A duel always skips by itself,
-	///     so it has no Autoskip to choose.
+	///     so it has no Autoskip to choose, and a break has no HUD to move.
 	/// </summary>
 	private void Refresh()
 	{
@@ -240,6 +243,7 @@ public class PauseMenuButtons
 
 		ShowRow(_athMenu, ShowsAthMenu(view != null));
 		ShowRow(_autoskip, visible && !ActiveRun.Ctx.Settings.Duel);
+		ShowRow(_moveHud, visible && !view.Paused);
 
 		List<List<GenericButton>> left = AthRows();
 		List<List<GenericButton>> right = visible ? [[_skip, _broken], [_pause, _restart, _end]] : [];
@@ -266,7 +270,7 @@ public class PauseMenuButtons
 	/// <summary>The rows of the left panel that are on, one button each.</summary>
 	private List<List<GenericButton>> AthRows()
 	{
-		List<List<GenericButton>> rows = [[_athMenu], [_autoskip]];
+		List<List<GenericButton>> rows = [[_athMenu], [_autoskip], [_moveHud]];
 
 		return rows.Where(row => RowOf(row[0]).activeSelf).ToList();
 	}
@@ -521,6 +525,13 @@ public class PauseMenuButtons
 	{
 		Leave();
 		Plugin.Instance.Services.Menu.Visible = true;
+	}
+
+	/// <summary>Closes the pause menu and lets the player drag the HUD around at once.</summary>
+	private void MoveHud()
+	{
+		Leave();
+		AthRequests.MoveHud();
 	}
 
 	private void Skip()

@@ -14,7 +14,7 @@ namespace AuthorTimeHunting.RunBar;
 ///     down its edge, and on it the medals, the clock, Skip and Broken one under the other. The clock is wider than
 ///     the band, so the band bulges out around it, away from the edge. Under the bulge a tab holds the rule code,
 ///     and the Hunt Controls slide out in it, one under the other; a message slides out over it, and the votes
-///     to skip beside Skip.
+///     to skip beside Skip. Compact, everything but the clock is tucked away into it.
 /// </summary>
 public class RunBarColumn
 {
@@ -51,20 +51,21 @@ public class RunBarColumn
 	/// <summary>How much room the band takes with its bulge or the tab all the way out, whichever is wider.</summary>
 	public static Vector2 Footprint(ImGui gui, RunHudView view)
 	{
-		return new Vector2(BodyWidth(gui) + Mathf.Max(Bulge(gui), TabSize(gui, view, 1f).x), BodyHeight(gui, view));
+		return new Vector2(BodyWidth(gui, 1f) + Mathf.Max(Bulge(gui), TabSize(gui, view, 1f, 1f).x), BodyHeight(gui, view, 1f));
 	}
 
 	/// <summary>
 	///     The band against the side and at the height the settings pick. <paramref name="reveal" /> is how far the
-	///     controls are out; <paramref name="author" /> is the author count's color, green after a new one.
+	///     controls are out, and <paramref name="open" /> how far everything but the clock is;
+	///     <paramref name="author" /> is the author count's color, green after a new one.
 	/// </summary>
 	public void Draw(ImGui gui, IHuntRun run, RunHudView view, HudVertical vertical, HudHorizontal horizontal,
-		float reveal, Color32 author)
+		float reveal, float open, Color32 author)
 	{
-		float height = BodyHeight(gui, view);
+		float height = BodyHeight(gui, view, open);
 		float drawers = Mathf.Max(MessageWidth(gui), VotesWidth(gui));
-		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).x, drawers);
-		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui) + Mathf.Max(Bulge(gui), tab),
+		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal), open).x, drawers);
+		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui, open) + Mathf.Max(Bulge(gui), tab),
 			height, height);
 		Color32 back = RunBarBand.Back(gui);
 		ImStyleWindow previous = gui.Style.Window;
@@ -73,7 +74,7 @@ public class RunBarColumn
 
 		try
 		{
-			DrawWindow(gui, rect, run, view, horizontal == HudHorizontal.Left, reveal, author, back);
+			DrawWindow(gui, rect, run, view, horizontal == HudHorizontal.Left, reveal, open, author, back);
 		}
 		finally
 		{
@@ -81,19 +82,19 @@ public class RunBarColumn
 		}
 	}
 
-	private void DrawWindow(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool left, float reveal,
+	private void DrawWindow(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool left, float reveal, float open,
 		Color32 author, Color32 back)
 	{
-		bool open = true;
+		bool shown = true;
 
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOver, rect, _windowFlags))
+		if (!gui.BeginWindow(_windowTitle, ref shown, ref _mouseOver, rect, _windowFlags))
 		{
 			return;
 		}
 
 		try
 		{
-			DrawContent(gui, rect, run, view, left, reveal, author, back);
+			DrawContent(gui, rect, run, view, left, reveal, open, author, back);
 		}
 		finally
 		{
@@ -103,9 +104,10 @@ public class RunBarColumn
 
 	/// <summary>
 	///     The band against the edge with the bulge around the clock, the timeline down that edge, the sections beside
-	///     it, the tab under the bulge.
+	///     it, the tab under the bulge. The band closes on the clock: the sections keep their place around it and are cut
+	///     off at its ends.
 	/// </summary>
-	private void DrawContent(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool left, float reveal,
+	private void DrawContent(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool left, float reveal, float open,
 		Color32 author, Color32 back)
 	{
 		float row = gui.GetRowHeight();
@@ -113,28 +115,53 @@ public class RunBarColumn
 		float strip = row * RunBarBand.StripRows;
 		float sections = row * _sectionRows;
 		float end = pad + row * RunBarBand.SectionGapRows;
-		float width = BodyWidth(gui);
+		float width = BodyWidth(gui, open);
+		float full = BodyHeight(gui, view, 1f);
+		float tucked = (OverClock(gui, view) - pad) * (1f - open);
 
 		ImRect body = new(left ? rect.X : rect.Right - width, rect.Y, width, rect.H);
-		ImRect content = new(left ? body.Right - pad - sections : body.X + pad, body.Y + end, sections,
-			body.H - end * 2f);
+		ImRect content = new(left ? body.Right - pad - sections : body.X + pad, body.Top + tucked - full + end, sections,
+			full - end * 2f);
 		ImRect clock = Clock(gui, content, view, left);
 		ImRect bulge = Bulge(gui, body, clock, left);
 
-		gui.Canvas.Rect(body, back, RunBarBand.Radius(gui));
-		gui.Canvas.Rect(bulge, back, OuterRadius(gui, left));
-		DrawFrames(gui, body, bulge, left, view);
-		UiWidgets.TimelineDown(gui, new ImRect(left ? body.X + pad : body.Right - pad - strip, body.Y + pad, strip,
-			body.H - pad * 2f), view.Timeline, view.Minute);
+		DrawBack(gui, body, bulge, left, view, back);
 
-		DrawSections(gui, content, clock, view, author);
+		if (open > 0f)
+		{
+			UiWidgets.TimelineDown(gui, new ImRect(left ? body.X + pad : body.Right - pad - strip * open, body.Y + pad,
+				strip * open, body.H - pad * 2f), view.Timeline, view.Minute);
+			DrawSections(gui, body, content, clock, view, author);
+		}
+
+		RunOverlay.DrawClock(gui, view, clock);
 		DrawMessage(gui, body, bulge, left, back);
-		DrawTab(gui, body, bulge, run, view, left, reveal, back);
-		DrawVotes(gui, body, clock, bulge.Y - MessageDrawer.Height(gui, RunMessage.Out) - TabHeight(gui, view, reveal), left,
-			back);
+		DrawTab(gui, body, bulge, run, view, left, reveal, open, back);
+		DrawVotes(gui, body, clock,
+			bulge.Y - MessageDrawer.Height(gui, RunMessage.Out) - TabHeight(gui, view, reveal, open), left, back);
 	}
 
-	/// <summary>The Warning Frame and Quick Edit's frame around the band and its bulge as one shape.</summary>
+	/// <summary>The band and its bulge with their frames. Compact, the band is no taller than the bulge, and both are one tile.</summary>
+	private static void DrawBack(ImGui gui, ImRect body, ImRect bulge, bool left, RunHudView view, Color32 back)
+	{
+		float radius = RunBarBand.Radius(gui);
+
+		if (body.H < bulge.H + radius * 4f)
+		{
+			ImRect tile = new(Mathf.Min(body.X, bulge.X), body.Y, body.W + bulge.W, body.H);
+
+			gui.Canvas.Rect(tile, back, radius);
+			UiWarningFrame.Draw(gui, tile, radius, view);
+			QuickEditFrame.Draw(gui, tile, radius, HudTarget.RunBar);
+			return;
+		}
+
+		gui.Canvas.Rect(body, back, radius);
+		gui.Canvas.Rect(bulge, back, OuterRadius(gui, left));
+		DrawFrames(gui, body, bulge, left, view);
+	}
+
+	/// <summary>The Warning Frame and the HUD Editor's frame around the band and its bulge as one shape.</summary>
 	private static void DrawFrames(ImGui gui, ImRect body, ImRect bulge, bool left, RunHudView view)
 	{
 		BulgedBand band = new(body, bulge, left, RunBarBand.Radius(gui));
@@ -169,8 +196,11 @@ public class RunBarColumn
 		return new ImRect(clock.X - pad, clock.Y - pad, body.X - clock.X + pad, height);
 	}
 
-	/// <summary>Medals, clock, Skip and Broken from top to bottom, a hairline between each.</summary>
-	private void DrawSections(ImGui gui, ImRect content, ImRect clock, RunHudView view, Color32 author)
+	/// <summary>
+	///     Medals over the clock, Skip and Broken under it, a hairline between each two, cut off where
+	///     <paramref name="body" /> ends.
+	/// </summary>
+	private void DrawSections(ImGui gui, ImRect body, ImRect content, ImRect clock, RunHudView view, Color32 author)
 	{
 		float row = gui.GetRowHeight();
 		float gap = row * RunBarBand.SectionGapRows;
@@ -181,12 +211,20 @@ public class RunBarColumn
 		ImRect skip = new(x, clock.Y - gap * 2f - row * _skipRows, width, row * _skipRows);
 		ImRect broken = new(x, skip.Y - gap * 2f - row * RunBarBand.ButtonRows, width, row * RunBarBand.ButtonRows);
 
-		RunBarBand.DrawMedals(gui, index => new ImRect(x, content.Top - medal * (index + 1), width, medal), view, author,
-			_medals);
-		DivideFreeSkips(gui, medal, content, view);
-		RunOverlay.DrawClock(gui, view, clock);
-		Divider(gui, broken.Top + gap, content);
-		RunBarBand.DrawSkips(gui, skip, broken, view, _medals, true);
+		gui.Canvas.PushClipRect(body);
+
+		try
+		{
+			RunBarBand.DrawMedals(gui, index => new ImRect(x, content.Top - medal * (index + 1), width, medal), view, author,
+				_medals);
+			DivideFreeSkips(gui, medal, content, view);
+			Divider(gui, broken.Top + gap, content);
+			RunBarBand.DrawSkips(gui, skip, broken, view, _medals, true);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
 	}
 
 	/// <summary>The hairline above the free skips, which are the last of the counts.</summary>
@@ -261,9 +299,9 @@ public class RunBarColumn
 	}
 
 	/// <summary>How far the tab hangs down under the bulge, or 0 while nothing is in it.</summary>
-	private static float TabHeight(ImGui gui, RunHudView view, float reveal)
+	private static float TabHeight(ImGui gui, RunHudView view, float reveal, float open)
 	{
-		Vector2 size = TabSize(gui, view, UiMotion.Ease(reveal));
+		Vector2 size = TabSize(gui, view, UiMotion.Ease(reveal), open);
 
 		return size.x <= 0f ? 0f : size.y;
 	}
@@ -273,11 +311,11 @@ public class RunBarColumn
 	///     between it and the band as far as they are out.
 	/// </summary>
 	private static void DrawTab(ImGui gui, ImRect body, ImRect bulge, IHuntRun run, RunHudView view, bool left,
-		float reveal, Color32 back)
+		float reveal, float open, Color32 back)
 	{
 		float ease = UiMotion.Ease(reveal);
 		float code = CodeSize(gui, view, ease).x;
-		Vector2 size = TabSize(gui, view, ease);
+		Vector2 size = TabSize(gui, view, ease, open);
 		ImRect tab = new(left ? body.Right : body.X - size.x, bulge.Y - MessageDrawer.Height(gui, RunMessage.Out) - size.y,
 			size.x, size.y);
 
@@ -287,8 +325,18 @@ public class RunBarColumn
 		}
 
 		gui.Canvas.Rect(tab, back, OuterRadius(gui, left));
-		RunBarCode.DrawStacked(gui, new ImRect(left ? tab.Right - code : tab.X, tab.Y, code, tab.H), view,
-			CodeLines(gui, view), ease);
+		gui.Canvas.PushClipRect(tab);
+
+		try
+		{
+			RunBarCode.DrawStacked(gui, new ImRect(left ? tab.Right - code : tab.X, tab.Y, code, tab.H), view,
+				CodeLines(gui, view), ease);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
+
 		DrawControls(gui, new ImRect(left ? tab.X : tab.X + code, tab.Y, tab.W - code, tab.H), run, view, left);
 	}
 
@@ -331,13 +379,13 @@ public class RunBarColumn
 		return new ImRectRadius(radius, 0f, 0f, radius);
 	}
 
-	/// <summary>The tab as far as it is out. All the way in, it is only as big as the rule code.</summary>
-	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease)
+	/// <summary>The tab as far as it is out. With the controls in, it is only as big as the rule code, and compact there is none.</summary>
+	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease, float open)
 	{
 		Vector2 controls = ControlsSize(gui) * ease;
 		Vector2 code = CodeSize(gui, view, ease);
 
-		return new Vector2(controls.x + code.x, Mathf.Max(controls.y, code.y));
+		return new Vector2((controls.x + code.x) * open, Mathf.Max(controls.y, code.y));
 	}
 
 	/// <summary>The controls stacked: the Horizontal layout's turned on their side.</summary>
@@ -380,17 +428,25 @@ public class RunBarColumn
 		return gui.GetRowHeight() * (RunBarBand.ClockWidthRows - _sectionRows);
 	}
 
-	private static float BodyWidth(ImGui gui)
+	private static float BodyWidth(ImGui gui, float open)
 	{
-		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + RunBarBand.StripRows + RunBarBand.StripGapRows +
+		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + (RunBarBand.StripRows + RunBarBand.StripGapRows) * open +
 		                             _sectionRows);
 	}
 
 	/// <summary>The sections and the room around them: a hairline with its gaps between each two, a gap at each end.</summary>
-	private static float BodyHeight(ImGui gui, RunHudView view)
+	private static float BodyHeight(ImGui gui, RunHudView view, float open)
 	{
-		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + _medalRows * RunBarBand.MedalCounts(view) +
-		                             RunBarBand.ClockHeightRows +
-		                             _skipRows + RunBarBand.ButtonRows + RunBarBand.SectionGapRows * 8f);
+		float sections = _medalRows * RunBarBand.MedalCounts(view) + _skipRows + RunBarBand.ButtonRows +
+		                 RunBarBand.SectionGapRows * 8f;
+
+		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + RunBarBand.ClockHeightRows + sections * open);
+	}
+
+	/// <summary>How far under the band's top the clock starts with everything out: past the medals and the gaps around them.</summary>
+	private static float OverClock(ImGui gui, RunHudView view)
+	{
+		return gui.GetRowHeight() * (RunBarBand.PadRows + _medalRows * RunBarBand.MedalCounts(view) +
+		                             RunBarBand.SectionGapRows * 3f);
 	}
 }

@@ -13,19 +13,30 @@ using ZeepSDK.UI;
 namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
-///     Picks the HUD window Quick Edit sets up next: while it is choosing, the window under the pointer is framed
-///     white, and a press on it picks it and drags it right away. Drawn before every HUD window,
-///     so the click never reaches a button on it.
+///     Picks the HUD window the HUD Editor sets up next: the window under the pointer is framed white, and a press on it
+///     picks it and drags it right away, with <see cref="HudMagnets" /> at the screen's edge to drop it on. Drawn before
+///     every HUD window, so the click never reaches a button on it.
 ///     The Stopwatch, the attempt over the start lights, the Game Level Name and the Live Ranking are texts of the
 ///     game, not windows, so their frames are drawn here.
 /// </summary>
 public class QuickEditPicker : IZeepGUIDrawer
 {
+	/// <summary>How far a held element has to be pulled before it counts as dragged, in pixels.</summary>
+	private const float _dragStart = 6f;
+
+	private readonly HudMagnets _magnets = new();
+
+	/// <summary>Whether the held element was pulled, not only clicked: a click must not drop it on a place.</summary>
+	private bool _dragged;
+
 	/// <summary>Where the pointer was last while it holds a HUD element to drag it; null while none is held.</summary>
 	private Vector2? _held;
 
 	/// <summary>Where each HUD window was drawn this frame, and where last frame, which the pointer is tested against.</summary>
 	private Dictionary<HudTarget, ImRect> _offered = new();
+
+	/// <summary>Where the pointer took hold of the element.</summary>
+	private Vector2 _pressedAt;
 
 	/// <summary>What a drag moved the offsets by that did not make a whole pixel yet.</summary>
 	private Vector2 _rest;
@@ -37,11 +48,11 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 	public void OnZeepGUI(ImGui gui)
 	{
-		QuickEditWindow window = Plugin.Instance.Services.QuickEdit;
+		HudEditorPanel window = Plugin.Instance.Services.HudPanel;
 
 		(_shown, _offered) = (_offered, _shown);
 		_offered.Clear();
-		Hovered = window.Choosing ? Under(gui.Input.MousePosition) : null;
+		Hovered = Plugin.Instance.Services.AdjustUi.Picks ? Under(gui.Input.MousePosition) : null;
 		OfferText(gui, Plugin.Instance.Services.RaceTime.Label, HudTarget.Stopwatch);
 		OfferText(gui, Plugin.Instance.Services.RaceTime.StartLabel, HudTarget.StartBanner);
 		OfferText(gui, GameLevelText(), HudTarget.GameLevelName);
@@ -72,6 +83,12 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 		_offered[target] = new ImRect(left, bottom, Mathf.Max(known.Right, rect.Right) - left,
 			Mathf.Max(known.Top, rect.Top) - bottom);
+	}
+
+	/// <summary>Where the element was drawn last frame, or null while it does not show.</summary>
+	public ImRect? PlaceOf(HudTarget target)
+	{
+		return _shown.TryGetValue(target, out ImRect place) ? place : null;
 	}
 
 	/// <summary>The game's line with the level's name over its leaderboard, or null outside a level.</summary>
@@ -124,10 +141,10 @@ public class QuickEditPicker : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A press on a HUD element: while choosing it picks it, unless it is picked already, and the same press holds
-	///     it, so it follows the pointer at once.
+	///     A press on a HUD element picks it, unless it is picked already, and the same press holds it, so it follows the
+	///     pointer at once.
 	/// </summary>
-	private void Press(ImGui gui, QuickEditWindow window, HudTarget? target)
+	private void Press(ImGui gui, HudEditorPanel window, HudTarget? target)
 	{
 		if (target == null)
 		{
@@ -142,14 +159,16 @@ public class QuickEditPicker : IZeepGUIDrawer
 		}
 
 		_held = gui.Input.MousePosition;
+		_pressedAt = gui.Input.MousePosition;
+		_dragged = false;
 		_rest = Vector2.zero;
 		gui.Input.UseMouseEvent();
 	}
 
-	/// <summary>While choosing, the press picks the element unless it is picked already, and goes no further.</summary>
-	private static void PickOnPress(ImGui gui, QuickEditWindow window, HudTarget target)
+	/// <summary>The press picks the element unless it is picked already, and goes no further.</summary>
+	private static void PickOnPress(ImGui gui, HudEditorPanel window, HudTarget target)
 	{
-		if (!window.Choosing)
+		if (!Plugin.Instance.Services.AdjustUi.Picks)
 		{
 			return;
 		}
@@ -166,9 +185,9 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 	/// <summary>
 	///     Drags the held HUD element by its offsets while the left button stays down; true while it does, so nothing
-	///     else takes the pointer. The offsets' range in the settings stops it.
+	///     else takes the pointer. The offsets' range in the settings stops it. Let go close to a place, it takes that.
 	/// </summary>
-	private bool Drag(ImGui gui, QuickEditWindow window)
+	private bool Drag(ImGui gui, HudEditorPanel window)
 	{
 		if (_held == null)
 		{
@@ -177,7 +196,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 		if (!window.Moves || !Input.GetMouseButton(0))
 		{
-			_held = null;
+			LetGo(window);
 			return false;
 		}
 
@@ -191,8 +210,35 @@ public class QuickEditPicker : IZeepGUIDrawer
 		offsetY.Value += y;
 		_rest = step - new Vector2(x, y);
 		_held = pointer;
+		ShowPlaces(gui, window.Target, pointer);
 
 		return true;
+	}
+
+	/// <summary>The places to drop the element on, once it was pulled and if it has any.</summary>
+	private void ShowPlaces(ImGui gui, HudTarget target, Vector2 pointer)
+	{
+		_dragged = _dragged || Vector2.Distance(pointer, _pressedAt) >= _dragStart;
+
+		if (!_dragged || !HudWindowEditor.HasPlaces(target) || PlaceOf(target) == null)
+		{
+			return;
+		}
+
+		_magnets.Follow(gui, PlaceOf(target).Value);
+	}
+
+	/// <summary>The button was let go. An element that cannot be moved anymore is dropped nowhere.</summary>
+	private void LetGo(HudEditorPanel window)
+	{
+		_held = null;
+
+		if (window.Moves && HudWindowEditor.HasPlaces(window.Target))
+		{
+			_magnets.Drop(HudWindowEditor.Window(window.Target));
+		}
+
+		_magnets.Forget();
 	}
 
 	/// <summary>
@@ -243,11 +289,11 @@ public class QuickEditPicker : IZeepGUIDrawer
 			.FirstOrDefault();
 	}
 
-	/// <summary>Whether the pointer is on the HUD Editor or the Simulate window, whose clicks are their own.</summary>
+	/// <summary>Whether the pointer is on the HUD Editor, its toolbar or the Simulate window, whose clicks are their own.</summary>
 	private static bool Covered(Vector2 pointer)
 	{
 		ModServices services = Plugin.Instance.Services;
 
-		return services.AdjustUi.Covers(pointer) || services.HudSimulate.Covers(pointer);
+		return services.AdjustUi.Covers(pointer) || services.HudSimulate.Covers(pointer) || services.HudToolbar.Covers(pointer);
 	}
 }

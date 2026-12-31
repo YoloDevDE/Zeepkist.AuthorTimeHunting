@@ -49,6 +49,8 @@ public class CardDealer(AthController ath)
 			return;
 		}
 
+		ctx.Cards.NotePick(picked, ctx.LevelNumber);
+
 		if (throws)
 		{
 			ath.Services.Duel.Throw(picked);

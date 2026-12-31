@@ -112,6 +112,15 @@ public static class AthRequests
 	public static void AdjustUi()
 	{
 		Plugin.Instance.Services.AdjustUi.Testing = false;
+		Plugin.Instance.Services.AdjustUi.OpensFolded = false;
+		Ask(AdjustUiRequested, nameof(AdjustUiRequested));
+	}
+
+	/// <summary>The HUD Editor folded down to its buttons, to drag the HUD around at once.</summary>
+	public static void MoveHud()
+	{
+		Plugin.Instance.Services.AdjustUi.Testing = false;
+		Plugin.Instance.Services.AdjustUi.OpensFolded = true;
 		Ask(AdjustUiRequested, nameof(AdjustUiRequested));
 	}
 

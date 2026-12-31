@@ -307,6 +307,10 @@ public class PluginConfig
 		ShowRunBarCode = config.Bind("HUD", "Show Hunt Bar Rule Code", true,
 			"The hunt's rule code on the Hunt Bar's tab, with a button to copy it once the Hunt Controls are out.");
 
+		CompactRunBar = config.Bind("HUD", "Hunt Bar Compact While Driving", false,
+			"While you drive, the Hunt Bar is only the clock. Everything else comes back when you respawn, reach the finish or "
+			+ "move the mouse. Messages still slide out.");
+
 		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
 			"The Level Card during a hunt: the level, who made it, your attempts and the time spent on it. The menu "
 			+ "bar's ATH > HUD switches it too.");
@@ -608,6 +612,8 @@ public class PluginConfig
 	public ConfigEntry<bool> ShowRunBar { get; }
 
 	public ConfigEntry<bool> ShowRunBarCode { get; }
+
+	public ConfigEntry<bool> CompactRunBar { get; }
 
 	public ConfigEntry<bool> ShowLevelCard { get; }
 

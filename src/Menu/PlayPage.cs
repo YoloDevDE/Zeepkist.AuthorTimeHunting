@@ -41,7 +41,15 @@ public class PlayPage
 	private const float _modeShare = 0.23f;
 
 	/// <summary>The least room for the trophies under the columns, in rows.</summary>
-	private const float _trophyRows = 7f;
+	private const float _trophyRows = 10f;
+
+	/// <summary>How tall the code over the rules is, in rows, and how big its text is.</summary>
+	private const float _codeRows = 1.1f;
+
+	private const float _codeSize = 1.15f;
+
+	/// <summary>The least rows a gamemode's card gets over its quick edit.</summary>
+	private const float _cardRows = 12f;
 
 	/// <summary>How many eligible trophies stand side by side under Start Hunt.</summary>
 	private const int _setupTrophyColumns = 3;
@@ -194,6 +202,9 @@ public class PlayPage
 
 	private readonly PlaylistPicker _playlists = new();
 
+	/// <summary>The rules of every gamemode looked at since the page opened, as they were changed under its card.</summary>
+	private readonly Dictionary<string, RunSettings> _quickRules = new();
+
 	private readonly SavePrompt _savePrompt = new();
 
 	/// <summary>The setup on the left, what the pointed row does on the right.</summary>
@@ -232,6 +243,9 @@ public class PlayPage
 
 	/// <summary>Where the mode column sat last frame, so B knows the focus was on a mode.</summary>
 	private ImRect _modeColumn;
+
+	/// <summary>A click picked the shown gamemode, so pointing at another one does not change the card.</summary>
+	private bool _pinned;
 
 	/// <summary>B left the modes, or A pressed a kind: the next frame puts the focus on the selected category.</summary>
 	private bool _refocusCategory;
@@ -394,6 +408,8 @@ public class PlayPage
 		_setupTab = SetupTab.Presets;
 		_startAfterPick = false;
 		_shown = null;
+		_pinned = false;
+		_quickRules.Clear();
 		_category = null;
 		_kind = null;
 		_refocusCategory = false;
@@ -618,7 +634,8 @@ public class PlayPage
 		float gap = UiMetrics.Gap(gui) * 2f;
 		float row = gui.GetRowHeight() * _menuRowRows;
 		float columns = row * RowCount(registry);
-		float least = columns + gap + gui.GetRowHeight() * _trophyRows;
+		float quick = QuickHeight(gui, Shown(gui, registry));
+		float least = Mathf.Max(columns + gap + gui.GetRowHeight() * _trophyRows, quick + gui.GetRowHeight() * _cardRows);
 		ImRect area = gui.AddLayoutRect(gui.GetLayoutWidth(), Mathf.Max(gui.GetLayoutHeight(), least));
 		ImRect kindColumn = new(area.X, area.Y, area.W * _kindShare, area.H);
 		ImRect categoryColumn = new(kindColumn.Right + gap, area.Y, area.W * _categoryShare, area.H);
@@ -633,14 +650,120 @@ public class PlayPage
 		_categoryColumn = categoryColumn;
 		_modeColumn = modeColumn;
 		_cardArea = island;
-		DrawTrophies(gui, new ImRect(area.X, area.Y, modeColumn.Right - area.X, area.H - columns - gap), shown);
-		ModeDetailCard.Draw(gui, island, shown, shown.Settings == null ? null : RunBlocker(shown.Settings));
-		RememberLobby(registry, shown);
+		DrawUnderColumns(gui, new ImRect(area.X, area.Y, modeColumn.Right - area.X, area.H - columns - gap), shown);
 
-		return start;
+		return DrawCard(gui, registry, island, shown) || start;
 	}
 
-	/// <summary>What the mode on the card can earn, on a panel under the columns.</summary>
+	/// <summary>The shown gamemode's card, and under it its quick edit with Advanced Edits and Play.</summary>
+	/// <returns>True when Play was pressed and the hunt can start right away.</returns>
+	private bool DrawCard(ImGui gui, GamemodeRegistry registry, ImRect island, ModeDetail shown)
+	{
+		if (shown.Settings == null)
+		{
+			ModeDetailCard.Draw(gui, island, shown, [], null);
+			return false;
+		}
+
+		float quick = QuickHeight(gui, shown);
+		string blocker = RunBlocker(shown.Settings);
+
+		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Y + quick, island.W, island.H - quick), shown, [], blocker);
+
+		QuickAction action = QuickSetup.Draw(gui, new ImRect(island.X, island.Y, island.W, quick - UiMetrics.Gap(gui)), shown,
+			blocker == null);
+
+		if (shown.Follow())
+		{
+			shown.Code = registry.CodeOf(shown.Settings);
+		}
+
+		RememberLobby(registry, shown);
+
+		if (action == QuickAction.None || !Take(registry, shown))
+		{
+			return false;
+		}
+
+		if (action == QuickAction.Play)
+		{
+			return Play(registry.Setup);
+		}
+
+		EditRules(registry);
+
+		return false;
+	}
+
+	/// <summary>How tall the quick edit under a card is with the gap over it, or 0 for a card that is no gamemode's.</summary>
+	private static float QuickHeight(ImGui gui, ModeDetail shown)
+	{
+		return shown.Settings == null ? 0f : QuickSetup.Height(gui, shown.Settings) + UiMetrics.Gap(gui);
+	}
+
+	/// <summary>Puts the shown gamemode into the setup, with the rules changed under its card.</summary>
+	/// <returns>True when its rules are in use.</returns>
+	private bool Take(GamemodeRegistry registry, ModeDetail shown)
+	{
+		Gamemode preset = registry.All.FirstOrDefault(mode => mode.Id == shown.Key);
+
+		if (preset != null)
+		{
+			registry.Pick(registry.InLobby(preset, shown.Settings.Lobby));
+			_saveName = "";
+		}
+
+		if (preset == null && !LoadSaved(registry, shown.Key))
+		{
+			return false;
+		}
+
+		if (!registry.Setup.SameRules(shown.Settings))
+		{
+			registry.Use(shown.Settings.Copy());
+		}
+
+		return true;
+	}
+
+	private bool LoadSaved(GamemodeRegistry registry, string key)
+	{
+		SavedGamemode saved = Plugin.Instance.Services.SavedGamemodes.All.FirstOrDefault(gamemode => SavedKey(gamemode) == key);
+
+		return saved != null && Load(registry, saved);
+	}
+
+	/// <summary>A gamemode was saved or deleted: its card and what was changed under it are of the old one.</summary>
+	private void ForgetCard(string name)
+	{
+		_quickRules.Remove($"{_savedKey}:{name}");
+		_shown = null;
+		_pinned = false;
+	}
+
+	/// <summary>The rules of the mode on the card under the columns, their code over them, and beside them what it can earn.</summary>
+	private static void DrawUnderColumns(ImGui gui, ImRect room, ModeDetail shown)
+	{
+		if (shown.Settings == null)
+		{
+			return;
+		}
+
+		ImRect rules = UiWidgets.CardColumn(gui, room, 0, 2);
+		float pad = UiMetrics.Gap(gui);
+
+		gui.Canvas.Rect(rules, Color.Style.Surface.Panel, pad * 0.5f);
+
+		ImRect inner = rules.WithPadding(pad);
+		float code = gui.GetRowHeight() * _codeRows;
+		float size = UiText.Fit(gui, shown.Code, gui.Style.Layout.TextSize * _codeSize, inner.W);
+
+		UiText.Draw(gui, shown.Code, Color.Style.Text.Strong, new ImRect(inner.X, inner.Top - code, inner.W, code), size, 0f);
+		RuleList.DrawFitted(gui, new ImRect(inner.X, inner.Y, inner.W, inner.H - code), shown.Rules, shown.Accent);
+		DrawTrophies(gui, UiWidgets.CardColumn(gui, room, 1, 2), shown);
+	}
+
+	/// <summary>What the mode on the card can earn, on a panel of its own.</summary>
 	private static void DrawTrophies(ImGui gui, ImRect panel, ModeDetail shown)
 	{
 		if (shown.Trophies.Count == 0)
@@ -657,7 +780,7 @@ public class PlayPage
 	/// <summary>The lobby picked on one preset's card is the one the others start with too.</summary>
 	private static void RememberLobby(GamemodeRegistry registry, ModeDetail shown)
 	{
-		if (!shown.AsksLobby || registry.All.All(preset => preset.Id != shown.Key))
+		if (!shown.Settings.Multiplayer || registry.All.All(preset => preset.Id != shown.Key))
 		{
 			return;
 		}
@@ -800,6 +923,8 @@ public class PlayPage
 			_category = null;
 		}
 
+		_pinned = false;
+
 		Show(KindKey(kind), () => KindDetail(gui, registry, kind));
 	}
 
@@ -936,6 +1061,7 @@ public class PlayPage
 	private void Choose(ImGui gui, GamemodeRegistry registry, string key)
 	{
 		_category = key;
+		_pinned = false;
 		Show(CategoryKey(key), () => CategoryDetail(gui, registry, key));
 	}
 
@@ -1016,19 +1142,52 @@ public class PlayPage
 		_shown = detail();
 	}
 
+	/// <summary>
+	///     Shows a gamemode's card. Once one was <paramref name="chosen" /> by a click, pointing at another one on the way to
+	///     the card changes nothing; the controller always shows the one in focus.
+	/// </summary>
+	private void ShowMode(string key, bool chosen, Func<ModeDetail> detail)
+	{
+		if (_pinned && !chosen && !UiFocus.Active)
+		{
+			return;
+		}
+
+		_pinned = chosen;
+		Show(key, detail);
+	}
+
+	/// <summary>The gamemode's rules as they were changed since the page opened, at first its <paramref name="standard" />.</summary>
+	private RunSettings QuickRules(string key, RunSettings standard)
+	{
+		if (!_quickRules.TryGetValue(key, out RunSettings rules))
+		{
+			rules = standard.Copy();
+			_quickRules[key] = rules;
+		}
+
+		return rules;
+	}
+
 	private bool IsShown(string key)
 	{
 		return _shown != null && _shown.Key == key;
 	}
 
 	/// <summary>A preset's card, a multiplayer one's with the lobby picked last.</summary>
-	private static ModeDetail PresetDetail(ImGui gui, GamemodeRegistry registry, Gamemode preset)
+	private ModeDetail PresetDetail(ImGui gui, GamemodeRegistry registry, Gamemode preset)
 	{
-		RunSettings rules = registry.InLobby(preset, Plugin.Instance.MyConfig.HuntLobby.Value).CreateSettings();
+		RunSettings standard = registry.InLobby(preset, Plugin.Instance.MyConfig.HuntLobby.Value).CreateSettings();
+		RunSettings rules = QuickRules(preset.Id, standard);
+
+		rules.Lobby = standard.Lobby;
+
 		ModeDetail detail = new(preset.Id, preset.DisplayName, preset.CardText, rules,
 			GroupAccent(registry, registry.GroupOf(preset)),
 			(square, colour) => DrawModeSymbol(gui, square, colour, preset));
 
+		detail.Standard = standard;
+		detail.Code = registry.CodeOf(rules);
 		detail.Picture = _officialPictureModes.Contains(preset.Id) ? Plugin.Instance.Services.Thumbnail.Texture : null;
 
 		return detail;
@@ -1129,7 +1288,7 @@ public class PlayPage
 		};
 	}
 
-	/// <summary>A preset. Under the pointer or the focus the card shows it, a hold starts it.</summary>
+	/// <summary>A preset. Under the pointer or the focus the card shows it, a click keeps it there, a hold starts it.</summary>
 	/// <returns>True when it was held and can start right away.</returns>
 	private bool DrawPresetRow(ImGui gui, GamemodeRegistry registry, ImRect rect, Gamemode preset)
 	{
@@ -1146,30 +1305,41 @@ public class PlayPage
 			return false;
 		}
 
-		Show(preset.Id, () => PresetDetail(gui, registry, preset));
+		bool edits = AsksToEdit(gui, rect);
 
-		if (AsksToEdit(gui, rect))
-		{
-			registry.Pick(registry.InLobby(preset, _shown.Settings.Lobby));
-			_saveName = "";
-			EditRules(registry);
-			return false;
-		}
+		ShowMode(preset.Id, held || edits || state == CardState.Pressed, () => PresetDetail(gui, registry, preset));
 
-		if (!held)
-		{
-			return false;
-		}
-
-		registry.Pick(registry.InLobby(preset, _shown.Settings.Lobby));
-
-		return Play(registry.Setup);
+		return StartOrEdit(registry, held, edits);
 	}
 
-	/// <summary>A gamemode starts only once held, so a stray click cannot. A playlist one then asks for its playlist.</summary>
+	/// <summary>Starts the shown gamemode once it was held, or opens all of its rules.</summary>
+	/// <returns>True when the hunt can start right away.</returns>
+	private bool StartOrEdit(GamemodeRegistry registry, bool held, bool edits)
+	{
+		if ((!held && !edits) || !Take(registry, _shown))
+		{
+			return false;
+		}
+
+		if (!edits)
+		{
+			return Play(registry.Setup);
+		}
+
+		EditRules(registry);
+
+		return false;
+	}
+
+	/// <summary>
+	///     A gamemode starts only once held, so a stray click cannot. A click keeps its card, so only a short A says how to go
+	///     on. A playlist one then asks for its playlist.
+	/// </summary>
 	private static bool HoldToStart(ImGui gui, ImRect rect, uint id, CardState state, string name)
 	{
-		return UiHold.Track(gui, rect, id, state == CardState.Pressed, $"Hold {name} to start it", UiHold.StartSeconds);
+		string hint = UiFocus.Active ? $"Hold {name} to start it, or go right to its card" : null;
+
+		return UiHold.Track(gui, rect, id, state == CardState.Pressed, hint, UiHold.StartSeconds);
 	}
 
 	/// <summary>A mode still to come: grayed out, and a press does nothing.</summary>
@@ -1216,25 +1386,11 @@ public class PlayPage
 			return false;
 		}
 
-		Show(key, () => SavedDetail(gui, registry, gamemode));
-
 		bool edits = AsksToEdit(gui, rect);
 
-		if ((!held && !edits) || !Load(registry, gamemode))
-		{
-			return false;
-		}
+		ShowMode(key, held || edits || state == CardState.Pressed, () => SavedDetail(gui, registry, gamemode));
 
-		registry.Setup.Lobby = _shown.Settings.Lobby;
-
-		if (!edits)
-		{
-			return Play(registry.Setup);
-		}
-
-		EditRules(registry);
-
-		return false;
+		return StartOrEdit(registry, held, edits);
 	}
 
 	/// <summary>Whether Y or a right click asks to edit the gamemode of the row under the focus or the pointer.</summary>
@@ -1305,11 +1461,11 @@ public class PlayPage
 	}
 
 	/// <summary>A saved setup's card. One whose code no longer reads says so, under the Broken symbol in red.</summary>
-	private static ModeDetail SavedDetail(ImGui gui, GamemodeRegistry registry, SavedGamemode gamemode)
+	private ModeDetail SavedDetail(ImGui gui, GamemodeRegistry registry, SavedGamemode gamemode)
 	{
-		RunSettings rules = registry.ParseCode(gamemode.Code);
+		RunSettings standard = registry.ParseCode(gamemode.Code);
 
-		if (rules == null)
+		if (standard == null)
 		{
 			return new ModeDetail(SavedKey(gamemode), gamemode.Name,
 				$"Its code {gamemode.Code} is from an older version and no longer reads, so it cannot start. Delete it "
@@ -1317,8 +1473,10 @@ public class PlayPage
 				(square, colour) => UiIcons.Draw(gui, square, UiIcon.Warning, Color.Style.Status.Bad));
 		}
 
-		return new ModeDetail(SavedKey(gamemode), gamemode.Name, $"Your own gamemode.\n-# {gamemode.Code}",
-			rules, Color.Style.Action.Skip, SlidersSymbol(gui));
+		RunSettings rules = QuickRules(SavedKey(gamemode), standard);
+
+		return new ModeDetail(SavedKey(gamemode), gamemode.Name, "Your own gamemode.", rules, Color.Style.Action.Skip,
+			SlidersSymbol(gui)) { Standard = standard, Code = registry.CodeOf(rules) };
 	}
 
 	private static ModeDetail CreateDetail(ImGui gui)
@@ -1701,6 +1859,7 @@ public class PlayPage
 
 		_saveName = name;
 		Plugin.Instance.Services.SavedGamemodes.Save(name, registry.CodeOf(registry.Setup));
+		ForgetCard(name);
 		FrogNotification.Success($"Saved as {name}");
 
 		return true;
@@ -1768,6 +1927,7 @@ public class PlayPage
 		}
 
 		Plugin.Instance.Services.SavedGamemodes.Delete(gamemode);
+		ForgetCard(gamemode.Name);
 		FrogNotification.Success($"Deleted {gamemode.Name}");
 	}
 
@@ -2858,7 +3018,7 @@ public class PlayPage
 		return preview;
 	}
 
-	private static Texture2D MedalPicture(HuntMedal medal)
+	public static Texture2D MedalPicture(HuntMedal medal)
 	{
 		return Plugin.Instance.Services.Medals.Of(medal);
 	}
@@ -2905,7 +3065,7 @@ public class PlayPage
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 0.85f), title);
 	}
 
-	private static string MedalChoiceName(HuntMedal medal)
+	public static string MedalChoiceName(HuntMedal medal)
 	{
 		return medal switch
 		{
@@ -2938,7 +3098,7 @@ public class PlayPage
 		};
 	}
 
-	private static string PoolName(LevelPool pool)
+	public static string PoolName(LevelPool pool)
 	{
 		return pool switch
 		{

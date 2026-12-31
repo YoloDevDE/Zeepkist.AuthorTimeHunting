@@ -58,6 +58,8 @@ public static class HuntCards
 		new("heartbreaker", "Heartbreaker", false, CardEffect.LoseLife, 0, _rare, UiIcon.Heartbreak, "**One** life less.")
 	];
 
+	public static IReadOnlyList<HuntCard> All => _all;
+
 	/// <summary>The card with this id, or null when this version of ATH has none.</summary>
 	public static HuntCard Of(string id)
 	{

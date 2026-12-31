@@ -97,7 +97,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 				return services.AnimationTest.Deck.ShowsTeamPanel;
 			}
 
-			return !services.QuickEdit.Edits(HudTarget.DuelProgress);
+			return !services.HudPanel.Edits(HudTarget.DuelProgress);
 		}
 	}
 

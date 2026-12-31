@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Cards;
+using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
@@ -21,6 +23,12 @@ public static class SampleRecap
 			.GroupBy(kind => kind.Tier).SelectMany(tier => SampleTier(tier.ToList(), levels)).ToList();
 
 		return RunReportView.FromRecord(last ?? new RunRecord()).WithAwards(awards);
+	}
+
+	/// <summary>The same without trophies, with every card there is picked once.</summary>
+	public static RunReportView WithCards()
+	{
+		return Of().WithCards(HuntCards.All.Select((card, i) => new PickedCard { Id = card.Id, Level = i + 1 }).ToList());
 	}
 
 	private static IEnumerable<RunAward> SampleTier(List<TrophyKind> kinds, List<string> levels)

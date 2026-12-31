@@ -1055,7 +1055,7 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		ImRect view = gui.Layout.GetBoundsRect();
 
-		ModeDetailCard.Draw(gui, new ImRect(view.X, view.Y, view.W * _islandShare, view.H), detail, null);
+		ModeDetailCard.Draw(gui, new ImRect(view.X, view.Y, view.W * _islandShare, view.H), detail, detail.Rules, null);
 	}
 
 	private void DrawPlay(ImGui gui)

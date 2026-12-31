@@ -54,6 +54,9 @@ public class LevelRow
 	public string Status { get; private set; }
 	public Color32 StatusColour { get; private set; }
 
+	/// <summary>Whether the level was written off, by hand or by ATH.</summary>
+	public bool IsBroken => Status is "Broken" or "Autobroken";
+
 	/// <summary>Why the level counts as broken, or null.</summary>
 	public string BrokenReason { get; set; }
 

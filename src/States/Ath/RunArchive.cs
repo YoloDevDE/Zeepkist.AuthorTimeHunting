@@ -247,7 +247,8 @@ public static class RunArchive
 			TargetName = ctx.Settings.GoalName,
 			Goal = ctx.Settings.Goal.ToString(),
 			SkipMedal = ctx.Settings.SkipMedal.ToString(),
-			RuleCode = ruleCode
+			RuleCode = ruleCode,
+			Cards = ctx.Cards.Picked.ToList()
 		};
 	}
 

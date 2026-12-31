@@ -6,7 +6,7 @@ using UnityEngine;
 namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
-///     The white frame around the HUD window Quick Edit sets up, or the one under the pointer while it is choosing,
+///     The white frame around the HUD window the HUD Editor sets up, or the one under the pointer,
 ///     so it is clear which one changes. Drawing it also tells the picker where the window is.
 /// </summary>
 public static class QuickEditFrame
@@ -28,7 +28,7 @@ public static class QuickEditFrame
 
 		picker.Offer(target, rect);
 
-		if (!Plugin.Instance.Services.QuickEdit.Edits(target) && picker.Hovered != target)
+		if (!Plugin.Instance.Services.HudPanel.Edits(target) && picker.Hovered != target)
 		{
 			return;
 		}

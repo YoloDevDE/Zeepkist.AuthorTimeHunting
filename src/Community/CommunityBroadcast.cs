@@ -492,6 +492,7 @@ public class CommunityBroadcast
 			Goal = _ctx.Settings.Goal,
 			Leaders = leaders,
 			Medals = Medals(),
+			Firsts = Firsts(),
 			ScoresPoints = _ctx.Settings.ScoresPoints,
 			Points = Points(),
 			Teams = _ctx.PlayerTeams()

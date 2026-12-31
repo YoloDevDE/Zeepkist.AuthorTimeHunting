@@ -11,6 +11,9 @@ namespace AuthorTimeHunting.Menu;
 /// <summary>What the Play page's detail card says about the gamemode card under the pointer or the focus.</summary>
 public class ModeDetail
 {
+	/// <summary>The code of the rules <see cref="Rules" /> and <see cref="Trophies" /> were read from.</summary>
+	private string _followed;
+
 	public ModeDetail(string key, string title, string description, RunSettings settings, Color32 accent,
 		Action<ImRect, Color32> symbol)
 	{
@@ -18,10 +21,9 @@ public class ModeDetail
 		Title = title;
 		Description = description;
 		Settings = settings;
-		Rules = settings == null ? [] : GamemodeRules.Of(settings);
-		Trophies = settings == null ? [] : EligibleTrophies.Of(settings);
 		Accent = accent;
 		Symbol = symbol;
+		Follow();
 	}
 
 	/// <summary>Which card this is, so that card stays lit while the detail card shows it.</summary>
@@ -29,19 +31,22 @@ public class ModeDetail
 
 	public string Title { get; }
 
+	/// <summary>The code of the rules as they are right now, over the rules on the Play page. Null for a card that shows none.</summary>
+	public string Code { get; set; }
+
 	/// <summary>What the mode is about, with the formatting of <see cref="UiCardText" />, like the rules.</summary>
 	public string Description { get; }
 
 	/// <summary>The rules a press starts, or null for a card that opens the setup instead.</summary>
 	public RunSettings Settings { get; }
 
-	public IReadOnlyList<string> Rules { get; }
+	/// <summary>The gamemode's own rules, which a changed one can go back to. Null without <see cref="Settings" />.</summary>
+	public RunSettings Standard { get; set; }
+
+	public IReadOnlyList<string> Rules { get; private set; } = [];
 
 	/// <summary>The trophies a hunt with those rules can earn.</summary>
-	public IReadOnlyList<TrophyKind> Trophies { get; }
-
-	/// <summary>Whether the card asks who can join: only a multiplayer hunt has a lobby for others.</summary>
-	public bool AsksLobby => Settings != null && Settings.Multiplayer;
+	public IReadOnlyList<TrophyKind> Trophies { get; private set; } = [];
 
 	public Color32 Accent { get; }
 
@@ -50,4 +55,21 @@ public class ModeDetail
 
 	/// <summary>The mode's own picture for the card, or null for the symbol on its accent.</summary>
 	public Texture2D Picture { get; set; }
+
+	/// <summary>Reads the rules and the trophies from the settings again, once those have changed. True when they had.</summary>
+	public bool Follow()
+	{
+		string code = Settings == null ? null : RuleCode.Of(Settings);
+
+		if (code == _followed)
+		{
+			return false;
+		}
+
+		_followed = code;
+		Rules = GamemodeRules.Of(Settings);
+		Trophies = EligibleTrophies.Of(Settings);
+
+		return true;
+	}
 }

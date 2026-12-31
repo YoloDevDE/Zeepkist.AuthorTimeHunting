@@ -105,12 +105,15 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>Whether the HUD can be set up: the window is open, and not for the Animation Test.</summary>
 	public bool Edits => Visible && !Testing;
 
+	/// <summary>Whether the window opens minimized the next time.</summary>
+	public bool OpensFolded { get; set; }
+
 	/// <summary>The made-up hunt on the HUD while the window is open, for the Simulate window; null while it is closed.</summary>
 	public AdjustUiRun Sample => _sample;
 
 	/// <summary>
-	///     Whether a click on a HUD window picks it for Quick Edit: all the while the window is open, unless it is
-	///     minimized or a recap or Level Summary covers the screen.
+	///     Whether a click on a HUD window picks it: all the while the window is open, minimized too, unless a recap or Level
+	///     Summary covers the screen.
 	/// </summary>
 	public bool Picks
 	{
@@ -118,7 +121,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		{
 			ModServices services = Plugin.Instance.Services;
 
-			return Edits && !_minimized && !services.Recap.Visible && !services.LevelSummary.Visible;
+			return Edits && !services.Recap.Visible && !services.LevelSummary.Visible;
 		}
 	}
 
@@ -173,6 +176,13 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		return Visible && _rect.Contains(pointer);
 	}
 
+	/// <summary>Brings a minimized window back to its full size.</summary>
+	public void Expand()
+	{
+		_minimized = false;
+		_raise = true;
+	}
+
 	/// <summary>Back on top of the other windows, for one that just appeared over it.</summary>
 	public void Raise()
 	{
@@ -197,7 +207,8 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		_sample = new AdjustUiRun(services.Gamemodes.ForRun().CreateSettings());
 		services.ShowHunt(_sample);
 		services.LevelCard.Visible = true;
-		_minimized = false;
+		_minimized = OpensFolded;
+		OpensFolded = false;
 		_history = new HudHistory();
 		Visible = true;
 		Logger.LogDebug("AdjustUiWindow: Opened.");
@@ -220,7 +231,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		Visible = false;
 		Testing = false;
-		services.QuickEdit.Close();
+		services.HudPanel.Close();
 		services.LevelSummary.Hide();
 		_sample.Dispose();
 		_sample = null;
@@ -373,7 +384,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 			gui.Canvas.SafeScreenRect.H * _heightShare);
 	}
 
-	/// <summary>Tall enough for the one button the minimized window shows.</summary>
+	/// <summary>Tall enough for the row of buttons the minimized window shows.</summary>
 	private static float MinimizedHeight(ImGui gui)
 	{
 		float button = UiMetrics.ButtonHeight(gui) + gui.Style.Layout.Spacing;
@@ -382,8 +393,8 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The content in a column, with Quick Edit's Back at the bottom; minimized,
-	///     only the button that brings it all back. Says how tall it came out.
+	///     The content in a column, with the Back of a picked HUD window at the bottom; minimized,
+	///     only the button that brings it all back and Done. Says how tall it came out.
 	/// </summary>
 	private float DrawBody(ImGui gui)
 	{
@@ -394,20 +405,20 @@ public class AdjustUiWindow : IZeepGUIDrawer
 			return UiBlock.Draw(gui, width, () => DrawExpand(gui));
 		}
 
-		return Plugin.Instance.Services.QuickEdit.DrawAboveBack(gui,
+		return Plugin.Instance.Services.HudPanel.DrawAboveBack(gui,
 			() => UiBlock.Draw(gui, width, () => DrawContent(gui)));
 	}
 
 	/// <summary>
 	///     What the window is for, a button that brings the Simulate window back once it was put away, the general
-	///     settings with Quick Edit under them, and Go Back while no HUD window is picked.
+	///     settings with the HUD elements under them, and Go Back while no HUD window is picked.
 	/// </summary>
 	private void DrawContent(ImGui gui)
 	{
 		UiText.Paragraph(gui, _intro, Color.Style.Text.Muted);
 		DrawShowSimulate(gui);
 		DrawUndo(gui);
-		Plugin.Instance.Services.QuickEdit.DrawPanel(gui);
+		Plugin.Instance.Services.HudPanel.DrawPanel(gui);
 		DrawGoBack(gui);
 	}
 
@@ -478,7 +489,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// </summary>
 	private void DrawGoBack(ImGui gui)
 	{
-		if (Plugin.Instance.Services.QuickEdit.Editing)
+		if (Plugin.Instance.Services.HudPanel.Editing)
 		{
 			return;
 		}
@@ -565,14 +576,23 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		return clicked;
 	}
 
+	/// <summary>All settings, and Done, which closes the window like its X.</summary>
 	private void DrawExpand(ImGui gui)
 	{
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, "Show HUD Editor",
-			    Color.Style.Action.Resume))
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Sliders, "All Settings",
+			    Color.Style.Action.Skip))
+		{
+			_minimized = false;
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Check, "Done", Color.Style.Action.Resume))
 		{
 			return;
 		}
 
-		_minimized = false;
+		Finish();
 	}
 }

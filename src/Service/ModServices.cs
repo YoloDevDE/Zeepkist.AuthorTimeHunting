@@ -83,6 +83,7 @@ public class ModServices
 		DuelWait = new DuelWaitOverlay(Duel);
 		DuelLobby = new DuelLobbyOverlay(Duel);
 		DuelRecap = new DuelRecapOverlay(Medals, Recap);
+		LobbyRecap = new LobbyRecapOverlay(Medals, Recap);
 		Finishes = new FinishWatch(Watch);
 		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Snipes, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
@@ -90,9 +91,9 @@ public class ModServices
 		AnimationTest = new AnimationTestWindow(this);
 		FrameCost = new FrameCost([
 			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate, AnimationTest,
-			QuickEdit,
+			HudToolbar,
 			LevelSummary,
-			DuelLobby, DuelWait, DuelRecap,
+			DuelLobby, DuelWait, DuelRecap, LobbyRecap,
 			Recap,
 			CardPick, Break, PauseRules, Menu,
 			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Overhaul, DevOverlay, TrophyDebug
@@ -196,9 +197,12 @@ public class ModServices
 	public AnimationTestWindow AnimationTest { get; }
 
 	/// <summary>One HUD window's settings, opened by the Edit button on it.</summary>
-	public QuickEditWindow QuickEdit { get; } = new();
+	public HudEditorPanel HudPanel { get; } = new();
 
-	/// <summary>Picks the HUD window Quick Edit sets up, before any HUD window takes the click.</summary>
+	/// <summary>The small toolbar at the HUD element picked in the HUD Editor.</summary>
+	public HudToolbar HudToolbar { get; } = new();
+
+	/// <summary>Picks the HUD window the HUD Editor sets up, before any HUD window takes the click.</summary>
 	public QuickEditPicker QuickEditPicker { get; } = new();
 
 	/// <summary>The host's window while a Community Medal Hunt's lobby is set up.</summary>
@@ -224,6 +228,9 @@ public class ModServices
 
 	/// <summary>The recap over the race once a run is over. <see cref="Results" /> is its full version in the menu.</summary>
 	public RecapOverlay Recap { get; }
+
+	/// <summary>The recap of the whole lobby after a multiplayer hunt, which leads to <see cref="Recap" />.</summary>
+	public LobbyRecapOverlay LobbyRecap { get; }
 
 	/// <summary>What a paused run shows instead of the race.</summary>
 	public BreakMenu Break { get; } = new();
@@ -251,7 +258,8 @@ public class ModServices
 	public bool KeepsPauseMenuShut =>
 		!UiSwitch.Hidden && (Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
 		                     || Overhaul.Visible || CardPick.Visible || DuelPanel.OwnsController
-		                     || DuelLobby.Visible || DuelWait.Visible || DuelRecap.Visible);
+		                     || DuelLobby.Visible || DuelWait.Visible || DuelRecap.Visible
+		                     || LobbyRecap.Visible);
 
 	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
 

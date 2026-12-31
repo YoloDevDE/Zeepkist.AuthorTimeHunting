@@ -27,6 +27,9 @@ public class RunSnapshot
 
 	public List<CardSnapshot> Cards { get; set; } = [];
 
+	/// <summary>Every card picked so far, for the recap.</summary>
+	public List<PickedCard> PickedCards { get; set; } = [];
+
 	/// <summary>Something else than ATH added a level to the hunt.</summary>
 	public bool Invalid { get; set; }
 

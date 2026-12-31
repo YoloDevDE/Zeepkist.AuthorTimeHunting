@@ -129,6 +129,7 @@ public class RunSnapshotService
 			ExtraLives = ctx.Cards.ExtraLives,
 			DoublesLeft = ctx.Cards.DoublesLeft,
 			Cards = ctx.Cards.ToSnapshot(),
+			PickedCards = ctx.Cards.Picked.ToList(),
 			Invalid = ctx.Invalid,
 			Levels = ctx.Levels.Where(level => level != unfinished).Select(ToSnapshot).ToList(),
 			Unfinished = unfinished == null ? null : ToSnapshot(unfinished),

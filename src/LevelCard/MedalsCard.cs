@@ -32,9 +32,6 @@ public class MedalsCard
 	/// <summary>What your row says when your name does not fit where the medals' labels go.</summary>
 	private const string _personalBest = "PB";
 
-	/// <summary>How big a medal the hunt does not need is, against a needed one.</summary>
-	private const float _unneededShare = 0.82f;
-
 	/// <summary>How big the check is, against its row.</summary>
 	private const float _checkShare = 0.7f;
 
@@ -61,7 +58,7 @@ public class MedalsCard
 		float gap = Gap(gui);
 		float time = ShowsTime() ? TimeWidth(gui) + gap : 0f;
 
-		return LabelWidth(gui) + gap + time + CheckWidth(gui) + (gap + DeltaWidth(gui, 1f)) * DeltaShare(compact);
+		return LabelWidth(gui) + gap + time + CheckWidth(gui) + (gap + DeltaWidth(gui)) * DeltaShare(compact);
 	}
 
 	/// <summary>
@@ -90,15 +87,14 @@ public class MedalsCard
 	/// <summary>
 	///     A medal's label, its time, a check once beaten, and once you have a time, how far your best run is from it:
 	///     green where it is faster, orange where it still has to get there. A medal above the target, which the hunt
-	///     does not need, is smaller and gray.
+	///     does not need, is gray.
 	/// </summary>
 	private void DrawMedal(ImGui gui, RunHudView view, Level level, HuntMedal medal, double time, float compact)
 	{
 		bool needed = RunSettings.LadderIndex(medal) >= RunSettings.LadderIndex(view.Goal);
 		bool beaten = MedalLadder.Beaten(level, time);
-		float share = needed ? 1f : _unneededShare;
-		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight() * share);
-		float size = gui.Style.Layout.TextSize * share;
+		ImRect row = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight());
+		float size = gui.Style.Layout.TextSize;
 		float gap = Gap(gui);
 		float x = row.X + LabelWidth(gui) + gap;
 		Color32 colour = TextColour(medal, needed);
@@ -111,13 +107,13 @@ public class MedalsCard
 			x += TimeWidth(gui) + gap;
 		}
 
-		float check = Mathf.Min(row.H, Square(gui) * share) * _checkShare;
+		float check = Mathf.Min(row.H, Square(gui)) * _checkShare;
 
 		ImRect checkColumn = Placed(row, x, check);
 
 		DrawCheck(gui, new ImRect(checkColumn.X, row.Center.y - check * 0.5f, check, check), beaten);
 		DrawDiff(gui, level, time, beaten && needed, needed,
-			Placed(row, x + check + gap, DeltaWidth(gui, share)), size, DeltaShare(compact));
+			Placed(row, x + check + gap, DeltaWidth(gui)), size, DeltaShare(compact));
 	}
 
 	/// <summary>The medal's picture and its words, as the Labels setting picks them.</summary>
@@ -303,9 +299,9 @@ public class MedalsCard
 		return UiText.Width(gui, _widestTime, gui.Style.Layout.TextSize) * Stretch();
 	}
 
-	private static float DeltaWidth(ImGui gui, float share)
+	private static float DeltaWidth(ImGui gui)
 	{
-		return UiText.Width(gui, _widestDiff, gui.Style.Layout.TextSize * share) * Stretch();
+		return UiText.Width(gui, _widestDiff, gui.Style.Layout.TextSize) * Stretch();
 	}
 
 	private static float CheckWidth(ImGui gui)

@@ -238,7 +238,7 @@ public class GamemodeRegistry
 
 	private static List<GamemodeGroup> BuildGroups()
 	{
-		return [AuthorTimeHunting(), MedalHunts(), Special(), Other(), CommunityHunts(), Duels()];
+		return [AuthorTimeHunting(), Special(), Other(), MedalHunts(), CommunityHunts(), Duels()];
 	}
 
 	private static GamemodeGroup AuthorTimeHunting()
@@ -264,14 +264,18 @@ public class GamemodeRegistry
 
 		return new GamemodeGroup("author-time-hunt", "Author Time Hunting",
 			"The hunt the mod is named for: random workshop levels against the clock, and every author time you beat "
-			+ "counts. Three ways to play it.", "AuthorTimeHunt", [normal, classic, survival]);
+			+ "counts. Three ways to play it, and any other medal as the target.", "AuthorTimeHunt", [normal, classic, survival]);
 	}
 
-	/// <summary>The Author Time Hunt after another medal. AT is here too, although it plays like the default.</summary>
+	/// <summary>
+	///     The Author Time Hunt after another medal. AT is here too, although it plays like the default. A hunt with another
+	///     target under Quick Edit is one of these, so they keep their ids and codes.
+	/// </summary>
 	private static GamemodeGroup MedalHunts()
 	{
-		return new GamemodeGroup("medal-hunt", "Other Medal Hunts",
-			"The same hunt after another medal, from the world record down to bronze. Pick how hard you want it.",
+		return new GamemodeGroup("medal-hunt", "Legacy",
+			"The hunts after another medal, as they used to be. You do not need them anymore: change the **Target** under "
+			+ "the Author Time Hunt and it plays the same.",
 			"MedalHunt",
 			[
 				new Gamemode("world-record", "World Record", "WorldRecord",

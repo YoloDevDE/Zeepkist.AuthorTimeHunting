@@ -15,9 +15,9 @@ using UnityEngine;
 namespace AuthorTimeHunting.QuickEdit;
 
 /// <summary>
-///     The settings Quick Edit shows: the general ones, which are those of all of ATH, and one HUD window's own - its
-///     switch, its place, its offsets, how big and solid it is, and what it shows. The Stopwatch and the Game Level Name
-///     have some too.
+///     The settings the HUD Editor shows: the general ones, which are those of all of ATH, and one HUD window's own - its
+///     switch, its place, how big and solid it is, and what it shows, and behind More its offsets, its font and how far it is
+///     stretched. The Stopwatch and the Game Level Name have some too.
 /// </summary>
 public static class HudWindowEditor
 {
@@ -126,9 +126,7 @@ public static class HudWindowEditor
 		Check(gui, "Show", Shown(target));
 		Group(gui, "Place");
 		UiFields.Resettable(gui, PlaceEntries(window), () => DrawPlace(gui, target, window));
-		DrawOffsets(gui, target);
-		DrawSize(gui, window.Scale, window.Font);
-		DrawStretch(gui, window.Width, window.Height);
+		DrawScale(gui, target);
 		UiFields.Resettable(gui, [window.Opacity],
 			() => UiFields.Slider(gui, "Opacity", window.Opacity, 5, 0, 100, "%"));
 
@@ -137,6 +135,7 @@ public static class HudWindowEditor
 			case HudTarget.RunBar:
 				Group(gui, "Content");
 				Check(gui, "Rule Code", config.ShowRunBarCode);
+				Check(gui, "Compact While Driving", config.CompactRunBar);
 				break;
 			case HudTarget.LevelCard:
 				DrawLevelCard(gui, config);
@@ -148,6 +147,63 @@ public static class HudWindowEditor
 				DrawSplits(gui, config);
 				break;
 		}
+	}
+
+	/// <summary>The settings behind More of an element that can be moved: its offsets, its font and how far it is stretched.</summary>
+	public static void DrawMore(ImGui gui, HudTarget target)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		DrawOffsets(gui, target);
+
+		switch (target)
+		{
+			case HudTarget.Stopwatch:
+				DrawFont(gui, config.StopwatchFont);
+				return;
+			case HudTarget.TeamPanel:
+				DrawFont(gui, config.TeamPanelFont);
+				DrawStretch(gui, config.TeamPanelWidth, config.TeamPanelHeight);
+				return;
+			case HudTarget.DuelProgress:
+				DrawFont(gui, config.DuelProgressFont);
+				DrawStretch(gui, config.DuelProgressWidth, config.DuelProgressHeight);
+				return;
+			default:
+				DrawFont(gui, Window(target).Font);
+				DrawStretch(gui, Window(target).Width, Window(target).Height);
+				return;
+		}
+	}
+
+	/// <summary>Puts the settings back to their defaults.</summary>
+	public static void Reset(ConfigEntryBase[] entries)
+	{
+		foreach (ConfigEntryBase entry in entries)
+		{
+			entry.BoxedValue = entry.DefaultValue;
+		}
+	}
+
+	/// <summary>How big the element is, or null for one whose size cannot be set.</summary>
+	public static ConfigEntry<int> Scale(HudTarget target)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		return target switch
+		{
+			HudTarget.StartBanner or HudTarget.GameLevelName or HudTarget.LiveRanking => null,
+			HudTarget.Stopwatch => config.StopwatchScale,
+			HudTarget.TeamPanel => config.TeamPanelScale,
+			HudTarget.DuelProgress => config.DuelProgressScale,
+			_ => Window(target).Scale
+		};
+	}
+
+	/// <summary>Whether the element has places of its own to be dropped on. The others only have their offsets.</summary>
+	public static bool HasPlaces(HudTarget target)
+	{
+		return target is HudTarget.RunBar or HudTarget.LevelCard or HudTarget.Medals or HudTarget.Splits;
 	}
 
 	/// <summary>ATH's theme over ZeepSDK's, in one dropdown whose first option, Off, keeps ZeepSDK's.</summary>
@@ -165,7 +221,7 @@ public static class HudWindowEditor
 		DrawThemeWarning(gui, config.Theme.Value);
 	}
 
-	/// <summary>Every setting <see cref="Draw" /> and <see cref="DrawGeneral" /> show, for Reset All HUD.</summary>
+	/// <summary>Every setting of every element and <see cref="DrawGeneral" />'s, for Reset All HUD.</summary>
 	public static ConfigEntryBase[] AllEntries()
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -174,15 +230,13 @@ public static class HudWindowEditor
 		return [config.ThemeOverride, config.Theme, .. windows];
 	}
 
-	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switches, offsets and size.</summary>
+	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch and size.</summary>
 	private static void DrawStopwatch(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		Check(gui, "Show", config.ShowStopwatch);
-		Group(gui, "Place");
-		DrawOffsets(gui, HudTarget.Stopwatch);
-		DrawSize(gui, config.StopwatchScale, config.StopwatchFont);
+		DrawScale(gui, HudTarget.Stopwatch);
 	}
 
 	/// <summary>The attempt, the start lights and their beep, each with its switch. Without the lights there is no beep.</summary>
@@ -195,22 +249,19 @@ public static class HudWindowEditor
 		SoundControls.DrawOne(gui, config.Sound(AthSound.StartLights), config.StartLights.Value);
 	}
 
-	/// <summary>The Team Panel: its switch, offsets and size, and the running times.</summary>
+	/// <summary>The Team Panel: its switch and size, and the running times.</summary>
 	private static void DrawTeamPanel(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		UiText.Paragraph(gui, _teamPanelHint, Color.Style.Text.Muted);
 		Check(gui, "Show", config.ShowTeamPanel);
-		Group(gui, "Place");
-		DrawOffsets(gui, HudTarget.TeamPanel);
-		DrawSize(gui, config.TeamPanelScale, config.TeamPanelFont);
-		DrawStretch(gui, config.TeamPanelWidth, config.TeamPanelHeight);
+		DrawScale(gui, HudTarget.TeamPanel);
 		Group(gui, "Content");
 		Check(gui, "Live Times", config.LiveTimes);
 	}
 
-	/// <summary>The Duel Progress: its switch, layout, offsets and size.</summary>
+	/// <summary>The Duel Progress: its switch, layout and size.</summary>
 	private static void DrawDuelProgress(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -218,10 +269,7 @@ public static class HudWindowEditor
 		UiText.Paragraph(gui, _duelProgressHint, Color.Style.Text.Muted);
 		Check(gui, "Show", config.ShowDuelProgress);
 		Choice(gui, "Layout", config.DuelProgressLayout, _duelLayouts, layout => layout.ToString());
-		Group(gui, "Place");
-		DrawOffsets(gui, HudTarget.DuelProgress);
-		DrawSize(gui, config.DuelProgressScale, config.DuelProgressFont);
-		DrawStretch(gui, config.DuelProgressWidth, config.DuelProgressHeight);
+		DrawScale(gui, HudTarget.DuelProgress);
 	}
 
 	private static void DrawOffsets(ImGui gui, HudTarget target)
@@ -234,10 +282,16 @@ public static class HudWindowEditor
 			() => UiFields.Drag(gui, "Offset Y", y, 5, -PluginConfig.MaxOffset, PluginConfig.MaxOffset));
 	}
 
-	private static void DrawSize(ImGui gui, ConfigEntry<int> scale, ConfigEntry<int> font)
+	private static void DrawScale(ImGui gui, HudTarget target)
 	{
+		ConfigEntry<int> scale = Scale(target);
+
 		Group(gui, "Size");
 		UiFields.Resettable(gui, [scale], () => UiFields.Slider(gui, "Scale", scale, 5, _minPercent, _maxPercent, "%"));
+	}
+
+	private static void DrawFont(ImGui gui, ConfigEntry<int> font)
+	{
 		UiFields.Resettable(gui, [font], () => UiFields.Slider(gui, "Font", font, 5, _minPercent, _maxPercent, "%"));
 	}
 
@@ -271,7 +325,7 @@ public static class HudWindowEditor
 		config.Theme.Value = picked.Value;
 	}
 
-	/// <summary>Every setting <see cref="Draw" /> shows for the window, for a button that puts them back.</summary>
+	/// <summary>Every setting <see cref="Draw" /> and <see cref="DrawMore" /> show for the window, for a button that puts them back.</summary>
 	public static ConfigEntryBase[] Entries(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -321,7 +375,7 @@ public static class HudWindowEditor
 
 		ConfigEntryBase[] own = target switch
 		{
-			HudTarget.RunBar => [config.ShowRunBarCode],
+			HudTarget.RunBar => [config.ShowRunBarCode, config.CompactRunBar],
 			HudTarget.LevelCard =>
 			[
 				config.LevelCardLayout, config.LevelCardOrientation, config.ShowLevelCardName,
@@ -422,7 +476,7 @@ public static class HudWindowEditor
 	}
 
 	/// <summary>The switch that shows the window at all.</summary>
-	private static ConfigEntry<bool> Shown(HudTarget target)
+	public static ConfigEntry<bool> Shown(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 

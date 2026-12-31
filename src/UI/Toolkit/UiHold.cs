@@ -51,7 +51,7 @@ public static class UiHold
 	/// <summary>
 	///     The hold of a widget drawn already, by the id taken right before it: held with the mouse, or with A while
 	///     the controller's focus is on it. Imui counts its ids up, so the widget's own id is the one focus saw last. True the moment it
-	///     has been held for <paramref name="seconds" />.
+	///     has been held for <paramref name="seconds" />. Without a <paramref name="hint" /> a shorter press says nothing.
 	/// </summary>
 	public static bool Track(ImGui gui, ImRect rect, uint id, bool clicked, string hint, float seconds)
 	{
@@ -76,7 +76,7 @@ public static class UiHold
 			_held = 0;
 		}
 
-		if ((clicked || held) && !fired)
+		if ((clicked || held) && !fired && hint != null)
 		{
 			FrogNotification.Warn(hint);
 		}

@@ -11,6 +11,11 @@ public class CardHand
 {
 	private readonly List<ActiveCard> _cards = [];
 
+	private readonly List<PickedCard> _picked = [];
+
+	/// <summary>Every card the player picked, in order: also the ones that worked at once, and those thrown in a duel.</summary>
+	public IReadOnlyList<PickedCard> Picked => _picked;
+
 	/// <summary>The lives cards gave the hunt on top of its own, less the ones they took.</summary>
 	public int ExtraLives { get; private set; }
 
@@ -24,6 +29,13 @@ public class CardHand
 		DoublesLeft = saved.DoublesLeft;
 		_cards.AddRange(saved.Cards.Where(card => HuntCards.Of(card.Id) != null)
 			.Select(card => new ActiveCard(HuntCards.Of(card.Id), card.FirstLevel, card.LastLevel)));
+		_picked.AddRange(saved.PickedCards);
+	}
+
+	/// <summary>Notes a card the player picked after the level with this number.</summary>
+	public void NotePick(HuntCard card, int level)
+	{
+		_picked.Add(new PickedCard { Id = card.Id, Level = level });
 	}
 
 	public List<CardSnapshot> ToSnapshot()

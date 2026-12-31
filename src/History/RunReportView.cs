@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
@@ -40,6 +41,9 @@ public class RunReportView
 
 	/// <summary>The run's highlights. A run saved before they were kept has none.</summary>
 	public IReadOnlyList<RunAward> Awards { get; private set; } = [];
+
+	/// <summary>The cards picked in the hunt, in order. Empty for a hunt without cards.</summary>
+	public IReadOnlyList<PickedCard> Cards { get; private set; } = [];
 
 	/// <summary>What the levels' target column holds: the hunt's goal, "Author Time" for a run saved before it was kept.</summary>
 	public string TargetName { get; private set; } = "Author Time";
@@ -107,7 +111,8 @@ public class RunReportView
 				])
 			],
 			Levels = BuildLevels(ctx.Levels),
-			Awards = RunAwards.Build(ctx)
+			Awards = RunAwards.Build(ctx),
+			Cards = CardsBar.Known(ctx.Cards.Picked)
 		};
 	}
 
@@ -167,7 +172,8 @@ public class RunReportView
 				])
 			],
 			Levels = BuildLevels(levels),
-			Awards = (record.Awards ?? []).Select(ToAward).ToList()
+			Awards = (record.Awards ?? []).Select(ToAward).ToList(),
+			Cards = CardsBar.Known(record.Cards)
 		};
 	}
 
@@ -211,6 +217,14 @@ public class RunReportView
 	public RunReportView WithAwards(IReadOnlyList<RunAward> awards)
 	{
 		Awards = awards;
+
+		return this;
+	}
+
+	/// <summary>Puts other cards on the report, such as made-up ones to test the recap with.</summary>
+	public RunReportView WithCards(IReadOnlyList<PickedCard> cards)
+	{
+		Cards = cards;
 
 		return this;
 	}

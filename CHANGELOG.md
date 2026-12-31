@@ -51,7 +51,12 @@ headings, lead with the big one, keep the internals out of it.
 - **How a multiplayer hunt ended** - the History no longer says that the clock ran out when the hunt ended another way.
 - **Easier to read** - all of ATH, the HUD included, has a bolder and narrower font now, and more room around everything.
 - **Light themes** - windows are almost solid now, and text, player names and buttons are dark enough to read.
-- **General Settings** - the HUD Editor and Quick Edit start with the theme of all of ATH, and under a line you pick the window to set up.
+- **General Settings** - the HUD Editor starts with the theme of all of ATH, and under a line you pick the HUD element to set up.
+- **Easier HUD Editor** - drag a HUD element near a corner or the middle of an edge and it snaps there. A small toolbar at the element makes it bigger or smaller, hides it or puts it back, and the rarely needed settings are behind More.
+- **Move HUD** - a new button in the pause menu lets you drag your HUD around at once. It replaces Quick Edit in the menu bar.
+- **Medals window** - all medals have the same size now. The ones your hunt does not need are still gray.
+- **Medal hunts** - change the target on the Author Time Hunt's card to hunt any other medal. The old medal hunts are under Legacy, and their codes still work.
+- **Rules of a gamemode** - on the Play page they stand beside the trophies now, so the card has room for Quick Edit.
 - **Width and Height** - the Level Card, Medals, Splits and Team Panel can be made only wider or only taller.
 - **Messages on the Hunt Bar** - they slide out of a drawer between the clock and the Hunt Controls, and the clock keeps its size.
 - **Closing the game** - ATH no longer writes an error into the log when it shuts down.
@@ -95,10 +100,15 @@ headings, lead with the big one, keep the internals out of it.
 - **Font** - ATH's own font no longer goes missing on some PCs when the game starts.
 - **Community Quota Hunt** - a new multiplayer gamemode: the next level comes when the snipe time is over, or sooner once 25% of the lobby, but at least 3 players, have the medal.
 - **Vote Skip rules** - your own multiplayer gamemodes choose whether the lobby may vote, whether a vote costs the penalty and how long a level is safe from votes. During a snipe votes are off, unless you allow them.
-- **Public or Private** - every multiplayer gamemode has the choice as buttons at the bottom of its card, instead of a group of its own.
+- **Public or Private** - every multiplayer gamemode has the choice right under its card, instead of a group of its own.
 - **Start window** - it stays until the first level is there, also when you waited a while before you pressed Start.
 - **Dropdowns with the controller** - A opens the list now, up and down go through it, A takes an option and B closes it.
-- **Edit a gamemode** - right-click any gamemode, or press Y on the controller, and Create Gamemode opens with its rules.
+- **Quick Edit and Play** - click a gamemode and change its target, time limit, overtime, skip penalty, free skips, consolation skip and level pool right under its card, then press Play. Nothing is saved, it only counts for your next hunts.
+- **Rule code on the Play page** - every gamemode shows its code over its rules, and it changes with your Quick Edit.
+- **Advanced Edits** - opens a gamemode in Create Gamemode with all of its rules. A right click or Y on the controller does the same.
+- **Lobby recap** - after a multiplayer hunt you first see the whole lobby: everyone in order with their medals, firsts, snipes and finishes, who stood out, and who took each level first. Your own recap is one press away.
+- **Cards in the recap** - after a Roguelike hunt the recap shows every card you picked and after which level, in the History too.
+- **Compact Hunt Bar** - turn on Compact While Driving in the HUD Editor and the Hunt Bar is only the clock while you drive. The rest comes back when you respawn, reach the finish or move the mouse.
 - **Lobby tab** - the Players tab in Create Gamemode is called Lobby now.
 - **Trophies on playlists** - 17 more trophies count in a Playlist Hunt now, like NEVER GIVE UP and DAREDEVIL.
 - **Eligible Trophies** - the cards of all gamemodes and the Start window show which trophies the hunt can earn, and which you already have.

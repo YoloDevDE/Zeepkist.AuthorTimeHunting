@@ -139,7 +139,7 @@ public static class LiveRankingMedals
 		_previewUntil = Time.unscaledTime + _previewSeconds;
 	}
 
-	/// <summary>The ranking's rows while it shows, for Quick Edit's frame; none while it is off or not drawn.</summary>
+	/// <summary>The ranking's rows while it shows, for the HUD Editor's frame; none while it is off or not drawn.</summary>
 	public static IEnumerable<RectTransform> ShownRows()
 	{
 		if (_rows == null || _hidden || _ui == null || !_ui.isActiveAndEnabled)

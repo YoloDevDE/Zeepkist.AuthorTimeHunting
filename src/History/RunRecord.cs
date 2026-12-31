@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using AuthorTimeHunting.Entities;
 
 namespace AuthorTimeHunting.History;
 
@@ -49,4 +50,7 @@ public class RunRecord
 
 	/// <summary>The rules as their word code. Null for runs saved before codes.</summary>
 	public string RuleCode { get; set; }
+
+	/// <summary>The cards picked in the hunt, in order. Null for runs saved before they were kept.</summary>
+	public List<PickedCard> Cards { get; set; }
 }

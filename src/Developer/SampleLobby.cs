@@ -1,9 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.History;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.Util;
 using UnityEngine;
+using ZeepSDK.Level;
 
 namespace AuthorTimeHunting.Developer;
 
@@ -26,6 +31,47 @@ public static class SampleLobby
 
 		return new LobbyLevelView([you, sniper, close, late, Row(level, "Newcomer", Color.Style.Text.Default, 0f, 0)], target,
 			rules, broken);
+	}
+
+	/// <summary>The same players after a whole hunt by <paramref name="rules" /> on the levels of <paramref name="own" />.</summary>
+	public static LobbyRecapView Recap(RunReportView own, RunSettings rules)
+	{
+		string[] names = ["You", "Sniper", "Unlucky", "Late", "Newcomer"];
+		Color32[] colors =
+		[
+			Color.Style.Text.Yours, Color.Style.Status.Overtime, Color.Style.Status.Positive, Color.Style.Status.Close,
+			Color.Style.Text.Default
+		];
+		int[] medals = [6, 7, 3, 1, 0];
+		int[] firsts = [5, 2, 2, 0, 0];
+		int[] points = rules.HasTeams ? [93, 41, 93, 41, 93] : [58, 61, 29, 6, 0];
+		List<LobbyRow> lobby = names.Select((name, i) => new LobbyRow
+		{
+			SteamId = (ulong)i + 1, Name = name, NameColour = colors[i], IsLocal = i == 0, Finishes = 11 - i * 2
+		}).ToList();
+		LobbyTally tally = new();
+		CommunityMessage message = new()
+		{
+			Goal = HuntMedal.Author,
+			Result = "12 levels played",
+			RanOutOfTime = true,
+			TeamScore = 9,
+			ScoresPoints = rules.ScoresPoints,
+			Medals = ById(medals),
+			Firsts = ById(firsts),
+			Points = rules.ScoresPoints ? ById(points) : [],
+			Teams = rules.HasTeams ? ById([1, 2, 1, 2, 1]) : []
+		};
+
+		tally.Note(new Level(LevelApi.CurrentLevel), lobby);
+
+		return new LobbyRecapView(message, tally, new Dictionary<ulong, string>(),
+			own.Levels.Select((level, i) => new LobbyRecapLevel(level, i % 4 == 3 ? null : lobby[i % 3])).ToList(), rules.HasSnipe);
+	}
+
+	private static Dictionary<ulong, int> ById(int[] counts)
+	{
+		return counts.Select((count, i) => (Id: (ulong)i + 1, Count: count)).ToDictionary(row => row.Id, row => row.Count);
 	}
 
 	private static LobbyRow Row(Level level, string name, Color32 colour, float best, int finishes)

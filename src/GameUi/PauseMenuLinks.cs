@@ -24,7 +24,7 @@ public class PauseMenuLinks
 
 	private static readonly Rect _counterBackHome = new(1f, 0.48f, 1.12f, 0.49f);
 
-	private static readonly Vector2 _underLeftPanel = new(-2.16f, -0.5f);
+	private static readonly Vector2 _underLeftPanel = new(-2.16f, -0.6f);
 
 	private readonly RectTransform _counter;
 

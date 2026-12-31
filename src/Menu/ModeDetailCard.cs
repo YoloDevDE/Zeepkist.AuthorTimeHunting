@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -8,7 +9,7 @@ namespace AuthorTimeHunting.Menu;
 
 /// <summary>
 ///     The card beside the menus' rows, in the look of a trophy's card: a frame in the mode's color, its name, a
-///     picture, what the mode is about, its rules, why it cannot start right now, and who can join a multiplayer one.
+///     picture, what the mode is about, its rules, and why it cannot start right now.
 /// </summary>
 public static class ModeDetailCard
 {
@@ -16,6 +17,9 @@ public static class ModeDetailCard
 	private const float _pictureShape = 9f / 16f;
 
 	private const float _symbolShape = 0.3f;
+
+	/// <summary>How much of the area's height the picture keeps when long words need the rest.</summary>
+	private const float _leastPicture = 0.25f;
 
 	/// <summary>How much of the art box's height the symbol takes.</summary>
 	private const float _symbolShare = 0.6f;
@@ -30,26 +34,18 @@ public static class ModeDetailCard
 
 	private const float _titleSize = 1.4f;
 
-	/// <summary>The rules against the text of the description, and the smallest the text may get to fit them all.</summary>
-	private const float _ruleSize = 0.92f;
-
+	/// <summary>The smallest the text may get to fit all of it, against the theme's.</summary>
 	private const float _smallest = 0.7f;
 
-	/// <summary>The room over a heading and over any other line, against the text size.</summary>
-	private const float _headingGap = 0.7f;
-
-	private const float _lineGap = 0.3f;
-
-	/// <summary>How far a rule stands in from the edge, with its dot in that room.</summary>
-	private const float _indent = 0.8f;
-
-	private const float _dotSize = 0.13f;
+	/// <summary>The room over the blocker, against the text size.</summary>
+	private const float _blockerGap = 0.7f;
 
 	/// <summary>
 	///     Draws the card from the top of <paramref name="area" /> down, as tall as its words need and never taller
-	///     than the area. <paramref name="blocker" /> is null while the mode can start.
+	///     than the area. <paramref name="rules" /> are the ones the card lists, none where the page has them elsewhere;
+	///     <paramref name="blocker" /> is null while the mode can start.
 	/// </summary>
-	public static void Draw(ImGui gui, ImRect area, ModeDetail detail, string blocker)
+	public static void Draw(ImGui gui, ImRect area, ModeDetail detail, IReadOnlyList<string> rules, string blocker)
 	{
 		float pad = UiMetrics.Gap(gui);
 		float border = Mathf.Max(3f, pad * 0.35f);
@@ -62,11 +58,13 @@ public static class ModeDetailCard
 		}
 
 		float title = UiText.LineHeight(gui, gui.Style.Layout.TextSize * _titleSize);
-		float art = width * (detail.Picture == null ? _symbolShape : _pictureShape);
-		float lobby = detail.AsksLobby ? LobbyButtons.Height(gui) + pad : 0f;
-		float room = area.H - title - art - lobby - inset * 2f - pad * 1.5f;
-		float size = FittedSize(gui, detail, blocker, width, room);
-		float height = Mathf.Min(area.H, area.H - room + WordsHeight(gui, detail, blocker, width, size));
+		float free = area.H - title - inset * 2f - pad * 1.5f
+		             - WordsHeight(gui, detail, rules, blocker, width, gui.Style.Layout.TextSize);
+		float art = Mathf.Min(width * (detail.Picture == null ? _symbolShape : _pictureShape),
+			Mathf.Max(free, area.H * _leastPicture));
+		float room = area.H - title - art - inset * 2f - pad * 1.5f;
+		float size = FittedSize(gui, detail, rules, blocker, width, room);
+		float height = Mathf.Min(area.H, area.H - room + WordsHeight(gui, detail, rules, blocker, width, size));
 		ImRect card = new(area.X, area.Top - height, area.W, height);
 		ImRect inner = card.WithPadding(inset);
 		ImRect name = new(inner.X, inner.Top - title, inner.W, title);
@@ -80,20 +78,12 @@ public static class ModeDetailCard
 
 		try
 		{
-			DrawWords(gui, new ImRect(inner.X, inner.Y + lobby, inner.W, picture.Y - pad - inner.Y - lobby), detail, blocker,
-				size);
+			DrawWords(gui, new ImRect(inner.X, inner.Y, inner.W, picture.Y - pad - inner.Y), detail, rules, blocker, size);
 		}
 		finally
 		{
 			gui.Canvas.PopClipRect();
 		}
-
-		if (!detail.AsksLobby)
-		{
-			return;
-		}
-
-		LobbyButtons.Draw(gui, new ImRect(inner.X, inner.Y, inner.W, LobbyButtons.Height(gui)), detail.Settings);
 	}
 
 	private static void DrawFrame(ImGui gui, ImRect card, float border, Color32 accent)
@@ -113,7 +103,7 @@ public static class ModeDetailCard
 	{
 		if (detail.Picture != null)
 		{
-			gui.Image(detail.Picture, rect);
+			UiThumbnail.DrawCover(gui, rect, detail.Picture, 0f);
 			return;
 		}
 
@@ -127,12 +117,13 @@ public static class ModeDetailCard
 	}
 
 	/// <summary>The text size, made smaller until the words fit into <paramref name="room" />.</summary>
-	private static float FittedSize(ImGui gui, ModeDetail detail, string blocker, float width, float room)
+	private static float FittedSize(ImGui gui, ModeDetail detail, IReadOnlyList<string> rules, string blocker, float width,
+		float room)
 	{
 		float size = gui.Style.Layout.TextSize;
 		float smallest = size * _smallest;
 
-		while (size > smallest && WordsHeight(gui, detail, blocker, width, size) > room)
+		while (size > smallest && WordsHeight(gui, detail, rules, blocker, width, size) > room)
 		{
 			size *= 0.95f;
 		}
@@ -141,71 +132,37 @@ public static class ModeDetailCard
 	}
 
 	/// <summary>How tall <see cref="DrawWords" /> comes out.</summary>
-	private static float WordsHeight(ImGui gui, ModeDetail detail, string blocker, float width, float size)
+	private static float WordsHeight(ImGui gui, ModeDetail detail, IReadOnlyList<string> rules, string blocker, float width,
+		float size)
 	{
-		float height = UiCardText.Height(gui, detail.Description, width, size);
-
-		foreach (string rule in detail.Rules)
-		{
-			height += GapOver(rule) * size + UiCardText.Height(gui, rule, width - Indent(rule, size), size * _ruleSize);
-		}
+		float height = UiCardText.Height(gui, detail.Description, width, size) + RuleList.Height(gui, rules, width, size);
 
 		if (blocker == null)
 		{
 			return height;
 		}
 
-		return height + _headingGap * size + UiCardText.Height(gui, Warning(blocker), width, size);
+		return height + _blockerGap * size + UiCardText.Height(gui, Warning(blocker), width, size);
 	}
 
 	/// <summary>The description in the middle, the rules at the left under their headings, and the blocker.</summary>
-	private static void DrawWords(ImGui gui, ImRect rect, ModeDetail detail, string blocker, float size)
+	private static void DrawWords(ImGui gui, ImRect rect, ModeDetail detail, IReadOnlyList<string> rules, string blocker,
+		float size)
 	{
 		float top = rect.Top - UiCardText.Height(gui, detail.Description, rect.W, size);
 
 		UiCardText.Draw(gui, detail.Description, rect, size, UiAlign.Justified);
 
-		foreach (string rule in detail.Rules)
-		{
-			float indent = Indent(rule, size);
-			float height = UiCardText.Height(gui, rule, rect.W - indent, size * _ruleSize);
-
-			top -= GapOver(rule) * size + height;
-			DrawRule(gui, new ImRect(rect.X + indent, top, rect.W - indent, height), rule, size, detail.Accent);
-		}
+		RuleList.Draw(gui, new ImRect(rect.X, rect.Y, rect.W, top - rect.Y), rules, size, detail.Accent);
+		top -= RuleList.Height(gui, rules, rect.W, size);
 
 		if (blocker == null)
 		{
 			return;
 		}
 
-		top -= _headingGap * size;
+		top -= _blockerGap * size;
 		UiCardText.Draw(gui, Warning(blocker), new ImRect(rect.X, rect.Y, rect.W, top - rect.Y), size, UiAlign.Centered);
-	}
-
-	/// <summary>A rule with a dot in front of its first line, or a heading over the next ones.</summary>
-	private static void DrawRule(ImGui gui, ImRect rect, string rule, float size, Color32 accent)
-	{
-		UiCardText.Draw(gui, rule, rect, size * _ruleSize, UiAlign.Left);
-
-		if (UiCardText.IsHeading(rule))
-		{
-			return;
-		}
-
-		float line = UiText.LineHeight(gui, size * _ruleSize);
-
-		gui.Canvas.Circle(new Vector2(rect.X - size * _indent * 0.5f, rect.Top - line * 0.5f), size * _dotSize, accent);
-	}
-
-	private static float Indent(string rule, float size)
-	{
-		return UiCardText.IsHeading(rule) ? 0f : size * _indent;
-	}
-
-	private static float GapOver(string rule)
-	{
-		return UiCardText.IsHeading(rule) ? _headingGap : _lineGap;
 	}
 
 	private static string Warning(string blocker)

@@ -730,7 +730,29 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		DrawUpper(gui, upper, text);
 		DrawLevelsCard(gui);
+		DrawCards(gui);
 		DrawTrophies(gui);
+	}
+
+	/// <summary>The cards picked in the hunt, coming in with the levels. Nothing for a hunt without any.</summary>
+	private void DrawCards(ImGui gui)
+	{
+		if (_report.Cards.Count == 0)
+		{
+			return;
+		}
+
+		_levelsFade.Begin(gui);
+
+		try
+		{
+			CardsBar.Draw(gui, gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), CardsBar.Height(gui, _report.Cards)),
+				_report.Cards);
+		}
+		finally
+		{
+			_levelsFade.End(gui);
+		}
 	}
 
 	/// <summary>
@@ -749,6 +771,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		ImRect bar = new(page.X, page.Top - barHeight, page.W, barHeight);
 		ImRect upper = new(page.X, bar.Y - gap - upperHeight, page.W, upperHeight);
 		ImRect levels = new(page.X, upper.Y - gap - levelsHeight, page.W, levelsHeight);
+		ImRect cards = CardsUnder(gui, levels, gap);
 
 		ImRect result = UiWidgets.CardColumn(gui, upper, 0, 3);
 
@@ -759,8 +782,22 @@ public class RecapOverlay : IZeepGUIDrawer
 			TimeRows(_report), text);
 		DrawRules(gui, UiWidgets.CardColumn(gui, upper, 2, 3), text);
 		LevelsBar.Draw(gui, levels, _report.Levels);
-		AwardChips.Draw(gui, new ImRect(page.X, page.Y, page.W, levels.Y - gap - page.Y),
+		CardsBar.Draw(gui, cards, _report.Cards);
+		AwardChips.Draw(gui, new ImRect(page.X, page.Y, page.W, cards.Y - gap - page.Y),
 			[.. _report.Trophies.Select(award => award.ForSharing()), .. _report.Stats]);
+	}
+
+	/// <summary>The room of the picked cards under the levels, or the bottom of the levels without any.</summary>
+	private ImRect CardsUnder(ImGui gui, ImRect levels, float gap)
+	{
+		float height = CardsBar.Height(gui, _report.Cards);
+
+		if (height <= 0f)
+		{
+			return new ImRect(levels.X, levels.Y, levels.W, 0f);
+		}
+
+		return new ImRect(levels.X, levels.Y - gap - height, levels.W, height);
 	}
 
 	/// <summary>The result, the time and the rules, coming in left to right.</summary>

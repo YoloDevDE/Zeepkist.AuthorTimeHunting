@@ -131,17 +131,16 @@ public class AthToolbar : IZeepToolbarDrawer
 		_services.Menu.Toggle();
 	}
 
-	/// <summary>The HUD Editor, Quick Edit and Simulate, without their heading while there is none of them to show.</summary>
+	/// <summary>The HUD Editor and Simulate, without their heading while there is none of them to show.</summary>
 	private void DrawEditors(ImGui gui)
 	{
-		if (!EditorOpens() && !_services.AdjustUi.Visible && !_services.QuickEdit.CanOpen)
+		if (!EditorOpens() && !_services.AdjustUi.Visible)
 		{
 			return;
 		}
 
 		Heading(gui, "HUD Editor");
 		DrawHudEditor(gui);
-		DrawQuickEdit(gui);
 		DrawSimulate(gui);
 	}
 
@@ -247,17 +246,6 @@ public class AthToolbar : IZeepToolbarDrawer
 		}
 
 		_services.HudSimulate.Shown = gui.Checkbox(_services.HudSimulate.Shown, "Simulate".AsSpan());
-	}
-
-	/// <summary>Quick Edit, only while a hunt is on the HUD.</summary>
-	private void DrawQuickEdit(ImGui gui)
-	{
-		if (!_services.QuickEdit.CanOpen || !gui.Menu("Quick Edit".AsSpan()))
-		{
-			return;
-		}
-
-		_services.QuickEdit.Open();
 	}
 
 	/// <summary>A title in a dividing line, wide enough to keep some line on both sides of it.</summary>

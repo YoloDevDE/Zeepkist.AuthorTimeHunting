@@ -5,6 +5,7 @@ using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.Recap;
@@ -81,7 +82,7 @@ public class AnimationDeck
 	public bool CoversScreen => _covered || _services.Recap.Visible || _services.LevelSummary.Visible
 	                            || _services.CardPick.Visible || _services.ResumePrompt.Visible
 	                            || _services.Overhaul.Visible || _services.DuelWait.Visible || _services.DuelRecap.Visible
-	                            || _services.DuelLobby.Visible;
+	                            || _services.DuelLobby.Visible || _services.LobbyRecap.Visible;
 
 	private AdjustUiRun Sample => _services.AdjustUi.Sample;
 
@@ -113,6 +114,7 @@ public class AnimationDeck
 		_services.DuelWait.Preview = null;
 		_services.DuelLobby.Preview = null;
 		_services.DuelRecap.Hide();
+		_services.LobbyRecap.Hide();
 		ShowsTeamPanel = false;
 		ShowsDuelProgress = false;
 		Duel.Reset();
@@ -220,6 +222,8 @@ public class AnimationDeck
 			RecapOf(UiIcon.Trophy, "Full Recap", TrophyTier.Common, TrophyTier.Uncommon, TrophyTier.Rare, TrophyTier.Epic,
 				TrophyTier.Legendary, TrophyTier.Mythic),
 			RecapOf(UiIcon.Flag, "Without Trophies"),
+			new AnimationEntry(AnimationGroup.Recap, UiIcon.LayersFull, "Roguelike Recap",
+				() => _services.Recap.Show(null, SampleRecap.WithCards(), true)),
 			RecapOf(UiIcon.Star, "Common", TrophyTier.Common),
 			RecapOf(UiIcon.Star, "Uncommon", TrophyTier.Uncommon),
 			RecapOf(UiIcon.Star, "Rare", TrophyTier.Rare),
@@ -249,7 +253,10 @@ public class AnimationDeck
 			}),
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Thief, "Sniper Blinks", BlinkName),
 			LobbySummary(UiIcon.Trophy, "Lobby Summary", level => level.PersonalBestTime = (float)(level.AuthorTime * 0.995d)),
-			LobbySummary(UiIcon.Hammer, "Lobby Summary, Broken", level => level.MarkBroken("Marked by host"))
+			LobbySummary(UiIcon.Hammer, "Lobby Summary, Broken", level => level.MarkBroken("Marked by host")),
+			LobbyRecap(UiIcon.People, "Lobby Recap", RulesOf("community")),
+			LobbyRecap(UiIcon.Flag, "Lobby Recap, Free4All", RulesOf("free4all")),
+			LobbyRecap(UiIcon.Shield, "Lobby Recap, Teams", new RunSettings { Multiplayer = true, Teams = 2 })
 		];
 	}
 
@@ -273,6 +280,17 @@ public class AnimationDeck
 			end(level);
 			Sample.Lobby = SampleLobby.Of(level, RulesOf("free4all"));
 		}));
+	}
+
+	/// <summary>The recap of a made-up lobby after a hunt by these rules, over the levels of the last hunt.</summary>
+	private AnimationEntry LobbyRecap(UiIcon icon, string label, RunSettings rules)
+	{
+		return new AnimationEntry(AnimationGroup.Multiplayer, icon, label, () =>
+		{
+			RunReportView own = SampleRecap.Of(TrophyTier.Common, TrophyTier.Rare);
+
+			_services.LobbyRecap.Show(SampleLobby.Recap(own, rules), null, own);
+		});
 	}
 
 	private void CountVote(int cast)

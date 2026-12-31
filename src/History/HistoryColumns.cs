@@ -100,7 +100,7 @@ public class HistoryColumns
 		DrawShowRecap(gui, UiWidgets.Column(gui, actions, 0, 2));
 		DrawCopyButton(gui, UiWidgets.Column(gui, actions, 1, 2));
 		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Y, island.W, island.H - button - UiMetrics.Gap(gui)),
-			Detail(gui), null);
+			Detail(gui), Detail(gui).Rules, null);
 	}
 
 	/// <summary>The search and how many runs it shows, over the list whatever its scroll.</summary>

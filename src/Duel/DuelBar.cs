@@ -50,7 +50,7 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 			ModServices services = Plugin.Instance.Services;
 
 			return !duel.ShowsScores && services.AdjustUi.Visible
-			                         && (services.QuickEdit.Edits(HudTarget.DuelProgress)
+			                         && (services.HudPanel.Edits(HudTarget.DuelProgress)
 			                             || services.AnimationTest.Deck.ShowsDuelProgress);
 		}
 	}

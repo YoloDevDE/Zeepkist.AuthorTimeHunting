@@ -84,6 +84,9 @@ public class CommunityRun : IHuntRun
 	/// <summary>The number of the hunt's level the player's current one is, and what the lobby had paid as it started.</summary>
 	private int _levelNumber;
 
+	/// <summary>The recap of the whole lobby once the hunt is over, or null.</summary>
+	private LobbyRecapView _lobby;
+
 	/// <summary>The lobby the run belongs to.</summary>
 	private string _lobbyId;
 
@@ -115,6 +118,9 @@ public class CommunityRun : IHuntRun
 
 	/// <summary>The player became the lobby's host and takes the hunt over once a level is raced.</summary>
 	private bool _takesOver;
+
+	/// <summary>What the lobby did on the levels so far.</summary>
+	private LobbyTally _tally = new();
 
 	/// <summary>The team's score as the hunt's message last had it: a rise during a level is the team taking it.</summary>
 	private int _teamScore;
@@ -234,6 +240,7 @@ public class CommunityRun : IHuntRun
 
 		return new LobbyRow
 		{
+			SteamId = player.SteamID,
 			Name = player.GetTaggedUsername(),
 			NameColour = player.IsLocal ? PlayerManager.Instance.GetChatColor() : player.chatColor,
 			IsLocal = player.IsLocal,
@@ -516,11 +523,14 @@ public class CommunityRun : IHuntRun
 			_levelNumber = 0;
 			_halfTimeMs = 0d;
 			_names.Clear();
+			_tally = new LobbyTally();
+			_services.LobbyRecap.Hide();
 		}
 
 		Ctx = goesOn ? _left : new AthCtx(SettingsOf(message)) { LobbyMovesOn = true };
 		_left = null;
 		_report = null;
+		_lobby = null;
 		_noted = null;
 		_ranOutOfTime = false;
 		_pausedSince = null;
@@ -582,6 +592,7 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
+		_services.LobbyRecap.Hide();
 		SaveLeft();
 	}
 
@@ -860,8 +871,23 @@ public class CommunityRun : IHuntRun
 		Ctx.CarriedLobby = HasMostMedals(message);
 		Ctx.NewBest = RunArchive.BeatsHistory(Ctx, _ruleCode, _services.History.Records);
 		_report = Report();
+		NoteTally(message);
+		_lobby = new LobbyRecapView(message, _tally, _names,
+			_report.Levels.Zip(Ctx.Levels, (row, level) => new LobbyRecapLevel(row, _tally.FirstOn(level))).ToList(),
+			_rules?.HasSnipe != false);
 		RunArchive.SaveLobby(_services, Ctx, _gamemode, _ruleCode, false, _ranOutOfTime);
 		_services.Sounds.RunOver();
+	}
+
+	/// <summary>Takes in what the lobby did on the current level, once it is over or the hunt is.</summary>
+	private void NoteTally(CommunityMessage message)
+	{
+		if (Ctx.CurrentLevel == null)
+		{
+			return;
+		}
+
+		_tally.Note(Ctx.CurrentLevel, Lobby(message).Rows);
 	}
 
 	private static bool HasMostMedals(CommunityMessage message)
@@ -1244,6 +1270,7 @@ public class CommunityRun : IHuntRun
 		Logger.LogInfo($"CommunityRun: Attempt {level.Attempt}.");
 	}
 
+	/// <summary>The recap of the whole lobby first, which leads to the player's own. Alone it is only that one.</summary>
 	private void ShowRecap()
 	{
 		if (Ctx.RecapShown || Ctx.Levels.Count == 0)
@@ -1252,8 +1279,15 @@ public class CommunityRun : IHuntRun
 		}
 
 		Logger.LogInfo($"CommunityRun: Showing the recap of {Ctx.Levels.Count} levels with {Ctx.AuthorMedals} own medals.");
-		_services.Recap.Show(this, Report(), true);
 		Ctx.RecapShown = true;
+
+		if (_lobby == null || _lobby.Players.Count < 2)
+		{
+			_services.Recap.Show(this, Report(), true);
+			return;
+		}
+
+		_services.LobbyRecap.Show(_lobby, this, Report());
 	}
 
 	/// <summary>
@@ -1277,6 +1311,7 @@ public class CommunityRun : IHuntRun
 		{
 			FollowPrice(message);
 			NoteSkip(message.NextSkip);
+			NoteTally(message);
 		}
 
 		Ctx.CurrentLevel.Stop();

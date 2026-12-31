@@ -8,6 +8,8 @@ namespace AuthorTimeHunting.Recap;
 /// <summary>How one player of the lobby did on the level that just ended.</summary>
 public class LobbyRow
 {
+	public ulong SteamId { get; set; }
+
 	public string Name { get; set; }
 
 	/// <summary>The color the player chose for the chat.</summary>
