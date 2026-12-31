@@ -75,7 +75,7 @@ public static class SetupChanges
 			.. RuleRows.Of(setup),
 			new ReportRow(_consolationLabel, setup.SkipsCost ? Consolation(setup) : null),
 			new ReportRow(_rerollsLabel, alone && setup.RandomPlaylist ? Count(setup.Rerolls) : null),
-			new ReportRow("Pause at Finish", alone ? PlayPage.FinishPauseName(setup.FinishPause) : null),
+			new ReportRow("Pause at Finish", setup.HasOthers ? null : PlayPage.FinishPauseName(setup.FinishPause)),
 			new ReportRow("ATH Pause", setup.PauseAllowed ? "Allowed" : "Never")
 		];
 	}

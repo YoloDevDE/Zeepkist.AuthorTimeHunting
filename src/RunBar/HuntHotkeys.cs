@@ -37,7 +37,8 @@ public class HuntHotkeys : IZeepGUIDrawer
 		}
 
 		CheckLevel(gui, run, view);
-		CheckSettings(gui);
+		CheckAutoskip(gui, run);
+		CheckAutorespawn(gui);
 
 		if (!view.Controls)
 		{
@@ -88,14 +89,26 @@ public class HuntHotkeys : IZeepGUIDrawer
 		Act(AthRequests.SkipBroken);
 	}
 
-	private static void CheckSettings(ImGui gui)
+	/// <summary>A duel always skips by itself, so the key only says so there.</summary>
+	private static void CheckAutoskip(ImGui gui, IHuntRun run)
 	{
-		if (UiFields.Pressed(gui, Config.AutoskipKey))
+		if (!UiFields.Pressed(gui, Config.AutoskipKey))
 		{
-			Config.NextAutoskip();
-			Say($"Autoskip {SettingsRows.AutoskipName(Config.Autoskip.Value)}");
+			return;
 		}
 
+		if (run.Ctx.Settings.Duel)
+		{
+			Say("Autoskip is always on in a duel");
+			return;
+		}
+
+		Config.NextAutoskip();
+		Say($"Autoskip {SettingsRows.AutoskipName(Config.Autoskip.Value)}");
+	}
+
+	private static void CheckAutorespawn(ImGui gui)
+	{
 		if (!UiFields.Pressed(gui, Config.AutorespawnKey))
 		{
 			return;

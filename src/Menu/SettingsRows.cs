@@ -118,6 +118,9 @@ public static class SettingsRows
 		UiFields.Group(gui, "TROPHIES");
 		Switch(gui, "Reveal Mythics", config.RevealMythics);
 
+		UiFields.Group(gui, "SHARE");
+		Switch(gui, "Save Shared Pictures", config.SaveSharedPictures);
+
 		DrawVoteSkip(gui, config);
 	}
 

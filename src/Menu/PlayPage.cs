@@ -2490,12 +2490,12 @@ public class PlayPage
 	}
 
 	/// <summary>
-	///     Which finish stops the clock until the next attempt - in Singleplayer, a lobby's clock never stops for one
+	///     Which finish stops the clock until the next attempt - in Singleplayer, with others it never stops for one
 	///     player - and whether ATH Pause may stop it.
 	/// </summary>
 	private static void DrawClockStops(ImGui gui, RunSettings setup)
 	{
-		DrawRows(gui, setup, !setup.Multiplayer, rules => rules.FinishPause = Choice(gui, "Pause at Finish",
+		DrawRows(gui, setup, !setup.HasOthers, rules => rules.FinishPause = Choice(gui, "Pause at Finish",
 			rules.FinishPause, Preset.FinishPause, _finishPauses, FinishPauseName,
 			"Finish (Any%): crossing the finish stops the clock until you respawn, even with a "
 			+ "checkpoint missed. Finish + All CPs: only a finish with every checkpoint does. Never: the clock runs "

@@ -239,7 +239,7 @@ public class RunHudView
 			InDuel = Plugin.Instance.Services.Duel.IsRacing,
 			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = paused,
-			Overtime = ctx.Overtime,
+			Overtime = ctx.OnFinalLevel,
 			Over = ctx.IsOver,
 			Running = running,
 			Timed = ctx.Settings.Timed || ctx.CountsLevelDown,
@@ -656,7 +656,7 @@ public class RunHudView
 
 	private static Color32 TimeLeftColour(AthCtx ctx, bool running)
 	{
-		if (ctx.IsOver || ctx.Overtime)
+		if (ctx.IsOver || ctx.OnFinalLevel)
 		{
 			return Color.Style.Status.Danger;
 		}
@@ -682,7 +682,7 @@ public class RunHudView
 			return RunWarning.None;
 		}
 
-		if (ctx.Overtime)
+		if (ctx.OnFinalLevel)
 		{
 			return RunWarning.Overtime;
 		}
@@ -703,7 +703,7 @@ public class RunHudView
 	/// <summary>Why skipping this level right now would cost what it does, the first reason that holds.</summary>
 	private static SkipKind NextSkipKindOf(AthCtx ctx)
 	{
-		if (ctx.Overtime || ctx.IsOver)
+		if (ctx.OnFinalLevel || ctx.IsOver)
 		{
 			return SkipKind.EndsRun;
 		}

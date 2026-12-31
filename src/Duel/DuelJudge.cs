@@ -17,14 +17,15 @@ public static class DuelJudge
 			return DuelResult.Lost;
 		}
 
+		// The same question from the other side, so both know at once, also while the loser still drives.
+		if (rivals.All(rival => IsOutOfReach(rival, mine, endTargets)))
+		{
+			return DuelResult.Won;
+		}
+
 		if (rivals.Any(rival => !rival.Over))
 		{
 			return DuelResult.Open;
-		}
-
-		if (rivals.All(mine.Beats))
-		{
-			return DuelResult.Won;
 		}
 
 		return mine.Over ? DuelResult.Draw : DuelResult.Open;

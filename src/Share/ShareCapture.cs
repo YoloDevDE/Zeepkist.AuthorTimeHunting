@@ -10,42 +10,44 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.Share;
 
 /// <summary>
-///     Saves a part of the screen as a PNG in the user's pictures, and puts it into the clipboard with its text, ready
-///     to paste. Where the clipboard takes no picture, the text goes in alone and the folder opens.
+///     Puts a part of the screen into the clipboard with its text, ready to paste. Only when the settings say so, it is also
+///     saved as a PNG in the user's pictures. Where the clipboard takes no picture, the text goes in alone.
 /// </summary>
 public static class ShareCapture
 {
 	private const string _folderName = "Author Time Hunting";
 
-	public static string Folder =>
+	private static string Folder =>
 		Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), _folderName);
 
+	private static bool SavesPictures => Plugin.Instance.MyConfig.SaveSharedPictures.Value;
+
 	/// <summary>
-	///     Waits until the frames that draw the card are on screen, then saves where <paramref name="area" /> says the
+	///     Waits until the frames that draw the card are on screen, then takes the picture where <paramref name="area" /> says the
 	///     card is, in screen pixels from the bottom left, with <paramref name="text" /> beside it in the clipboard.
 	///     <paramref name="done" /> runs either way, told whether the picture made it into the clipboard.
 	/// </summary>
-	public static IEnumerator Save(Func<RectInt> area, string text, Action<bool> done)
+	public static IEnumerator Take(Func<RectInt> area, string text, Action<bool> done)
 	{
 		yield return null;
 		yield return null;
 		yield return new WaitForEndOfFrame();
 
-		bool saved = false;
+		bool copied = false;
 
 		try
 		{
-			saved = Write(area(), text);
+			copied = Write(area(), text);
 		}
 		catch (Exception e)
 		{
-			Logger.LogError($"ShareCapture: Could not save the picture: {e.Message}");
-			FrogNotification.Warn("Could not save the picture");
+			Logger.LogError($"ShareCapture: Could not take the picture: {e.Message}");
+			FrogNotification.Warn("Could not take the picture");
 			GUIUtility.systemCopyBuffer = text;
 		}
 		finally
 		{
-			done(saved);
+			done(copied);
 		}
 	}
 
@@ -58,7 +60,7 @@ public static class ShareCapture
 			Mathf.RoundToInt(rect.W * scale), Mathf.RoundToInt(rect.H * scale));
 	}
 
-	/// <summary>Writes the picture to the folder and the clipboard. Says whether the clipboard took it.</summary>
+	/// <summary>Writes the picture to the clipboard, and to the folder if it is saved. Says whether the clipboard took it.</summary>
 	private static bool Write(RectInt area, string text)
 	{
 		Texture2D screen = ScreenCapture.CaptureScreenshotAsTexture();
@@ -68,8 +70,7 @@ public static class ShareCapture
 		card.SetPixels(screen.GetPixels(inside.x, inside.y, inside.width, inside.height));
 		card.Apply();
 
-		Directory.CreateDirectory(Folder);
-		File.WriteAllBytes(Path.Combine(Folder, $"ATH {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png"), card.EncodeToPNG());
+		SaveIfConfigured(card);
 
 		bool copied = Copy(card, text);
 
@@ -79,9 +80,20 @@ public static class ShareCapture
 		return copied;
 	}
 
+	private static void SaveIfConfigured(Texture2D card)
+	{
+		if (!SavesPictures)
+		{
+			return;
+		}
+
+		Directory.CreateDirectory(Folder);
+		File.WriteAllBytes(Path.Combine(Folder, $"ATH {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png"), card.EncodeToPNG());
+	}
+
 	/// <summary>
 	///     The picture and the text into the clipboard. Where that fails - no Windows clipboard, say - the text goes
-	///     in alone and the folder with the picture opens instead.
+	///     in alone, and the folder opens if the picture is in it.
 	/// </summary>
 	private static bool Copy(Texture2D card, string text)
 	{
@@ -98,7 +110,11 @@ public static class ShareCapture
 		}
 
 		GUIUtility.systemCopyBuffer = text;
-		Application.OpenURL(new Uri(Folder).AbsoluteUri);
+
+		if (SavesPictures)
+		{
+			Application.OpenURL(new Uri(Folder).AbsoluteUri);
+		}
 
 		return false;
 	}

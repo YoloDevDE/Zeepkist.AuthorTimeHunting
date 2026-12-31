@@ -4,6 +4,7 @@ using System.Linq;
 using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Trophies;
 using UnityEngine;
 using ZeepkistClient;
@@ -19,6 +20,12 @@ public class SampleDuel
 	public const int EndTargets = 5;
 
 	private const int _lives = 3;
+
+	/// <summary>The rules it is played by.</summary>
+	public static readonly RunSettings Rules = new()
+	{
+		Duel = true, DurationMs = 900000, EndTargets = EndTargets, Lives = _lives
+	};
 
 	private const int _gainedMs = 60000;
 
@@ -39,7 +46,8 @@ public class SampleDuel
 		_own = new DuelScore
 		{
 			Targets = 3,
-			Level = 4,
+			Level = 5,
+			Past = [SkipKind.Author, SkipKind.Gold, SkipKind.Author, SkipKind.Author],
 			LevelName = "Your Level",
 			Activity = DuelActivity.Driving,
 			Attempt = 2,
@@ -50,14 +58,15 @@ public class SampleDuel
 		_rival = new DuelScore
 		{
 			Targets = 2,
-			Level = 3,
+			Level = 4,
+			Past = [SkipKind.Author, SkipKind.Life, SkipKind.Author],
 			LevelName = "Their Level",
 			Activity = DuelActivity.Finished,
 			Attempt = 7,
 			BestSeconds = 31.42f,
 			LevelMs = 215000,
-			SpentMs = 368000,
-			Lives = _lives
+			SpentMs = 396000,
+			Lives = _lives - 1
 		};
 	}
 
@@ -170,7 +179,14 @@ public class SampleDuel
 	/// <summary>Takes the level. After the last target the count starts over, so the bar can fill again.</summary>
 	public static void TakeLevel(DuelScore score)
 	{
-		score.Targets = score.Targets >= EndTargets ? 1 : score.Targets + 1;
+		if (score.Targets >= EndTargets)
+		{
+			score.Targets = 0;
+			score.Past.Clear();
+		}
+
+		score.Targets++;
+		score.Past.Add(SkipKind.Author);
 		score.HasTarget = true;
 		score.Activity = DuelActivity.Finished;
 		score.BestSeconds = 29.87f;
@@ -208,12 +224,18 @@ public class SampleDuel
 	public static void LoseLife(DuelScore score)
 	{
 		score.Lives = score.Lives > 1 ? score.Lives - 1 : _lives;
+		Skip(score, SkipKind.Life);
+	}
+
+	public static void Skip(DuelScore score, SkipKind kind)
+	{
+		score.Past.Add(kind);
 		NextLevel(score);
 	}
 
 	public static void Catch(DuelScore score, HuntCard card)
 	{
-		score.Cards = card.Name;
+		score.Cards = card.Id;
 	}
 
 	private static void Run(DuelScore score, int milliseconds)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Util;
 using ZeepkistNetworking;
 
@@ -138,6 +139,12 @@ public class RunSettings
 
 	/// <summary>Which finish stops the clock until the next attempt.</summary>
 	public FinishPause FinishPause { get; set; } = FinishPause.FinishLine;
+
+	/// <summary>
+	///     The <see cref="FinishPause" /> the hunt plays by. Never in a duel: whoever rests at the finish would keep the
+	///     opponent waiting.
+	/// </summary>
+	public FinishPause ClockStop => Duel ? FinishPause.Never : FinishPause;
 
 	/// <summary>The setup's <see cref="AttemptLimit" />, which a switch to multiplayer leaves alone.</summary>
 	public int AttemptsPerLevel { get; set; }
@@ -471,6 +478,12 @@ public class RunSettings
 	{
 		return AnyTimeSetsRecord && medal == HuntMedal.WorldRecord && drawn != null && drawn.RecordsKnown
 		       && drawn.WorldRecordTime <= 0f;
+	}
+
+	/// <summary>The Autoskip the hunt plays by: the player's own, but always at once in a duel.</summary>
+	public AutoskipMode AutoskipFor(AutoskipMode chosen)
+	{
+		return Duel ? AutoskipMode.OnSuccess : chosen;
 	}
 
 	/// <summary>A level's attempts so far: "2 of 3" under a limit, else "2".</summary>

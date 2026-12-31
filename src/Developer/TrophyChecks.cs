@@ -82,7 +82,12 @@ public static class TrophyChecks
 		];
 		checks[TrophyCatalog.Overtime] = probe =>
 		[
-			TrophyProbe.Is("Overtime", probe.Ctx.Overtime),
+			TrophyProbe.Is("Overtime", probe.Ctx.Overtime && !probe.Ctx.DuelLost),
+			TrophyProbe.Is("Target taken here", probe.Level.TargetBeaten)
+		];
+		checks[TrophyCatalog.ConsolationPrize] = probe =>
+		[
+			TrophyProbe.Is("Duel lost", probe.Ctx.DuelLost),
 			TrophyProbe.Is("Target taken here", probe.Level.TargetBeaten)
 		];
 		checks[TrophyCatalog.Comeback] = probe =>

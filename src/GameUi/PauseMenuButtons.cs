@@ -224,7 +224,10 @@ public class PauseMenuButtons
 		menu.GetComponentInChildren<GenericNavigator>()?.SetCancelButton(menu.ContinueButton);
 	}
 
-	/// <summary>The ATH Menu as its setting says, everything else only during a hunt, photo mode too.</summary>
+	/// <summary>
+	///     The ATH Menu as its setting says, everything else only during a hunt, photo mode too. A duel always skips by itself,
+	///     so it has no Autoskip to choose.
+	/// </summary>
 	private void Refresh()
 	{
 		RunHudView view = RunHudView.ForFrame(ActiveRun);
@@ -236,7 +239,7 @@ public class PauseMenuButtons
 		}
 
 		ShowRow(_athMenu, ShowsAthMenu(view != null));
-		ShowRow(_autoskip, visible);
+		ShowRow(_autoskip, visible && !ActiveRun.Ctx.Settings.Duel);
 
 		List<List<GenericButton>> left = AthRows();
 		List<List<GenericButton>> right = visible ? [[_skip, _broken], [_pause, _restart, _end]] : [];

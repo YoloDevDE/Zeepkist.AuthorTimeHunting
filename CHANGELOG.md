@@ -65,13 +65,14 @@ headings, lead with the big one, keep the internals out of it.
 - **Random Targets** - every level gets another medal as its target, from bronze up to the world record.
 - **Least and Most Records** - hunt only popular levels, or only ones hardly anybody drove.
 - **Levels You Know** - leave out every random level you already have a record on.
-- **Test Duel** - challenge someone to be the first to 5 author medals in 15 minutes: ATH gives each of you a lobby of your own with the same levels. You have 3 lives, and a skip never costs time. It is under Multiplayer, Multi Lobby, and opens a private lobby to wait in when you start it from the main menu. In the chat, /ath duel and /ath duel accept do the same. Both of you need this version.
+- **Test Duel** - challenge someone to be the first to 5 author medals in 15 minutes: ATH gives each of you a lobby of your own with the same levels. You have 3 lives, and a skip never costs time. Take the medal and the next level comes by itself, and the clock runs on at the finish. It is under Multiplayer, Multi Lobby, and opens a private lobby to wait in when you start it from the main menu. In the chat, /ath duel and /ath duel accept do the same. Both of you need this version.
 - **Roguelike Duel** - 3 lives, 5 minutes per level, the same levels for both. Take a level and throw 1 of 3 bad cards at your opponent. Who is behind may throw the worst ones, and gets a good card for a lost level.
-- **Duel Progress** - shows what your opponent does right now: level, attempt, best time, medals, lives and cards. Choose vertical or horizontal in the HUD Editor.
+- **Duel Progress** - you and your opponent side by side. The clocks stand next to each other, with who has more time left. A symbol for every level says how it went: medal, Consolation Skip, Free Skip, lost life or broken. You also see your opponent's lives, cards, level, attempt and best time. Choose vertical or horizontal in the HUD Editor.
 - **Ask in a duel** - Pause, Restart, End Duel and Broken ask your opponent first, and only happen when they agree. All pauses of a duel are 2 minutes together. Giving up needs no yes.
-- **Ready check in a duel** - the Start button says Ready. Once you both are, a countdown of 3 seconds starts both hunts together, after 2 minutes at the latest.
-- **Waiting for your opponent** - whoever is done first sees how far the other one is, and can go and watch them, invisible and in photo mode.
+- **Ready check in a duel** - the Start button says Ready and counts who is, like 1/2, and a message tells you when your opponent is ready. Once you both are, a countdown of 3 seconds starts both hunts together, after 2 minutes at the latest.
+- **Waiting for your opponent** - whoever is done first sees how far the other one is. While it is still open who wins, you can go and watch them, invisible and in photo mode. With all medals in, you only see how long they have left to catch up.
 - **Duel recap** - when both hunts are over, you both get the same recap: your medals, trophies and times side by side, level by level.
+- **Overtime after a duel** - when you lose, you keep the level you are on. A window lets you continue it or go back to the lobby, and after 30 seconds your attempt becomes the last one. The medal still counts for your own hunt.
 - **Broken in a duel** - a level you both agree is broken counts as broken for both of you, also when one of you only gets there later.
 - **Challenge again** - when your opponent says no or has another version of ATH, you are back at the list of players and see why.
 - **End of a duel** - when one of you gives up, the other has 30 seconds to say that they keep hunting, then both go back to the lobby you came from.
@@ -84,6 +85,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Vote Skip on the Hunt Bar** - a small drawer under the Skip button counts the votes, like VOTE SKIP 1/3, and lights up when the vote goes through. Each vote and a passed vote have a sound of their own in the sound settings.
 - **Host skip** - the host can always skip a level alone, but not during a snipe. Your own multiplayer gamemodes can change that to always, or to one vote like everyone else.
 - **Free Skips left** - the Hunt Bar and the Level Summary show how many Free Skips you have left, like 1/3, behind a line of their own. The coin turns gray when they are used up.
+- **Shared pictures** - Share no longer fills your Pictures folder: the picture only goes into the clipboard. Turn on Save Shared Pictures in the settings to keep a copy of each.
 - **New trophies** - the number in the ATH Menu only counts trophies you never had before. It no longer comes back at every start for ones you earned again.
 - **Level Summary in multiplayer** - the whole lobby is in front now: everyone's medal, best time, finishes and points, the fastest last and biggest, with titles like First Medal, Sniper, So Close and Most Finishes. Your own time and the next level are below.
 - **Snipers blink red** - whoever takes the medal during the snipe time has their name in red for a moment, in the Team Panel and in the Live Ranking.
@@ -155,6 +157,7 @@ headings, lead with the big one, keep the internals out of it.
 - **SIGHTREAD** - finish a level you have no record on with your first attempt: the longer the level, the rarer the trophy.
 - **LOVE AT FIRST SIGHT** - take a level on the first attempt, then finish it 10 more times.
 - **CAT PERSON and CAT-ASTROPHE** - meet one of the cats some levels have, or drive into one.
+- **CONSOLATION PRIZE** - get the medal after the other duelist won. Duel only.
 - **Multiplayer trophies** - six new ones, like FRIENDS 4EVER <333 for playing ATH with 3 others or more.
 - **Find a trophy** - search, filter and sort the Trophies page.
 - **Where to earn it** - tags on every card, like Multiplayer Only or Random Only.

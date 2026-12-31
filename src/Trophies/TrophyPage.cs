@@ -265,7 +265,7 @@ public class TrophyPage
 		string text = ShareText.OfCollection(PlayerName(), Earned(), _total);
 
 		_sharing = true;
-		Plugin.Instance.StartCoroutine(ShareCapture.Save(() => _shareArea, text, Shared));
+		Plugin.Instance.StartCoroutine(ShareCapture.Take(() => _shareArea, text, Shared));
 	}
 
 	/// <summary>Shows every trophy again, beside the search while any is left out.</summary>

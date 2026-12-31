@@ -11,7 +11,8 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.Duel;
 
 /// <summary>
-///     The screen for who is done first in a duel: how far the opponent is, live, with a button to go and watch them.
+///     The screen for who is done first in a duel: how far the opponent is, live, with a button to go and watch them while
+///     there is something to see.
 /// </summary>
 public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 {
@@ -137,12 +138,18 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 
 	private void DrawButtons(ImGui gui, ImRect row, DuelWaitView view)
 	{
-		ImRect leave = UiWidgets.Column(gui, row, 0, 2);
+		ImRect leave = view.CanSpectate ? UiWidgets.Column(gui, row, 0, 2) : row;
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Eye, "Spectate", Color.Style.Action.Resume,
-			    view.CanSpectate))
+		if (view.CanSpectate && UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Eye, "Spectate",
+			    Color.Style.Action.Resume))
 		{
 			Act(duel.Spectate);
+			return;
+		}
+
+		if (view.CanSkip)
+		{
+			DrawSkip(gui, leave);
 			return;
 		}
 
@@ -153,6 +160,16 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		}
 
 		Act(duel.LeaveWait);
+	}
+
+	private void DrawSkip(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Trophy, "Show Recap", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		Act(duel.SkipWait);
 	}
 
 	private void Act(Action action)

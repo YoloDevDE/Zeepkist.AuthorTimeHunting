@@ -143,7 +143,7 @@ public static class RulebookText
 	{
 		string pause = settings.PauseAllowed ? " and **ATH Pause**" : ". There is **no ATH Pause** in this hunt";
 
-		return settings.FinishPause switch
+		return settings.ClockStop switch
 		{
 			FinishPause.AllCheckpoints =>
 				$"The moment you **cross the finish** with **every checkpoint**. During **loading**{pause}.",
@@ -154,7 +154,7 @@ public static class RulebookText
 
 	public static string ClockExample(RunSettings settings)
 	{
-		return settings.FinishPause switch
+		return settings.ClockStop switch
 		{
 			FinishPause.AllCheckpoints =>
 				"Example: you cross the finish but missed a checkpoint - the timer keeps running.",
@@ -241,7 +241,7 @@ public static class RulebookText
 			return "The whole lobby goes to the next level **together**.";
 		}
 
-		return autoskip switch
+		return settings.AutoskipFor(autoskip) switch
 		{
 			AutoskipMode.OnRespawn => "Level won? Your **next respawn** brings the next one. To stay, pick Grind This Level.",
 			AutoskipMode.OnSuccess => "Level won? The next one comes **by itself**, right after the finish.",

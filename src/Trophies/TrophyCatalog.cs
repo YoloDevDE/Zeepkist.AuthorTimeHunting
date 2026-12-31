@@ -315,6 +315,9 @@ public static class TrophyCatalog
 			CountsOnPlaylists = true, Needs = settings => settings.HasSkipMedal
 		};
 
+	public static readonly TrophyKind ConsolationPrize = new("CONSOLATION PRIZE", TrophyTier.Uncommon, UiIcon.Heartbreak,
+		"Get the medal after the other duelist won\n-# Duel only", true) { Needs = settings => settings.Duel };
+
 	public static readonly TrophyKind TimeSink =
 		new("TIME SINK", TrophyTier.Common, UiIcon.Hourglass, "Spend **5 min|time** or more on one level", true)
 		{
@@ -454,7 +457,7 @@ public static class TrophyCatalog
 		Overtime, Archaeologist, UnderArrest, Marathon, Daredevil, WheelieKing, FrequentFlyer, HateAtFirstSight, Sleeptime,
 		CatAstrophe,
 		StreakThree, CheckpointCounterThree, SightreadThree, WorthIt,
-		AboveGoal, Pioneer, NeverGiveUp, Spotless, FanClub, NightOwl, GgEz, OwnMap, Stubborn, Haunted,
+		AboveGoal, Pioneer, NeverGiveUp, Spotless, FanClub, NightOwl, GgEz, OwnMap, Stubborn, Haunted, ConsolationPrize,
 		StreakTwo, CheckpointCounterTwo, SightreadTwo, AnyPercent, CatPerson,
 		Streak, Globetrotter, RunnerUp, TimeSink, SkipHappy, WrittenOff, Crashes, Wheels, Flatliner, StayHydrated,
 		CheckpointCounter, Sightread,

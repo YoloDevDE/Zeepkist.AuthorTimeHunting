@@ -48,20 +48,6 @@ public class DuelReadyCheck
 	/// <summary>The seconds until the hunt starts, or null before the countdown.</summary>
 	public int? Countdown => _startsAt == null ? null : SecondsTo(_startsAt.Value);
 
-	/// <summary>What the button says.</summary>
-	public string Label
-	{
-		get
-		{
-			if (Countdown != null)
-			{
-				return $"Starting in {Countdown}";
-			}
-
-			return _pressed ? "Waiting..." : "Ready";
-		}
-	}
-
 	public void Reset()
 	{
 		_lapsesAt = null;
@@ -102,12 +88,21 @@ public class DuelReadyCheck
 		return IsThrough;
 	}
 
+	/// <summary>What the button says: "Ready 1/2".</summary>
+	public string LabelFor(IReadOnlyList<DuelRival> rivals)
+	{
+		List<DuelRival> others = rivals.Where(rival => !rival.Gone).ToList();
+		int ready = others.Count(rival => rival.Score.Readiness != DuelReadiness.NotReady) + (_pressed ? 1 : 0);
+
+		return $"Ready {ready}/{others.Count + 1}";
+	}
+
 	/// <summary>Who is waited for: "Akane is not ready yet. The duel starts by itself in 1:42".</summary>
 	public string Status(IReadOnlyList<DuelRival> rivals)
 	{
 		if (_startsAt != null)
 		{
-			return "Here we go!";
+			return $"Here we go! Starting in {Countdown}";
 		}
 
 		string players = string.Join(", ", rivals.Where(rival => !rival.Gone).Select(StatusOf));

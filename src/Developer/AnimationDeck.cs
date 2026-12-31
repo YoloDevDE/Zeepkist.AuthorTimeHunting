@@ -291,6 +291,11 @@ public class AnimationDeck
 			DuelWindow(UiIcon.PaperPlane, "Your Request",
 				() => new DuelView { Vote = new DuelVote(DuelAsk.End, true), VoteLeft = 30 }),
 			DuelWindow(UiIcon.Coffee, "Duel Pause", () => new DuelView { IsPausing = true, PauseLeft = 120 }),
+			DuelWindow(UiIcon.Heartbreak, "Duel Lost",
+				() => new DuelView
+				{
+					Phase = DuelPhase.Decided, Outcome = $"You lost the duel. You 4 - {_opponent} 5", PlaysOn = true, ClosesIn = 30
+				}),
 			DuelWindow(UiIcon.Trophy, "Duel Over",
 				() => new DuelView
 				{
@@ -322,6 +327,9 @@ public class AnimationDeck
 			RivalEvent(UiIcon.Stopwatch, "Opponent: Best Time", SampleDuel.FinishFaster),
 			RivalEvent(UiIcon.Hourglass, "Opponent Gains Time", SampleDuel.GainTime),
 			RivalEvent(UiIcon.Heartbreak, "Opponent Loses a Life", SampleDuel.LoseLife),
+			RivalEvent(UiIcon.Award, "Opponent: Gold Skip", score => SampleDuel.Skip(score, SkipKind.Gold)),
+			RivalEvent(UiIcon.Skip, "Opponent: Free Skip", score => SampleDuel.Skip(score, SkipKind.FreeSkip)),
+			RivalEvent(UiIcon.Warning, "Opponent: Broken", score => SampleDuel.Skip(score, SkipKind.Broken)),
 			RivalEvent(UiIcon.Pause, "Opponent Pauses", score => score.Activity = DuelActivity.Paused),
 			RivalEvent(UiIcon.Gear, "Opponent in a Menu", score => score.Activity = DuelActivity.InMenu),
 			DuelEvent(UiIcon.Layers, "Opponent Throws a Card", CatchCard),

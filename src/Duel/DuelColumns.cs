@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -19,9 +20,12 @@ public static class DuelColumns
 	/// <summary>How wide the bar is, in rows.</summary>
 	private const float _barWidth = 1.2f;
 
-	private const float _lineRows = 0.95f;
+	private const float _lineRows = 1.05f;
 
-	private const float _lineSize = 0.85f;
+	private const float _lineSize = 0.9f;
+
+	/// <summary>How big the clock is, the number the players compare the most.</summary>
+	private const float _clockSize = 1.25f;
 
 	/// <summary>The most medals the bar still marks one by one.</summary>
 	private const int _mostNotches = 20;
@@ -29,31 +33,69 @@ public static class DuelColumns
 	private const float _notchThickness = 2f;
 
 	/// <summary><paramref name="full" /> is how many medals fill a bar.</summary>
-	public static void Draw(ImGui gui, IReadOnlyList<DuelEntry> entries, int full, Func<DuelEntry, string> count)
+	public static void Draw(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int full)
 	{
 		float size = gui.Style.Layout.TextSize;
 
 		DrawLine(gui, entries, _nameRows, size, entry => entry.Name, entry => entry.NameColor);
-		DrawLine(gui, entries, _nameRows, size, count, _ => Color.Style.Text.Strong);
+		DrawLine(gui, entries, _nameRows, size, entry => entry.CountOf(rules), _ => Color.Style.Text.Strong);
 		DrawBars(gui, entries, full);
 		gui.AddSpacing(UiMetrics.Gap(gui));
+		DrawCells(gui, entries, (cell, entry) => DrawLevels(gui, cell, entry, rules));
+		DrawLives(gui, entries, rules.LifeCount);
+		gui.AddSpacing(UiMetrics.Gap(gui));
+
+		DrawLine(gui, entries, _nameRows, size * _clockSize, entry => entry.TimeOn(rules), _ => Color.Style.Text.Strong);
+		DrawLine(gui, entries, _lineRows, size, entry => entry.LeadOn(rules), _ => Color.Style.Status.Positive);
 
 		size *= _lineSize;
-		DrawLine(gui, entries, _lineRows, size, entry => entry.Activity, entry => entry.ActivityColor);
-		DrawLine(gui, entries, _lineRows, size, entry => entry.LevelName, _ => Color.Style.Text.LevelName);
-		DrawLine(gui, entries, _lineRows, size, entry => entry.Attempt, _ => Color.Style.Text.Default);
-		DrawLine(gui, entries, _lineRows, size, entry => entry.Best, _ => Color.Style.Text.Default);
-		DrawLine(gui, entries, _lineRows, size, entry => entry.LevelTime, _ => Color.Style.Text.Default);
-		gui.AddSpacing(UiMetrics.Gap(gui));
-		DrawLine(gui, entries, _lineRows, size, entry => entry.Clock, _ => Color.Style.Text.Muted);
-		DrawLine(gui, entries, _lineRows, size, entry => entry.Lives, _ => Color.Style.Text.Muted);
+		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawValue(gui, cell, entry.ActivityIcon, entry.LevelName,
+			entry.ActivityColor, size));
+		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawValue(gui, cell, UiIcon.Repeat, entry.Score.Attempt.ToString(),
+			Color.Style.Text.Default, size));
+		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawValue(gui, cell, UiIcon.Trophy, entry.BestTime,
+			Color.Style.Text.Default, size));
 
-		if (entries.All(entry => entry.Score.Cards == null))
+		if (entries.All(entry => entry.Cards.Count == 0))
 		{
 			return;
 		}
 
-		DrawLine(gui, entries, _lineRows, size, entry => entry.Cards, _ => Color.Style.Status.Bad);
+		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawCards(gui, cell, entry, size));
+	}
+
+	/// <summary>One row with a cell for every player.</summary>
+	private static void DrawCells(ImGui gui, IReadOnlyList<DuelEntry> entries, Action<ImRect, DuelEntry> draw)
+	{
+		ImRect row = UiMetrics.Row(gui, _lineRows);
+
+		for (int i = 0; i < entries.Count; i++)
+		{
+			draw(UiWidgets.CardColumn(gui, row, i, entries.Count), entries[i]);
+		}
+	}
+
+	private static void DrawLevels(ImGui gui, ImRect cell, DuelEntry entry, RunSettings rules)
+	{
+		DuelBadges.DrawLevels(gui, Middle(cell, DuelBadges.LevelCount(cell, entry)), entry, rules);
+	}
+
+	private static void DrawLives(ImGui gui, IReadOnlyList<DuelEntry> entries, int lives)
+	{
+		if (lives == 0)
+		{
+			return;
+		}
+
+		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawLives(gui, Middle(cell, lives), entry, lives));
+	}
+
+	/// <summary>The middle of a cell, just wide enough for that many symbols.</summary>
+	private static ImRect Middle(ImRect cell, int symbols)
+	{
+		float width = DuelBadges.Width(cell, symbols);
+
+		return new ImRect(cell.Center.x - width * 0.5f, cell.Y, width, cell.H);
 	}
 
 	/// <summary>The same line for every player, each in the middle of their column.</summary>

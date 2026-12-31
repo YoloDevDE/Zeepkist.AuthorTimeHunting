@@ -213,6 +213,11 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 			case DuelPhase.Waiting or DuelPhase.Accepted:
 				DrawWaiting(gui);
 				break;
+			case DuelPhase.Decided when _view.PlaysOn:
+				DrawAfter(gui,
+					$"You can still take this level's medal. In {_view.ClosesIn}s your attempt becomes the last one.",
+					"Continue Level", "Back to Lobby");
+				break;
 			case DuelPhase.Decided:
 				DrawAfter(gui, $"Your hunt ends in {_view.ClosesIn}s.", "Keep Hunting", "End Hunt");
 				break;
@@ -430,7 +435,8 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		ImRect row = UiMetrics.ButtonRow(gui);
 		bool goes = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Exit, go, Color.Style.Action.Skip);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Cross, stay, Color.Style.Action.Stop))
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), _view.PlaysOn ? UiIcon.Play : UiIcon.Cross, stay,
+			    _view.PlaysOn ? Color.Style.Action.Resume : Color.Style.Action.Stop))
 		{
 			Act(duel.Stay);
 			return;

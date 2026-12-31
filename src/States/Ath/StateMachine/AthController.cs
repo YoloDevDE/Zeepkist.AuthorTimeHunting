@@ -285,6 +285,37 @@ public class AthController : StateMachineBase, IHuntRun
 		playing.Phase.RunOut();
 	}
 
+	/// <summary>
+	///     The duel is lost, but the player keeps the level they are driving. False when there is none to keep: its target is
+	///     taken, or the hunt is between two levels.
+	/// </summary>
+	public bool KeepLevel()
+	{
+		if (CurrentLeafState is not (StateAthWaitingForFirstRun or StateAthWaitingForFinish or StateAthWaitingForNextRun))
+		{
+			return false;
+		}
+
+		ResumeRun();
+		Ctx.Overtime = false;
+		Ctx.DuelLost = true;
+		Services.Sounds.Overtime();
+
+		return true;
+	}
+
+	/// <summary>The attempt being driven is the last one: it ends the hunt as in overtime. Without one, the hunt ends now.</summary>
+	public void EndAfterAttempt()
+	{
+		if (CurrentLeafState is not StateAthWaitingForFinish)
+		{
+			EndEarly();
+			return;
+		}
+
+		Ctx.Overtime = true;
+	}
+
 	private RunReportView Report()
 	{
 		return RunReportView.From(Ctx, RunArchive.PlayerName()).WithEnding(Ctx.IsTimeOver()).WithRules(

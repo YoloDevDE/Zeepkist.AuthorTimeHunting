@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
@@ -148,16 +149,22 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 	private void DrawPlayers(ImGui gui)
 	{
 		List<DuelEntry> entries = _sampled ? Plugin.Instance.Services.AnimationTest.Deck.Duel.Entries() : Entries();
-		int end = _sampled ? SampleDuel.EndTargets : duel.Rules.EndTargets;
-		int full = end > 0 ? end : Mathf.Max(1, entries.Max(entry => entry.Score.Targets));
+		RunSettings rules = _sampled ? SampleDuel.Rules : duel.Rules;
+		int full = rules.EndTargets > 0 ? rules.EndTargets : Mathf.Max(1, entries.Max(entry => entry.Score.Targets));
+
+		foreach (DuelEntry entry in entries)
+		{
+			entry.LeadMs = entries.Where(other => other != entry).Select(other => other.Score.SpentMs - entry.Score.SpentMs)
+				.DefaultIfEmpty(0).Min();
+		}
 
 		if (Plugin.Instance.MyConfig.DuelProgressLayout.Value == DuelLayout.Vertical)
 		{
-			DuelColumns.Draw(gui, entries, full, entry => CountOf(entry, end));
+			DuelColumns.Draw(gui, entries, rules, full);
 			return;
 		}
 
-		DuelRows.Draw(gui, entries, full, entry => CountOf(entry, end));
+		DuelRows.Draw(gui, entries, rules, full);
 	}
 
 	private List<DuelEntry> Entries()
@@ -169,10 +176,5 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 	private static string PlayerName()
 	{
 		return ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You";
-	}
-
-	private static string CountOf(DuelEntry entry, int end)
-	{
-		return end > 0 ? $"{entry.Score.Targets} / {end}" : UiNumbers.Text(entry.Score.Targets);
 	}
 }

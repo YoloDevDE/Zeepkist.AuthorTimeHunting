@@ -487,7 +487,7 @@ public static class GamemodeRules
 			return null;
 		}
 
-		return settings.FinishPause switch
+		return settings.ClockStop switch
 		{
 			FinishPause.AllCheckpoints => "Only a finish with every checkpoint stops the clock until you respawn.",
 			FinishPause.Never => "The clock runs on at the finish too.",

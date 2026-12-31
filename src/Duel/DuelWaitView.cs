@@ -16,7 +16,11 @@ public class DuelWaitView
 	/// <summary>How it stands, or how long the wait can still take.</summary>
 	public string Status { get; set; }
 
+	/// <summary>Whether there is something to watch: it is open who wins, or the opponent still has their last level.</summary>
 	public bool CanSpectate { get; set; }
+
+	/// <summary>Whether the player can go on to the recap already.</summary>
+	public bool CanSkip { get; set; }
 
 	public static DuelWaitView Of(DuelService duel)
 	{
@@ -30,15 +34,28 @@ public class DuelWaitView
 			Count = end > 0 ? $"{targets} / {end}" : targets.ToString(),
 			Share = Mathf.Clamp01((float)targets / Mathf.Max(1, end > 0 ? end : targets)),
 			Status = StatusOf(duel, rival),
-			CanSpectate = rival.Score.LobbyId != null && !rival.Score.Over
+			CanSpectate = rival.Score.LobbyId != null && !rival.Score.Over && (duel.RivalPlaysOn || !HasAllTargets(duel)),
+			CanSkip = duel.RivalPlaysOn
 		};
 	}
 
 	private static string StatusOf(DuelService duel, DuelRival rival)
 	{
+		if (duel.RivalPlaysOn)
+		{
+			return $"{duel.Outcome} {rival.Name} still plays this level for its medal.";
+		}
+
 		if (duel.Phase == DuelPhase.Decided)
 		{
 			return $"{duel.Outcome} Getting the recap...";
+		}
+
+		if (HasAllTargets(duel))
+		{
+			int lead = Mathf.Max(0, duel.Score.LastTargetMs - rival.Score.SpentMs);
+
+			return $"You have all {duel.Score.Targets}. {rival.Name} has {TimeFormatter.FormatDuration(lead)} left to catch up.";
 		}
 
 		if (!duel.Rules.Timed)
@@ -49,5 +66,10 @@ public class DuelWaitView
 		int left = Mathf.Max(0, duel.Rules.DurationMs - rival.Score.SpentMs);
 
 		return $"You have {duel.Score.Targets}. {rival.Name} has {TimeFormatter.FormatDuration(left)} left.";
+	}
+
+	private static bool HasAllTargets(DuelService duel)
+	{
+		return duel.Rules.EndTargets > 0 && duel.Score.Targets >= duel.Rules.EndTargets;
 	}
 }

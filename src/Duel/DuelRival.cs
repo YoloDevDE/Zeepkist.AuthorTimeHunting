@@ -28,8 +28,11 @@ public class DuelRival(ulong steamId, string name)
 
 	public DuelScore Score { get; set; } = new();
 
-	/// <summary>Their whole hunt once it is over, or null before.</summary>
+	/// <summary>Their hunt once the duel is decided for them, or null before.</summary>
 	public RunRecord Report { get; set; }
+
+	/// <summary>Whether that is their whole hunt. Who loses can still have the level they are on.</summary>
+	public bool ReportIsFinal { get; set; }
 
 	/// <summary>They gave up, or their connection stayed away too long.</summary>
 	public bool Gone { get; set; }

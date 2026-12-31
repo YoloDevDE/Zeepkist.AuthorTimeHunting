@@ -175,7 +175,7 @@ public class StayButton
 	private StateAthAuthorTaken Stayable()
 	{
 		if (ActiveRun == null || ActiveRun.Ctx.Overtime ||
-		    Plugin.Instance.MyConfig.Autoskip.Value != AutoskipMode.OnRespawn)
+		    ActiveRun.Ctx.Settings.AutoskipFor(Plugin.Instance.MyConfig.Autoskip.Value) != AutoskipMode.OnRespawn)
 		{
 			return null;
 		}

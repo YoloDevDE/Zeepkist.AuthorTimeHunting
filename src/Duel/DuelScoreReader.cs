@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
 
@@ -31,6 +32,7 @@ public static class DuelScoreReader
 			HasTarget = level?.TargetAcquired == true,
 			Lives = hunt.Settings.LifeCount == 0 ? null : hunt.LivesLeft,
 			Cards = CardsOf(hunt),
+			Past = hunt.Levels.Select(past => KindOf(past)).Where(kind => kind != SkipKind.None).ToList(),
 			Readiness = before.Readiness,
 			HasReports = before.HasReports,
 			LobbyId = GameStateObserver.LobbyId
@@ -39,9 +41,26 @@ public static class DuelScoreReader
 
 	private static string CardsOf(AthCtx hunt)
 	{
-		List<string> cards = hunt.Cards.On(hunt.LevelNumber).Select(active => active.Card.Name).ToList();
+		List<string> cards = hunt.Cards.On(hunt.LevelNumber).Select(active => active.Card.Id).ToList();
 
-		return cards.Count == 0 ? null : string.Join(", ", cards);
+		return cards.Count == 0 ? null : string.Join(" ", cards);
+	}
+
+	/// <summary>How a level went, or None while it is still open.</summary>
+	private static SkipKind KindOf(Level level)
+	{
+		if (level.LevelBroken)
+		{
+			return SkipKind.Broken;
+		}
+
+		if (level.TargetAcquired)
+		{
+			return SkipKind.Author;
+		}
+
+		// The last life ends the hunt, but it is a life like the ones before.
+		return level.LeftBy == SkipKind.EndsRun ? SkipKind.Life : level.LeftBy ?? SkipKind.None;
 	}
 
 	private static DuelActivity ActivityOf(AthCtx hunt)

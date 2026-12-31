@@ -13,13 +13,16 @@ namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
 ///     The level is being driven; the clock runs here and nowhere else. Which finish stops it until the next attempt
-///     is the rules' <see cref="FinishPause" />: any crossing of the line, only one with every checkpoint, or none.
+///     is the rules' <see cref="RunSettings.ClockStop" />: any crossing of the line, only one with every checkpoint, or none.
 ///     When the clock runs out mid-attempt the attempt goes into overtime: an author time still counts, anything
 ///     else ends the run.
 /// </summary>
 public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
 	private readonly Gremlin _gremlin = new(phase.Ath.Ctx);
+
+	/// <summary>The attempt is over at the finish without the target, and the clock runs on until the respawn.</summary>
+	private bool _attemptOver;
 
 	private double _gameStart;
 
@@ -89,8 +92,9 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 			return;
 		}
 
-		if (AthController.Ctx.Settings.FinishPause == FinishPause.Never)
+		if (AthController.Ctx.Settings.ClockStop == FinishPause.Never)
 		{
+			_attemptOver = true;
 			Logger.LogInfo("StateAthWaitingForFinish: Finished, and the rules keep the clock running until the respawn.");
 			return;
 		}
@@ -134,6 +138,12 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		if (AthController.Ctx.Overtime)
 		{
 			EndIfTargetGone();
+			return;
+		}
+
+		if (AthController.Ctx.DuelLost)
+		{
+			AutoRespawn.Check(AthController.Ctx);
 			return;
 		}
 
@@ -189,8 +199,9 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 	{
 		AthController.Ctx.CurrentLevel.NoteInvalidFinish(GameStateObserver.CheckpointCount);
 
-		if (AthController.Ctx.Settings.FinishPause != FinishPause.FinishLine)
+		if (AthController.Ctx.Settings.ClockStop != FinishPause.FinishLine)
 		{
+			_attemptOver = true;
 			Logger.LogInfo(
 				"StateAthWaitingForFinish: Finish crossed without every checkpoint, the level keeps running.");
 			return;
@@ -285,7 +296,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 	private bool TargetGone()
 	{
-		return AthController.Ctx.CurrentLevel.MedalFor(GameStateObserver.RunTime) != LevelStatus.Target;
+		return _attemptOver || AthController.Ctx.CurrentLevel.MedalFor(GameStateObserver.RunTime) != LevelStatus.Target;
 	}
 
 	/// <summary>
@@ -298,6 +309,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		_realStart = Time.realtimeSinceStartupAsDouble;
 		_gameStart = Time.timeAsDouble;
 		_worstFrame = 0f;
+		_attemptOver = false;
 
 		AthController.Ctx.CurrentLevel.SealAttempt();
 		AthController.Ctx.CurrentLevel.Attempt++;

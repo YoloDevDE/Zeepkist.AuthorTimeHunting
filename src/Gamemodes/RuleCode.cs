@@ -343,7 +343,7 @@ public static class RuleCode
 	{
 		RunSettings defaults = new();
 		int rerolls = settings.RandomPlaylist && !settings.Multiplayer ? settings.Rerolls : defaults.Rerolls;
-		FinishPause finish = settings.Multiplayer ? defaults.FinishPause : settings.FinishPause;
+		FinishPause finish = settings.HasOthers ? defaults.FinishPause : settings.FinishPause;
 		int state = Index(RerollCounts, rerolls) * _finishPauses + (int)finish;
 
 		return state * 2 + (settings.PauseAllowed ? 0 : 1);

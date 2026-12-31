@@ -1366,7 +1366,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Draws the overview alone until its picture is saved and in the clipboard with its Discord text. The note
+	///     Draws the overview alone until its picture is in the clipboard with its Discord text. The note
 	///     that says so waits for the picture, so it is not in it.
 	/// </summary>
 	private void Share()
@@ -1375,7 +1375,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 		_sharing = true;
 		_shownAt = float.NegativeInfinity;
-		Plugin.Instance.StartCoroutine(ShareCapture.Save(() => _shareCard, text, Shared));
+		Plugin.Instance.StartCoroutine(ShareCapture.Take(() => _shareCard, text, Shared));
 	}
 
 	/// <summary>

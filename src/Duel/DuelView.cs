@@ -26,6 +26,9 @@ public class DuelView
 
 	public string Outcome { get; set; }
 
+	/// <summary>Whether the player lost, but still has the level they are on.</summary>
+	public bool PlaysOn { get; set; }
+
 	/// <summary>Why nothing came of the last challenge, or null.</summary>
 	public string Note { get; set; }
 
@@ -51,6 +54,7 @@ public class DuelView
 			Rival = duel.Rivals.Count == 0 ? "" : duel.Rivals[0].Name,
 			Gone = duel.Rivals.Where(rival => rival.Gone).Select(rival => rival.Name).ToList(),
 			Outcome = duel.Outcome,
+			PlaysOn = duel.PlaysOn,
 			Note = duel.Note,
 			ClosesIn = duel.ClosesIn,
 			Rules = duel.Rules

@@ -25,12 +25,14 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 	/// <summary>Autoskip asked for the next level: the run is leaving this one, nothing on it is driven any more.</summary>
 	public bool MovingOn => phase.MovingOn;
 
+	private AutoskipMode Autoskip => AthController.Ctx.Settings.AutoskipFor(Plugin.Instance.MyConfig.Autoskip.Value);
+
 	public override void Enter()
 	{
 		AthController.Ctx.CurrentLevel.Stop();
 		AthController.Services.Stay.Refresh();
 
-		if (Plugin.Instance.MyConfig.Autoskip.Value != AutoskipMode.OnSuccess)
+		if (Autoskip != AutoskipMode.OnSuccess)
 		{
 			return;
 		}
@@ -42,12 +44,18 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 	{
 		AthController.Ctx.CurrentLevel.TrackDriving(GameStateObserver.CurrentDriving, Time.deltaTime);
 
-		if (Time.unscaledTime < _skipAt || IsLastLevel())
+		if (Time.unscaledTime < _skipAt)
 		{
 			return;
 		}
 
-		MoveOn();
+		if (!IsLastLevel())
+		{
+			MoveOn();
+			return;
+		}
+
+		EndDuel();
 	}
 
 	/// <summary>Keeps the level to drive on: from here a respawn only respawns.</summary>
@@ -97,7 +105,7 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 			return;
 		}
 
-		if (Plugin.Instance.MyConfig.Autoskip.Value == AutoskipMode.Disabled)
+		if (Autoskip == AutoskipMode.Disabled)
 		{
 			return;
 		}
@@ -113,6 +121,17 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		}
 
 		phase.MoveOn();
+	}
+
+	/// <summary>The last level of a duel ends the hunt by itself, as the opponent waits for it. Any other hunt waits for a respawn.</summary>
+	private void EndDuel()
+	{
+		if (!AthController.Ctx.Settings.Duel)
+		{
+			return;
+		}
+
+		phase.RunOut();
 	}
 
 	private bool IsLastLevel()

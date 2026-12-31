@@ -170,6 +170,10 @@ public class PluginConfig
 		SavePlaylistOnRunEnd = config.Bind("General", "Save Playlist on Hunt End", false,
 			"When a hunt ends, its levels are saved as a playlist of their own, to drive them again.");
 
+		SaveSharedPictures = config.Bind("General", "Save Shared Pictures", false,
+			"Share puts a picture of your recap or your trophies into the clipboard, ready to paste. Enabled, each one is "
+			+ "also saved in your Pictures folder, under Author Time Hunting.");
+
 		StartLights = config.Bind("Stopwatch", "Start Lights", true,
 			"Replaces the running time with three lights during the start countdown.");
 
@@ -501,6 +505,8 @@ public class PluginConfig
 	public ConfigEntry<bool> OverhaulWelcomeShown { get; }
 
 	public ConfigEntry<bool> SavePlaylistOnRunEnd { get; }
+
+	public ConfigEntry<bool> SaveSharedPictures { get; }
 
 	public ConfigEntry<AthLogLevel> LogLevel { get; }
 

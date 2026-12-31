@@ -286,7 +286,7 @@ public class FinishVerdict
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		if (ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime || ctx.LobbyMovesOn ||
-		    config.Autoskip.Value != AutoskipMode.Disabled)
+		    ctx.Settings.AutoskipFor(config.Autoskip.Value) != AutoskipMode.Disabled)
 		{
 			return $"<color={_white}>{_press} </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
 		}

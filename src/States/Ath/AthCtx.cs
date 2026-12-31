@@ -128,6 +128,12 @@ public class AthCtx
 	/// <summary>The clock ran out mid-attempt. The attempt still counts; a respawn ends the run.</summary>
 	public bool Overtime { get; set; }
 
+	/// <summary>The duel is lost, and the player still has the level they are on: its target counts for their own hunt.</summary>
+	public bool DuelLost { get; set; }
+
+	/// <summary>Whether nothing but the current level is left, so the HUD says overtime in place of the clock.</summary>
+	public bool OnFinalLevel => Overtime || DuelLost;
+
 	/// <summary>The run is a player's part in a Community Medal Hunt: the lobby moves on to the next level, not the player.</summary>
 	public bool LobbyMovesOn { get; set; }
 
@@ -174,19 +180,22 @@ public class AthCtx
 	public int SpentMs => (int)GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime();
 
 	/// <summary>
-	///     Whether the hunt was ended early, the lives are gone, or the targets or the levels the hunt was set to end after are in. The
-	///     level being
-	///     played counts.
+	///     Whether the hunt was ended early, its duel is lost, the lives are gone, or the targets or the levels the hunt was
+	///     set to end after are in. The level being played counts.
 	/// </summary>
 	public bool HasReachedEnd =>
-		EndedEarly
+		EndedEarly || DuelLost
 		|| (Settings.LifeCount > 0 && LivesLeft == 0)
 		|| (Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets)
 		|| (Settings.EndLevels > 0 && Levels.Count(CountsForEnd) >= Settings.EndLevels);
 
-	/// <summary>Whether the level's last attempt has begun, by number or by time: the next respawn loses the level.</summary>
+	/// <summary>
+	///     Whether the level's last attempt has begun, by number or by time: the next respawn loses the level. A lost duel has
+	///     no limits any more.
+	/// </summary>
 	public bool OnLastAttempt =>
-		LevelClock?.IsUp == true || (LevelRules.AttemptLimit > 0 && CurrentLevel.Attempt >= LevelRules.AttemptLimit);
+		!DuelLost && (LevelClock?.IsUp == true
+		              || (LevelRules.AttemptLimit > 0 && CurrentLevel.Attempt >= LevelRules.AttemptLimit));
 
 	public bool IsTimeRunningLow =>
 		Settings.Timed && GetRemainingTime().TotalMilliseconds <= PenaltyTimeInMilliseconds;

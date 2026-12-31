@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using AuthorTimeHunting.RunBar;
 using UnityEngine;
 
 namespace AuthorTimeHunting.Duel;
@@ -39,7 +41,10 @@ public class DuelScore
 	/// <summary>How many lives are left, or null in a hunt without any.</summary>
 	public int? Lives { get; set; }
 
-	/// <summary>The cards that count on the level being played: "Rush, Gremlin". Null without any.</summary>
+	/// <summary>How every level the player is through with went, in their order. The medal counts as soon as it is taken.</summary>
+	public List<SkipKind> Past { get; set; } = [];
+
+	/// <summary>The ids of the cards that count on the level being played: "rush gremlin". Null without any.</summary>
 	public string Cards { get; set; }
 
 	/// <summary>How far the player is before the first level.</summary>

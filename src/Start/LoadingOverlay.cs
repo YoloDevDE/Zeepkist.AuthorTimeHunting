@@ -1219,7 +1219,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>In a duel the hunt starts for everyone at once, so the button only says that the player is ready.</summary>
 	private static void DrawReady(ImGui gui, ImRect row, DuelReadyCheck check)
 	{
-		if (!UiWidgets.IconButton(gui, row, check.Asks ? UiIcon.Check : UiIcon.Hourglass, check.Label,
+		string label = check.LabelFor(Plugin.Instance.Services.Duel.Rivals);
+
+		if (!UiWidgets.IconButton(gui, row, check.Asks ? UiIcon.Check : UiIcon.Hourglass, label,
 			    Color.Style.Action.Resume, check.Asks || check.Countdown != null))
 		{
 			return;

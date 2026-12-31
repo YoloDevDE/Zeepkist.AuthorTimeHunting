@@ -1,3 +1,8 @@
+using System.Collections.Generic;
+using System.Linq;
+using AuthorTimeHunting.Cards;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 
@@ -6,9 +11,14 @@ namespace AuthorTimeHunting.Duel;
 /// <summary>One player on the Duel Progress, and what it says about them.</summary>
 public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 {
+	private const int _leastLeadMs = 1000;
+
 	public string Name { get; } = name;
 
 	public DuelScore Score { get; } = score;
+
+	/// <summary>How much less time they have used than the next best player, 0 for who is not ahead.</summary>
+	public int LeadMs { get; set; }
 
 	public Color32 NameColor => own ? Color.Style.Text.Yours : Color.Style.Status.Overtime;
 
@@ -30,6 +40,27 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 				DuelActivity.Paused => "Paused",
 				DuelActivity.Done => "Done",
 				_ => "Loading"
+			};
+		}
+	}
+
+	public UiIcon ActivityIcon
+	{
+		get
+		{
+			if (gone)
+			{
+				return UiIcon.Exit;
+			}
+
+			return Score.Activity switch
+			{
+				DuelActivity.Driving => UiIcon.Wheel,
+				DuelActivity.Finished => UiIcon.Flag,
+				DuelActivity.InMenu => UiIcon.Gear,
+				DuelActivity.Paused => UiIcon.Pause,
+				DuelActivity.Done => UiIcon.Check,
+				_ => UiIcon.Hourglass
 			};
 		}
 	}
@@ -60,6 +91,9 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 	/// <summary>The best time on the level: "Best 23.456".</summary>
 	public string Best => Score.BestSeconds > 0f ? $"Best {TimeFormatter.FormatTime(Score.BestSeconds)}" : "No finish yet";
 
+	/// <summary>The same without words: "23.456", or "-".</summary>
+	public string BestTime => Score.BestSeconds > 0f ? TimeFormatter.FormatTime(Score.BestSeconds) : "-";
+
 	public string LevelTime => $"{TimeFormatter.FormatDuration(Score.LevelMs)} on it";
 
 	public string Clock => $"{TimeFormatter.FormatDuration(Score.SpentMs)} played";
@@ -73,5 +107,37 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 		_ => $"{Score.Lives} lives left"
 	};
 
-	public string Cards => Score.Cards ?? "No cards";
+	public List<HuntCard> Cards =>
+		(Score.Cards ?? "").Split(' ').Select(HuntCards.Of).Where(card => card != null).ToList();
+
+	/// <summary>"3 / 5", or "3" when no number of medals ends the duel.</summary>
+	public string CountOf(RunSettings rules)
+	{
+		return rules.EndTargets > 0 ? $"{Score.Targets} / {rules.EndTargets}" : UiNumbers.Text(Score.Targets);
+	}
+
+	/// <summary>The time left, or the time played without a clock.</summary>
+	public string TimeOn(RunSettings rules)
+	{
+		return Clocked(rules.Timed ? Mathf.Max(0, rules.DurationMs - Score.SpentMs) : Score.SpentMs);
+	}
+
+	/// <summary>How much more time they have left, "+00:24", or how much less they have used without a clock. Empty for no lead.</summary>
+	public string LeadOn(RunSettings rules)
+	{
+		if (LeadMs < _leastLeadMs)
+		{
+			return "";
+		}
+
+		return $"{(rules.Timed ? "+" : "-")}{Clocked(LeadMs)}";
+	}
+
+	/// <summary>Whole seconds, "08:48": the other player's clock only comes in once a second.</summary>
+	private static string Clocked(int milliseconds)
+	{
+		int seconds = milliseconds / 1000;
+
+		return $"{seconds / 60:D2}:{seconds % 60:D2}";
+	}
 }

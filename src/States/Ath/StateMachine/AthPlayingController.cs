@@ -95,10 +95,10 @@ public class AthPlayingController : AthPhaseController
 		}
 	}
 
-	/// <summary>In overtime there is no next level to skip to - leaving the level ends the run.</summary>
+	/// <summary>In overtime and after a lost duel there is no next level to skip to - leaving the level ends the run.</summary>
 	public void Skip()
 	{
-		if (Ath.Ctx.Overtime)
+		if (Ath.Ctx.OnFinalLevel)
 		{
 			RunOut();
 			return;

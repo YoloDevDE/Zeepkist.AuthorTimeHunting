@@ -125,7 +125,7 @@ public static class RunAwards
 
 		AddTrophies(awards, stats, ctx, goal);
 		LobbyAwards.AddEarned(awards, ctx);
-		AddFunPrizes(awards, stats, ctx);
+		AddFunPrizes(awards, stats, ctx, goal);
 		AddStats(awards, stats, goal);
 
 		return awards.Where(award => !ctx.Invalid || award.Kind.Tier == TrophyTier.Stats)
@@ -177,12 +177,13 @@ public static class RunAwards
 		AddGlobetrotter(awards, stats);
 	}
 
-	private static void AddFunPrizes(List<RunAward> awards, RunStatistics stats, AthCtx ctx)
+	private static void AddFunPrizes(List<RunAward> awards, RunStatistics stats, AthCtx ctx, string goal)
 	{
 		AddAbsoluteOiia(awards, stats);
 		AddCatAstrophe(awards, stats);
 		AddHateAtFirstSight(awards, stats);
 		AddOwnMap(awards, stats, ctx.Settings);
+		AddConsolationPrize(awards, ctx, goal);
 		AddStubborn(awards, stats);
 		AddHaunted(awards, stats);
 		AddFlatliner(awards, stats);
@@ -937,12 +938,26 @@ public static class RunAwards
 	{
 		Level level = ctx.CurrentLevel;
 
-		if (!ctx.Overtime || level == null || !level.TargetBeaten)
+		if (!ctx.Overtime || ctx.DuelLost || level == null || !level.TargetBeaten)
 		{
 			return;
 		}
 
 		awards.Add(OnLevel(TrophyCatalog.Overtime, "0:00", $"{goal} taken after the clock ran out", level,
+			Color.Zeepkist.Medal.AuthorText));
+	}
+
+	/// <summary>The level a lost duel leaves the player is the hunt's last.</summary>
+	private static void AddConsolationPrize(List<RunAward> awards, AthCtx ctx, string goal)
+	{
+		Level level = ctx.CurrentLevel;
+
+		if (!ctx.DuelLost || level == null || !level.TargetBeaten)
+		{
+			return;
+		}
+
+		awards.Add(OnLevel(TrophyCatalog.ConsolationPrize, "1", $"{goal} taken after the duel was lost", level,
 			Color.Zeepkist.Medal.AuthorText));
 	}
 

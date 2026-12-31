@@ -93,6 +93,9 @@ public class DuelService : IDisposable
 
 	private float _reportedAt;
 
+	/// <summary>When the player stops waiting for the opponent's whole hunt.</summary>
+	private float _reportDueAt;
+
 	private DuelResult _result;
 
 	private List<DuelRival> _rivals = [];
@@ -104,7 +107,13 @@ public class DuelService : IDisposable
 
 	private float _sentAt;
 
+	/// <summary>The winner does not wait until the opponent is through with their last level.</summary>
+	private bool _skipsWait;
+
 	private DuelSocket _socket;
+
+	/// <summary>How it stood when the duel was decided. What the loser still takes does not change it.</summary>
+	private string _standing;
 
 	private float _tickAt;
 
@@ -165,6 +174,12 @@ public class DuelService : IDisposable
 
 	/// <summary>Whether the player is done and has nothing to do but wait for the opponent.</summary>
 	public bool IsWaiting => HoldsRecap && !_compared && Controls.Vote == null && (IsOnScreen || Spectator.IsLost);
+
+	/// <summary>Whether the player lost, but still has the level they are on.</summary>
+	public bool PlaysOn => Phase == DuelPhase.Decided && _run != null && _run.Ctx.DuelLost && !_run.Ctx.IsOver;
+
+	/// <summary>Whether the player waits for an opponent who lost, but still has the level they are on.</summary>
+	public bool RivalPlaysOn => Phase == DuelPhase.Decided && !_skipsWait && Opponent != null && !Opponent.Score.Over;
 
 	/// <summary>The hunt the duel is played as.</summary>
 	public Gamemode Gamemode =>
@@ -337,7 +352,20 @@ public class DuelService : IDisposable
 		}
 
 		_closesAt = null;
+
+		if (PlaysOn)
+		{
+			_run.EndEarly();
+			return;
+		}
+
 		AthRequests.Stop();
+	}
+
+	/// <summary>The winner goes to the recap while the opponent still plays their last level.</summary>
+	public void SkipWait()
+	{
+		_skipsWait = true;
 	}
 
 	/// <summary>Whether everyone agreed that the level is broken, so it is left as soon as the player gets to it.</summary>
@@ -419,6 +447,7 @@ public class DuelService : IDisposable
 		{
 			rival.Score = new DuelScore();
 			rival.Report = null;
+			rival.ReportIsFinal = false;
 			rival.HeardAt = Time.unscaledTime;
 		}
 
@@ -489,6 +518,7 @@ public class DuelService : IDisposable
 		_report = null;
 		_compared = false;
 		_beeped = null;
+		_skipsWait = false;
 		_brokenLevels.Clear();
 		Score = new DuelScore();
 		Note = null;
@@ -641,7 +671,8 @@ public class DuelService : IDisposable
 	{
 		report.PlayerName = rival.Name;
 		rival.Report = report;
-		Score.HasReports = _rivals.All(other => other.Gone || other.Report != null);
+		rival.ReportIsFinal = rival.Score.Over;
+		Score.HasReports = _rivals.All(other => other.Gone || other.ReportIsFinal);
 	}
 
 	private void Take(DuelRival rival, DuelScore score)
@@ -722,7 +753,9 @@ public class DuelService : IDisposable
 	/// <summary>The challenge's rules, or null when another version of ATH may mean others by them.</summary>
 	private RunSettings RulesOf(DuelMessage challenge)
 	{
-		return challenge.Version == MyPluginInfo.PLUGIN_VERSION ? _services.Gamemodes.ParseCode(challenge.RuleCode) : null;
+		bool fits = DuelVersion.Fits(MyPluginInfo.PLUGIN_VERSION, challenge.Version);
+
+		return fits ? _services.Gamemodes.ParseCode(challenge.RuleCode) : null;
 	}
 
 	private void OnHungUp(ulong from, DuelEnd reason)
@@ -954,10 +987,7 @@ public class DuelService : IDisposable
 		SendReport();
 		Controls.Tick();
 
-		foreach (DuelRival rival in _rivals.Where(IsSilent).ToList())
-		{
-			Drop(rival, "lost the connection");
-		}
+		DropSilent();
 
 		if (ReadyCheck.IsOpen && Opponent == null)
 		{
@@ -984,15 +1014,13 @@ public class DuelService : IDisposable
 			return;
 		}
 
+		// Before the countdown can begin, so the others hear of the press even when it starts the countdown.
+		ShareReadiness();
+
 		bool through = ReadyCheck.Tick(_rivals);
 
 		Beep();
-
-		if (Score.Readiness != ReadyCheck.Readiness)
-		{
-			Score.Readiness = ReadyCheck.Readiness;
-			SendScore(true);
-		}
+		ShareReadiness();
 
 		if (!through)
 		{
@@ -1000,6 +1028,17 @@ public class DuelService : IDisposable
 		}
 
 		_services.Loading.Go();
+	}
+
+	private void ShareReadiness()
+	{
+		if (Score.Readiness == ReadyCheck.Readiness)
+		{
+			return;
+		}
+
+		Score.Readiness = ReadyCheck.Readiness;
+		SendScore(true);
 	}
 
 	private void Beep()
@@ -1019,6 +1058,14 @@ public class DuelService : IDisposable
 		Outcome = "The duel did not start.";
 		AthRequests.Stop();
 		Leave(DuelEnd.Finished);
+	}
+
+	private void DropSilent()
+	{
+		foreach (DuelRival rival in _rivals.Where(IsSilent).ToList())
+		{
+			Drop(rival, "lost the connection");
+		}
 	}
 
 	private static bool IsSilent(DuelRival rival)
@@ -1072,13 +1119,15 @@ public class DuelService : IDisposable
 	}
 
 	/// <summary>
-	///     Says how it went. A hunt still on ends right away, so nobody waits for the recap of both. Without anyone else left
-	///     it only does unless the player says no.
+	///     Says how it went. Who lost may keep the level they are on, any other hunt still on ends right away. Without anyone
+	///     else left it only does unless the player says no.
 	/// </summary>
 	private void Decide(DuelResult result)
 	{
 		MoveTo(DuelPhase.Decided);
 		_result = result;
+		_standing = Standing();
+		_reportDueAt = Time.unscaledTime + _reportWaitSeconds;
 		Controls.Reset();
 		Logger.LogInfo($"DuelService: {result} with {Score.Targets} targets after {Score.SpentMs} ms.");
 
@@ -1103,13 +1152,22 @@ public class DuelService : IDisposable
 			return;
 		}
 
-		if (Opponent != null)
+		if (Opponent == null)
+		{
+			_closesAt = Time.unscaledTime + _closeSeconds;
+			return;
+		}
+
+		if (result != DuelResult.Lost || !_run.KeepLevel())
 		{
 			_run.EndEarly();
 			return;
 		}
 
 		_closesAt = Time.unscaledTime + _closeSeconds;
+
+		// The hunt as it stands, for a winner who does not wait. The whole one follows once it is over.
+		Send(new DuelMessage { Kind = DuelMessageKind.Report, Report = RunArchive.RecordOf(_run) });
 	}
 
 	/// <summary>"You 7 - Akane 10".</summary>
@@ -1120,6 +1178,8 @@ public class DuelService : IDisposable
 
 	private void TickDecided()
 	{
+		DropSilent();
+
 		if (HoldsRecap)
 		{
 			TickComparison();
@@ -1135,6 +1195,12 @@ public class DuelService : IDisposable
 	{
 		if (Spectator.IsTravelling)
 		{
+			return;
+		}
+
+		if (RivalPlaysOn)
+		{
+			_reportDueAt = Time.unscaledTime + _reportWaitSeconds;
 			return;
 		}
 
@@ -1155,15 +1221,16 @@ public class DuelService : IDisposable
 	private void Compare()
 	{
 		RunRecord theirs = Opponent.Report;
+		bool waits = !Opponent.ReportIsFinal && !_skipsWait && Time.unscaledTime < _reportDueAt;
 
-		if (_report != null && theirs != null)
+		if (_report != null && theirs != null && !waits)
 		{
 			_compared = true;
-			_services.DuelRecap.Show(new DuelRecapView(_result, Standing(), _report, theirs));
+			_services.DuelRecap.Show(new DuelRecapView(_result, _standing, _report, theirs));
 			return;
 		}
 
-		if (Time.unscaledTime - _phaseAt < _reportWaitSeconds)
+		if (Time.unscaledTime < _reportDueAt)
 		{
 			return;
 		}
@@ -1223,6 +1290,13 @@ public class DuelService : IDisposable
 
 		if (_closesAt == null || Time.unscaledTime < _closesAt)
 		{
+			return;
+		}
+
+		if (PlaysOn)
+		{
+			_closesAt = null;
+			_run.EndAfterAttempt();
 			return;
 		}
 
