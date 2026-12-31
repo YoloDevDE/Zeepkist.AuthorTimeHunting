@@ -138,6 +138,12 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 
 	private void DrawButtons(ImGui gui, ImRect row, DuelWaitView view)
 	{
+		if (view.WatchesIn != null)
+		{
+			DrawWatch(gui, row);
+			return;
+		}
+
 		ImRect leave = view.CanSpectate ? UiWidgets.Column(gui, row, 0, 2) : row;
 
 		if (view.CanSpectate && UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Eye, "Spectate",
@@ -160,6 +166,23 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		}
 
 		Act(duel.LeaveWait);
+	}
+
+	/// <summary>The player is about to go back to the host's lobby: not at all, or right now.</summary>
+	private void DrawWatch(ImGui gui, ImRect row)
+	{
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Cross, "Stay Here", Color.Style.Action.Stop))
+		{
+			Act(duel.StayAway);
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Eye, "Watch Now", Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		Act(duel.Spectate);
 	}
 
 	private void DrawSkip(ImGui gui, ImRect rect)

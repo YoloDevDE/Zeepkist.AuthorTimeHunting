@@ -3,7 +3,7 @@ namespace AuthorTimeHunting.Duel;
 /// <summary>How far a player is in the ready check before a duel's hunts start.</summary>
 public enum DuelReadiness
 {
-	/// <summary>Reading, or the first level is still being downloaded.</summary>
+	/// <summary>The first level is still being downloaded.</summary>
 	NotReady,
 
 	Ready,

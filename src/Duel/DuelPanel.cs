@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -9,15 +6,14 @@ using Imui.Controls;
 using Imui.Core;
 using Imui.Style;
 using UnityEngine;
-using ZeepkistClient;
 using ZeepSDK.UI;
 using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Duel;
 
 /// <summary>
-///     The window around a duel: the challenger waits for an opponent and picks them, the challenged player sees the rules
-///     and says yes or no, and after the duel it counts down to what happens next.
+///     The window around a duel: it leads back to the duel lobby's screen while that is closed, holds what the players ask each
+///     other, and counts down to what happens after the duel.
 /// </summary>
 public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 {
@@ -33,9 +29,6 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 
 	/// <summary>The rows the window is tall before it has measured what it holds.</summary>
 	private const float _fallbackRows = 8f;
-
-	/// <summary>Name, Challenge.</summary>
-	private static readonly float[] _playerColumns = [0.6f, 0.4f];
 
 	private float _contentHeight;
 
@@ -111,7 +104,7 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		duel.Controls.TakeBack();
 		duel.Controls.Answer(false);
 
-		if (_view.IsBefore)
+		if (duel.IsBefore)
 		{
 			duel.Cancel();
 			return;
@@ -204,14 +197,8 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 
 		switch (_view.Phase)
 		{
-			case DuelPhase.Choosing:
-				DrawPlayers(gui);
-				break;
-			case DuelPhase.Asked:
-				DrawChallenge(gui);
-				break;
-			case DuelPhase.Waiting or DuelPhase.Accepted:
-				DrawWaiting(gui);
+			case DuelPhase.Hosting or DuelPhase.Invited or DuelPhase.Waiting or DuelPhase.Accepted:
+				DrawLobby(gui);
 				break;
 			case DuelPhase.Decided when _view.PlaysOn:
 				DrawAfter(gui,
@@ -222,7 +209,7 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 				DrawAfter(gui, $"Your hunt ends in {_view.ClosesIn}s.", "Keep Hunting", "End Hunt");
 				break;
 			case DuelPhase.Returning:
-				DrawAfter(gui, $"Back to the lobby you met in in {_view.ClosesIn}s.", "Stay Here", "Go Now");
+				DrawAfter(gui, $"Back to the duel lobby in {_view.ClosesIn}s.", "Stay Here", "Go Now");
 				break;
 		}
 
@@ -297,125 +284,19 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 			Color.Style.Text.Muted);
 	}
 
-	private void DrawPlayers(ImGui gui)
+	/// <summary>The duel lobby's screen is closed, so the player can drive meanwhile. This leads back to it.</summary>
+	private void DrawLobby(ImGui gui)
 	{
-		List<ZeepkistNetworkPlayer> others = (ZeepkistNetwork.PlayerList ?? []).Where(player => !player.IsLocal).ToList();
-
-		gui.Separator("WHO DO YOU CHALLENGE?".AsSpan());
-		DrawNote(gui);
-
-		if (others.Count == 0)
-		{
-			UiText.Paragraph(gui, "Waiting for your opponent.", Color.Style.Text.Strong);
-			UiText.Paragraph(gui, "Send them the room ID. Once they are in this lobby, you challenge them here.",
-				Color.Style.Text.Muted);
-		}
-
-		foreach (ZeepkistNetworkPlayer player in others)
-		{
-			DrawPlayer(gui, UiMetrics.ButtonRow(gui), player);
-		}
-
+		gui.Separator("DUEL LOBBY".AsSpan());
+		UiText.Paragraph(gui, _view.LobbyStatus, Color.Style.Text.Strong);
 		gui.AddSpacing(UiMetrics.Gap(gui));
 
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		DrawCancel(gui, UiWidgets.Column(gui, row, 0, 2));
-		DrawCopy(gui, UiWidgets.Column(gui, row, 1, 2));
-	}
-
-	/// <summary>Why nothing came of the last challenge.</summary>
-	private void DrawNote(ImGui gui)
-	{
-		if (_view.Note == null)
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.People, "Open", Color.Style.Action.Resume))
 		{
 			return;
 		}
 
-		UiText.Paragraph(gui, _view.Note, Color.Style.Status.Warning);
-		gui.AddSpacing(UiMetrics.Gap(gui));
-	}
-
-	/// <summary>The ID itself stays off the screen, as a stream would show it to everyone.</summary>
-	private static void DrawCopy(ImGui gui, ImRect rect)
-	{
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Copy, "Copy Room ID", Color.Style.Action.Skip))
-		{
-			return;
-		}
-
-		GUIUtility.systemCopyBuffer = GameStateObserver.LobbyId;
-		FrogNotification.Success("Room ID copied");
-	}
-
-	private void DrawPlayer(ImGui gui, ImRect row, ZeepkistNetworkPlayer player)
-	{
-		UiText.Left(gui, player.GetTaggedUsername(), UiText.Default(gui), UiWidgets.Cell(row, _playerColumns, 0));
-
-		// The list is still being drawn once someone in it is challenged.
-		if (!UiWidgets.IconButton(gui, UiWidgets.Cell(row, _playerColumns, 1), UiIcon.People, "Challenge",
-			    Color.Style.Action.Resume) || duel.Phase != DuelPhase.Choosing)
-		{
-			return;
-		}
-
-		duel.Challenge(player);
-	}
-
-	private void DrawWaiting(ImGui gui)
-	{
-		gui.Separator("DUEL".AsSpan());
-		UiText.Paragraph(gui, WaitingText(),
-			UiText.Default(gui));
-		gui.AddSpacing(UiMetrics.Gap(gui));
-		DrawCancel(gui, UiMetrics.ButtonRow(gui));
-	}
-
-	private string WaitingText()
-	{
-		if (_view.Phase == DuelPhase.Accepted)
-		{
-			return $"Connecting to {_view.Rival}...";
-		}
-
-		return $"Waiting for {_view.Rival} to answer...";
-	}
-
-	private void DrawCancel(ImGui gui, ImRect rect)
-	{
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Cross, "Cancel Duel", Color.Style.Action.Stop))
-		{
-			return;
-		}
-
-		Act(duel.Cancel);
-	}
-
-	private void DrawChallenge(ImGui gui)
-	{
-		gui.Separator("DUEL".AsSpan());
-		UiText.Paragraph(gui, $"{_view.Rival} challenges you!", Color.Style.Text.Strong);
-		DrawRules(gui, _view.Rules);
-		UiText.Paragraph(gui, "Same levels, each of you in a lobby of your own.", Color.Style.Text.Muted);
-		UiText.Paragraph(gui, "You can also type /ath duel accept in the chat.", Color.Style.Text.Muted);
-		gui.AddSpacing(UiMetrics.Gap(gui));
-
-		ImRect row = UiMetrics.ButtonRow(gui);
-		bool declined = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Cross, "Decline",
-			Color.Style.Action.Stop);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Check, "Accept", Color.Style.Action.Resume))
-		{
-			Act(duel.Accept);
-			return;
-		}
-
-		if (!declined)
-		{
-			return;
-		}
-
-		Act(duel.Decline);
+		Act(() => duel.IsLobbyHidden = false);
 	}
 
 	/// <summary>How the duel went and what happens when the time is up, with a button against it and one for right now.</summary>
@@ -460,28 +341,5 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 
 		UiText.Paragraph(gui, OwnsController ? "B: to the pause menu" : "Pause the game to use this window.",
 			Color.Style.Text.Muted);
-	}
-
-	private static void DrawRules(ImGui gui, RunSettings rules)
-	{
-		UiWidgets.BeginLines(gui);
-		UiWidgets.Line(gui, "Target", rules.GoalName, Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Ends After", EndOf(rules), Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Time", rules.Timed ? GamemodeRules.Span(rules.DurationMs) : "No Limit", Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Lives", rules.LifeCount > 0 ? rules.LifeCount.ToString() : "-", Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Time per Level", rules.LevelLimitMinutes > 0 ? $"{rules.LevelLimitMinutes} min" : "No Limit",
-			Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Cards", rules.DealsCards ? "Yes" : "No", Color.Style.Text.Strong);
-		gui.EndTable();
-	}
-
-	private static string EndOf(RunSettings rules)
-	{
-		if (rules.EndTargets > 0)
-		{
-			return $"{rules.EndTargets} medals";
-		}
-
-		return rules.EndLevels > 0 ? $"{rules.EndLevels} levels" : "The time";
 	}
 }

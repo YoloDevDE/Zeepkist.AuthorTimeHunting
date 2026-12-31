@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using AuthorTimeHunting.Gamemodes;
 
 namespace AuthorTimeHunting.Duel;
 
@@ -29,18 +28,17 @@ public class DuelView
 	/// <summary>Whether the player lost, but still has the level they are on.</summary>
 	public bool PlaysOn { get; set; }
 
-	/// <summary>Why nothing came of the last challenge, or null.</summary>
-	public string Note { get; set; }
-
 	/// <summary>The seconds until the hunt ends or the player goes back, or null while nothing is about to happen.</summary>
 	public int? ClosesIn { get; set; }
 
-	public RunSettings Rules { get; set; }
+	/// <summary>The duel lobby's screen is closed, and the window leads back to it.</summary>
+	public bool IsLobbyHidden { get; set; }
 
-	public bool IsBefore => Phase is DuelPhase.Choosing or DuelPhase.Waiting or DuelPhase.Asked or DuelPhase.Accepted;
+	/// <summary>What the closed screen says right now.</summary>
+	public string LobbyStatus { get; set; }
 
 	/// <summary>Whether there is a button to press. During a break both agreed on, the pause menu has the only one.</summary>
-	public bool Asks => IsBefore || ClosesIn != null || Vote != null;
+	public bool Asks => IsLobbyHidden || ClosesIn != null || Vote != null;
 
 	public static DuelView Of(DuelService duel)
 	{
@@ -55,9 +53,9 @@ public class DuelView
 			Gone = duel.Rivals.Where(rival => rival.Gone).Select(rival => rival.Name).ToList(),
 			Outcome = duel.Outcome,
 			PlaysOn = duel.PlaysOn,
-			Note = duel.Note,
 			ClosesIn = duel.ClosesIn,
-			Rules = duel.Rules
+			IsLobbyHidden = duel.IsBefore && duel.IsLobbyHidden,
+			LobbyStatus = duel.IsBefore ? DuelLobbyView.StatusOf(duel) : null
 		};
 	}
 }

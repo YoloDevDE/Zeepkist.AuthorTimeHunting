@@ -1197,7 +1197,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		if (ReadyCheck != null)
 		{
-			DrawReady(gui, row, ReadyCheck);
+			DrawReady(gui, row, ReadyCheck.Countdown);
 			return;
 		}
 
@@ -1216,18 +1216,12 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		Start("Start was pressed");
 	}
 
-	/// <summary>In a duel the hunt starts for everyone at once, so the button only says that the player is ready.</summary>
-	private static void DrawReady(ImGui gui, ImRect row, DuelReadyCheck check)
+	/// <summary>In a duel the hunt starts for everyone at once and by itself, so the button only says how far it is.</summary>
+	private static void DrawReady(ImGui gui, ImRect row, int? countdown)
 	{
-		string label = check.LabelFor(Plugin.Instance.Services.Duel.Rivals);
+		string label = countdown == null ? "Waiting for both of you" : $"Starting in {countdown}";
 
-		if (!UiWidgets.IconButton(gui, row, check.Asks ? UiIcon.Check : UiIcon.Hourglass, label,
-			    Color.Style.Action.Resume, check.Asks || check.Countdown != null))
-		{
-			return;
-		}
-
-		check.Press();
+		UiWidgets.IconButton(gui, row, UiIcon.Hourglass, label, Color.Style.Action.Resume, false);
 	}
 
 	/// <summary>A button's label with the seconds Autostart has left while it counts down: "Start (12)".</summary>

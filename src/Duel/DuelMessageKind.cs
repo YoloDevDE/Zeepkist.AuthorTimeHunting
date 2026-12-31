@@ -22,5 +22,14 @@ public enum DuelMessageKind
 	Card,
 
 	/// <summary>The player's whole hunt once it is over, for the recap of both.</summary>
-	Report
+	Report,
+
+	/// <summary>The host of a lobby invites everyone in it to a duel.</summary>
+	Invite,
+
+	/// <summary>How far an invited player is.</summary>
+	InviteAnswer,
+
+	/// <summary>The invitation no longer stands: the duel is on with someone else, or called off.</summary>
+	InviteOver
 }

@@ -5,16 +5,16 @@ public enum DuelPhase
 {
 	Idle,
 
-	/// <summary>The player picks whom to challenge.</summary>
-	Choosing,
+	/// <summary>The player hosts a duel lobby and waits for someone to pick as the opponent.</summary>
+	Hosting,
 
-	/// <summary>The challenge is out, or its levels are still being drawn.</summary>
+	/// <summary>The host picked an opponent and the challenge is out, or its levels are still being drawn.</summary>
 	Waiting,
 
-	/// <summary>Someone challenged the player, who has not answered yet.</summary>
-	Asked,
+	/// <summary>The lobby's host invites to a duel, and the player reads it or is ready.</summary>
+	Invited,
 
-	/// <summary>The player said yes, and that is on its way.</summary>
+	/// <summary>The host picked the player, and the answer is on its way.</summary>
 	Accepted,
 
 	/// <summary>Both said yes. The host of a lobby of two waits for the other one to leave it.</summary>

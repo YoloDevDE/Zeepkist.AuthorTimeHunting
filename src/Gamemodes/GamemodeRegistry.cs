@@ -393,8 +393,8 @@ public class GamemodeRegistry
 				new Gamemode("duel", "Test Duel", "TestDuel",
 					"One against one: the first to **5** **author medals|author** wins, or who has more after **15 min|time**. "
 					+ "You have **3** lives, and a skip costs one, never time. Take the medal and the next level comes by "
-					+ "itself. The clock runs on at the finish.\n-# Outside a lobby ATH opens "
-					+ "a private one, where you wait for your opponent. Once they accept, ATH splits the lobby.",
+					+ "itself. The clock runs on at the finish.\n-# Everyone with ATH in the lobby you host is invited, and you "
+					+ "start with who is ready. Outside a lobby ATH opens a private one.",
 					"First to 5, on the same levels.", UiIcon.People, settings),
 				new Gamemode("roguelike-duel", "Roguelike Duel", "RoguelikeDuel",
 					"Roguelike against someone: **3** lives, **5 min|time** per level, first to **5** **author medals|author**. Take "

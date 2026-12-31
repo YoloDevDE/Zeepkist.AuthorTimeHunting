@@ -13,10 +13,10 @@ public class DuelMessage
 
 	public DuelMessageKind Kind { get; set; }
 
-	/// <summary>A challenge only: the ATH it comes from. Another version may read the rules differently.</summary>
+	/// <summary>An invitation or a challenge: the ATH it comes from. Another version may read the rules differently.</summary>
 	public string Version { get; set; }
 
-	/// <summary>A challenge only.</summary>
+	/// <summary>An invitation or a challenge.</summary>
 	public string RuleCode { get; set; }
 
 	/// <summary>A challenge, or the question for a restart: the levels everyone plays, in their order.</summary>
@@ -28,8 +28,11 @@ public class DuelMessage
 	/// <summary>What a question or its answer is about.</summary>
 	public DuelAsk Ask { get; set; }
 
-	/// <summary>An answer only.</summary>
+	/// <summary>An answer, or the end of an invitation: whether the duel is on.</summary>
 	public bool Agrees { get; set; }
+
+	/// <summary>The answer to an invitation only.</summary>
+	public DuelGuestState State { get; set; }
 
 	/// <summary>A thrown card only: its id.</summary>
 	public string Card { get; set; }

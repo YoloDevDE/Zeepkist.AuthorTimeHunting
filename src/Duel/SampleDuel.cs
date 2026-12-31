@@ -100,6 +100,42 @@ public class SampleDuel
 		};
 	}
 
+	/// <summary>A duel lobby as its host sees it, with a player in every state.</summary>
+	public static DuelLobbyView HostLobby(RunSettings rules)
+	{
+		return new DuelLobbyView
+		{
+			IsHost = true,
+			Headline = "Who do you play against?",
+			Rules = rules,
+			RuleCode = Plugin.Instance.Services.Gamemodes.CodeOf(rules),
+			Status = "Pick your opponent, 1 player is ready.",
+			Guests =
+			[
+				Guest(Opponent, DuelGuestState.Ready), Guest("Someone New", DuelGuestState.Reading),
+				Guest("A Hunter", DuelGuestState.Busy), Guest("Early Bird", DuelGuestState.Connecting),
+				Guest("Old Friend", DuelGuestState.OtherVersion), Guest("Just Racing", DuelGuestState.NoAth)
+			]
+		};
+	}
+
+	/// <summary>The same for a player who is invited.</summary>
+	public static DuelLobbyView GuestLobby(RunSettings rules)
+	{
+		return new DuelLobbyView
+		{
+			Headline = $"{Opponent} wants a duel",
+			Rules = rules,
+			RuleCode = Plugin.Instance.Services.Gamemodes.CodeOf(rules),
+			Status = $"{Opponent} is looking for an opponent."
+		};
+	}
+
+	private static DuelLobbyGuest Guest(string name, DuelGuestState state)
+	{
+		return new DuelLobbyGuest(new DuelRival(0UL, name, OpponentColor)) { Answer = state };
+	}
+
 	/// <summary>The recap of both, the player ahead.</summary>
 	public static DuelRecapView Recap()
 	{

@@ -90,6 +90,13 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 		return null;
 	}
 
+	/// <summary>Says it now, or as soon as they are reached, and again on every new connection.</summary>
+	public void Say(int port, DuelMessage message)
+	{
+		Call(port, message);
+		Send(message);
+	}
+
 	public void Send(DuelMessage message)
 	{
 		if (!IsReached)

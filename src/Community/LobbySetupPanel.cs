@@ -59,6 +59,9 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	/// <summary>Whether the question about a new lobby is up, instead of the setup.</summary>
 	private bool _offeringNewLobby;
 
+	/// <summary>Whether the new lobby is for a duel, not for a multiplayer hunt.</summary>
+	private bool _offersDuel;
+
 	private bool _settingUp;
 
 	public bool Visible => _settingUp || _offeringNewLobby || IsGuest;
@@ -126,9 +129,10 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	}
 
 	/// <summary>Asks whether to leave the lobby someone else hosts for a new one.</summary>
-	public void OfferNewLobby()
+	public void OfferNewLobby(bool duel)
 	{
 		_offeringNewLobby = true;
+		_offersDuel = duel;
 	}
 
 	public void Hide()
@@ -401,10 +405,22 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		}
 	}
 
+	private void OpenNewLobby()
+	{
+		if (_offersDuel)
+		{
+			AthRequests.OpenDuelLobby();
+			return;
+		}
+
+		AthRequests.OpenCommunityLobby();
+	}
+
 	private void DrawNewLobbyQuestion(ImGui gui)
 	{
-		gui.Text("Someone else hosts this lobby, so ATH cannot run a Community Medal Hunt in it.".AsSpan(),
-			UiText.Default(gui), true);
+		string hunt = _offersDuel ? "start a duel" : "run a Community Medal Hunt";
+
+		gui.Text($"Someone else hosts this lobby, so ATH cannot {hunt} in it.".AsSpan(), UiText.Default(gui), true);
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect lobby = UiWidgets.Column(gui, row, 0, 2);
 
@@ -412,7 +428,7 @@ public class LobbySetupPanel : IZeepGUIDrawer
 			    () => UiWidgets.IconButton(gui, lobby, UiIcon.People, "New lobby", Color.Style.Action.Resume)))
 		{
 			_offeringNewLobby = false;
-			AthRequests.OpenCommunityLobby();
+			OpenNewLobby();
 		}
 
 		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Back, "Cancel", Color.Style.Action.Skip))

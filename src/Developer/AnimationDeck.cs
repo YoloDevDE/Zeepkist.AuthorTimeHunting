@@ -80,7 +80,8 @@ public class AnimationDeck
 	/// <summary>Whether what plays covers the screen, so the buttons have to make room.</summary>
 	public bool CoversScreen => _covered || _services.Recap.Visible || _services.LevelSummary.Visible
 	                            || _services.CardPick.Visible || _services.ResumePrompt.Visible
-	                            || _services.Overhaul.Visible || _services.DuelWait.Visible || _services.DuelRecap.Visible;
+	                            || _services.Overhaul.Visible || _services.DuelWait.Visible || _services.DuelRecap.Visible
+	                            || _services.DuelLobby.Visible;
 
 	private AdjustUiRun Sample => _services.AdjustUi.Sample;
 
@@ -110,6 +111,7 @@ public class AnimationDeck
 		_services.ResumePrompt.Hide();
 		_services.DuelPanel.Preview = null;
 		_services.DuelWait.Preview = null;
+		_services.DuelLobby.Preview = null;
 		_services.DuelRecap.Hide();
 		ShowsTeamPanel = false;
 		ShowsDuelProgress = false;
@@ -284,8 +286,15 @@ public class AnimationDeck
 	{
 		return
 		[
-			DuelWindow(UiIcon.Lightning, "Duel Challenge", () => new DuelView { Phase = DuelPhase.Asked, Rules = DuelRules() }),
-			DuelWindow(UiIcon.Hourglass, "Duel Waiting", () => new DuelView { Phase = DuelPhase.Waiting }),
+			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.People, "Duel Lobby (Host)",
+				() => _services.DuelLobby.Preview = SampleDuel.HostLobby(TestDuelRules())),
+			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Lightning, "Duel Lobby (Guest)",
+				() => _services.DuelLobby.Preview = SampleDuel.GuestLobby(TestDuelRules())),
+			DuelWindow(UiIcon.Hourglass, "Duel Lobby Closed",
+				() => new DuelView
+				{
+					Phase = DuelPhase.Hosting, IsLobbyHidden = true, LobbyStatus = "Pick your opponent, 1 player is ready."
+				}),
 			DuelWindow(UiIcon.Info, "Duel Request",
 				() => new DuelView { Vote = new DuelVote(DuelAsk.Pause, false), VoteLeft = 25 }),
 			DuelWindow(UiIcon.PaperPlane, "Your Request",
@@ -493,6 +502,11 @@ public class AnimationDeck
 
 		await Task.Delay(_pickedMilliseconds);
 		_services.CardPick.Hide();
+	}
+
+	private RunSettings TestDuelRules()
+	{
+		return RulesOf("duel");
 	}
 
 	private RunSettings DuelRules()

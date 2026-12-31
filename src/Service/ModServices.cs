@@ -81,6 +81,7 @@ public class ModServices
 		DuelPanel = new DuelPanel(Duel);
 		DuelBar = new DuelBar(Duel);
 		DuelWait = new DuelWaitOverlay(Duel);
+		DuelLobby = new DuelLobbyOverlay(Duel);
 		DuelRecap = new DuelRecapOverlay(Medals, Recap);
 		Finishes = new FinishWatch(Watch);
 		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Snipes, Medals);
@@ -91,7 +92,7 @@ public class ModServices
 			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate, AnimationTest,
 			QuickEdit,
 			LevelSummary,
-			DuelWait, DuelRecap,
+			DuelLobby, DuelWait, DuelRecap,
 			Recap,
 			CardPick, Break, PauseRules, Menu,
 			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Overhaul, DevOverlay, TrophyDebug
@@ -141,6 +142,9 @@ public class ModServices
 
 	/// <summary>The screen for who is done first in the duel.</summary>
 	public DuelWaitOverlay DuelWait { get; }
+
+	/// <summary>The lobby a duel is hosted in, for its host and everyone invited.</summary>
+	public DuelLobbyOverlay DuelLobby { get; }
 
 	/// <summary>The recap of both players of the duel.</summary>
 	public DuelRecapOverlay DuelRecap { get; }
@@ -247,7 +251,7 @@ public class ModServices
 	public bool KeepsPauseMenuShut =>
 		!UiSwitch.Hidden && (Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
 		                     || Overhaul.Visible || CardPick.Visible || DuelPanel.OwnsController
-		                     || DuelWait.Visible || DuelRecap.Visible);
+		                     || DuelLobby.Visible || DuelWait.Visible || DuelRecap.Visible);
 
 	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
 

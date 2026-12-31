@@ -6,8 +6,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.Duel;
 
 /// <summary>
-///     Starts the hunts of a duel together: a short countdown once every player is ready and has the first level, or once
-///     the check has been open long enough.
+///     Starts the hunts of a duel together: a short countdown once every player has the first level, or once the check has
+///     been open long enough. Nobody has to press anything, as everyone said in the duel lobby that they are ready.
 /// </summary>
 public class DuelReadyCheck
 {
@@ -18,8 +18,6 @@ public class DuelReadyCheck
 	private float? _lapsesAt;
 
 	private bool _levelIsHere;
-
-	private bool _pressed;
 
 	private float? _startsAt;
 
@@ -33,17 +31,14 @@ public class DuelReadyCheck
 				return DuelReadiness.Starting;
 			}
 
-			return _pressed && _levelIsHere ? DuelReadiness.Ready : DuelReadiness.NotReady;
+			return _levelIsHere ? DuelReadiness.Ready : DuelReadiness.NotReady;
 		}
 	}
 
-	/// <summary>Whether the players are still asked.</summary>
+	/// <summary>Whether somebody is still waited for.</summary>
 	public bool IsOpen => _lapsesAt != null && !IsThrough;
 
 	public bool IsThrough { get; private set; }
-
-	/// <summary>Whether there is still a button to press.</summary>
-	public bool Asks => !_pressed && _startsAt == null;
 
 	/// <summary>The seconds until the hunt starts, or null before the countdown.</summary>
 	public int? Countdown => _startsAt == null ? null : SecondsTo(_startsAt.Value);
@@ -53,13 +48,7 @@ public class DuelReadyCheck
 		_lapsesAt = null;
 		_startsAt = null;
 		_levelIsHere = false;
-		_pressed = false;
 		IsThrough = false;
-	}
-
-	public void Press()
-	{
-		_pressed = true;
 	}
 
 	/// <summary>The first level is downloaded, so nothing keeps the player's hunt from starting.</summary>
@@ -88,16 +77,7 @@ public class DuelReadyCheck
 		return IsThrough;
 	}
 
-	/// <summary>What the button says: "Ready 1/2".</summary>
-	public string LabelFor(IReadOnlyList<DuelRival> rivals)
-	{
-		List<DuelRival> others = rivals.Where(rival => !rival.Gone).ToList();
-		int ready = others.Count(rival => rival.Score.Readiness != DuelReadiness.NotReady) + (_pressed ? 1 : 0);
-
-		return $"Ready {ready}/{others.Count + 1}";
-	}
-
-	/// <summary>Who is waited for: "Akane is not ready yet. The duel starts by itself in 1:42".</summary>
+	/// <summary>Who is waited for: "Akane still loads the level. The duel starts in 1:42 at the latest".</summary>
 	public string Status(IReadOnlyList<DuelRival> rivals)
 	{
 		if (_startsAt != null)
@@ -108,12 +88,12 @@ public class DuelReadyCheck
 		string players = string.Join(", ", rivals.Where(rival => !rival.Gone).Select(StatusOf));
 		int left = _lapsesAt == null ? (int)_mostSeconds : SecondsTo(_lapsesAt.Value);
 
-		return $"{players}. The duel starts by itself in {TimeFormatter.FormatDuration(left * 1000)}";
+		return $"{players}. The duel starts in {TimeFormatter.FormatDuration(left * 1000)} at the latest";
 	}
 
 	private static string StatusOf(DuelRival rival)
 	{
-		return rival.Score.Readiness == DuelReadiness.NotReady ? $"{rival.Name} is not ready yet" : $"{rival.Name} is ready";
+		return rival.Score.Readiness == DuelReadiness.NotReady ? $"{rival.Name} still loads the level" : $"{rival.Name} is ready";
 	}
 
 	private bool CanStart(IReadOnlyList<DuelRival> rivals)
@@ -123,12 +103,13 @@ public class DuelReadyCheck
 			return false;
 		}
 
-		if (Time.unscaledTime >= _lapsesAt || rivals.Any(rival => rival.Score.Readiness == DuelReadiness.Starting))
+		if (rivals.Any(rival => rival.Score.Readiness == DuelReadiness.Starting)
+		    || rivals.All(rival => rival.Gone || rival.Score.Readiness == DuelReadiness.Ready))
 		{
 			return true;
 		}
 
-		return _pressed && rivals.All(rival => rival.Gone || rival.Score.Readiness == DuelReadiness.Ready);
+		return Time.unscaledTime >= _lapsesAt;
 	}
 
 	private static int SecondsTo(float moment)

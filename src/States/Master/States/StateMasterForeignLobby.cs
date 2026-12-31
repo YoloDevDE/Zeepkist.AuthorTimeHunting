@@ -71,7 +71,7 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		if (!GameStateObserver.IsLobbyHost)
 		{
 			AthMaster.Services.CloseMenus();
-			AthMaster.Services.LobbySetup.OfferNewLobby();
+			AthMaster.Services.LobbySetup.OfferNewLobby(false);
 			return;
 		}
 
