@@ -9,6 +9,8 @@ namespace AuthorTimeHunting.States;
 /// </summary>
 public abstract class StateMachineBase
 {
+	private bool _stopped;
+
 	public StateBase CurrentState { get; private set; }
 
 	/// <summary>
@@ -36,6 +38,13 @@ public abstract class StateMachineBase
 		if (nextState == null)
 		{
 			throw new ArgumentNullException(nameof(nextState));
+		}
+
+		// A state may still be waiting for the server when its machine is torn down, and must not go on afterwards.
+		if (_stopped)
+		{
+			Logger.LogDebug($"StateMachine: Already stopped, not entering {nextState.GetType().Name}");
+			return;
 		}
 
 		Logger.LogDebug(
@@ -100,6 +109,7 @@ public abstract class StateMachineBase
 		}
 		finally
 		{
+			_stopped = true;
 			Logger.LogDebug("StateMachine: Disposal complete");
 		}
 	}

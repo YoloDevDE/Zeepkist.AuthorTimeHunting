@@ -67,6 +67,7 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		}
 
 		OnlineZeeplevel firstLevel = await DrawFirstLevel(stopped);
+		stopped.ThrowIfCancellationRequested();
 
 		if (firstLevel == null)
 		{
@@ -141,11 +142,16 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		try
 		{
 			OnlineZeeplevel level = await AthController.DrawNextLevelAsync();
+			stopped.ThrowIfCancellationRequested();
 			List<OnlineZeeplevel> levels = PlayedBefore(level);
 
 			levels.Add(level);
 			await PlaylistService.StartPlaylist(levels);
 			return level;
+		}
+		catch (OperationCanceledException) when (stopped.IsCancellationRequested)
+		{
+			throw;
 		}
 		catch (Exception ex)
 		{

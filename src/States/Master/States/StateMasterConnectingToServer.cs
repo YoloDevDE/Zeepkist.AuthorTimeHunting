@@ -132,13 +132,22 @@ public class StateMasterConnectingToServer : MasterState
 		SceneManager.LoadScene(_onlineLobbyScene);
 	}
 
+	/// <summary>
+	///     After a lobby the game may be back on the lobby server before anyone sees it disconnected, so being out of the
+	///     lobby is enough there.
+	/// </summary>
+	private static bool IsDisconnected(bool leftLobby)
+	{
+		return !ZeepkistNetwork.IsConnected || (leftLobby && !GameStateObserver.IsInOnlineLobby);
+	}
+
 	private async Task<bool> Connect()
 	{
 		bool leftLobby = GameStateObserver.IsInOnlineLobby;
 
 		ZeepkistNetwork.Disconnect(_reason);
 
-		if (!await Wait.UntilAsync(() => !ZeepkistNetwork.IsConnected, _timeout, _cts.Token))
+		if (!await Wait.UntilAsync(() => IsDisconnected(leftLobby), _timeout, _cts.Token))
 		{
 			return false;
 		}

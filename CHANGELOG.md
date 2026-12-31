@@ -206,6 +206,8 @@ headings, lead with the big one, keep the internals out of it.
 - Typing in the chat or a text field no longer opens the HUD Editor.
 - Multiplayer: stopping the hunt early now shows the recap and saves your run, for everyone with ATH.
 - Stopping a hunt no longer tells you to hold the button you just held.
+- Canceling a hunt while it starts no longer sends you to its first level anyway.
+- Starting a hunt from another lobby no longer fails with "Could not reach the lobby server".
 - Multiplayer: the Level Summary comes up after every level, also when you respawn right before it ends.
 - Multiplayer: the Level Summary, the recap and the history count the skips, and you hear them like in singleplayer.
 - Multiplayer: your first attempt on a level counts as one, not as two.
