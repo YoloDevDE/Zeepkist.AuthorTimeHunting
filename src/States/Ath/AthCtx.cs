@@ -174,7 +174,8 @@ public class AthCtx
 	public int SpentMs => (int)GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime();
 
 	/// <summary>
-	///     Whether the hunt was ended early, the lives are gone, or the targets or the levels the hunt was set to end after are in. The level being
+	///     Whether the hunt was ended early, the lives are gone, or the targets or the levels the hunt was set to end after are in. The
+	///     level being
 	///     played counts.
 	/// </summary>
 	public bool HasReachedEnd =>

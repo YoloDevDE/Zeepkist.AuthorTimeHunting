@@ -145,6 +145,26 @@ public class AthController : StateMachineBase, IHuntRun
 		PauseRun();
 	}
 
+	/// <summary>A hunt with cards deals them before it leaves the level.</summary>
+	public async void SkipLevel()
+	{
+		if (Ctx.Settings.DealsCards && CurrentState is StateAthPlayingLevel { Phase: AthPlayingController playing })
+		{
+			playing.LeaveLevel();
+			return;
+		}
+
+		try
+		{
+			await Services.Playlist.SkipLevel();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
+			RunMessage.Show("Skip Failed", Color.Style.Status.Bad);
+		}
+	}
+
 	/// <summary>
 	///     The next level under the rules its cards give it. Where no level fits them, one under the hunt's own rules is
 	///     better than none. A duel's levels come in the order its players share, whatever the cards.
@@ -170,26 +190,6 @@ public class AthController : StateMachineBase, IHuntRun
 			RandomLevels.Follow(Ctx.Settings);
 
 			return await RandomLevels.DrawRandomLevelAsync();
-		}
-	}
-
-	/// <summary>A hunt with cards deals them before it leaves the level.</summary>
-	public async void SkipLevel()
-	{
-		if (Ctx.Settings.DealsCards && CurrentState is StateAthPlayingLevel { Phase: AthPlayingController playing })
-		{
-			playing.LeaveLevel();
-			return;
-		}
-
-		try
-		{
-			await Services.Playlist.SkipLevel();
-		}
-		catch (Exception ex)
-		{
-			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
-			RunMessage.Show("Skip Failed", Color.Style.Status.Bad);
 		}
 	}
 
@@ -254,10 +254,15 @@ public class AthController : StateMachineBase, IHuntRun
 
 	/// <summary>
 	///     Puts the recap up over the race. Only the first time animates; while it is up, this leaves it as it is,
-	///     so a respawn does not start it over.
+	///     so a respawn does not start it over. In a duel it waits for the opponent's.
 	/// </summary>
 	public void ShowRecap()
 	{
+		if (Services.Duel.HoldsRecap)
+		{
+			return;
+		}
+
 		if (Services.Recap.Visible && !Services.Recap.ShowsPast)
 		{
 			return;

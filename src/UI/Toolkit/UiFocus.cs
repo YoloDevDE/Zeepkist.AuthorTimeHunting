@@ -35,10 +35,10 @@ public static class UiFocus
 	/// <summary>How much the distance between centers counts. Only enough to settle a tie between two edges.</summary>
 	private const float _centerWeight = 0.01f;
 
-	private static readonly Dictionary<uint, ImRect> _rects = new();
-
 	/// <summary>How many rows the focus keeps clear of a fixed header, so the row above it is nearer than the header.</summary>
 	private const float _headerRows = 3f;
+
+	private static readonly Dictionary<uint, ImRect> _rects = new();
 
 	/// <summary>Areas the focus does not leave once it is in them: the d-pad stops at their edge, only B goes out.</summary>
 	private static readonly List<ImRect> _fences = [];
@@ -796,7 +796,8 @@ public static class UiFocus
 	}
 
 	/// <summary>
-	///     Scrolls so the focused widget is in view, a row clear of the lower edge and <paramref name="headRoom" /> of the upper, the way a console menu
+	///     Scrolls so the focused widget is in view, a row clear of the lower edge and <paramref name="headRoom" /> of the upper, the
+	///     way a console menu
 	///     follows its cursor - only when the focus <paramref name="moved" />, so the right stick can scroll away
 	///     from it. Runs inside the scroll area, like the window's content.
 	/// </summary>

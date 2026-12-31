@@ -1,8 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
-using AuthorTimeHunting.Util;
+using UnityEngine;
 using ZeepkistClient;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Community;
 
@@ -14,14 +15,14 @@ public class TeamRoster
 {
 	private readonly Dictionary<ulong, int> _teams = new();
 
+	/// <summary>The hunt runs in a private lobby: who is on no team now stays without one.</summary>
+	private bool _closed;
+
 	/// <summary>How many teams there are, 0 for as many as the players fill.</summary>
 	private int _count = 1;
 
 	/// <summary>How many players a team takes, 0 for any number.</summary>
 	private int _size;
-
-	/// <summary>The hunt runs in a private lobby: who is on no team now stays without one.</summary>
-	private bool _closed;
 
 	/// <summary>Takes over the rules' teams. Other teams than before start empty.</summary>
 	public void Use(RunSettings rules)
@@ -107,7 +108,7 @@ public class TeamRoster
 
 	private void Fill()
 	{
-		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList.OrderBy(_ => UnityEngine.Random.value))
+		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList.OrderBy(_ => Random.value))
 		{
 			TeamOf(player.SteamID);
 		}

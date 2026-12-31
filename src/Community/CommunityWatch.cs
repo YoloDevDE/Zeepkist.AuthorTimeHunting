@@ -36,30 +36,30 @@ public class CommunityWatch : IDisposable
 
 	private TimeSpan _banked;
 
+	/// <summary>When the server last cleared its message, or null while the hunt's message stands.</summary>
+	private DateTime? _clearedAt;
+
 	/// <summary>The hunt comes straight from the host. The server message and the chat are only for the others then.</summary>
 	private bool _linked;
 
-	/// <summary>Whether the server message up now is a hunt's, for when the direct connection is lost.</summary>
-	private bool _serverHasHunt;
+	private CommunityMessage _message;
 
 	/// <summary>The last lobby whose host has another ATH version, so the player is told once.</summary>
 	private string _otherVersionLobbyId;
 
-	/// <summary>When the server last cleared its message, or null while the hunt's message stands.</summary>
-	private DateTime? _clearedAt;
-
-	/// <summary>When the hunt this player hosted was stopped. Its messages still on the way are old news then.</summary>
-	private DateTime _releasedAt;
-
-	private CommunityMessage _message;
+	/// <summary>When the local player's last race began, so a level change counts against the grace only once raced.</summary>
+	private DateTime _raceStartedAt;
 
 	/// <summary>When the message's times were read, on <see cref="Raced" />.</summary>
 	private TimeSpan _readAt;
 
-	/// <summary>When the local player's last race began, so a level change counts against the grace only once raced.</summary>
-	private DateTime _raceStartedAt;
+	/// <summary>When the hunt this player hosted was stopped. Its messages still on the way are old news then.</summary>
+	private DateTime _releasedAt;
 
 	private DateTime? _runningSince;
+
+	/// <summary>Whether the server message up now is a hunt's, for when the direct connection is lost.</summary>
+	private bool _serverHasHunt;
 
 	public CommunityWatch(GameStateObserver gameState)
 	{

@@ -9,10 +9,10 @@ namespace AuthorTimeHunting.Service;
 /// <summary>Every level that was written off as broken, in one JSON file in the mod's storage.</summary>
 public class BrokenLevels
 {
+	private readonly List<BrokenLevel> _levels;
+
 	/// <summary>The file's name in the mod's storage, without its extension.</summary>
 	private readonly string _name = Developer.Developer.File("broken");
-
-	private readonly List<BrokenLevel> _levels;
 
 	private readonly IModStorage _storage;
 

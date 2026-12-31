@@ -19,5 +19,8 @@ public enum DuelMessageKind
 	Resume,
 
 	/// <summary>A card thrown at the opponent.</summary>
-	Card
+	Card,
+
+	/// <summary>The player's whole hunt once it is over, for the recap of both.</summary>
+	Report
 }

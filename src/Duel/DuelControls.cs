@@ -62,7 +62,7 @@ public class DuelControls(DuelService duel, ModServices services)
 			DuelAsk.Pause => "for a pause",
 			DuelAsk.Restart => "to restart the duel on new levels",
 			DuelAsk.End => "to end the duel as it stands",
-			_ => "to skip their level as broken"
+			_ => "to skip their level as broken for you both"
 		};
 	}
 
@@ -122,14 +122,17 @@ public class DuelControls(DuelService duel, ModServices services)
 	///     The opponent asks. Two questions that cross are a yes to each other when they are the same - but for a restart,
 	///     which comes with levels - and a no when they are not.
 	/// </summary>
-	public void OnAsked(DuelRival rival, DuelAsk ask, List<LevelItem> levels)
+	public void OnAsked(DuelRival rival, DuelMessage question)
 	{
+		DuelAsk ask = question.Ask;
+		List<LevelItem> levels = question.Levels;
 		DuelVote own = Vote?.Own == true ? Vote : null;
 
 		if (own != null && own.Ask == ask && ask != DuelAsk.Restart)
 		{
 			Vote = null;
 			Carry(own);
+			Share(question.LevelUid);
 			return;
 		}
 
@@ -139,7 +142,10 @@ public class DuelControls(DuelService duel, ModServices services)
 			return;
 		}
 
-		Vote = new DuelVote(ask, false) { Until = Time.unscaledTime + _answerSeconds, Levels = levels };
+		Vote = new DuelVote(ask, false)
+		{
+			Until = Time.unscaledTime + _answerSeconds, Levels = levels, LevelUid = question.LevelUid
+		};
 		services.Sounds.Question();
 		FrogNotification.Warn($"{rival.Name} asks {Words(ask)}. /ath duel accept says yes", _noteSeconds);
 	}
@@ -239,7 +245,10 @@ public class DuelControls(DuelService duel, ModServices services)
 			return;
 		}
 
-		duel.Send(new DuelMessage { Kind = DuelMessageKind.Ask, Ask = ask });
+		duel.Send(new DuelMessage
+		{
+			Kind = DuelMessageKind.Ask, Ask = ask, LevelUid = ask == DuelAsk.Broken ? Vote.AskedOn?.LevelUid : null
+		});
 	}
 
 	/// <summary>The new levels go out with the question, so both can start as soon as it is answered.</summary>
@@ -281,7 +290,33 @@ public class DuelControls(DuelService duel, ModServices services)
 			case DuelAsk.Broken when vote.Own:
 				WriteOff(vote);
 				break;
+			case DuelAsk.Broken:
+				Share(vote.LevelUid);
+				break;
 		}
+	}
+
+	/// <summary>
+	///     The level is broken for the player too: skipped right away when they are on it without its target, else once they
+	///     get to it.
+	/// </summary>
+	private void Share(string levelUid)
+	{
+		Level level = duel.Run?.Ctx.CurrentLevel;
+
+		if (levelUid == null)
+		{
+			return;
+		}
+
+		duel.ShareBroken(levelUid);
+
+		if (level?.LevelUid != levelUid || level.TargetAcquired || level.LevelBroken || !GameStateObserver.IsRacing)
+		{
+			return;
+		}
+
+		Allow(DuelAsk.Broken, AthRequests.SkipBroken);
 	}
 
 	private void WriteOff(DuelVote vote)

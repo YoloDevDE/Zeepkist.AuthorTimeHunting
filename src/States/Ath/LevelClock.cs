@@ -13,10 +13,10 @@ public class LevelClock(Level level, int minutes)
 
 	private const int _countdownSeconds = 10;
 
-	private bool _announcedUp;
-
 	/// <summary>A level that starts with a minute or less needs no warning that a minute is left.</summary>
 	private bool _announcedLow = minutes <= 1;
+
+	private bool _announcedUp;
 
 	private int _lastSecond = int.MaxValue;
 

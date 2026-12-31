@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Cards;
+using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.History;
+using AuthorTimeHunting.Trophies;
 using UnityEngine;
 using ZeepkistClient;
 
@@ -16,13 +20,11 @@ public class SampleDuel
 
 	private const int _lives = 3;
 
-	private const int _penaltyMs = 120000;
-
 	private const int _gainedMs = 60000;
 
-	private DuelScore _own;
-
 	private bool _gone;
+
+	private DuelScore _own;
 
 	private DuelScore _rival;
 
@@ -43,7 +45,7 @@ public class SampleDuel
 			Attempt = 2,
 			LevelMs = 48000,
 			SpentMs = 372000,
-			FreeSkips = 3
+			Lives = _lives
 		};
 		_rival = new DuelScore
 		{
@@ -55,8 +57,7 @@ public class SampleDuel
 			BestSeconds = 31.42f,
 			LevelMs = 215000,
 			SpentMs = 368000,
-			FreeSkips = 2,
-			Penalties = 1
+			Lives = _lives
 		};
 	}
 
@@ -66,6 +67,68 @@ public class SampleDuel
 		string name = ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You";
 
 		return [new DuelEntry(name, _own, true, false), new DuelEntry(Opponent, _rival, false, _gone)];
+	}
+
+	/// <summary>The opponent as who is done first sees them.</summary>
+	public DuelWaitView Wait()
+	{
+		return new DuelWaitView
+		{
+			Rival = new DuelEntry(Opponent, _rival, false, false),
+			Count = $"{_rival.Targets} / {EndTargets}",
+			Share = (float)_rival.Targets / EndTargets,
+			Status = $"You have 3. {Opponent} has 4:12 left.",
+			CanSpectate = true
+		};
+	}
+
+	/// <summary>The recap of both, the player ahead.</summary>
+	public static DuelRecapView Recap()
+	{
+		RunRecord own = Record(ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You", 5, 1, 24.318d);
+		RunRecord rival = Record(Opponent, 3, 2, 24.901d);
+
+		return new DuelRecapView(DuelResult.Won, $"You 5 - {Opponent} 3", own, rival);
+	}
+
+	private static RunRecord Record(string name, int targets, int lost, double best)
+	{
+		return new RunRecord
+		{
+			EndedAt = DateTime.Now,
+			PlayerName = name,
+			Gamemode = "Test Duel",
+			LevelsPlayed = targets + lost,
+			AuthorMedals = targets,
+			Penalties = lost,
+			TotalAttempts = targets * 4 + lost * 9,
+			DurationMs = 900000d,
+			DrivenMs = 742000d,
+			Goal = nameof(HuntMedal.Author),
+			SkipMedal = nameof(HuntMedal.Gold),
+			Levels = Enumerable.Range(1, targets + lost).Select(number => LevelOf(number, number <= targets, best)).ToList(),
+			Awards = TrophyCatalog.All.Where(kind => kind.Tier != TrophyTier.Stats).Take(targets * 2)
+				.Select(kind => new RunAwardRecord { Title = kind.Title, Value = "1", Caption = "", Detail = "" }).ToList()
+		};
+	}
+
+	private static RunLevelRecord LevelOf(int number, bool taken, double best)
+	{
+		return new RunLevelRecord
+		{
+			Uid = $"sample-{number}",
+			Name = $"Level {number}",
+			Author = "Someone",
+			Status = taken ? "Completed" : "Failed",
+			Attempts = taken ? 4 : 9,
+			DurationMs = 95000d,
+			AuthorTime = 25d,
+			TargetTime = 25d,
+			GoldTime = 27d,
+			SkipTime = 27d,
+			PersonalBest = taken ? best + number % 2 : -1d,
+			Medal = taken ? nameof(HuntMedal.Author) : null
+		};
 	}
 
 	/// <summary>Lets the clocks run on, but for a player who pauses, loads or left.</summary>
@@ -137,32 +200,14 @@ public class SampleDuel
 		score.Activity = DuelActivity.Driving;
 	}
 
-	public static void SkipFree(DuelScore score)
-	{
-		score.FreeSkips = Mathf.Max(0, score.FreeSkips - 1);
-		NextLevel(score);
-	}
-
-	public static void SkipPaid(DuelScore score)
-	{
-		score.Penalties++;
-		score.SpentMs += _penaltyMs;
-		NextLevel(score);
-	}
-
 	public static void GainTime(DuelScore score)
 	{
 		score.SpentMs = Mathf.Max(0, score.SpentMs - _gainedMs);
 	}
 
-	public static void GetLives(DuelScore score)
-	{
-		score.Lives = score.Lives > 0 ? score.Lives : _lives;
-	}
-
 	public static void LoseLife(DuelScore score)
 	{
-		score.Lives--;
+		score.Lives = score.Lives > 1 ? score.Lives - 1 : _lives;
 		NextLevel(score);
 	}
 

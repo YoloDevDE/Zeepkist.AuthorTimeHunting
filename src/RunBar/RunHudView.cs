@@ -139,6 +139,12 @@ public class RunHudView
 	/// <summary>The free skips left, or null in a hunt that never had any.</summary>
 	public int? FreeSkips { get; private set; }
 
+	/// <summary>How many the hunt started with.</summary>
+	public int AllFreeSkips { get; private set; }
+
+	/// <summary>"1/3": the free skips left of all the hunt started with.</summary>
+	public string FreeSkipsText => $"{FreeSkips}/{AllFreeSkips}";
+
 	/// <summary>What stands behind the medals: the lives left where the hunt has any, else the penalties so far.</summary>
 	public int LossCount => LivesLeft ?? Penalties;
 
@@ -246,6 +252,7 @@ public class RunHudView
 			Penalties = ctx.Penalties - UnsettledCount(ctx, level, LevelStatus.Failed),
 			LivesLeft = LivesOf(ctx, UnsettledCount(ctx, level, LevelStatus.Failed)),
 			FreeSkips = ctx.FreeSkipsLeft,
+			AllFreeSkips = ctx.Settings.FreeSkips,
 			NextSkip = NextSkipLabel(skip, PenaltyMsOf(level, ctx.PenaltyTimeInMilliseconds), ctx.IsOver),
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
@@ -308,6 +315,7 @@ public class RunHudView
 			Votes = hunt == null || hunt.SkipsByVote,
 			SkipClosed = hunt == null || hunt.SkipsByVote ? message.VotesClosed : !hunt.MaySkip,
 			FreeSkips = FreeSkipsOf(ctx, message),
+			AllFreeSkips = ctx.Settings.FreeSkips,
 			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = message.Paused,
 			Overtime = message.Overtime,
@@ -387,6 +395,7 @@ public class RunHudView
 			GoldMedals = 2,
 			Penalties = 1,
 			FreeSkips = 1,
+			AllFreeSkips = 1,
 			NextSkip = NextSkipLabel(SkipKind.FreeSkip, 0, false),
 			NextSkipKind = SkipKind.FreeSkip,
 			SkipCostColour = SkipTypeColour(SkipKind.FreeSkip),
@@ -513,13 +522,13 @@ public class RunHudView
 		SkipCostColour = SkipTypeColour(SkipKind.EndsRun);
 	}
 
-	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
 	/// <summary>The free skips the lobby has left, or null in a hunt that never had any.</summary>
 	private static int? FreeSkipsOf(AthCtx ctx, CommunityMessage message)
 	{
 		return ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
 	}
 
+	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
 	private static RunHudView Waiting(AthCtx ctx, string ruleCode, TimeSpan clock, double budget, bool timed,
 		bool controls, int? freeSkips)
 	{
@@ -533,6 +542,7 @@ public class RunHudView
 			TimeColour = Color.Style.Text.Muted,
 			LivesLeft = LivesOf(ctx, 0),
 			FreeSkips = freeSkips,
+			AllFreeSkips = ctx.Settings.FreeSkips,
 			Minute = MinuteOf(budget),
 			NextSkip = _placeholder,
 			SkipCostColour = Color.Style.Text.Muted,

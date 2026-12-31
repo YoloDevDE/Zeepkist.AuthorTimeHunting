@@ -60,6 +60,12 @@ public abstract class MasterState : StateBase
 	{
 	}
 
+	/// <summary>The player's part in the duel is over, so they can leave wherever they are to watch the opponent.</summary>
+	public virtual void OnDuelSpectateRequested()
+	{
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.DuelSpectate));
+	}
+
 	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
 	public virtual void OnResumeRequested()
 	{

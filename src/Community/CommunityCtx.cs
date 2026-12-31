@@ -5,7 +5,6 @@ using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.RunBar;
-using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 using ZeepkistClient;
@@ -41,11 +40,11 @@ public class CommunityCtx
 	/// <summary>Every player's score, by Steam id.</summary>
 	private readonly Dictionary<ulong, CommunityScore> _scores = new();
 
-	/// <summary>Every team's points, by its number.</summary>
-	private readonly Dictionary<int, CommunityTeam> _teams = new();
-
 	/// <summary>The levels the lobby took the goal on, by UID.</summary>
 	private readonly HashSet<string> _taken = [];
+
+	/// <summary>Every team's points, by its number.</summary>
+	private readonly Dictionary<int, CommunityTeam> _teams = new();
 
 	/// <summary>How many times the hunt handed out points, for when each player reached theirs.</summary>
 	private int _awards;
@@ -63,18 +62,18 @@ public class CommunityCtx
 
 	private LevelScriptableObject _level;
 
-	private TimeSpan _levelStartedAt;
-
 	/// <summary>How long the level had run under the last host, on a hunt taken over.</summary>
 	private TimeSpan _levelCarried;
+
+	private TimeSpan _levelStartedAt;
+
+	/// <summary>The last host's ATH did not say what the skips cost before this player took over.</summary>
+	private bool _lostUnknown;
 
 	/// <summary>When overtime ends, on <see cref="LevelPlayed" />.</summary>
 	private TimeSpan _overtimeEndsAt;
 
 	private int _penaltyMs;
-
-	/// <summary>The last host's ATH did not say what the skips cost before this player took over.</summary>
-	private bool _lostUnknown;
 
 	/// <summary>The time of the medal the rules price a skip of the level being raced by, in seconds.</summary>
 	private double _penaltyTime;

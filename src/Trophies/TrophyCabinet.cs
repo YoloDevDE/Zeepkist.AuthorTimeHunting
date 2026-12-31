@@ -29,10 +29,9 @@ public class TrophyCabinet
 
 	public IReadOnlyList<TrophyRecord> Records => _records ??= Load();
 
-	/// <summary>How many trophies were earned since the trophy collection was last open.</summary>
-	public int Unseen => Records.Count(record => record.Count > record.Seen);
+	/// <summary>How many trophies were earned for the first time since the trophy collection was last open.</summary>
+	public int Unseen => Records.Count(record => record.IsNew);
 
-	/// <summary>The trophy called <paramref name="title" />, or null while no run has earned it.</summary>
 	/// <summary>The trophy's record, or null while it is not earned. Devmode can show every trophy as earned.</summary>
 	public TrophyRecord Of(string title)
 	{

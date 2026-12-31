@@ -80,7 +80,7 @@ public class AnimationDeck
 	/// <summary>Whether what plays covers the screen, so the buttons have to make room.</summary>
 	public bool CoversScreen => _covered || _services.Recap.Visible || _services.LevelSummary.Visible
 	                            || _services.CardPick.Visible || _services.ResumePrompt.Visible
-	                            || _services.Overhaul.Visible;
+	                            || _services.Overhaul.Visible || _services.DuelWait.Visible || _services.DuelRecap.Visible;
 
 	private AdjustUiRun Sample => _services.AdjustUi.Sample;
 
@@ -109,6 +109,8 @@ public class AnimationDeck
 		_services.CardPick.Hide();
 		_services.ResumePrompt.Hide();
 		_services.DuelPanel.Preview = null;
+		_services.DuelWait.Preview = null;
+		_services.DuelRecap.Hide();
 		ShowsTeamPanel = false;
 		ShowsDuelProgress = false;
 		Duel.Reset();
@@ -298,7 +300,11 @@ public class AnimationDeck
 				() => new DuelView
 				{
 					Phase = DuelPhase.Returning, Outcome = $"You lost the duel. You 3 - {_opponent} 5", ClosesIn = 10
-				})
+				}),
+			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Eye, "Waiting for Opponent",
+				() => _services.DuelWait.Preview = Duel.Wait()),
+			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.People, "Duel Recap",
+				() => _services.DuelRecap.Show(SampleDuel.Recap()))
 		];
 	}
 
@@ -315,13 +321,7 @@ public class AnimationDeck
 			RivalEvent(UiIcon.Repeat, "Opponent: New Attempt", SampleDuel.StartAttempt),
 			RivalEvent(UiIcon.Stopwatch, "Opponent: Best Time", SampleDuel.FinishFaster),
 			RivalEvent(UiIcon.Hourglass, "Opponent Gains Time", SampleDuel.GainTime),
-			RivalEvent(UiIcon.Skip, "Opponent: Free Skip", SampleDuel.SkipFree),
-			RivalEvent(UiIcon.Skull, "Opponent: Penalty Skip", SampleDuel.SkipPaid),
-			DuelEvent(UiIcon.Heartbreak, "Opponent Loses a Life", () =>
-			{
-				Duel.Rival(SampleDuel.GetLives);
-				Tell(Duel.Rival(SampleDuel.LoseLife));
-			}),
+			RivalEvent(UiIcon.Heartbreak, "Opponent Loses a Life", SampleDuel.LoseLife),
 			RivalEvent(UiIcon.Pause, "Opponent Pauses", score => score.Activity = DuelActivity.Paused),
 			RivalEvent(UiIcon.Gear, "Opponent in a Menu", score => score.Activity = DuelActivity.InMenu),
 			DuelEvent(UiIcon.Layers, "Opponent Throws a Card", CatchCard),

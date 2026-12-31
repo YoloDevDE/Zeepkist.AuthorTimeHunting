@@ -93,6 +93,9 @@ public class LevelSummaryView
 
 	public int FreeSkipsBefore { get; private set; }
 
+	/// <summary>How many the hunt started with.</summary>
+	public int AllFreeSkips { get; private set; }
+
 	/// <summary>
 	///     The run's time left in milliseconds, this level's change to it already counted. Without a clock, the
 	///     time played.
@@ -138,6 +141,7 @@ public class LevelSummaryView
 		view.PenaltiesBefore = penaltiesBefore;
 		view.FreeSkips = ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
 		view.FreeSkipsBefore = freeSkipsBefore;
+		view.AllFreeSkips = ctx.Settings.FreeSkips;
 		view.TimeLeftMs = clock.TotalMilliseconds;
 		view.TimeChangeMs = penalized ? -ctx.PenaltyOf(ctx.CurrentLevel) : 0d;
 		view.CountTeamTime(message, penalized && message.Penalties == penaltiesBefore);
@@ -191,6 +195,7 @@ public class LevelSummaryView
 			PenaltiesBefore = ctx.Penalties - (status == LevelStatus.Failed ? 1 : 0),
 			FreeSkips = ctx.FreeSkipsLeft,
 			FreeSkipsBefore = ctx.AvaiableFreeSkips + (status == LevelStatus.Free ? 1 : 0),
+			AllFreeSkips = ctx.Settings.FreeSkips,
 			TimeLeftMs = ctx.GetClockTime().TotalMilliseconds,
 			TimeChangeMs = ctx.GetTimeChange(level),
 			TimeLostMs = ctx.Settings.SkipsCost ? ctx.GetAccumulatedPenaltyTime() : null,

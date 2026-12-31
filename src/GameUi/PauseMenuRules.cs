@@ -87,7 +87,8 @@ public class PauseMenuRules : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The rules as the menu opens, with cards the ones on this level. A player in someone else's lobby only knows them by the host's code.
+	///     The rules as the menu opens, with cards the ones on this level. A player in someone else's lobby only knows them by the
+	///     host's code.
 	/// </summary>
 	private void Read(IHuntRun run)
 	{

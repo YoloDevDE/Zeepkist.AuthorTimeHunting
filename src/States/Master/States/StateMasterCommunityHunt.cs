@@ -14,9 +14,8 @@ namespace AuthorTimeHunting.States.Master.States;
 /// </summary>
 public class StateMasterCommunityHunt : MasterState
 {
-	private readonly CommandAthStop _stopCommand = new();
-
 	private readonly string _startNote;
+	private readonly CommandAthStop _stopCommand = new();
 
 	private bool _shuttingDown;
 

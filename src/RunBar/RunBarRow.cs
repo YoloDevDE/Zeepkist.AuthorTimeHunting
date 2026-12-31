@@ -25,6 +25,9 @@ public class RunBarRow
 	/// <summary>How wide Skip's section is, in rows.</summary>
 	private const float _skipRows = 5.2f;
 
+	/// <summary>The room more the medals need once the free skips stand behind their hairline, in rows.</summary>
+	private const float _dividedRows = 1.6f;
+
 	/// <summary>How wide the rule code gets before it breaks into another line, in rows.</summary>
 	private const float _codeRows = 12f;
 
@@ -139,12 +142,24 @@ public class RunBarRow
 		ImRect broken = new(content.Right - row * RunBarBand.ButtonRows, y, row * RunBarBand.ButtonRows, height);
 
 		RunBarBand.DrawMedals(gui, index => new ImRect(content.X + medal * index, y, medal, height), view, author, _medals);
+		DivideFreeSkips(gui, medal, content, view);
 		Divider(gui, clock.X - gap, content);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, skip.X - gap, content);
 		RunBarBand.DrawSkips(gui, skip, broken, view, _medals, false);
 
 		return clock;
+	}
+
+	/// <summary>The hairline before the free skips, which are the last of the counts.</summary>
+	private static void DivideFreeSkips(ImGui gui, float medal, ImRect content, RunHudView view)
+	{
+		if (view.FreeSkips == null)
+		{
+			return;
+		}
+
+		Divider(gui, content.X + medal * (RunBarBand.MedalCounts(view) - 1), content);
 	}
 
 	private static void Divider(ImGui gui, float x, ImRect content)
@@ -291,7 +306,9 @@ public class RunBarRow
 	{
 		int counts = RunBarBand.MedalCounts(view);
 
-		return RunBarBand.MedalWidth(gui) * counts + gui.Style.Layout.Spacing * (counts - 1);
+		float divided = view.FreeSkips == null ? 0f : gui.GetRowHeight() * _dividedRows;
+
+		return RunBarBand.MedalWidth(gui) * counts + gui.Style.Layout.Spacing * (counts - 1) + divided;
 	}
 
 	/// <summary>How wide each side of the clock is: the medals or the buttons, whichever need more room.</summary>

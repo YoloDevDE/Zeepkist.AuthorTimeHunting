@@ -85,6 +85,22 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	public bool Visible { get; set; } = true;
 
+	/// <summary>Whether the made-up panel shows: in the HUD Editor unless the Duel Progress has its place, or in the Animation Test.</summary>
+	private static bool Samples
+	{
+		get
+		{
+			ModServices services = Plugin.Instance.Services;
+
+			if (services.AdjustUi.Testing)
+			{
+				return services.AnimationTest.Deck.ShowsTeamPanel;
+			}
+
+			return !services.QuickEdit.Edits(HudTarget.DuelProgress);
+		}
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -106,22 +122,6 @@ public class CommunityOverlay : IZeepGUIDrawer
 		{
 			Logger.LogError($"CommunityOverlay: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
 			Visible = false;
-		}
-	}
-
-	/// <summary>Whether the made-up panel shows: in the HUD Editor unless the Duel Progress has its place, or in the Animation Test.</summary>
-	private static bool Samples
-	{
-		get
-		{
-			ModServices services = Plugin.Instance.Services;
-
-			if (services.AdjustUi.Testing)
-			{
-				return services.AnimationTest.Deck.ShowsTeamPanel;
-			}
-
-			return !services.QuickEdit.Edits(HudTarget.DuelProgress);
 		}
 	}
 

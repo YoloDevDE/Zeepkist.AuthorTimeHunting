@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.States.Ath.StateMachine;
@@ -177,11 +178,11 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>A new page slides in from the right.</summary>
 	private readonly UiSlideIn _paging = new();
 
+	private readonly AthImage _pauseMenu;
+
 	private readonly UiFadeIn _rulesFade = new(0.6f);
 
 	private readonly UiFadeIn _statusFade = new(1.2f);
-
-	private readonly AthImage _pauseMenu;
 
 	private readonly AthImage _thumbnail;
 
@@ -208,6 +209,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private string _duration = "";
 
+	/// <summary>When the tutorial's first page was left for the first time, or null while it was not.</summary>
+	private float? _firstPageLeftAt;
+
 	/// <summary>The next button drawn takes the controller's focus: the page just changed.</summary>
 	private bool _focusPending;
 
@@ -215,9 +219,6 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	/// <summary>The guide to the run about to start.</summary>
 	private StartGuide _guide;
-
-	/// <summary>When the tutorial's first page was left for the first time, or null while it was not.</summary>
-	private float? _firstPageLeftAt;
 
 	private float _hideAt;
 
@@ -277,6 +278,20 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	///     the run's own HUD.
 	/// </summary>
 	public AthController ActiveRun { get; set; }
+
+	/// <summary>Whether the window is up and waits for a word to start.</summary>
+	public bool AsksToStart => Visible && ActiveRun != null && WaitsForPlayer();
+
+	/// <summary>The ready check that starts the hunt in place of the Start button, or null outside a duel.</summary>
+	private static DuelReadyCheck ReadyCheck
+	{
+		get
+		{
+			DuelService duel = Plugin.Instance.Services.Duel;
+
+			return duel.Phase is DuelPhase.Starting or DuelPhase.Racing ? duel.ReadyCheck : null;
+		}
+	}
 
 	/// <summary>
 	///     How many more times the hunt may draw its first level anew, as many as its rules give it. There is no way
@@ -443,6 +458,14 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		return _armed ? _start.Task : Task.FromResult(true);
 	}
 
+	/// <summary>Everyone in the duel is ready, whatever page or window the player is on.</summary>
+	public void Go()
+	{
+		_page = StartPage();
+		Plugin.Instance.Services.AdjustUi.Close();
+		Start("The ready check is through");
+	}
+
 	/// <summary>The hunt drew another first level: the window shows it and waits for Start again.</summary>
 	public void Rerolled()
 	{
@@ -502,7 +525,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	}
 
 	/// <summary>
-	///     The hunt's lobby loading ends the picture over the menu, unless the hunt was resumed. The scene load after the podium is the game's
+	///     The hunt's lobby loading ends the picture over the menu, unless the hunt was resumed. The scene load after the podium is the
+	///     game's
 	///     loading screen, which takes over from the window.
 	/// </summary>
 	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -856,6 +880,12 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return;
 		}
 
+		if (ReadyCheck != null)
+		{
+			Plugin.Instance.Services.Duel.Controls.GiveUp();
+			return;
+		}
+
 		Logger.LogInfo("LoadingOverlay: Cancel Run held, stopping the hunt and opening the ATH Menu.");
 		AthRequests.Stop();
 		Plugin.Instance.Services.Menu.ShowPlay();
@@ -1165,6 +1195,12 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 		FocusIfPending();
 
+		if (ReadyCheck != null)
+		{
+			DrawReady(gui, row, ReadyCheck);
+			return;
+		}
+
 		if (Time.unscaledTime >= _autostartAt)
 		{
 			Start("Autostart counted down");
@@ -1180,6 +1216,18 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		Start("Start was pressed");
 	}
 
+	/// <summary>In a duel the hunt starts for everyone at once, so the button only says that the player is ready.</summary>
+	private static void DrawReady(ImGui gui, ImRect row, DuelReadyCheck check)
+	{
+		if (!UiWidgets.IconButton(gui, row, check.Asks ? UiIcon.Check : UiIcon.Hourglass, check.Label,
+			    Color.Style.Action.Resume, check.Asks || check.Countdown != null))
+		{
+			return;
+		}
+
+		check.Press();
+	}
+
 	/// <summary>A button's label with the seconds Autostart has left while it counts down: "Start (12)".</summary>
 	private string Counted(string label)
 	{
@@ -1191,12 +1239,15 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		return $"{label} ({Mathf.CeilToInt(Mathf.Max(0f, _autostartAt - Time.unscaledTime))})";
 	}
 
-	/// <summary>The countdown starts as a page opens, never shorter than the page takes to be read.</summary>
+	/// <summary>
+	///     The countdown starts as a page opens, never shorter than the page takes to be read. In a duel there is none, as
+	///     nobody is ready by themselves.
+	/// </summary>
 	private static float AutostartAt()
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
-		if (!config.Autostart.Value)
+		if (!config.Autostart.Value || Plugin.Instance.Services.Duel.Phase != DuelPhase.Idle)
 		{
 			return float.PositiveInfinity;
 		}
@@ -1299,7 +1350,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	{
 		if (WaitsForPlayer())
 		{
-			return _whenReady;
+			return ReadyCheck?.Status(Plugin.Instance.Services.Duel.Rivals) ?? _whenReady;
 		}
 
 		return _status + Dots();

@@ -175,7 +175,13 @@ public class StateMasterConnectingToServer : MasterState
 
 		if (_purpose == LobbyPurpose.DuelReturn)
 		{
-			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.Duel.MeetingLobbyId));
+			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.Duel.MeetingLobbyId, _purpose));
+			return;
+		}
+
+		if (_purpose == LobbyPurpose.DuelSpectate)
+		{
+			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.Duel.Spectator.LobbyId, _purpose));
 			return;
 		}
 

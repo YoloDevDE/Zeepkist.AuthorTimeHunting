@@ -57,34 +57,34 @@ public class CommunityBroadcast
 
 	private readonly CommunityCtx _ctx;
 
-	private readonly string _ruleCode;
-
 	/// <summary>Who joined and has yet to drive. Until then their game may not be ready for a server message.</summary>
 	private readonly List<ZeepkistNetworkPlayer> _newcomers = [];
 
-	/// <summary>What the last whole message had to say. The server logs every message, so only news go out with the hidden block.</summary>
-	private string _news;
-
-	/// <summary>The last whole message, how often it was sent, and whether the server sent it back.</summary>
-	private string _wholeMessage;
-
-	private int _sends;
+	private readonly string _ruleCode;
 
 	private bool _arrived;
 
 	/// <summary>The brief message last sent, and when any was.</summary>
 	private string _briefMessage;
 
-	private float _sentAt;
+	/// <summary>What the last whole message had to say. The server logs every message, so only news go out with the hidden block.</summary>
+	private string _news;
 
 	/// <summary>The championship points are the hunt's, not the lobby's own.</summary>
 	private bool _ownsPoints;
+
+	private int _sends;
+
+	private float _sentAt;
 
 	/// <summary>How much of the lobby the server was last told has to vote, in percent; 0 before the first time.</summary>
 	private int _votePercent;
 
 	/// <summary>Whether the server was last told to take votes, or null before the first time.</summary>
 	private bool? _votesOpen;
+
+	/// <summary>The last whole message, how often it was sent, and whether the server sent it back.</summary>
+	private string _wholeMessage;
 
 	public CommunityBroadcast(CommunityCtx ctx, string ruleCode)
 	{

@@ -13,10 +13,10 @@ namespace AuthorTimeHunting.GameUi;
 /// </summary>
 public class BreakMenu : IZeepGUIDrawer
 {
-	private AthController _run;
-
 	/// <summary>The last frame an ATH screen was open. The key that closed it must not reach the pause menu too.</summary>
 	private int _coveredFrame;
+
+	private AthController _run;
 
 	public void OnZeepGUI(ImGui gui)
 	{

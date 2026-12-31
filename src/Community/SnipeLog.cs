@@ -7,10 +7,10 @@ namespace AuthorTimeHunting.Community;
 /// <summary>Who took the medal of the level being raced after the first one did, with how much time they had left.</summary>
 public class SnipeLog
 {
+	private const int _flashes = 4;
+
 	/// <summary>How long a sniper's name flashes on the Team Panel, and how often in that time.</summary>
 	private static readonly TimeSpan _flashShown = TimeSpan.FromSeconds(2.4);
-
-	private const int _flashes = 4;
 
 	private readonly Dictionary<ulong, DateTime> _flashedAt = new();
 

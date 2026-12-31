@@ -174,7 +174,10 @@ public static class SoundControls
 		Preview(setting.Sound, true);
 	}
 
-	/// <summary>Y with the focus on the row while a controller is used, over and over while it is held, else the button at its right end.</summary>
+	/// <summary>
+	///     Y with the focus on the row while a controller is used, over and over while it is held, else the button at its right
+	///     end.
+	/// </summary>
 	private static bool PlayPressed(ImGui gui, ImRect row)
 	{
 		if (!UiFocus.PadInUse)

@@ -17,6 +17,9 @@ public class DuelVote(DuelAsk ask, bool own)
 	/// <summary>The level the player asked on, for writing it off.</summary>
 	public Level AskedOn { get; set; }
 
+	/// <summary>The level the opponent asks to write off, or null.</summary>
+	public string LevelUid { get; set; }
+
 	/// <summary>The levels of the new duel, for a restart.</summary>
 	public List<LevelItem> Levels { get; set; }
 }

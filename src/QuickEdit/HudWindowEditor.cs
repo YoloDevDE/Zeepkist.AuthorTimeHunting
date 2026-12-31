@@ -358,7 +358,10 @@ public static class HudWindowEditor
 		};
 	}
 
-	/// <summary>Whether a drag can move the element: the HUD windows, the two panels and the Stopwatch, not the start lights or the game's level name and live ranking.</summary>
+	/// <summary>
+	///     Whether a drag can move the element: the HUD windows, the two panels and the Stopwatch, not the start lights or the
+	///     game's level name and live ranking.
+	/// </summary>
 	public static bool Movable(HudTarget target)
 	{
 		return target is not (HudTarget.StartBanner or HudTarget.GameLevelName or HudTarget.LiveRanking);

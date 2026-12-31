@@ -20,6 +20,7 @@ public class AthMasterController : StateMachineBase
 		AthRequests.DuelStartRequested += OnDuelStartRequested;
 		AthRequests.DuelLobbyRequested += OnDuelLobbyRequested;
 		AthRequests.DuelReturnRequested += OnDuelReturnRequested;
+		AthRequests.DuelSpectateRequested += OnDuelSpectateRequested;
 		AthRequests.CommunityStartRequested += OnCommunityStartRequested;
 		AthRequests.CommunityLobbyRequested += OnCommunityLobbyRequested;
 		AthRequests.CommunityTakeOverRequested += OnCommunityTakeOverRequested;
@@ -47,6 +48,7 @@ public class AthMasterController : StateMachineBase
 	{
 		OwnLobbyId = null;
 		Services.Duel.DropStart();
+		Services.Duel.Spectator.Settle();
 		StateBase next = StateForLocation();
 
 		if (CurrentState != null && CurrentState.GetType() == next.GetType())
@@ -65,6 +67,7 @@ public class AthMasterController : StateMachineBase
 		AthRequests.DuelStartRequested -= OnDuelStartRequested;
 		AthRequests.DuelLobbyRequested -= OnDuelLobbyRequested;
 		AthRequests.DuelReturnRequested -= OnDuelReturnRequested;
+		AthRequests.DuelSpectateRequested -= OnDuelSpectateRequested;
 		AthRequests.CommunityStartRequested -= OnCommunityStartRequested;
 		AthRequests.CommunityLobbyRequested -= OnCommunityLobbyRequested;
 		AthRequests.CommunityTakeOverRequested -= OnCommunityTakeOverRequested;
@@ -95,6 +98,11 @@ public class AthMasterController : StateMachineBase
 	private void OnDuelReturnRequested()
 	{
 		Current?.OnDuelReturnRequested();
+	}
+
+	private void OnDuelSpectateRequested()
+	{
+		Current?.OnDuelSpectateRequested();
 	}
 
 	private void OnCommunityStartRequested()

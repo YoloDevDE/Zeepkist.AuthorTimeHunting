@@ -80,18 +80,18 @@ public class LeavePrompt : IZeepGUIDrawer
 	/// <summary>The frame the prompt closed in: the button that closed it must not reach the game's menu behind it.</summary>
 	private int _closedFrame = -1;
 
+	/// <summary>The question just opened: Keep Playing takes the focus.</summary>
+	private bool _focus;
+
 	private Action _leave;
+
+	/// <summary>The player has said yes, so the game's own Quit goes through.</summary>
+	private bool _leaving;
 
 	/// <summary>The game's own menu the prompt lies over.</summary>
 	private BaseUI _menu;
 
 	private bool _mouseOverWindow;
-
-	/// <summary>The player has said yes, so the game's own Quit goes through.</summary>
-	private bool _leaving;
-
-	/// <summary>The question just opened: Keep Playing takes the focus.</summary>
-	private bool _focus;
 
 	public bool Visible => _menu != null && _menu.IsOpen;
 
@@ -106,23 +106,6 @@ public class LeavePrompt : IZeepGUIDrawer
 
 			return services.SoloRun?.Ctx ?? services.CommunityRun.Ctx;
 		}
-	}
-
-	/// <summary>Asks over the game's menu, and leaves by <paramref name="leave" />. False when there is no hunt to ask
-	///     for, or ATH's UI is hidden.</summary>
-	public bool Ask(BaseUI menu, Action leave)
-	{
-		if (_leaving || Hunt == null || UiSwitch.Hidden)
-		{
-			return false;
-		}
-
-		_menu = menu;
-		_leave = leave;
-		_focus = true;
-		UiFocus.Reset();
-
-		return true;
 	}
 
 	public void OnZeepGUI(ImGui gui)
@@ -149,6 +132,25 @@ public class LeavePrompt : IZeepGUIDrawer
 			Logger.LogError($"LeavePrompt: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			Close();
 		}
+	}
+
+	/// <summary>
+	///     Asks over the game's menu, and leaves by <paramref name="leave" />. False when there is no hunt to ask
+	///     for, or ATH's UI is hidden.
+	/// </summary>
+	public bool Ask(BaseUI menu, Action leave)
+	{
+		if (_leaving || Hunt == null || UiSwitch.Hidden)
+		{
+			return false;
+		}
+
+		_menu = menu;
+		_leave = leave;
+		_focus = true;
+		UiFocus.Reset();
+
+		return true;
 	}
 
 	private void Close()

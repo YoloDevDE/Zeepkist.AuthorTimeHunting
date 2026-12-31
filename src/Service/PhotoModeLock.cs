@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
 
@@ -10,7 +11,15 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class PhotoModeLock
 {
+	/// <summary>The game's camera behind a soapbox, and the field of view it has with it.</summary>
+	private const int _behindCamera = 5;
+
+	private const float _behindFieldOfView = 90f;
+
 	private FlyingCameraScript _camera;
+
+	/// <summary>Whether the camera went to the player to watch. From then on it is the player's own to move.</summary>
+	private bool _follows;
 
 	public bool IsHeld { get; private set; }
 
@@ -47,6 +56,35 @@ public class PhotoModeLock
 		Logger.LogDebug("PhotoModeLock: Holding photo mode.");
 	}
 
+	/// <summary>
+	///     Holds photo mode to watch another player, with the camera free. Called again and again: a new level starts without
+	///     photo mode, and the other player may not be in it yet.
+	/// </summary>
+	public void Watch(ulong steamId)
+	{
+		EnableFlyingCamera2 photoMode = PhotoMode();
+
+		if (photoMode == null)
+		{
+			return;
+		}
+
+		if (!photoMode.isPhotoMode)
+		{
+			_follows = false;
+			photoMode.ToggleFlyingCamera();
+		}
+
+		IsHeld = photoMode.isPhotoMode;
+
+		if (!IsHeld || _follows)
+		{
+			return;
+		}
+
+		_follows = Follow(steamId);
+	}
+
 	/// <summary>Lets go and leaves photo mode, which online restarts the level. A round that ended has already left it.</summary>
 	public void Release()
 	{
@@ -56,6 +94,7 @@ public class PhotoModeLock
 		}
 
 		IsHeld = false;
+		_follows = false;
 		SetCameraControls(true);
 		_camera = null;
 
@@ -69,6 +108,34 @@ public class PhotoModeLock
 
 		photoMode.ToggleFlyingCamera();
 		Logger.LogDebug("PhotoModeLock: Released, leaving photo mode.");
+	}
+
+	/// <summary>Puts the camera behind the player. False while they are not in the level.</summary>
+	private static bool Follow(ulong steamId)
+	{
+		FlyingCameraScript camera = Object.FindObjectOfType<FlyingCameraScript>();
+
+		if (camera == null)
+		{
+			return false;
+		}
+
+		camera.SetCurrentZeepkist();
+
+		SpectatorZeepkistTarget target =
+			camera.targetList.FirstOrDefault(other => other.ghost != null && other.ghost.player.SteamID == steamId);
+
+		if (target == null)
+		{
+			return false;
+		}
+
+		camera.currentTarget = target;
+		camera.currentCameraState = _behindCamera;
+		camera.GetTheCamera().fieldOfView = _behindFieldOfView;
+		Logger.LogInfo($"PhotoModeLock: Watching {steamId}.");
+
+		return true;
 	}
 
 	private void SetCameraControls(bool on)

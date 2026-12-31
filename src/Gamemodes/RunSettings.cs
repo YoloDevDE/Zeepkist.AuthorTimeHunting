@@ -12,6 +12,10 @@ namespace AuthorTimeHunting.Gamemodes;
 /// </summary>
 public class RunSettings
 {
+	private const string _randomTarget = "Random Medal";
+
+	private const string _randomTargetLabel = "Targets";
+
 	/// <summary>Every medal a hunt can be after, fastest first. A free skip medal is one further down.</summary>
 	public static readonly HuntMedal[] Ladder =
 	[
@@ -39,10 +43,6 @@ public class RunSettings
 
 	/// <summary>What the first places among a level's medals score on the fixed point table. Every place after scores 1.</summary>
 	private static readonly int[] _fixedPoints = [10, 8, 6, 5, 4, 3, 2];
-
-	private const string _randomTarget = "Random Medal";
-
-	private const string _randomTargetLabel = "Targets";
 
 	private static readonly Random _random = new();
 
@@ -294,8 +294,11 @@ public class RunSettings
 	/// <summary>How many levels can be lost before the hunt ends. 0 is no limit, as always in multiplayer.</summary>
 	public int LifeCount => Multiplayer ? 0 : Lives;
 
-	/// <summary>Whether a skip can take time off the clock. Without a clock or a penalty every skip is free.</summary>
-	public bool SkipsCost => Timed && (PenaltyTimeMs > 0 || PenaltyExtra != PenaltyExtra.None);
+	/// <summary>
+	///     Whether a skip can take time off the clock. Without a clock or a penalty every skip is free. Never in a duel:
+	///     both hunts have to end at the same time, so a skip can only cost a life there.
+	/// </summary>
+	public bool SkipsCost => Timed && !Duel && (PenaltyTimeMs > 0 || PenaltyExtra != PenaltyExtra.None);
 
 	/// <summary>A multiplayer hunt of teams or players against each other, which the points decide.</summary>
 	public bool ScoresPoints => Multiplayer && Teams != 1;

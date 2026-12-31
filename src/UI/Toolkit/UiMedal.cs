@@ -11,6 +11,7 @@ public enum UiMedal
 	Apex,
 	WorldRecord,
 	Supercoin,
+	SpentSupercoin,
 	Coin,
 	Coin1,
 	Skull,

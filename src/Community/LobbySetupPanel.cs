@@ -44,17 +44,17 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	/// <summary>Public or private, and the button that changes it.</summary>
 	private static readonly float[] _lobbyColumns = [0.64f, 0.36f];
 
-	private float _contentHeight;
-
-	private bool _mouseOverWindow;
+	private bool _answeredPrivate;
 
 	/// <summary>Whether the question about a private lobby is up, and whether the host has answered it.</summary>
 	private bool _askingPublic;
 
-	private bool _answeredPrivate;
+	private float _contentHeight;
 
 	/// <summary>The rule code of the hunt whose window a guest closed.</summary>
 	private string _dismissedCode;
+
+	private bool _mouseOverWindow;
 
 	/// <summary>Whether the question about a new lobby is up, instead of the setup.</summary>
 	private bool _offeringNewLobby;

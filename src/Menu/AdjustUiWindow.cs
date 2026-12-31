@@ -77,10 +77,10 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>Whether the window is folded down to one button, so the HUD behind it can be seen.</summary>
 	private bool _minimized;
 
+	private bool _mouseOverWindow;
+
 	/// <summary>Whether the window goes back on top of the others the next time it is drawn.</summary>
 	private bool _raise;
-
-	private bool _mouseOverWindow;
 
 	/// <summary>Where the window was drawn last frame, so a click on it never picks the HUD window behind it.</summary>
 	private ImRect _rect;

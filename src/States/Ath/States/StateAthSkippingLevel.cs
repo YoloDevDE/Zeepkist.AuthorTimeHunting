@@ -1,5 +1,5 @@
-﻿using AuthorTimeHunting.RunBar;
-using AuthorTimeHunting.Entities;
+﻿using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 using Color = UnityEngine.Color;

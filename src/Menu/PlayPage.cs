@@ -1,4 +1,3 @@
-using BepInEx.Configuration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,6 +14,7 @@ using AuthorTimeHunting.States.Master.States;
 using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
+using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
@@ -203,11 +203,11 @@ public class PlayPage
 
 	private readonly SetupSummary _summary = new();
 
-	/// <summary>What the player changed in the setup since it opened, null before that.</summary>
-	private SetupHistory _history;
-
 	/// <summary>The picked levels last put into the setup, so they are copied in once, not every frame.</summary>
 	private PlaylistSaveJSON _appliedPlaylist;
+
+	/// <summary>Where the card sat last frame, so B knows the focus was on its buttons.</summary>
+	private ImRect _cardArea;
 
 	/// <summary>The category whose modes the third column lists, by its group's id. Null until drawn.</summary>
 	private string _category;
@@ -223,6 +223,9 @@ public class PlayPage
 
 	/// <summary>Why the code typed last was not used, or null.</summary>
 	private string _codeError;
+
+	/// <summary>What the player changed in the setup since it opened, null before that.</summary>
+	private SetupHistory _history;
 
 	/// <summary>The kind whose categories the second column lists. Null until drawn.</summary>
 	private PlayKind? _kind;
@@ -241,9 +244,6 @@ public class PlayPage
 
 	/// <summary>B left the buttons on the card: the next frame puts the focus back on the mode it describes.</summary>
 	private bool _refocusShown;
-
-	/// <summary>Where the card sat last frame, so B knows the focus was on its buttons.</summary>
-	private ImRect _cardArea;
 
 	/// <summary>The name the setup is saved under: what the player typed, or the saved setup loaded last.</summary>
 	private string _saveName = "";
@@ -2517,6 +2517,13 @@ public class PlayPage
 	/// <summary>What a skip costs, and once it costs anything, the skips that do not.</summary>
 	private static void DrawSkips(ImGui gui, RunSettings settings)
 	{
+		if (settings.Duel)
+		{
+			UiText.Paragraph(gui, "In a duel a skip never costs time, so both hunts end together. With Lives it costs a life.",
+				Color.Style.Text.Muted);
+			return;
+		}
+
 		if (!settings.Timed)
 		{
 			UiText.Paragraph(gui, "Without a time limit every skip is free. Turn on Time reached under Clock to give a skip a "

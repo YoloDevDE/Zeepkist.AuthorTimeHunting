@@ -489,8 +489,6 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _halfTime;
 
-	private FMOD.Sound _question;
-
 	private FMOD.Sound _heldBeep;
 
 	private FMOD.Sound _lastSkip;
@@ -498,6 +496,9 @@ public class HudSounds : IDisposable
 	private FMOD.Sound _legendaryDrums;
 
 	private FMOD.Sound _legendaryReveal;
+
+	/// <summary>Behind the reverb, so nothing in the valley clips.</summary>
+	private DSP _limiter;
 
 	/// <summary>The tones are made on the first beep rather than in the constructor.</summary>
 	private bool _made;
@@ -524,21 +525,14 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _personalBest;
 
+	private FMOD.Sound _question;
+
 	private FMOD.Sound _rareReveal;
-
-	/// <summary>The low-pass that takes the rasp off the beep.</summary>
-	private DSP _softener;
-
-	/// <summary>Where the snipe start is played, through <see cref="_reverb" />.</summary>
-	private ChannelGroup _valley;
-
-
-	private FMOD.Sound _warHorn;
 
 	private DSP _reverb;
 
-	/// <summary>Behind the reverb, so nothing in the valley clips.</summary>
-	private DSP _limiter;
+	/// <summary>The low-pass that takes the rasp off the beep.</summary>
+	private DSP _softener;
 
 	private FMOD.Sound _stamp;
 
@@ -546,11 +540,17 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _tick;
 
+	private FMOD.Sound _uncommonReveal;
+
+	/// <summary>Where the snipe start is played, through <see cref="_reverb" />.</summary>
+	private ChannelGroup _valley;
+
 	private FMOD.Sound _voteCast;
 
 	private FMOD.Sound _votePassed;
 
-	private FMOD.Sound _uncommonReveal;
+
+	private FMOD.Sound _warHorn;
 
 	private FMOD.Sound _warning;
 

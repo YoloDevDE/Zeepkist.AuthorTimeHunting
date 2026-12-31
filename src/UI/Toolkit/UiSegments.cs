@@ -23,6 +23,9 @@ public static class UiSegments
 
 	private const float _colonDot = 1.1f;
 
+	/// <summary>A slash's width as a share of the digit's height.</summary>
+	private const float _slashAspect = 0.32f;
+
 	private const int _minus = 0x40;
 
 	/// <summary>Segments a to g as bits 0 to 6: top, top right, bottom right, bottom, bottom left, top left, middle.</summary>
@@ -30,7 +33,7 @@ public static class UiSegments
 
 	/// <summary>
 	///     Draws <paramref name="text" /> centered in <paramref name="rect" />, as tall as the rect allows and narrow
-	///     enough to fit it. Digits, colons, minus and plus signs are drawn; anything else is a gap.
+	///     enough to fit it. Digits, colons, slashes, minus and plus signs are drawn; anything else is a gap.
 	/// </summary>
 	public static void Draw(ImGui gui, ImRect rect, string text, Color32 lit, Color32 unlit)
 	{
@@ -68,6 +71,13 @@ public static class UiSegments
 			return CharacterWidth(character, height);
 		}
 
+		if (character == '/')
+		{
+			gui.Canvas.Line(new Vector2(x, y), new Vector2(x + height * _slashAspect, y + height), lit, height * _thickness);
+
+			return CharacterWidth(character, height);
+		}
+
 		if (character == '+')
 		{
 			Plus(gui, x, y, height, lit);
@@ -82,7 +92,12 @@ public static class UiSegments
 
 	private static float CharacterWidth(char character, float height)
 	{
-		return character == ':' ? height * _thickness * _colonDot : height * _digitAspect;
+		return character switch
+		{
+			':' => height * _thickness * _colonDot,
+			'/' => height * _slashAspect,
+			_ => height * _digitAspect
+		};
 	}
 
 	private static int Mask(char character)

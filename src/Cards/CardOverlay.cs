@@ -52,19 +52,22 @@ public class CardOverlay : IZeepGUIDrawer
 
 	private const string _waiting = "Getting the next level ready...";
 
+	private List<HuntCard> _dealt = [];
+
 	private bool _focus;
 
 	private bool _good;
 
-	private List<HuntCard> _dealt = [];
+	/// <summary>The cards already in play for the next level, in one line. Null without any.</summary>
+	private string _inPlay;
 
 	/// <summary>How many levels each dealt card counts for, kept as the pick itself can use up a double.</summary>
 	private List<int> _levels = [];
 
-	/// <summary>The cards already in play for the next level, in one line. Null without any.</summary>
-	private string _inPlay;
-
 	private bool _mouseOverWindow;
+
+	/// <summary>What <see cref="PickAsync" /> waits for, or null while the screen is down.</summary>
+	private TaskCompletionSource<HuntCard> _pick;
 
 	private HuntCard _picked;
 
@@ -73,13 +76,31 @@ public class CardOverlay : IZeepGUIDrawer
 
 	private float _shownAt;
 
-	/// <summary>What <see cref="PickAsync" /> waits for, or null while the screen is down.</summary>
-	private TaskCompletionSource<HuntCard> _pick;
-
 	public bool Visible => _pick != null;
 
 	/// <summary>Whether all cards are in. Before that no press counts, so one meant for the race picks nothing.</summary>
 	private bool AllIn => Progress(_dealt.Count - 1) >= 1f;
+
+	public void OnZeepGUI(ImGui gui)
+	{
+		UiTheme.Read(gui);
+
+		if (!Visible || GameStateObserver.IsGamePaused)
+		{
+			return;
+		}
+
+		try
+		{
+			Draw(gui);
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"CardOverlay: Draw failed, picking the first card: {e.Message}\n{e.StackTrace}");
+			_pick?.TrySetResult(_dealt[0]);
+			_pick = null;
+		}
+	}
 
 	/// <summary>Shows the cards and waits for the pick. Null when the level went away before there was one.</summary>
 	public Task<HuntCard> PickAsync(bool good, string question, List<HuntCard> dealt, CardHand hand, int next)
@@ -103,27 +124,6 @@ public class CardOverlay : IZeepGUIDrawer
 	{
 		_pick?.TrySetResult(null);
 		_pick = null;
-	}
-
-	public void OnZeepGUI(ImGui gui)
-	{
-		UiTheme.Read(gui);
-
-		if (!Visible || GameStateObserver.IsGamePaused)
-		{
-			return;
-		}
-
-		try
-		{
-			Draw(gui);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"CardOverlay: Draw failed, picking the first card: {e.Message}\n{e.StackTrace}");
-			_pick?.TrySetResult(_dealt[0]);
-			_pick = null;
-		}
 	}
 
 	private void Draw(ImGui gui)

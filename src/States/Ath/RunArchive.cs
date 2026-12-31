@@ -39,6 +39,12 @@ public static class RunArchive
 		return true;
 	}
 
+	/// <summary>The run as the history keeps it, once it is saved.</summary>
+	public static RunRecord RecordOf(AthController ath)
+	{
+		return BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, ath.RuleCode, PlayerName(), DateTime.Now);
+	}
+
 	/// <summary>
 	///     The run a restart gave up goes into the history without a recap, only a notification says so. Without a single
 	///     finish there is nothing to keep.

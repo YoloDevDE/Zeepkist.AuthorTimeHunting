@@ -29,10 +29,11 @@ public static class DuelScoreReader
 			Attempt = level?.Attempt ?? 0,
 			BestSeconds = level == null || level.PersonalBestTime < 0f ? 0f : level.PersonalBestTime,
 			HasTarget = level?.TargetAcquired == true,
-			FreeSkips = hunt.AvaiableFreeSkips,
-			Penalties = hunt.Penalties,
-			Lives = hunt.Settings.LifeCount == 0 ? 0 : hunt.LivesLeft,
-			Cards = CardsOf(hunt)
+			Lives = hunt.Settings.LifeCount == 0 ? null : hunt.LivesLeft,
+			Cards = CardsOf(hunt),
+			Readiness = before.Readiness,
+			HasReports = before.HasReports,
+			LobbyId = GameStateObserver.LobbyId
 		};
 	}
 

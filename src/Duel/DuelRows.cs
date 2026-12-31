@@ -46,7 +46,7 @@ public static class DuelRows
 		DrawBar(gui, UiMetrics.Row(gui, _barRows), entry, full);
 		DrawLine(gui, $"{entry.Activity} - {entry.LevelName}", entry.ActivityColor);
 		DrawLine(gui, $"{entry.Attempt} - {entry.Best} - {entry.LevelTime}", Color.Style.Text.Default);
-		DrawLine(gui, $"{entry.Clock} - {entry.Reserve}", Color.Style.Text.Muted);
+		DrawLine(gui, $"{entry.Clock} - {entry.Lives}", Color.Style.Text.Muted);
 
 		if (entry.Score.Cards == null)
 		{

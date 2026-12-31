@@ -22,6 +22,9 @@ public static class AthRequests
 	/// <summary>Go back to the lobby the last duel began in.</summary>
 	public static event Action DuelReturnRequested;
 
+	/// <summary>Go and watch the opponent of the duel in their lobby.</summary>
+	public static event Action DuelSpectateRequested;
+
 	/// <summary>Set up a Community Medal Hunt, or on the Lobby Setup panel start it.</summary>
 	public static event Action CommunityStartRequested;
 
@@ -64,6 +67,11 @@ public static class AthRequests
 	public static void ReturnToDuelLobby()
 	{
 		Ask(DuelReturnRequested, nameof(DuelReturnRequested));
+	}
+
+	public static void SpectateDuel()
+	{
+		Ask(DuelSpectateRequested, nameof(DuelSpectateRequested));
 	}
 
 	public static void StartCommunity()

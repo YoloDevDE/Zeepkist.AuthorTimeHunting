@@ -1,14 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using AuthorTimeHunting.Entities;
-using AuthorTimeHunting.Gamemodes;
-using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Start;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
-using Imui.Controls;
 using Imui.Core;
 using Imui.Rendering;
 using UnityEngine;
@@ -214,7 +210,7 @@ public class LobbySummary
 			new ImRect(target.X, target.Y, target.W * 0.5f, target.H), text * 1.1f, 0f);
 	}
 
-	/// <summary>The supercoin and "2 free skips left" at the right end of a line. Nothing in a hunt that never had any.</summary>
+	/// <summary>The supercoin and "1/3 free skips" at the right end of a line. Nothing in a hunt that never had any.</summary>
 	private void DrawFreeSkips(ImGui gui, ImRect row, LevelSummaryView view, float text)
 	{
 		if (view.FreeSkips == null)
@@ -223,14 +219,14 @@ public class LobbySummary
 		}
 
 		int left = view.FreeSkips.Value;
-		string words = left == 1 ? "1 free skip left" : $"{left} free skips left";
+		string words = $"{left}/{view.AllFreeSkips} free skips";
 		Color32 colour = left == 0 ? Color.Style.Text.Muted : Color.Style.Status.FreeSkip;
 		float icon = row.H * 0.9f;
 		float width = UiText.Width(gui, words, text);
 
 		UiText.Right(gui, words, colour, row, text);
 		UiWidgets.Medal(gui, new ImRect(row.Right - width - icon * 1.3f, row.Center.y - icon * 0.5f, icon, icon),
-			_medals.Supercoin, colour);
+			_medals.FreeSkips(left), colour);
 	}
 
 	/// <summary>A tile with a level's picture at its left end. Returns the picture's place.</summary>

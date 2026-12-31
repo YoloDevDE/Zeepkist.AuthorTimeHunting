@@ -64,19 +64,14 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 
 	public string Clock => $"{TimeFormatter.FormatDuration(Score.SpentMs)} played";
 
-	/// <summary>What the player has left to lose: their lives, or in a hunt without any their skips.</summary>
-	public string Reserve
+	/// <summary>What the player has left to lose.</summary>
+	public string Lives => Score.Lives switch
 	{
-		get
-		{
-			if (Score.Lives > 0)
-			{
-				return Score.Lives == 1 ? "Last life" : $"{Score.Lives} lives left";
-			}
-
-			return $"{Score.FreeSkips} free, {Score.Penalties} paid skips";
-		}
-	}
+		null => "Skips are free",
+		0 => "No lives left",
+		1 => "Last life",
+		_ => $"{Score.Lives} lives left"
+	};
 
 	public string Cards => Score.Cards ?? "No cards";
 }

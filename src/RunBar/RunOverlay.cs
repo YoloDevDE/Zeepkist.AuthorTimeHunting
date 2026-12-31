@@ -562,13 +562,16 @@ public class RunOverlay : IZeepGUIDrawer
 		gui.Canvas.Circle(dot.Center, dot.H * 0.25f, Color.Style.Status.Alert);
 	}
 
-	/// <summary>The target medals, the skip medals and the free skips if there are any, and the penalties or the lives left, side by side.</summary>
+	/// <summary>
+	///     The target medals, the skip medals if there are any, the penalties or the lives left, and behind a hairline the free
+	///     skips.
+	/// </summary>
 	private void DrawScore(ImGui gui, RunHudView view, ImRect rect)
 	{
 		float row = rect.H * 0.5f;
 		int counts = RunBarBand.MedalCounts(view);
 		float column = rect.W / counts;
-		float penalties = rect.X + column * (counts - 1);
+		float penalties = rect.X + column * (view.HasSkipMedal ? 2 : 1);
 		float y = rect.Y + row * 0.5f;
 
 		UiWidgets.Medal(gui, Icon(rect.X, y, row), _medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
@@ -581,7 +584,7 @@ public class RunOverlay : IZeepGUIDrawer
 
 		if (view.FreeSkips != null)
 		{
-			DrawFreeSkips(gui, new ImRect(penalties - column, y, column, row), view.FreeSkips.Value);
+			DrawFreeSkips(gui, new ImRect(penalties + column, y, column, row), view);
 		}
 
 		if (!view.HasSkipMedal)
@@ -593,10 +596,14 @@ public class RunOverlay : IZeepGUIDrawer
 		DrawCount(gui, new ImRect(rect.X + column, y, column, row), view.GoldMedals, Color.Zeepkist.Medal.Gold);
 	}
 
-	private void DrawFreeSkips(ImGui gui, ImRect rect, int left)
+	private void DrawFreeSkips(ImGui gui, ImRect rect, RunHudView view)
 	{
-		UiWidgets.Medal(gui, Icon(rect.X, rect.Y, rect.H), _medals.Supercoin, Tint(gui, left, Color.Style.Status.FreeSkip));
-		DrawCount(gui, rect, left, Color.Style.Status.FreeSkip);
+		int left = view.FreeSkips.Value;
+		Color32 colour = Tint(gui, left, Color.Style.Status.FreeSkip);
+
+		Divider(gui, rect.X - gui.Style.Layout.Spacing, rect.Y - rect.H * 0.5f, rect.H);
+		UiWidgets.Medal(gui, Icon(rect.X, rect.Y, rect.H), _medals.FreeSkips(left), colour);
+		DrawDigits(gui, rect, view.FreeSkipsText, colour);
 	}
 
 	/// <summary>Skip, with what it would cost, over Broken.</summary>
@@ -647,13 +654,17 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>The number to the right of a count's icon, in the clock's digits. A zero is drawn muted.</summary>
 	private static void DrawCount(ImGui gui, ImRect rect, int count, Color32 colour)
 	{
+		DrawDigits(gui, rect, UiNumbers.Text(count), Tint(gui, count, colour));
+	}
+
+	private static void DrawDigits(ImGui gui, ImRect rect, string text, Color32 colour)
+	{
 		float offset = rect.H * 0.85f + gui.Style.Layout.InnerSpacing;
 		float height = gui.GetRowHeight() * RunBarBand.DigitRows;
-		string text = UiNumbers.Text(count);
 		float width = Mathf.Min(UiSegments.Width(text, height), rect.W - offset);
 
 		UiSegments.Draw(gui, new ImRect(rect.X + offset, rect.Center.y - height * 0.5f, width, height), text,
-			Tint(gui, count, colour), Color.Style.Surface.Segment);
+			colour, Color.Style.Surface.Segment);
 	}
 
 	private static Color32 Tint(ImGui gui, int count, Color32 colour)

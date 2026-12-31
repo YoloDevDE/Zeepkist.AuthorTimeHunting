@@ -18,7 +18,10 @@ public static class QuickEditFrame
 		Draw(rect, target, (thickness, colour) => gui.Canvas.RectOutline(rect, colour, thickness, radius));
 	}
 
-	/// <summary>The same around another shape in <paramref name="rect" />: <paramref name="outline" /> draws it, in a thickness and a color.</summary>
+	/// <summary>
+	///     The same around another shape in <paramref name="rect" />: <paramref name="outline" /> draws it, in a thickness and a
+	///     color.
+	/// </summary>
 	public static void Draw(ImRect rect, HudTarget target, Action<float, Color32> outline)
 	{
 		QuickEditPicker picker = Plugin.Instance.Services.QuickEditPicker;

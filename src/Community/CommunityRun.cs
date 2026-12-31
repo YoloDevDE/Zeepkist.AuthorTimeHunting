@@ -4,8 +4,8 @@ using System.Linq;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
-using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
@@ -44,13 +44,25 @@ public class CommunityRun : IHuntRun
 	/// <summary>How close to its end a level's time limit is what ended the level.</summary>
 	private static readonly TimeSpan _timeUp = TimeSpan.FromSeconds(1);
 
+	/// <summary>The name of everyone seen in the hunt, by Steam id, for a new host to know who has left.</summary>
+	private readonly Dictionary<ulong, string> _names = new();
+
 	private readonly ModServices _services;
 
 	/// <summary>The level whose first medal the player was told of, so each is announced once.</summary>
 	private Level _announcedLevel;
 
+	private int _brokenBefore;
+
+	/// <summary>The level a guest last fetched ahead, so each is asked for once.</summary>
+	private string _fetchedUid;
+
+	private int _freeSkipsBefore;
+
 	/// <summary>What the hunt is called in the history.</summary>
 	private string _gamemode;
+
+	private int _goldsBefore;
 
 	/// <summary>Half the hunt's time by the host's rules, or 0 without a clock and once half time was announced.</summary>
 	private double _halfTimeMs;
@@ -63,37 +75,14 @@ public class CommunityRun : IHuntRun
 
 	private int _lastSnipeBeep = int.MaxValue;
 
-	/// <summary>The number of the hunt's level the player's current one is, and what the lobby had paid as it started.</summary>
-	private int _levelNumber;
-
-	private int _penaltiesBefore;
-
-	private int _freeSkipsBefore;
-
-	private int _goldsBefore;
-
-	private int _brokenBefore;
+	/// <summary>The run put aside when the hunt's message went, to carry on with if the hunt comes back.</summary>
+	private AthCtx _left;
 
 	/// <summary>The level whose skip was noted, so each sounds once.</summary>
 	private Level _leftLevel;
 
-	/// <summary>What a skip of the current level costs, as last heard.</summary>
-	private int _penaltyMs;
-
-	/// <summary>The name of everyone seen in the hunt, by Steam id, for a new host to know who has left.</summary>
-	private readonly Dictionary<ulong, string> _names = new();
-
-	/// <summary>The level a round has started on, or null between two levels: an attempt runs on it.</summary>
-	private string _roundUid;
-
-	/// <summary>The hunt ended because its clock ran out, as the host said.</summary>
-	private bool _ranOutOfTime;
-
-	/// <summary>The player became the lobby's host and takes the hunt over once a level is raced.</summary>
-	private bool _takesOver;
-
-	/// <summary>The run put aside when the hunt's message went, to carry on with if the hunt comes back.</summary>
-	private AthCtx _left;
+	/// <summary>The number of the hunt's level the player's current one is, and what the lobby had paid as it started.</summary>
+	private int _levelNumber;
 
 	/// <summary>The lobby the run belongs to.</summary>
 	private string _lobbyId;
@@ -104,8 +93,19 @@ public class CommunityRun : IHuntRun
 	/// <summary>Since when the host has the hunt paused, or null while it runs.</summary>
 	private DateTime? _pausedSince;
 
+	private int _penaltiesBefore;
+
+	/// <summary>What a skip of the current level costs, as last heard.</summary>
+	private int _penaltyMs;
+
+	/// <summary>The hunt ended because its clock ran out, as the host said.</summary>
+	private bool _ranOutOfTime;
+
 	/// <summary>The finished run's report, written before its trophies are collected, or null while it runs.</summary>
 	private RunReportView _report;
+
+	/// <summary>The level a round has started on, or null between two levels: an attempt runs on it.</summary>
+	private string _roundUid;
 
 	/// <summary>The code of the host's rules, or null until a message had it.</summary>
 	private string _ruleCode;
@@ -113,8 +113,8 @@ public class CommunityRun : IHuntRun
 	/// <summary>The host's rules out of that code, or null while they are not known.</summary>
 	private RunSettings _rules;
 
-	/// <summary>The level a guest last fetched ahead, so each is asked for once.</summary>
-	private string _fetchedUid;
+	/// <summary>The player became the lobby's host and takes the hunt over once a level is raced.</summary>
+	private bool _takesOver;
 
 	/// <summary>The team's score as the hunt's message last had it: a rise during a level is the team taking it.</summary>
 	private int _teamScore;
@@ -139,14 +139,14 @@ public class CommunityRun : IHuntRun
 	/// <summary>The hunt this player hosts, which the HUD's controls act on; null when they only race in it.</summary>
 	public CommunityController Hunt { get; set; }
 
+	/// <summary>Whether the Hunt Bar shows the votes to skip, in place of the game's own text.</summary>
+	public bool ShowsVotes => Ctx != null && !UiSwitch.Hidden && _services.RunOverlay.Footprint != Vector2.zero;
+
 	/// <summary>The player's run in the hunt, or null while the lobby runs none.</summary>
 	public AthCtx Ctx { get; private set; }
 
 	public bool IsDriving => Ctx?.CurrentLevel != null && !Ctx.IsOver && GameStateObserver.IsRacing
 	                         && Ctx.CurrentLevel.LevelUid == LevelApi.CurrentLevel?.UID;
-
-	/// <summary>Whether the Hunt Bar shows the votes to skip, in place of the game's own text.</summary>
-	public bool ShowsVotes => Ctx != null && !UiSwitch.Hidden && _services.RunOverlay.Footprint != Vector2.zero;
 
 	public LevelItem Drawn(string levelUid)
 	{
@@ -184,35 +184,6 @@ public class CommunityRun : IHuntRun
 		return view?.WithLobby(Lobby(message));
 	}
 
-	private LobbyLevelView Lobby(CommunityMessage message)
-	{
-		Level level = Ctx.CurrentLevel;
-
-		return new LobbyLevelView(ZeepkistNetwork.PlayerList.Select(player => RowOf(player, message, level)), level.TargetTime,
-			_rules, level.LevelBroken);
-	}
-
-	private LobbyRow RowOf(ZeepkistNetworkPlayer player, CommunityMessage message, Level level)
-	{
-		float best = Math.Max(0f, player.CurrentResult?.Time ?? 0f);
-		int finishes = _services.Finishes.CountOf(player.SteamID);
-		bool hasTarget = message.LevelMedalists.Contains(player.SteamID)
-		                 || (best > 0f && level.MedalFor(best) == LevelStatus.Target);
-
-		return new LobbyRow
-		{
-			Name = player.GetTaggedUsername(),
-			NameColour = player.IsLocal ? PlayerManager.Instance.GetChatColor() : player.chatColor,
-			IsLocal = player.IsLocal,
-			Best = best,
-			Medal = best > 0f ? level.FastestMedal(best) : null,
-			HasTarget = hasTarget,
-			IsFirst = message.LevelMedalists.FirstOrDefault() == player.SteamID,
-			SnipeLeft = _services.Snipes.LeftOf(player.SteamID),
-			Finishes = best > 0f ? Math.Max(1, finishes) : 0
-		};
-	}
-
 	/// <summary>The host's message names the next level. While it does not yet, the lobby is asked.</summary>
 	public NextLevelView Next()
 	{
@@ -244,6 +215,35 @@ public class CommunityRun : IHuntRun
 		_services.Recap.Hide();
 		_services.Menu.ShowRecap(Report());
 		Ctx.RecapShown = true;
+	}
+
+	private LobbyLevelView Lobby(CommunityMessage message)
+	{
+		Level level = Ctx.CurrentLevel;
+
+		return new LobbyLevelView(ZeepkistNetwork.PlayerList.Select(player => RowOf(player, message, level)), level.TargetTime,
+			_rules, level.LevelBroken);
+	}
+
+	private LobbyRow RowOf(ZeepkistNetworkPlayer player, CommunityMessage message, Level level)
+	{
+		float best = Math.Max(0f, player.CurrentResult?.Time ?? 0f);
+		int finishes = _services.Finishes.CountOf(player.SteamID);
+		bool hasTarget = message.LevelMedalists.Contains(player.SteamID)
+		                 || (best > 0f && level.MedalFor(best) == LevelStatus.Target);
+
+		return new LobbyRow
+		{
+			Name = player.GetTaggedUsername(),
+			NameColour = player.IsLocal ? PlayerManager.Instance.GetChatColor() : player.chatColor,
+			IsLocal = player.IsLocal,
+			Best = best,
+			Medal = best > 0f ? level.FastestMedal(best) : null,
+			HasTarget = hasTarget,
+			IsFirst = message.LevelMedalists.FirstOrDefault() == player.SteamID,
+			SnipeLeft = _services.Snipes.LeftOf(player.SteamID),
+			Finishes = best > 0f ? Math.Max(1, finishes) : 0
+		};
 	}
 
 	/// <summary>The player stopped the hunt they host: their run is saved and recapped at once, as in singleplayer.</summary>

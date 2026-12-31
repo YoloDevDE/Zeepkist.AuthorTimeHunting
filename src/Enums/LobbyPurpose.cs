@@ -16,5 +16,8 @@ public enum LobbyPurpose
 	DuelMeeting,
 
 	/// <summary>No lobby of its own: back to the one the last duel began in.</summary>
-	DuelReturn
+	DuelReturn,
+
+	/// <summary>No lobby of its own: the one the opponent of the duel still hunts in.</summary>
+	DuelSpectate
 }

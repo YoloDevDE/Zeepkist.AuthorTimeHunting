@@ -420,7 +420,8 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The title at the top left with the version under it. Under the version, in yellow, a warning while ZeepSDK's menu bar has no key.
+	///     The title at the top left with the version under it. Under the version, in yellow, a warning while ZeepSDK's menu bar has no
+	///     key.
 	/// </summary>
 	private void DrawHeader(ImGui gui, ImRect screen)
 	{

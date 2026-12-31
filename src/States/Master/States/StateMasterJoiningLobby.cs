@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Master.StateMachine;
 using AuthorTimeHunting.Util;
@@ -9,8 +10,12 @@ using ZeepkistNetworking;
 
 namespace AuthorTimeHunting.States.Master.States;
 
-/// <summary>Joins a lobby by its id from the lobby server, for the way back after a duel. ATH leaves it alone from there.</summary>
-public class StateMasterJoiningLobby(AthMasterController controller, string lobbyId) : MasterState(controller)
+/// <summary>
+///     Joins a lobby by its id from the lobby server, for the way back after a duel or to watch its opponent. ATH leaves it
+///     alone from there.
+/// </summary>
+public class StateMasterJoiningLobby(AthMasterController controller, string lobbyId, LobbyPurpose purpose)
+	: MasterState(controller)
 {
 	private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(30);
 
@@ -23,10 +28,12 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 
 	private bool _refused;
 
+	private bool Spectates => purpose == LobbyPurpose.DuelSpectate;
+
 	public override async void Enter()
 	{
 		ZeepkistNetwork.JoinLobbyFailed += OnJoinFailed;
-		AthMaster.Services.Loading.Show("Going back to the lobby");
+		AthMaster.Services.Loading.Show(Spectates ? "Joining your opponent" : "Going back to the lobby");
 
 		try
 		{
@@ -57,7 +64,7 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 
 	public override void OnStartRequested()
 	{
-		FrogNotification.Warn("ATH is still going back to the lobby");
+		FrogNotification.Warn("ATH is still joining the lobby");
 	}
 
 	public override void OnResumeRequested()
@@ -115,7 +122,7 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 
 		if (!joined)
 		{
-			FrogNotification.Error("The lobby the duel began in is gone");
+			FrogNotification.Error(Spectates ? "Could not join your opponent" : "The lobby the duel began in is gone");
 		}
 
 		Close();

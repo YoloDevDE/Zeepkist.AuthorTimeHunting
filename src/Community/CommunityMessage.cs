@@ -31,7 +31,8 @@ public class CommunityMessage
 	/// <summary>
 	///     The block at size 0 every message opens with: the tag, the hunt as plain text, then what only a client's mod
 	///     needs - the free skip medal and its time, every player's medals and firsts by Steam id, what a skip costs with
-	///     the golds, penalties and free skips and the level's number, who took the level, in a hunt for points every player's points and team, and the level up next:
+	///     the golds, penalties and free skips and the level's number, who took the level, in a hunt for points every player's points
+	///     and team, and the level up next:
 	///     <c>
 	///         [ATH 3.1.0] ... || G 00:40.123 | 7656119...:3:1 | Penalty 300000 2 1 0 7 | 7656119... | Free4All 7656119...:18 |
 	///         Playlist | Invalid | Code Quick-Fox | Progress 6 0 -300000 754000 0 | Times 1385123 18000 -1 | Lost 300000 |

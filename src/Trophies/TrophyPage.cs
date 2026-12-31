@@ -73,7 +73,7 @@ public class TrophyPage
 		_cabinet = Plugin.Instance.Services.Trophies;
 		_filtersOpen = false;
 		_fresh.Clear();
-		_fresh.UnionWith(_cabinet.Records.Where(record => record.Count > record.Seen).Select(record => record.Title));
+		_fresh.UnionWith(_cabinet.Records.Where(record => record.IsNew).Select(record => record.Title));
 
 		int earned = TrophyCatalog.Collectible.Count(kind => _cabinet.Of(kind.Title) != null);
 

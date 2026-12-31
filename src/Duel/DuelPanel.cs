@@ -297,6 +297,7 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		List<ZeepkistNetworkPlayer> others = (ZeepkistNetwork.PlayerList ?? []).Where(player => !player.IsLocal).ToList();
 
 		gui.Separator("WHO DO YOU CHALLENGE?".AsSpan());
+		DrawNote(gui);
 
 		if (others.Count == 0)
 		{
@@ -316,6 +317,18 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 
 		DrawCancel(gui, UiWidgets.Column(gui, row, 0, 2));
 		DrawCopy(gui, UiWidgets.Column(gui, row, 1, 2));
+	}
+
+	/// <summary>Why nothing came of the last challenge.</summary>
+	private void DrawNote(ImGui gui)
+	{
+		if (_view.Note == null)
+		{
+			return;
+		}
+
+		UiText.Paragraph(gui, _view.Note, Color.Style.Status.Warning);
+		gui.AddSpacing(UiMetrics.Gap(gui));
 	}
 
 	/// <summary>The ID itself stays off the screen, as a stream would show it to everyone.</summary>
@@ -449,7 +462,6 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		UiWidgets.Line(gui, "Target", rules.GoalName, Color.Style.Text.Strong);
 		UiWidgets.Line(gui, "Ends After", EndOf(rules), Color.Style.Text.Strong);
 		UiWidgets.Line(gui, "Time", rules.Timed ? GamemodeRules.Span(rules.DurationMs) : "No Limit", Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Free Skips", rules.SkipsCost ? rules.FreeSkips.ToString() : "-", Color.Style.Text.Strong);
 		UiWidgets.Line(gui, "Lives", rules.LifeCount > 0 ? rules.LifeCount.ToString() : "-", Color.Style.Text.Strong);
 		UiWidgets.Line(gui, "Time per Level", rules.LevelLimitMinutes > 0 ? $"{rules.LevelLimitMinutes} min" : "No Limit",
 			Color.Style.Text.Strong);

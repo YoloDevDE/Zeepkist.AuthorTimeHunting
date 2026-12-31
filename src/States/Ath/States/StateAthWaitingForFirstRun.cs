@@ -98,7 +98,7 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 	}
 
 	/// <summary>Why the level cannot be hunted, or null when it can.</summary>
-	private static string WriteOffReason(Level level)
+	private string WriteOffReason(Level level)
 	{
 		if (level == null)
 		{
@@ -108,6 +108,11 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		if (level.HasNoTarget)
 		{
 			return "This level has no medal times";
+		}
+
+		if (AthController.Services.Duel.IsBroken(level.LevelUid))
+		{
+			return "Broken for your opponent";
 		}
 
 		return level.HasImpossibleMedals ? "Gold is faster than the author time" : null;

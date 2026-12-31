@@ -58,10 +58,10 @@ public class HistoryFilter
 
 	private TrophyTier? _tier;
 
-	private TrophyKind _trophy;
-
 	/// <summary>The trophies the runs earned, by name, after null for all.</summary>
 	private List<TrophyKind> _trophies = [null];
+
+	private TrophyKind _trophy;
 
 	/// <summary>Whether it leaves any run out.</summary>
 	public bool Narrows => NarrowsByChoice || _search.Trim().Length > 0;

@@ -46,7 +46,7 @@ public static class DuelColumns
 		DrawLine(gui, entries, _lineRows, size, entry => entry.LevelTime, _ => Color.Style.Text.Default);
 		gui.AddSpacing(UiMetrics.Gap(gui));
 		DrawLine(gui, entries, _lineRows, size, entry => entry.Clock, _ => Color.Style.Text.Muted);
-		DrawLine(gui, entries, _lineRows, size, entry => entry.Reserve, _ => Color.Style.Text.Muted);
+		DrawLine(gui, entries, _lineRows, size, entry => entry.Lives, _ => Color.Style.Text.Muted);
 
 		if (entries.All(entry => entry.Score.Cards == null))
 		{

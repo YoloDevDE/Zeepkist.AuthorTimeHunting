@@ -90,8 +90,8 @@ public static class RunBarBand
 	}
 
 	/// <summary>
-	///     How many counts the medals' section has: the target medals, the skip medals and the free skips if there are any,
-	///     the penalties or lives.
+	///     How many counts the medals' section has: the target medals, the skip medals if there are any, the penalties or
+	///     lives, and behind a hairline the free skips of a hunt that has some.
 	/// </summary>
 	public static int MedalCounts(RunHudView view)
 	{
@@ -104,7 +104,8 @@ public static class RunBarBand
 	public static void DrawMedals(ImGui gui, Func<int, ImRect> cell, RunHudView view, Color32 authorColour, MedalArt medals)
 	{
 		ImRect author = cell(0);
-		ImRect penalties = cell(MedalCounts(view) - 1);
+		ImRect penalties = cell(view.HasSkipMedal ? 2 : 1);
+		ImRect last = cell(MedalCounts(view) - 1);
 		Color32 penaltyColour = Tint(gui, view.LossCount, Color.Style.Status.Penalty);
 
 		UiWidgets.Medal(gui, Icon(gui, author), medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
@@ -113,12 +114,12 @@ public static class RunBarBand
 		UiIcons.Draw(gui, Icon(gui, penalties), view.LossIcon, penaltyColour);
 		Count(gui, penalties, view.LossCount, penaltyColour);
 		UiSpotlight.Draw(gui, author, HudSpot.Target);
-		UiSpotlight.Draw(gui, new ImRect(author.X, penalties.Y, penalties.Right - author.X, author.Top - penalties.Y),
+		UiSpotlight.Draw(gui, new ImRect(author.X, last.Y, last.Right - author.X, author.Top - last.Y),
 			HudSpot.Score);
 
 		if (view.FreeSkips != null)
 		{
-			DrawFreeSkips(gui, cell(MedalCounts(view) - 2), view.FreeSkips.Value, medals);
+			DrawFreeSkips(gui, last, view, medals);
 		}
 
 		if (!view.HasSkipMedal)
@@ -132,12 +133,21 @@ public static class RunBarBand
 		Count(gui, gold, view.GoldMedals, Tint(gui, view.GoldMedals, Color.Zeepkist.Medal.Gold));
 	}
 
-	private static void DrawFreeSkips(ImGui gui, ImRect cell, int left, MedalArt medals)
+	/// <summary>What the player has in stock rather than what they did: the coin and "1/3" in the middle of its cell.</summary>
+	private static void DrawFreeSkips(ImGui gui, ImRect cell, RunHudView view, MedalArt medals)
 	{
+		float row = gui.GetRowHeight();
+		float icon = row * _iconRows;
+		float height = row * DigitRows;
+		float gap = gui.Style.Layout.InnerSpacing;
+		int left = view.FreeSkips.Value;
+		float width = Mathf.Min(UiSegments.Width(view.FreeSkipsText, height), cell.W - icon - gap);
+		float x = cell.Center.x - (icon + gap + width) * 0.5f;
 		Color32 colour = Tint(gui, left, Color.Style.Status.FreeSkip);
 
-		UiWidgets.Medal(gui, Icon(gui, cell), medals.Supercoin, colour);
-		Count(gui, cell, left, colour);
+		UiWidgets.Medal(gui, new ImRect(x, cell.Center.y - icon * 0.5f, icon, icon), medals.FreeSkips(left), colour);
+		UiSegments.Draw(gui, new ImRect(x + icon + gap, cell.Center.y - height * 0.5f, width, height), view.FreeSkipsText,
+			colour, Color.Style.Surface.Segment);
 	}
 
 	/// <summary>How wide one medal count is: its icon and two digits.</summary>

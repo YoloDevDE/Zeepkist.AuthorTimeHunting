@@ -12,7 +12,10 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// </summary>
 public static class UiSegmentLetters
 {
-	/// <summary>A letter's width, a space's and a colon's, a segment's thickness and the gap between two letters, as shares of the height.</summary>
+	/// <summary>
+	///     A letter's width, a space's and a colon's, a segment's thickness and the gap between two letters, as shares of the
+	///     height.
+	/// </summary>
 	private const float _letterAspect = 0.55f;
 
 	private const float _spaceAspect = 0.3f;

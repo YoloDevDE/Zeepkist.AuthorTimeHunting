@@ -14,6 +14,9 @@ public class MedalArt : IDisposable
 	/// <summary>The side of one copy.</summary>
 	private const int _size = 128;
 
+	/// <summary>A coin that is used up.</summary>
+	private static readonly Color32 _spent = new(125, 125, 130, 255);
+
 	private readonly Dictionary<UiMedal, Texture2D> _copies = new();
 
 	private readonly AthImage _worldRecord;
@@ -44,6 +47,9 @@ public class MedalArt : IDisposable
 	/// <summary>In the free skip's blue rather than its own gold, so it does not read as a gold medal.</summary>
 	public Texture2D Supercoin => Copy(UiMedal.Supercoin, () => EmojiSprites.Supercoin);
 
+	/// <summary>The same in gray, for free skips that are used up.</summary>
+	public Texture2D SpentSupercoin => Copy(UiMedal.SpentSupercoin, () => EmojiSprites.Supercoin);
+
 	public Texture2D Coin => Copy(UiMedal.Coin, () => EmojiSprites.Coin);
 
 	public Texture2D Coin1 => Copy(UiMedal.Coin1, () => EmojiSprites.Coin1);
@@ -62,6 +68,12 @@ public class MedalArt : IDisposable
 		_copies.Clear();
 	}
 
+	/// <summary>The coin of a hunt with <paramref name="left" /> free skips left.</summary>
+	public Texture2D FreeSkips(int left)
+	{
+		return left == 0 ? SpentSupercoin : Supercoin;
+	}
+
 	public Texture2D Of(UiMedal medal)
 	{
 		return medal switch
@@ -74,6 +86,7 @@ public class MedalArt : IDisposable
 			UiMedal.Apex => Apex,
 			UiMedal.WorldRecord => WorldRecord,
 			UiMedal.Supercoin => Supercoin,
+			UiMedal.SpentSupercoin => SpentSupercoin,
 			UiMedal.Coin => Coin,
 			UiMedal.Coin1 => Coin1,
 			UiMedal.YannicEyes => YannicEyes,
@@ -132,12 +145,15 @@ public class MedalArt : IDisposable
 
 	private static void Recolor(UiMedal medal, Texture2D copy)
 	{
-		if (medal != UiMedal.Supercoin)
+		switch (medal)
 		{
-			return;
+			case UiMedal.Supercoin:
+				Paint(copy, Color.HudStyle.Status.FreeSkip);
+				break;
+			case UiMedal.SpentSupercoin:
+				Paint(copy, _spent);
+				break;
 		}
-
-		Paint(copy, Color.HudStyle.Status.FreeSkip);
 	}
 
 	private Texture2D Cut(Sprite sprite)

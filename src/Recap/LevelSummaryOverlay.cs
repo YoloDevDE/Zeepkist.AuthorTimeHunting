@@ -6,6 +6,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Start;
@@ -614,7 +615,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, columns), _medals.Of(view.Goal), view.AuthorMedalsBefore,
 			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
-		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, columns - 1, columns), view);
+		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, view.HasSkipMedal ? 2 : 1, columns), view);
 
 		ImRect clock = body.Row(_scoreSize);
 
@@ -624,8 +625,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		if (view.FreeSkips != null)
 		{
-			DrawMedalCount(gui, UiWidgets.Column(gui, medals, columns - 2, columns), _medals.Supercoin, view.FreeSkipsBefore,
-				view.FreeSkips.Value, Color.Style.Status.FreeSkip);
+			DrawFreeSkips(gui, UiWidgets.Column(gui, medals, columns - 1, columns), view);
 		}
 
 		if (!view.HasSkipMedal)
@@ -744,33 +744,47 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private void DrawMedalCount(ImGui gui, ImRect rect, Texture2D medal, int before, int count, Color32 colour)
 	{
-		ImRect icon = Group(gui, rect, before, count)
+		ImRect icon = Group(gui, rect, before, count, "")
 			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
 
 		UiWidgets.Medal(gui, icon, medal, Tint(count, colour));
-		DrawCount(gui, number, before, count, colour);
+		DrawCount(gui, number, before, count, "", colour);
 	}
 
 	private void DrawPenaltyCount(ImGui gui, ImRect rect, LevelSummaryView view)
 	{
-		ImRect icon = Group(gui, rect, view.PenaltiesBefore, view.Penalties)
+		ImRect icon = Group(gui, rect, view.PenaltiesBefore, view.Penalties, "")
 			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
 		Color32 colour = Color.Style.Status.Penalty;
 
 		UiIcons.Draw(gui, icon, UiIcon.Skull, Tint(view.Penalties, colour));
-		DrawCount(gui, number, view.PenaltiesBefore, view.Penalties, colour);
+		DrawCount(gui, number, view.PenaltiesBefore, view.Penalties, "", colour);
+	}
+
+	/// <summary>The free skips left of all the hunt started with, behind a hairline: a stock, not something achieved.</summary>
+	private void DrawFreeSkips(ImGui gui, ImRect rect, LevelSummaryView view)
+	{
+		int left = view.FreeSkips.Value;
+		string all = $"/{Digits(view.AllFreeSkips)}";
+		Color32 colour = Color.Style.Status.FreeSkip;
+		ImRect icon = Group(gui, rect, view.FreeSkipsBefore, left, all)
+			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
+
+		RunBarBand.Divider(gui, new ImRect(rect.X, rect.Y + rect.H * 0.15f, 1f, rect.H * 0.7f));
+		UiWidgets.Medal(gui, icon, _medals.FreeSkips(left), Tint(left, colour));
+		DrawCount(gui, number, view.FreeSkipsBefore, left, all, colour);
 	}
 
 	/// <summary>
 	///     A count as digital digits, counted in the way the clock is: a "+1" or "-1" beside it slides into it, and the
-	///     digits light up white for just that moment.
+	///     digits light up white for just that moment. <paramref name="ending" /> stands behind the count: "/3".
 	/// </summary>
-	private void DrawCount(ImGui gui, ImRect rect, int before, int count, Color32 colour)
+	private void DrawCount(ImGui gui, ImRect rect, int before, int count, string ending, Color32 colour)
 	{
 		float counted = Progress(_medalAt, _medalSeconds);
 		float eased = UiMotion.Ease(counted);
 		float glow = count == before ? 0f : Mathf.Sin(counted * Mathf.PI);
-		string digits = Digits(Mathf.RoundToInt(Mathf.Lerp(before, count, eased)));
+		string digits = Digits(Mathf.RoundToInt(Mathf.Lerp(before, count, eased))) + ending;
 		string change = CountChange(count - before);
 
 		float height = rect.H * _countHeight;
@@ -845,9 +859,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	///     The icon and its number as one group in the middle of its column, so the counts sit under the
 	///     middle of the screen instead of each hanging off the left of its third.
 	/// </summary>
-	private static ImRect Group(ImGui gui, ImRect rect, int before, int count)
+	private static ImRect Group(ImGui gui, ImRect rect, int before, int count, string ending)
 	{
-		float number = UiSegments.Width(Digits(Mathf.Max(before, count)), rect.H * _countHeight);
+		float number = UiSegments.Width(Digits(Mathf.Max(before, count)) + ending, rect.H * _countHeight);
 		float width = Mathf.Min(rect.W, IconSize(rect) + gui.Style.Layout.InnerSpacing + number + 2f);
 
 		return new ImRect(rect.X + (rect.W - width) * 0.5f, rect.Y, width, rect.H);

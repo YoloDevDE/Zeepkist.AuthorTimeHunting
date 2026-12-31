@@ -27,7 +27,8 @@ namespace AuthorTimeHunting.Recap;
 ///     The recap that comes up over the race when a run is over. The way a party game ends, the trophies come first,
 ///     one at a time in the middle of the screen, the fun prizes after them; then the overview with everything on one
 ///     page. Every card can be pressed: a trophy opens the levels it was earned on, the levels card all of them, and a
-///     level its detail. The controller first picks the page or the buttons, A goes in and B back out. It stays, a respawn too, until Close. A past
+///     level its detail. The controller first picks the page or the buttons, A goes in and B back out. It stays, a respawn too,
+///     until Close. A past
 ///     run's comes up from the history, in place of the ATH Menu, and leads back there.
 /// </summary>
 public class RecapOverlay : IZeepGUIDrawer

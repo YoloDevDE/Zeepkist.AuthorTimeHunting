@@ -2,8 +2,8 @@ using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
-using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.States.Master.StateMachine;
@@ -154,6 +154,14 @@ public class StateMasterHunting : MasterState
 		}
 
 		Stop();
+	}
+
+	/// <summary>The hunt is over and saved, so it ends without a word.</summary>
+	public override void OnDuelSpectateRequested()
+	{
+		_shuttingDown = true;
+		AthController.Restarted = true;
+		base.OnDuelSpectateRequested();
 	}
 
 	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>

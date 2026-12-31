@@ -7,7 +7,8 @@ namespace AuthorTimeHunting.Gamemodes;
 
 /// <summary>
 ///     The rules of a run as five words, like "BravePurpleShinySoapboxSprints"; a multiplayer hunt adds a sixth for its
-///     lobby and level advance, and one of teams against each other a seventh for its points. Rerolls, the clock at the finish and the pause
+///     lobby and level advance, and one of teams against each other a seventh for its points. Rerolls, the clock at the finish and
+///     the pause
 ///     add one more at the end, only when they are not the defaults, and a limit of attempts the very last. Numbers
 ///     between the steps and rules newer than the words follow as one or two letters and a number each, like "-T47-VM2", see
 ///     <see cref="RuleNumbers" />. The same

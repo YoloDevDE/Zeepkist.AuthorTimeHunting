@@ -8,7 +8,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Toolkit;
 
 /// <summary>
-///     The text on a card, a trophy's or a gamemode's, written like Markdown: "# " starts a heading and "-# " an aside, a **keyword**
+///     The text on a card, a trophy's or a gamemode's, written like Markdown: "# " starts a heading and "-# " an aside, a
+///     **keyword**
 ///     stands out, and a **value|time** takes the color of its kind. An aside is slanted, under a line of its own, like the
 ///     flavor text of a trading card.
 /// </summary>

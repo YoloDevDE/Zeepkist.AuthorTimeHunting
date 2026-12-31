@@ -1,4 +1,5 @@
 using System;
+using Newtonsoft.Json;
 
 namespace AuthorTimeHunting.Trophies;
 
@@ -10,8 +11,12 @@ public class TrophyRecord
 	/// <summary>How many runs earned it.</summary>
 	public int Count { get; set; }
 
-	/// <summary>How many of those the trophy collection has shown. Fewer than <see cref="Count" /> is news.</summary>
+	/// <summary>How many of those the trophy collection has shown.</summary>
 	public int Seen { get; set; }
+
+	/// <summary>Whether the trophy collection has never shown it. A trophy earned once more is not news.</summary>
+	[JsonIgnore]
+	public bool IsNew => Seen == 0;
 
 	public DateTime FirstEarned { get; set; }
 

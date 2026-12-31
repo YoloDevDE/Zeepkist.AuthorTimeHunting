@@ -381,8 +381,9 @@ public class GamemodeRegistry
 		RunSettings settings = Hunt(HuntMedal.Author, LevelPool.Any);
 		settings.Duel = true;
 		settings.DurationMs = 900000;
+		settings.PenaltyTimeMs = 0;
 		settings.EndTargets = 5;
-		settings.FreeSkips = 3;
+		settings.Lives = 3;
 		settings.Rerolls = 0;
 
 		return new GamemodeGroup("duels", "Multi Lobby",
@@ -391,7 +392,7 @@ public class GamemodeRegistry
 			[
 				new Gamemode("duel", "Test Duel", "TestDuel",
 					"One against one: the first to **5** **author medals|author** wins, or who has more after **15 min|time**. "
-					+ "Your hunt clock counts: loading costs nobody anything, a penalty skip does.\n-# Outside a lobby ATH opens "
+					+ "You have **3** lives, and a skip costs one, never time.\n-# Outside a lobby ATH opens "
 					+ "a private one, where you wait for your opponent. Once they accept, ATH splits the lobby.",
 					"First to 5, on the same levels.", UiIcon.People, settings),
 				new Gamemode("roguelike-duel", "Roguelike Duel", "RoguelikeDuel",

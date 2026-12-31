@@ -1,8 +1,7 @@
 using System;
+using AuthorTimeHunting.History;
 using AuthorTimeHunting.Link;
-using AuthorTimeHunting.Util;
 using Steamworks;
-using Steamworks.Data;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
 
@@ -28,6 +27,9 @@ public class DuelRival(ulong steamId, string name)
 	public string Name { get; } = name;
 
 	public DuelScore Score { get; set; } = new();
+
+	/// <summary>Their whole hunt once it is over, or null before.</summary>
+	public RunRecord Report { get; set; }
 
 	/// <summary>They gave up, or their connection stayed away too long.</summary>
 	public bool Gone { get; set; }

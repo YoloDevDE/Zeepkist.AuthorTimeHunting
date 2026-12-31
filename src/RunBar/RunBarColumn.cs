@@ -183,9 +183,21 @@ public class RunBarColumn
 
 		RunBarBand.DrawMedals(gui, index => new ImRect(x, content.Top - medal * (index + 1), width, medal), view, author,
 			_medals);
+		DivideFreeSkips(gui, medal, content, view);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, broken.Top + gap, content);
 		RunBarBand.DrawSkips(gui, skip, broken, view, _medals, true);
+	}
+
+	/// <summary>The hairline above the free skips, which are the last of the counts.</summary>
+	private static void DivideFreeSkips(ImGui gui, float medal, ImRect content, RunHudView view)
+	{
+		if (view.FreeSkips == null)
+		{
+			return;
+		}
+
+		Divider(gui, content.Top - medal * (RunBarBand.MedalCounts(view) - 1), content);
 	}
 
 	private static void Divider(ImGui gui, float y, ImRect content)

@@ -261,7 +261,8 @@ public class QuickEditWindow : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The content in a column, so it never runs out sideways and only ever scrolls up and down. Says how tall it came out, from its first row to past its last.
+	///     The content in a column, so it never runs out sideways and only ever scrolls up and down. Says how tall it came out, from its
+	///     first row to past its last.
 	/// </summary>
 	private float DrawNarrowed(ImGui gui)
 	{

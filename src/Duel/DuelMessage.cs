@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
+using AuthorTimeHunting.History;
 using AuthorTimeHunting.Util;
 using Newtonsoft.Json;
 
@@ -32,6 +33,15 @@ public class DuelMessage
 
 	/// <summary>A thrown card only: its id.</summary>
 	public string Card { get; set; }
+
+	/// <summary>The question for a broken level only: which one.</summary>
+	public string LevelUid { get; set; }
+
+	/// <summary>A report only.</summary>
+	public RunRecord Report { get; set; }
+
+	/// <summary>How often the duel was started over. What was said before the last restart no longer counts.</summary>
+	public int Round { get; set; }
 
 	public string Write()
 	{

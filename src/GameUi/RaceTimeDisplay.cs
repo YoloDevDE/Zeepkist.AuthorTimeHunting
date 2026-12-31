@@ -339,7 +339,8 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>
 	///     The attempt and the lights, full through the countdown and fading out over the release. The new attempt
-	///     rolls in when the light turns amber, the last one of a level sooner. Nothing once a start is no attempt at the target any more.
+	///     rolls in when the light turns amber, the last one of a level sooner. Nothing once a start is no attempt at the target any
+	///     more.
 	/// </summary>
 	private void Signal(int stage, float physicsTime)
 	{

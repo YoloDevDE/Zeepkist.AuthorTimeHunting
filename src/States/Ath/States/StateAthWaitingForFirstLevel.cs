@@ -53,6 +53,7 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 
 		await AthController.Services.WorkshopDownloads.WaitUntilReadyAsync(level);
 		stopped.ThrowIfCancellationRequested();
+		AthController.Services.Duel.ReadyCheck.LevelIsHere();
 
 		bool start = await AthController.Services.Loading.WaitForStartAsync();
 		stopped.ThrowIfCancellationRequested();

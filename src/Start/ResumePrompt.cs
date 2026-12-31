@@ -91,11 +91,11 @@ public class ResumePrompt : IZeepGUIDrawer
 
 	private bool _mouseOverWindow;
 
-	/// <summary>When the question came up, which the hop along its tiles counts from.</summary>
-	private float _openedAt;
-
 	/// <summary>Whether the popup is up, or waits for the lobby to finish loading.</summary>
 	private bool _offered;
+
+	/// <summary>When the question came up, which the hop along its tiles counts from.</summary>
+	private float _openedAt;
 
 	/// <summary>A made-up run shown in place of the one left behind, or null. Its choices only close the popup.</summary>
 	private RunSnapshot _preview;
