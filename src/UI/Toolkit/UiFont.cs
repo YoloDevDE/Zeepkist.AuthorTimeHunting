@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using BepInEx;
 using Imui.Core;
@@ -108,7 +109,10 @@ public static class UiFont
 		}
 	}
 
-	/// <summary>Unity loads a font only from a file, so the embedded one is written to the cache first.</summary>
+	/// <summary>
+	///     Unity loads a font only from a file, so the embedded one is written to the cache first. One that is there already
+	///     stays: Windows may still have it open, and then it cannot be written again.
+	/// </summary>
 	private static string WriteFontFile()
 	{
 		using Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(_resource);
@@ -120,11 +124,18 @@ public static class UiFont
 			return null;
 		}
 
+		using MemoryStream font = new();
+		stream.CopyTo(font);
+
 		string path = Path.Combine(Paths.CachePath, _fileName);
 
+		if (File.Exists(path) && File.ReadAllBytes(path).SequenceEqual(font.ToArray()))
+		{
+			return path;
+		}
+
 		Directory.CreateDirectory(Paths.CachePath);
-		using FileStream file = File.Create(path);
-		stream.CopyTo(file);
+		File.WriteAllBytes(path, font.ToArray());
 
 		return path;
 	}

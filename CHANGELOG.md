@@ -80,6 +80,7 @@ headings, lead with the big one, keep the internals out of it.
 - **The host votes too** - with Vote Skip on, the host's Skip button, hotkey, /fs and /skip count as one vote like everyone else's. Broken is still the host's call, and with Vote Skip off the host skips alone as before.
 - **Level Summary in multiplayer** - the whole lobby is in front now: everyone's medal, best time, finishes and points, the fastest last and biggest, with titles like First Medal, Sniper, So Close and Most Finishes. Your own time and the next level are below.
 - **Snipers blink red** - whoever takes the medal during the snipe time has their name in red for a moment, in the Team Panel and in the Live Ranking.
+- **Font** - ATH's own font no longer goes missing on some PCs when the game starts.
 - **Community Quota Hunt** - a new multiplayer gamemode: the next level comes when the snipe time is over, or sooner once 25% of the lobby, but at least 3 players, have the medal.
 - **Vote Skip rules** - your own multiplayer gamemodes choose whether the lobby may vote, whether a vote costs the penalty and how long a level is safe from votes. During a snipe votes are off, unless you allow them.
 - **Public or Private** - every multiplayer gamemode has the choice as buttons at the bottom of its card, instead of a group of its own.
