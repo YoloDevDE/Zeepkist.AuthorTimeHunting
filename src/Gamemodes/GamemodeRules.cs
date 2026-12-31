@@ -295,18 +295,31 @@ public static class GamemodeRules
 			LevelAdvance.FixedTimer => $"Every level runs **{settings.LevelMinutes} min|time**.",
 			LevelAdvance.Quota => $"The next level comes once {Quota(settings)} have it{LevelLimit(settings)}.",
 			LevelAdvance.SnipeOrQuota => $"{Snipe(settings)} It comes sooner once {Quota(settings)} have it.",
-			_ => settings.VoteSkip ?
-				"The next level comes when the lobby votes to skip." :
-				"The next level comes when the host skips."
+			_ => Manual(settings)
 		};
 	}
 
-	/// <summary>Whether the lobby can vote a level away, and when it cannot.</summary>
+	private static string Manual(RunSettings settings)
+	{
+		if (!settings.VoteSkip)
+		{
+			return "The next level comes when the host skips.";
+		}
+
+		if (settings.HostSkip == HostSkip.ByVote)
+		{
+			return "The next level comes when the lobby votes to skip.";
+		}
+
+		return "The next level comes when the host skips or the lobby votes to.";
+	}
+
+	/// <summary>Whether the lobby can vote a level away, when it cannot, and what the host can do alone.</summary>
 	public static string VoteSkip(RunSettings settings)
 	{
 		if (!settings.VoteSkip)
 		{
-			return "There is **no Vote Skip**: the host skips a level alone.";
+			return $"There is **no Vote Skip**. {HostSkips(settings)}";
 		}
 
 		List<string> limits = [];
@@ -326,9 +339,26 @@ public static class GamemodeRules
 			limits.Add("while the skip costs time");
 		}
 
-		string vote = "**Vote Skip**: the lobby can vote a level away, the host with one vote like everyone";
+		string vote = "**Vote Skip**: the lobby can vote a level away";
 
-		return limits.Count == 0 ? $"{vote}." : $"{vote}, but not {string.Join(" or ", limits)}.";
+		string but = limits.Count == 0 ? "" : $", but not {string.Join(" or ", limits)}";
+
+		return $"{vote}{but}. {HostSkips(settings)}";
+	}
+
+	private static string HostSkips(RunSettings settings)
+	{
+		if (settings.HostSkip == HostSkip.ByVote && settings.VoteSkip)
+		{
+			return "The host has one vote like everyone.";
+		}
+
+		if (settings.HostSkip != HostSkip.Always && settings.HasSnipe)
+		{
+			return "The host can skip alone, but not during a snipe.";
+		}
+
+		return "The host can skip alone.";
 	}
 
 	/// <summary>How many players a quota needs: "3 players", "25% of the lobby, at least 3 players".</summary>

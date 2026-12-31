@@ -88,6 +88,11 @@ public class LevelSummaryView
 
 	public int PenaltiesBefore { get; private set; }
 
+	/// <summary>The free skips left, this level's counted, or null in a hunt that never had any.</summary>
+	public int? FreeSkips { get; private set; }
+
+	public int FreeSkipsBefore { get; private set; }
+
 	/// <summary>
 	///     The run's time left in milliseconds, this level's change to it already counted. Without a clock, the
 	///     time played.
@@ -114,7 +119,7 @@ public class LevelSummaryView
 	///     level. Without a message, the player's own run.
 	/// </summary>
 	public static LevelSummaryView FromCommunity(AthCtx ctx, CommunityMessage message, TimeSpan clock,
-		int penaltiesBefore)
+		int penaltiesBefore, int freeSkipsBefore)
 	{
 		LevelSummaryView view = From(ctx, message?.RuleCode);
 
@@ -131,6 +136,8 @@ public class LevelSummaryView
 		view.GoldMedalsBefore = message.Golds;
 		view.Penalties = penaltiesBefore + (penalized ? 1 : 0);
 		view.PenaltiesBefore = penaltiesBefore;
+		view.FreeSkips = ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
+		view.FreeSkipsBefore = freeSkipsBefore;
 		view.TimeLeftMs = clock.TotalMilliseconds;
 		view.TimeChangeMs = penalized ? -ctx.PenaltyOf(ctx.CurrentLevel) : 0d;
 		view.CountTeamTime(message, penalized && message.Penalties == penaltiesBefore);
@@ -182,6 +189,8 @@ public class LevelSummaryView
 			AuthorMedalsBefore = ctx.AuthorMedals - (status == LevelStatus.Target ? 1 : 0),
 			GoldMedalsBefore = ctx.GoldMedals - (status == LevelStatus.Second ? 1 : 0),
 			PenaltiesBefore = ctx.Penalties - (status == LevelStatus.Failed ? 1 : 0),
+			FreeSkips = ctx.FreeSkipsLeft,
+			FreeSkipsBefore = ctx.AvaiableFreeSkips + (status == LevelStatus.Free ? 1 : 0),
 			TimeLeftMs = ctx.GetClockTime().TotalMilliseconds,
 			TimeChangeMs = ctx.GetTimeChange(level),
 			TimeLostMs = ctx.Settings.SkipsCost ? ctx.GetAccumulatedPenaltyTime() : null,

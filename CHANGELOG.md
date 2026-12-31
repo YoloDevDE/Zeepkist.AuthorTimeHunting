@@ -77,7 +77,8 @@ headings, lead with the big one, keep the internals out of it.
 - **Round timer in multiplayer** - the game's own round timer is away during a multiplayer hunt too, and Show Game Level Name works there.
 - **Live Ranking in multiplayer** - the medal stands before the name in place of the position, once per player, and sparkles when it is new. The arrows and NEW! are gone.
 - **Vote Skip on the Hunt Bar** - a small drawer under the Skip button counts the votes, like VOTE SKIP 1/3, and lights up when the vote goes through. Each vote and a passed vote have a sound of their own in the sound settings.
-- **The host votes too** - with Vote Skip on, the host's Skip button, hotkey, /fs and /skip count as one vote like everyone else's. Broken is still the host's call, and with Vote Skip off the host skips alone as before.
+- **Host skip** - the host can always skip a level alone, but not during a snipe. Your own multiplayer gamemodes can change that to always, or to one vote like everyone else.
+- **Free Skips left** - the Hunt Bar and the Level Summary show how many Free Skips you have left.
 - **Level Summary in multiplayer** - the whole lobby is in front now: everyone's medal, best time, finishes and points, the fastest last and biggest, with titles like First Medal, Sniper, So Close and Most Finishes. Your own time and the next level are below.
 - **Snipers blink red** - whoever takes the medal during the snipe time has their name in red for a moment, in the Team Panel and in the Live Ranking.
 - **Font** - ATH's own font no longer goes missing on some PCs when the game starts.

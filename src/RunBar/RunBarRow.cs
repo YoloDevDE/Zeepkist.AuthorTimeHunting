@@ -138,8 +138,7 @@ public class RunBarRow
 		ImRect skip = new(clock.Right + gap * 2f, y, row * _skipRows, height);
 		ImRect broken = new(content.Right - row * RunBarBand.ButtonRows, y, row * RunBarBand.ButtonRows, height);
 
-		RunBarBand.DrawMedals(gui, new ImRect(content.X, y, medal, height), new ImRect(content.X + medal, y, medal, height),
-			new ImRect(content.X + medal * (RunBarBand.MedalCounts(view) - 1), y, medal, height), view, author, _medals);
+		RunBarBand.DrawMedals(gui, index => new ImRect(content.X + medal * index, y, medal, height), view, author, _medals);
 		Divider(gui, clock.X - gap, content);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, skip.X - gap, content);

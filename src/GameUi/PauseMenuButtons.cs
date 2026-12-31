@@ -467,6 +467,7 @@ public class PauseMenuButtons
 		{
 			SkipKind.Penalty or SkipKind.EndsRun => UiIcon.Skull,
 			SkipKind.Life => UiIcon.Heartbreak,
+			SkipKind.Broken => UiIcon.Warning,
 			_ => UiIcon.Skip
 		};
 	}

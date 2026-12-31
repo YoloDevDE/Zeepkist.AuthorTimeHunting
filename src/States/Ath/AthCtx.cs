@@ -102,6 +102,9 @@ public class AthCtx
 
 	public int AvaiableFreeSkips { get; set; }
 
+	/// <summary>The same for the HUD: null in a hunt that never had any.</summary>
+	public int? FreeSkipsLeft => Settings.SkipsCost && Settings.FreeSkips > 0 ? AvaiableFreeSkips : null;
+
 	/// <summary>
 	///     Whether the run took more targets than any finished run before it under the same rules, worked out once
 	///     as it is archived - before it is in the history to compare with.

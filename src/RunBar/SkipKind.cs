@@ -11,5 +11,8 @@ public enum SkipKind
 	EndsRun,
 
 	/// <summary>One of the hunt's lives.</summary>
-	Life
+	Life,
+
+	/// <summary>Nothing: the level was written off.</summary>
+	Broken
 }

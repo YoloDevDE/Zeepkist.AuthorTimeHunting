@@ -106,7 +106,9 @@ public class FinishWatch : IDisposable
 		Vector3 head = car.hatParent.position;
 		GhostRun run = RunOf(player.SteamID, time, best, head);
 
-		if (!run.Finished && ((best > 0f && best != run.Best) || CrossesFinish(run.Head, head)))
+		run.Started = run.Started || !CrossesFinish(head, head);
+
+		if (!run.Finished && (IsNewBest(run, time, best) || (run.Started && CrossesFinish(run.Head, head))))
 		{
 			run.Finished = true;
 			NoteFinish(player.SteamID);
@@ -130,6 +132,12 @@ public class FinishWatch : IDisposable
 		_runs[steamId] = run;
 
 		return run;
+	}
+
+	/// <summary>Whether the attempt set a new best time. One longer than the attempt comes from the one before.</summary>
+	private static bool IsNewBest(GhostRun run, float time, float best)
+	{
+		return best > 0f && best != run.Best && best <= time + _newAttemptSeconds;
 	}
 
 	private static bool CrossesFinish(Vector3 from, Vector3 to)

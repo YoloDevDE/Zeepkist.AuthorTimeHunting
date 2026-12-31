@@ -168,7 +168,7 @@ public class CommunityRun : IHuntRun
 
 		if (message == null)
 		{
-			return LevelSummaryView.FromCommunity(Ctx, null, TimeSpan.Zero, _penaltiesBefore);
+			return LevelSummaryView.FromCommunity(Ctx, null, TimeSpan.Zero, _penaltiesBefore, _freeSkipsBefore);
 		}
 
 		TimeSpan clock = _services.Watch.Clock;
@@ -179,7 +179,7 @@ public class CommunityRun : IHuntRun
 			clock -= TimeSpan.FromMilliseconds(Ctx.CurrentLevel.PenaltyMs);
 		}
 
-		LevelSummaryView view = LevelSummaryView.FromCommunity(Ctx, message, clock, _penaltiesBefore);
+		LevelSummaryView view = LevelSummaryView.FromCommunity(Ctx, message, clock, _penaltiesBefore, _freeSkipsBefore);
 
 		return view?.WithLobby(Lobby(message));
 	}
@@ -209,7 +209,7 @@ public class CommunityRun : IHuntRun
 			HasTarget = hasTarget,
 			IsFirst = message.LevelMedalists.FirstOrDefault() == player.SteamID,
 			SnipeLeft = _services.Snipes.LeftOf(player.SteamID),
-			Finishes = best > 0f ? Math.Max(1, finishes) : finishes
+			Finishes = best > 0f ? Math.Max(1, finishes) : 0
 		};
 	}
 
@@ -221,7 +221,7 @@ public class CommunityRun : IHuntRun
 		return next == null ? NextLevelView.From(this) : next.WithRules(Ctx.Settings);
 	}
 
-	/// <summary>A vote, which the server counts. A host whose rules have no votes moves the lobby on alone.</summary>
+	/// <summary>A guest's vote, which the server counts. The host moves the lobby on alone, unless the rules make it a vote too.</summary>
 	public void SkipLevel()
 	{
 		if (Hunt == null || Hunt.SkipsByVote)
@@ -300,8 +300,8 @@ public class CommunityRun : IHuntRun
 	}
 
 	/// <summary>
-	///     Whether ATH takes a line the player typed instead of the server. The host's own skip becomes a vote; other
-	///     skips and changes to the votes would go past the hunt's rules.
+	///     Whether ATH takes a line the player typed instead of the server. Where the host only votes, their skip becomes
+	///     one; other skips and changes to the votes would go past the hunt's rules.
 	/// </summary>
 	public bool CatchesTyped(string message)
 	{
@@ -313,18 +313,37 @@ public class CommunityRun : IHuntRun
 			return false;
 		}
 
-		if (typed == TypedSkip.None || Hunt == null || !Hunt.SkipsByVote || Ctx == null || Ctx.IsOver)
+		if (typed == TypedSkip.None || Hunt == null || Ctx == null || Ctx.IsOver)
 		{
 			return false;
 		}
 
-		if (typed == TypedSkip.Other)
+		if (typed == TypedSkip.Other && Hunt.RunsVotes)
 		{
-			FrogNotification.Warn("ATH runs the Vote Skip in this hunt. Press Skip to vote", _skipNoteSeconds);
+			FrogNotification.Warn("ATH runs the Vote Skip in this hunt. Press Skip instead", _skipNoteSeconds);
 			return true;
 		}
 
+		if (!Hunt.SkipsByVote)
+		{
+			return HoldsHostBack();
+		}
+
 		return Hunt.Racing && VotesInstead();
+	}
+
+	/// <summary>Whether the rules stop the skip the host typed, as in a snipe. One they allow is no vote that passed.</summary>
+	private bool HoldsHostBack()
+	{
+		if (Hunt.Racing && !Hunt.MaySkip)
+		{
+			FrogNotification.Warn("The rules of this hunt allow no skip during a snipe", _skipNoteSeconds);
+			return true;
+		}
+
+		_services.Votes.Forget();
+
+		return false;
 	}
 
 	/// <summary>The host's typed skip as a vote, or why there is none right now.</summary>
@@ -346,7 +365,11 @@ public class CommunityRun : IHuntRun
 	{
 		RunSettings settings = new()
 		{
-			Goal = message.Goal, SkipStep = 0, DurationMs = 0, RandomPlaylist = !message.FixedPlaylist
+			Goal = message.Goal,
+			SkipStep = 0,
+			DurationMs = 0,
+			FreeSkips = 0,
+			RandomPlaylist = !message.FixedPlaylist
 		};
 
 		if (message.SkipTime <= 0d)
@@ -680,6 +703,7 @@ public class CommunityRun : IHuntRun
 
 		_rules = rules;
 		Ctx.Settings.Pool = rules.Pool;
+		Ctx.Settings.FreeSkips = rules.SkipsCost ? rules.FreeSkips : 0;
 		_halfTimeMs = rules.DurationMs / 2d;
 	}
 
@@ -773,7 +797,7 @@ public class CommunityRun : IHuntRun
 		_leftLevel = level;
 		level.MarkBroken("Marked by host");
 		_services.BrokenLevels.Add(level);
-		level.LeftBy = SkipKind.FreeSkip;
+		level.LeftBy = SkipKind.Broken;
 		level.LobbySkip = LevelStatus.Unknown;
 		level.PenaltyMs = -1;
 		Logger.LogInfo($"CommunityRun: The host wrote '{level.Name}' off as broken.");

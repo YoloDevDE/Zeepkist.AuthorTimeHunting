@@ -141,6 +141,8 @@ public class PlayPage
 	/// <summary>Whether the hunt is for the whole lobby: Singleplayer first, then Multiplayer.</summary>
 	private static readonly bool[] _players = [false, true];
 
+	private static readonly HostSkip[] _hostSkips = [HostSkip.OutsideSnipe, HostSkip.Always, HostSkip.ByVote];
+
 	private static readonly LobbyKind[] _lobbyKinds = [LobbyKind.Public, LobbyKind.Private];
 
 	/// <summary>How many teams a multiplayer hunt can have. 0 is as many as the players fill.</summary>
@@ -1123,7 +1125,7 @@ public class PlayPage
 			LevelAdvance.Quota => "Quota: the lobby moves on once enough of it has the medal.",
 			LevelAdvance.SnipeOrQuota => "Snipe or Quota: the first medal on a level starts a countdown. The lobby moves on when "
 			                             + "it runs out, or sooner once enough of the lobby has the medal.",
-			_ => "Manual: the lobby only moves on by a skip - a vote, or the host's where there is no Vote Skip."
+			_ => "Manual: the lobby only moves on by a skip - the host's, or a vote."
 		};
 	}
 
@@ -2118,6 +2120,7 @@ public class PlayPage
 		DrawAdvance(gui, settings);
 		Section(gui, "VOTE SKIP");
 		DrawVoteSkip(gui, settings);
+		DrawHostSkip(gui, settings);
 	}
 
 	/// <summary>Whether the lobby can vote a level away, when it cannot, and how many votes it takes.</summary>
@@ -2131,9 +2134,49 @@ public class PlayPage
 		}
 
 		settings.VoteSkip = Switch(gui, "Vote Skip", settings.VoteSkip, Preset.VoteSkip,
-			"The lobby votes a level away, and the host has one vote like everyone. Disabled: the host skips alone. "
-			+ "Broken always stays the host's decision.");
+			"Whether the lobby can vote a level away. Disabled: only the host skips.");
 		DrawRows(gui, settings, settings.VoteSkip, rules => DrawVoteLimits(gui, rules));
+	}
+
+	/// <summary>When the host can skip without a vote, as far as the other rules leave a choice.</summary>
+	private static void DrawHostSkip(ImGui gui, RunSettings settings)
+	{
+		List<HostSkip> options = _hostSkips.Where(skip => HasHostSkip(settings, skip)).ToList();
+
+		settings.HostSkip = options.Contains(settings.HostSkip) ? settings.HostSkip : HostSkip.OutsideSnipe;
+
+		if (options.Count == 1)
+		{
+			return;
+		}
+
+		Section(gui, "HOST SKIP");
+		settings.HostSkip = Choice(gui, "Host Skips Alone", settings.HostSkip,
+			options.Contains(Preset.HostSkip) ? Preset.HostSkip : HostSkip.OutsideSnipe, options,
+			skip => HostSkipName(settings, skip),
+			"Whether the host can skip a level without a vote. Never: the host has one vote like everyone else. Broken always "
+			+ "stays the host's decision.");
+	}
+
+	private static bool HasHostSkip(RunSettings settings, HostSkip skip)
+	{
+		return skip switch
+		{
+			HostSkip.Always => settings.HasSnipe,
+			HostSkip.ByVote => settings.VoteSkip,
+			_ => true
+		};
+	}
+
+	/// <summary>"Not in a Snipe", or "Always" where there is no snipe to wait for.</summary>
+	public static string HostSkipName(RunSettings settings, HostSkip skip)
+	{
+		return skip switch
+		{
+			HostSkip.ByVote => "Never",
+			HostSkip.OutsideSnipe when settings.HasSnipe => "Not in a Snipe",
+			_ => "Always"
+		};
 	}
 
 	private static void DrawVoteLimits(ImGui gui, RunSettings settings)

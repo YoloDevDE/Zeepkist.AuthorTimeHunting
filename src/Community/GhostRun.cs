@@ -14,4 +14,7 @@ public class GhostRun
 	public float Best { get; set; }
 
 	public bool Finished { get; set; }
+
+	/// <summary>Whether the driver was seen outside the finish: a new attempt can begin where the last one ended.</summary>
+	public bool Started { get; set; }
 }

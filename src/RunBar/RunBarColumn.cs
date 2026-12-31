@@ -181,9 +181,8 @@ public class RunBarColumn
 		ImRect skip = new(x, clock.Y - gap * 2f - row * _skipRows, width, row * _skipRows);
 		ImRect broken = new(x, skip.Y - gap * 2f - row * RunBarBand.ButtonRows, width, row * RunBarBand.ButtonRows);
 
-		RunBarBand.DrawMedals(gui, new ImRect(x, content.Top - medal, width, medal),
-			new ImRect(x, content.Top - medal * 2f, width, medal),
-			new ImRect(x, content.Top - medal * RunBarBand.MedalCounts(view), width, medal), view, author, _medals);
+		RunBarBand.DrawMedals(gui, index => new ImRect(x, content.Top - medal * (index + 1), width, medal), view, author,
+			_medals);
 		RunOverlay.DrawClock(gui, view, clock);
 		Divider(gui, broken.Top + gap, content);
 		RunBarBand.DrawSkips(gui, skip, broken, view, _medals, true);

@@ -165,12 +165,10 @@ public static class ControlPanel
 		return view.Controls && OnLevel(view);
 	}
 
-	/// <summary>Whether Skip works: while a level is raced, and where it takes a vote, while the rules allow one.</summary>
+	/// <summary>Whether Skip works: while a level is raced and the rules let the player skip it or vote for it.</summary>
 	public static bool CanSkip(RunHudView view)
 	{
-		bool may = view.Votes ? !view.VotesClosed : view.Controls;
-
-		return may && OnLevel(view);
+		return (view.Votes || view.Controls) && !view.SkipClosed && OnLevel(view);
 	}
 
 	/// <summary>
@@ -183,7 +181,7 @@ public static class ControlPanel
 	}
 
 	/// <summary>
-	///     Skips the level the way the game does: by its command in the chat. In a multiplayer hunt it is one vote of many.
+	///     Skips the level the way the game does: by its command in the chat. For a guest it is one vote of many.
 	///     A hunt with cards deals them first.
 	/// </summary>
 	public static void Skip(RunHudView view)
@@ -202,6 +200,7 @@ public static class ControlPanel
 			return;
 		}
 
+		Plugin.Instance.Services.Votes.Forget();
 		ChatApi.SendMessage("/fs");
 	}
 
@@ -256,6 +255,10 @@ public static class ControlPanel
 
 			case SkipKind.Life:
 				UiIcons.Draw(gui, rect, UiIcon.Heartbreak, Color.Style.Status.Bad);
+				break;
+
+			case SkipKind.Broken:
+				UiIcons.Draw(gui, rect, UiIcon.Warning, Color.Style.Status.Negative);
 				break;
 		}
 	}

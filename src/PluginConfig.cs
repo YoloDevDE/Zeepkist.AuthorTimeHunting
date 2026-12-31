@@ -127,8 +127,8 @@ public class PluginConfig
 			+ "key; Backspace takes none.");
 
 		SkipKey = config.Bind("Hotkeys", "Skip Key", KeyCode.None,
-			"The key that skips the level at the price the Hunt Bar shows, or votes to skip in a multiplayer "
-			+ "hunt. None by default. Click it and press a key; Backspace takes none.");
+			"The key that skips the level at the price the Hunt Bar shows, or votes to skip in someone else's "
+			+ "multiplayer hunt. None by default. Click it and press a key; Backspace takes none.");
 
 		BrokenKey = config.Bind("Hotkeys", "Broken Skip Key", KeyCode.None,
 			"The key that writes the level off as broken, which costs nothing. None by default. Click it and press a "
@@ -388,7 +388,7 @@ public class PluginConfig
 
 		EnableVoteSkip = config.Bind("Community", "Enable Vote Skip", true,
 			"Runs the game's own vote skip in a multiplayer hunt you start, on and off as its rules have it. "
-			+ "You then vote like everyone else. Off: the lobby keeps the vote skip it has, and your skip needs no vote.");
+			+ "Off: the lobby keeps the vote skip it has, and your own skip never needs a vote.");
 
 		SmallLobbyVotes = config.Bind("Community", "Votes Needed in a Small Lobby", 100,
 			new ConfigDescription("How much of a small lobby has to vote to skip a level, in percent.",

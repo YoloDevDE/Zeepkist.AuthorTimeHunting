@@ -24,7 +24,7 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	/// <summary>What the skip costs, read before it is paid. A broken level costs nothing.</summary>
 	private SkipKind LeftBy(AthCtx ctx)
 	{
-		return ctx.CurrentLevel.LevelBroken ? SkipKind.FreeSkip : AthController.Hud().NextSkipKind;
+		return ctx.CurrentLevel.LevelBroken ? SkipKind.Broken : AthController.Hud().NextSkipKind;
 	}
 
 	private void Announce(AthCtx ctx)

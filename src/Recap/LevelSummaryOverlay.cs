@@ -610,7 +610,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		ImRect row = body.Row(_medalRows);
 		ImRect medals = new(row.X + row.W * (1f - _medalsWidth) * 0.5f, row.Y, row.W * _medalsWidth, row.H);
-		int columns = view.HasSkipMedal ? 3 : 2;
+		int columns = 2 + (view.HasSkipMedal ? 1 : 0) + (view.FreeSkips != null ? 1 : 0);
 
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, columns), _medals.Of(view.Goal), view.AuthorMedalsBefore,
 			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
@@ -621,6 +621,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		DrawClock(gui, clock, view);
 		DrawTimeLost(gui, clock, view);
 		DrawTimeGained(gui, clock, view);
+
+		if (view.FreeSkips != null)
+		{
+			DrawMedalCount(gui, UiWidgets.Column(gui, medals, columns - 2, columns), _medals.Supercoin, view.FreeSkipsBefore,
+				view.FreeSkips.Value, Color.Style.Status.FreeSkip);
+		}
 
 		if (!view.HasSkipMedal)
 		{
@@ -756,7 +762,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A count as digital digits, counted in the way the clock is: a "+1" beside it slides into it, and the
+	///     A count as digital digits, counted in the way the clock is: a "+1" or "-1" beside it slides into it, and the
 	///     digits light up white for just that moment.
 	/// </summary>
 	private void DrawCount(ImGui gui, ImRect rect, int before, int count, Color32 colour)
@@ -765,7 +771,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		float eased = UiMotion.Ease(counted);
 		float glow = count == before ? 0f : Mathf.Sin(counted * Mathf.PI);
 		string digits = Digits(Mathf.RoundToInt(Mathf.Lerp(before, count, eased)));
-		string change = count == before ? null : "+" + Digits(count - before);
+		string change = CountChange(count - before);
 
 		float height = rect.H * _countHeight;
 		ImRect face = new(rect.X, rect.Y + (rect.H - height) * 0.5f, UiSegments.Width(digits, height), height);
@@ -819,13 +825,24 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		return Mathf.Clamp01((Time.unscaledTime - _shownAt - at) / seconds);
 	}
 
+	/// <summary>"+1" or "-1"; null when the count stayed.</summary>
+	private static string CountChange(int change)
+	{
+		if (change == 0)
+		{
+			return null;
+		}
+
+		return (change < 0 ? "-" : "+") + Digits(Math.Abs(change));
+	}
+
 	private static string Digits(int count)
 	{
 		return count.ToString(CultureInfo.InvariantCulture);
 	}
 
 	/// <summary>
-	///     The icon and its number as one group in the middle of its third, so the three counts sit under the
+	///     The icon and its number as one group in the middle of its column, so the counts sit under the
 	///     middle of the screen instead of each hanging off the left of its third.
 	/// </summary>
 	private static ImRect Group(ImGui gui, ImRect rect, int before, int count)

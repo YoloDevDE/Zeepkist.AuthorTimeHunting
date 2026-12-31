@@ -1,3 +1,4 @@
+using System;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
@@ -88,19 +89,22 @@ public static class RunBarBand
 		gui.Canvas.Rect(line, Color.Style.Surface.Track);
 	}
 
-	/// <summary>How many counts the medals' section has: the target medals, the skip medals if there are any, the penalties or lives.</summary>
+	/// <summary>
+	///     How many counts the medals' section has: the target medals, the skip medals and the free skips if there are any,
+	///     the penalties or lives.
+	/// </summary>
 	public static int MedalCounts(RunHudView view)
 	{
-		return view.HasSkipMedal ? 3 : 2;
+		return 2 + (view.HasSkipMedal ? 1 : 0) + (view.FreeSkips != null ? 1 : 0);
 	}
 
 	/// <summary>
-	///     The medal counts, each its icon with its digits beside it. Without a skip medal nothing is drawn in
-	///     <paramref name="gold" />.
+	///     The medal counts, each its icon with its digits beside it. <paramref name="cell" /> is where each of them goes.
 	/// </summary>
-	public static void DrawMedals(ImGui gui, ImRect author, ImRect gold, ImRect penalties, RunHudView view,
-		Color32 authorColour, MedalArt medals)
+	public static void DrawMedals(ImGui gui, Func<int, ImRect> cell, RunHudView view, Color32 authorColour, MedalArt medals)
 	{
+		ImRect author = cell(0);
+		ImRect penalties = cell(MedalCounts(view) - 1);
 		Color32 penaltyColour = Tint(gui, view.LossCount, Color.Style.Status.Penalty);
 
 		UiWidgets.Medal(gui, Icon(gui, author), medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
@@ -112,13 +116,28 @@ public static class RunBarBand
 		UiSpotlight.Draw(gui, new ImRect(author.X, penalties.Y, penalties.Right - author.X, author.Top - penalties.Y),
 			HudSpot.Score);
 
+		if (view.FreeSkips != null)
+		{
+			DrawFreeSkips(gui, cell(MedalCounts(view) - 2), view.FreeSkips.Value, medals);
+		}
+
 		if (!view.HasSkipMedal)
 		{
 			return;
 		}
 
+		ImRect gold = cell(1);
+
 		UiWidgets.Medal(gui, Icon(gui, gold), medals.Of(view.SkipMedal), Color.Zeepkist.Medal.Gold);
 		Count(gui, gold, view.GoldMedals, Tint(gui, view.GoldMedals, Color.Zeepkist.Medal.Gold));
+	}
+
+	private static void DrawFreeSkips(ImGui gui, ImRect cell, int left, MedalArt medals)
+	{
+		Color32 colour = Tint(gui, left, Color.Style.Status.FreeSkip);
+
+		UiWidgets.Medal(gui, Icon(gui, cell), medals.Supercoin, colour);
+		Count(gui, cell, left, colour);
 	}
 
 	/// <summary>How wide one medal count is: its icon and two digits.</summary>

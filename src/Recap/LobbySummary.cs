@@ -187,8 +187,8 @@ public class LobbySummary
 		return Mathf.Clamp01((since - at) / seconds);
 	}
 
-	/// <summary>The level's picture with the stamp, its name, its target and how many have it.</summary>
-	private static void DrawLevel(ImGui gui, ImRect tile, LevelSummaryView view, float line, Action<ImRect, float> stamp)
+	/// <summary>The level's picture with the stamp, its name, the free skips left, its target and how many have it.</summary>
+	private void DrawLevel(ImGui gui, ImRect tile, LevelSummaryView view, float line, Action<ImRect, float> stamp)
 	{
 		float text = line / _lineHeight;
 		float pad = line * _pad;
@@ -199,7 +199,12 @@ public class LobbySummary
 
 		stamp(picture, text * _stampSize);
 		UiText.Draw(gui, view.Name, Color.Style.Text.LevelName, lines.Row(1.3f), text * 1.5f, 0f);
-		UiText.Draw(gui, view.ByAuthor, Color.Style.Text.AuthorName, lines.Row(0.9f), text, 0f);
+
+		ImRect author = lines.Row(0.9f);
+
+		UiText.Draw(gui, view.ByAuthor, Color.Style.Text.AuthorName,
+			new ImRect(author.X, author.Y, author.W * 0.6f, author.H), text, 0f);
+		DrawFreeSkips(gui, author, view, text);
 
 		ImRect target = lines.Row(1f);
 
@@ -207,6 +212,25 @@ public class LobbySummary
 			text);
 		UiText.Draw(gui, $"{view.TargetName}  {view.TargetTime}", Color.Zeepkist.Medal.AuthorText,
 			new ImRect(target.X, target.Y, target.W * 0.5f, target.H), text * 1.1f, 0f);
+	}
+
+	/// <summary>The supercoin and "2 free skips left" at the right end of a line. Nothing in a hunt that never had any.</summary>
+	private void DrawFreeSkips(ImGui gui, ImRect row, LevelSummaryView view, float text)
+	{
+		if (view.FreeSkips == null)
+		{
+			return;
+		}
+
+		int left = view.FreeSkips.Value;
+		string words = left == 1 ? "1 free skip left" : $"{left} free skips left";
+		Color32 colour = left == 0 ? Color.Style.Text.Muted : Color.Style.Status.FreeSkip;
+		float icon = row.H * 0.9f;
+		float width = UiText.Width(gui, words, text);
+
+		UiText.Right(gui, words, colour, row, text);
+		UiWidgets.Medal(gui, new ImRect(row.Right - width - icon * 1.3f, row.Center.y - icon * 0.5f, icon, icon),
+			_medals.Supercoin, colour);
 	}
 
 	/// <summary>A tile with a level's picture at its left end. Returns the picture's place.</summary>

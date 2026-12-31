@@ -17,6 +17,8 @@ public static class SetupChanges
 
 	private const string _voteSkipLabel = "Vote Skip";
 
+	private const string _hostSkipLabel = "Host Skips Alone";
+
 	private const string _consolationLabel = "Consolation Skip";
 
 	private const string _rerollsLabel = "Rerolls";
@@ -53,7 +55,7 @@ public static class SetupChanges
 			RuleRows.LevelsLabel or _rerollsLabel => SetupTab.Levels,
 			RuleRows.TargetLabel or RuleRows.AttemptsLabel or RuleRows.LevelTimeLabel => SetupTab.Target,
 			RuleRows.PerSkipLabel or RuleRows.FreeSkipsLabel or _consolationLabel => SetupTab.Skips,
-			RuleRows.PlayersLabel or _accessLabel or _pointsLabel or _voteSkipLabel => SetupTab.Lobby,
+			RuleRows.PlayersLabel or _accessLabel or _pointsLabel or _voteSkipLabel or _hostSkipLabel => SetupTab.Lobby,
 			_ => SetupTab.Clock
 		};
 	}
@@ -69,6 +71,7 @@ public static class SetupChanges
 			new ReportRow(_accessLabel, alone ? null : setup.Lobby.ToString()),
 			new ReportRow(_pointsLabel, setup.ScoresPoints ? PlayPage.PointTableName(setup.Points) : null),
 			new ReportRow(_voteSkipLabel, alone ? null : VoteSkip(setup)),
+			new ReportRow(_hostSkipLabel, alone ? null : PlayPage.HostSkipName(setup, setup.HostSkip)),
 			.. RuleRows.Of(setup),
 			new ReportRow(_consolationLabel, setup.SkipsCost ? Consolation(setup) : null),
 			new ReportRow(_rerollsLabel, alone && setup.RandomPlaylist ? Count(setup.Rerolls) : null),

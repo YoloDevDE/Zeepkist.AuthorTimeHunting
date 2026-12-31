@@ -49,6 +49,9 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>How much of the bar's width the score and the skip take. The clock gets the middle.</summary>
 	private const float _scoreShare = 0.32f;
 
+	/// <summary>The same with the free skips as a fourth count.</summary>
+	private const float _wideScoreShare = 0.37f;
+
 	private const float _skipShare = 0.3f;
 
 	/// <summary>How tall the timeline under the bar is, in rows.</summary>
@@ -467,7 +470,8 @@ public class RunOverlay : IZeepGUIDrawer
 		float timeline = row * _timelineRows;
 		float y = content.Y + timeline + gap;
 
-		float scoreWidth = content.W * _scoreShare / (1f - _skipShare);
+		float share = RunBarBand.MedalCounts(view) > 3 ? _wideScoreShare : _scoreShare;
+		float scoreWidth = content.W * share / (1f - _skipShare);
 		float clockWidth = content.W - scoreWidth - gap * 2f;
 		float scoreX = left ? content.X + clockWidth + gap * 2f : content.X;
 		float clockX = left ? content.X : content.X + scoreWidth + gap * 2f;
@@ -558,7 +562,7 @@ public class RunOverlay : IZeepGUIDrawer
 		gui.Canvas.Circle(dot.Center, dot.H * 0.25f, Color.Style.Status.Alert);
 	}
 
-	/// <summary>The target medals, the skip medals if there are any, and the penalties or the lives left, side by side.</summary>
+	/// <summary>The target medals, the skip medals and the free skips if there are any, and the penalties or the lives left, side by side.</summary>
 	private void DrawScore(ImGui gui, RunHudView view, ImRect rect)
 	{
 		float row = rect.H * 0.5f;
@@ -575,6 +579,11 @@ public class RunOverlay : IZeepGUIDrawer
 		UiSpotlight.Draw(gui, new ImRect(rect.X, rect.Y, column, rect.H), HudSpot.Target);
 		UiSpotlight.Draw(gui, rect, HudSpot.Score);
 
+		if (view.FreeSkips != null)
+		{
+			DrawFreeSkips(gui, new ImRect(penalties - column, y, column, row), view.FreeSkips.Value);
+		}
+
 		if (!view.HasSkipMedal)
 		{
 			return;
@@ -582,6 +591,12 @@ public class RunOverlay : IZeepGUIDrawer
 
 		UiWidgets.Medal(gui, Icon(rect.X + column, y, row), _medals.Of(view.SkipMedal), Color.Zeepkist.Medal.Gold);
 		DrawCount(gui, new ImRect(rect.X + column, y, column, row), view.GoldMedals, Color.Zeepkist.Medal.Gold);
+	}
+
+	private void DrawFreeSkips(ImGui gui, ImRect rect, int left)
+	{
+		UiWidgets.Medal(gui, Icon(rect.X, rect.Y, rect.H), _medals.Supercoin, Tint(gui, left, Color.Style.Status.FreeSkip));
+		DrawCount(gui, rect, left, Color.Style.Status.FreeSkip);
 	}
 
 	/// <summary>Skip, with what it would cost, over Broken.</summary>

@@ -76,7 +76,13 @@ public class CommunityController : StateMachineBase
 	public bool Racing => CurrentState is StateCommunityRacing;
 
 	/// <summary>Whether the host votes to skip a level like everyone else, rather than skipping it alone.</summary>
-	public bool SkipsByVote => Ctx.Settings.VoteSkip && Plugin.Instance.MyConfig.EnableVoteSkip.Value;
+	public bool SkipsByVote => RunsVotes && Ctx.Settings.HostSkip == HostSkip.ByVote;
+
+	/// <summary>Whether ATH turns the lobby's vote skip on and off as the rules have it.</summary>
+	public bool RunsVotes => Ctx.Settings.VoteSkip && Plugin.Instance.MyConfig.EnableVoteSkip.Value;
+
+	/// <summary>Whether the rules let the host skip alone right now.</summary>
+	public bool MaySkip => !SkipsByVote && (!Ctx.Sniping || Ctx.Settings.HostSkip == HostSkip.Always);
 
 	private CommunityState Current => CurrentState as CommunityState;
 
@@ -104,7 +110,7 @@ public class CommunityController : StateMachineBase
 	/// <summary>The host moves the lobby on to the next level.</summary>
 	public void SkipLevel()
 	{
-		if (!Racing)
+		if (!Racing || !MaySkip)
 		{
 			return;
 		}

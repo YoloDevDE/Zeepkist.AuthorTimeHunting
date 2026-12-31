@@ -173,6 +173,10 @@ public static class RuleNumbers
 	public static readonly RuleNumber VoteSkipMinutes = new("VM", [], 60, _minutes, Votes,
 		settings => settings.VoteSkipMinutes, (settings, value) => settings.VoteSkipMinutes = value);
 
+	/// <summary>When the host can skip alone, left out for any time but in a snipe.</summary>
+	public static readonly RuleNumber HostSkips = new("HS", [], (int)HostSkip.ByVote, "", ChangesHostSkip,
+		settings => (int)settings.HostSkip, (settings, value) => settings.HostSkip = (HostSkip)value);
+
 	/// <summary>1 when the pool of random levels has the adventure levels in it.</summary>
 	public static readonly RuleNumber AdventureLevels = new("AL", [], 1, "", settings => settings.MixesAdventure,
 		settings => settings.AdventureLevels ? 1 : 0, (settings, _) => settings.AdventureLevels = true);
@@ -224,7 +228,7 @@ public static class RuleNumbers
 		PenaltyOfTimeLeft, PenaltyOfTimePassed, BeatenMedal, WithoutRecord, Teams, TeamSize,
 		SnipeQuotaShare, SnipeQuotaPlayers, QuotaLeast, VoteSkipOff, VoteSkipInSnipe, VoteSkipFreeOnly, VoteSkipMinutes,
 		AdventureLevels, PlaylistEnd, NoRepeats, LeastRecords, MostRecords, NewLevelsOnly, MinutesPerLevel, Lives,
-		RandomTargets, Cards, Duel
+		RandomTargets, Cards, Duel, HostSkips
 	];
 
 	private static bool CostsExtra(RunSettings settings, PenaltyExtra extra)
@@ -235,6 +239,12 @@ public static class RuleNumbers
 	private static bool Votes(RunSettings settings)
 	{
 		return settings.Multiplayer && settings.VoteSkip;
+	}
+
+	/// <summary>Whether the choice makes a difference: a vote needs votes, and a snipe only holds the host off where there is one.</summary>
+	private static bool ChangesHostSkip(RunSettings settings)
+	{
+		return settings.HostSkip == HostSkip.ByVote ? Votes(settings) : settings.Multiplayer && settings.HasSnipe;
 	}
 
 	private static bool Advances(RunSettings settings, LevelAdvance advance)

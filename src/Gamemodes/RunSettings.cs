@@ -194,6 +194,9 @@ public class RunSettings
 	/// <summary>Multiplayer only: the fewest players a quota by share needs, so a small lobby waits for more than its share.</summary>
 	public int QuotaLeast { get; set; }
 
+	/// <summary>Multiplayer only: when the host can skip a level alone.</summary>
+	public HostSkip HostSkip { get; set; }
+
 	/// <summary>Multiplayer only: whether the lobby can vote a level away.</summary>
 	public bool VoteSkip { get; set; } = true;
 

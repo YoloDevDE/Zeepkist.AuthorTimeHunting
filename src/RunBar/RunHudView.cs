@@ -53,11 +53,11 @@ public class RunHudView
 	/// <summary>Whether this player may act on the hunt: always in singleplayer, only the host in a Community Hunt.</summary>
 	public bool Controls { get; private set; }
 
-	/// <summary>Whether a skip is only a vote: everyone's in a Community Hunt, the host's too unless its rules have no votes.</summary>
+	/// <summary>Whether a skip is only a vote: a guest's always, the host's where the rules say so.</summary>
 	public bool Votes { get; private set; }
 
-	/// <summary>Whether the rules hold the vote skip off right now, as in a snipe window.</summary>
-	public bool VotesClosed { get; private set; }
+	/// <summary>Whether the rules hold the player's skip off right now, as in a snipe window.</summary>
+	public bool SkipClosed { get; private set; }
 
 	/// <summary>Whether the hunt can start over. A duel only can while it is on.</summary>
 	public bool CanRestart { get; private set; }
@@ -136,6 +136,9 @@ public class RunHudView
 	/// <summary>How many more levels can be lost, or null in a hunt without lives.</summary>
 	public int? LivesLeft { get; private set; }
 
+	/// <summary>The free skips left, or null in a hunt that never had any.</summary>
+	public int? FreeSkips { get; private set; }
+
 	/// <summary>What stands behind the medals: the lives left where the hunt has any, else the penalties so far.</summary>
 	public int LossCount => LivesLeft ?? Penalties;
 
@@ -208,7 +211,7 @@ public class RunHudView
 		if (level == null)
 		{
 			return Waiting(ctx, run.RuleCode, ctx.GetHudTime(), ctx.GetBudget(),
-				ctx.Settings.Timed || ctx.CountsLevelDown, true);
+				ctx.Settings.Timed || ctx.CountsLevelDown, true, ctx.FreeSkipsLeft);
 		}
 
 		bool paused = ctx.IsPaused;
@@ -242,6 +245,7 @@ public class RunHudView
 			GoldMedals = ctx.GoldMedals - UnsettledCount(ctx, level, LevelStatus.Second),
 			Penalties = ctx.Penalties - UnsettledCount(ctx, level, LevelStatus.Failed),
 			LivesLeft = LivesOf(ctx, UnsettledCount(ctx, level, LevelStatus.Failed)),
+			FreeSkips = ctx.FreeSkipsLeft,
 			NextSkip = NextSkipLabel(skip, PenaltyMsOf(level, ctx.PenaltyTimeInMilliseconds), ctx.IsOver),
 			NextSkipKind = skip,
 			SkipCostColour = SkipTypeColour(skip),
@@ -287,7 +291,8 @@ public class RunHudView
 
 		if (level == null)
 		{
-			return Waiting(ctx, message.RuleCode, clock, 0d, !message.CountsUp, controls);
+			return Waiting(ctx, message.RuleCode, clock, 0d, !message.CountsUp, controls,
+				FreeSkipsOf(ctx, message));
 		}
 
 		TimeSpan? snipe = watch.Snipe;
@@ -301,7 +306,8 @@ public class RunHudView
 			Controls = controls,
 			CanRestart = controls,
 			Votes = hunt == null || hunt.SkipsByVote,
-			VotesClosed = message.VotesClosed,
+			SkipClosed = hunt == null || hunt.SkipsByVote ? message.VotesClosed : !hunt.MaySkip,
+			FreeSkips = FreeSkipsOf(ctx, message),
 			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = message.Paused,
 			Overtime = message.Overtime,
@@ -380,6 +386,7 @@ public class RunHudView
 			AuthorMedals = 7,
 			GoldMedals = 2,
 			Penalties = 1,
+			FreeSkips = 1,
 			NextSkip = NextSkipLabel(SkipKind.FreeSkip, 0, false),
 			NextSkipKind = SkipKind.FreeSkip,
 			SkipCostColour = SkipTypeColour(SkipKind.FreeSkip),
@@ -507,8 +514,14 @@ public class RunHudView
 	}
 
 	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
+	/// <summary>The free skips the lobby has left, or null in a hunt that never had any.</summary>
+	private static int? FreeSkipsOf(AthCtx ctx, CommunityMessage message)
+	{
+		return ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
+	}
+
 	private static RunHudView Waiting(AthCtx ctx, string ruleCode, TimeSpan clock, double budget, bool timed,
-		bool controls)
+		bool controls, int? freeSkips)
 	{
 		return new RunHudView
 		{
@@ -519,6 +532,7 @@ public class RunHudView
 			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
 			TimeColour = Color.Style.Text.Muted,
 			LivesLeft = LivesOf(ctx, 0),
+			FreeSkips = freeSkips,
 			Minute = MinuteOf(budget),
 			NextSkip = _placeholder,
 			SkipCostColour = Color.Style.Text.Muted,
@@ -726,6 +740,7 @@ public class RunHudView
 			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(penaltyMs),
 			SkipKind.EndsRun => over ? "Hunt over" : "Ends hunt",
 			SkipKind.Life => "-1 Life",
+			SkipKind.Broken => "Broken",
 			_ => "Free"
 		};
 	}
@@ -796,6 +811,7 @@ public class RunHudView
 			SkipKind.Gold => Color.Zeepkist.Medal.Gold,
 			SkipKind.FreeSkip => Color.Style.Status.FreeSkip,
 			SkipKind.EndsRun => Color.Style.Status.Alert,
+			SkipKind.Broken => Color.Style.Status.Negative,
 			_ => Color.Style.Status.Bad
 		};
 	}

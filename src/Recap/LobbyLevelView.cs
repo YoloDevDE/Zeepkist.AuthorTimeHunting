@@ -89,9 +89,10 @@ public class LobbyLevelView
 		return !row.HasTarget && row.Best > 0f && row.Best <= target * (1d + _closeShare);
 	}
 
-	/// <summary>Whether the player finished more often than anyone else, and more than a few times.</summary>
+	/// <summary>Whether the player finished more than a few times and more often than anyone else, of whom someone did too.</summary>
 	private bool HasMostFinishes(LobbyRow row)
 	{
-		return row.Finishes >= _manyFinishes && Rows.All(other => other == row || other.Finishes < row.Finishes);
+		return row.Finishes >= _manyFinishes && Rows.Any(other => other != row && other.Finishes > 0)
+		                                     && Rows.All(other => other == row || other.Finishes < row.Finishes);
 	}
 }
