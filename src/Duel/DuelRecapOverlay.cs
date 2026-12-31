@@ -16,8 +16,8 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.Duel;
 
 /// <summary>
-///     The recap of a duel, the same for both players: what each of them did side by side, and level by level who was
-///     faster. Each player's own recap opens from here.
+///     The recap of a duel, the same for both players: what each of them did side by side, then level by level and
+///     on two timelines. Each player's own recap opens from here.
 /// </summary>
 public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDrawer
 {
@@ -43,17 +43,7 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 
 	private const int _buttons = 3;
 
-	/// <summary>How tall a level's row is, in lines: this with few levels, and never less than that with many.</summary>
-	private const float _levelLines = 1.05f;
-
-	private const float _leastLevelLines = 0.62f;
-
-	/// <summary>How much of a level's row its text fills, and how much of the width its name has.</summary>
-	private const float _levelText = 0.55f;
-
-	private const float _levelNameShare = 0.44f;
-
-	private const string _notReached = "Not reached";
+	private readonly DuelLevelTable _levels = new(medals);
 
 	private readonly DuelScreen _screen = new("ATH Duel Recap");
 
@@ -109,7 +99,7 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 		DrawHeader(gui, new UiColumn(screen, line));
 		DrawPlayer(gui, UiWidgets.CardColumn(gui, players, 0, 2), _view.Own, Color.Style.Text.Yours, _view.OwnWon);
 		DrawPlayer(gui, UiWidgets.CardColumn(gui, players, 1, 2), _view.Rival, Color.Style.Status.Overtime, _view.RivalWon);
-		DrawLevels(gui, new ImRect(left, bottom, width, players.Y - margin * 2f - bottom), line);
+		_levels.Draw(gui, new ImRect(left, bottom, width, players.Y - margin - bottom), _view, line);
 		DrawButtons(gui, buttons);
 		ButtonHints.Draw(gui, screen, null, null);
 	}
@@ -209,74 +199,6 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 			AwardChips.DrawSymbol(gui, new ImRect(row.X + step * i, row.Y, row.H, row.H), kind, TrophyCatalog.ColorOf(kind.Tier),
 				kind.Tier == TrophyTier.Mythic);
 		}
-	}
-
-	/// <summary>Every level in the middle of its row, the player's time left of it and the opponent's right of it.</summary>
-	private void DrawLevels(ImGui gui, ImRect card, float line)
-	{
-		int count = _view.Levels.Count;
-		ImRect inner = card.WithPadding(line * _padLines);
-
-		gui.Canvas.Rect(card, Color.Style.Surface.Panel, line * 0.3f);
-
-		if (count == 0)
-		{
-			return;
-		}
-
-		float height = Mathf.Clamp(inner.H / count, line * _leastLevelLines, line * _levelLines);
-		int shown = Mathf.Min(count, (int)(inner.H / height + 0.01f));
-		int first = count - shown;
-
-		for (int i = 0; i < shown; i++)
-		{
-			DrawLevel(gui, new ImRect(inner.X, inner.Top - height * (i + 1), inner.W, height), _view.Levels[first + i],
-				first + i + 1);
-		}
-	}
-
-	private void DrawLevel(ImGui gui, ImRect row, DuelLevelRow level, int number)
-	{
-		float side = row.W * (1f - _levelNameShare) * 0.5f;
-		float size = Mathf.Min(gui.Style.Layout.TextSize, row.H * _levelText);
-		ImRect name = new(row.X + side, row.Y, row.W - side * 2f, row.H);
-		string words = $"{number}. {level.Name}";
-
-		if (number % 2 == 0)
-		{
-			gui.Canvas.Rect(row, Color.Style.Surface.Track, row.H * 0.2f);
-		}
-
-		UiText.Centre(gui, words, Color.Style.Text.LevelName, name, UiText.Fit(gui, words, size, name.W));
-		DrawTime(gui, new ImRect(row.X, row.Y, side, row.H), level.Own, level.OwnIsFaster, size, true);
-		DrawTime(gui, new ImRect(name.Right, row.Y, side, row.H), level.Rival, level.RivalIsFaster, size, false);
-	}
-
-	/// <summary>The medal beside the level's name and the best time next to it, green when it is the faster one.</summary>
-	private void DrawTime(ImGui gui, ImRect cell, LevelRow level, bool faster, float size, bool right)
-	{
-		float pad = cell.H * 0.15f;
-		float icon = cell.H - pad * 2f;
-		float room = icon + pad * 4f;
-		ImRect medal = new(right ? cell.Right - pad - icon : cell.X + pad, cell.Y + pad, icon, icon);
-		ImRect words = new(right ? cell.X : cell.X + room, cell.Y, cell.W - room, cell.H);
-		string time = level == null ? _notReached : level.PersonalBest ?? level.Status;
-		Color32 color = faster ? Color.Style.Status.Positive : Color.Style.Text.Default;
-
-		UiText.Draw(gui, time, level?.PersonalBest == null ? Color.Style.Text.Muted : color, words, size, right ? 1f : 0f);
-
-		if (level == null)
-		{
-			return;
-		}
-
-		if (level.Medal == null)
-		{
-			gui.Canvas.Circle(medal.Center, icon * 0.25f, level.StatusColour);
-			return;
-		}
-
-		UiWidgets.Medal(gui, medal, medals.Of(level.Medal.Value), level.StatusColour);
 	}
 
 	private void DrawButtons(ImGui gui, ImRect row)

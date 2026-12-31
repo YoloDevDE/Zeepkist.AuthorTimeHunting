@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
@@ -15,7 +13,7 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 {
 	public override async void OnLevelLoaded()
 	{
-		if (IsRunOut())
+		if (AthController.IsRunOut())
 		{
 			phase.RunOut();
 			return;
@@ -39,34 +37,6 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 		}
 	}
 
-	/// <summary>
-	///     Whether the run has nothing left to play: the clock is up, the targets or levels it ends after are in, or
-	///     the playlist is through. A hunt that draws levels never runs out, it just draws another one.
-	/// </summary>
-	private bool IsRunOut()
-	{
-		AthCtx ctx = AthController.Ctx;
-
-		if (ctx.IsTimeOver() || ctx.HasReachedEnd)
-		{
-			return true;
-		}
-
-		if (ctx.Settings.RandomPlaylist || ctx.Settings.DrawsAfterPlaylist)
-		{
-			return false;
-		}
-
-		List<OnlineZeeplevel> playlist = ZeepkistNetwork.CurrentLobby.Playlist;
-
-		return ctx.Settings.PlaylistEnd switch
-		{
-			PlaylistEnd.StartOver => false,
-			PlaylistEnd.Missed => playlist.All(level => ctx.Levels.Any(played => IsTaken(played, level))),
-			_ => ctx.Levels.Count >= playlist.Count
-		};
-	}
-
 	/// <summary>On a second pass of a playlist that only plays what was missed, a level taken already is skipped.</summary>
 	private bool IsTakenAlready()
 	{
@@ -85,11 +55,6 @@ public class StateAthWaitingForLevelLoad(AthPreparingController phase) : AthStat
 			return false;
 		}
 
-		return ctx.Levels.Any(played => IsTaken(played, playlist[index]));
-	}
-
-	private static bool IsTaken(Level played, OnlineZeeplevel level)
-	{
-		return played.TargetAcquired && played.LevelUid == level.UID;
+		return ctx.HasTaken(playlist[index].UID);
 	}
 }

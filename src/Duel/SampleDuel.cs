@@ -16,6 +16,9 @@ public class SampleDuel
 {
 	public const string Opponent = "Opponent";
 
+	/// <summary>The opponent's made-up chat color.</summary>
+	public static readonly Color32 OpponentColor = new(255, 150, 70, 255);
+
 	/// <summary>How many targets win it.</summary>
 	public const int EndTargets = 5;
 
@@ -48,6 +51,7 @@ public class SampleDuel
 			Targets = 3,
 			Level = 5,
 			Past = [SkipKind.Author, SkipKind.Gold, SkipKind.Author, SkipKind.Author],
+			PastMs = [74000, 121000, 38000, 91000],
 			LevelName = "Your Level",
 			Activity = DuelActivity.Driving,
 			Attempt = 2,
@@ -60,6 +64,7 @@ public class SampleDuel
 			Targets = 2,
 			Level = 4,
 			Past = [SkipKind.Author, SkipKind.Life, SkipKind.Author],
+			PastMs = [52000, 88000, 41000],
 			LevelName = "Their Level",
 			Activity = DuelActivity.Finished,
 			Attempt = 7,
@@ -75,7 +80,11 @@ public class SampleDuel
 	{
 		string name = ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You";
 
-		return [new DuelEntry(name, _own, true, false), new DuelEntry(Opponent, _rival, false, _gone)];
+		return
+		[
+			new DuelEntry(name, PlayerManager.Instance.GetChatColor(), _own, true, false),
+			new DuelEntry(Opponent, OpponentColor, _rival, false, _gone)
+		];
 	}
 
 	/// <summary>The opponent as who is done first sees them.</summary>
@@ -83,7 +92,7 @@ public class SampleDuel
 	{
 		return new DuelWaitView
 		{
-			Rival = new DuelEntry(Opponent, _rival, false, false),
+			Rival = new DuelEntry(Opponent, OpponentColor, _rival, false, false),
 			Count = $"{_rival.Targets} / {EndTargets}",
 			Share = (float)_rival.Targets / EndTargets,
 			Status = $"You have 3. {Opponent} has 4:12 left.",
@@ -183,10 +192,12 @@ public class SampleDuel
 		{
 			score.Targets = 0;
 			score.Past.Clear();
+			score.PastMs.Clear();
+			score.SpentMs = score.LevelMs;
 		}
 
 		score.Targets++;
-		score.Past.Add(SkipKind.Author);
+		Leave(score, SkipKind.Author);
 		score.HasTarget = true;
 		score.Activity = DuelActivity.Finished;
 		score.BestSeconds = 29.87f;
@@ -229,8 +240,15 @@ public class SampleDuel
 
 	public static void Skip(DuelScore score, SkipKind kind)
 	{
-		score.Past.Add(kind);
+		Leave(score, kind);
 		NextLevel(score);
+	}
+
+	/// <summary>The level is through, and what it took stays on the timeline.</summary>
+	private static void Leave(DuelScore score, SkipKind kind)
+	{
+		score.Past.Add(kind);
+		score.PastMs.Add(kind == SkipKind.Broken ? 0 : score.LevelMs);
 	}
 
 	public static void Catch(DuelScore score, HuntCard card)

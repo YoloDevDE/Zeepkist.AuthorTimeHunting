@@ -134,6 +134,13 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	private const string _picking = "Picking the next level...";
 
+	private const string _recap = "Recap";
+
+	private const string _huntIsOver = "Your hunt is over";
+
+	/// <summary>How much of the picture's height the recap's symbol takes.</summary>
+	private const float _recapIcon = 0.5f;
+
 	private const string _runTitle = "THE HUNT SO FAR";
 
 	private const string _refunded = "time refunded";
@@ -360,6 +367,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		{
 			DrawBackdrop(gui, next, _next?.LevelUid);
 			DrawNext(gui, next, text);
+			DrawRecapIcon(gui, next);
 		});
 	}
 
@@ -513,6 +521,13 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			return;
 		}
 
+		if (_next.IsRecap)
+		{
+			Left(gui, _recap, Color.Style.Text.Strong, side.Row(_nameSize), size * _nameSize);
+			Left(gui, _huntIsOver, Color.Style.Text.Muted, side.Row(0.9f), size * 0.9f);
+			return;
+		}
+
 		Left(gui, _next.Name, Color.Style.Text.LevelName, side.Row(_nameSize), size * _nameSize);
 		Left(gui, "by " + _next.Author, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
 		side.Space(0.5f);
@@ -522,6 +537,21 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		DrawNextSkip(gui, side, size);
 		side.Space(1f);
 		Left(gui, _prepare, Color.Style.Status.Positive, side.Row(_statusSize), size * _statusSize);
+	}
+
+	/// <summary>The recap has no picture, so a trophy stands in its place.</summary>
+	private void DrawRecapIcon(ImGui gui, ImRect card)
+	{
+		if (_next?.IsRecap != true)
+		{
+			return;
+		}
+
+		ImRect picture = Picture(card);
+		float size = picture.H * _recapIcon;
+
+		UiIcons.Draw(gui, new ImRect(picture.Center.x - size * 0.5f, picture.Center.y - size * 0.5f, size, size),
+			UiIcon.Trophy, Color.Zeepkist.Medal.Gold);
 	}
 
 	/// <summary>The next level's free skip medal, if the hunt has one.</summary>

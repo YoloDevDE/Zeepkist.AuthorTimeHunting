@@ -1,3 +1,7 @@
+using System.Linq;
+using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.Sound;
+
 namespace AuthorTimeHunting.Duel;
 
 /// <summary>What is worth saying out loud between two scores of another player.</summary>
@@ -21,11 +25,25 @@ public static class DuelNews
 			return $"{name} lost a life ({now.Lives} left)";
 		}
 
-		if (before.Level > 0 && now.Level > before.Level && !before.HasTarget)
+		// A lost life was news already, when the level was left.
+		bool costLife = now.Past.LastOrDefault() == SkipKind.Life;
+
+		if (before.Level > 0 && now.Level > before.Level && !before.HasTarget && !costLife)
 		{
 			return $"{name} skipped {before.LevelName}";
 		}
 
 		return null;
+	}
+
+	/// <summary>The sound for it, or null. <paramref name="endTargets" /> is how many targets win the duel, 0 for no number.</summary>
+	public static AthSound? SoundOf(DuelScore before, DuelScore now, int endTargets)
+	{
+		if (now.Targets > before.Targets)
+		{
+			return now.Targets == endTargets - 1 ? AthSound.RivalMatchPoint : AthSound.RivalMedal;
+		}
+
+		return before.Lives > 0 && now.Lives == 0 ? AthSound.RivalOut : null;
 	}
 }

@@ -16,6 +16,7 @@ public static class DuelScoreReader
 		int spent = hunt.SpentMs;
 		int targets = hunt.AuthorMedals;
 		Level level = hunt.CurrentLevel;
+		List<Level> past = hunt.Levels.Where(played => KindOf(played) != SkipKind.None).ToList();
 
 		return new DuelScore
 		{
@@ -32,7 +33,8 @@ public static class DuelScoreReader
 			HasTarget = level?.TargetAcquired == true,
 			Lives = hunt.Settings.LifeCount == 0 ? null : hunt.LivesLeft,
 			Cards = CardsOf(hunt),
-			Past = hunt.Levels.Select(past => KindOf(past)).Where(kind => kind != SkipKind.None).ToList(),
+			Past = past.Select(KindOf).ToList(),
+			PastMs = past.Select(TimeOf).ToList(),
 			Readiness = before.Readiness,
 			HasReports = before.HasReports,
 			LobbyId = GameStateObserver.LobbyId
@@ -61,6 +63,12 @@ public static class DuelScoreReader
 
 		// The last life ends the hunt, but it is a life like the ones before.
 		return level.LeftBy == SkipKind.EndsRun ? SkipKind.Life : level.LeftBy ?? SkipKind.None;
+	}
+
+	/// <summary>A broken level gives its time back.</summary>
+	private static int TimeOf(Level level)
+	{
+		return level.LevelBroken ? 0 : (int)level.GetPlayDuration().TotalMilliseconds;
 	}
 
 	private static DuelActivity ActivityOf(AthCtx hunt)

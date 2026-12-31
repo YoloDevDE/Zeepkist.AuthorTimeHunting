@@ -26,11 +26,11 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 	private const ImWindowFlag _windowFlags =
 		ImWindowFlag.NoCloseButton | ImWindowFlag.NoTitleBar | ImWindowFlag.NoMovingAndResizing;
 
-	private const float _widthFraction = 0.21f;
+	private const float _widthFraction = 0.17f;
 
-	private const float _minWidth = 340f;
+	private const float _minWidth = 280f;
 
-	private const float _maxWidth = 480f;
+	private const float _maxWidth = 390f;
 
 	/// <summary>What the panel is taken to need before it has been drawn once.</summary>
 	private const float _fallbackRows = 14f;
@@ -150,27 +150,29 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 	{
 		List<DuelEntry> entries = _sampled ? Plugin.Instance.Services.AnimationTest.Deck.Duel.Entries() : Entries();
 		RunSettings rules = _sampled ? SampleDuel.Rules : duel.Rules;
-		int full = rules.EndTargets > 0 ? rules.EndTargets : Mathf.Max(1, entries.Max(entry => entry.Score.Targets));
+		int budget = rules.Timed ? rules.DurationMs : Mathf.Max(1, entries.Max(entry => entry.Score.SpentMs));
 
 		foreach (DuelEntry entry in entries)
 		{
-			entry.LeadMs = entries.Where(other => other != entry).Select(other => other.Score.SpentMs - entry.Score.SpentMs)
-				.DefaultIfEmpty(0).Min();
+			List<DuelScore> others = entries.Where(other => other != entry).Select(other => other.Score).ToList();
+
+			entry.LeadMs = others.Select(other => other.SpentMs - entry.Score.SpentMs).DefaultIfEmpty(0).Min();
+			entry.Leads = others.Count > 0 && others.All(other => entry.Score.Beats(other));
 		}
 
 		if (Plugin.Instance.MyConfig.DuelProgressLayout.Value == DuelLayout.Vertical)
 		{
-			DuelColumns.Draw(gui, entries, rules, full);
+			DuelColumns.Draw(gui, entries, rules, budget);
 			return;
 		}
 
-		DuelRows.Draw(gui, entries, rules, full);
+		DuelRows.Draw(gui, entries, rules, budget);
 	}
 
 	private List<DuelEntry> Entries()
 	{
-		return duel.Rivals.Select(rival => new DuelEntry(rival.Name, rival.Score, false, rival.Gone))
-			.Prepend(new DuelEntry(PlayerName(), duel.Score, true, false)).ToList();
+		return duel.Rivals.Select(rival => new DuelEntry(rival.Name, rival.Color, rival.Score, false, rival.Gone))
+			.Prepend(new DuelEntry(PlayerName(), PlayerManager.Instance.GetChatColor(), duel.Score, true, false)).ToList();
 	}
 
 	private static string PlayerName()

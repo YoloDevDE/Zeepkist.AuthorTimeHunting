@@ -67,17 +67,20 @@ headings, lead with the big one, keep the internals out of it.
 - **Levels You Know** - leave out every random level you already have a record on.
 - **Test Duel** - challenge someone to be the first to 5 author medals in 15 minutes: ATH gives each of you a lobby of your own with the same levels. You have 3 lives, and a skip never costs time. Take the medal and the next level comes by itself, and the clock runs on at the finish. It is under Multiplayer, Multi Lobby, and opens a private lobby to wait in when you start it from the main menu. In the chat, /ath duel and /ath duel accept do the same. Both of you need this version.
 - **Roguelike Duel** - 3 lives, 5 minutes per level, the same levels for both. Take a level and throw 1 of 3 bad cards at your opponent. Who is behind may throw the worst ones, and gets a good card for a lost level.
-- **Duel Progress** - you and your opponent side by side. The clocks stand next to each other, with who has more time left. A symbol for every level says how it went: medal, Consolation Skip, Free Skip, lost life or broken. You also see your opponent's lives, cards, level, attempt and best time. Choose vertical or horizontal in the HUD Editor.
+- **Duel Progress** - you and your opponent side by side. Both have the Hunt Bar's timeline, a medal for every one you need with a checkmark on those you have, and the lives. A gold 1 stands beside whoever is ahead. You also see your opponent's clock, skips, cards, level, attempt and best time, and their name has their chat color. Choose vertical or horizontal in the HUD Editor.
 - **Ask in a duel** - Pause, Restart, End Duel and Broken ask your opponent first, and only happen when they agree. All pauses of a duel are 2 minutes together. Giving up needs no yes.
 - **Ready check in a duel** - the Start button says Ready and counts who is, like 1/2, and a message tells you when your opponent is ready. Once you both are, a countdown of 3 seconds starts both hunts together, after 2 minutes at the latest.
 - **Waiting for your opponent** - whoever is done first sees how far the other one is. While it is still open who wins, you can go and watch them, invisible and in photo mode. With all medals in, you only see how long they have left to catch up.
-- **Duel recap** - when both hunts are over, you both get the same recap: your medals, trophies and times side by side, level by level.
+- **Duel recap** - when both hunts are over, you both get the same recap: your medals and trophies side by side, then every level with its picture, medal, time and attempts of both, and both timelines under each other.
+- **Duel sounds** - you hear when your opponent takes a medal, when they need only one more, and when they have no lives left. Each has its own setting.
 - **Overtime after a duel** - when you lose, you keep the level you are on. A window lets you continue it or go back to the lobby, and after 30 seconds your attempt becomes the last one. The medal still counts for your own hunt.
 - **Broken in a duel** - a level you both agree is broken counts as broken for both of you, also when one of you only gets there later.
 - **Challenge again** - when your opponent says no or has another version of ATH, you are back at the list of players and see why.
 - **End of a duel** - when one of you gives up, the other has 30 seconds to say that they keep hunting, then both go back to the lobby you came from.
 - **Broken in multiplayer** - a level the host skips as broken gets the Broken stamp for everyone now, no longer Penalty Skip or no stamp at all.
 - **Broken with a reason** - over the stamp it says why the level was written off: what ATH found, or that you or the host did it.
+- **Mouse pointer** - it always shows while the ATH Menu is open.
+- **Up Next** - when a skip ends your hunt, the Level Summary says Recap instead of a level that never comes.
 - **Trophies in the recap** - the light behind the cards fills the whole screen now, without an edge.
 - **Hide ATH UI Key** - a new hotkey takes everything ATH shows off the screen and brings it back, while the hunt goes on. You pick the key in the settings under Hotkeys.
 - **Round timer in multiplayer** - the game's own round timer is away during a multiplayer hunt too, and Show Game Level Name works there.

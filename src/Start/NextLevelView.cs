@@ -16,6 +16,9 @@ public class NextLevelView
 {
 	private const string _unknown = "-";
 
+	/// <summary>No level comes any more, the hunt's recap is next.</summary>
+	public bool IsRecap { get; private set; }
+
 	public string LevelUid { get; private set; }
 
 	/// <summary>The workshop item the level is in, or 0 when nobody said.</summary>
@@ -36,6 +39,12 @@ public class NextLevelView
 
 	/// <summary>Whether a medal under the target skips for free. Without one, only the target is shown.</summary>
 	public bool HasSkipMedal => SkipMedal != Goal;
+
+	/// <summary>What comes after the last level.</summary>
+	public static NextLevelView Recap()
+	{
+		return new NextLevelView { IsRecap = true };
+	}
 
 	public static NextLevelView From(IHuntRun run)
 	{

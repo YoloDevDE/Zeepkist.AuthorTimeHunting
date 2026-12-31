@@ -30,7 +30,7 @@ public class DuelWaitView
 
 		return new DuelWaitView
 		{
-			Rival = new DuelEntry(rival.Name, rival.Score, false, rival.Gone),
+			Rival = new DuelEntry(rival.Name, rival.Color, rival.Score, false, rival.Gone),
 			Count = end > 0 ? $"{targets} / {end}" : targets.ToString(),
 			Share = Mathf.Clamp01((float)targets / Mathf.Max(1, end > 0 ? end : targets)),
 			Status = StatusOf(duel, rival),

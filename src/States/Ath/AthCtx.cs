@@ -303,6 +303,12 @@ public class AthCtx
 		level.TimeBonusMs = Math.Max(0, Math.Min(Settings.TargetBonusMs, room));
 	}
 
+	/// <summary>Whether the level's target was taken on any visit in the run.</summary>
+	public bool HasTaken(string levelUid)
+	{
+		return Levels.Any(level => level.TargetAcquired && level.LevelUid == levelUid);
+	}
+
 	public bool IsTimeOver()
 	{
 		return Settings.Timed && GetRemainingTime() <= TimeSpan.Zero;

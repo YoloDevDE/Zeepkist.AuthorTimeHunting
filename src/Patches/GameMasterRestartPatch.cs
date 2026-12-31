@@ -10,10 +10,10 @@ namespace AuthorTimeHunting.Patches;
 [HarmonyPatch(typeof(GameMaster), nameof(GameMaster.RestartLevel))]
 public class GameMasterRestartPatch
 {
-	private static bool Prefix()
+	private static bool Prefix(GameMaster __instance)
 	{
 		PhotoModeLock photoLock = Plugin.Instance.Services?.PhotoLock;
 
-		return photoLock == null || !photoLock.IsHeld;
+		return photoLock == null || !photoLock.RefusesRestart(__instance);
 	}
 }

@@ -29,6 +29,15 @@ public class PhotoModeLock
 		return IsHeld && photoMode.isPhotoMode && !endOfRound;
 	}
 
+	/// <summary>
+	///     Whether a restart has to be refused, as it would put a soapbox back into the level. A level that just loaded is not
+	///     in photo mode, and its first soapbox comes with a restart too.
+	/// </summary>
+	public bool RefusesRestart(GameMaster master)
+	{
+		return IsHeld && master.flyingCamera != null && master.flyingCamera.isPhotoMode;
+	}
+
 	public void Hold()
 	{
 		EnableFlyingCamera2 photoMode = PhotoMode();
@@ -58,7 +67,8 @@ public class PhotoModeLock
 
 	/// <summary>
 	///     Holds photo mode to watch another player, with the camera free. Called again and again: a new level starts without
-	///     photo mode, and the other player may not be in it yet.
+	///     photo mode, which the game can only go into once the soapbox stands on the start, and the other player may not be
+	///     in it yet.
 	/// </summary>
 	public void Watch(ulong steamId)
 	{
@@ -66,6 +76,12 @@ public class PhotoModeLock
 
 		if (photoMode == null)
 		{
+			return;
+		}
+
+		if (!photoMode.isPhotoMode && !HasSpawned())
+		{
+			IsHeld = false;
 			return;
 		}
 
@@ -136,6 +152,14 @@ public class PhotoModeLock
 		Logger.LogInfo($"PhotoModeLock: Watching {steamId}.");
 
 		return true;
+	}
+
+	/// <summary>Whether the level is built and the player's soapbox stands in it.</summary>
+	private static bool HasSpawned()
+	{
+		GameMaster master = PlayerManager.Instance.currentMaster;
+
+		return master.carSetups.Count > 0 && !master.restartDebouce;
 	}
 
 	private void SetCameraControls(bool on)

@@ -9,11 +9,14 @@ public class DuelLevelRow
 	/// <summary>The level with this uid. A player who never got to it has no row.</summary>
 	public DuelLevelRow(string uid, RunReportView own, RunReportView rival, double ownTime, double rivalTime)
 	{
+		Uid = uid;
 		Own = own.Levels.FirstOrDefault(level => level.Uid == uid);
 		Rival = rival.Levels.FirstOrDefault(level => level.Uid == uid);
 		OwnIsFaster = IsFaster(ownTime, rivalTime);
 		RivalIsFaster = IsFaster(rivalTime, ownTime);
 	}
+
+	public string Uid { get; }
 
 	public LevelRow Own { get; }
 

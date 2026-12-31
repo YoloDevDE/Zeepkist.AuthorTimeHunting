@@ -53,6 +53,8 @@ public class ModServices
 	/// <summary>While an ATH screen has the controller, the spectator camera stays where it is.</summary>
 	private readonly IDisposable _spectateOff;
 
+	private readonly MenuPointer _menuPointer;
+
 	private RandomLevelService _preparedLevels;
 
 	public ModServices()
@@ -71,6 +73,7 @@ public class ModServices
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals, PauseMenuPicture);
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
+		_menuPointer = new MenuPointer(Menu);
 		Watch = new CommunityWatch(GameState);
 		Votes = new LobbyVotes();
 		Link = new HuntLink(Watch);
@@ -328,6 +331,7 @@ public class ModServices
 		_onlineOff.Dispose();
 		_spectateOff.Dispose();
 		_defaultOff.Dispose();
+		_menuPointer.Dispose();
 	}
 
 	public void PublishRun(AthController run)

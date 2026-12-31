@@ -44,6 +44,9 @@ public class DuelScore
 	/// <summary>How every level the player is through with went, in their order. The medal counts as soon as it is taken.</summary>
 	public List<SkipKind> Past { get; set; } = [];
 
+	/// <summary>What each of them took off the clock, in milliseconds.</summary>
+	public List<int> PastMs { get; set; } = [];
+
 	/// <summary>The ids of the cards that count on the level being played: "rush gremlin". Null without any.</summary>
 	public string Cards { get; set; }
 

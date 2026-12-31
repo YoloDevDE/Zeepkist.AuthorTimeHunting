@@ -11,7 +11,7 @@ namespace AuthorTimeHunting.Duel;
 ///     Another player of the duel: their score, and the player's own line to them. What they say comes in through the
 ///     <see cref="DuelSocket" />, so everyone's part is the same however many play.
 /// </summary>
-public class DuelRival(ulong steamId, string name)
+public class DuelRival(ulong steamId, string name, Color32 color)
 {
 	private const float _retrySeconds = 3f;
 
@@ -25,6 +25,9 @@ public class DuelRival(ulong steamId, string name)
 	public ulong SteamId { get; } = steamId;
 
 	public string Name { get; } = name;
+
+	/// <summary>Their chat color, taken in the lobby the duel began in.</summary>
+	public Color32 Color { get; } = color;
 
 	public DuelScore Score { get; set; } = new();
 

@@ -477,7 +477,7 @@ public class AnimationDeck
 
 	private List<HuntCard> DealThrown()
 	{
-		DuelRival rival = new(0UL, _opponent) { Score = new DuelScore { Targets = 1, Lives = 3 } };
+		DuelRival rival = new(0UL, _opponent, SampleDuel.OpponentColor) { Score = new DuelScore { Targets = 1, Lives = 3 } };
 
 		return DuelCards.Deal(true, new AthCtx(DuelRules()), [rival]);
 	}

@@ -425,6 +425,21 @@ public class HudSounds : IDisposable
 	private static readonly Tone[] _votePassedNotes =
 		[new(1174.66f, 0f, 0.12f), new(1174.66f, 0.1f, 0.12f), new(1760f, 0.2f, 0.6f)];
 
+	/// <summary>The opponent of a duel took a medal: a quick step up and a longer one back down, so it never sounds like your own.</summary>
+	private static readonly Tone[] _rivalMedalNotes =
+		[new(587.33f, 0f, 0.14f), new(698.46f, 0.12f, 0.14f), new(466.16f, 0.26f, 0.5f)];
+
+	/// <summary>One more medal and the opponent has the duel: the same two notes knocking three times.</summary>
+	private static readonly Tone[] _rivalMatchPointNotes =
+	[
+		new(740f, 0f, 0.12f), new(622.25f, 0.12f, 0.16f), new(740f, 0.36f, 0.12f), new(622.25f, 0.48f, 0.16f),
+		new(740f, 0.72f, 0.12f), new(622.25f, 0.84f, 0.5f)
+	];
+
+	/// <summary>The opponent has no life left: four light notes up, good news.</summary>
+	private static readonly Tone[] _rivalOutNotes =
+		[new(523.25f, 0f, 0.14f), new(659.25f, 0.1f, 0.14f), new(784f, 0.2f, 0.14f), new(1046.5f, 0.3f, 0.6f)];
+
 	/// <summary>The run clock turning yellow: two soft notes down.</summary>
 	private static readonly Tone[] _clockLowNotes = [new(784f, 0f, 0.18f), new(659.25f, 0.16f, 0.3f)];
 
@@ -529,6 +544,12 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _rareReveal;
 
+	private FMOD.Sound _rivalMatchPoint;
+
+	private FMOD.Sound _rivalMedal;
+
+	private FMOD.Sound _rivalOut;
+
 	private DSP _reverb;
 
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
@@ -582,6 +603,9 @@ public class HudSounds : IDisposable
 			[AthSound.SnipeTick] = SnipeTick,
 			[AthSound.VoteCast] = VoteCast,
 			[AthSound.VotePassed] = VotePassed,
+			[AthSound.RivalMedal] = RivalMedal,
+			[AthSound.RivalMatchPoint] = RivalMatchPoint,
+			[AthSound.RivalOut] = RivalOut,
 			[AthSound.RecapAward] = () => Award(0),
 			[AthSound.CommonReveal] = CommonReveal,
 			[AthSound.UncommonReveal] = UncommonReveal,
@@ -620,6 +644,9 @@ public class HudSounds : IDisposable
 		Release(_tick);
 		Release(_voteCast);
 		Release(_votePassed);
+		Release(_rivalMedal);
+		Release(_rivalMatchPoint);
+		Release(_rivalOut);
 		Release(_warning);
 		Release(_alert);
 		Release(_missed);
@@ -664,6 +691,9 @@ public class HudSounds : IDisposable
 		_tick = default;
 		_voteCast = default;
 		_votePassed = default;
+		_rivalMedal = default;
+		_rivalMatchPoint = default;
+		_rivalOut = default;
 		_warning = default;
 		_alert = default;
 		_missed = default;
@@ -916,6 +946,27 @@ public class HudSounds : IDisposable
 		Play(AthSound.VotePassed, _votePassed, default, _ownPitch, _medalVolume, _now);
 	}
 
+	/// <summary>The opponent of a duel took a medal.</summary>
+	public void RivalMedal()
+	{
+		Make();
+		Play(AthSound.RivalMedal, _rivalMedal, default, _ownPitch, _fullVolume, _now);
+	}
+
+	/// <summary>The opponent of a duel is one medal away from winning it.</summary>
+	public void RivalMatchPoint()
+	{
+		Make();
+		Play(AthSound.RivalMatchPoint, _rivalMatchPoint, default, _ownPitch, _fullVolume, _now);
+	}
+
+	/// <summary>The opponent of a duel has no life left.</summary>
+	public void RivalOut()
+	{
+		Make();
+		Play(AthSound.RivalOut, _rivalOut, default, _ownPitch, _fullVolume, _now);
+	}
+
 	public void ClockLow()
 	{
 		Make();
@@ -1054,6 +1105,9 @@ public class HudSounds : IDisposable
 		_tick = Clip(TickNotes());
 		_voteCast = Clip(_voteCastNotes);
 		_votePassed = Clip(_votePassedNotes);
+		_rivalMedal = Clip(_rivalMedalNotes);
+		_rivalMatchPoint = Clip(_rivalMatchPointNotes);
+		_rivalOut = Clip(_rivalOutNotes);
 		_warning = Pips(_warningPips);
 		_alert = Pips(_alertPips);
 		_missed = Pips(_missedPips);

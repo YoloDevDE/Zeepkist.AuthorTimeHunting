@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
@@ -9,7 +10,7 @@ using UnityEngine;
 namespace AuthorTimeHunting.Duel;
 
 /// <summary>One player on the Duel Progress, and what it says about them.</summary>
-public class DuelEntry(string name, DuelScore score, bool own, bool gone)
+public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bool gone)
 {
 	private const int _leastLeadMs = 1000;
 
@@ -20,7 +21,17 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 	/// <summary>How much less time they have used than the next best player, 0 for who is not ahead.</summary>
 	public int LeadMs { get; set; }
 
-	public Color32 NameColor => own ? Color.Style.Text.Yours : Color.Style.Status.Overtime;
+	/// <summary>Whether they win if everyone stopped now.</summary>
+	public bool Leads { get; set; }
+
+	/// <summary>Whether it is the player on this PC.</summary>
+	public bool Own { get; } = own;
+
+	/// <summary>Their chat color.</summary>
+	public Color32 NameColor { get; } = new(color.r, color.g, color.b, byte.MaxValue);
+
+	/// <summary>The checkmark on a medal they have: the opponent's are bad news.</summary>
+	public Color32 CheckColor => Own ? Color.Style.Status.Positive : Color.Style.Status.Bad;
 
 	/// <summary>What they do right now: "Driving", "Paused".</summary>
 	public string Activity
@@ -84,7 +95,8 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 		}
 	}
 
-	public string LevelName => Score.LevelName ?? "No level yet";
+	/// <summary>"4. Skyline".</summary>
+	public string LevelName => Score.LevelName == null ? "No level yet" : $"{Score.Level}. {Score.LevelName}";
 
 	public string Attempt => $"Attempt {Score.Attempt}";
 
@@ -110,6 +122,20 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 	public List<HuntCard> Cards =>
 		(Score.Cards ?? "").Split(' ').Select(HuntCards.Of).Where(card => card != null).ToList();
 
+	/// <summary>
+	///     Their clock so far, like on the Hunt Bar: one stretch for every level in the color of how it went, the one being
+	///     played last. <paramref name="budgetMs" /> is the whole bar.
+	/// </summary>
+	public IReadOnlyList<TimelineSegment> TimelineOf(int budgetMs)
+	{
+		List<TimelineSegment> segments = Score.Past.Zip(Score.PastMs, (kind, ms) => Segment(ms, budgetMs, ColorOf(kind)))
+			.ToList();
+
+		segments.Add(Segment(Score.SpentMs - Score.PastMs.Sum(), budgetMs, Color.Style.Text.Default));
+
+		return segments;
+	}
+
 	/// <summary>"3 / 5", or "3" when no number of medals ends the duel.</summary>
 	public string CountOf(RunSettings rules)
 	{
@@ -131,6 +157,23 @@ public class DuelEntry(string name, DuelScore score, bool own, bool gone)
 		}
 
 		return $"{(rules.Timed ? "+" : "-")}{Clocked(LeadMs)}";
+	}
+
+	private static TimelineSegment Segment(int milliseconds, int budgetMs, Color32 color)
+	{
+		return new TimelineSegment(Mathf.Clamp01((float)milliseconds / budgetMs), color);
+	}
+
+	private static Color32 ColorOf(SkipKind kind)
+	{
+		return kind switch
+		{
+			SkipKind.Author => Color.Zeepkist.Medal.Author,
+			SkipKind.Gold => Color.Zeepkist.Medal.Gold,
+			SkipKind.FreeSkip => Color.Style.Status.FreeSkip,
+			SkipKind.Life or SkipKind.Penalty => Color.Style.Status.Penalty,
+			_ => Color.Style.Text.Muted
+		};
 	}
 
 	/// <summary>Whole seconds, "08:48": the other player's clock only comes in once a second.</summary>

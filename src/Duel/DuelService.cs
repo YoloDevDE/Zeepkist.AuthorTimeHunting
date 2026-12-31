@@ -8,6 +8,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.States.Master.States;
@@ -260,7 +261,7 @@ public class DuelService : IDisposable
 	/// <summary>Draws the levels and sends the challenge.</summary>
 	public async void Challenge(ZeepkistNetworkPlayer player)
 	{
-		DuelRival rival = new(player.SteamID, player.GetTaggedUsername());
+		DuelRival rival = new(player.SteamID, player.GetTaggedUsername(), player.chatColor);
 
 		Prepare(rival, _services.Gamemodes.Setup.Copy());
 		MoveTo(DuelPhase.Waiting);
@@ -678,8 +679,10 @@ public class DuelService : IDisposable
 	private void Take(DuelRival rival, DuelScore score)
 	{
 		string news = ShowsScores ? DuelNews.Of(rival.Name, rival.Score, score) : null;
+		AthSound? sound = ShowsScores ? DuelNews.SoundOf(rival.Score, score, Rules.EndTargets) : null;
 
 		rival.Score = score;
+		Play(sound);
 
 		if (news == null)
 		{
@@ -687,6 +690,22 @@ public class DuelService : IDisposable
 		}
 
 		FrogNotification.Info(news, _noteSeconds);
+	}
+
+	private void Play(AthSound? sound)
+	{
+		switch (sound)
+		{
+			case AthSound.RivalMedal:
+				_services.Sounds.RivalMedal();
+				break;
+			case AthSound.RivalMatchPoint:
+				_services.Sounds.RivalMatchPoint();
+				break;
+			case AthSound.RivalOut:
+				_services.Sounds.RivalOut();
+				break;
+		}
 	}
 
 	/// <summary>The opponent throws a card at the player.</summary>
@@ -744,7 +763,7 @@ public class DuelService : IDisposable
 			return;
 		}
 
-		Prepare(new DuelRival(from, player.GetTaggedUsername()), rules);
+		Prepare(new DuelRival(from, player.GetTaggedUsername(), player.chatColor), rules);
 		_levels = levels;
 		MoveTo(DuelPhase.Asked);
 		_services.Sounds.Question();
@@ -1226,6 +1245,8 @@ public class DuelService : IDisposable
 		if (_report != null && theirs != null && !waits)
 		{
 			_compared = true;
+			// The levels only the opponent got to were never loaded here, so their pictures are missing.
+			_services.DownloadAhead(_levels.Where(level => theirs.Levels?.Any(played => played.Uid == level.FileUid) == true));
 			_services.DuelRecap.Show(new DuelRecapView(_result, _standing, _report, theirs));
 			return;
 		}

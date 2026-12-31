@@ -337,8 +337,8 @@ public class PluginConfig
 			"How far everyone in a duel is and what they do right now. The menu bar's ATH > HUD switches it too.");
 
 		DuelProgressLayout = config.Bind("HUD", "Duel Progress Layout", DuelLayout.Vertical,
-			"Vertical: the players side by side, their bars filling upward. Horizontal: one under the other, their bars "
-			+ "filling to the right.");
+			"Vertical: the players side by side, their timelines running down. Horizontal: one under the other, their "
+			+ "timelines running to the right.");
 
 		DuelProgressOffsetX = config.Bind("HUD", "Duel Progress Offset X", 0,
 			new ConfigDescription("Moves the Duel Progress from its place, in pixels. More is further right.",
@@ -872,6 +872,12 @@ public class PluginConfig
 				"Someone votes to skip the level in a multiplayer hunt: one short tap."),
 			new SoundSetting(config, AthSound.VotePassed, "INFO", "MULTIPLAYER", "Vote Passed",
 				"The lobby voted the level away in a multiplayer hunt: two taps and a ringing note up."),
+			new SoundSetting(config, AthSound.RivalMedal, "WARNING", "DUEL", "Opponent Medal",
+				"Your opponent in a duel takes a medal: a quick step up and a longer one back down."),
+			new SoundSetting(config, AthSound.RivalMatchPoint, "ALARMING", "DUEL", "Opponent Last Medal",
+				"Your opponent in a duel needs only one more medal to win: two notes knocking three times."),
+			new SoundSetting(config, AthSound.RivalOut, "SUCCESS", "DUEL", "Opponent Out",
+				"Your opponent in a duel has no lives left: four light notes up."),
 			new SoundSetting(config, AthSound.SummaryTick, "MISC", "LEVEL SUMMARY", "Summary Tick",
 				"The clock counting on the Level Summary: quick soft ticks."),
 			new SoundSetting(config, AthSound.SummaryChime, "SUCCESS", "LEVEL SUMMARY", "Summary Chime",
