@@ -42,12 +42,14 @@ public class StateAthRunOver(AthController controller) : AthState(controller)
 	/// <summary>Every respawn brings the recap back, which is what the Race Timer promises.</summary>
 	public override void OnPlayerSpawned()
 	{
+		AthController.Services.Duel.Reveal();
 		AthController.ShowRecap();
 	}
 
 	/// <summary>Going into photo mode instead of respawning brings it too.</summary>
 	public override void OnPhotoModeEntered()
 	{
+		AthController.Services.Duel.Reveal();
 		AthController.ShowRecap();
 	}
 }

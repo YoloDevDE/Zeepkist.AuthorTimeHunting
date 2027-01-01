@@ -15,11 +15,14 @@ public class DuelRecapView
 
 	private readonly DuelResult _result;
 
-	/// <summary><paramref name="standing" /> is "You 5 - Akane 3".</summary>
-	public DuelRecapView(DuelResult result, string standing, RunRecord own, RunRecord rival)
+	/// <summary>
+	///     <paramref name="standing" /> is "You 5 - Akane 3", <paramref name="wayBack" /> what the button out of the duel says.
+	/// </summary>
+	public DuelRecapView(DuelResult result, string standing, string wayBack, RunRecord own, RunRecord rival)
 	{
 		_result = result;
 		Standing = standing;
+		WayBack = wayBack;
 		Own = HistoryPage.Report(own);
 		Rival = HistoryPage.Report(rival);
 		Levels = LevelsOf(own).Concat(LevelsOf(rival)).Select(level => level.Uid).Distinct()
@@ -35,6 +38,9 @@ public class DuelRecapView
 	}
 
 	public string Standing { get; }
+
+	/// <summary>What the button out of the duel says, with where it leads.</summary>
+	public string WayBack { get; }
 
 	public RunReportView Own { get; }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Cards;
@@ -34,6 +35,9 @@ public class DuelService : IDisposable
 
 	private const float _tickSeconds = 0.1f;
 
+	/// <summary>How long the last finish stays on the screen before the recap or the wait comes up by itself.</summary>
+	private const float _revealSeconds = 5f;
+
 	/// <summary>How often the score goes out without any news, so the others see that the player is still there.</summary>
 	private const float _scoreSeconds = 1f;
 
@@ -62,7 +66,7 @@ public class DuelService : IDisposable
 	private const float _returnSeconds = 10f;
 
 	/// <summary>How long who came to the duel's lobby can say no before they go back there to watch the host.</summary>
-	private const float _watchSeconds = 5f;
+	private const float _watchSeconds = 3f;
 
 	/// <summary>How often the player's hunt goes out until everyone has it.</summary>
 	private const float _reportSeconds = 3f;
@@ -107,6 +111,9 @@ public class DuelService : IDisposable
 	private float _reportDueAt;
 
 	private DuelResult _result;
+
+	/// <summary>When the recap or the wait may cover the last finish, or null while the player's hunt is on.</summary>
+	private float? _revealsAt;
 
 	private List<DuelRival> _rivals = [];
 
@@ -206,8 +213,8 @@ public class DuelService : IDisposable
 	/// <summary>The lobby the player goes back to after the duel: the one of who hosted it.</summary>
 	public string ReturnLobbyId { get; private set; }
 
-	/// <summary>The seconds until the player goes back to watch the host's hunt, or null while they do not.</summary>
-	public int? WatchesIn => _watchesAt == null ? null : Mathf.Max(0, Mathf.CeilToInt(_watchesAt.Value - Time.unscaledTime));
+	/// <summary>Whether the player is about to go back to the host's lobby and watch.</summary>
+	public bool GoesBack => _watchesAt != null;
 
 	/// <summary>How many seconds are left to say no to what happens next, or null while nothing does.</summary>
 	public int? ClosesIn =>
@@ -223,7 +230,7 @@ public class DuelService : IDisposable
 	public bool HoldsRecap => ShowsScores && _run?.Ctx.IsOver == true && Opponent != null;
 
 	/// <summary>Whether the player is done and has nothing to do but wait for the opponent.</summary>
-	public bool IsWaiting => HoldsRecap && !_compared && Controls.Vote == null && (IsOnScreen || Spectator.IsLost);
+	public bool IsWaiting => IsDone && IsRevealed;
 
 	/// <summary>Whether the player lost, but still has the level they are on.</summary>
 	public bool PlaysOn => Phase == DuelPhase.Decided && _run != null && _run.Ctx.DuelLost && !_run.Ctx.IsOver;
@@ -237,6 +244,13 @@ public class DuelService : IDisposable
 
 	/// <summary>Whether the duel's hunt is on screen, so its scores are worth showing.</summary>
 	public bool IsOnScreen => _run != null && _services.SoloRun == _run;
+
+	/// <summary>Whether the player's own hunt is over and the recap of both is still to come.</summary>
+	private bool IsDone =>
+		HoldsRecap && !_compared && Controls.Vote == null && (IsOnScreen || Spectator.IsLost);
+
+	/// <summary>Whether the recap or the wait may cover the last finish by now.</summary>
+	private bool IsRevealed => !Spectator.IsTravelling && Time.unscaledTime >= _revealsAt;
 
 	/// <summary>Whether something else keeps the player from a duel.</summary>
 	private bool IsBusy =>
@@ -448,6 +462,17 @@ public class DuelService : IDisposable
 		AthRequests.Stop();
 	}
 
+	/// <summary>The player has seen their last finish and wants to go on.</summary>
+	public void Reveal()
+	{
+		if (_revealsAt == null)
+		{
+			return;
+		}
+
+		_revealsAt = Time.unscaledTime;
+	}
+
 	/// <summary>The winner goes to the recap while the opponent still plays their last level.</summary>
 	public void SkipWait()
 	{
@@ -624,6 +649,7 @@ public class DuelService : IDisposable
 		_run = null;
 		_report = null;
 		_compared = false;
+		_revealsAt = null;
 		_beeped = null;
 		_skipsWait = false;
 		_staysAway = false;
@@ -1342,6 +1368,7 @@ public class DuelService : IDisposable
 		if (_report == null && _run?.Ctx.IsOver == true)
 		{
 			_report = RunArchive.RecordOf(_run);
+			_revealsAt = Time.unscaledTime + _revealSeconds;
 		}
 
 		if (_report == null || _rivals.All(rival => rival.Gone || rival.Score.HasReports)
@@ -1373,7 +1400,7 @@ public class DuelService : IDisposable
 	{
 		MoveTo(DuelPhase.Decided);
 		_result = result;
-		_standing = Standing();
+		_standing = Standing() + TieBreak();
 		_reportDueAt = Time.unscaledTime + _reportWaitSeconds;
 		Controls.Reset();
 		Logger.LogInfo($"DuelService: {result} with {Score.Targets} targets after {Score.SpentMs} ms.");
@@ -1423,6 +1450,26 @@ public class DuelService : IDisposable
 		return string.Join(" - ", _rivals.Select(rival => $"{rival.Name} {rival.Score.Targets}").Prepend($"You {Score.Targets}"));
 	}
 
+	/// <summary>" - you took the last medal 4.1 s sooner", when that decided it.</summary>
+	private string TieBreak()
+	{
+		if (_result == DuelResult.Draw || Opponent == null || Opponent.Score.Targets != Score.Targets)
+		{
+			return "";
+		}
+
+		string winner = _result == DuelResult.Won ? "you" : Opponent.Name;
+		double seconds = Math.Abs(Opponent.Score.LastTargetMs - Score.LastTargetMs) / 1000d;
+
+		return $" - {winner} took the last medal {seconds.ToString("0.0", CultureInfo.InvariantCulture)} s sooner";
+	}
+
+	/// <summary>Where both meet again, for the button under the recap: the lobby of who hosted the duel.</summary>
+	private string WayBack()
+	{
+		return IsOpener ? "Back to Duel Lobby" : $"Back to {Opponent.Name}'s Lobby";
+	}
+
 	private void TickDecided()
 	{
 		DropSilent();
@@ -1440,7 +1487,7 @@ public class DuelService : IDisposable
 	/// <summary>The recap of both comes up once every hunt is here. The duel is over when it is closed.</summary>
 	private void TickComparison()
 	{
-		if (Spectator.IsTravelling)
+		if (!IsRevealed)
 		{
 			return;
 		}
@@ -1475,7 +1522,7 @@ public class DuelService : IDisposable
 			_compared = true;
 			// The levels only the opponent got to were never loaded here, so their pictures are missing.
 			_services.DownloadAhead(_levels.Where(level => theirs.Levels?.Any(played => played.Uid == level.FileUid) == true));
-			_services.DuelRecap.Show(new DuelRecapView(_result, _standing, _report, theirs));
+			_services.DuelRecap.Show(new DuelRecapView(_result, _standing, WayBack(), _report, theirs));
 			return;
 		}
 
@@ -1555,12 +1602,13 @@ public class DuelService : IDisposable
 	/// <summary>
 	///     The player is done with the duel, and both come back together: who hosted its lobby waits in the own one with the
 	///     invitation up again, the other one goes there. Who went out to the menus stays there. When they share a lobby
-	///     already after watching, its host is the next one to invite.
+	///     already after watching, its host is the next one to invite. The button under the recap goes there at once.
 	/// </summary>
 	private void Leave(DuelEnd reason)
 	{
 		bool together = ZeepkistNetwork.PlayerList?.Any(player => RivalOf(player.SteamID) != null) == true;
 		string hostLobbyId = _rivals.FirstOrDefault()?.Score.LobbyId ?? _meetingLobbyId;
+		float wait = _compared ? 0f : _returnSeconds;
 
 		End(reason);
 
@@ -1582,7 +1630,7 @@ public class DuelService : IDisposable
 
 		ReturnLobbyId = hostLobbyId;
 		MoveTo(DuelPhase.Returning);
-		_closesAt = Time.unscaledTime + _returnSeconds;
+		_closesAt = Time.unscaledTime + wait;
 	}
 
 	/// <summary>
@@ -1591,7 +1639,7 @@ public class DuelService : IDisposable
 	/// </summary>
 	private void GoWatch()
 	{
-		bool goes = IsWaiting && !IsOpener && !_staysAway && !Spectator.IsOn && Opponent.Score.LobbyId != null
+		bool goes = IsDone && !IsOpener && !_staysAway && !Spectator.IsOn && Opponent.Score.LobbyId != null
 		            && !Opponent.Score.Over && (Phase == DuelPhase.Racing || RivalPlaysOn);
 
 		if (!goes)

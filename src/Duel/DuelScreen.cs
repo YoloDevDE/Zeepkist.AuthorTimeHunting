@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.Duel;
 
-/// <summary>A window over the whole screen with the race darkened behind it, for what a duel shows after a hunt.</summary>
+/// <summary>A window over the whole screen for what a duel shows after a hunt, mostly with the race darkened behind it.</summary>
 public class DuelScreen(string title)
 {
 	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing | ImWindowFlag.NoMoving |
@@ -17,7 +17,7 @@ public class DuelScreen(string title)
 	private bool _mouseOverWindow;
 
 	/// <summary>Draws <paramref name="content" /> on the screen's rect, with the controller's focus on its buttons.</summary>
-	public void Draw(ImGui gui, Action<ImRect> content)
+	public void Draw(ImGui gui, Color32 shade, Action<ImRect> content)
 	{
 		ImRect screen = UiScreen.Full(gui);
 		ImStyleWindow previous = gui.Style.Window;
@@ -40,7 +40,7 @@ public class DuelScreen(string title)
 
 		try
 		{
-			gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
+			gui.Canvas.Rect(screen, shade);
 			content(screen);
 		}
 		finally

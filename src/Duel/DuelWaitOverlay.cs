@@ -45,6 +45,13 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 
 	private const float _countShare = 0.3f;
 
+	private const string _goingBack = "Going back to";
+
+	private const string _lobbyOf = "'s Lobby";
+
+	/// <summary>The space between two words, in heights of the text.</summary>
+	private const float _wordSpace = 0.3f;
+
 	private static readonly string _title = UiScreen.Spaced("WAITING FOR YOUR OPPONENT");
 
 	private readonly DuelScreen _screen = new("ATH Duel Wait");
@@ -52,7 +59,7 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 	/// <summary>A made-up wait, or null. Its buttons only close it.</summary>
 	public DuelWaitView Preview { get; set; }
 
-	public bool Visible => Preview != null || duel.IsWaiting;
+	public bool Visible => Preview != null || duel.IsWaiting || duel.GoesBack;
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -67,13 +74,56 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		{
 			DuelWaitView view = Preview ?? DuelWaitView.Of(duel);
 
-			_screen.Draw(gui, screen => DrawPanel(gui, screen, view));
+			Draw(gui, view);
 		}
 		catch (Exception e)
 		{
 			Logger.LogError($"DuelWaitOverlay: Draw failed: {e.Message}\n{e.StackTrace}");
 			Preview = null;
 		}
+	}
+
+	/// <summary>The way back to the host leaves the last finish in sight.</summary>
+	private void Draw(ImGui gui, DuelWaitView view)
+	{
+		if (view.GoesBack)
+		{
+			_screen.Draw(gui, Color.clear, screen => DrawReturn(gui, screen, view.Rival));
+			return;
+		}
+
+		_screen.Draw(gui, Color.Style.Surface.Shade, screen => DrawPanel(gui, screen, view));
+	}
+
+	/// <summary>"Going back to Akane's Lobby" in the middle of the screen, with the name in its chat color.</summary>
+	private void DrawReturn(ImGui gui, ImRect screen, DuelEntry host)
+	{
+		float row = gui.GetRowHeight();
+		float margin = UiMetrics.Margin(gui);
+		float size = gui.Style.Layout.TextSize * _titleRows;
+		float space = size * _wordSpace;
+		float text = UiText.Width(gui, _goingBack, size) + space + UiText.Width(gui, host.Name, size)
+		             + UiText.Width(gui, _lobbyOf, size);
+		float pad = margin * _padding;
+		float height = row * (_titleRows + _gapRows + _buttonRows) + pad * 2f;
+		ImRect panel = new(screen.Center.x - text * 0.5f - pad, screen.Center.y - height * 0.5f, text + pad * 2f, height);
+		UiColumn column = new(panel.WithPadding(pad), row);
+		ImRect line = column.Row(_titleRows);
+
+		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, margin * 0.5f);
+
+		float x = UiText.Run(gui, _goingBack, Color.Style.Text.Strong, line, line.X, size) + space;
+
+		x = UiText.Run(gui, host.Name, host.NameColor, line, x, size);
+		UiText.Run(gui, _lobbyOf, Color.Style.Text.Strong, line, x, size);
+		column.Space(_gapRows);
+
+		if (!UiWidgets.IconButton(gui, column.Row(_buttonRows), UiIcon.Cross, "Stay Here", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		Act(duel.StayAway);
 	}
 
 	private void DrawPanel(ImGui gui, ImRect screen, DuelWaitView view)
@@ -138,12 +188,6 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 
 	private void DrawButtons(ImGui gui, ImRect row, DuelWaitView view)
 	{
-		if (view.WatchesIn != null)
-		{
-			DrawWatch(gui, row);
-			return;
-		}
-
 		ImRect leave = view.CanSpectate ? UiWidgets.Column(gui, row, 0, 2) : row;
 
 		if (view.CanSpectate && UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Eye, "Spectate",
@@ -166,23 +210,6 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		}
 
 		Act(duel.LeaveWait);
-	}
-
-	/// <summary>The player is about to go back to the host's lobby: not at all, or right now.</summary>
-	private void DrawWatch(ImGui gui, ImRect row)
-	{
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Cross, "Stay Here", Color.Style.Action.Stop))
-		{
-			Act(duel.StayAway);
-			return;
-		}
-
-		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Eye, "Watch Now", Color.Style.Action.Resume))
-		{
-			return;
-		}
-
-		Act(duel.Spectate);
 	}
 
 	private void DrawSkip(ImGui gui, ImRect rect)

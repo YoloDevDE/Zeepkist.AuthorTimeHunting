@@ -404,7 +404,8 @@ public class CommunityBroadcast
 		}
 
 		List<string> lines = [CommunityMessage.Tinted(_dim, "Points")];
-		lines.AddRange(standings.Take(_levelNameCount).Select((score, place) => ChatTable.Place(place + 1, ColumnName(score),
+		lines.AddRange(standings.Take(_levelNameCount).Select((score, place) => ChatTable.Place(place + 1,
+			ColumnName(score, ChatTable.LongestName),
 			$"+{_ctx.Settings.PointsFor(place, standings.Count)}")));
 
 		if (standings.Count > _levelNameCount)
@@ -596,7 +597,7 @@ public class CommunityBroadcast
 	{
 		List<CommunityScore> standings = _ctx.LevelStandings();
 		List<string> level = standings.Take(_standingsCount).Select((score, place) => ChatTable.HalfPlace(false, place + 1,
-			ColumnName(score), $"+{_ctx.Settings.PointsFor(place, standings.Count)}")).ToList();
+			ColumnName(score, ChatTable.LongestHalfName), $"+{_ctx.Settings.PointsFor(place, standings.Count)}")).ToList();
 		List<string> leaders = LeaderPlaces();
 		int rows = Math.Max(level.Count, leaders.Count);
 
@@ -620,7 +621,7 @@ public class CommunityBroadcast
 		}
 
 		return _ctx.Standings(_standingsCount).Select((score, place) => ChatTable.HalfPlace(true, place + 1,
-			ColumnName(score), score.Points.ToString())).ToList();
+			ColumnName(score, ChatTable.LongestHalfName), score.Points.ToString())).ToList();
 	}
 
 	/// <summary>How the hunt ended: the podium, or what the one team took, then the titles.</summary>
@@ -642,14 +643,15 @@ public class CommunityBroadcast
 
 	private string TeamRow()
 	{
-		return ChatTable.Row($"The team took {Medal(_ctx.Settings.Goal)}", $"<b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed}");
+		return ChatTable.Worded($"The team took {Medal(_ctx.Settings.Goal)}", $"{_ctx.TeamScore} of {_ctx.LevelsPlayed}");
 	}
 
 	/// <summary>The teams or players with the most points, one per row.</summary>
 	private List<string> PodiumRows()
 	{
 		List<string> rows = _ctx.Standings(_podiumCount)
-			.Select((score, place) => ChatTable.Place(place + 1, ColumnName(score), score.Points.ToString())).ToList();
+			.Select((score, place) =>
+				ChatTable.Place(place + 1, ColumnName(score, ChatTable.LongestName), score.Points.ToString())).ToList();
 
 		if (_ctx.Settings.HasTeams)
 		{
@@ -661,9 +663,9 @@ public class CommunityBroadcast
 	}
 
 	/// <summary>A player's name in their color, short enough for a column.</summary>
-	private string ColumnName(CommunityScore score)
+	private string ColumnName(CommunityScore score, int longest)
 	{
-		string name = ChatTable.Short(GameFonts.Printable(score.Name));
+		string name = ChatTable.Short(GameFonts.Printable(score.Name), longest);
 
 		return $"<b>{CommunityMessage.Tinted(_ctx.ChatColorOf(score.SteamId), name)}</b>";
 	}
@@ -727,7 +729,7 @@ public class CommunityBroadcast
 			return;
 		}
 
-		rows.Add(ChatTable.Labeled(title, ColumnName(holder), count(holder).ToString()));
+		rows.Add(ChatTable.Labeled(title, ColumnName(holder, ChatTable.LongestName), count(holder).ToString()));
 	}
 
 	/// <summary>Every player's medals by Steam id, for the HUD of the players with the mod.</summary>

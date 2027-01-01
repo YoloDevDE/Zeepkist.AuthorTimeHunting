@@ -22,6 +22,9 @@ public static class UiSegmentLetters
 
 	private const float _thickness = 0.11f;
 
+	/// <summary>How thick the segments of a name are, which stands out from the words behind it.</summary>
+	private const float _boldThickness = 0.17f;
+
 	private const float _spacing = 0.16f;
 
 	/// <summary>How far a segment is pulled in at both ends, as a share of its thickness.</summary>
@@ -103,17 +106,23 @@ public static class UiSegmentLetters
 		return text.All(_characters.ContainsKey);
 	}
 
-	/// <summary>Draws <paramref name="text" /> centered in <paramref name="rect" />, <paramref name="height" /> tall.</summary>
-	public static void Draw(ImGui gui, ImRect rect, string text, Color32 colour, float height)
+	/// <summary>
+	///     Draws <paramref name="text" /> centered in <paramref name="rect" />, <paramref name="height" /> tall. Its first
+	///     <paramref name="boldLetters" /> are bold and in a color of their own.
+	/// </summary>
+	public static void Draw(ImGui gui, ImRect rect, string text, Color32 colour, float height, int boldLetters,
+		Color32 boldColour)
 	{
 		float x = rect.Center.x - Width(text, height) * 0.5f;
 		float y = rect.Center.y - height * 0.5f;
 
-		foreach (char character in text)
+		for (int i = 0; i < text.Length; i++)
 		{
-			float width = CharacterWidth(character, height);
+			bool bold = i < boldLetters;
+			float width = CharacterWidth(text[i], height);
 
-			Character(gui, new ImRect(x, y, width, height), character, colour);
+			Character(gui, new ImRect(x, y, width, height), text[i], bold ? boldColour : colour,
+				height * (bold ? _boldThickness : _thickness));
 			x += width + height * _spacing;
 		}
 	}
@@ -129,9 +138,8 @@ public static class UiSegmentLetters
 		return height * (character is ' ' or ':' ? _spaceAspect : _letterAspect);
 	}
 
-	private static void Character(ImGui gui, ImRect cell, char character, Color32 colour)
+	private static void Character(ImGui gui, ImRect cell, char character, Color32 colour, float thickness)
 	{
-		float thickness = cell.H * _thickness;
 		ImRect middle = cell.WithPadding(thickness * 0.5f);
 
 		foreach (char name in _characters[character])

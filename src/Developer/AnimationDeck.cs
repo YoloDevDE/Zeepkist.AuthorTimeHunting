@@ -247,7 +247,7 @@ public class AnimationDeck
 			}),
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Award, "First Medal", () =>
 			{
-				RunMessage.Show($"{_opponent} got the AT", Color.Style.Status.Alert);
+				RunMessage.ShowNamed(_opponent, SampleDuel.OpponentColor, "got the AT", Color.Style.Status.Alert);
 				_services.Sounds.SnipeStart();
 			}),
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Thief, "Sniper Blinks", BlinkName),
@@ -337,6 +337,8 @@ public class AnimationDeck
 				}),
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Eye, "Waiting for Opponent",
 				() => _services.DuelWait.Preview = Duel.Wait()),
+			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Back, "Duel, Going Back",
+				() => _services.DuelWait.Preview = Duel.GoingBack()),
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.People, "Duel Recap",
 				() => _services.DuelRecap.Show(SampleDuel.Recap()))
 		];

@@ -258,7 +258,7 @@ public class RunBarColumn
 		}
 
 		gui.Canvas.Rect(drawer, back, OuterRadius(gui, left));
-		MessageDrawer.Draw(gui, drawer, RunMessage.Line, RunMessage.LineColour, false);
+		MessageDrawer.DrawRunMessage(gui, drawer, false);
 	}
 
 	/// <summary>Never narrower than the bulge it slides out of, and nothing while it is in.</summary>

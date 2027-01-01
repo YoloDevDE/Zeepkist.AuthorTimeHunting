@@ -96,6 +96,17 @@ public static class UiText
 		gui.Text(text.AsSpan(), in settings, colour, Fits(gui, rect, fitted));
 	}
 
+	/// <summary>One piece of a line in several colors, from <paramref name="x" /> on. Returns where the next one starts.</summary>
+	public static float Run(ImGui gui, string text, Color32 colour, ImRect row, float x, float size)
+	{
+		float width = Width(gui, text, size);
+
+		// Room to spare, or rounding makes the text shrink.
+		Draw(gui, text, colour, new ImRect(x, row.Y, width + size, row.H), size, 0f);
+
+		return x + width;
+	}
+
 	/// <summary>
 	///     A time or a gap with every digit as wide as the widest, so times under each other line up digit by digit; against the
 	///     right edge if <paramref name="right" />.

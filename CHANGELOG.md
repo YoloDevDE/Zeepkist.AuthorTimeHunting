@@ -76,12 +76,12 @@ headings, lead with the big one, keep the internals out of it.
 - **Ask in a duel** - Pause, Restart, End Duel and Broken ask your opponent first, and only happen when they agree. All pauses of a duel are 2 minutes together. Giving up needs no yes.
 - **Duel lobby** - start a duel and everyone with ATH in your lobby sees what it is, the rules and the rule code, and can join it. You see who is ready and pick your opponent. From the main menu ATH opens a private lobby for it, and in a lobby someone else hosts it asks before it opens your own. In the chat, /ath duel and /ath duel accept do the same.
 - **Starting together** - once you both have the first level, a countdown of 3 seconds starts both hunts, after 2 minutes at the latest.
-- **Waiting for your opponent** - whoever is done first sees how far the other one is. While it is still open who wins, you can go and watch them, invisible and in photo mode. If you came to someone's duel lobby, you go back there and watch by yourself, unless you say no.
-- **Duel recap** - when both hunts are over, you both get the same recap: your medals and trophies side by side, then every level with its picture, medal, time and attempts of both, and both timelines under each other.
+- **Waiting for your opponent** - whoever is done first sees how far the other one is. While it is still open who wins, you can go and watch them, invisible and in photo mode. If you came to someone's duel lobby, you go back there by yourself after 3 seconds and watch, unless you say no.
+- **Duel recap** - when both hunts are over, you both get the same recap: your medals and trophies side by side, then every level with its picture, medal, time and attempts of both and the gap between you in the middle, and both timelines under each other. Your last finish stays on the screen for a moment first, and on a tie it says who was sooner.
 - **Duel sounds** - you hear when your opponent takes a medal, when they need only one more, and when they have no lives left. Each has its own setting.
 - **Overtime after a duel** - when you lose, you keep the level you are on. A window lets you continue it or go back to the lobby, and after 30 seconds your attempt becomes the last one. The medal still counts for your own hunt.
 - **Broken in a duel** - a level you both agree is broken counts as broken for both of you, also when one of you only gets there later.
-- **End of a duel** - when one of you gives up, the other has 30 seconds to say that they keep hunting, then you both come back together in the duel lobby, ready for a rematch on new levels.
+- **End of a duel** - when one of you gives up, the other has 30 seconds to say that they keep hunting, then you both come back together in the duel lobby: the button under the recap takes you there, ready for a rematch on new levels.
 - **Broken in multiplayer** - a level the host skips as broken gets the Broken stamp for everyone now, no longer Penalty Skip or no stamp at all.
 - **Broken with a reason** - over the stamp it says why the level was written off: what ATH found, or that you or the host did it.
 - **Mouse pointer** - it always shows while the ATH Menu is open.
@@ -122,6 +122,8 @@ headings, lead with the big one, keep the internals out of it.
 - **Finish screen** - a clean panel in ATH's own look instead of the game's big letters: your medal, your time among the target and the medal under it with the fastest on top, and which key comes next. With the consolation medal already taken it says so, and which medal is still missing. When the hunt is over the same panel says so, instead of the red text at the bottom.
 - **Stopwatch with Any Time** - where any finish earns the Consolation Skip, like in Sightreading, the row under the Stopwatch says Any Time instead of a huge number.
 - **Selected button** - in the race results and the pause menu a soft ring shows which button the controller is on, and its words no longer blink away.
+- **Name of the first medal** - the message under the clock shows who took it in bold and in their chat color.
+- **Fold the lobby window** - the window before a multiplayer hunt has a dash now: it becomes a small button that counts the players. Drag it anywhere, and click it to get the window back.
 - **Chat and server message in multiplayer** - headings, lines and columns instead of long sentences: the points per place, who has the level, the standings and the result are small tables now, for players without ATH too.
 - **Medals window** - medals your hunt does not need no longer have a dark square behind them, and without a time of your own the dashes stand right under the digits.
 - **Level Summary of a lobby** - it shows the hunt's clock now, with the time lost to skips and the time gained beside it, like in singleplayer.

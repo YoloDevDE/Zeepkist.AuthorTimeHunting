@@ -351,6 +351,14 @@ public static class UiWidgets
 		return new ImRect(row.X + row.W * offset, row.Y, row.W * weights[column], row.H);
 	}
 
+	/// <summary>The piece of a row that starts <paramref name="distance" /> from its left edge, or from its right one.</summary>
+	public static ImRect Piece(ImRect row, float distance, float width, bool fromRight)
+	{
+		float x = fromRight ? row.Right - distance - width : row.X + distance;
+
+		return new ImRect(x, row.Y, width, row.H);
+	}
+
 	public static ImRect Column(ImGui gui, ImRect row, int index, int count)
 	{
 		float gap = gui.Style.Layout.InnerSpacing;

@@ -208,7 +208,7 @@ public class RunBarRow
 		}
 
 		gui.Canvas.Rect(drawer, back, corners);
-		MessageDrawer.Draw(gui, drawer, RunMessage.Line, RunMessage.LineColour, bottom);
+		MessageDrawer.DrawRunMessage(gui, drawer, bottom);
 	}
 
 	/// <summary>How wide the message is, or 0 while it is in.</summary>

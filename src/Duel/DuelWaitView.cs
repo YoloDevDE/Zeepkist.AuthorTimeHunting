@@ -22,8 +22,8 @@ public class DuelWaitView
 	/// <summary>Whether the player can go on to the recap already.</summary>
 	public bool CanSkip { get; set; }
 
-	/// <summary>The seconds until the player goes back to the host's lobby to watch, or null when they do not.</summary>
-	public int? WatchesIn { get; set; }
+	/// <summary>Whether the player is about to go back to the host's lobby and watch.</summary>
+	public bool GoesBack { get; set; }
 
 	public static DuelWaitView Of(DuelService duel)
 	{
@@ -38,18 +38,13 @@ public class DuelWaitView
 			Share = Mathf.Clamp01((float)targets / Mathf.Max(1, end > 0 ? end : targets)),
 			Status = StatusOf(duel, rival),
 			CanSpectate = rival.Score.LobbyId != null && !rival.Score.Over && (duel.RivalPlaysOn || !duel.IsOpener || !HasAllTargets(duel)),
-			WatchesIn = duel.WatchesIn,
+			GoesBack = duel.GoesBack,
 			CanSkip = duel.RivalPlaysOn
 		};
 	}
 
 	private static string StatusOf(DuelService duel, DuelRival rival)
 	{
-		if (duel.WatchesIn != null)
-		{
-			return $"Back to {rival.Name}'s lobby to watch in {duel.WatchesIn}s.";
-		}
-
 		if (duel.RivalPlaysOn)
 		{
 			return $"{duel.Outcome} {rival.Name} still plays this level for its medal.";

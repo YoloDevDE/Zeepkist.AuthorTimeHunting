@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Community;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -30,10 +31,20 @@ public static class RunMessage
 
 	private static Color32 _colour;
 
+	/// <summary>The player's name the last message starts with, or nothing.</summary>
+	private static string _name = "";
+
+	private static Color32 _nameColour;
+
 	/// <summary>What is on the drawer: the message or the line that stands there, and the last of them while it slides back in.</summary>
 	public static string Line { get; private set; } = "";
 
 	public static Color32 LineColour { get; private set; }
+
+	/// <summary>The player's name the line starts with, or nothing.</summary>
+	public static string LineName { get; private set; } = "";
+
+	public static Color32 LineNameColour { get; private set; }
 
 	/// <summary>How far the drawer is out: 0 in, 1 all the way out.</summary>
 	public static float Out => UiMotion.Ease(_slide);
@@ -55,8 +66,23 @@ public static class RunMessage
 
 		Logger.LogInfo($"Run Bar message: {message}");
 		_text = message.ToUpperInvariant();
+		_name = "";
 		_colour = colour;
 		_left = seconds;
+	}
+
+	/// <summary>A message about a player, which starts with their name in their chat color.</summary>
+	public static void ShowNamed(string name, Color32 nameColour, string words, Color32 colour)
+	{
+		if (!HasBar)
+		{
+			FrogNotification.Tinted($"<b>{CommunityMessage.Tinted(nameColour, name)}</b> {words}", colour, _defaultSeconds);
+			return;
+		}
+
+		Show($"{name} {words}", colour);
+		_name = name.ToUpperInvariant();
+		_nameColour = nameColour;
 	}
 
 	public static void HalfTime()
@@ -126,6 +152,8 @@ public static class RunMessage
 		{
 			Line = _text;
 			LineColour = _colour;
+			LineName = _name;
+			LineNameColour = _nameColour;
 			return;
 		}
 
@@ -136,6 +164,7 @@ public static class RunMessage
 
 		Line = standing;
 		LineColour = colour;
+		LineName = "";
 	}
 
 	/// <summary>Short enough for the clock's digits.</summary>

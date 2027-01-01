@@ -962,9 +962,10 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
-		string name = ZeepkistNetwork.PlayerList.FirstOrDefault(player => player.SteamID == first)?.Username ?? "Someone";
+		ZeepkistNetworkPlayer taker = ZeepkistNetwork.PlayerList.FirstOrDefault(player => player.SteamID == first);
 
-		RunMessage.Show($"{name} got the {RunSettings.LabelOf(message.Goal)}", Color.Style.Status.Alert);
+		RunMessage.ShowNamed(taker?.Username ?? "Someone", taker?.chatColor ?? Color.white,
+			$"got the {RunSettings.LabelOf(message.Goal)}", Color.Style.Status.Alert);
 		_services.Sounds.SnipeStart();
 	}
 

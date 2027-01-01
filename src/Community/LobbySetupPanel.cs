@@ -19,7 +19,8 @@ namespace AuthorTimeHunting.Community;
 /// <summary>
 ///     The window before a Community Medal Hunt, movable and out of the way of the lobby: the lobby itself, the players
 ///     gathering, live, for the host to put on teams, kick or ban, and Start hunt. A guest with the mod sees the lobby,
-///     the players and the hunt's rules. In a lobby someone else hosts, a start asks whether to open a new lobby.
+///     the players and the hunt's rules. The dash folds it into a small button that counts the players. In a lobby someone
+///     else hosts, a start asks whether to open a new lobby.
 /// </summary>
 public class LobbySetupPanel : IZeepGUIDrawer
 {
@@ -28,7 +29,8 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	/// <summary>What a guest's window is called: there is nothing to set up for them.</summary>
 	private const string _guestTitle = "ATH Lobby";
 
-	private const ImWindowFlag _windowFlags = ImWindowFlag.NoResizing | ImWindowFlag.NoCloseButton;
+	/// <summary>A question only goes away with its answer.</summary>
+	private const ImWindowFlag _questionFlags = ImWindowFlag.NoResizing | ImWindowFlag.NoCloseButton;
 
 	private const float _widthFraction = 0.29f;
 
@@ -45,6 +47,8 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	/// <summary>Public or private, and the button that changes it.</summary>
 	private static readonly float[] _lobbyColumns = [0.64f, 0.36f];
 
+	private readonly UiFoldedWindow _small = new("ATH Lobby Folded", UiIcon.People, 7f);
+
 	private bool _answeredPrivate;
 
 	/// <summary>Whether the question about a private lobby is up, and whether the host has answered it.</summary>
@@ -54,6 +58,8 @@ public class LobbySetupPanel : IZeepGUIDrawer
 
 	/// <summary>The rule code of the hunt whose window a guest closed.</summary>
 	private string _dismissedCode;
+
+	private bool _folded;
 
 	private bool _mouseOverWindow;
 
@@ -111,6 +117,7 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	public void Open()
 	{
 		_settingUp = true;
+		_folded = false;
 		_offeringNewLobby = false;
 		_askingPublic = false;
 		_answeredPrivate = false;
@@ -318,11 +325,25 @@ public class LobbySetupPanel : IZeepGUIDrawer
 
 	private void Draw(ImGui gui)
 	{
+		bool asks = _offeringNewLobby || _askingPublic;
+
+		if (_folded && !asks)
+		{
+			int players = ZeepkistNetwork.PlayerList?.Count ?? 0;
+			_folded = !_small.Clicked(gui, $"Lobby {players} / {ZeepkistNetwork.CurrentLobby.MaxPlayerCount}");
+			return;
+		}
+
+		DrawOpen(gui, asks);
+	}
+
+	private void DrawOpen(ImGui gui, bool asks)
+	{
 		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
 		float height = UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows);
 		bool guest = !_settingUp && !_offeringNewLobby;
 		string title = guest ? _guestTitle : _windowTitle;
-		ImWindowFlag flags = guest ? ImWindowFlag.NoResizing : _windowFlags;
+		ImWindowFlag flags = asks ? _questionFlags : ImWindowFlag.NoResizing;
 		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, title.AsSpan(), width, height, ImWindowAnchor.MiddleRight);
 		bool open = true;
 
@@ -330,7 +351,11 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		bool began = gui.BeginWindow(title, ref open, ref _mouseOverWindow, rect, flags);
 
 		gui.Style.Window = style;
-		_dismissedCode = open ? _dismissedCode : Plugin.Instance.Services.Watch.WaitingCode;
+
+		if (!open)
+		{
+			Close(guest, rect);
+		}
 
 		if (!began)
 		{
@@ -339,6 +364,11 @@ public class LobbySetupPanel : IZeepGUIDrawer
 
 		try
 		{
+			if (!asks && UiTitleDash.Clicked(gui, rect))
+			{
+				Fold(rect);
+			}
+
 			DrawContent(gui);
 			_contentHeight = UiMetrics.ContentHeight(gui);
 			DrawHints(gui, guest);
@@ -347,6 +377,24 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		{
 			gui.EndWindow();
 		}
+	}
+
+	/// <summary>The X sends a guest's window away. The host's only folds: the hunt still has to be started or canceled.</summary>
+	private void Close(bool guest, ImRect window)
+	{
+		if (!guest)
+		{
+			Fold(window);
+			return;
+		}
+
+		_dismissedCode = Plugin.Instance.Services.Watch.WaitingCode;
+	}
+
+	private void Fold(ImRect window)
+	{
+		_folded = true;
+		_small.TakeCorner(window);
 	}
 
 	/// <summary>What the mouse does, while it is on the window. A guest has nothing to press.</summary>

@@ -361,8 +361,7 @@ public class RunOverlay : IZeepGUIDrawer
 			UiWarningFrame.Draw(gui, side, gui.Style.Window.Box.BorderRadius.TopLeft, view);
 			ImRect arm = gui.AddLayoutRect(gui.GetLayoutWidth(), message + code);
 
-			MessageDrawer.Draw(gui, new ImRect(arm.X, bottom ? arm.Y : arm.Top - message, arm.W, message), RunMessage.Line,
-				RunMessage.LineColour, bottom);
+			MessageDrawer.DrawRunMessage(gui, new ImRect(arm.X, bottom ? arm.Y : arm.Top - message, arm.W, message), bottom);
 			RunBarCode.DrawBeside(gui, new ImRect(arm.X, bottom ? arm.Y + message : arm.Y, arm.W, code), view,
 				CodeLines(gui, view), 0f);
 		}
@@ -420,8 +419,7 @@ public class RunOverlay : IZeepGUIDrawer
 			ImRect arm = gui.AddLayoutRect(gui.GetLayoutWidth(), drawer + code + votes + skips + message);
 			ImRect content = new(arm.X, bottom ? arm.Y + message : arm.Y + drawer + code, arm.W, skips + votes);
 
-			MessageDrawer.Draw(gui, new ImRect(arm.X, bottom ? arm.Y : content.Top, arm.W, message), RunMessage.Line,
-				RunMessage.LineColour, bottom);
+			MessageDrawer.DrawRunMessage(gui, new ImRect(arm.X, bottom ? arm.Y : content.Top, arm.W, message), bottom);
 			DrawSkips(gui, view, new ImRect(arm.X, bottom ? content.Y : content.Y + votes, arm.W, skips));
 			MessageDrawer.Draw(gui, new ImRect(arm.X, bottom ? content.Y + skips : content.Y, arm.W, votes), VoteMessage.Line,
 				VoteMessage.LineColour, bottom);

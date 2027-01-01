@@ -1,10 +1,6 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Recap;
-using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -28,22 +24,17 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 
 	private const float _standingSize = 1.2f;
 
-	/// <summary>The lines of the header, and of a player's card with the room inside it.</summary>
 	private const float _headerLines = 4.6f;
-
-	private const float _cardLines = 7.4f;
-
-	private const float _padLines = 0.5f;
-
-	private const float _nameSize = 1.4f;
-
-	private const float _symbolLines = 1.6f;
 
 	private const float _buttonRows = 1.5f;
 
 	private const int _buttons = 3;
 
 	private readonly DuelLevelTable _levels = new(medals);
+
+	private readonly DuelRecapCard _ownCard = new(medals, false);
+
+	private readonly DuelRecapCard _rivalCard = new(medals, true);
 
 	private readonly DuelScreen _screen = new("ATH Duel Recap");
 
@@ -65,7 +56,7 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 
 		try
 		{
-			_screen.Draw(gui, screen => DrawContent(gui, screen));
+			_screen.Draw(gui, Color.Style.Surface.Shade, screen => DrawContent(gui, screen));
 		}
 		catch (Exception e)
 		{
@@ -93,12 +84,13 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 		float width = UiScreen.Wide(screen);
 		float left = screen.Center.x - width * 0.5f;
 		ImRect buttons = new(left, screen.Y + ButtonHints.Height(gui) + margin, width, gui.GetRowHeight() * _buttonRows);
-		ImRect players = new(left, screen.Top - line * (_headerLines + _cardLines), width, line * _cardLines);
+		ImRect players = new(left, screen.Top - line * (_headerLines + DuelRecapCard.Lines), width, line * DuelRecapCard.Lines);
 		float bottom = buttons.Top + margin * 2f;
 
 		DrawHeader(gui, new UiColumn(screen, line));
-		DrawPlayer(gui, UiWidgets.CardColumn(gui, players, 0, 2), _view.Own, Color.Style.Text.Yours, _view.OwnWon);
-		DrawPlayer(gui, UiWidgets.CardColumn(gui, players, 1, 2), _view.Rival, Color.Style.Status.Overtime, _view.RivalWon);
+		_ownCard.Draw(gui, UiWidgets.CardColumn(gui, players, 0, 2), _view.Own, Color.Style.Text.Yours, _view.OwnWon, line);
+		_rivalCard.Draw(gui, UiWidgets.CardColumn(gui, players, 1, 2), _view.Rival, Color.Style.Status.Overtime, _view.RivalWon,
+			line);
 		_levels.Draw(gui, new ImRect(left, bottom, width, players.Y - margin - bottom), _view, line);
 		DrawButtons(gui, buttons);
 		ButtonHints.Draw(gui, screen, null, null);
@@ -111,94 +103,6 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 		header.Space(1f);
 		UiText.Centre(gui, _title, _view.TitleColor, header.Row(_titleSize), text * _titleSize);
 		UiText.Centre(gui, _view.Standing, Color.Style.Text.Strong, header.Row(_standingSize), text * _standingSize);
-	}
-
-	/// <summary>Who it is, their medals and losses, how long and how often they drove, and their trophies.</summary>
-	private void DrawPlayer(ImGui gui, ImRect card, RunReportView player, Color32 color, bool won)
-	{
-		float text = gui.Style.Layout.TextSize;
-		float line = text * _lineHeight;
-		UiColumn column = new(card.WithPadding(line * _padLines), line);
-
-		gui.Canvas.Rect(card, Color.Style.Surface.Panel, line * 0.3f);
-		gui.Canvas.Rect(new ImRect(card.X, card.Top - line * 0.1f, card.W, line * 0.1f), color);
-
-		ImRect name = column.Row(_nameSize);
-
-		UiText.Draw(gui, player.PlayerName, color, name, UiText.Fit(gui, player.PlayerName, text * _nameSize, name.W * 0.85f),
-			0f);
-		DrawWinner(gui, name, won);
-		column.Space(0.2f);
-		DrawCounts(gui, column.Row(1.4f), player);
-		column.Space(0.3f);
-		DrawEffort(gui, column.Row(1f), player);
-		column.Space(0.3f);
-		DrawTrophies(gui, column.Row(_symbolLines), player.Trophies);
-	}
-
-	private static void DrawWinner(ImGui gui, ImRect name, bool won)
-	{
-		if (!won)
-		{
-			return;
-		}
-
-		UiIcons.Draw(gui, new ImRect(name.Right - name.H, name.Y, name.H, name.H), UiIcon.Trophy, Color.Zeepkist.Medal.Gold);
-	}
-
-	private void DrawCounts(ImGui gui, ImRect row, RunReportView player)
-	{
-		int columns = player.HasSkipMedal ? 3 : 2;
-
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, row, 0, columns), medals.Of(player.Goal), player.AuthorMedals,
-			Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.IconCount(gui, UiWidgets.Column(gui, row, columns - 1, columns), UiIcon.Heartbreak, player.Penalties,
-			Color.Style.Status.Penalty);
-
-		if (!player.HasSkipMedal)
-		{
-			return;
-		}
-
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, row, 1, columns), medals.Of(player.SkipMedal), player.GoldMedals,
-			Color.Zeepkist.Medal.Gold);
-	}
-
-	/// <summary>"Driven 12:31    Levels Played 7    Attempts 43", each in a column of its own.</summary>
-	private static void DrawEffort(ImGui gui, ImRect row, RunReportView player)
-	{
-		List<ReportRow> stats = player.Sections.SelectMany(section => section.Rows)
-			.Where(stat => stat.Label is "Driven" or "Levels Played" or "Attempts").ToList();
-
-		for (int i = 0; i < stats.Count; i++)
-		{
-			ImRect cell = UiWidgets.Column(gui, row, i, stats.Count);
-			string words = $"{stats[i].Label}  {stats[i].Value}";
-
-			UiText.Draw(gui, words, Color.Style.Text.Default, cell,
-				UiText.Fit(gui, words, gui.Style.Layout.TextSize, cell.W), 0f);
-		}
-	}
-
-	/// <summary>The trophies as symbols, as many as fit. Their names are in the player's own recap.</summary>
-	private static void DrawTrophies(ImGui gui, ImRect row, IReadOnlyList<RunAward> trophies)
-	{
-		float step = row.H + gui.Style.Layout.Spacing;
-		int shown = Mathf.Min(trophies.Count, (int)(row.W / step));
-
-		if (shown == 0)
-		{
-			UiText.Left(gui, "No trophies", Color.Style.Text.Muted, row);
-			return;
-		}
-
-		for (int i = 0; i < shown; i++)
-		{
-			TrophyKind kind = trophies[i].Kind;
-
-			AwardChips.DrawSymbol(gui, new ImRect(row.X + step * i, row.Y, row.H, row.H), kind, TrophyCatalog.ColorOf(kind.Tier),
-				kind.Tier == TrophyTier.Mythic);
-		}
 	}
 
 	private void DrawButtons(ImGui gui, ImRect row)
@@ -217,8 +121,8 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 			return;
 		}
 
-		if (!UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 2, _buttons), UiIcon.Exit, "Leave Duel",
-			    Color.Style.Status.Bad, true))
+		if (!UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 2, _buttons), UiIcon.People, _view.WayBack,
+			    Color.Style.Status.Positive, true))
 		{
 			return;
 		}

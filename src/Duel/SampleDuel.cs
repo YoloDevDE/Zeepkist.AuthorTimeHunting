@@ -100,6 +100,16 @@ public class SampleDuel
 		};
 	}
 
+	/// <summary>The guest is done and goes back to the host's lobby.</summary>
+	public DuelWaitView GoingBack()
+	{
+		DuelWaitView view = Wait();
+
+		view.GoesBack = true;
+
+		return view;
+	}
+
 	/// <summary>A duel lobby as its host sees it, with a player in every state.</summary>
 	public static DuelLobbyView HostLobby(RunSettings rules)
 	{
@@ -142,7 +152,7 @@ public class SampleDuel
 		RunRecord own = Record(ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You", 5, 1, 24.318d);
 		RunRecord rival = Record(Opponent, 3, 2, 24.901d);
 
-		return new DuelRecapView(DuelResult.Won, $"You 5 - {Opponent} 3", own, rival);
+		return new DuelRecapView(DuelResult.Won, $"You 5 - {Opponent} 3", $"Back to {Opponent}'s Lobby", own, rival);
 	}
 
 	private static RunRecord Record(string name, int targets, int lost, double best)

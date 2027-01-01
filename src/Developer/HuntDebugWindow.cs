@@ -21,26 +21,14 @@ public class HuntDebugWindow(ModServices services) : IZeepGUIDrawer
 {
 	private const string _windowTitle = "Hunt Debug";
 
-	private const string _foldedTitle = "ATH Hunt Debug Folded";
-
-	private const string _foldedLabel = "Debug";
-
-	private const ImWindowFlag _foldedFlags =
-		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
-
 	private const float _widthFraction = 0.2f;
 
 	private const float _minWidth = 380f;
 
 	private const float _maxWidth = 520f;
 
-	/// <summary>How tall the window is taken to be before it has been drawn once, and how wide the small button is, in rows.</summary>
+	/// <summary>How tall the window is taken to be before it has been drawn once.</summary>
 	private const float _fallbackRows = 22f;
-
-	private const float _foldedRows = 4.5f;
-
-	/// <summary>How far the small button has to be pulled before it is dragged and not clicked, in pixels.</summary>
-	private const float _dragStart = 6f;
 
 	private static readonly TimeSpan _bigStep = TimeSpan.FromMinutes(5);
 
@@ -48,24 +36,13 @@ public class HuntDebugWindow(ModServices services) : IZeepGUIDrawer
 
 	private readonly HuntDebug _debug = new(services);
 
+	private readonly UiFoldedWindow _small = new("ATH Hunt Debug Folded", UiIcon.Sliders, 4.5f);
+
 	private float _contentHeight;
-
-	/// <summary>The upper left corner of the small button. Null until the window was folded or the button dragged.</summary>
-	private Vector2? _corner;
-
-	private bool _dragged;
 
 	private bool _folded = true;
 
-	/// <summary>Where on the small button the pointer holds it, or null while it does not.</summary>
-	private Vector2? _grip;
-
 	private bool _mouseOver;
-
-	private Vector2 _pressedAt;
-
-	/// <summary>Whether the small button was dragged to a place of its own, which folding then keeps.</summary>
-	private bool _settled;
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -97,7 +74,7 @@ public class HuntDebugWindow(ModServices services) : IZeepGUIDrawer
 	{
 		if (_folded)
 		{
-			DrawFolded(gui);
+			_folded = !_small.Clicked(gui, "Debug");
 			return;
 		}
 
@@ -135,98 +112,8 @@ public class HuntDebugWindow(ModServices services) : IZeepGUIDrawer
 			return;
 		}
 
-		Fold(rect);
-	}
-
-	/// <summary>The small button takes the window's upper left corner, unless it was dragged somewhere before.</summary>
-	private void Fold(ImRect window)
-	{
 		_folded = true;
-
-		if (_settled)
-		{
-			return;
-		}
-
-		_corner = new Vector2(window.X, window.Top);
-	}
-
-	private void DrawFolded(ImGui gui)
-	{
-		ImRect screen = gui.Canvas.SafeScreenRect;
-		float width = gui.GetRowHeight() * _foldedRows + gui.Style.Window.ContentPadding.Horizontal;
-		float height = UiMetrics.ButtonHeight(gui) + gui.Style.Window.ContentPadding.Vertical + 1f;
-		Vector2 corner = _corner ?? new Vector2(screen.X + UiMetrics.Margin(gui), screen.Center.y);
-
-		corner.x = Mathf.Clamp(corner.x, screen.X, screen.Right - width);
-		corner.y = Mathf.Clamp(corner.y, screen.Y + height, screen.Top);
-
-		ImRect rect = new(corner.x, corner.y - height, width, height);
-
-		Drag(gui.Input.MousePosition, rect, corner);
-
-		bool open = true;
-		ImStyleWindow style = UiWindow.Translucent(gui);
-		bool began = gui.BeginWindow(_foldedTitle, ref open, ref _mouseOver, rect, _foldedFlags);
-
-		gui.Style.Window = style;
-
-		if (!began)
-		{
-			return;
-		}
-
-		try
-		{
-			DrawUnfold(gui);
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
-	}
-
-	private void DrawUnfold(ImGui gui)
-	{
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Sliders, _foldedLabel, Color.Style.Action.Skip)
-		    || _dragged)
-		{
-			return;
-		}
-
-		_folded = false;
-	}
-
-	/// <summary>The button follows the pointer that holds it. A press let go without pulling stays a click.</summary>
-	private void Drag(Vector2 pointer, ImRect rect, Vector2 corner)
-	{
-		if (Input.GetMouseButtonDown(0) && rect.Contains(pointer))
-		{
-			_grip = corner - pointer;
-			_pressedAt = pointer;
-			_dragged = false;
-			return;
-		}
-
-		if (_grip == null)
-		{
-			return;
-		}
-
-		_dragged = _dragged || Vector2.Distance(pointer, _pressedAt) >= _dragStart;
-
-		if (_dragged)
-		{
-			_corner = pointer + _grip.Value;
-			_settled = true;
-		}
-
-		if (Input.GetMouseButton(0))
-		{
-			return;
-		}
-
-		_grip = null;
+		_small.TakeCorner(rect);
 	}
 
 	private void DrawContent(ImGui gui)

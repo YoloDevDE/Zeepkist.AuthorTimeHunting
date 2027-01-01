@@ -22,6 +22,9 @@ public static class MessageDrawer
 	/// <summary>How big the font is for a message as tall as one in segments.</summary>
 	private const float _fontSize = 1.3f;
 
+	/// <summary>How far the second copy of a name in the font is moved to make it bold, in heights of the font.</summary>
+	private const float _boldShift = 0.05f;
+
 	/// <summary>How tall it is with <paramref name="slid" /> of it out, 0 while it is in.</summary>
 	public static float Height(ImGui gui, float slid)
 	{
@@ -36,11 +39,22 @@ public static class MessageDrawer
 		return Mathf.Min(most, letters + gui.GetRowHeight() * _padRows * 2f);
 	}
 
+	/// <summary>The <see cref="RunMessage" />, with the player's name in it bold and in their chat color.</summary>
+	public static void DrawRunMessage(ImGui gui, ImRect shown, bool up)
+	{
+		Draw(gui, shown, RunMessage.Line, RunMessage.LineColour, up, RunMessage.LineName, RunMessage.LineNameColour);
+	}
+
+	public static void Draw(ImGui gui, ImRect shown, string text, Color32 colour, bool up)
+	{
+		Draw(gui, shown, text, colour, up, "", colour);
+	}
+
 	/// <summary>
 	///     The <paramref name="text" /> at the drawer's outer end, so it slides out with it: down, or <paramref name="up" /> at the
 	///     bottom of the screen. Only as much of it shows as <paramref name="shown" /> has room for.
 	/// </summary>
-	public static void Draw(ImGui gui, ImRect shown, string text, Color32 colour, bool up)
+	private static void Draw(ImGui gui, ImRect shown, string text, Color32 colour, bool up, string name, Color32 nameColour)
 	{
 		if (shown.H <= 0f)
 		{
@@ -55,7 +69,7 @@ public static class MessageDrawer
 		try
 		{
 			DrawLine(gui, new ImRect(shown.X + pad, up ? shown.Top - height : shown.Y, shown.W - pad * 2f, height), text,
-				UiTheme.Readable(colour));
+				UiTheme.Readable(colour), name, UiTheme.Readable(nameColour));
 		}
 		finally
 		{
@@ -67,18 +81,28 @@ public static class MessageDrawer
 	///     In segments like the clock's, or in the font if it has other characters, like a player's name can, or is so
 	///     long that segments would get too small to read.
 	/// </summary>
-	private static void DrawLine(ImGui gui, ImRect rect, string text, Color32 colour)
+	private static void DrawLine(ImGui gui, ImRect rect, string text, Color32 colour, string name, Color32 nameColour)
 	{
 		float digits = Digits(gui);
 		float fit = Mathf.Min(1f, rect.W / Mathf.Max(1f, UiSegmentLetters.Width(text, digits)));
 
 		if (fit < _smallestSegments || !UiSegmentLetters.CanWrite(text))
 		{
-			UiText.Centre(gui, text, colour, rect, digits * _fontSize);
+			DrawInFont(gui, rect, text, colour, name, nameColour);
 			return;
 		}
 
-		UiSegmentLetters.Draw(gui, rect, text, colour, digits * fit);
+		UiSegmentLetters.Draw(gui, rect, text, colour, digits * fit, name.Length, nameColour);
+	}
+
+	private static void DrawInFont(ImGui gui, ImRect rect, string text, Color32 colour, string name, Color32 nameColour)
+	{
+		float size = UiText.Fit(gui, text, Digits(gui) * _fontSize, rect.W);
+		float x = rect.Center.x - UiText.Width(gui, text, size) * 0.5f;
+
+		UiText.Run(gui, name, nameColour, rect, x - size * _boldShift, size);
+		x = UiText.Run(gui, name, nameColour, rect, x, size);
+		UiText.Run(gui, text.Substring(name.Length), colour, rect, x, size);
 	}
 
 	private static float Digits(ImGui gui)

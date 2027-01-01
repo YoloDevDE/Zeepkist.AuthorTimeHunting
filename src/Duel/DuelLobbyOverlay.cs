@@ -103,7 +103,7 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 		{
 			DuelLobbyView view = Preview ?? DuelLobbyView.Of(duel);
 
-			_screen.Draw(gui, screen => DrawPanel(gui, screen, view));
+			_screen.Draw(gui, Color.Style.Surface.Shade, screen => DrawPanel(gui, screen, view));
 		}
 		catch (Exception e)
 		{

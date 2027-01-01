@@ -119,15 +119,18 @@ public class CommunityMessage
 
 	private const string _collectedSuffix = " collected";
 
-	/// <summary>The medal and the clock, the line everyone looks for.</summary>
-	private const string _bigSize = "<size=125%>";
+	/// <summary>
+	///     The medal and the clock, the line everyone looks for, and the lines under it. Fixed sizes: the game shrinks the
+	///     message until it fits its flat box, and a size in percent shrinks with it.
+	/// </summary>
+	private const string _bigSize = "<size=22>";
 
-	private const string _smallSize = "<size=90%>";
+	private const string _smallSize = "<size=18>";
 
 	private const string _sizeEnd = "</size>";
 
 	/// <summary>Where the clock starts on the big line, so it stays put while the medal's time changes.</summary>
-	private const string _clockColumn = "<pos=58%>";
+	private const string _clockColumn = "<pos=10em>";
 
 	private const string _leftSuffix = " left";
 
@@ -165,12 +168,7 @@ public class CommunityMessage
 	private static readonly Color32 _calm = Color.HudStyle.Status.Close;
 
 	private static readonly string _header =
-		$"<size=80%><b>{Tinted(Color.HudZeepkist.Medal.AuthorText, "ATH")}</b> {Tinted(_dim, "COMMUNITY MEDAL HUNT")}</size>";
-
-	private static readonly string _dot = Tinted(_dim, " · ");
-
-	/// <summary>Opens the first line in place of the header, which would cost the small message box a line.</summary>
-	private static readonly string _brand = $"<b>{Tinted(Color.HudZeepkist.Medal.AuthorText, "ATH")}</b>  ";
+		$"<b>{Tinted(Color.HudZeepkist.Medal.AuthorText, "ATH")}</b> {Tinted(_dim, "COMMUNITY MEDAL HUNT")}";
 
 	public HuntMedal Goal { get; set; }
 
@@ -400,7 +398,7 @@ public class CommunityMessage
 		string waiting = $"<b>Starting soon</b>  {Tinted(_dim, "join and get ready")}";
 
 		return
-			$"{_waitingOpen}{ruleCode}{_hiddenClose}{_alignLeft}{_header} {ChatTable.Rule(_dim)}{_lineBreak}{Tinted(_text, waiting)}{_alignEnd}";
+			$"{_waitingOpen}{ruleCode}{_hiddenClose}{_alignLeft}{_smallSize}{_header} {ChatTable.Rule(_dim)}{_lineBreak}{Tinted(_text, waiting)}{_sizeEnd}{_alignEnd}";
 	}
 
 	/// <summary>The rule code from a message of <see cref="Waiting" />, or null for any other message.</summary>
@@ -499,7 +497,7 @@ public class CommunityMessage
 	{
 		List<string> lines = IsOver ? OverLines() : RunningLines();
 
-		return $"{_alignLeft}{_brand}{string.Join(_lineBreak, lines)}{_alignEnd}";
+		return $"{_alignLeft}{string.Join(_lineBreak, lines)}{_alignEnd}";
 	}
 
 	/// <summary>The hunt as plain text for a client's mod: target, team, clock and the countdown - or the result.</summary>
@@ -545,28 +543,15 @@ public class CommunityMessage
 	}
 
 	/// <summary>
-	///     The running hunt for everyone, in as few lines as the small message box allows: the medal, the clock and
-	///     the countdown big, then what the team has and what a skip costs, then who took the level.
+	///     The running hunt for everyone, in as few lines as the small message box allows: the medal and the clock
+	///     big, then what the team has, what a skip costs and the countdown, then who took the level.
 	/// </summary>
 	private List<string> RunningLines()
 	{
 		string target = $"{MedalSprite(Goal)} <b>{RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}</b>";
-		List<string> clock = [ClockShown()];
-		string countdown = CountdownShown();
-
-		if (countdown != null)
-		{
-			clock.Add(countdown);
-		}
-
-		if (QuotaNeed > 0)
-		{
-			clock.Add($"{Strong(LevelMedalists.Count)}{Tinted(_dim, $"/{QuotaNeed} have it")}");
-		}
-
 		List<string> lines =
 		[
-			$"{_bigSize}{Tinted(_text, target)}{_clockColumn}{string.Join(_dot, clock)}{_sizeEnd}",
+			$"{_bigSize}{Tinted(_text, target)}{_clockColumn}{ClockShown()}{_sizeEnd}",
 			$"{_smallSize}{TeamGrid()}{_sizeEnd}"
 		];
 
@@ -583,14 +568,14 @@ public class CommunityMessage
 			$"{_bigSize}{Tinted(Color.HudZeepkist.Medal.AuthorText, "<b>HUNT OVER</b>")}{_clockColumn}{Tinted(_text, Result)}{_sizeEnd}"
 		];
 
-		lines.AddRange(Leaders);
+		lines.AddRange(Leaders.Select(leader => $"{_smallSize}{leader}{_sizeEnd}"));
 
 		return lines;
 	}
 
 	/// <summary>
-	///     What the team has, the free skip medal's and the penalties' counts where the rules have them, and what leaving
-	///     the level would cost: a heading over every value.
+	///     What the team has, the free skip medal's and the free skips' counts where the rules have them, what leaving the
+	///     level would cost, and the countdown that runs: a heading over every value.
 	/// </summary>
 	private string TeamGrid()
 	{
@@ -610,12 +595,6 @@ public class CommunityMessage
 			values.Add(Strong(FreeSkips));
 		}
 
-		if (!CountsUp && PenaltyMs > 0)
-		{
-			headings.Add("Penalties");
-			values.Add(Strong(Penalties));
-		}
-
 		string skip = SkipShown();
 
 		if (skip != null)
@@ -624,7 +603,30 @@ public class CommunityMessage
 			values.Add(skip);
 		}
 
+		if (QuotaNeed > 0)
+		{
+			headings.Add("Have it");
+			values.Add($"{Strong(LevelMedalists.Count)}/{QuotaNeed}");
+		}
+
+		if (Snipe != null)
+		{
+			headings.Add("Snipe");
+			values.Add(StrongTime(_alert, Snipe.Value));
+		}
+
+		if (NextLevel != null)
+		{
+			headings.Add("Next level");
+			values.Add(StrongTime(_text, NextLevel.Value));
+		}
+
 		return ChatTable.Grid(headings, values);
+	}
+
+	private static string StrongTime(Color32 color, TimeSpan time)
+	{
+		return Tinted(color, $"<b>{Short(time)}</b>");
 	}
 
 	private static string Strong(int count)
@@ -643,41 +645,25 @@ public class CommunityMessage
 		};
 	}
 
-	/// <summary>Paused, the snipe window in red, or the time to the next level; null when there is none.</summary>
-	private string CountdownShown()
-	{
-		if (Paused)
-		{
-			return Tinted(_calm, $"<b>{_paused}</b>");
-		}
-
-		if (Snipe != null)
-		{
-			return Tinted(_alert, $"{_snipePrefix}<b>{Short(Snipe.Value)}</b>");
-		}
-
-		if (NextLevel == null)
-		{
-			return null;
-		}
-
-		return $"{Tinted(_dim, _nextPrefix.Trim())} {Tinted(_text, $"<b>{Short(NextLevel.Value)}</b>")}";
-	}
-
 	/// <summary>The clock, red in its last minute and in overtime: time left or time played.</summary>
 	private string ClockShown()
 	{
+		if (Paused)
+		{
+			return $"{StrongTime(_calm, Clock)} {Tinted(_calm, _paused)}";
+		}
+
 		if (Overtime)
 		{
-			return $"{Tinted(_alert, $"<b>{Short(Clock)}</b>")} {Tinted(_alert, _overtime)}";
+			return $"{StrongTime(_alert, Clock)} {Tinted(_alert, _overtime)}";
 		}
 
 		if (CountsUp)
 		{
-			return $"{Tinted(_text, $"<b>{Short(Clock)}</b>")} {Tinted(_dim, _playedSuffix.Trim())}";
+			return $"{StrongTime(_text, Clock)} {Tinted(_dim, _playedSuffix.Trim())}";
 		}
 
-		string time = Tinted(Clock.TotalSeconds < 60 ? _alert : _text, $"<b>{Short(Clock)}</b>");
+		string time = StrongTime(Clock.TotalSeconds < 60 ? _alert : _text, Clock);
 
 		return $"{time} {Tinted(_dim, _leftSuffix.Trim())}";
 	}
