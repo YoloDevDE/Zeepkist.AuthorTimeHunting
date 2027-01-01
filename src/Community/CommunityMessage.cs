@@ -366,7 +366,7 @@ public class CommunityMessage
 		string name = $"<b>{Tinted(Color.HudStyle.Text.LevelName, next.Name)}</b>";
 
 		return
-			$"{Hidden()}{_hiddenOpen} {NextData(next)}{_hiddenClose}Preparing next map: {name} {Tinted(_dim, "by " + next.Author)}";
+			$"{Hidden()}{_hiddenOpen} {NextData(next)}{_hiddenClose}{Tinted(_dim, "Next level")}{_lineBreak}{name} {Tinted(_dim, "by " + next.Author)}";
 	}
 
 	/// <summary>The level up next from a chat line of <see cref="PreparingNext" />, or null for any other line.</summary>
@@ -397,9 +397,10 @@ public class CommunityMessage
 	/// <summary>The message while the host's lobby gathers, before the hunt. Hidden in it are only the hunt's rules.</summary>
 	public static string Waiting(string ruleCode)
 	{
-		string waiting = $"<b>Starting soon</b> {Tinted(_dim, "- join and get ready")}";
+		string waiting = $"<b>Starting soon</b>  {Tinted(_dim, "join and get ready")}";
 
-		return $"{_waitingOpen}{ruleCode}{_hiddenClose}{_alignLeft}{_header}{_lineBreak}{Tinted(_text, waiting)}{_alignEnd}";
+		return
+			$"{_waitingOpen}{ruleCode}{_hiddenClose}{_alignLeft}{_header} {ChatTable.Rule(_dim)}{_lineBreak}{Tinted(_text, waiting)}{_alignEnd}";
 	}
 
 	/// <summary>The rule code from a message of <see cref="Waiting" />, or null for any other message.</summary>
@@ -565,7 +566,8 @@ public class CommunityMessage
 
 		List<string> lines =
 		[
-			$"{_bigSize}{Tinted(_text, target)}{_clockColumn}{string.Join(_dot, clock)}{_sizeEnd}", TeamLine()
+			$"{_bigSize}{Tinted(_text, target)}{_clockColumn}{string.Join(_dot, clock)}{_sizeEnd}",
+			$"{_smallSize}{TeamGrid()}{_sizeEnd}"
 		];
 
 		lines.AddRange(Leaders.Select(leader => $"{_smallSize}{leader}{_sizeEnd}"));
@@ -573,14 +575,12 @@ public class CommunityMessage
 		return lines;
 	}
 
-	/// <summary>The end for everyone: the result big, what the team collected, then the titles.</summary>
+	/// <summary>The end for everyone: how long it was, then the podium or the team, then the titles.</summary>
 	private List<string> OverLines()
 	{
 		List<string> lines =
 		[
-			$"{_bigSize}{Tinted(_text, $"<b>{_over}</b>")}{_sizeEnd}",
-			$"{Tinted(_text, $"<b>{TeamScore}</b>")} {Tinted(_dim, Plural(Goal) + _collectedSuffix)}{_dot}"
-			+ Tinted(_text, Result)
+			$"{_bigSize}{Tinted(Color.HudZeepkist.Medal.AuthorText, "<b>HUNT OVER</b>")}{_clockColumn}{Tinted(_text, Result)}{_sizeEnd}"
 		];
 
 		lines.AddRange(Leaders);
@@ -589,41 +589,42 @@ public class CommunityMessage
 	}
 
 	/// <summary>
-	///     "Team 8 ATs · Level 16 · Gold 2 · Penalties 1 · Skip -5:00": what the team has, the free skip medal's and the
-	///     penalties' counts where the rules have them, and what leaving the level would cost. The line is dim as a
-	///     whole and only its values have a color, which keeps the message short.
+	///     What the team has, the free skip medal's and the penalties' counts where the rules have them, and what leaving
+	///     the level would cost: a heading over every value.
 	/// </summary>
-	private string TeamLine()
+	private string TeamGrid()
 	{
-		List<string> parts =
-		[
-			$"{(ScoresPoints ? "Lobby" : "Team")} {Strong(TeamScore)} {Plural(Goal)}",
-			$"Level {Strong(LevelNumber)}"
-		];
+		string taken = Goal == HuntMedal.AnyTime ? "Taken" : Plural(Goal);
+		List<string> headings = [taken, "Level"];
+		List<string> values = [Strong(TeamScore), Strong(LevelNumber)];
 
 		if (HasSkipMedal)
 		{
-			parts.Add($"{MedalSprite(SkipMedal)} {Strong(Golds)}");
+			headings.Add(Plural(SkipMedal));
+			values.Add(Strong(Golds));
 		}
 
 		if (HasFreeSkips)
 		{
-			parts.Add($"Free skips {Strong(FreeSkips)}");
+			headings.Add("Skips");
+			values.Add(Strong(FreeSkips));
 		}
 
 		if (!CountsUp && PenaltyMs > 0)
 		{
-			parts.Add($"Penalties {Strong(Penalties)}");
+			headings.Add("Penalties");
+			values.Add(Strong(Penalties));
 		}
 
 		string skip = SkipShown();
 
 		if (skip != null)
 		{
-			parts.Add(skip);
+			headings.Add("Skip now");
+			values.Add(skip);
 		}
 
-		return Tinted(_dim, string.Join(" · ", parts));
+		return ChatTable.Grid(headings, values);
 	}
 
 	private static string Strong(int count)
@@ -634,16 +635,12 @@ public class CommunityMessage
 	/// <summary>What leaving the level would cost the team right now; null once the team has it.</summary>
 	private string SkipShown()
 	{
-		string price = NextSkip switch
+		return NextSkip switch
 		{
-			SkipKind.Gold => Tinted(_calm, $"<b>free</b> ({RunSettings.LabelOf(SkipMedal)})"),
-			SkipKind.FreeSkip => Tinted(_calm, $"<b>free</b> ({FreeSkips} left)"),
+			SkipKind.Gold or SkipKind.FreeSkip or SkipKind.None => Tinted(_calm, "<b>free</b>"),
 			SkipKind.Penalty => Tinted(_alert, $"<b>-{Short(TimeSpan.FromMilliseconds(PenaltyMs))}</b>"),
-			SkipKind.None => Tinted(_calm, "<b>free</b>"),
 			_ => null
 		};
-
-		return price == null ? null : $"Skip {price}";
 	}
 
 	/// <summary>Paused, the snipe window in red, or the time to the next level; null when there is none.</summary>

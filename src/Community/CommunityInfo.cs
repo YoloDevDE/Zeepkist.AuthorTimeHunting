@@ -22,6 +22,8 @@ public class CommunityInfo : IDisposable
 
 	private static readonly Color32 _dim = Color.HudStyle.Text.Muted;
 
+	private static readonly Color32 _brand = Color.HudZeepkist.Medal.AuthorText;
+
 	private readonly CommunityCtx _ctx;
 
 	public CommunityInfo(CommunityCtx ctx)
@@ -40,36 +42,12 @@ public class CommunityInfo : IDisposable
 	{
 		if (!_ctx.Counts(player.SteamID))
 		{
-			Whisper(player,
-				$"A hunt of {GamemodeRules.Teams(_ctx.Settings).ToLowerInvariant()} is running and has no place left. "
-				+ $"You can drive along, but your times do not count - {Clock()}");
+			string full = $"{GamemodeRules.Teams(_ctx.Settings)}, no place left. You can drive along, but your times do not count.";
+			Whisper(player, ChatTable.Heading(_brand, "HUNT IS FULL", ClockText()) + ChatTable.LineBreak + full);
 			return;
 		}
 
-		if (_ctx.Settings.HasTeams)
-		{
-			Whisper(player, $"<b>Team Medal Hunt</b> - {GamemodeRules.Teams(_ctx.Settings).ToLowerInvariant()} hunt the "
-			                + $"{Medal(_ctx.Settings.Goal)}{Within()}. The faster your medal on a level, the more points for your team.");
-			Whisper(player, $"You are on {_ctx.TeamTag(player.SteamID)}with <b>{_ctx.PointsOf(player.SteamID)}</b> points so far "
-			                + $"- {Clock()}");
-			Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
-			return;
-		}
-
-		if (_ctx.Settings.ScoresPoints)
-		{
-			Whisper(player, $"<b>Free4All</b> - every player hunts the {Medal(_ctx.Settings.Goal)} for themselves"
-			                + $"{Within()}. The faster your medal on a level, the more points.");
-			Whisper(player, $"You have <b>{_ctx.PointsOf(player.SteamID)}</b> points so far - {Clock()}");
-			Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
-			return;
-		}
-
-		Whisper(player, $"<b>Community Medal Hunt</b> - the whole lobby hunts the {Medal(_ctx.Settings.Goal)} "
-		                + $"on as many levels as it can{Within()}. One medal takes the level for the whole team.");
-		Whisper(player,
-			$"The team has taken <b>{_ctx.TeamScore}</b> {UiNumbers.Noun(_ctx.TeamScore, "level")} so far - {Clock()}");
-		Whisper(player, $"Type <b>{_commands[0]}</b> for the rules");
+		Whisper(player, string.Join(ChatTable.LineBreak, WelcomeLines(player.SteamID)));
 	}
 
 	/// <summary>Every rule of this hunt, one per message.</summary>
@@ -129,18 +107,49 @@ public class CommunityInfo : IDisposable
 		Rules(message.Player);
 	}
 
-	/// <summary>" within 60 minutes", or nothing on a hunt without a clock.</summary>
-	private string Within()
+	/// <summary>The gamemode and its clock, the goal, and where the team or the player stands.</summary>
+	private List<string> WelcomeLines(ulong steamId)
 	{
-		return _ctx.Settings.Timed ? $" within {_ctx.Settings.DurationMs / 60000} minutes" : "";
+		string goal = $"Take the {Medal(_ctx.Settings.Goal)} on every level";
+		string hint = CommunityMessage.Tinted(_dim, $"Type <b>{_commands[0]}</b> for the rules");
+
+		if (_ctx.Settings.HasTeams)
+		{
+			return
+			[
+				ChatTable.Heading(_brand, "TEAM MEDAL HUNT", ClockText()), goal,
+				ChatTable.Row($"Your team {_ctx.TeamTag(steamId)}", $"<b>{_ctx.PointsOf(steamId)}</b> points"), hint
+			];
+		}
+
+		if (_ctx.Settings.ScoresPoints)
+		{
+			return
+			[
+				ChatTable.Heading(_brand, "FREE4ALL", ClockText()), goal,
+				ChatTable.Row("You have", $"<b>{_ctx.PointsOf(steamId)}</b> points"), hint
+			];
+		}
+
+		return
+		[
+			ChatTable.Heading(_brand, "COMMUNITY MEDAL HUNT", ClockText()), goal,
+			ChatTable.Row("The team has", $"<b>{_ctx.TeamScore}</b> {UiNumbers.Noun(_ctx.TeamScore, "level")}"), hint
+		];
 	}
 
 	/// <summary>"23:05 left", or on a hunt without a clock "12:40 played".</summary>
-	private string Clock()
+	private string ClockText()
 	{
-		string time = $"<b>{CommunityMessage.Short(_ctx.Clock)}</b>";
+		string time = CommunityMessage.Short(_ctx.Clock);
 
 		return _ctx.Settings.Timed ? $"{time} left" : $"{time} played";
+	}
+
+	/// <summary>A rule under its name.</summary>
+	private static string Rule(string name, string text)
+	{
+		return $"<b>{CommunityMessage.Tinted(_brand, name)}</b>{ChatTable.LineBreak}{text}";
 	}
 
 	private List<string> RuleLines()
@@ -148,28 +157,28 @@ public class CommunityInfo : IDisposable
 		RunSettings settings = _ctx.Settings;
 		List<string> lines =
 		[
-			ScoreRule(),
-			UiCardText.Plain(GamemodeRules.Advance(settings)),
-			SkipRule()
+			Rule("GOAL", ScoreRule()),
+			Rule("NEXT LEVEL", UiCardText.Plain(GamemodeRules.Advance(settings))),
+			Rule("SKIP", SkipRule())
 		];
 
 		if (settings.Timed && settings.TargetBonusMs > 0)
 		{
-			lines.Add($"The {RunSettings.NameOf(settings.BonusMedal)} on a level puts "
-			          + $"{settings.TargetBonusMs / 1000} s back on the clock.");
+			lines.Add(Rule("BONUS", $"The {RunSettings.NameOf(settings.BonusMedal)} on a level puts "
+			                        + $"{settings.TargetBonusMs / 1000} s back on the clock."));
 		}
 
 		if (settings.Timed && settings.Overtime)
 		{
-			lines.Add("When the clock runs out, overtime lasts until the last one to start has had the target time.");
+			lines.Add(Rule("OVERTIME", "When the clock runs out, it lasts until the last one to start has had the target time."));
 		}
 
 		if (Plugin.Instance.MyConfig.EnableVoteSkip.Value)
 		{
-			lines.Add(VoteRule());
+			lines.Add(Rule("VOTES", VoteRule()));
 		}
 
-		lines.Add(EndRule());
+		lines.Add(Rule("END", EndRule()));
 
 		return lines;
 	}

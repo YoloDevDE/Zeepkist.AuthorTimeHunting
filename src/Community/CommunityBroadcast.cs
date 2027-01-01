@@ -29,11 +29,14 @@ public class CommunityBroadcast
 	/// <summary>How many of the players who took the level the server message names; the rest is a count.</summary>
 	private const int _levelNameCount = 5;
 
-	/// <summary>How many of the players or teams with the most points the server message names.</summary>
-	private const int _standingsCount = 5;
+	/// <summary>How many rows the server message's tables of players and teams have.</summary>
+	private const int _standingsCount = 3;
 
 	/// <summary>How many of the players or teams with the most points the end names, the winner first.</summary>
 	private const int _podiumCount = 3;
+
+	/// <summary>How many places the opening's point table shows; the last stands for all after it.</summary>
+	private const int _shownPlaces = 8;
 
 	/// <summary>How long a message may take to come back from the server before it is sent again.</summary>
 	private const float _echoSeconds = 1f;
@@ -52,6 +55,10 @@ public class CommunityBroadcast
 	private static readonly Color32 _alert = Color.HudStyle.Status.Bad;
 
 	private static readonly Color32 _levelName = Color.HudStyle.Text.LevelName;
+
+	private static readonly Color32 _gain = Color.HudStyle.Status.Good;
+
+	private static readonly Color32 _brand = Color.HudZeepkist.Medal.AuthorText;
 
 	/// <summary>What the game takes out of a lobby's name.</summary>
 	private static readonly Regex _notInLobbyName = new(@"['""\\/]");
@@ -124,23 +131,7 @@ public class CommunityBroadcast
 		FollowVotes();
 		NameLobby();
 
-		if (_ctx.Settings.HasTeams)
-		{
-			Chat($"<b>Team Medal Hunt</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
-			     + $"The faster your medal, the more points for your team: {PointsRule()}. The most points win.");
-			Chat(TeamsText());
-			return;
-		}
-
-		if (_ctx.Settings.ScoresPoints)
-		{
-			Chat($"<b>Free4All</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
-			     + $"The faster your medal, the more points: {PointsRule()}. The most points win.");
-			return;
-		}
-
-		Chat($"<b>Community Medal Hunt</b> - take the {Medal(_ctx.Settings.Goal)} on as many levels as you can{Within()}. "
-		     + "One medal takes the level for the whole team.");
+		Chat(string.Join(ChatTable.LineBreak, OpeningLines()));
 	}
 
 	/// <summary>A new host runs the hunt on: the points are the hunt's already, and everyone hears who runs it.</summary>
@@ -148,8 +139,8 @@ public class CommunityBroadcast
 	{
 		_ownsPoints = true;
 		SyncPoints();
-		Chat($"{PlayerName(ZeepkistNetwork.LocalPlayer.SteamID, ZeepkistNetwork.LocalPlayer.Username)} is the new host - "
-		     + "the hunt goes on");
+		Chat(Event("New host", PlayerName(ZeepkistNetwork.LocalPlayer.SteamID, ZeepkistNetwork.LocalPlayer.Username)
+		                       + CommunityMessage.Tinted(_dim, " - the hunt goes on")));
 	}
 
 	/// <summary>The hunt is over and the lobby went on: its result is off the host's HUD.</summary>
@@ -350,9 +341,9 @@ public class CommunityBroadcast
 	{
 		Resend();
 		SyncPoints();
-		LevelChat($"{CommunityMessage.Tinted(_dim, $"Level {_ctx.LevelCount}")} "
-		          + $"<b>{CommunityMessage.Tinted(_levelName, _ctx.LevelName)}</b> - {Medal(_ctx.LevelGoal)} "
-		          + TimeFormatter.FormatTime(_ctx.TargetTime));
+		string target = $"{Medal(_ctx.LevelGoal)} {TimeFormatter.FormatTime(_ctx.TargetTime)}";
+		LevelChat(ChatTable.Row(CommunityMessage.Tinted(_dim, $"Level {_ctx.LevelCount}"), target) + ChatTable.LineBreak
+			+ $"<b>{CommunityMessage.Tinted(_levelName, _ctx.LevelName)}</b>");
 	}
 
 	/// <summary>A player who joins mid-hunt keeps the medals or points of an earlier visit.</summary>
@@ -379,15 +370,17 @@ public class CommunityBroadcast
 			ZeepkistNetwork.CustomLeaderBoard_SetPlayerChampionshipPoints(score.SteamId, score.Medals, 1, false);
 		}
 
-		string taken = $"{PlayerName(score.SteamId, score.Name)} got the {Medal(_ctx.LevelGoal)}";
+		string taken = $"{Medal(_ctx.LevelGoal)} {PlayerName(score.SteamId, score.Name)}";
+		string note = CommunityMessage.Tinted(_dim, TakenNote(score));
 
 		if (opensSnipe && _ctx.Settings.SnipeSeconds > 0)
 		{
-			LevelChat($"{taken} - {CommunityMessage.Tinted(_alert, $"{_ctx.Settings.SnipeSeconds} s to snipe")}");
+			string snipe = CommunityMessage.Tinted(_alert, $"{_ctx.Settings.SnipeSeconds} s to snipe");
+			LevelChat(taken + ChatTable.LineBreak + ChatTable.Row(snipe, note));
 			return;
 		}
 
-		LevelChat($"{taken} {CommunityMessage.Tinted(_dim, TakenNote(score))}");
+		LevelChat($"{taken} {note}");
 	}
 
 	/// <summary>Puts the level's points on the leaderboard and says who scored what. Nothing for a level nobody took.</summary>
@@ -410,7 +403,16 @@ public class CommunityBroadcast
 			SyncPoints();
 		}
 
-		LevelChat($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", ScoredNames(standings, standings.Count))}");
+		List<string> lines = [CommunityMessage.Tinted(_dim, "Points")];
+		lines.AddRange(standings.Take(_levelNameCount).Select((score, place) => ChatTable.Place(place + 1, ColumnName(score),
+			$"+{_ctx.Settings.PointsFor(place, standings.Count)}")));
+
+		if (standings.Count > _levelNameCount)
+		{
+			lines.Add(CommunityMessage.Tinted(_dim, $"and {standings.Count - _levelNameCount} more"));
+		}
+
+		LevelChat(string.Join(ChatTable.LineBreak, lines));
 	}
 
 	/// <summary>Names the level up next in the chat: the server takes no server message until it is raced.</summary>
@@ -418,7 +420,7 @@ public class CommunityBroadcast
 	{
 		if (Message == null || next == null)
 		{
-			LevelChat("Preparing next map");
+			LevelChat(CommunityMessage.Tinted(_dim, "Preparing next map"));
 			return;
 		}
 
@@ -431,38 +433,40 @@ public class CommunityBroadcast
 		switch (kind)
 		{
 			case SkipKind.Gold:
-				LevelChat($"Consolation Skip - free, the team has the {_ctx.Settings.SkipName}");
+				LevelChat(Event("Consolation Skip", $"free, the team has the {_ctx.Settings.SkipName}"));
 				break;
 			case SkipKind.FreeSkip:
-				LevelChat($"Free skip used - {_ctx.FreeSkips} left");
+				LevelChat(Event("Free skip used", $"{_ctx.FreeSkips} left"));
 				break;
 			case SkipKind.Penalty:
-				LevelChat($"Skipped - {_ctx.LastPenaltyMs / 1000} s off the clock");
+				LevelChat(Event("Skipped", CommunityMessage.Tinted(_alert, $"-{_ctx.LastPenaltyMs / 1000} s")));
 				break;
 			case SkipKind.None:
-				LevelChat("Skipped");
+				LevelChat("<b>Skipped</b>");
 				break;
 		}
 	}
 
 	public void BonusPaid()
 	{
-		LevelChat($"{RunSettings.NameOf(_ctx.Settings.BonusMedal)} taken - time back on the clock");
+		LevelChat(Event($"{RunSettings.NameOf(_ctx.Settings.BonusMedal)} taken",
+			CommunityMessage.Tinted(_gain, $"+{_ctx.Settings.TargetBonusMs / 1000} s")));
 	}
 
 	public void OvertimeStarted()
 	{
-		Chat($"Time is up - overtime: {CommunityMessage.Short(_ctx.Clock)} left to take the {Medal(_ctx.LevelGoal)}");
+		Chat(ChatTable.Heading(Color.HudStyle.Status.Close, "OVERTIME", CommunityMessage.Short(_ctx.Clock)) + ChatTable.LineBreak
+			+ $"{Medal(_ctx.LevelGoal)} still counts until then");
 	}
 
 	public void Broken()
 	{
-		Chat("The host wrote this level off as broken - its time goes back on the clock");
+		Chat(Event("Broken level", "its time goes back on the clock"));
 	}
 
 	public void PauseChanged()
 	{
-		Chat(_ctx.Paused ? "The host paused the clock" : "The clock runs again");
+		Chat(_ctx.Paused ? Event("Paused", "the clock stands still") : Event("Go on", "the clock runs again"));
 	}
 
 	/// <summary>
@@ -473,14 +477,12 @@ public class CommunityBroadcast
 	{
 		ReopenVotes();
 
-		List<string> titles = TitleLines();
-		string titled = titles.Count == 0 ? "" : $". {string.Join(CommunityMessage.Tinted(_dim, " | "), titles)}";
-		List<string> leaders = _ctx.Settings.ScoresPoints ? PodiumLines() : [];
-		leaders.AddRange(titles);
+		List<string> rows = ResultRows();
+		string levels = $"{_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")}";
 
 		Message = new CommunityMessage
 		{
-			Result = $"{_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")} played",
+			Result = $"{levels} played",
 			RanOutOfTime = _ctx.IsTimeOver || _ctx.Overtime,
 			RuleCode = _ruleCode,
 			LevelMedalists = _ctx.LevelMedalistIds,
@@ -491,14 +493,15 @@ public class CommunityBroadcast
 			FreeSkips = _ctx.FreeSkips,
 			LevelNumber = _ctx.LevelCount,
 			Goal = _ctx.Settings.Goal,
-			Leaders = leaders,
+			Leaders = rows,
 			Medals = Medals(),
 			Firsts = Firsts(),
 			ScoresPoints = _ctx.Settings.ScoresPoints,
 			Points = Points(),
 			Teams = _ctx.PlayerTeams()
 		};
-		Chat($"{Message.Hidden()}<b>Hunt over</b> - {ResultText()}{titled}");
+		Chat(Message.Hidden() + ChatTable.Heading(_brand, "HUNT OVER", levels) + ChatTable.LineBreak
+		     + string.Join(ChatTable.LineBreak, rows));
 		Send(Message);
 	}
 
@@ -520,13 +523,38 @@ public class CommunityBroadcast
 		return $"<b>{CommunityMessage.Tinted(TeamColors.Of(team), $"Team {team}")}</b>";
 	}
 
-	/// <summary>Every team and who is on it, for the hunt's opening.</summary>
-	private string TeamsText()
+	/// <summary>What is hunted, how long and for how many points.</summary>
+	private List<string> OpeningLines()
 	{
-		Dictionary<ulong, int> teams = _ctx.PlayerTeams();
+		RunSettings settings = _ctx.Settings;
+		string length = settings.Timed ? $"{settings.DurationMs / 60000} min" : "";
+		string goal = $"Take the {Medal(settings.Goal)} on every level";
 
-		return string.Join("  ", teams.GroupBy(pair => pair.Value, pair => pair.Key).OrderBy(team => team.Key)
-			.Select(team => $"{TeamName(team.Key)} {string.Join(", ", team.Select(NameInLobby))}"));
+		if (!settings.ScoresPoints)
+		{
+			return
+			[
+				ChatTable.Heading(_brand, "COMMUNITY MEDAL HUNT", length), goal,
+				CommunityMessage.Tinted(_dim, "One medal takes it for the whole team")
+			];
+		}
+
+		List<string> lines = [ChatTable.Heading(_brand, settings.HasTeams ? "TEAM MEDAL HUNT" : "FREE4ALL", length), goal];
+		lines.AddRange(PointsRule());
+
+		if (settings.HasTeams)
+		{
+			lines.AddRange(TeamLines());
+		}
+
+		return lines;
+	}
+
+	/// <summary>Every team and who is on it, for the hunt's opening.</summary>
+	private IEnumerable<string> TeamLines()
+	{
+		return _ctx.PlayerTeams().GroupBy(pair => pair.Value, pair => pair.Key).OrderBy(team => team.Key)
+			.Select(team => $"{TeamName(team.Key)}  {string.Join(", ", team.Select(NameInLobby))}");
 	}
 
 	private static string NameInLobby(ulong steamId)
@@ -561,140 +589,136 @@ public class CommunityBroadcast
 	}
 
 	/// <summary>
-	///     The lines under a hunt for points: who has the level, fastest first with the points their place would score
-	///     now, then the players or teams with the most points. No line for what nobody has yet.
+	///     Two tables side by side under a hunt for points: who has the level, fastest first with the points their place
+	///     would score now, and the players or teams with the most points. Nothing while nobody has any.
 	/// </summary>
 	private List<string> PointLines()
 	{
-		List<string> lines = [];
 		List<CommunityScore> standings = _ctx.LevelStandings();
-		List<string> leaders = PointNames(_standingsCount);
+		List<string> level = standings.Take(_standingsCount).Select((score, place) => ChatTable.HalfPlace(false, place + 1,
+			ColumnName(score), $"+{_ctx.Settings.PointsFor(place, standings.Count)}")).ToList();
+		List<string> leaders = LeaderPlaces();
+		int rows = Math.Max(level.Count, leaders.Count);
 
-		if (standings.Count > 0)
-		{
-			lines.Add($"{CommunityMessage.Tinted(_dim, "This level")} {CommunityMessage.MedalSprite(_ctx.LevelGoal)} "
-			          + string.Join("  ", ScoredNames(standings.Take(_levelNameCount).ToList(), standings.Count)));
-		}
-
-		if (leaders.Count > 0)
-		{
-			lines.Add($"{CommunityMessage.Tinted(_dim, "Points")} {string.Join("  ", leaders)}");
-		}
-
-		return lines;
-	}
-
-	/// <summary>"Winner Alice 34", then the rest of the podium. Nothing while nobody scored.</summary>
-	private List<string> PodiumLines()
-	{
-		List<string> podium = PointNames(_podiumCount);
-
-		if (podium.Count == 0)
+		if (rows == 0)
 		{
 			return [];
 		}
 
-		List<string> lines = [$"{CommunityMessage.Tinted(_dim, "Winner")} {podium[0]}"];
-
-		if (podium.Count > 1)
-		{
-			lines.Add($"{CommunityMessage.Tinted(_dim, "Then")} {string.Join("  ", podium.Skip(1))}");
-		}
+		List<string> lines = [ChatTable.HalfHeadings("This level", "Points")];
+		lines.AddRange(Enumerable.Range(0, rows).Select(row => level.ElementAtOrDefault(row) + leaders.ElementAtOrDefault(row)));
 
 		return lines;
 	}
 
-	/// <summary>How the hunt ended for the chat: who won, or what the one team took.</summary>
-	private string ResultText()
+	private List<string> LeaderPlaces()
 	{
-		if (!_ctx.Settings.ScoresPoints)
+		if (_ctx.Settings.HasTeams)
 		{
-			return $"the team took <b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")}";
+			return _ctx.TeamStandings(_standingsCount).Select((team, place) => ChatTable.HalfPlace(true, place + 1,
+				TeamName(team.Number), team.Points.ToString())).ToList();
 		}
 
-		CommunityScore winner = _ctx.Standings(1).FirstOrDefault();
-		CommunityTeam team = _ctx.Settings.HasTeams ? _ctx.TeamStandings(1).FirstOrDefault() : null;
-
-		if (team != null)
-		{
-			return $"{TeamName(team.Number)} wins with <b>{team.Points}</b> points";
-		}
-
-		if (winner == null)
-		{
-			return $"nobody scored in {_ctx.LevelsPlayed} {UiNumbers.Noun(_ctx.LevelsPlayed, "level")}";
-		}
-
-		return $"{PlayerName(winner.SteamId, winner.Name)} wins with <b>{winner.Points}</b> points";
+		return _ctx.Standings(_standingsCount).Select((score, place) => ChatTable.HalfPlace(true, place + 1,
+			ColumnName(score), score.Points.ToString())).ToList();
 	}
 
-	/// <summary>"(place 2 so far)" in a hunt for points, "(3 total)" for one team.</summary>
+	/// <summary>How the hunt ended: the podium, or what the one team took, then the titles.</summary>
+	private List<string> ResultRows()
+	{
+		List<string> rows = _ctx.Settings.ScoresPoints ? PodiumRows() : [TeamRow()];
+		List<string> titles = TitleRows();
+
+		if (titles.Count == 0)
+		{
+			return rows;
+		}
+
+		rows.Add(ChatTable.Rule(_dim));
+		rows.AddRange(titles);
+
+		return rows;
+	}
+
+	private string TeamRow()
+	{
+		return ChatTable.Row($"The team took {Medal(_ctx.Settings.Goal)}", $"<b>{_ctx.TeamScore}</b> of {_ctx.LevelsPlayed}");
+	}
+
+	/// <summary>The teams or players with the most points, one per row.</summary>
+	private List<string> PodiumRows()
+	{
+		List<string> rows = _ctx.Standings(_podiumCount)
+			.Select((score, place) => ChatTable.Place(place + 1, ColumnName(score), score.Points.ToString())).ToList();
+
+		if (_ctx.Settings.HasTeams)
+		{
+			rows = _ctx.TeamStandings(_podiumCount)
+				.Select((team, place) => ChatTable.Place(place + 1, TeamName(team.Number), team.Points.ToString())).ToList();
+		}
+
+		return rows.Count == 0 ? [CommunityMessage.Tinted(_dim, "Nobody scored")] : rows;
+	}
+
+	/// <summary>A player's name in their color, short enough for a column.</summary>
+	private string ColumnName(CommunityScore score)
+	{
+		string name = ChatTable.Short(GameFonts.Printable(score.Name));
+
+		return $"<b>{CommunityMessage.Tinted(_ctx.ChatColorOf(score.SteamId), name)}</b>";
+	}
+
+	/// <summary>What happened in bold, and what it means behind it.</summary>
+	private static string Event(string what, string detail)
+	{
+		return $"<b>{what}</b>  {CommunityMessage.Tinted(_dim, detail)}";
+	}
+
+	/// <summary>"place 2 so far" in a hunt for points, "3 total" for one team.</summary>
 	private string TakenNote(CommunityScore score)
 	{
 		if (_ctx.Settings.ScoresPoints)
 		{
-			return $"(place {_ctx.LevelStandings().IndexOf(score) + 1} so far)";
+			return $"place {_ctx.LevelStandings().IndexOf(score) + 1} so far";
 		}
 
-		return $"({score.Medals} total)";
+		return $"{score.Medals} total";
 	}
 
-	/// <summary>"Alice +10  Bob +8": each player and what their place scores among <paramref name="medalists" /> medals.</summary>
-	private List<string> ScoredNames(List<CommunityScore> standings, int medalists)
-	{
-		return standings.Select((score, place) => $"{PlayerName(score.SteamId, GameFonts.Printable(score.Name))} "
-		                                          + CommunityMessage.Tinted(_text,
-			                                          $"+{_ctx.Settings.PointsFor(place, medalists)}"))
-			.ToList();
-	}
-
-	/// <summary>The teams with the most points, or without teams the players, each with their points.</summary>
-	private List<string> PointNames(int count)
-	{
-		if (!_ctx.Settings.HasTeams)
-		{
-			return _ctx.Standings(count).Select(PointName).ToList();
-		}
-
-		return _ctx.TeamStandings(count)
-			.Select(team => $"{TeamName(team.Number)} {CommunityMessage.Tinted(_text, $"<b>{team.Points}</b>")}").ToList();
-	}
-
-	/// <summary>"Alice 34": a player and their points.</summary>
-	private string PointName(CommunityScore score)
-	{
-		return $"{PlayerName(score.SteamId, GameFonts.Printable(score.Name))} "
-		       + CommunityMessage.Tinted(_text, $"<b>{score.Points}</b>");
-	}
-
-	/// <summary>The point table in words, for the hunt's opening line.</summary>
-	private string PointsRule()
+	/// <summary>The point table for the hunt's opening: a row of places over their points, or the rule in words.</summary>
+	private List<string> PointsRule()
 	{
 		if (_ctx.Settings.Points == PointTable.ByCount)
 		{
-			return "the fastest gets as many as the level has medals, each place after one less";
+			return [CommunityMessage.Tinted(_dim, "1st gets a point per medal on the level, each place after one less")];
 		}
 
-		return "10, 8, 6, 5, 4, 3, 2, then 1 each";
+		IEnumerable<int> places = Enumerable.Range(1, _shownPlaces);
+
+		return
+		[
+			ChatTable.Numbers("Place", _dim, places.Select(place => place == _shownPlaces ? $"{place}+" : place.ToString())),
+			ChatTable.Numbers("Points", Color.HudZeepkist.Medal.Gold,
+				places.Select(place => $"<b>{_ctx.Settings.PointsFor(place - 1, 0)}</b>"))
+		];
 	}
 
 	/// <summary>The hunt's titles, each held by one player: the most medals, the most firsts, the most snipes.</summary>
-	private List<string> TitleLines()
+	private List<string> TitleRows()
 	{
-		List<string> titles = [];
-		AddTitle(titles, $"Most {CommunityMessage.Plural(_ctx.Settings.Goal)}", score => score.Medals);
-		AddTitle(titles, "Most firsts", score => score.Firsts);
+		List<string> rows = [];
+		AddTitleRow(rows, $"Most {CommunityMessage.Plural(_ctx.Settings.Goal)}", score => score.Medals);
+		AddTitleRow(rows, "Most firsts", score => score.Firsts);
 
 		if (_ctx.Settings.HasSnipe)
 		{
-			AddTitle(titles, "Most snipes", score => score.Snipes);
+			AddTitleRow(rows, "Most snipes", score => score.Snipes);
 		}
 
-		return titles;
+		return rows;
 	}
 
-	/// <summary>Adds the title and who holds it, unless nobody does.</summary>
-	private void AddTitle(List<string> titles, string title, Func<CommunityScore, int> count)
+	private void AddTitleRow(List<string> rows, string title, Func<CommunityScore, int> count)
 	{
 		CommunityScore holder = _ctx.TopBy(count);
 
@@ -703,7 +727,7 @@ public class CommunityBroadcast
 			return;
 		}
 
-		titles.Add($"{CommunityMessage.Tinted(_dim, title)} {PlayerName(holder.SteamId, holder.Name)} {count(holder)}");
+		rows.Add(ChatTable.Labeled(title, ColumnName(holder), count(holder).ToString()));
 	}
 
 	/// <summary>Every player's medals by Steam id, for the HUD of the players with the mod.</summary>
@@ -849,11 +873,6 @@ public class CommunityBroadcast
 		LinkTraffic.ThroughServer(true, command);
 	}
 
-	/// <summary>" within 60 minutes", or nothing on a hunt without a clock.</summary>
-	private string Within()
-	{
-		return _ctx.Settings.Timed ? $" within {_ctx.Settings.DurationMs / 60000} minutes" : "";
-	}
 
 	/// <summary>When the next level comes on a fixed timer or a quota with a limit. Nothing else has such a time.</summary>
 	private TimeSpan? TimeToNextLevel()

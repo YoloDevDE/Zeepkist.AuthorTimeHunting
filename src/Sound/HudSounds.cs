@@ -158,15 +158,18 @@ public class HudSounds : IDisposable
 
 	private const float _gongShimmer = 0.3f;
 
-	private const float _gongVolume = 0.7f;
+	private const float _gongVolume = 1.4f;
 
 	/// <summary>
-	///     The snipe's war horn over the gong: so much lower than recorded that it drags, in semitones, which the gong is tuned
-	///     to. It is dry and without its top end, and fades out early, in seconds from its start.
+	///     The snipe's war horn over the gong, which is tuned to it: so much lower than recorded that it drags, in semitones,
+	///     and the same horn an octave under it. Both are dry and without their top end, and fade out early, in seconds from
+	///     their start. A limiter keeps the three from clipping.
 	/// </summary>
 	private const float _overtimeHornSemitones = -5f;
 
-	private const float _overtimeHornVolume = 0.55f;
+	private const float _deepHornSemitones = _overtimeHornSemitones - _semitonesPerOctave;
+
+	private const float _overtimeHornVolume = 1.1f;
 
 	private const float _overtimeHornFadeStart = 2.2f;
 
@@ -539,6 +542,13 @@ public class HudSounds : IDisposable
 	/// <summary>Where the beeps are played, through <see cref="_softener" />.</summary>
 	private ChannelGroup _countdown;
 
+	/// <summary>Where overtime starts, through <see cref="_finaleSoftener" /> and <see cref="_finaleLimiter" />.</summary>
+	private ChannelGroup _finale;
+
+	private DSP _finaleLimiter;
+
+	private DSP _finaleSoftener;
+
 	private FMOD.Sound _criticalSkip;
 
 	private FMOD.Sound _epicReveal;
@@ -715,6 +725,8 @@ public class HudSounds : IDisposable
 		Release(_legendaryDrums);
 		Release(_legendaryReveal);
 		Release(_countdown, _softener);
+		Release(_finale, _finaleSoftener);
+		Release(_finaleLimiter);
 		Release(_valley, _reverb);
 		Release(_limiter);
 
@@ -733,6 +745,9 @@ public class HudSounds : IDisposable
 		_criticalSkip = default;
 		_countdown = default;
 		_softener = default;
+		_finale = default;
+		_finaleSoftener = default;
+		_finaleLimiter = default;
 		_valley = default;
 		_reverb = default;
 		_limiter = default;
@@ -838,21 +853,13 @@ public class HudSounds : IDisposable
 		Play(AthSound.Heartbeat, _heart, default, _ownPitch, _heartVolume * Mathf.Lerp(_heartStart, 1f, closeness), _now);
 	}
 
-	/// <summary>The clock ran out mid-attempt: a low gong, and the war horn slow and dark over it.</summary>
+	/// <summary>The clock ran out mid-attempt: a low gong, and two war horns over it, slow and dark.</summary>
 	public void Overtime()
 	{
 		Make();
-		Play(AthSound.Overtime, _gong, default, _ownPitch, _gongVolume, _now);
-
-		Channel horn = Play(AthSound.Overtime, _warHorn, _countdown, Semitones(_overtimeHornSemitones), _overtimeHornVolume,
-			_now);
-
-		if (!horn.hasHandle())
-		{
-			return;
-		}
-
-		FadeOut(horn, _overtimeHornFadeStart, _overtimeHornFadeEnd);
+		Play(AthSound.Overtime, _gong, _finale, _ownPitch, _gongVolume, _now);
+		OvertimeHorn(_overtimeHornSemitones);
+		OvertimeHorn(_deepHornSemitones);
 	}
 
 	public void Warning()
@@ -1171,6 +1178,7 @@ public class HudSounds : IDisposable
 		_beep = Recording(_beepResource);
 		_warHorn = Recording(_warHornResource);
 		_countdown = Softened();
+		_finale = Finale();
 		_valley = Valley();
 		_author = Clip(_authorNotes);
 		_gold = Clip(_goldNotes);
@@ -1345,6 +1353,18 @@ public class HudSounds : IDisposable
 		channel.setDelay(parentClock + (ulong)(seconds * sampleRate), 0, false);
 	}
 
+	private void OvertimeHorn(float semitones)
+	{
+		Channel horn = Play(AthSound.Overtime, _warHorn, _finale, Semitones(semitones), _overtimeHornVolume, _now);
+
+		if (!horn.hasHandle())
+		{
+			return;
+		}
+
+		FadeOut(horn, _overtimeHornFadeStart, _overtimeHornFadeEnd);
+	}
+
 	/// <summary>Fades the channel to silence between two moments, in seconds from now.</summary>
 	private static void FadeOut(Channel channel, float from, float to)
 	{
@@ -1358,18 +1378,35 @@ public class HudSounds : IDisposable
 	private ChannelGroup Softened()
 	{
 		RuntimeManager.CoreSystem.createChannelGroup("ATH Countdown", out ChannelGroup group);
-
-		if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LOWPASS_SIMPLE, out _softener) != RESULT.OK)
-		{
-			Logger.LogWarning("HudSounds: FMOD would not make the low-pass, the beep plays unsoftened.");
-
-			return group;
-		}
-
-		_softener.setParameterFloat((int)DSP_LOWPASS_SIMPLE.CUTOFF, _softenHz);
-		group.addDSP(0, _softener);
+		_softener = LowPass(group);
 
 		return group;
+	}
+
+	/// <summary>Where overtime starts: dark, and as loud as it goes without clipping.</summary>
+	private ChannelGroup Finale()
+	{
+		RuntimeManager.CoreSystem.createChannelGroup("ATH Overtime", out ChannelGroup group);
+		_finaleSoftener = LowPass(group);
+		_finaleLimiter = Limit(group);
+
+		return group;
+	}
+
+	/// <summary>Cuts off the top end of whatever plays in the group.</summary>
+	private static DSP LowPass(ChannelGroup group)
+	{
+		if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LOWPASS_SIMPLE, out DSP softener) != RESULT.OK)
+		{
+			Logger.LogWarning("HudSounds: FMOD would not make the low-pass, what it softens plays as it is.");
+
+			return default;
+		}
+
+		softener.setParameterFloat((int)DSP_LOWPASS_SIMPLE.CUTOFF, _softenHz);
+		group.addDSP(0, softener);
+
+		return softener;
 	}
 
 	/// <summary>
@@ -1396,24 +1433,26 @@ public class HudSounds : IDisposable
 		_reverb.setParameterFloat((int)DSP_SFXREVERB.EARLYLATEMIX, _reverbLateShare);
 		_reverb.setParameterFloat((int)DSP_SFXREVERB.WETLEVEL, _reverbDecibels);
 		group.addDSP(0, _reverb);
-		Limit(group);
+		_limiter = Limit(group);
 
 		return group;
 	}
 
 	/// <summary>Keeps whatever plays in the group from clipping, however loud it is.</summary>
-	private void Limit(ChannelGroup group)
+	private static DSP Limit(ChannelGroup group)
 	{
-		if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LIMITER, out _limiter) != RESULT.OK)
+		if (RuntimeManager.CoreSystem.createDSPByType(DSP_TYPE.LIMITER, out DSP limiter) != RESULT.OK)
 		{
 			Logger.LogWarning("HudSounds: FMOD would not make the limiter, the war horn may crackle.");
 
-			return;
+			return default;
 		}
 
-		_limiter.setParameterFloat((int)DSP_LIMITER.CEILING, _limiterDecibels);
-		_limiter.setParameterFloat((int)DSP_LIMITER.RELEASETIME, _limiterReleaseMs);
-		group.addDSP(0, _limiter);
+		limiter.setParameterFloat((int)DSP_LIMITER.CEILING, _limiterDecibels);
+		limiter.setParameterFloat((int)DSP_LIMITER.RELEASETIME, _limiterReleaseMs);
+		group.addDSP(0, limiter);
+
+		return limiter;
 	}
 
 	private static void Release(ChannelGroup group, DSP effect)

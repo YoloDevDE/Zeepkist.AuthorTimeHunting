@@ -874,7 +874,7 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.LastTenSeconds, "ALARMING", "HUNT CLOCK", "Last 10 Seconds",
 				"Each of the hunt clock's last ten seconds, in a Community Hunt too: the countdown beep."),
 			new SoundSetting(config, AthSound.Overtime, "INFO", "HUNT CLOCK", "Overtime",
-				"The clock runs out mid-attempt and overtime starts: a low gong with a slow, dark war horn."),
+				"The clock runs out mid-attempt and overtime starts: a low gong with two slow, dark war horns."),
 			new SoundSetting(config, AthSound.Heartbeat, "ALARMING", "HUNT CLOCK", "Overtime Heartbeat",
 				"A heart beats through overtime, faster and louder the less of it is left."),
 			new SoundSetting(config, AthSound.SnipeStart, "ALARMING", "MULTIPLAYER", "Snipe Start",

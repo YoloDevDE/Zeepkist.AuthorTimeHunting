@@ -10,6 +10,6 @@ public static class RichText
 	/// <summary>The words of <paramref name="text" /> without its tags.</summary>
 	public static string Plain(string text)
 	{
-		return _tags.Replace(text, "").Trim();
+		return _tags.Replace(text.Replace("<br>", " "), "").Trim();
 	}
 }

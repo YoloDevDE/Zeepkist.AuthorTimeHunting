@@ -122,10 +122,11 @@ headings, lead with the big one, keep the internals out of it.
 - **Finish screen** - a clean panel in ATH's own look instead of the game's big letters: your medal, your time among the target and the medal under it with the fastest on top, and which key comes next. With the consolation medal already taken it says so, and which medal is still missing. When the hunt is over the same panel says so, instead of the red text at the bottom.
 - **Stopwatch with Any Time** - where any finish earns the Consolation Skip, like in Sightreading, the row under the Stopwatch says Any Time instead of a huge number.
 - **Selected button** - in the race results and the pause menu a soft ring shows which button the controller is on, and its words no longer blink away.
+- **Chat and server message in multiplayer** - headings, lines and columns instead of long sentences: the points per place, who has the level, the standings and the result are small tables now, for players without ATH too.
 - **Medals window** - medals your hunt does not need no longer have a dark square behind them, and without a time of your own the dashes stand right under the digits.
 - **Level Summary of a lobby** - it shows the hunt's clock now, with the time lost to skips and the time gained beside it, like in singleplayer.
 - **A hunt closes by itself** - once it is over, the Hunt Bar counts down a minute and then the hunt ends on its own. Your recap stays open. Duels are not affected.
-- **Softer overtime** - a low gong and a slow, dark war horn start overtime instead of the air horn.
+- **Softer overtime** - a low gong and two slow, dark war horns start overtime instead of the air horn.
 - **Heartbeat in overtime** - a heart beats while overtime runs, faster and louder the less is left. It has its own volume in the sound settings.
 - **Silent start lights** - while the last ten seconds beep, the start lights make no sound, so you always know which one you hear.
 - **Stretch the Stopwatch** - in the HUD Editor, pull the Stopwatch by an edge or a corner to make it wider or taller.
