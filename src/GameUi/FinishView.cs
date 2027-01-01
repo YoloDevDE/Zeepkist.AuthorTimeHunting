@@ -17,17 +17,17 @@ public class FinishView
 	/// <summary>The line under the title, or null for none.</summary>
 	public string Line { get; set; }
 
-	public Color32 LineColor { get; set; }
+	/// <summary>Which attempt on the level this is the result of, or 0 to leave it out.</summary>
+	public int Attempt { get; set; }
+
+	/// <summary>How many attempts the level gives, or 0 for any number.</summary>
+	public int AttemptLimit { get; set; }
+
+	/// <summary>The game's colors for a split ahead and one behind, as the player has set them.</summary>
+	public Color32 Ahead { get; set; }
+
+	public Color32 Behind { get; set; }
 
 	/// <summary>The times, the fastest first.</summary>
 	public List<FinishRow> Rows { get; set; } = [];
-
-	/// <summary>What the medal under the target is good for, or null.</summary>
-	public string Note { get; set; }
-
-	/// <summary>What to press for what comes next, or null where it is no key.</summary>
-	public string Key { get; set; }
-
-	/// <summary>What comes next, behind the key.</summary>
-	public string Next { get; set; }
 }

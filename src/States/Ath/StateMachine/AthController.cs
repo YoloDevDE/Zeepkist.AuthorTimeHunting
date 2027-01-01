@@ -9,6 +9,7 @@ using AuthorTimeHunting.History;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States.Ath.States;
 using AuthorTimeHunting.Util;
@@ -36,6 +37,8 @@ public class AthController : StateMachineBase, IHuntRun
 	/// <summary>How often the run is written to disk for a resume.</summary>
 	private static readonly TimeSpan _keepInterval = TimeSpan.FromSeconds(5);
 
+	private readonly ClockClicks _clicks;
+
 	private TickBehaviour _behaviour;
 	private bool _eventsSubscribed;
 	private DateTime _keptAt;
@@ -45,7 +48,9 @@ public class AthController : StateMachineBase, IHuntRun
 	{
 		Services = services;
 		Gamemode = gamemode;
+		_clicks = new ClockClicks(services.Sounds);
 		Ctx = resume == null ? new AthCtx(gamemode.CreateSettings().ForNewRun()) : new AthCtx(resume);
+		KeepRealLevels(resume);
 		Ctx.Cheated |= Developer.Developer.TestLevels;
 		RuleCode = services.Gamemodes.CodeOf(Ctx.Settings);
 		Logger.LogInfo($"AthController: A {gamemode.DisplayName} run with the rules {RuleCode}.");
@@ -241,7 +246,7 @@ public class AthController : StateMachineBase, IHuntRun
 
 		if (IsDrivingLastAttempt)
 		{
-			RunMessage.Show("Last Attempt: No Pause", Color.Style.Status.Negative);
+			RunMessage.Show("Final Attempt: No Pause", Color.Style.Status.Negative);
 			return;
 		}
 
@@ -387,6 +392,17 @@ public class AthController : StateMachineBase, IHuntRun
 		_behaviour = null;
 	}
 
+	/// <summary>Devmode's test levels start turned on, but a real hunt goes on without them, or the history would lose it.</summary>
+	private static void KeepRealLevels(RunSnapshot resume)
+	{
+		if (resume == null || resume.Cheated)
+		{
+			return;
+		}
+
+		Developer.Developer.TestLevels = false;
+	}
+
 	/// <summary>A resumed run draws none of the levels it has already had, and says where it picks up.</summary>
 	private void PickUp(RunSnapshot saved)
 	{
@@ -413,6 +429,7 @@ public class AthController : StateMachineBase, IHuntRun
 		}
 
 		Update();
+		_clicks.Tick(!Ctx.IsPaused && Ctx.CurrentLevel?.IsTiming == true, Ctx.IsPaused);
 		KeepForResume();
 	}
 

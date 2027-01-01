@@ -309,6 +309,9 @@ public class PluginConfig
 			"ATH's Stopwatch in the middle during a hunt: the time with the medal still in reach under it. Off, the "
 			+ "game shows its own race timer. The menu bar's ATH > HUD switches it too.");
 
+		ShowFinishTimes = config.Bind("Stopwatch", "Show Medal Times at the Finish", false,
+			"The medals' own times at the finish too, not only your time and how far you are off the medals.");
+
 		ShowRunBar = config.Bind("HUD", "Show Hunt Bar", true,
 			"The Hunt Bar during a hunt: the clock, the score and the buttons. The menu bar's ATH > HUD switches "
 			+ "it too.");
@@ -619,6 +622,8 @@ public class PluginConfig
 
 	public ConfigEntry<bool> ShowStopwatch { get; }
 
+	public ConfigEntry<bool> ShowFinishTimes { get; }
+
 	public ConfigEntry<bool> ShowRunBar { get; }
 
 	public ConfigEntry<bool> ShowRunBarCode { get; }
@@ -868,6 +873,10 @@ public class PluginConfig
 				"The clock turns yellow, one more penalty and the next one ends the hunt: two soft notes down."),
 			new SoundSetting(config, AthSound.TimeRunningLow, "WARNING", "HUNT CLOCK", "Time Running Low",
 				"The next penalty skip would end the hunt: three urgent notes down."),
+			new SoundSetting(config, AthSound.FinalAttempt, "WARNING", "HUNT CLOCK", "Final Attempt",
+				"The last attempt a level gives begins, if it gives more than one: two small notes down."),
+			new SoundSetting(config, AthSound.ClockClick, "MISC", "HUNT CLOCK", "Clock Click",
+				"The hunt's clock starts, pauses or stops: the click of a stopwatch, a different one for each."),
 			new SoundSetting(config, AthSound.LastMinute, "ALARMING", "HUNT CLOCK", "Last Minute",
 				"The hunt clock's last minute: an analog clock ticking every quarter second, louder on each whole "
 				+ "second, very quiet at first and louder the closer it gets to zero."),

@@ -51,6 +51,9 @@ public static class LiveRankingMedals
 	/// <summary>Whether Turn Off took the rows away, so they come back once it no longer does.</summary>
 	private static bool _hidden;
 
+	/// <summary>The dark boxes behind the rows, gone with them.</summary>
+	private static readonly RankingBoxes _boxes = new();
+
 	/// <summary>Until when the Animation Test shows your medal as a new one.</summary>
 	private static float _previewUntil;
 
@@ -169,6 +172,7 @@ public static class LiveRankingMedals
 			_yours.gameObject.SetActive(false);
 		}
 
+		_boxes.Hide(_ui, [.. _rows, _yours]);
 		_hidden = true;
 	}
 
@@ -181,6 +185,7 @@ public static class LiveRankingMedals
 		}
 
 		_hidden = false;
+		_boxes.Show();
 
 		foreach (GUI_OnlineLeaderboardPosition row in _rows.Where(row => row != null))
 		{

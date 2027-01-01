@@ -16,4 +16,7 @@ public class DevState
 
 	/// <summary>The game ignores every controller.</summary>
 	public bool LockControls { get; set; }
+
+	/// <summary>How many attempts a level of a test hunt gives, or 0 for the gamemode's own rule.</summary>
+	public int TestAttempts { get; set; }
 }

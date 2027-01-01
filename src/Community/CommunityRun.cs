@@ -48,6 +48,8 @@ public class CommunityRun : IHuntRun
 	/// <summary>The name of everyone seen in the hunt, by Steam id, for a new host to know who has left.</summary>
 	private readonly Dictionary<ulong, string> _names = new();
 
+	private readonly ClockClicks _clicks;
+
 	private readonly ModServices _services;
 
 	/// <summary>The level whose first medal the player was told of, so each is announced once.</summary>
@@ -137,6 +139,7 @@ public class CommunityRun : IHuntRun
 	public CommunityRun(ModServices services)
 	{
 		_services = services;
+		_clicks = new ClockClicks(services.Sounds);
 		RacingApi.RoundStarted += OnRoundStarted;
 		RacingApi.RoundEnded += OnRoundEnded;
 		RacingApi.CrossedFinishLine += OnCrossedFinishLine;
@@ -447,6 +450,7 @@ public class CommunityRun : IHuntRun
 		CloseWhenDue();
 		BeepClock(message);
 		TickClock(message);
+		_clicks.Tick(GameStateObserver.IsRacing && !message.Paused && !message.IsOver, message.Paused);
 		BeatHeart(message);
 		NoteHalfTime(message);
 		BeepSnipe();

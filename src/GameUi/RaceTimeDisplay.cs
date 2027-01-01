@@ -11,6 +11,7 @@ using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using TMPro;
 using UnityEngine;
+using ZeepSDK.Racing;
 using Logger = AuthorTimeHunting.Util.Logger;
 using Object = UnityEngine.Object;
 
@@ -49,8 +50,10 @@ public class RaceTimeDisplay : IDisposable
 
 	private const float _greenHoldSeconds = 1f;
 
-	/// <summary>When a level's last attempt is announced: early, as there is more to read than a number.</summary>
-	private const float _finalCallAt = 0.3f;
+	/// <summary>How long the attempt and the lights stay after the release, and how long they then take to fade.</summary>
+	private const float _staySeconds = 0.5f;
+
+	private const float _fadeSeconds = 0.5f;
 
 	/// <summary>The two rows at the game's own size crowd the screen, so the label is drawn smaller.</summary>
 	private const float _fontScale = 0.7f;
@@ -115,6 +118,9 @@ public class RaceTimeDisplay : IDisposable
 
 	private readonly FinishVerdict _verdict = new();
 
+	/// <summary>Whether the game's race results took the finish's place. They end with a respawn.</summary>
+	private bool _dismissed;
+
 	/// <summary>The attempt being started, taken during the countdown so the number holds while it fades.</summary>
 	private int _attempt;
 
@@ -146,6 +152,9 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Whether this attempt has already been told the author time is behind it.</summary>
 	private bool _missedAuthor;
 
+	/// <summary>Whether the player respawned since the last finish, which takes it off the screen.</summary>
+	private bool _spawned;
+
 	/// <summary>Whether the label took the medal sprites. If it did not, the two letters stand in.</summary>
 	private bool _sprites;
 
@@ -159,6 +168,7 @@ public class RaceTimeDisplay : IDisposable
 		Object.DontDestroyOnLoad(host);
 		_behaviour = host.AddComponent<RaceTimeBehaviour>();
 		_behaviour.Bind(this);
+		RacingApi.PlayerSpawned += OnPlayerSpawned;
 	}
 
 	/// <summary>The medal pictures and the check, for any text of the game that should show them.</summary>
@@ -204,19 +214,20 @@ public class RaceTimeDisplay : IDisposable
 
 	private string GoldCell => Cell(MedalSpriteAsset.Of(Settings.SkipMedal), Settings.SkipLabel, _goldHex, _plainHex);
 
-	/// <summary>The attempt is over and its time is on the board.</summary>
+	/// <summary>The attempt is over and its time is on the board, until the next respawn. The level's clock may run on.</summary>
 	private bool Finished
 	{
 		get
 		{
 			AthCtx ctx = ActiveRun?.Ctx;
 
-			return ctx?.CurrentLevel != null && !ctx.CurrentLevel.IsTiming && ctx.LastRunTime >= 0 && !_grinding;
+			return ctx?.CurrentLevel != null && ctx.LastRunTime >= 0 && !_spawned && !_grinding;
 		}
 	}
 
 	public void Dispose()
 	{
+		RacingApi.PlayerSpawned -= OnPlayerSpawned;
 		Restore();
 		_medals.Dispose();
 		_banner.Dispose();
@@ -246,6 +257,38 @@ public class RaceTimeDisplay : IDisposable
 		}
 	}
 
+	/// <summary>
+	///     Whether ATH shows the finish just driven. Then the game must not write its own, as that flashes up before ATH's is
+	///     there.
+	/// </summary>
+	public bool TakesResult(ReadyToReset player, float time)
+	{
+		if (!IsActive || ActiveRun.Ctx.IsOver || _grinding || UiSwitch.Hidden || !Plugin.Instance.MyConfig.ShowStopwatch.Value
+		    || !GameStateObserver.AllCheckpointsPassed)
+		{
+			return false;
+		}
+
+		_verdict.Take(player.screenPointer, time);
+		player.DisableRaceGUI();
+
+		return true;
+	}
+
+	/// <summary>The game's race results opened: the finish goes for good, and the game's own texts stay hidden.</summary>
+	public void DismissFinish()
+	{
+		_dismissed = true;
+		_verdict.Dismiss();
+	}
+
+	private void OnPlayerSpawned()
+	{
+		_spawned = true;
+		_dismissed = false;
+		_verdict.Restore();
+	}
+
 	private void Draw()
 	{
 		PlayerManager manager = PlayerManager.Instance;
@@ -256,6 +299,13 @@ public class RaceTimeDisplay : IDisposable
 		}
 
 		GameMaster master = manager.currentMaster;
+
+		if (master.restartDebouce)
+		{
+			Foreshadow();
+			return;
+		}
+
 		List<ReadyToReset> players = master.PlayersReady;
 
 		if (players == null || players.Count == 0 || master.setupScript == null)
@@ -333,9 +383,9 @@ public class RaceTimeDisplay : IDisposable
 	}
 
 	/// <summary>
-	///     The attempt and the lights, full through the countdown and fading out over the release. The new attempt
-	///     rolls in when the light turns amber, the last one of a level sooner. Nothing once a start is no attempt at the target any
-	///     more.
+	///     The attempt and the lights, full through the countdown and a moment longer, then fading out. The new attempt
+	///     rolls in when the light turns amber, a level's first one at once, as there is no number before it. Nothing once a
+	///     start is no attempt at the target any more.
 	/// </summary>
 	private void Signal(int stage, float physicsTime)
 	{
@@ -345,7 +395,7 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		float alpha = physicsTime < 0f ? 1f : 1f - physicsTime / _greenHoldSeconds;
+		float alpha = Mathf.Clamp01(1f - (physicsTime - _staySeconds) / _fadeSeconds);
 
 		if (alpha <= 0f)
 		{
@@ -354,10 +404,31 @@ public class RaceTimeDisplay : IDisposable
 		}
 
 		int limit = Settings.AttemptLimit;
-		float rollAt = limit > 0 && _attempt >= limit ? _finalCallAt : _amberAt;
+		float rollAt = _attempt > 1 ? _amberAt : 0f;
 		bool rolled = physicsTime >= 0f || _countdownSeconds + physicsTime >= rollAt;
 
 		_banner.Draw(_attempt, limit, rolled, stage, alpha);
+	}
+
+	/// <summary>The attempt with its lights off while the level restarts, so it is there before the first light.</summary>
+	private void Foreshadow()
+	{
+		Level level = ActiveRun.Ctx.CurrentLevel;
+
+		if (level == null || !HuntsTarget)
+		{
+			return;
+		}
+
+		int attempt = level.Attempt + 1;
+
+		// A respawn after the last attempt loses the level.
+		if (Settings.AttemptLimit > 0 && attempt > Settings.AttemptLimit)
+		{
+			return;
+		}
+
+		_banner.Draw(attempt, Settings.AttemptLimit, false, _noLights, 1f);
 	}
 
 	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>
@@ -394,9 +465,19 @@ public class RaceTimeDisplay : IDisposable
 
 	private void Judge(ReadyToReset player)
 	{
-		if (!Finished && !ActiveRun.Ctx.IsOver)
+		if (!ActiveRun.Ctx.IsOver && ActiveRun.Ctx.LastRunTime < 0)
 		{
-			_verdict.Restore();
+			_spawned = false;
+		}
+
+		if (_dismissed)
+		{
+			return;
+		}
+
+		if (_spawned || (!Finished && !ActiveRun.Ctx.IsOver))
+		{
+			_verdict.Rest();
 			return;
 		}
 

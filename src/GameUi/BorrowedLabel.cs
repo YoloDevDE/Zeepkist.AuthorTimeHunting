@@ -32,6 +32,12 @@ public class BorrowedLabel
 		_replacedSprites = label.spriteAsset;
 	}
 
+	/// <summary>What the game would have written by now, for when the label is given back.</summary>
+	public void Hold(string text)
+	{
+		_replaced = text;
+	}
+
 	/// <summary>
 	///     Every part of the text carries its own color, so the label's color is left to the game - its alpha is what
 	///     makes the prompt blink. The text is only set when it changes, so the mesh is not rebuilt every frame.

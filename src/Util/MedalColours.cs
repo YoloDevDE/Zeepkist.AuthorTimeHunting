@@ -8,16 +8,13 @@ public static class MedalColours
 {
 	public static Color32 Of(HuntMedal medal)
 	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => Color.Zeepkist.Medal.WorldRecord,
-			HuntMedal.Apex => Color.Zeepkist.Medal.Apex,
-			HuntMedal.Expert => Color.Zeepkist.Medal.Expert,
-			HuntMedal.Author => Color.Zeepkist.Medal.AuthorText,
-			HuntMedal.Silver => Color.Zeepkist.Medal.Silver,
-			HuntMedal.Bronze => Color.Zeepkist.Medal.Bronze,
-			_ => Color.Zeepkist.Medal.Gold
-		};
+		return Of(medal, Color.Zeepkist);
+	}
+
+	/// <summary>The same for text straight over the race, whatever the theme.</summary>
+	public static Color32 OverRace(HuntMedal medal)
+	{
+		return Of(medal, Color.HudZeepkist);
 	}
 
 	/// <summary>Gold, silver and bronze for the first three places, counted from 1, and muted for everyone else.</summary>
@@ -29,6 +26,20 @@ public static class MedalColours
 			2 => Color.Zeepkist.Medal.Silver,
 			3 => Color.Zeepkist.Medal.Bronze,
 			_ => Color.Style.Text.Muted
+		};
+	}
+
+	private static Color32 Of(HuntMedal medal, ColorExtensions.ZeepkistColors colors)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => colors.Medal.WorldRecord,
+			HuntMedal.Apex => colors.Medal.Apex,
+			HuntMedal.Expert => colors.Medal.Expert,
+			HuntMedal.Author => colors.Medal.AuthorText,
+			HuntMedal.Silver => colors.Medal.Silver,
+			HuntMedal.Bronze => colors.Medal.Bronze,
+			_ => colors.Medal.Gold
 		};
 	}
 }

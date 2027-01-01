@@ -328,6 +328,21 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		Logger.LogInfo($"StateAthWaitingForFinish: Attempt {AthController.Ctx.CurrentLevel.Attempt}.");
 		AthController.Ctx.LastRunTime = -1;
 		_gremlin.Arm();
+		AnnounceFinalAttempt();
+	}
+
+	/// <summary>The last of several attempts begins. Where a level only ever gives one, there is nothing to warn of.</summary>
+	private void AnnounceFinalAttempt()
+	{
+		int limit = AthController.Ctx.LevelRules.AttemptLimit;
+
+		if (limit <= 1 || AthController.Ctx.CurrentLevel.Attempt != limit || AthController.Ctx.DuelLost)
+		{
+			return;
+		}
+
+		AthController.Services.Sounds.FinalAttempt();
+		RunMessage.LastAttempt();
 	}
 
 	/// <summary>

@@ -107,7 +107,7 @@ public static class RunMessage
 
 	public static void LastAttempt()
 	{
-		Show("Last Attempt", Color.Style.Status.Alert);
+		Show("Final Attempt", Color.Style.Status.Alert);
 	}
 
 	/// <summary>A medal the rules care about, just taken, in its color. Only on the bar: the race timer says it too.</summary>

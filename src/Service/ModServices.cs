@@ -429,6 +429,13 @@ public class ModServices
 	/// </summary>
 	public void PrepareNextHunt()
 	{
+		// A pool filled with test levels would outlive their switch.
+		if (Developer.Developer.TestLevels)
+		{
+			_preparedLevels = null;
+			return;
+		}
+
 		_preparedLevels = AnyLevels();
 		_ = PrepareAsync(_preparedLevels);
 	}

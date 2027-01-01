@@ -106,6 +106,11 @@ public class HudSounds : IDisposable
 
 	private const float _secondTickPitch = 0.75f;
 
+	/// <summary>The stopwatch's clicks, and how long the final attempt's warning waits for the start's beep.</summary>
+	private const float _clickVolume = 0.4f;
+
+	private const float _afterStartSeconds = 0.4f;
+
 	/// <summary>The clock's ticks: how many, how far apart, and how high. Together as long as the summary's count.</summary>
 	private const int _ticks = 12;
 
@@ -340,6 +345,16 @@ public class HudSounds : IDisposable
 	/// <summary>One tick of an analog clock: a short, high click that dies away at once.</summary>
 	private static readonly Tone[] _clockworkNotes = [new(3200f, 0f, 0.025f)];
 
+	/// <summary>The button of a stopwatch: up as the clock starts, down as it stops, twice the same for a pause.</summary>
+	private static readonly Tone[] _clockStartNotes = [new(1900f, 0f, 0.03f), new(2800f, 0.055f, 0.04f)];
+
+	private static readonly Tone[] _clockStopNotes = [new(2800f, 0f, 0.03f), new(1600f, 0.055f, 0.05f)];
+
+	private static readonly Tone[] _clockPauseNotes = [new(1500f, 0f, 0.04f), new(1500f, 0.13f, 0.04f)];
+
+	/// <summary>The level's last attempt begins: two small notes down.</summary>
+	private static readonly Tone[] _finalAttemptNotes = [new(932.33f, 0f, 0.12f), new(739.99f, 0.13f, 0.25f)];
+
 	/// <summary>The choir's singers, each tuned a few cents off the note, so together they sound like a crowd.</summary>
 	private static readonly float[] _choirCents = [-14f, -5f, 5f, 13f];
 
@@ -535,6 +550,14 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _clockwork;
 
+	private FMOD.Sound _clockStart;
+
+	private FMOD.Sound _clockStop;
+
+	private FMOD.Sound _clockPause;
+
+	private FMOD.Sound _finalAttempt;
+
 	private FMOD.Sound _heart;
 
 	private FMOD.Sound _commonReveal;
@@ -639,6 +662,8 @@ public class HudSounds : IDisposable
 			[AthSound.LastTenSeconds] = LastTenSeconds,
 			[AthSound.LastMinute] = () => LastMinuteTick(true, 1f),
 			[AthSound.Heartbeat] = () => Heartbeat(1f),
+			[AthSound.FinalAttempt] = FinalAttempt,
+			[AthSound.ClockClick] = PreviewClicks,
 			[AthSound.MedalAlert] = Alert,
 			[AthSound.MedalMissed] = Missed,
 			[AthSound.TimeRunningLow] = LastSkip,
@@ -694,6 +719,10 @@ public class HudSounds : IDisposable
 		Release(_targetSkip);
 		Release(_clockLow);
 		Release(_clockwork);
+		Release(_clockStart);
+		Release(_clockStop);
+		Release(_clockPause);
+		Release(_finalAttempt);
 		Release(_heart);
 		Release(_lastSkip);
 		Release(_halfTime);
@@ -738,6 +767,10 @@ public class HudSounds : IDisposable
 		_targetSkip = default;
 		_clockLow = default;
 		_clockwork = default;
+		_clockStart = default;
+		_clockStop = default;
+		_clockPause = default;
+		_finalAttempt = default;
 		_heart = default;
 		_lastSkip = default;
 		_halfTime = default;
@@ -844,6 +877,31 @@ public class HudSounds : IDisposable
 		Make();
 		Play(AthSound.LastMinute, _clockwork, default, wholeSecond ? _secondTickPitch : _ownPitch,
 			wholeSecond ? volume : volume * _quarterTickShare, _now);
+	}
+
+	public void ClockStart()
+	{
+		Make();
+		Play(AthSound.ClockClick, _clockStart, default, _ownPitch, _clickVolume, _now);
+	}
+
+	public void ClockStop()
+	{
+		Make();
+		Play(AthSound.ClockClick, _clockStop, default, _ownPitch, _clickVolume, _now);
+	}
+
+	public void ClockPause()
+	{
+		Make();
+		Play(AthSound.ClockClick, _clockPause, default, _ownPitch, _clickVolume, _now);
+	}
+
+	/// <summary>A level's last attempt begins. A moment after the start, so its beep does not cover it.</summary>
+	public void FinalAttempt()
+	{
+		Make();
+		Play(AthSound.FinalAttempt, _finalAttempt, default, _ownPitch, _medalVolume, _afterStartSeconds);
 	}
 
 	/// <summary>One beat of the heart through overtime, louder as <paramref name="closeness" /> goes from 0 to 1, none left.</summary>
@@ -1166,6 +1224,14 @@ public class HudSounds : IDisposable
 		Play(AthSound.StartLights, _beep, _countdown, GoPitch(), _fullVolume, _lampGapSeconds * 2f);
 	}
 
+	/// <summary>All three clicks, one after the other: start, pause, stop.</summary>
+	private void PreviewClicks()
+	{
+		ClockStart();
+		Play(AthSound.ClockClick, _clockPause, default, _ownPitch, _clickVolume, _lampGapSeconds);
+		Play(AthSound.ClockClick, _clockStop, default, _ownPitch, _clickVolume, _lampGapSeconds * 2f);
+	}
+
 	private void Make()
 	{
 		if (_made)
@@ -1186,6 +1252,10 @@ public class HudSounds : IDisposable
 		_targetSkip = Clip(_targetSkipNotes);
 		_clockLow = Clip(_clockLowNotes);
 		_clockwork = Clip(_clockworkNotes);
+		_clockStart = Clip(_clockStartNotes);
+		_clockStop = Clip(_clockStopNotes);
+		_clockPause = Clip(_clockPauseNotes);
+		_finalAttempt = Clip(_finalAttemptNotes);
 		_heart = Clip(HeartWave());
 		_lastSkip = Clip(_lastSkipNotes);
 		_halfTime = Clip(_halfTimeNotes);

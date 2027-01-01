@@ -7,6 +7,8 @@ public enum AthSound
 	LastTenSeconds,
 	LastMinute,
 	Heartbeat,
+	FinalAttempt,
+	ClockClick,
 	MedalAlert,
 	MedalMissed,
 	TimeRunningLow,

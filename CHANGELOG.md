@@ -119,7 +119,12 @@ headings, lead with the big one, keep the internals out of it.
 - **Hold to start a duel** - Start Duel in the duel lobby is held now, like every other start.
 - **Continue ends the pause** - as the host of a multiplayer hunt, Continue in the pause menu lets the clock run again.
 - **Mouse pointer** - it stays while any screen of ATH is open, also with Where Is My Cursor.
-- **Finish screen** - a clean panel in ATH's own look instead of the game's big letters: your medal, your time among the target and the medal under it with the fastest on top, and which key comes next. With the consolation medal already taken it says so, and which medal is still missing. When the hunt is over the same panel says so, instead of the red text at the bottom.
+- **Finish screen** - right over the race instead of the game's big time and checkpoints: what this attempt brought, like NO MEDAL, GOLD UNLOCKED or UNCHANGED with the medal you have, your time, and how far you are off the target. A new medal says what it gets you, like skipping for free. Turn on Medal Times at the Finish under Stopwatch in the HUD Editor to see the medals' times too. The consolation medal is only there until you have it. When the hunt is over it says so in the same place, instead of the red text at the bottom.
+- **Attempt counter** - only the digits that change roll, and the number is orange instead of green and bigger. A level's last attempt rolls in like any other, as Attempt 3 of 3, and turns red. It is there before the first light and stays with the lights for a moment after the start.
+- **Final Attempt** - when a level's last attempt begins, the Hunt Bar says so, with a small warning sound.
+- **Clock clicks** - the hunt's clock clicks like a stopwatch when it starts, pauses or stops, each in its own way. Volume and switch are in the sound settings.
+- **Live ranking off** - the dark boxes behind it go too.
+- **No camera jerk** - at the finish and after a crash the camera looks at your driver right away, instead of past them for a moment. The game does that on its own, so this works without a hunt too.
 - **Stopwatch with Any Time** - where any finish earns the Consolation Skip, like in Sightreading, the row under the Stopwatch says Any Time instead of a huge number.
 - **Selected button** - in the race results and the pause menu a soft ring shows which button the controller is on, and its words no longer blink away.
 - **Name of the first medal** - the message under the clock shows who took it in bold and in their chat color.

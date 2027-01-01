@@ -6,48 +6,48 @@ using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
+using TMPro;
 using UnityEngine;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
-///     Judges a finish, or the end of the hunt without one: the best medal the level has by now, which one is still missing, the times with the fastest on top, and
-///     what the respawn key does next. The <see cref="FinishPanel" /> draws it in place of the game's own texts, which are
-///     blank meanwhile.
+///     Judges a finish, or the end of the hunt without one: your best medal on the level, whether this attempt unlocked it, and
+///     the time driven among the medals it was about. The <see cref="FinishPanel" /> draws it in place of the game's own time and
+///     checkpoints, which are blank meanwhile. The game's prompt says what the respawn key does next.
 /// </summary>
 public class FinishVerdict
 {
-	private const string _completed = "Level completed";
-
-	private const string _authorWord = "AUTHOR MEDAL";
-
-	private const string _goldWord = "GOLD MEDAL";
+	private const string _authorWord = "AUTHOR";
 
 	private const string _missWord = "NO MEDAL";
 
-	private const string _keepGoing = "Keep going!";
+	private const string _unlocked = "UNLOCKED";
 
-	private const string _owned = "You already have it";
+	private const string _unchanged = "UNCHANGED";
 
-	private const string _getNow = "Now get the";
+	private const string _runOverWord = "HUNT OVER";
 
-	private const string _skipUnlocked = "Consolation Skip unlocked";
+	private const string _forRecap = "Respawn for your recap";
 
-	private const string _skipReady = "Consolation Skip ready";
+	private const string _skipIsFree = "You can skip for free now.";
 
-	private const string _nextLevel = "to play the next level";
+	private const string _targetReached = "Target reached!";
 
-	private const string _tryAgain = "to try again";
+	private const string _grindOrSkip = "Target reached! Grind it or skip to the next level.";
 
-	private const string _seeRecap = "to see your recap";
+	private const string _nextLevel = "to play the next level!";
+
+	private const string _tryAgain = "to try again!";
+
+	private const string _seeRecap = "to see your recap!";
 
 	/// <summary>Without Autoskip a respawn only respawns; Skip in the pause menu is what moves on.</summary>
 	private const string _pauseThenSkip = "Pause, then Skip";
 
 	/// <summary>The same without the hunt's buttons in the pause menu.</summary>
-	private const string _runBarSkip = "Skip on the Hunt Bar";
-
-	private const string _runOverWord = "HUNT OVER";
+	private const string _huntBarSkip = "Skip on the Hunt Bar";
 
 	/// <summary>What the prompt calls the key when the game cannot name it.</summary>
 	private const string _unnamedKey = "Respawn";
@@ -55,26 +55,57 @@ public class FinishVerdict
 	/// <summary>What the game's labels hold meanwhile. The game takes an empty result for no result.</summary>
 	private const string _blank = " ";
 
+	/// <summary>How many frames the game's texts stay hidden while the finish is not judged yet. One that never is gets them back.</summary>
+	private const int _framesToJudge = 10;
+
 	private readonly BorrowedLabel _headline = new();
 
 	private readonly BorrowedLabel _prompt = new();
 
 	private readonly BorrowedLabel _times = new();
 
+	/// <summary>The frame the game's texts were hidden in.</summary>
+	private int _hiddenAt = -_framesToJudge;
+
 	/// <summary>The finish on the screen, or null without one.</summary>
 	public FinishView View { get; private set; }
 
 	public void Draw(ReadyToReset player, AthCtx ctx)
 	{
-		PlayerScreenPointer screen = player.screenPointer;
+		if (View == null)
+		{
+			Logger.LogDebug($"FinishVerdict: Judged {Time.frameCount - _hiddenAt} frames after the game's texts were hidden.");
+		}
 
-		_headline.Take(screen.resultTime);
-		_times.Take(screen.resultCheckpoints);
-		_prompt.Take(screen.resultPressAnythingToContinue);
-		_headline.Write(_blank);
-		_times.Write(_blank);
-		_prompt.Write(_blank);
-		View = Judge(ctx, KeyName(player));
+		Blank(player.screenPointer);
+		WritePrompt(player, ctx);
+		View = Judge(ctx, ctx.Settings.AutoskipFor(Plugin.Instance.MyConfig.Autoskip.Value));
+		ColorGaps(View, player.screenPointer);
+	}
+
+	/// <summary>Takes the game's place for a finish about to be judged. One that never is gets the game's time after all.</summary>
+	public void Take(PlayerScreenPointer screen, float time)
+	{
+		_hiddenAt = Time.frameCount;
+		Blank(screen);
+		_headline.Hold(TimeFormatter.FormatTime(time));
+	}
+
+	/// <summary>Takes the finish off the screen without bringing the game's texts back.</summary>
+	public void Dismiss()
+	{
+		View = null;
+	}
+
+	/// <summary>No finish to show. Texts just hidden stay so for a moment, as their finish may still be judged.</summary>
+	public void Rest()
+	{
+		if (Time.frameCount - _hiddenAt < _framesToJudge)
+		{
+			return;
+		}
+
+		Restore();
 	}
 
 	/// <summary>Gives every label back, and only puts the old text back where ATH's is still on it.</summary>
@@ -82,129 +113,37 @@ public class FinishVerdict
 	{
 		View = null;
 		_headline.GiveBack();
-		_times.GiveBack();
 		_prompt.GiveBack();
+		_times.GiveBack();
 	}
 
-	private static FinishView Judge(AthCtx ctx, string key)
+	private void Blank(PlayerScreenPointer screen)
 	{
-		FinishView view = new() { Rows = Times(ctx), Note = Note(ctx) };
-
-		Entitle(view, ctx);
-		Prompt(view, ctx, key);
-
-		return view;
+		_headline.Take(screen.resultTime);
+		_times.Take(screen.resultCheckpoints);
+		_headline.Write(_blank);
+		_times.Write(_blank);
 	}
 
-	/// <summary>The best medal the level has by now, new or not, and the one still missing. A hunt that is over says only that.</summary>
-	private static void Entitle(FinishView view, AthCtx ctx)
+	/// <summary>The game's own prompt, once it is up, with what comes next and the key in color.</summary>
+	private void WritePrompt(ReadyToReset player, AthCtx ctx)
 	{
-		HuntMedal goal = ctx.LevelRules.Goal;
+		TMP_Text label = player.screenPointer.resultPressAnythingToContinue;
 
-		if (ctx.IsOver)
-		{
-			Say(view, _runOverWord, Color.Style.Status.Alert, null, Color.Style.Text.Default);
-			return;
-		}
-
-		if (ctx.LastRunMedalStatus == LevelStatus.Target)
-		{
-			Award(view, goal, _completed, Color.Style.Status.Positive);
-			return;
-		}
-
-		if (ctx.CurrentLevel.TargetBeaten)
-		{
-			Award(view, goal, _owned, Color.Style.Text.Default);
-			return;
-		}
-
-		if (ctx.CurrentLevel.SecondAcquired)
-		{
-			Award(view, ctx.LevelRules.SkipMedal, $"{_getNow} {RunSettings.NameOf(goal)}", Color.Style.Text.Default);
-			return;
-		}
-
-		view.Picture = UiMedal.OhNo;
-		Say(view, _missWord, Color.Style.Status.Penalty, _keepGoing, Color.Style.Text.Default);
-	}
-
-	private static void Award(FinishView view, HuntMedal medal, string line, Color32 lineColor)
-	{
-		view.Picture = MedalArt.PictureOf(medal);
-		Say(view, MedalWord(medal), MedalColours.Of(medal), line, lineColor);
-	}
-
-	private static void Say(FinishView view, string title, Color32 titleColor, string line,
-		Color32 lineColor)
-	{
-		view.Title = title;
-		view.TitleColor = titleColor;
-		view.Line = line;
-		view.LineColor = lineColor;
-	}
-
-	/// <summary>The medal as the title shouts it: "AUTHOR MEDAL", "GOLD MEDAL", "APEX", "WORLD RECORD".</summary>
-	private static string MedalWord(HuntMedal medal)
-	{
-		return medal switch
-		{
-			HuntMedal.Author => _authorWord,
-			HuntMedal.Gold => _goldWord,
-			_ => RunSettings.NameOf(medal).ToUpperInvariant()
-		};
-	}
-
-	/// <summary>Your time among the target and the medal under it, the fastest on top. None when the hunt ended without a finish.</summary>
-	private static List<FinishRow> Times(AthCtx ctx)
-	{
-		double yours = ctx.LastRunTime;
-
-		if (yours < 0d)
-		{
-			return [];
-		}
-
-		List<FinishRow> rows = [new(null, yours, 0d)];
-
-		AddMedal(rows, ctx.LevelRules.Goal, ctx.CurrentLevel.TargetTime, yours);
-
-		if (ctx.LevelRules.HasSkipMedal)
-		{
-			AddMedal(rows, ctx.LevelRules.SkipMedal, ctx.CurrentLevel.SkipTime, yours);
-		}
-
-		return rows.OrderBy(row => row.Time).ToList();
-	}
-
-	/// <summary>Nothing for a medal without a time, like the record nobody has set yet.</summary>
-	private static void AddMedal(List<FinishRow> rows, HuntMedal medal, double time, double yours)
-	{
-		if (time <= 0d || time >= TimeFormatter.NoLimit)
+		if (string.IsNullOrEmpty(label.text))
 		{
 			return;
 		}
 
-		rows.Add(new FinishRow(medal, time, yours - time));
-	}
-
-	/// <summary>What the medal under the target is good for while the target is missing.</summary>
-	private static string Note(AthCtx ctx)
-	{
-		if (ctx.IsOver || ctx.Overtime || ctx.CurrentLevel.Status != LevelStatus.Second)
-		{
-			return null;
-		}
-
-		return ctx.LastRunMedalStatus == LevelStatus.Second && ctx.LastRunMedalWasNew ? _skipUnlocked : _skipReady;
+		_prompt.Take(label);
+		_prompt.Write(Prompt(ctx, KeyName(player)));
 	}
 
 	/// <summary>
-	///     What the respawn key does now: the recap once overtime is spent, the next level once the author time is
-	///     taken, another go otherwise. After an author time without Autoskip a press only respawns, so the
-	///     prompt points to Skip in the pause menu or on the Hunt Bar - except in overtime, where a respawn ends the run.
+	///     After the target without Autoskip a press only respawns, so the prompt points to Skip - except in overtime, where a
+	///     respawn ends the hunt.
 	/// </summary>
-	private static void Prompt(FinishView view, AthCtx ctx, string key)
+	private static string Prompt(AthCtx ctx, string key)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 		bool respawns = ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime || ctx.LobbyMovesOn
@@ -212,12 +151,10 @@ public class FinishVerdict
 
 		if (respawns)
 		{
-			view.Key = key;
-			view.Next = Action(ctx);
-			return;
+			return $"Press <color={Color.ToHex(Color.HudStyle.Text.Key)}>{key}</color> {Action(ctx)}";
 		}
 
-		view.Next = $"{(config.PauseMenuHuntButtons.Value ? _pauseThenSkip : _runBarSkip)} {Action(ctx)}";
+		return $"{(config.PauseMenuHuntButtons.Value ? _pauseThenSkip : _huntBarSkip)} {Action(ctx)}";
 	}
 
 	/// <summary>In a Community Medal Hunt the lobby moves on, so a respawn is always another go - until the hunt is over.</summary>
@@ -249,5 +186,152 @@ public class FinishVerdict
 		string name = car.ResetAction.GetLocalizedName();
 
 		return string.IsNullOrEmpty(name) ? _unnamedKey : name;
+	}
+
+	private static void ColorGaps(FinishView view, PlayerScreenPointer screen)
+	{
+		GameSettingsScriptableObject settings = PlayerManager.Instance.instellingen.Settings;
+
+		view.Ahead = screen.splitTimeColor_Good;
+		view.Behind = screen.splitTimeColor_Bad;
+
+		if (!settings.SPLITS_useCustomColor)
+		{
+			return;
+		}
+
+		view.Ahead = Color.HSVToRGB(settings.SPLITS_goodColorH, settings.SPLITS_goodColorS, settings.SPLITS_goodColorV);
+		view.Behind = Color.HSVToRGB(settings.SPLITS_badColorH, settings.SPLITS_badColorS, settings.SPLITS_badColorV);
+	}
+
+	private static FinishView Judge(AthCtx ctx, AutoskipMode autoskip)
+	{
+		FinishView view = new()
+		{
+			Rows = Times(ctx), Attempt = ctx.IsOver ? 0 : ctx.CurrentLevel.Attempt, AttemptLimit = ctx.LevelRules.AttemptLimit
+		};
+
+		Entitle(view, ctx);
+		view.Line = LineOf(ctx, autoskip);
+
+		return view;
+	}
+
+	/// <summary>What the finish lets you do now, or null when it changed nothing. A hunt that is over says where its recap is.</summary>
+	private static string LineOf(AthCtx ctx, AutoskipMode autoskip)
+	{
+		if (ctx.IsOver)
+		{
+			return _forRecap;
+		}
+
+		bool stays = !ctx.Overtime && !ctx.HasReachedEnd;
+
+		if (ctx.LastRunMedalStatus == LevelStatus.Target)
+		{
+			return stays && !ctx.LobbyMovesOn && autoskip != AutoskipMode.OnSuccess ? _grindOrSkip : _targetReached;
+		}
+
+		bool skipsHadPrice = ctx.Settings.SkipsCost || ctx.Settings.LifeCount > 0;
+		bool unlocked = ctx.LastRunMedalStatus == LevelStatus.Second && ctx.LastRunMedalWasNew;
+
+		return stays && skipsHadPrice && unlocked ? _skipIsFree : null;
+	}
+
+	/// <summary>What the attempt brought, beside your best medal on the level.</summary>
+	private static void Entitle(FinishView view, AthCtx ctx)
+	{
+		if (ctx.IsOver)
+		{
+			Say(view, _runOverWord, Color.HudStyle.Status.Alert);
+			return;
+		}
+
+		HuntMedal? best = BestMedal(ctx);
+
+		if (best == null)
+		{
+			view.Picture = UiMedal.OhNo;
+			Say(view, _missWord, Color.HudStyle.Status.Bad);
+			return;
+		}
+
+		view.Picture = MedalArt.PictureOf(best.Value);
+
+		if (ctx.LastRunMedalWasNew)
+		{
+			Say(view, $"{MedalWord(best.Value)} {_unlocked}", MedalColours.OverRace(best.Value));
+			return;
+		}
+
+		Say(view, _unchanged, Color.HudStyle.Text.Strong);
+	}
+
+	/// <summary>The target or the medal under it, whichever your own runs took, or null. What a teammate took does not count.</summary>
+	private static HuntMedal? BestMedal(AthCtx ctx)
+	{
+		Level level = ctx.CurrentLevel;
+
+		if (level.BestReaches(level.TargetTime))
+		{
+			return ctx.LevelRules.Goal;
+		}
+
+		return ctx.LevelRules.HasSkipMedal && level.BestReaches(level.SkipTime) ? ctx.LevelRules.SkipMedal : null;
+	}
+
+	private static void Say(FinishView view, string title, Color32 color)
+	{
+		view.Title = title;
+		view.TitleColor = color;
+	}
+
+	/// <summary>The medal as the title shouts it: "AUTHOR", "GOLD", "APEX", "WORLD RECORD".</summary>
+	private static string MedalWord(HuntMedal medal)
+	{
+		return medal == HuntMedal.Author ? _authorWord : RunSettings.NameOf(medal).ToUpperInvariant();
+	}
+
+	/// <summary>
+	///     Your time beside the target, and beside the medal under it until that is unlocked. None when the hunt ended without a
+	///     finish.
+	/// </summary>
+	private static List<FinishRow> Times(AthCtx ctx)
+	{
+		double yours = ctx.LastRunTime;
+
+		if (yours < 0d)
+		{
+			return [];
+		}
+
+		List<FinishRow> rows = [new(null, yours, 0d, false)];
+
+		AddMedal(rows, ctx.LevelRules.Goal, ctx.CurrentLevel.TargetTime, yours, ctx.LastRunMedalStatus == LevelStatus.Target);
+
+		if (ctx.LevelRules.HasSkipMedal && HuntsSkipMedal(ctx))
+		{
+			AddMedal(rows, ctx.LevelRules.SkipMedal, ctx.CurrentLevel.SkipTime, yours,
+				ctx.LastRunMedalStatus == LevelStatus.Second);
+		}
+
+		return rows.OrderBy(row => row.Time).ToList();
+	}
+
+	/// <summary>Whether this attempt could still unlock the medal under the target, or just did.</summary>
+	private static bool HuntsSkipMedal(AthCtx ctx)
+	{
+		return BestMedal(ctx) == null || (ctx.LastRunMedalStatus == LevelStatus.Second && ctx.LastRunMedalWasNew);
+	}
+
+	/// <summary>Nothing for a medal without a time, like the record nobody has set yet.</summary>
+	private static void AddMedal(List<FinishRow> rows, HuntMedal medal, double time, double yours, bool reached)
+	{
+		if (time <= 0d || time >= TimeFormatter.NoLimit)
+		{
+			return;
+		}
+
+		rows.Add(new FinishRow(medal, time, yours - time, reached));
 	}
 }

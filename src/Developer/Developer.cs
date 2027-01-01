@@ -32,7 +32,7 @@ public static class Developer
 
 	private static bool _showNetworkLog;
 
-	private static bool _testLevels;
+	private static bool _testLevels = true;
 
 	/// <summary>Whether this is a Debug build. The releases and betas on mod.io are not, so they have no Devmode at all.</summary>
 	public static bool IsDevBuild =>
@@ -87,12 +87,15 @@ public static class Developer
 		set => _showNetworkLog = value;
 	}
 
-	/// <summary>Random hunts only draw the levels of <see cref="TestHunts" /> while Devmode is on, until the game restarts.</summary>
+	/// <summary>Random hunts only draw the levels of <see cref="TestHunts" /> while Devmode is on. Every start turns it on again.</summary>
 	public static bool TestLevels
 	{
 		get => On && _testLevels;
 		set => _testLevels = value;
 	}
+
+	/// <summary>How many attempts a level of a test hunt gives, or 0 for the gamemode's own rule. Kept between starts.</summary>
+	public static int TestAttempts => _state.TestAttempts;
 
 	/// <summary>The trophy that window looks at.</summary>
 	public static TrophyKind DebuggedTrophy { get; set; } = TrophyCatalog.Collectible[0];
@@ -125,6 +128,12 @@ public static class Developer
 	public static void SetLockControls(bool locked)
 	{
 		_state.LockControls = locked;
+		Save();
+	}
+
+	public static void SetTestAttempts(int attempts)
+	{
+		_state.TestAttempts = attempts;
 		Save();
 	}
 

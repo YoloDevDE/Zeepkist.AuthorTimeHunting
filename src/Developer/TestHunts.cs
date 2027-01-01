@@ -57,6 +57,7 @@ public static class TestHunts
 		services.CloseMenus();
 		services.Gamemodes.Pick(services.Gamemodes.Resolve(gamemode));
 		Shorten(services.Gamemodes.Setup);
+		LimitAttempts(services.Gamemodes.Setup);
 		Logger.LogInfo($"TestHunts: Starting a test hunt of {gamemode}.");
 		PlayPage.Start();
 	}
@@ -83,5 +84,15 @@ public static class TestHunts
 	{
 		settings.DurationMs = Math.Min(settings.DurationMs, _mostMs);
 		settings.PenaltyTimeMs = Math.Min(settings.PenaltyTimeMs, _mostPenaltyMs);
+	}
+
+	private static void LimitAttempts(RunSettings settings)
+	{
+		if (Developer.TestAttempts == 0)
+		{
+			return;
+		}
+
+		settings.AttemptsPerLevel = Developer.TestAttempts;
 	}
 }

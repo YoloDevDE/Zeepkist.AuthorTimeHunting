@@ -489,6 +489,7 @@ public class AthCtx
 	public void RecordFinish(float time)
 	{
 		LevelStatus previousStatus = CurrentLevel.Status;
+		LevelStatus ownStatus = OwnStatus();
 		bool hadBonus = CurrentLevel.HasBonus;
 		HuntMedal? before = RelevantMedal();
 
@@ -501,7 +502,7 @@ public class AthCtx
 
 		LastRunTime = time;
 		LastRunMedalStatus = runMedalStatus;
-		LastRunMedalWasNew = MedalRank(runMedalStatus) > MedalRank(previousStatus);
+		LastRunMedalWasNew = MedalRank(runMedalStatus) > MedalRank(ownStatus);
 		NoteClockAtTarget(previousStatus);
 		Logger.LogInfo($"AthCtx: Finished '{CurrentLevel.Name}' in {TimeFormatter.FormatTime(time)} on attempt "
 		               + $"{CurrentLevel.Attempt}: {runMedalStatus}{(LastRunMedalWasNew ? " (new)" : "")}. {ClockText()}.");
@@ -522,8 +523,7 @@ public class AthCtx
 	private HuntMedal? RelevantMedal()
 	{
 		List<HuntMedal> taken = [];
-		float best = CurrentLevel.PersonalBestTime;
-		LevelStatus status = best >= 0f ? CurrentLevel.MedalFor(best) : LevelStatus.Unknown;
+		LevelStatus status = OwnStatus();
 
 		if (status == LevelStatus.Target)
 		{
@@ -541,6 +541,14 @@ public class AthCtx
 		}
 
 		return taken.OrderBy(RunSettings.LadderIndex).Select(medal => (HuntMedal?)medal).FirstOrDefault();
+	}
+
+	/// <summary>The medal the player's own runs took on this level. Its status also counts what a teammate took.</summary>
+	private LevelStatus OwnStatus()
+	{
+		float best = CurrentLevel.PersonalBestTime;
+
+		return best >= 0f ? CurrentLevel.MedalFor(best) : LevelStatus.Unknown;
 	}
 
 	public void StartBreak()

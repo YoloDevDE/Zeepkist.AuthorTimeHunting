@@ -231,13 +231,14 @@ public static class HudWindowEditor
 		return [config.ThemeOverride, config.Theme, .. windows];
 	}
 
-	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch and size.</summary>
+	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch, its size and what the finish shows.</summary>
 	private static void DrawStopwatch(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		Check(gui, "Show", config.ShowStopwatch);
 		DrawScale(gui, HudTarget.Stopwatch);
+		Check(gui, "Medal Times at the Finish", config.ShowFinishTimes);
 	}
 
 	/// <summary>The attempt, the start lights and their beep, each with its switch. Without the lights there is no beep.</summary>
@@ -363,7 +364,7 @@ public static class HudWindowEditor
 			return
 			[
 				config.ShowStopwatch, config.StopwatchOffsetX, config.StopwatchOffsetY, config.StopwatchScale,
-				config.StopwatchFont, config.StopwatchWidth, config.StopwatchHeight
+				config.StopwatchFont, config.StopwatchWidth, config.StopwatchHeight, config.ShowFinishTimes
 			];
 		}
 

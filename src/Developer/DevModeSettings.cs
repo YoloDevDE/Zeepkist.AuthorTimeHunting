@@ -29,7 +29,14 @@ public static class DevModeSettings
 	                                        + "what is met of it.";
 
 	private const string _testLevelsHint = "Every random hunt you start draws ATH All Test first, then only short, easy levels. "
-	                                       + "Such a hunt stays out of the real history. It lasts until the game restarts.";
+	                                       + "Such a hunt stays out of the real history. On again after every restart.";
+
+	private const string _testAttemptsHint = "The test hunts below give every level this many attempts, whatever their gamemode "
+	                                         + "says. Not in multiplayer.";
+
+	private const int _firstTestAttempts = 3;
+
+	private const int _mostTestAttempts = 99;
 
 	private const int _testColumns = 2;
 
@@ -135,11 +142,39 @@ public static class DevModeSettings
 		}
 
 		Developer.TestLevels = UiFields.Switch(gui, "Test Levels", Developer.TestLevels, _testLevelsHint);
+		DrawTestAttempts(gui);
 
 		for (int first = 0; first < TestHunts.Gamemodes.Count; first += _testColumns)
 		{
 			DrawTestRow(gui, first, IsFree() && !unfinished);
 		}
+	}
+
+	/// <summary>The switch for an attempt limit, and how many once it is on.</summary>
+	private static void DrawTestAttempts(ImGui gui)
+	{
+		int attempts = Developer.TestAttempts;
+		bool limited = UiFields.Switch(gui, "Attempt Limit", attempts > 0, _testAttemptsHint);
+
+		if (limited != attempts > 0)
+		{
+			Developer.SetTestAttempts(limited ? _firstTestAttempts : 0);
+			return;
+		}
+
+		if (!limited)
+		{
+			return;
+		}
+
+		int wanted = UiFields.Number(gui, "Attempts per Level", attempts, 1, 1, _mostTestAttempts, "", _testAttemptsHint);
+
+		if (wanted == attempts)
+		{
+			return;
+		}
+
+		Developer.SetTestAttempts(wanted);
 	}
 
 	private static void DrawTestRow(ImGui gui, int first, bool free)
