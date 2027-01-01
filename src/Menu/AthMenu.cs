@@ -58,6 +58,14 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>How much of the menu's width the rail of pages takes.</summary>
 	private const float _railShare = 0.17f;
 
+	/// <summary>What stands between two steps of the path over a page, and how big the path is.</summary>
+	private const string _pathStep = "  /  ";
+
+	private const float _pathSize = 1.15f;
+
+	/// <summary>How big the X at the top right is, in buttons.</summary>
+	private const float _crossSize = 1.3f;
+
 	/// <summary>How tall a row of the rail is, in rows.</summary>
 	private const float _railRows = 1.6f;
 
@@ -90,7 +98,7 @@ public class AthMenu : IZeepGUIDrawer
 	private static readonly AthMenuPage[] _runRailPages =
 	[
 		AthMenuPage.Root, AthMenuPage.History, AthMenuPage.Trophies, AthMenuPage.HudEditor, AthMenuPage.Settings,
-		AthMenuPage.Credits
+		AthMenuPage.Credits, AthMenuPage.Exit
 	];
 
 	private readonly AthImage _background;
@@ -157,6 +165,7 @@ public class AthMenu : IZeepGUIDrawer
 				_entered = false;
 				_picked = false;
 				_play.Reset();
+				_opening.Restart();
 				UiFocus.Reset();
 				Plugin.Instance.Services.LevelSummary.Hide();
 				Plugin.Instance.Services.Health.Refresh();
@@ -164,6 +173,10 @@ public class AthMenu : IZeepGUIDrawer
 			}
 		}
 	}
+
+	public PlayPage Play => _play;
+
+	public SettingsPage Settings => _settings;
 
 	/// <summary>A page under a page: the setup, the playlists or a recap. Back leads up to the page it came from.</summary>
 	private bool Deep => _page == AthMenuPage.Recap || (_page == AthMenuPage.Play && _play.CanGoBack);
@@ -175,13 +188,6 @@ public class AthMenu : IZeepGUIDrawer
 
 		if (!Visible || Plugin.Instance.Services.Recap.CoversMenu || Plugin.Instance.Services.ResumePrompt.Visible)
 		{
-			return;
-		}
-
-		if (Input.GetKeyDown(KeyCode.Escape))
-		{
-			StepBack();
-
 			return;
 		}
 
@@ -226,6 +232,20 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		Visible = true;
 		_page = AthMenuPage.Play;
+		Enter();
+	}
+
+	/// <summary>Opens the menu on the page, or only on the card that describes its row.</summary>
+	public void Show(AthMenuPage page, bool entered)
+	{
+		Visible = true;
+		Open(page);
+
+		if (!entered)
+		{
+			return;
+		}
+
 		Enter();
 	}
 
@@ -341,6 +361,7 @@ public class AthMenu : IZeepGUIDrawer
 			DrawHeader(gui, screen);
 			DrawRail(gui, screen);
 			DrawPageClipped(gui, screen);
+			DrawCross(gui, screen);
 			PlayerBar.Draw(gui, Bar(gui, screen), true);
 			UiScroll.Wheel(gui, screen);
 			UiScroll.Stick(gui);
@@ -353,12 +374,14 @@ public class AthMenu : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>B steps back, like Escape.</summary>
+	/// <summary>B and Escape step back. Escape lets go of a text field or a slider first.</summary>
 	private void Cancel(ImGui gui, ImRect screen)
 	{
 		LeaveByRail(gui, screen);
 
-		if (!UiFocus.Cancelled)
+		bool escape = Input.GetKeyDown(KeyCode.Escape) && !UiFields.TakesEscape;
+
+		if ((!UiFocus.Cancelled && !escape) || UiFocus.Drop(gui))
 		{
 			return;
 		}
@@ -432,7 +455,45 @@ public class AthMenu : IZeepGUIDrawer
 		UiText.Draw(gui, _title, Color.Zeepkist.Medal.AuthorText, title, text * _titleSize, 0f);
 		DrawByline(gui, title, text);
 		UiText.Left(gui, $"Version {MyPluginInfo.PLUGIN_VERSION}", Color.Style.Text.Muted, crumb);
+		DrawPath(gui, new ImRect(Page(gui, screen).X, crumb.Y, header.Right - Page(gui, screen).X, crumb.H));
 		DrawMenuBarWarning(gui, warning, text);
+	}
+
+	/// <summary>Where the open page is, over it: "Play / Create Gamemode", the page itself the brightest.</summary>
+	private void DrawPath(ImGui gui, ImRect rect)
+	{
+		if (!_entered)
+		{
+			return;
+		}
+
+		float size = gui.Style.Layout.TextSize * _pathSize;
+		string path = Breadcrumb();
+		int last = path.LastIndexOf(_pathStep, StringComparison.Ordinal);
+		string above = last < 0 ? "" : path.Substring(0, last + _pathStep.Length);
+		float x = UiText.Run(gui, above, Color.Style.Text.Muted, rect, rect.X, size);
+
+		UiText.Run(gui, path.Substring(above.Length), Color.Style.Text.Strong, rect, x, size);
+	}
+
+	/// <summary>Closes the menu from the top right corner. Only for the mouse: the controller has B.</summary>
+	private void DrawCross(ImGui gui, ImRect screen)
+	{
+		if (UiFocus.PadInUse)
+		{
+			return;
+		}
+
+		ImRect header = Header(gui, screen);
+		float size = UiMetrics.ButtonHeight(gui) * _crossSize;
+
+		if (!UiWidgets.GlyphButton(gui, new ImRect(header.Right - size, header.Top - size, size, size), UiIcon.Cross,
+			    Color.Style.Status.Bad, true))
+		{
+			return;
+		}
+
+		Close();
 	}
 
 	/// <summary>
@@ -492,7 +553,7 @@ public class AthMenu : IZeepGUIDrawer
 		{
 			AthMenuPage.Play => PlayBreadcrumb(),
 			AthMenuPage.History => "History",
-			AthMenuPage.Recap => "History  /  Hunt Recap",
+			AthMenuPage.Recap => $"History{_pathStep}Hunt Recap",
 			AthMenuPage.Settings => "Settings",
 			_ => RailLabel(_page)
 		};
@@ -502,10 +563,10 @@ public class AthMenu : IZeepGUIDrawer
 	{
 		if (_play.PickingPlaylist)
 		{
-			return "Play  /  Pick Your Levels";
+			return $"Play{_pathStep}Pick Your Levels";
 		}
 
-		return _play.Customizing ? "Play  /  Create Gamemode" : "Play";
+		return _play.Customizing ? $"Play{_pathStep}Create Gamemode" : "Play";
 	}
 
 	private static string RootLabel()
@@ -653,7 +714,7 @@ public class AthMenu : IZeepGUIDrawer
 			AthMenuPage.HudEditor => "HUD Editor",
 			AthMenuPage.Settings => "Settings",
 			AthMenuPage.Credits => "Credits",
-			AthMenuPage.Exit => "Exit Menu",
+			AthMenuPage.Exit => "Close ATH Menu",
 			_ => RootLabel()
 		};
 	}
@@ -768,7 +829,7 @@ public class AthMenu : IZeepGUIDrawer
 		return _page == AthMenuPage.Recap ? AthMenuPage.History : _page;
 	}
 
-	/// <summary>Whether right on the row enters its page. Exit Menu closes and Quickstart starts a hunt, so they wait for A.</summary>
+	/// <summary>Whether right on the row enters its page. Close ATH Menu closes it and Quickstart starts a hunt, so they wait for A.</summary>
 	private static bool LeadsOn(AthMenuPage page)
 	{
 		return page switch
@@ -809,13 +870,18 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
-		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, $"Hold {RailLabel(page)} to start it",
+		if (!UiHold.Track(gui, rect, id, state == CardState.Pressed, HoldHint(page),
 			    UiHold.StartSeconds))
 		{
 			return;
 		}
 
 		AfterSaving(HeldAction(page));
+	}
+
+	private static string HoldHint(AthMenuPage page)
+	{
+		return $"Hold {RailLabel(page)} to {(page == AthMenuPage.HudEditor ? "open" : "start")} it";
 	}
 
 	/// <summary>What a row does once held.</summary>
@@ -835,7 +901,7 @@ public class AthMenu : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     A click or A on a row of the rail: Exit Menu closes, Quickstart and HUD Editor wait for their hold, every
+	///     A click or A on a row of the rail: Close ATH Menu closes it, Quickstart and HUD Editor wait for their hold, every
 	///     other row enters its page.
 	/// </summary>
 	private void Press(AthMenuPage page)
@@ -1013,7 +1079,7 @@ public class AthMenu : IZeepGUIDrawer
 				_trophies.Draw(gui);
 				return;
 			case AthMenuPage.Settings:
-				DrawSettings(gui);
+				_settings.Draw(gui);
 				return;
 			case AthMenuPage.Credits:
 				CreditsPage.Draw(gui);
@@ -1038,8 +1104,6 @@ public class AthMenu : IZeepGUIDrawer
 		}
 
 		float height = gui.GetRowHeight() * _runTileRows;
-
-		ControlPanel.ResumeRow(gui, run, view);
 
 		ImRect row = UiMetrics.CardRow(gui, height);
 
@@ -1095,17 +1159,6 @@ public class AthMenu : IZeepGUIDrawer
 		}
 
 		Visible = false;
-	}
-
-	private void DrawSettings(ImGui gui)
-	{
-		if (!_settings.Draw(gui))
-		{
-			return;
-		}
-
-		Open(AthMenuPage.History);
-		Enter();
 	}
 
 	private void Start()

@@ -214,7 +214,7 @@ public class LobbySummary
 
 		UiText.Right(gui, have, Color.Style.Text.Default, new ImRect(target.Center.x, target.Y, target.W * 0.5f, target.H),
 			text);
-		UiText.Draw(gui, $"{view.TargetName}  {view.TargetTime}", Color.Zeepkist.Medal.AuthorText,
+		UiText.Draw(gui, $"{view.TargetName}  {view.TargetTime}", MedalColours.Of(view.Goal),
 			new ImRect(target.X, target.Y, target.W * 0.5f, target.H), text * 1.1f, 0f);
 	}
 
@@ -228,7 +228,7 @@ public class LobbySummary
 
 		int left = view.FreeSkips.Value;
 		string words = $"{left}/{view.AllFreeSkips} free skips";
-		Color32 colour = left == 0 ? Color.Style.Text.Muted : Color.Style.Status.FreeSkip;
+		Color32 colour = left == 0 ? Color.Style.Text.Muted : Color.Style.Skip.Free;
 		float icon = row.H * 0.9f;
 		float width = UiText.Width(gui, words, text);
 

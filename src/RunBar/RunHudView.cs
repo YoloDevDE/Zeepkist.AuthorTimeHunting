@@ -99,6 +99,11 @@ public class RunHudView
 	/// <summary>Whether <see cref="TimeLeft" /> is how long the hunt that is over stays until it closes by itself.</summary>
 	public bool Closes { get; private set; }
 
+	/// <summary>Whether the recap of the hunt that is over waits for the attempt on the track, and the seconds once it counts down.</summary>
+	public bool AwaitsRecap { get; private set; }
+
+	public int? RecapIn { get; private set; }
+
 	/// <summary>Whether the hour is actually being spent right now, which is what the live dot says.</summary>
 	public bool Running { get; private set; }
 
@@ -143,6 +148,16 @@ public class RunHudView
 				return "HUNT CLOSING";
 			}
 
+			if (RecapIn != null)
+			{
+				return $"RECAP IN {RecapIn}";
+			}
+
+			if (AwaitsRecap)
+			{
+				return "HUNT OVER";
+			}
+
 			return CountsOvertime && !Over ? "OVERTIME" : null;
 		}
 	}
@@ -151,12 +166,12 @@ public class RunHudView
 	{
 		get
 		{
-			if (Closes)
+			if (Closes || AwaitsRecap)
 			{
 				return Color.Style.Text.Strong;
 			}
 
-			return SnipeLeft == null ? Color.Style.Status.Overtime : Color.Style.Status.Alert;
+			return SnipeLeft == null ? Color.Style.Clock.Overtime : Color.Style.Status.Alert;
 		}
 	}
 
@@ -296,7 +311,7 @@ public class RunHudView
 			AllFreeSkips = ctx.Settings.FreeSkips,
 			NextSkip = NextSkipLabel(skip, PenaltyMsOf(level, ctx.PenaltyTimeInMilliseconds), ctx.IsOver),
 			NextSkipKind = skip,
-			SkipCostColour = SkipTypeColour(skip),
+			SkipCostColour = SkipTypeColour(skip, ctx.LevelRules.Goal, ctx.LevelRules.SkipMedal),
 			Warning = WarningOf(ctx),
 			Attempts = ctx.LevelRules.AttemptsText(level.Attempt),
 			LevelDuration = LevelTimeOf(ctx, level),
@@ -373,7 +388,7 @@ public class RunHudView
 			Penalties = message.Penalties,
 			NextSkip = NextSkipLabel(skip, PenaltyMsOf(level, message.PenaltyMs), message.IsOver),
 			NextSkipKind = skip,
-			SkipCostColour = SkipTypeColour(skip),
+			SkipCostColour = SkipTypeColour(skip, ctx.Settings.Goal, ctx.Settings.SkipMedal),
 			Warning = CommunityWarning(message, clock, snipe),
 			Attempts = ctx.LevelRules.AttemptsText(level.Attempt),
 			LevelDuration = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds),
@@ -445,7 +460,7 @@ public class RunHudView
 			AllFreeSkips = 1,
 			NextSkip = NextSkipLabel(SkipKind.FreeSkip, 0, false),
 			NextSkipKind = SkipKind.FreeSkip,
-			SkipCostColour = SkipTypeColour(SkipKind.FreeSkip),
+			SkipCostColour = Color.Style.Skip.Free,
 			Attempts = "1",
 			LevelDuration = _placeholder,
 			LevelName = _placeholder,
@@ -513,12 +528,12 @@ public class RunHudView
 		{
 			Overtime = true;
 			CountsOvertime = true;
-			Warn(RunWarning.Overtime, clockMs, Color.Style.Status.Overtime);
+			Warn(RunWarning.Overtime, clockMs, Color.Style.Clock.Overtime);
 			EndRunOnSkip();
 			return;
 		}
 
-		Color32 dimmed = Paused ? Color.Style.Text.Muted : Color.Style.Status.Positive;
+		Color32 dimmed = Paused ? Color.Style.Text.Muted : Color.Style.Clock.Running;
 
 		Warn(RunWarning.None, clockMs, dimmed);
 
@@ -526,7 +541,7 @@ public class RunHudView
 		{
 			RunWarning warning = clockMs <= _finalSeconds * 1000d ? RunWarning.FinalSeconds : RunWarning.EndsRun;
 
-			Warn(warning, clockMs, Paused ? dimmed : Color.Style.Status.Danger);
+			Warn(warning, clockMs, Paused ? dimmed : Color.Style.Clock.Critical);
 			EndRunOnSkip();
 			return;
 		}
@@ -536,7 +551,7 @@ public class RunHudView
 			return;
 		}
 
-		Warn(RunWarning.ShortTime, clockMs, Paused ? dimmed : Color.Style.Status.Warning);
+		Warn(RunWarning.ShortTime, clockMs, Paused ? dimmed : Color.Style.Clock.Low);
 	}
 
 	private void Warn(RunWarning warning, int timeLeftMs, Color32 colour)
@@ -563,9 +578,12 @@ public class RunHudView
 		SkipCostColour = Color.Style.Status.Positive;
 	}
 
-	/// <summary>A hunt that is over shows when it closes by itself in place of its clock.</summary>
+	/// <summary>A hunt that is over shows when its recap comes, and then when it closes by itself in place of its clock.</summary>
 	private void CountClosing(AthCtx ctx)
 	{
+		AwaitsRecap = ctx.AwaitsRecap;
+		RecapIn = ctx.RecapIn;
+
 		if (ctx.ClosesIn == null)
 		{
 			return;
@@ -582,7 +600,7 @@ public class RunHudView
 	{
 		NextSkipKind = SkipKind.EndsRun;
 		NextSkip = NextSkipLabel(SkipKind.EndsRun, 0, false);
-		SkipCostColour = SkipTypeColour(SkipKind.EndsRun);
+		SkipCostColour = Color.Style.Skip.EndsHunt;
 	}
 
 	/// <summary>The free skips the lobby has left, or null in a hunt that never had any.</summary>
@@ -671,14 +689,14 @@ public class RunHudView
 		bool current = ReferenceEquals(level, ctx.CurrentLevel) && !ctx.IsOver;
 		double played = level.LevelBroken && !current ? 0d : level.GetPlayDuration().TotalMilliseconds;
 
-		Add(segments, budget, played, SegmentColour(level, ctx.CurrentLevel, liveColour));
+		Add(segments, budget, played, SegmentColour(level, ctx.CurrentLevel, liveColour, ctx.Settings.SkipMedal));
 
 		if (level.Status != LevelStatus.Failed || current)
 		{
 			return;
 		}
 
-		Add(segments, budget, ctx.PenaltyOf(level), Color.Style.Status.Danger);
+		Add(segments, budget, ctx.PenaltyOf(level), Color.Style.Skip.Penalty);
 	}
 
 	private static float MinuteOf(double budget)
@@ -700,7 +718,7 @@ public class RunHudView
 	///     What a level was worth, except for the one being driven - that one is still worth
 	///     whatever the clock says, so it carries the clock's own colour and reddens with it.
 	/// </summary>
-	private static Color32 SegmentColour(Level level, Level current, Color32 liveColour)
+	private static Color32 SegmentColour(Level level, Level current, Color32 liveColour, HuntMedal skipMedal)
 	{
 		if (ReferenceEquals(level, current))
 		{
@@ -709,10 +727,10 @@ public class RunHudView
 
 		return level.Status switch
 		{
-			LevelStatus.Target => Color.Zeepkist.Medal.Author,
-			LevelStatus.Second => Color.Zeepkist.Medal.Gold,
-			LevelStatus.Free => Color.Style.Status.FreeSkip,
-			LevelStatus.Failed => Color.Style.Status.Penalty,
+			LevelStatus.Target => MedalColours.Filled(level.Goal),
+			LevelStatus.Second => MedalColours.Filled(skipMedal),
+			LevelStatus.Free => Color.Style.Skip.Free,
+			LevelStatus.Failed => Color.Style.Skip.Penalty,
 			_ => Color.Style.Text.Muted
 		};
 	}
@@ -721,12 +739,12 @@ public class RunHudView
 	{
 		if (ctx.IsOver)
 		{
-			return Color.Style.Status.Danger;
+			return Color.Style.Clock.Critical;
 		}
 
 		if (ctx.OnFinalLevel)
 		{
-			return Color.Style.Status.Overtime;
+			return Color.Style.Clock.Overtime;
 		}
 
 		if (!running)
@@ -736,10 +754,10 @@ public class RunHudView
 
 		if (ctx.IsTimeRunningLow || (ctx.CountsLevelDown && ctx.LevelClock.RunsLow))
 		{
-			return Color.Style.Status.Danger;
+			return Color.Style.Clock.Critical;
 		}
 
-		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Status.Warning : Color.Style.Status.Positive;
+		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Clock.Low : Color.Style.Clock.Running;
 	}
 
 	/// <summary>How close the run is to its end, the first reason that holds. A run that is over warns of nothing.</summary>
@@ -846,12 +864,12 @@ public class RunHudView
 	{
 		if (message.IsOver)
 		{
-			return Color.Style.Status.Danger;
+			return Color.Style.Clock.Critical;
 		}
 
 		if (message.Overtime)
 		{
-			return Color.Style.Status.Overtime;
+			return Color.Style.Clock.Overtime;
 		}
 
 		if (!running)
@@ -861,7 +879,7 @@ public class RunHudView
 
 		bool low = !message.CountsUp && clock.TotalSeconds < _lowSeconds;
 
-		return low ? Color.Style.Status.Danger : Color.Style.Status.Positive;
+		return low ? Color.Style.Clock.Critical : Color.Style.Clock.Running;
 	}
 
 	private static RunWarning CommunityWarning(CommunityMessage message, TimeSpan clock, TimeSpan? snipe)
@@ -886,16 +904,16 @@ public class RunHudView
 		return final ? RunWarning.FinalSeconds : RunWarning.None;
 	}
 
-	private static Color32 SkipTypeColour(SkipKind skip)
+	private static Color32 SkipTypeColour(SkipKind skip, HuntMedal goal, HuntMedal skipMedal)
 	{
 		return skip switch
 		{
-			SkipKind.Author => Color.Zeepkist.Medal.AuthorText,
-			SkipKind.Gold => Color.Zeepkist.Medal.Gold,
-			SkipKind.FreeSkip => Color.Style.Status.FreeSkip,
-			SkipKind.EndsRun => Color.Style.Status.Alert,
-			SkipKind.Broken => Color.Style.Status.Negative,
-			_ => Color.Style.Status.Bad
+			SkipKind.Author => MedalColours.Of(goal),
+			SkipKind.Gold => MedalColours.Of(skipMedal),
+			SkipKind.FreeSkip => Color.Style.Skip.Free,
+			SkipKind.EndsRun => Color.Style.Skip.EndsHunt,
+			SkipKind.Broken => Color.Style.Skip.Broken,
+			_ => Color.Style.Skip.Penalty
 		};
 	}
 }

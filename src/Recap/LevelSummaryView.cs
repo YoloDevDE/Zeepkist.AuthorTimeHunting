@@ -179,7 +179,7 @@ public class LevelSummaryView
 			Status = status,
 			Verdict = VerdictOf(level.StatusString),
 			BrokenReason = level.BrokenReason,
-			StatusColour = RunReportView.StatusColour(level),
+			StatusColour = RunReportView.StatusColour(level, ctx.Settings.SkipMedal),
 			TargetTime = TimeFormatter.FormatTime(level.TargetTime),
 			TargetName = ctx.LevelRules.GoalName,
 			Goal = ctx.LevelRules.Goal,
@@ -187,7 +187,7 @@ public class LevelSummaryView
 			Attempts = ctx.LevelRules.AttemptsText(level.Attempt),
 			Crashes = UiNumbers.Text(level.Crashes),
 			TimeHere = level.GetPlayDuration().ToFormattedString(),
-			Levels = NewestFirst(ctx.Levels),
+			Levels = NewestFirst(ctx.Levels, ctx.Settings.SkipMedal),
 			AuthorMedals = ctx.AuthorMedals,
 			GoldMedals = ctx.GoldMedals,
 			Penalties = ctx.Penalties,
@@ -220,7 +220,7 @@ public class LevelSummaryView
 
 		view.TargetDeltaLabel = ctx.LevelRules.GoalName + (beaten ? " beaten by" : " missed by");
 		view.TargetDelta = TimeFormatter.FormatDelta(delta);
-		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
+		view.TargetDeltaColour = beaten ? Color.Style.Split.Good : Color.Style.Split.Bad;
 
 		return view;
 	}
@@ -260,7 +260,7 @@ public class LevelSummaryView
 		view.Best = row.PersonalBest;
 		view.TargetDeltaLabel = report.TargetName + (beaten ? " beaten by" : " missed by");
 		view.TargetDelta = row.TargetDelta;
-		view.TargetDeltaColour = beaten ? Color.Style.Status.Positive : Color.Style.Status.Missed;
+		view.TargetDeltaColour = beaten ? Color.Style.Split.Good : Color.Style.Split.Bad;
 
 		return view;
 	}
@@ -310,7 +310,7 @@ public class LevelSummaryView
 		};
 	}
 
-	private static LevelRow[] NewestFirst(IReadOnlyList<Level> levels)
+	private static LevelRow[] NewestFirst(IReadOnlyList<Level> levels, HuntMedal skipMedal)
 	{
 		if (levels == null || levels.Count == 0)
 		{
@@ -318,7 +318,7 @@ public class LevelSummaryView
 		}
 
 		List<Level> newest = levels.Reverse().ToList();
-		LevelRow[] rows = RunReportView.BuildLevels(newest);
+		LevelRow[] rows = RunReportView.BuildLevels(newest, skipMedal);
 
 		for (int i = 0; i < rows.Length; i++)
 		{

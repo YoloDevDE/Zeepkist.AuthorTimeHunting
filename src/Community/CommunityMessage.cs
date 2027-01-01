@@ -639,7 +639,7 @@ public class CommunityMessage
 	{
 		return NextSkip switch
 		{
-			SkipKind.Gold or SkipKind.FreeSkip or SkipKind.None => Tinted(_calm, "<b>free</b>"),
+			SkipKind.Gold or SkipKind.FreeSkip or SkipKind.None => Tinted(Color.HudStyle.Skip.Free, "<b>free</b>"),
 			SkipKind.Penalty => Tinted(_alert, $"<b>-{Short(TimeSpan.FromMilliseconds(PenaltyMs))}</b>"),
 			_ => null
 		};
@@ -655,7 +655,7 @@ public class CommunityMessage
 
 		if (Overtime)
 		{
-			return $"{StrongTime(_alert, Clock)} {Tinted(_alert, _overtime)}";
+			return $"{StrongTime(Color.HudStyle.Clock.Overtime, Clock)} {Tinted(Color.HudStyle.Clock.Overtime, _overtime)}";
 		}
 
 		if (CountsUp)

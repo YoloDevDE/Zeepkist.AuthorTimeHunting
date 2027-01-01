@@ -34,6 +34,8 @@ public static class DevModeSettings
 	private const string _testAttemptsHint = "The test hunts below give every level this many attempts, whatever their gamemode "
 	                                         + "says. Not in multiplayer.";
 
+	private const string _screenshotTourLabel = "Screenshot Tour";
+
 	private const int _firstTestAttempts = 3;
 
 	private const int _mostTestAttempts = 99;
@@ -50,6 +52,10 @@ public static class DevModeSettings
 
 	private const string _networkLogHint = "A window with everything ATH sends and gets, to whom and when, each connection's "
 	                                       + "ping, and both as graphs of the last minute.";
+
+	private const string _screenshotTourHint =
+		"Brings up every menu and HUD element and has Steam take a picture of each. Start it "
+		+ "in the main menu and leave the mouse alone. Hold Escape to stop.";
 
 	private const string _debuggedTrophyHint = "The trophy the Trophy Debug window looks at.";
 
@@ -200,6 +206,8 @@ public static class DevModeSettings
 	{
 		UiFields.Group(gui, "ANIMATIONS   only without a hunt");
 
+		DrawScreenshotTour(gui);
+
 		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Open Animation Test", Color.Style.Action.Resume,
 			    IsFree()))
 		{
@@ -207,6 +215,22 @@ public static class DevModeSettings
 		}
 
 		AthRequests.TestAnimations();
+	}
+
+	private static void DrawScreenshotTour(ImGui gui)
+	{
+		ModServices services = Plugin.Instance.Services;
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		UiFields.Describe(gui, row, _screenshotTourLabel, _screenshotTourHint);
+
+		if (!UiWidgets.IconButton(gui, row, UiIcon.Eye, _screenshotTourLabel, Color.Style.Action.Resume,
+			    IsFree() && !services.HasUnfinishedRun))
+		{
+			return;
+		}
+
+		services.ScreenshotTour.Start();
 	}
 
 	/// <summary>Hunt Debug opens with its switch, and folds itself after a restart.</summary>

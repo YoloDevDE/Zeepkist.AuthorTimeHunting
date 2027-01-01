@@ -35,6 +35,8 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 	/// <summary>What the panel is taken to need before it has been drawn once.</summary>
 	private const float _fallbackRows = 14f;
 
+	private readonly DuelLifeWatch _lives = new();
+
 	private float _contentHeight;
 
 	private bool _mouseOverWindow;
@@ -62,6 +64,7 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 
 		if (!Plugin.Instance.MyConfig.ShowDuelProgress.Value || (!duel.ShowsScores && !_sampled))
 		{
+			_lives.Forget();
 			return;
 		}
 
@@ -127,7 +130,7 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 		try
 		{
 			QuickEditFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius, HudTarget.DuelProgress);
-			DrawPlayers(gui);
+			DrawPlayers(gui, rect);
 			_contentHeight = UiMetrics.ContentHeight(gui);
 		}
 		finally
@@ -146,7 +149,7 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 			screen.Bottom + (screen.H - height) * 0.5f - config.DuelProgressOffsetY.Value, width, height);
 	}
 
-	private void DrawPlayers(ImGui gui)
+	private void DrawPlayers(ImGui gui, ImRect window)
 	{
 		List<DuelEntry> entries = _sampled ? Plugin.Instance.Services.AnimationTest.Deck.Duel.Entries() : Entries();
 		RunSettings rules = _sampled ? SampleDuel.Rules : duel.Rules;
@@ -157,8 +160,11 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 			List<DuelScore> others = entries.Where(other => other != entry).Select(other => other.Score).ToList();
 
 			entry.LeadMs = others.Select(other => other.SpentMs - entry.Score.SpentMs).DefaultIfEmpty(0).Min();
-			entry.Leads = others.Count > 0 && others.All(other => entry.Score.Beats(other));
+			entry.Rank = RankOf(entry.Score, others);
 		}
+
+		_lives.Follow(entries);
+		_lives.DrawWaves(gui, window);
 
 		if (Plugin.Instance.MyConfig.DuelProgressLayout.Value == DuelLayout.Vertical)
 		{
@@ -169,10 +175,29 @@ public class DuelBar(DuelService duel) : IZeepGUIDrawer
 		DuelRows.Draw(gui, entries, rules, budget);
 	}
 
+	/// <summary>One more than the players who beat the score, or 0 if it is tied with one of them.</summary>
+	private static int RankOf(DuelScore score, List<DuelScore> others)
+	{
+		int better = others.Count(other => other.Beats(score));
+		int worse = others.Count(score.Beats);
+
+		return others.Count == 0 || better + worse < others.Count ? 0 : better + 1;
+	}
+
 	private List<DuelEntry> Entries()
 	{
-		return duel.Rivals.Select(rival => new DuelEntry(rival.Name, rival.Color, rival.Score, false, rival.Gone))
-			.Prepend(new DuelEntry(PlayerName(), PlayerManager.Instance.GetChatColor(), duel.Score, true, false)).ToList();
+		DuelEntry own =
+			new(PlayerName(), PlayerManager.Instance.GetChatColor(), duel.Score, true, false) { IsHost = duel.IsOpener };
+
+		return duel.Rivals.Select(EntryOf).Prepend(own).ToList();
+	}
+
+	private DuelEntry EntryOf(DuelRival rival)
+	{
+		return new DuelEntry(rival.Name, rival.Color, rival.Score, false, rival.Gone)
+		{
+			IsHost = !duel.IsOpener && rival == duel.Opponent
+		};
 	}
 
 	private static string PlayerName()

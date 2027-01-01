@@ -74,7 +74,7 @@ public class ResumePrompt : IZeepGUIDrawer
 	private const string _rulesHeading = "ITS RULES";
 
 	private const string _resumeCaption = "Hold to pick up where you left off.";
-	private const string _stopCaption = "Ends the hunt, keeps it in History and shows its recap.";
+	private const string _stopCaption = "Hold to end the hunt. It stays in History, and its recap comes up.";
 	private const string _trashCaption = "Hold to throw the hunt away: no History, no trophies, no stats.";
 	private const string _laterCaption = "Asks again the next time you open the ATH Menu.";
 
@@ -179,6 +179,7 @@ public class ResumePrompt : IZeepGUIDrawer
 		_offered = true;
 		_focus = true;
 		_openedAt = Time.unscaledTime;
+		_opening.Restart();
 		UiFocus.Reset();
 	}
 
@@ -367,7 +368,7 @@ public class ResumePrompt : IZeepGUIDrawer
 		Color32 clock = Color.Style.Status.Positive;
 		Color32 level = Color.Style.Text.LevelName;
 		Color32 goal = MedalColours.Of(settings.Goal);
-		Color32 free = Color.Zeepkist.Medal.Gold;
+		Color32 free = Color.Style.Skip.Free;
 		int levels = saved.Levels.Count + (saved.Unfinished == null ? 0 : 1);
 
 		UiTile.Draw(gui, UiWidgets.Column(gui, row, 0, _stats), settings.Timed ? "Time left" : "Time played",
@@ -417,7 +418,7 @@ public class ResumePrompt : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The ways out on the left, and on the right Resume. Resume and Trash only act once held. Returns what the one pointed at does.
+	///     The ways out on the left, and on the right Resume. All but Decide Later only act once held. Returns what the one pointed at does.
 	/// </summary>
 	private string DrawChoices(ImGui gui, ModServices services, ImRect row)
 	{
@@ -428,7 +429,8 @@ public class ResumePrompt : IZeepGUIDrawer
 		string caption = Pointed(gui, stop, _stopCaption) ?? Pointed(gui, trash, _trashCaption)
 			?? Pointed(gui, later, _laterCaption) ?? _resumeCaption;
 
-		if (UiWidgets.IconButton(gui, stop, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop))
+		if (UiHold.Button(gui, stop, "Hold End Hunt to end the hunt",
+			    () => UiWidgets.IconButton(gui, stop, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop)))
 		{
 			Choose(() => RunArchive.SaveAbandoned(services));
 		}

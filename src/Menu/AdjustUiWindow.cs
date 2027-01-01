@@ -131,12 +131,18 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		if (Plugin.Instance.Services.LevelSummary.Visible)
 		{
-			CloseSummaryOnClick();
+			CloseSummaryOnClick(gui);
 			return;
 		}
 
 		if (Testing)
 		{
+			return;
+		}
+
+		if (UiEscape.Pressed(gui))
+		{
+			StepBack();
 			return;
 		}
 
@@ -285,10 +291,24 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		label.enabled = Plugin.Instance.MyConfig.ShowGameLevelName.Value;
 	}
 
-	/// <summary>The Level Summary preview covers the window until a click or Escape.</summary>
-	private static void CloseSummaryOnClick()
+	/// <summary>Escape goes back from a picked element to all of them, and from there closes the window like its X.</summary>
+	private void StepBack()
 	{
-		if (!Input.GetMouseButtonDown(0) && !Input.GetKeyDown(KeyCode.Escape))
+		HudEditorPanel panel = Plugin.Instance.Services.HudPanel;
+
+		if (panel.Editing)
+		{
+			panel.Close();
+			return;
+		}
+
+		Finish();
+	}
+
+	/// <summary>The Level Summary preview covers the window until a click or Escape.</summary>
+	private static void CloseSummaryOnClick(ImGui gui)
+	{
+		if (!Input.GetMouseButtonDown(0) && !UiEscape.Pressed(gui))
 		{
 			return;
 		}

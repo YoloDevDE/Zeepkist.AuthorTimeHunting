@@ -8,7 +8,7 @@ using AuthorTimeHunting.UI.Toolkit;
 
 namespace AuthorTimeHunting.Recap;
 
-/// <summary>The last hunt's report with made-up trophies on the levels it drove, to look at a recap without a hunt.</summary>
+/// <summary>A past hunt's report with made-up trophies on the levels it drove, to look at a recap without a hunt.</summary>
 public static class SampleRecap
 {
 	/// <summary>How many made-up cards each tier hands out.</summary>
@@ -16,13 +16,20 @@ public static class SampleRecap
 
 	public static RunReportView Of(params TrophyTier[] tiers)
 	{
-		RunRecord last = Plugin.Instance.Services.History.Records.LastOrDefault();
-		List<string> levels = (last?.Levels ?? []).Select(level => level.Uid).Where(uid => !string.IsNullOrEmpty(uid))
+		RunRecord hunt = Hunt() ?? new RunRecord();
+		List<string> levels = (hunt.Levels ?? []).Select(level => level.Uid).Where(uid => !string.IsNullOrEmpty(uid))
 			.Take(2).ToList();
 		List<RunAward> awards = TrophyCatalog.All.Where(kind => tiers.Contains(kind.Tier))
 			.GroupBy(kind => kind.Tier).SelectMany(tier => SampleTier(tier.ToList(), levels)).ToList();
 
-		return RunReportView.FromRecord(last ?? new RunRecord()).WithAwards(awards);
+		return HistoryPage.Report(hunt).WithAwards(awards);
+	}
+
+	/// <summary>The hunt with the most to show: of those with a rule code, the one with the most levels. Null without any.</summary>
+	public static RunRecord Hunt()
+	{
+		return Plugin.Instance.Services.History.Records.Where(hunt => !string.IsNullOrEmpty(hunt.RuleCode))
+			.OrderByDescending(hunt => hunt.LevelsPlayed).FirstOrDefault();
 	}
 
 	/// <summary>The same with a few trophies and every card there is picked once.</summary>

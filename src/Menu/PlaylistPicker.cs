@@ -65,8 +65,7 @@ public class PlaylistPicker
 		UiText.Draw(gui, words, Color.Style.Text.Strong, summary,
 			UiText.Fit(gui, words, gui.Style.Layout.TextSize, summary.W), 0f);
 
-		bool done = UiWidgets.IconButton(gui, button, starts ? UiIcon.Play : UiIcon.Check, starts ? "Start Hunt" : "Done",
-			Color.Style.Action.Resume, picked != null || !starts);
+		bool done = starts ? DrawStart(gui, button, picked != null) : DrawDone(gui, button);
 
 		gui.AddSpacing(UiMetrics.Gap(gui));
 
@@ -137,6 +136,18 @@ public class PlaylistPicker
 		}
 
 		_pager.Draw(gui, Picks.Saved.Count);
+	}
+
+	/// <summary>Held, like everything that starts a hunt. Gray until something is picked.</summary>
+	private static bool DrawStart(ImGui gui, ImRect rect, bool picked)
+	{
+		return UiHold.Button(gui, rect, "Hold Start Hunt to start it", UiHold.StartSeconds,
+			() => UiWidgets.IconButton(gui, rect, UiIcon.Play, "Start Hunt", Color.Style.Action.Resume, picked)) && picked;
+	}
+
+	private static bool DrawDone(ImGui gui, ImRect rect)
+	{
+		return UiWidgets.IconButton(gui, rect, UiIcon.Check, "Done", Color.Style.Action.Resume);
 	}
 
 	private static void DrawPlaylist(ImGui gui, PlaylistSaveJSON playlist)

@@ -5,9 +5,9 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Toolkit;
 
 /// <summary>
-///     Fades a window in from transparent whenever it appears after not being drawn, a set delay after it appears,
-///     so several windows that appear together come in one after the other. Imui can only darken what it draws, so
-///     the fade scales the alpha of every vertex drawn between <see cref="Begin" /> and <see cref="End" />.
+///     Fades a window in from transparent the first time it is drawn after <see cref="Restart" />, a set delay later, so
+///     several windows that appear together come in one after the other. A window that was only away for a while is back at
+///     once. The fade scales the alpha of every vertex Imui drew between <see cref="Begin" /> and <see cref="End" />.
 /// </summary>
 public class UiFadeIn
 {
@@ -15,14 +15,15 @@ public class UiFadeIn
 
 	private readonly float _delay;
 
-	private float _alpha;
+	private float _alpha = 1f;
 
 	/// <summary>Where this frame's drawing started in Imui's vertex buffer.</summary>
 	private int _firstVertex;
 
-	private int _lastFrame = -1;
+	private float _since = float.NegativeInfinity;
 
-	private float _since;
+	/// <summary>The next draw is the first one of a window that just opened.</summary>
+	private bool _starts;
 
 	public UiFadeIn(float delay)
 	{
@@ -32,24 +33,32 @@ public class UiFadeIn
 	/// <summary>Whether the last draw was already fully faded in.</summary>
 	public bool Shown => _alpha >= 1f;
 
+	/// <summary>The window opens anew, so its next draw starts the fade.</summary>
+	public void Restart()
+	{
+		_starts = true;
+		_alpha = 0f;
+	}
+
 	/// <summary>Called right before the window is drawn. Pair it with <see cref="End" />.</summary>
 	public void Begin(ImGui gui)
 	{
-		if (_lastFrame < Time.frameCount - 1)
+		if (_starts)
 		{
+			_starts = false;
 			_since = Time.unscaledTime;
 		}
 
-		_lastFrame = Time.frameCount;
 		_alpha = UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _since - _delay) / _seconds));
 		_firstVertex = gui.MeshBuffer.VerticesCount;
 	}
 
-	/// <summary>The next draw is fully there at once, also of a window that was away.</summary>
+	/// <summary>The next draw is fully there at once.</summary>
 	public void Settle()
 	{
+		_starts = false;
 		_since = float.NegativeInfinity;
-		_lastFrame = Time.frameCount;
+		_alpha = 1f;
 	}
 
 	public void End(ImGui gui)

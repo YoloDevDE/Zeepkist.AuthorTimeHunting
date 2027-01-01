@@ -14,7 +14,7 @@ namespace AuthorTimeHunting.Duel;
 
 /// <summary>
 ///     The window around a duel: it leads back to the duel lobby's screen while that is closed, holds what the players ask each
-///     other, and counts down to what happens after the duel.
+///     other, and counts down to what happens after the duel. Escape folds it into a small button until it has something new.
 /// </summary>
 public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 {
@@ -33,7 +33,17 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 
 	private float _contentHeight;
 
+	private readonly UiFoldedWindow _small = new("ATH Duel Folded", UiIcon.Lightning, 6f);
+
+	private bool _folded;
+
+	/// <summary>What the window was about last frame, so something new unfolds it.</summary>
+	private (DuelPhase Phase, DuelVote Vote, bool Closes) _topic;
+
 	private bool _mouseOverWindow;
+
+	/// <summary>Where the window was drawn last, which its small button takes the corner of.</summary>
+	private ImRect _rect;
 
 	/// <summary>The player pressed B, so the controller is back with the pause menu until the game is paused again.</summary>
 	private bool _released;
@@ -56,7 +66,7 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 	///     B gives the pause menu back; the mouse always works on both.
 	/// </summary>
 	public bool OwnsController =>
-		(_view.Asks && GameStateObserver.IsGamePaused && UiFocus.PadInUse && !_released &&
+		(_view.Asks && !_folded && GameStateObserver.IsGamePaused && UiFocus.PadInUse && !_released &&
 		 !Plugin.Instance.Services.Recap.Visible)
 		|| Time.frameCount == _releasedFrame;
 
@@ -73,11 +83,20 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		if (!Visible)
 		{
 			_shown = _view.Phase;
+			_topic = default;
 			return;
 		}
 
+		FollowEscape(gui);
+
 		try
 		{
+			if (_folded)
+			{
+				_folded = !_small.Clicked(gui, _view.ClosesIn == null ? "Duel" : $"Duel {_view.ClosesIn}s");
+				return;
+			}
+
 			Draw(gui);
 		}
 		catch (Exception e)
@@ -85,6 +104,30 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 			Logger.LogError($"DuelPanel: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
 			Act(Close);
 		}
+	}
+
+	/// <summary>
+	///     Escape folds the window and answers nothing. Not in the frame it comes up in, as that press may have closed the duel
+	///     lobby's screen, and not in a break, which Escape ends.
+	/// </summary>
+	private void FollowEscape(ImGui gui)
+	{
+		(DuelPhase Phase, DuelVote Vote, bool Closes) topic = (_view.Phase, _view.Vote, _view.ClosesIn != null);
+
+		if (topic != _topic)
+		{
+			_topic = topic;
+			_folded = false;
+			return;
+		}
+
+		if (_folded || !_view.Asks || !UiEscape.Pressed(gui))
+		{
+			return;
+		}
+
+		_folded = true;
+		_small.TakeCorner(_rect);
 	}
 
 	/// <summary>Does what a button says, which for a made-up state is only to close the window.</summary>
@@ -121,6 +164,7 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height, ImWindowAnchor.MiddleRight);
 		bool open = true;
 
+		_rect = rect;
 		ImStyleWindow style = UiWindow.Translucent(gui);
 		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
 
@@ -268,8 +312,10 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 			return;
 		}
 
-		if (!ends || !UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Stop, "Give Up Duel",
-			    Color.Style.Action.Stop))
+		ImRect giveUp = UiWidgets.Column(gui, row, 1, 2);
+
+		if (!ends || !UiHold.Button(gui, giveUp, "Hold Give Up Duel to end it, your opponent wins",
+			    () => UiWidgets.IconButton(gui, giveUp, UiIcon.Stop, "Give Up Duel", Color.Style.Action.Stop)))
 		{
 			return;
 		}
@@ -315,7 +361,8 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		gui.AddSpacing(UiMetrics.Gap(gui));
 
 		ImRect row = UiMetrics.ButtonRow(gui);
-		bool goes = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Exit, go, Color.Style.Action.Skip);
+		ImRect leave = UiWidgets.Column(gui, row, 1, 2);
+		bool goes = DrawGo(gui, leave, go);
 
 		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), _view.PlaysOn ? UiIcon.Play : UiIcon.Cross, stay,
 			    _view.PlaysOn ? Color.Style.Action.Resume : Color.Style.Action.Stop))
@@ -330,6 +377,18 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 		}
 
 		Act(duel.CloseNow);
+	}
+
+	/// <summary>The way on right now. Held while it would end the player's hunt.</summary>
+	private bool DrawGo(ImGui gui, ImRect rect, string label)
+	{
+		if (_view.Phase != DuelPhase.Decided)
+		{
+			return UiWidgets.IconButton(gui, rect, UiIcon.Exit, label, Color.Style.Action.Skip);
+		}
+
+		return UiHold.Button(gui, rect, $"Hold {label} to end your hunt",
+			() => UiWidgets.IconButton(gui, rect, UiIcon.Exit, label, Color.Style.Action.Skip));
 	}
 
 	/// <summary>How the controller gets to this window, or from it to the pause menu.</summary>

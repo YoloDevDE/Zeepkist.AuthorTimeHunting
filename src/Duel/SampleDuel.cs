@@ -24,6 +24,9 @@ public class SampleDuel
 
 	private const int _lives = 3;
 
+	/// <summary>The opponent has lost one already.</summary>
+	private const int _rivalLives = _lives - 1;
+
 	/// <summary>The rules it is played by.</summary>
 	public static readonly RunSettings Rules = new()
 	{
@@ -71,7 +74,7 @@ public class SampleDuel
 			BestSeconds = 31.42f,
 			LevelMs = 215000,
 			SpentMs = 396000,
-			Lives = _lives - 1
+			Lives = _rivalLives
 		};
 	}
 
@@ -82,7 +85,7 @@ public class SampleDuel
 
 		return
 		[
-			new DuelEntry(name, PlayerManager.Instance.GetChatColor(), _own, true, false),
+			new DuelEntry(name, PlayerManager.Instance.GetChatColor(), _own, true, false) { IsHost = true },
 			new DuelEntry(Opponent, OpponentColor, _rival, false, _gone)
 		];
 	}
@@ -119,11 +122,12 @@ public class SampleDuel
 			Headline = "Who do you play against?",
 			Rules = rules,
 			RuleCode = Plugin.Instance.Services.Gamemodes.CodeOf(rules),
-			Status = "Pick your opponent, 1 player is ready.",
+			Status = "Pick your opponent, 2 players are ready.",
 			Guests =
 			[
-				Guest(Opponent, DuelGuestState.Ready), Guest("Someone New", DuelGuestState.Reading),
-				Guest("A Hunter", DuelGuestState.Busy), Guest("Early Bird", DuelGuestState.Connecting),
+				Guest(Opponent, DuelGuestState.Ready), Guest("Someone New", DuelGuestState.Ready),
+				Guest("New Reader", DuelGuestState.Reading), Guest("A Hunter", DuelGuestState.Busy),
+				Guest("Early Bird", DuelGuestState.Connecting),
 				Guest("Old Friend", DuelGuestState.OtherVersion), Guest("Just Racing", DuelGuestState.NoAth)
 			]
 		};
@@ -278,9 +282,10 @@ public class SampleDuel
 		score.SpentMs = Mathf.Max(0, score.SpentMs - _gainedMs);
 	}
 
+	/// <summary>After the last life but one it gets one back, so a life can be lost again.</summary>
 	public static void LoseLife(DuelScore score)
 	{
-		score.Lives = score.Lives > 1 ? score.Lives - 1 : _lives;
+		score.Lives = score.Lives > 1 ? score.Lives - 1 : _rivalLives;
 		Skip(score, SkipKind.Life);
 	}
 

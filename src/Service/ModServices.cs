@@ -21,6 +21,7 @@ using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
+using UnityEngine;
 using ZeepSDK.Controls;
 using ZeepSDK.Storage;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -33,6 +34,9 @@ namespace AuthorTimeHunting.Service;
 /// </summary>
 public class ModServices
 {
+	/// <summary>How many frames a closed screen still has the keys: the game may read the press up to two frames later.</summary>
+	private const int _closingFrames = 2;
+
 	/// <summary>How often the next hunt's first level is tried. Right after the game starts, Steam may not answer yet.</summary>
 	private const int _downloadTries = 5;
 
@@ -56,6 +60,9 @@ public class ModServices
 	private readonly ControllerLock _controllerLock;
 
 	private readonly MenuPointer _menuPointer;
+
+	/// <summary>The last frame ATH had the keys, from <see cref="NoteKeys" />.</summary>
+	private int _hadKeysAt = -1;
 
 	private RandomLevelService _preparedLevels;
 
@@ -92,6 +99,7 @@ public class ModServices
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
 		AnimationTest = new AnimationTestWindow(this);
+		ScreenshotTour = new ScreenshotTour(this);
 		HuntDebug = new HuntDebugWindow(this);
 		FrameCost = new FrameCost([
 			QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate,
@@ -208,6 +216,9 @@ public class ModServices
 	/// <summary>Devmode's buttons for every animation, on the HUD Editor's made-up hunt.</summary>
 	public AnimationTestWindow AnimationTest { get; }
 
+	/// <summary>Has Steam take a picture of every UI, for Devmode.</summary>
+	public ScreenshotTour ScreenshotTour { get; }
+
 	/// <summary>What the HUD Editor has under its general settings: the HUD, one element at a time.</summary>
 	public HudEditorPanel HudPanel { get; } = new();
 
@@ -261,15 +272,20 @@ public class ModServices
 
 	/// <summary>
 	///     Whether an ATH screen has the controller: the stick and buttons drive it, not the soapbox, and the game's
-	///     own menus, the pause menu first, stay shut. The Start Window lets go while Adjust UI takes its place, and every
-	///     screen while ATH's UI is hidden.
+	///     own menus stay shut. A screen that closes keeps the keys for a moment, or the same Escape would also step back
+	///     in the game's menu behind it. Nothing has them while ATH's UI is hidden.
 	/// </summary>
 	public bool KeepsPauseMenuShut =>
-		!UiSwitch.Hidden && (Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
-		                     || Overhaul.Visible || CardPick.Visible || DuelPanel.OwnsController
-		                     || DuelLobby.Visible || DuelWait.Visible || DuelRecap.Visible);
+		!UiSwitch.Hidden && (HasKeys || Time.frameCount - _hadKeysAt <= _closingFrames);
 
-	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
+	private bool HasKeys => CoversGame || DuelPanel.OwnsController || UiEscape.Takes;
+
+	/// <summary>Whether an ATH screen is up that the game cannot be played behind.</summary>
+	public bool CoversGame =>
+		Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible || Overhaul.Visible || CardPick.Open
+		|| DuelLobby.Visible || DuelWait.Open || DuelRecap.Visible;
+
+	private bool StartWindowShown => Loading.Visible && !Loading.Folded && !AdjustUi.Visible;
 
 	/// <summary>The level's picture behind the game's menus during a break.</summary>
 	public BreakBackdrop Backdrop { get; } = new();
@@ -346,6 +362,17 @@ public class ModServices
 
 	public PlaylistPicks PlaylistPicks { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
+	/// <summary>Called every frame, so the keys stay with ATH for a moment after its last screen closed.</summary>
+	public void NoteKeys()
+	{
+		if (!HasKeys)
+		{
+			return;
+		}
+
+		_hadKeysAt = Time.frameCount;
+	}
+
 	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
 	public void ReleaseController()
 	{
@@ -365,6 +392,13 @@ public class ModServices
 		Stay.ActiveRun = run;
 		Results.ActiveRun = run;
 		Loading.ActiveRun = run;
+	}
+
+	/// <summary>The Hunt Bar and the Level Card fade in at the start of a hunt, and only then.</summary>
+	public void FadeInHud()
+	{
+		RunOverlay.FadeIn();
+		LevelCard.FadeIn();
 	}
 
 	/// <summary>Puts a hunt on the Hunt Bar, the Level Card, the pause menu and the race timer, or takes it off.</summary>

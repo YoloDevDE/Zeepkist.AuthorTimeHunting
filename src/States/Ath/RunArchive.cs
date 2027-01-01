@@ -112,8 +112,8 @@ public static class RunArchive
 	}
 
 	/// <summary>
-	///     The run left behind goes into the history as aborted, instead of being resumed, and its recap opens in the
-	///     ATH Menu.
+	///     The run left behind goes into the history as aborted, instead of being resumed, and its recap plays like after any
+	///     hunt.
 	/// </summary>
 	public static void SaveAbandoned(ModServices services)
 	{
@@ -122,7 +122,7 @@ public static class RunArchive
 			return;
 		}
 
-		services.Menu.ShowRecap(HistoryPage.Report(SaveLeftBehind(services, true)));
+		services.Recap.ShowPast(HistoryPage.Report(SaveLeftBehind(services, true)));
 	}
 
 	/// <summary>
@@ -135,10 +135,13 @@ public static class RunArchive
 		Logger.LogInfo("RunArchive: The run left behind was in overtime, so it is over and in the history.");
 	}
 
-	/// <summary>The run left behind is thrown away: it never reaches the history, and its trophies count for nothing.</summary>
+	/// <summary>
+	///     The run left behind is thrown away: it never reaches the history, and its trophies count for nothing. Its file is
+	///     kept among the deleted ones.
+	/// </summary>
 	public static void Trash(ModServices services)
 	{
-		services.Snapshots.Clear();
+		services.Snapshots.Trash();
 		FrogNotification.Info("Hunt thrown away");
 		Logger.LogInfo("RunArchive: The run left behind was thrown away.");
 	}

@@ -47,7 +47,7 @@ public class RecapColumns
 		_contentHeight = 0f;
 		_focusContent = true;
 		_results.ActiveRun = activeRun;
-		_results.Show(report, false);
+		_results.Show(report);
 	}
 
 	public void Close()

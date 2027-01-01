@@ -1,23 +1,26 @@
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Util;
 
 namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
-///     The run came to its end. It is saved and recapped at once, the car on the track or not, but the hunt stays:
-///     the Hunt Bar keeps its zero, with the recap, a restart and the end of the hunt held out under it until one of
-///     them is chosen, or its clock has counted down and the hunt closes by itself. The recap stays open.
+///     The run came to its end. It is saved at once; the recap waits for the attempt on the track and then counts down.
+///     The hunt stays: the Hunt Bar holds out the recap, a restart and the end of the hunt until one of them is chosen, or
+///     its clock has counted down after the recap and the hunt closes by itself. The recap stays open.
 /// </summary>
 public class StateAthRunOver(AthController controller) : AthState(controller)
 {
+	/// <summary>Brings up the recap, or null once it was up.</summary>
+	private RecapCountdown _countdown;
+
 	public override void Enter()
 	{
 		AthCtx ctx = AthController.Ctx;
 
 		ctx.CurrentLevel?.Stop();
 		ctx.IsOver = true;
-		ctx.StartClosing();
 
 		AthController.Services.LevelSummary.Hide();
 		AthController.Services.Recovery.Hide();
@@ -25,11 +28,14 @@ public class StateAthRunOver(AthController controller) : AthState(controller)
 		RunArchive.Save(AthController);
 		AthController.Services.Sounds.RunOver();
 		Logger.LogInfo("StateAthRunOver: The run is over, the hunt waits for a restart or an end.");
-		AthController.ShowRecap();
+		_countdown = new RecapCountdown(ctx);
+		FollowCountdown();
 	}
 
 	public override void Update()
 	{
+		FollowCountdown();
+
 		if (!AthController.Ctx.IsClosed)
 		{
 			return;
@@ -42,14 +48,54 @@ public class StateAthRunOver(AthController controller) : AthState(controller)
 	/// <summary>Every respawn brings the recap back, which is what the Race Timer promises.</summary>
 	public override void OnPlayerSpawned()
 	{
-		AthController.Services.Duel.Reveal();
-		AthController.ShowRecap();
+		Recap();
 	}
 
 	/// <summary>Going into photo mode instead of respawning brings it too.</summary>
 	public override void OnPhotoModeEntered()
 	{
-		AthController.Services.Duel.Reveal();
+		Recap();
+	}
+
+	/// <summary>A recap the player opened early needs no countdown any more.</summary>
+	private void FollowCountdown()
+	{
+		if (_countdown == null)
+		{
+			return;
+		}
+
+		if (AthController.Ctx.RecapShown)
+		{
+			EndCountdown();
+			return;
+		}
+
+		if (!_countdown.Tick())
+		{
+			return;
+		}
+
+		Recap();
+	}
+
+	private void Recap()
+	{
+		EndCountdown();
 		AthController.ShowRecap();
+	}
+
+	/// <summary>Only from here does the hunt close by itself, so it never does during an attempt.</summary>
+	private void EndCountdown()
+	{
+		if (_countdown == null)
+		{
+			return;
+		}
+
+		_countdown.End();
+		_countdown = null;
+		AthController.Services.Duel.Reveal();
+		AthController.Ctx.StartClosing();
 	}
 }

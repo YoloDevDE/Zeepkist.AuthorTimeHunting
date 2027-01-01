@@ -110,7 +110,7 @@ public class RunReportView
 					new ReportRow("Attempts", stats.TotalAttempts.ToString())
 				])
 			],
-			Levels = BuildLevels(ctx.Levels),
+			Levels = BuildLevels(ctx.Levels, ctx.Settings.SkipMedal),
 			Awards = RunAwards.Build(ctx),
 			Cards = HuntCards.Known(ctx.Cards.Picked)
 		};
@@ -162,7 +162,7 @@ public class RunReportView
 					new ReportRow("Budget", Budget(record.DurationMs)),
 					new ReportRow("Driven", TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString()),
 					new ReportRow("Ended", record.RanOutOfTime ? "clock ran out" : "stopped early",
-						record.RanOutOfTime ? Color.Style.Status.Penalty : Color.Style.Text.Muted)
+						record.RanOutOfTime ? Color.Style.Skip.Penalty : Color.Style.Text.Muted)
 				]),
 				new ReportSection("EFFORT",
 				[
@@ -171,7 +171,7 @@ public class RunReportView
 					new ReportRow("Gamemode", ModeText(record))
 				])
 			],
-			Levels = BuildLevels(levels),
+			Levels = BuildLevels(levels, Medal(record.Goal, HuntMedal.Author), Medal(record.SkipMedal, HuntMedal.Gold)),
 			Awards = (record.Awards ?? []).Select(ToAward).ToList(),
 			Cards = HuntCards.Known(record.Cards)
 		};
@@ -258,27 +258,27 @@ public class RunReportView
 		return Enum.TryParse(name, out HuntMedal medal) ? medal : fallback;
 	}
 
-	public static LevelRow[] BuildLevels(IReadOnlyList<Level> levels)
+	public static LevelRow[] BuildLevels(IReadOnlyList<Level> levels, HuntMedal skipMedal)
 	{
 		LevelRow[] rows = new LevelRow[levels.Count];
 
 		for (int i = 0; i < levels.Count; i++)
 		{
-			rows[i] = ToRow(levels[i], i + 1);
+			rows[i] = ToRow(levels[i], i + 1, skipMedal);
 		}
 
 		return rows;
 	}
 
-	public static Color32 StatusColour(Level level)
+	public static Color32 StatusColour(Level level, HuntMedal skipMedal)
 	{
 		return level.Status switch
 		{
-			LevelStatus.Target => Color.Zeepkist.Medal.AuthorText,
-			LevelStatus.Second => Color.Zeepkist.Medal.Gold,
-			LevelStatus.Free => Color.Style.Status.FreeSkip,
-			LevelStatus.Broken => Color.Style.Status.Warning,
-			LevelStatus.Failed => Color.Style.Status.Penalty,
+			LevelStatus.Target => MedalColours.Of(level.Goal),
+			LevelStatus.Second => MedalColours.Of(skipMedal),
+			LevelStatus.Free => Color.Style.Skip.Free,
+			LevelStatus.Broken => Color.Style.Skip.Broken,
+			LevelStatus.Failed => Color.Style.Skip.Penalty,
 			_ => Color.Style.Text.Muted
 		};
 	}
@@ -293,7 +293,7 @@ public class RunReportView
 		return count == 1 ? "1 hunt on record" : $"{count} hunts on record";
 	}
 
-	private static LevelRow[] BuildLevels(IReadOnlyList<RunLevelRecord> levels)
+	private static LevelRow[] BuildLevels(IReadOnlyList<RunLevelRecord> levels, HuntMedal goal, HuntMedal skipMedal)
 	{
 		LevelRow[] rows = new LevelRow[levels.Count];
 
@@ -309,7 +309,7 @@ public class RunReportView
 				level.Name,
 				level.Author,
 				level.Status,
-				StatusColour(level.Status),
+				StatusColour(level.Status, goal, skipMedal),
 				level.Attempts.ToString(),
 				TimeSpan.FromMilliseconds(level.DurationMs).ToFormattedString(),
 				TimeFormatter.FormatTime(target),
@@ -420,7 +420,7 @@ public class RunReportView
 			.ToList();
 	}
 
-	private static LevelRow ToRow(Level level, int index)
+	private static LevelRow ToRow(Level level, int index, HuntMedal skipMedal)
 	{
 		bool finished = level.PersonalBestTime >= 0;
 		double delta = level.PersonalBestTime - level.TargetTime;
@@ -430,7 +430,7 @@ public class RunReportView
 			level.Name,
 			level.Author,
 			level.StatusString,
-			StatusColour(level),
+			StatusColour(level, skipMedal),
 			UiNumbers.Text(level.Attempt),
 			level.GetPlayDuration().ToFormattedString(),
 			TimeFormatter.FormatTime(level.TargetTime),
@@ -453,15 +453,15 @@ public class RunReportView
 		return medal;
 	}
 
-	private static Color32 StatusColour(string status)
+	private static Color32 StatusColour(string status, HuntMedal goal, HuntMedal skipMedal)
 	{
 		return status switch
 		{
-			"Completed" => Color.Zeepkist.Medal.AuthorText,
-			"Gold-Skipped" or "Incomplete" => Color.Zeepkist.Medal.Gold,
-			"Free-Skipped" => Color.Style.Status.FreeSkip,
-			"Broken" or "Autobroken" => Color.Style.Status.Warning,
-			"Failed" => Color.Style.Status.Penalty,
+			"Completed" => MedalColours.Of(goal),
+			"Gold-Skipped" or "Incomplete" => MedalColours.Of(skipMedal),
+			"Free-Skipped" => Color.Style.Skip.Free,
+			"Broken" or "Autobroken" => Color.Style.Skip.Broken,
+			"Failed" => Color.Style.Skip.Penalty,
 			_ => Color.Style.Text.Muted
 		};
 	}

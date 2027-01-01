@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.History;
+using AuthorTimeHunting.Service;
 using ZeepSDK.Storage;
 
 namespace AuthorTimeHunting.Trophies;
@@ -63,6 +64,19 @@ public class TrophyCabinet
 		}
 
 		_storage.SaveToJson(_name, records);
+	}
+
+	/// <summary>Forgets every trophy. The file moves to the deleted ones. False when it could not, and everything stays.</summary>
+	public bool Clear()
+	{
+		if (!ProgressVault.MoveToDeleted(_name))
+		{
+			return false;
+		}
+
+		_records = [];
+
+		return true;
 	}
 
 	/// <summary>The trophy collection showed every trophy: none is news any more.</summary>

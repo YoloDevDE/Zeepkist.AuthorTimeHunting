@@ -234,13 +234,14 @@ public static class QuickSetup
 		return reset ? standard : drawn;
 	}
 
-	/// <summary>Advanced Edits and Play. Play is where right on a gamemode leads with the controller.</summary>
+	/// <summary>Advanced Edits, and Play, which is held like everything that starts a hunt. Play is where right on a gamemode leads with the controller.</summary>
 	private static QuickAction DrawButtons(ImGui gui, ImRect row, bool canStart, bool focusPlay)
 	{
 		bool edits = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Sliders, "Advanced Edits",
 			Color.Style.Action.Skip);
-		bool plays = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Play, "Play",
-			Color.Style.Action.Resume, canStart);
+		ImRect play = UiWidgets.Column(gui, row, 1, 2);
+		bool plays = UiHold.Button(gui, play, "Hold Play to start the hunt", UiHold.StartSeconds,
+			() => UiWidgets.IconButton(gui, play, UiIcon.Play, "Play", Color.Style.Action.Resume, canStart)) && canStart;
 
 		if (focusPlay)
 		{

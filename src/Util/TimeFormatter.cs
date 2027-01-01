@@ -76,6 +76,27 @@ public abstract class TimeFormatter
 	}
 
 	/// <summary>
+	///     How far apart two times are, without a sign: "1.234", or "01.234" if <paramref name="padded" />. Minutes only when
+	///     there are any.
+	/// </summary>
+	public static string FormatGap(double seconds, bool padded)
+	{
+		TimeSpan span = TimeSpan.FromSeconds(Math.Abs(seconds));
+
+		if (span.TotalHours >= 1)
+		{
+			return $"{(int)span.TotalHours}:{span.Minutes:D2}:{span.Seconds:D2}.{span.Milliseconds:D3}";
+		}
+
+		if (span.TotalMinutes >= 1)
+		{
+			return $"{span.Minutes}:{span.Seconds:D2}.{span.Milliseconds:D3}";
+		}
+
+		return padded ? $"{span.Seconds:D2}.{span.Milliseconds:D3}" : $"{span.Seconds}.{span.Milliseconds:D3}";
+	}
+
+	/// <summary>
 	///     How far apart two times are, signed and without the leading zeros a clock would carry: <c>-1.749</c>,
 	///     <c>+1:02.345</c>. A gap to <see cref="NoLimit" /> is no gap anyone drove, so it is left empty.
 	/// </summary>

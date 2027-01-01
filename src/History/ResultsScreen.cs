@@ -15,22 +15,12 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.History;
 
 /// <summary>
-///     The end-of-run report: a large results screen with tabs, in the shape a party game
-///     puts up when the round is over. The medals count up, then the trophies are turned over one by one, each
-///     with a cling a step higher - only the first time in a run. Its numbers come in cards rather than one long table.
-///     Opens no scrollable of its own: Imui's would cover the header, and every tab already scrolls.
-///     Drawn on the ATH Menu's Recap page.
+///     The pages of a hunt's report: its numbers in cards, its levels, stats and trophies, and the detail of each. Opens no
+///     scrollable of its own: Imui's would cover the header. Drawn on the ATH Menu's Recap page and in the recap over the
+///     race.
 /// </summary>
 public class ResultsScreen
 {
-	private const float _headlineSize = 1.9f;
-
-	/// <summary>How tall a medal tile under the headline is, in rows.</summary>
-	private const float _tileRows = 2f;
-
-	/// <summary>The widest a medal tile gets, so the three stay together in the middle.</summary>
-	private const float _tileMaxWidth = 170f;
-
 	/// <summary>How tall a level's tile in the list is, in rows.</summary>
 	private const float _levelRows = 1.3f;
 
@@ -40,9 +30,6 @@ public class ResultsScreen
 	private const float _cardShare = 0.5f;
 
 	private const float _cardText = 0.85f;
-
-	/// <summary>How long the medal counts take to count up from zero.</summary>
-	private const float _countSeconds = 1f;
 
 	private static readonly float[] _levelWeights = [0.05f, 0.26f, 0.16f, 0.15f, 0.17f, 0.09f, 0.12f];
 
@@ -69,9 +56,6 @@ public class ResultsScreen
 	/// <summary>The level whose detail B just closed: its row takes the focus back when the list shows again.</summary>
 	private LevelRow _returnTo;
 
-	/// <summary>When the report was put up, which everything that counts up or turns over starts from.</summary>
-	private float _shownAt;
-
 	public ResultsScreen(MedalArt medals, bool playsLevels)
 	{
 		_medals = medals;
@@ -88,14 +72,12 @@ public class ResultsScreen
 	/// <summary>A level's detail, a trophy's levels or all the levels are open in place of the page.</summary>
 	public bool Drilled => _level != null || _picked != null;
 
-	/// <summary>Without <paramref name="animate" />, everything is already counted up.</summary>
-	public void Show(RunReportView report, bool animate)
+	public void Show(RunReportView report)
 	{
 		_report = report;
 		_level = null;
 		_picked = null;
 		_returnTo = null;
-		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
 	}
 
 	public void Close()
@@ -173,16 +155,6 @@ public class ResultsScreen
 	}
 
 	/// <summary>
-	///     The report into the window being drawn: the headline, then the page. Inside a scroll area of its own,
-	///     whose top a list's header does not stay at.
-	/// </summary>
-	public void Draw(ImGui gui)
-	{
-		DrawHeadline(gui, _report);
-		DrawPage(gui, float.PositiveInfinity);
-	}
-
-	/// <summary>
 	///     The run on one page: its numbers, a bar of its levels, its stats and its trophies. A pressed level bar,
 	///     trophy or level opens in place of the page, until B or Back leads back to it. <paramref name="viewTop" /> is
 	///     the top of what shows of the page as it scrolls, where a list's header stays.
@@ -205,81 +177,6 @@ public class ResultsScreen
 		DrawAwardRow(gui, "STATS", _report.Stats, _award);
 		DrawAwardRow(gui, "TROPHIES", _report.Trophies, _award);
 		_award = null;
-	}
-
-	/// <summary>Who drove, what it came to, and the three counts on tiles in the middle.</summary>
-	private void DrawHeadline(ImGui gui, RunReportView report)
-	{
-		float text = gui.Style.Layout.TextSize;
-
-		Centered(gui, report.Kicker, UiText.Muted(gui), text * 0.9f);
-		Centered(gui, report.PlayerName, UiText.Default(gui), text * _headlineSize);
-		Centered(gui, report.Headline, Color.Zeepkist.Medal.AuthorText, text * 1.2f);
-		DrawMode(gui, report);
-
-		DrawMedalTiles(gui, report);
-	}
-
-	/// <summary>What the hunt was and its code: a preset's name in color, a custom setup's gray.</summary>
-	private static void DrawMode(ImGui gui, RunReportView report)
-	{
-		if (report.Mode == null)
-		{
-			return;
-		}
-
-		Color32 colour = report.IsPreset ? Color.Zeepkist.Medal.AuthorText : UiText.Muted(gui);
-		string line = report.RuleCode == null ? report.Mode : $"{report.Mode}  -  {report.RuleCode}";
-
-		Centered(gui, line, colour, gui.Style.Layout.TextSize * 0.9f);
-	}
-
-	private void DrawMedalTiles(ImGui gui, RunReportView report)
-	{
-		float gap = gui.Style.Layout.Spacing * 2f;
-		ImRect strip = UiMetrics.Row(gui, _tileRows);
-		int counts = report.HasSkipMedal ? 3 : 2;
-		float width = Mathf.Min(_tileMaxWidth, (strip.W - gap * 2f) / 3f);
-		float left = strip.X + (strip.W - width * counts - gap * (counts - 1)) * 0.5f;
-
-		ImRect author = Tile(gui, new ImRect(left, strip.Y, width, strip.H));
-		ImRect skull = Tile(gui, new ImRect(left + (width + gap) * (counts - 1), strip.Y, width, strip.H));
-
-		UiWidgets.MedalCount(gui, author, _medals.Of(report.Goal), Counted(report.AuthorMedals),
-			Color.Zeepkist.Medal.AuthorText);
-		UiWidgets.IconCount(gui, skull, UiIcon.Skull, Counted(report.Penalties), Color.Style.Status.Penalty);
-
-		if (!report.HasSkipMedal)
-		{
-			return;
-		}
-
-		ImRect gold = Tile(gui, new ImRect(left + width + gap, strip.Y, width, strip.H));
-
-		UiWidgets.MedalCount(gui, gold, _medals.Of(report.SkipMedal), Counted(report.GoldMedals),
-			Color.Zeepkist.Medal.Gold);
-	}
-
-	/// <summary>The count as far as it has counted up since the report was put up.</summary>
-	private int Counted(int count)
-	{
-		float progress = Mathf.Clamp01((Time.unscaledTime - _shownAt) / _countSeconds);
-
-		return Mathf.RoundToInt(count * UiMotion.Ease(progress));
-	}
-
-	/// <summary>Paints a tile and hands back the room inside it.</summary>
-	private static ImRect Tile(ImGui gui, ImRect rect)
-	{
-		gui.Canvas.Rect(rect, Color.Style.Surface.Tile, rect.H * 0.2f);
-
-		return rect.WithPadding(gui.Style.Layout.Spacing * 1.5f);
-	}
-
-	private static void Centered(ImGui gui, string text, Color32 colour, float size)
-	{
-		ImTextSettings settings = new(size, 0.5f, 0f, true);
-		gui.Text(text.AsSpan(), in settings, colour);
 	}
 
 	/// <summary>The cards in two columns, each card going into whichever column is shorter so far.</summary>

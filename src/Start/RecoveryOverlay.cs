@@ -56,7 +56,7 @@ public class RecoveryOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		if (Time.unscaledTime > _hideAt)
+		if (Time.unscaledTime > _hideAt || UiEscape.Pressed(gui))
 		{
 			Hide();
 			return;
@@ -78,6 +78,13 @@ public class RecoveryOverlay : IZeepGUIDrawer
 	{
 		_detail = attempt > 1 ? $"'{expected}' did not load - attempt {attempt}" : $"'{expected}' did not load";
 		_hideAt = Time.unscaledTime + _maxSeconds;
+
+		if (Visible)
+		{
+			return;
+		}
+
+		_fade.Restart();
 		Visible = true;
 	}
 

@@ -102,13 +102,13 @@ public static class RuleTiles
 		return label switch
 		{
 			RuleRows.PlayersLabel => Color.Style.Text.Yours,
-			RuleRows.ClockLabel => Color.Style.Status.Overtime,
+			RuleRows.ClockLabel => Color.Style.Clock.Overtime,
 			RuleRows.TimeGainLabel => Color.Style.Status.Positive,
 			RuleRows.EndsAfterLabel or RuleRows.CardsLabel => Color.Style.Tier.Mythic,
-			RuleRows.LevelsLabel => Color.Style.Status.FreeSkip,
+			RuleRows.LevelsLabel => Color.Style.Text.LevelName,
 			RuleRows.PerSkipLabel or RuleRows.LivesLabel => Color.Style.Status.Bad,
-			RuleRows.LevelTimeLabel => Color.Style.Status.Overtime,
-			RuleRows.FreeSkipsLabel => Color.Zeepkist.Medal.Gold,
+			RuleRows.LevelTimeLabel => Color.Style.Clock.Overtime,
+			RuleRows.FreeSkipsLabel => Color.Style.Skip.Free,
 			_ => Color.Style.Tier.Epic
 		};
 	}

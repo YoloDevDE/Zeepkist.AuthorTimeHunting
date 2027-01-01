@@ -56,10 +56,17 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 
 	private readonly DuelScreen _screen = new("ATH Duel Wait");
 
+	private readonly UiFoldedWindow _small = new("ATH Duel Wait Folded", UiIcon.Hourglass, 5.5f);
+
+	private bool _folded;
+
 	/// <summary>A made-up wait, or null. Its buttons only close it.</summary>
 	public DuelWaitView Preview { get; set; }
 
 	public bool Visible => Preview != null || duel.IsWaiting || duel.GoesBack;
+
+	/// <summary>Whether it covers the screen. Escape folds it into a small button.</summary>
+	public bool Open => Visible && !_folded;
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -67,6 +74,7 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 
 		if (!Visible)
 		{
+			_folded = false;
 			return;
 		}
 
@@ -74,6 +82,19 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		{
 			DuelWaitView view = Preview ?? DuelWaitView.Of(duel);
 
+			if (_folded && !view.GoesBack)
+			{
+				Unfold(_small.Clicked(gui, "Waiting"));
+				return;
+			}
+
+			if (Input.GetKeyDown(KeyCode.Escape))
+			{
+				StepBack(view);
+				return;
+			}
+
+			_folded = false;
 			Draw(gui, view);
 		}
 		catch (Exception e)
@@ -81,6 +102,29 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 			Logger.LogError($"DuelWaitOverlay: Draw failed: {e.Message}\n{e.StackTrace}");
 			Preview = null;
 		}
+	}
+
+	private void Unfold(bool clicked)
+	{
+		if (!clicked)
+		{
+			return;
+		}
+
+		_folded = false;
+		Plugin.Instance.Services.PauseMenu.Close();
+	}
+
+	/// <summary>Escape stays here instead of going back to the host, and puts the wait away without leaving the duel.</summary>
+	private void StepBack(DuelWaitView view)
+	{
+		if (view.GoesBack)
+		{
+			Act(duel.StayAway);
+			return;
+		}
+
+		Act(() => _folded = true);
 	}
 
 	/// <summary>The way back to the host leaves the last finish in sight.</summary>
@@ -149,7 +193,7 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		DrawLine(gui, column.Row(_lineRows), view.Status, Color.Style.Status.Warning);
 		column.Space(_gapRows);
 		DrawButtons(gui, column.Row(_buttonRows), view);
-		ButtonHints.Draw(gui, screen, null, null);
+		ButtonHints.Draw(gui, screen, null, UiFocus.PadInUse ? null : "Hide");
 	}
 
 	/// <summary>The opponent's name and medals over a bar, and what they do right now.</summary>

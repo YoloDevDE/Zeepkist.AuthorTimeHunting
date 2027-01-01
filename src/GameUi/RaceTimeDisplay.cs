@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Start;
@@ -83,8 +84,6 @@ public class RaceTimeDisplay : IDisposable
 	private const float _pulsesPerSecond = 1.2f;
 
 	private static readonly string _plainHex = Hex(Color.HudStyle.Surface.White);
-	private static readonly string _authorHex = Hex(Color.HudZeepkist.Medal.AuthorText);
-	private static readonly string _goldHex = Hex(Color.HudZeepkist.Medal.Gold);
 
 	/// <summary>How the medal being chased is going: comfortable, then tight.</summary>
 	private static readonly string _safeHex = Hex(Color.HudStyle.Status.Positive);
@@ -152,6 +151,9 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Whether this attempt has already been told the author time is behind it.</summary>
 	private bool _missedAuthor;
 
+	/// <summary>Whether this start was already announced as the level's last attempt.</summary>
+	private bool _warnedOfLast;
+
 	/// <summary>Whether the player respawned since the last finish, which takes it off the screen.</summary>
 	private bool _spawned;
 
@@ -200,7 +202,8 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>A hunt is on a level.</summary>
 	private bool IsActive => ActiveRun?.Ctx.CurrentLevel != null;
 
-	private string AuthorCell => Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _authorHex, _plainHex);
+	private string AuthorCell => Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel,
+		Hex(MedalColours.OverRace(Settings.Goal)), _plainHex);
 
 	/// <summary>
 	///     Whether a start on the level is an attempt at its target. Not once the player has taken it, between levels
@@ -212,7 +215,8 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>The rules on the level, which name the medal it is hunted for and the one below it.</summary>
 	private RunSettings Settings => ActiveRun.Ctx.LevelRules;
 
-	private string GoldCell => Cell(MedalSpriteAsset.Of(Settings.SkipMedal), Settings.SkipLabel, _goldHex, _plainHex);
+	private string GoldCell => Cell(MedalSpriteAsset.Of(Settings.SkipMedal), Settings.SkipLabel,
+		Hex(MedalColours.OverRace(Settings.SkipMedal)), _plainHex);
 
 	/// <summary>The attempt is over and its time is on the board, until the next respawn. The level's clock may run on.</summary>
 	private bool Finished
@@ -221,7 +225,7 @@ public class RaceTimeDisplay : IDisposable
 		{
 			AthCtx ctx = ActiveRun?.Ctx;
 
-			return ctx?.CurrentLevel != null && ctx.LastRunTime >= 0 && !_spawned && !_grinding;
+			return ctx?.CurrentLevel != null && ctx.HasFinish && !_spawned && !_grinding;
 		}
 	}
 
@@ -263,8 +267,8 @@ public class RaceTimeDisplay : IDisposable
 	/// </summary>
 	public bool TakesResult(ReadyToReset player, float time)
 	{
-		if (!IsActive || ActiveRun.Ctx.IsOver || _grinding || UiSwitch.Hidden || !Plugin.Instance.MyConfig.ShowStopwatch.Value
-		    || !GameStateObserver.AllCheckpointsPassed)
+		if (!IsActive || (ActiveRun.Ctx.IsOver && !Finished) || _grinding || UiSwitch.Hidden
+		    || !Plugin.Instance.MyConfig.ShowStopwatch.Value)
 		{
 			return false;
 		}
@@ -336,7 +340,10 @@ public class RaceTimeDisplay : IDisposable
 		DrawStopwatch(player, stage, physicsTime);
 	}
 
-	/// <summary>The clock itself, which the game has back while the Stopwatch is off. The start lights and the attempt stay.</summary>
+	/// <summary>
+	///     The clock itself, which the game has back while the Stopwatch is off, and for what is still driven after the hunt.
+	///     The start lights and the attempt stay.
+	/// </summary>
 	private void DrawStopwatch(ReadyToReset player, int stage, float physicsTime)
 	{
 		TMP_Text label = player.screenPointer.elapsedTime;
@@ -346,9 +353,14 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		if (!Plugin.Instance.MyConfig.ShowStopwatch.Value)
+		if (!Plugin.Instance.MyConfig.ShowStopwatch.Value || (ActiveRun.Ctx.IsOver && !Finished))
 		{
 			GiveBack();
+			return;
+		}
+
+		if (!label.isActiveAndEnabled && !_borrowed.ContainsKey(label))
+		{
 			return;
 		}
 
@@ -408,6 +420,29 @@ public class RaceTimeDisplay : IDisposable
 		bool rolled = physicsTime >= 0f || _countdownSeconds + physicsTime >= rollAt;
 
 		_banner.Draw(_attempt, limit, rolled, stage, alpha);
+
+		if (!rolled)
+		{
+			return;
+		}
+
+		WarnOfLast(limit);
+	}
+
+	/// <summary>
+	///     The number turns red on the last of several attempts, with a tone and a word on the Hunt Bar. Where a level only ever
+	///     gives one, there is nothing to warn of.
+	/// </summary>
+	private void WarnOfLast(int limit)
+	{
+		if (_warnedOfLast || limit <= 1 || _attempt != limit || ActiveRun.Ctx.DuelLost)
+		{
+			return;
+		}
+
+		_warnedOfLast = true;
+		_sounds.FinalAttempt();
+		RunMessage.LastAttempt();
 	}
 
 	/// <summary>The attempt with its lights off while the level restarts, so it is there before the first light.</summary>
@@ -434,6 +469,8 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>
 	private void RestBanner()
 	{
+		_warnedOfLast = false;
+
 		if (!Plugin.Instance.Services.AdjustUi.Edits)
 		{
 			_banner.Hide();
@@ -465,7 +502,7 @@ public class RaceTimeDisplay : IDisposable
 
 	private void Judge(ReadyToReset player)
 	{
-		if (!ActiveRun.Ctx.IsOver && ActiveRun.Ctx.LastRunTime < 0)
+		if (!ActiveRun.Ctx.IsOver && !ActiveRun.Ctx.HasFinish)
 		{
 			_spawned = false;
 		}
@@ -475,7 +512,7 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		if (_spawned || (!Finished && !ActiveRun.Ctx.IsOver))
+		if (!Finished)
 		{
 			_verdict.Rest();
 			return;
@@ -483,7 +520,7 @@ public class RaceTimeDisplay : IDisposable
 
 		_verdict.Draw(player, ActiveRun.Ctx);
 
-		if (!Finished)
+		if (ActiveRun.Ctx.InvalidRunTime >= 0d)
 		{
 			return;
 		}
@@ -544,7 +581,7 @@ public class RaceTimeDisplay : IDisposable
 	/// </summary>
 	private string Compose(int stage, float physicsTime, double elapsed, double goldTime, double authorTime)
 	{
-		if (Finished || ActiveRun.Ctx.IsOver)
+		if (Finished)
 		{
 			return "";
 		}
@@ -826,7 +863,11 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		_borrowed[label] = new LabelState(label.overflowMode, label.enableAutoSizing, label.fontSize,
+		float fontSize = FullSize(label);
+
+		Logger.LogDebug($"RaceTimeDisplay: The game's clock said size {label.fontSize:F1}, full size is {fontSize:F1}, "
+		                + $"auto sizing {label.enableAutoSizing}.");
+		_borrowed[label] = new LabelState(label.overflowMode, label.enableAutoSizing, fontSize,
 			label.enableWordWrapping, label.spriteAsset, label.alignment, label.transform.localScale,
 			label.transform.localPosition);
 
@@ -837,6 +878,29 @@ public class RaceTimeDisplay : IDisposable
 		label.enableAutoSizing = false;
 
 		label.alignment = TextAlignmentOptions.Top;
+	}
+
+	/// <summary>
+	///     How big the game's clock is with a time on it. It sizes itself, but only when drawn with a text while it is active:
+	///     before that, as at the start of a level, it still has a far smaller size.
+	/// </summary>
+	private static float FullSize(TMP_Text label)
+	{
+		if (!label.enableAutoSizing)
+		{
+			return label.fontSize;
+		}
+
+		string text = label.text;
+
+		label.text = TimeFormatter.FormatTime(0d);
+		label.ForceMeshUpdate(true);
+
+		float size = label.fontSize;
+
+		label.text = text;
+
+		return size;
 	}
 
 	private void Restore()
@@ -863,8 +927,8 @@ public class RaceTimeDisplay : IDisposable
 			}
 
 			entry.Key.overflowMode = entry.Value.Overflow;
-			entry.Key.enableAutoSizing = entry.Value.AutoSizing;
 			entry.Key.fontSize = entry.Value.FontSize;
+			entry.Key.enableAutoSizing = entry.Value.AutoSizing;
 			entry.Key.enableWordWrapping = entry.Value.WordWrapping;
 			entry.Key.spriteAsset = entry.Value.SpriteAsset;
 			entry.Key.alignment = entry.Value.Alignment;

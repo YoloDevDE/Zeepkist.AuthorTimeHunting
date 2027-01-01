@@ -88,11 +88,11 @@ public static class ControlPanel
 			AthRequests.SkipBroken();
 		}
 
-		if (UiWidgets.IconTile(gui, Tile(gui, strip, 2), view.Paused ? UiIcon.Play : UiIcon.Pause,
-			    view.Paused ? "Resume" : "Pause",
-			    view.Paused ? Color.Style.Action.Resume : Color.Style.Action.Pause, CanPause(view)))
+		// Resume Hunt on the rail is the one way back.
+		if (UiWidgets.IconTile(gui, Tile(gui, strip, 2), UiIcon.Pause, view.Paused ? "Paused" : "Pause",
+			    Color.Style.Action.Pause, CanPause(view) && !view.Paused))
 		{
-			TogglePauseFromMenu(run, view);
+			run.TogglePause();
 		}
 
 		ImRect restart = Tile(gui, strip, 3);
@@ -113,26 +113,6 @@ public static class ControlPanel
 		{
 			AthRequests.Stop();
 		}
-	}
-
-	/// <summary>
-	///     During a break, Resume wide over the five tiles, so it is the first thing on the page and takes the
-	///     focus. Nothing otherwise.
-	/// </summary>
-	public static void ResumeRow(ImGui gui, IHuntRun run, RunHudView view)
-	{
-		if (!view.Paused)
-		{
-			return;
-		}
-
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Resume", Color.Style.Action.Resume,
-			    CanPause(view)))
-		{
-			return;
-		}
-
-		TogglePauseFromMenu(run, view);
 	}
 
 	/// <summary>Five tiles of the given height, centered in the row.</summary>
@@ -202,17 +182,6 @@ public static class ControlPanel
 		ChatApi.SendMessage("/fs");
 	}
 
-	/// <summary>Pauses, or resumes and closes the ATH Menu, so the player is back in the race.</summary>
-	private static void TogglePauseFromMenu(IHuntRun run, RunHudView view)
-	{
-		if (view.Paused)
-		{
-			Plugin.Instance.Services.Menu.Visible = false;
-		}
-
-		run.TogglePause();
-	}
-
 	/// <summary>
 	///     Pause while the clock counts, Resume while it is paused - for a player who may act on the hunt, under rules
 	///     that allow a pause.
@@ -232,31 +201,31 @@ public static class ControlPanel
 		switch (kind)
 		{
 			case SkipKind.Author:
-				UiWidgets.Medal(gui, rect, medals.Of(goal), Color.Zeepkist.Medal.AuthorText);
+				UiWidgets.Medal(gui, rect, medals.Of(goal), MedalColours.Of(goal));
 				break;
 
 			case SkipKind.Gold:
-				UiWidgets.Medal(gui, rect, medals.Of(skipMedal), Color.Zeepkist.Medal.Gold);
+				UiWidgets.Medal(gui, rect, medals.Of(skipMedal), MedalColours.Of(skipMedal));
 				break;
 
 			case SkipKind.FreeSkip:
-				UiWidgets.Medal(gui, rect, medals.Supercoin, Color.Style.Status.FreeSkip);
+				UiWidgets.Medal(gui, rect, medals.Supercoin, Color.Style.Skip.Free);
 				break;
 
 			case SkipKind.Penalty:
-				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Status.Penalty);
+				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Skip.Penalty);
 				break;
 
 			case SkipKind.EndsRun:
-				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Status.Alert);
+				UiIcons.Draw(gui, rect, UiIcon.Skull, Color.Style.Skip.EndsHunt);
 				break;
 
 			case SkipKind.Life:
-				UiIcons.Draw(gui, rect, UiIcon.Heartbreak, Color.Style.Status.Bad);
+				UiIcons.Draw(gui, rect, UiIcon.Heartbreak, Color.Style.Skip.Penalty);
 				break;
 
 			case SkipKind.Broken:
-				UiIcons.Draw(gui, rect, UiIcon.Warning, Color.Style.Status.Negative);
+				UiIcons.Draw(gui, rect, UiIcon.Warning, Color.Style.Skip.Broken);
 				break;
 		}
 	}
@@ -317,7 +286,7 @@ public static class ControlPanel
 			return;
 		}
 
-		run.ShowReport();
+		run.ReopenRecap();
 	}
 
 	/// <summary>One button's share of its group, with a gap on every side that has a neighbor.</summary>

@@ -361,8 +361,8 @@ public static class SplitsPanel
 	{
 		return pace switch
 		{
-			SplitPace.Ahead => Color.Style.Status.Positive,
-			SplitPace.Behind => Color.Style.Status.Bad,
+			SplitPace.Ahead => Color.Style.Split.Good,
+			SplitPace.Behind => Color.Style.Split.Bad,
 			_ => Color.Style.Text.Muted
 		};
 	}

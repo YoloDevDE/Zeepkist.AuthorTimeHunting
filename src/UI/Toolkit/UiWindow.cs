@@ -16,7 +16,7 @@ public static class UiWindow
 	/// </summary>
 	public static ImStyleWindow Translucent(ImGui gui)
 	{
-		return Translucent(gui, _opacity);
+		return Translucent(gui, Developer.Developer.Photographing ? 1f : _opacity);
 	}
 
 	/// <summary>

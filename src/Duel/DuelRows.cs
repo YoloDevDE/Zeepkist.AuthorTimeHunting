@@ -11,9 +11,8 @@ namespace AuthorTimeHunting.Duel;
 /// <summary>The horizontal Duel Progress: the players one under the other, each with the Hunt Bar's timeline.</summary>
 public static class DuelRows
 {
-	private const string _you = "You ";
-
-	private const string _versus = "vs ";
+	/// <summary>The row of "#1" over the name.</summary>
+	private const float _rankRows = 0.9f;
 
 	private const float _nameRows = 1.2f;
 
@@ -48,8 +47,9 @@ public static class DuelRows
 	{
 		float size = gui.Style.Layout.TextSize;
 
+		UiText.Draw(gui, entry.RankText, entry.RankColor, UiMetrics.Row(gui, _rankRows), size, 0f);
 		DrawHead(gui, UiMetrics.Row(gui, _nameRows), entry, rules);
-		UiWidgets.Timeline(gui, UiMetrics.Row(gui, _barRows), entry.TimelineOf(budgetMs), _minuteMs / budgetMs);
+		UiWidgets.Timeline(gui, UiMetrics.Row(gui, _barRows), entry.TimelineOf(rules, budgetMs), _minuteMs / budgetMs);
 
 		ImRect medals = UiMetrics.Row(gui, _lineRows);
 		ImRect targets = medals.TakeLeft(medals.W * _targetShare, gui.Style.Layout.InnerSpacing, out ImRect skips);
@@ -68,19 +68,12 @@ public static class DuelRows
 		DuelBadges.DrawCards(gui, UiMetrics.Row(gui, _lineRows), entry, size * _lineSize);
 	}
 
-	/// <summary>"You (Timo)" or "vs Akane" with the name in its chat color, the badge of who is ahead, and the lives.</summary>
+	/// <summary>The name in its chat color, the host's with a star, and the lives.</summary>
 	private static void DrawHead(ImGui gui, ImRect head, DuelEntry entry, RunSettings rules)
 	{
-		float size = gui.Style.Layout.TextSize;
-		string before = entry.Own ? _you : _versus;
-		string shown = entry.Own ? $"({entry.Name})" : entry.Name;
-		ImRect lives = head.TakeRight(DuelBadges.Width(head, rules.LifeCount), out ImRect rest);
-		ImRect leader = rest.TakeRight(head.H, out ImRect words);
-		ImRect first = words.TakeLeft(UiText.Width(gui, before, size), gui.Style.Layout.InnerSpacing, out ImRect name);
+		ImRect lives = head.TakeRight(DuelBadges.Width(head, rules.LifeCount), out ImRect name);
 
-		UiText.Draw(gui, before, entry.Own ? Color.Style.Text.Strong : Color.Style.Text.Muted, first, size, 0f);
-		UiText.Draw(gui, shown, entry.NameColor, name, UiText.Fit(gui, shown, size, name.W), 0f);
-		DuelBadges.DrawLeader(gui, leader, entry);
+		DuelBadges.DrawName(gui, name, entry, 0f);
 		DuelBadges.DrawLives(gui, lives, entry, rules.LifeCount);
 	}
 
@@ -94,7 +87,7 @@ public static class DuelRows
 			Color.Style.Text.Strong, size);
 		UiText.Draw(gui, entry.LeadOn(rules), Color.Style.Status.Positive, lead, size * _lineSize, 0f);
 		DuelBadges.DrawValue(gui, UiWidgets.Cell(row, _numberColumns, 2), UiIcon.Repeat, entry.Score.Attempt.ToString(),
-			Color.Style.Text.Default, size * _lineSize);
+			Color.Style.Attempt.Number, size * _lineSize);
 		DuelBadges.DrawValue(gui, UiWidgets.Cell(row, _numberColumns, 3), UiIcon.Trophy, entry.BestTime,
 			Color.Style.Text.Default, size * _lineSize);
 	}

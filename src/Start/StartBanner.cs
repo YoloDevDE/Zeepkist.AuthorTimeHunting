@@ -67,11 +67,11 @@ public class StartBanner
 
 	private static readonly string _greenHex = Color.ToHex(Color.HudStyle.Status.Positive);
 
-	/// <summary>The number while it rests, in the color of a key.</summary>
-	private static readonly Color32 _number = Color.HudStyle.Text.Key;
+	/// <summary>The number and the limit while they rest.</summary>
+	private static readonly Color32 _number = Color.HudStyle.Attempt.Number;
 
 	/// <summary>The number and the limit on a level's last attempt.</summary>
-	private static readonly Color32 _last = Color.HudStyle.Status.Alert;
+	private static readonly Color32 _last = Color.HudStyle.Attempt.Last;
 
 	/// <summary>The words around the number.</summary>
 	private static readonly Color32 _words = Color.HudStyle.Surface.White;
@@ -197,16 +197,26 @@ public class StartBanner
 		return string.Join("<br>", lines);
 	}
 
-	/// <summary>"Attempt 2", or "Attempt 2 of 3" under a limit. On the last one the limit turns red with the number.</summary>
+	/// <summary>"Attempt 2", or "Attempt 2 of 3" under a limit. Both numbers have one color, and turn red on the last one.</summary>
 	private string Caption(int attempt, int limit, bool rolled)
 	{
 		bool last = limit > 0 && attempt >= limit;
 		float settled = rolled ? Eased((Time.unscaledTime - _rollStarted - _rollSeconds) / _settleSeconds) : 0f;
-		Color32 limitColor = Color32.Lerp(_words, last ? _last : _words, settled);
-		string total = limit > 0 ? $"<color={Color.ToHex(limitColor)}> of {limit}</color>" : "";
+		Color32 limitColor = Color32.Lerp(_number, last ? _last : _number, settled);
 
 		return $"<color={Color.ToHex(_words)}>Attempt </color>{Reach()}"
-		       + $"{Number(attempt, rolled, settled, last ? _last : _number)}{total}";
+		       + $"{Number(attempt, rolled, settled, last ? _last : _number)}{Total(limit, limitColor)}";
+	}
+
+	/// <summary>" of 3", or nothing without a limit.</summary>
+	private static string Total(int limit, Color32 color)
+	{
+		if (limit <= 0)
+		{
+			return "";
+		}
+
+		return $"<color={Color.ToHex(_words)}> of </color><color={Color.ToHex(color)}>{limit}</color>";
 	}
 
 	/// <summary>

@@ -66,14 +66,16 @@ public class LeavePrompt : IZeepGUIDrawer
 
 	private const string _stayCaption = "Go on right where you are.";
 	private const string _laterCaption = "Quits and keeps the hunt open: the ATH Menu asks if you want to resume it.";
-	private const string _endCaption = "Ends the hunt for good and saves it. The recap opens once you enter the ATH Menu.";
+	private const string _endCaption = "Hold to end the hunt for good and save it. The recap opens once you enter the ATH Menu.";
 
 	private const string _overtimeCaption =
-		"Overtime is your last chance: leaving ends the hunt and saves it. It cannot be resumed.";
+		"Overtime is your last chance: hold to end the hunt and save it. It cannot be resumed.";
 
-	private const string _leaveCaption = "Quits. Your hunt is in the ATH Menu under History.";
+	private const string _leaveCaption = "Hold to quit. Your hunt is in the ATH Menu under History.";
 
-	private const string _giveUpCaption = "Ends the hunt for good and saves it. Your opponent wins the duel.";
+	private const string _overCaption = "Quits. Your hunt is in the ATH Menu under History.";
+
+	private const string _giveUpCaption = "Hold to end the hunt for good and save it. Your opponent wins the duel.";
 
 	private static readonly string _title = UiScreen.Spaced("LEAVE THE HUNT?");
 
@@ -103,6 +105,11 @@ public class LeavePrompt : IZeepGUIDrawer
 		get
 		{
 			ModServices services = Plugin.Instance.Services;
+
+			if (Developer.Developer.Photographing)
+			{
+				return services.AdjustUi.Sample?.Ctx;
+			}
 
 			return services.SoloRun?.Ctx ?? services.CommunityRun.Ctx;
 		}
@@ -297,7 +304,12 @@ public class LeavePrompt : IZeepGUIDrawer
 	{
 		AthCtx hunt = Hunt;
 
-		if (hunt.IsOver || hunt.LobbyMovesOn)
+		if (hunt.IsOver)
+		{
+			return DrawOver(gui, row);
+		}
+
+		if (hunt.LobbyMovesOn)
 		{
 			return DrawTwo(gui, row, "Leave", _leaveCaption, Leave);
 		}
@@ -310,15 +322,32 @@ public class LeavePrompt : IZeepGUIDrawer
 		return hunt.Overtime ? DrawTwo(gui, row, "End Hunt", _overtimeCaption, End) : DrawThree(gui, row);
 	}
 
-	/// <summary>A multiplayer hunt, one in overtime or one that is over cannot be resumed: there is only staying or leaving.</summary>
+	/// <summary>A multiplayer hunt or one in overtime cannot be resumed: there is only staying or leaving, and that is held.</summary>
 	private string DrawTwo(ImGui gui, ImRect row, string label, string leaveCaption, Action leaveHunt)
 	{
 		ImRect leave = UiWidgets.Column(gui, row, 0, 2);
 		string caption = Pointed(gui, leave, leaveCaption) ?? _stayCaption;
 
-		if (UiWidgets.IconButton(gui, leave, UiIcon.Exit, label, Color.Style.Action.Stop))
+		if (UiHold.Button(gui, leave, $"Hold {label} to leave the hunt",
+			    () => UiWidgets.IconButton(gui, leave, UiIcon.Exit, label, Color.Style.Action.Stop)))
 		{
 			leaveHunt();
+		}
+
+		DrawStay(gui, UiWidgets.Column(gui, row, 1, 2));
+
+		return caption;
+	}
+
+	/// <summary>Nothing of a hunt that is over can be lost any more, so a click leaves it.</summary>
+	private string DrawOver(ImGui gui, ImRect row)
+	{
+		ImRect leave = UiWidgets.Column(gui, row, 0, 2);
+		string caption = Pointed(gui, leave, _overCaption) ?? _stayCaption;
+
+		if (UiWidgets.IconButton(gui, leave, UiIcon.Exit, "Leave", Color.Style.Action.Stop))
+		{
+			Leave();
 		}
 
 		DrawStay(gui, UiWidgets.Column(gui, row, 1, 2));
@@ -332,7 +361,8 @@ public class LeavePrompt : IZeepGUIDrawer
 		ImRect end = UiWidgets.Column(gui, row, 0, 3);
 		string caption = Pointed(gui, later, _laterCaption) ?? Pointed(gui, end, _endCaption) ?? _stayCaption;
 
-		if (UiWidgets.IconButton(gui, end, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop))
+		if (UiHold.Button(gui, end, "Hold End Hunt to end the hunt",
+			    () => UiWidgets.IconButton(gui, end, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop)))
 		{
 			End();
 		}

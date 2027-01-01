@@ -47,8 +47,11 @@ public static class Developer
 
 	public static bool On => IsDevBuild && _state.DevMode;
 
+	/// <summary>Whether the Screenshot Tour runs. Devmode's own windows stay out of its pictures.</summary>
+	public static bool Photographing { get; set; }
+
 	/// <summary>Whether Hunt Debug is on the screen. Kept between starts.</summary>
-	public static bool ShowHuntDebug => On && _state.ShowHuntDebug;
+	public static bool ShowHuntDebug => On && !Photographing && _state.ShowHuntDebug;
 
 	/// <summary>Whether the game ignores every controller. Kept between starts, and only in a test build.</summary>
 	public static bool LockControls => IsTestBuild && _state.LockControls;
@@ -69,21 +72,21 @@ public static class Developer
 	/// <summary>The debug numbers in the top left corner while Devmode is on, until the game restarts.</summary>
 	public static bool ShowDebugInfo
 	{
-		get => On && _showDebugInfo;
+		get => On && !Photographing && _showDebugInfo;
 		set => _showDebugInfo = value;
 	}
 
 	/// <summary>The window with the numbers behind one trophy while Devmode is on, until the game restarts.</summary>
 	public static bool ShowTrophyDebug
 	{
-		get => On && _showTrophyDebug;
+		get => On && !Photographing && _showTrophyDebug;
 		set => _showTrophyDebug = value;
 	}
 
 	/// <summary>The window with everything ATH sends and gets while Devmode is on, until the game restarts.</summary>
 	public static bool ShowNetworkLog
 	{
-		get => On && _showNetworkLog;
+		get => On && !Photographing && _showNetworkLog;
 		set => _showNetworkLog = value;
 	}
 

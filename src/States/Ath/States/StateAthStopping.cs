@@ -42,6 +42,7 @@ public class StateAthStopping(AthController controller) : AthState(controller)
 	{
 		if (AthController.Ctx.IsOver)
 		{
+			ShowMissedRecap();
 			return;
 		}
 
@@ -65,6 +66,17 @@ public class StateAthStopping(AthController controller) : AthState(controller)
 		}
 
 		RunArchive.Save(AthController);
+		AthController.ShowRecap();
+	}
+
+	/// <summary>The hunt was over, but ended before its recap came up.</summary>
+	private void ShowMissedRecap()
+	{
+		if (AthController.Restarted || !AthController.Ctx.AwaitsRecap)
+		{
+			return;
+		}
+
 		AthController.ShowRecap();
 	}
 }

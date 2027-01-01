@@ -56,6 +56,8 @@ public class CardOverlay : IZeepGUIDrawer
 
 	private bool _focus;
 
+	private bool _folded;
+
 	private bool _good;
 
 	/// <summary>The cards already in play for the next level, in one line. Null without any.</summary>
@@ -76,7 +78,12 @@ public class CardOverlay : IZeepGUIDrawer
 
 	private float _shownAt;
 
+	private readonly UiFoldedWindow _small = new("ATH Cards Folded", UiIcon.LayersFull, 6.5f);
+
 	public bool Visible => _pick != null;
+
+	/// <summary>Whether the cards cover the screen. Escape folds them into a small button, and the hunt waits for the pick.</summary>
+	public bool Open => Visible && !_folded;
 
 	/// <summary>Whether all cards are in. Before that no press counts, so one meant for the race picks nothing.</summary>
 	private bool AllIn => Progress(_dealt.Count - 1) >= 1f;
@@ -85,8 +92,25 @@ public class CardOverlay : IZeepGUIDrawer
 	{
 		UiTheme.Read(gui);
 
-		if (!Visible || GameStateObserver.IsGamePaused)
+		if (!Visible)
 		{
+			return;
+		}
+
+		if (_folded)
+		{
+			Unfold(_small.Clicked(gui, "Pick a Card"));
+			return;
+		}
+
+		if (GameStateObserver.IsGamePaused)
+		{
+			return;
+		}
+
+		if (Input.GetKeyDown(KeyCode.Escape))
+		{
+			_folded = true;
 			return;
 		}
 
@@ -102,6 +126,20 @@ public class CardOverlay : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>Back over the screen, and over the game's pause menu, which had the mouse meanwhile.</summary>
+	private void Unfold(bool clicked)
+	{
+		if (!clicked)
+		{
+			return;
+		}
+
+		_folded = false;
+		_focus = true;
+		Plugin.Instance.Services.PauseMenu.Close();
+		UiFocus.Reset();
+	}
+
 	/// <summary>Shows the cards and waits for the pick. Null when the level went away before there was one.</summary>
 	public Task<HuntCard> PickAsync(bool good, string question, List<HuntCard> dealt, CardHand hand, int next)
 	{
@@ -111,6 +149,7 @@ public class CardOverlay : IZeepGUIDrawer
 		_levels = dealt.Select(hand.LevelsOf).ToList();
 		_inPlay = InPlayText(hand, next);
 		_picked = null;
+		_folded = false;
 		_focus = true;
 		_shownAt = Time.unscaledTime;
 		_pick = new TaskCompletionSource<HuntCard>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -198,7 +237,7 @@ public class CardOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		ButtonHints.Draw(gui, screen, null, null);
+		ButtonHints.Draw(gui, screen, null, UiFocus.PadInUse ? null : "Hide");
 	}
 
 	/// <summary>One card on its way in from below, or in its place and ready to be picked.</summary>

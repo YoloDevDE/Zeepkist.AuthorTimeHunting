@@ -66,7 +66,7 @@ public class LobbyLevelView
 		titles.AddRange(Rows.Where(row => IsClose(row, target)).Take(1)
 			.Select(row => (row, new LobbyTitle(UiIcon.Bullseye, CloseText(row, target), Color.Style.Status.Close))));
 		titles.AddRange(Rows.Where(HasMostFinishes)
-			.Select(row => (row, new LobbyTitle(UiIcon.Repeat, "MOST FINISHES", Color.Style.Status.FreeSkip))));
+			.Select(row => (row, new LobbyTitle(UiIcon.Repeat, "MOST FINISHES", Color.Style.Status.Info))));
 
 		foreach ((LobbyRow row, LobbyTitle title) in titles.Take(_maxTitles))
 		{

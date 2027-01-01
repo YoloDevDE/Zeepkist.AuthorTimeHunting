@@ -62,6 +62,7 @@ public class StateMasterHunting : MasterState
 		AthMaster.Services.Results.Close();
 		AthMaster.Services.Recap.Hide();
 		AthMaster.Services.PublishRun(AthController);
+		AthMaster.Services.FadeInHud();
 		AthController.StartTimer();
 		FrogNotification.Success($"{Gamemode.DisplayName} started");
 	}

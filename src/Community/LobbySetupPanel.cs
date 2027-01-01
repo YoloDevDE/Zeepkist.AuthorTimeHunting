@@ -19,7 +19,7 @@ namespace AuthorTimeHunting.Community;
 /// <summary>
 ///     The window before a Community Medal Hunt, movable and out of the way of the lobby: the lobby itself, the players
 ///     gathering, live, for the host to put on teams, kick or ban, and Start hunt. A guest with the mod sees the lobby,
-///     the players and the hunt's rules. The dash folds it into a small button that counts the players. In a lobby someone
+///     the players and the hunt's rules. The dash and Escape fold it into a small button that counts the players. In a lobby someone
 ///     else hosts, a start asks whether to open a new lobby.
 /// </summary>
 public class LobbySetupPanel : IZeepGUIDrawer
@@ -62,6 +62,9 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	private bool _folded;
 
 	private bool _mouseOverWindow;
+
+	/// <summary>Where the window was drawn last, which its small button takes the corner of.</summary>
+	private ImRect _rect;
 
 	/// <summary>Whether the question about a new lobby is up, instead of the setup.</summary>
 	private bool _offeringNewLobby;
@@ -327,6 +330,12 @@ public class LobbySetupPanel : IZeepGUIDrawer
 	{
 		bool asks = _offeringNewLobby || _askingPublic;
 
+		if ((asks || !_folded) && UiEscape.Pressed(gui))
+		{
+			StepBack(asks);
+			return;
+		}
+
 		if (_folded && !asks)
 		{
 			int players = ZeepkistNetwork.PlayerList?.Count ?? 0;
@@ -335,6 +344,19 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		}
 
 		DrawOpen(gui, asks);
+	}
+
+	/// <summary>Escape says no to a question, and folds the window without one: the lobby stays as it is.</summary>
+	private void StepBack(bool asks)
+	{
+		if (!asks)
+		{
+			Fold(_rect);
+			return;
+		}
+
+		_offeringNewLobby = false;
+		_askingPublic = false;
 	}
 
 	private void DrawOpen(ImGui gui, bool asks)
@@ -347,6 +369,7 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, title.AsSpan(), width, height, ImWindowAnchor.MiddleRight);
 		bool open = true;
 
+		_rect = rect;
 		ImStyleWindow style = UiWindow.Translucent(gui);
 		bool began = gui.BeginWindow(title, ref open, ref _mouseOverWindow, rect, flags);
 

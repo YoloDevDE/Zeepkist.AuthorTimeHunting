@@ -121,6 +121,22 @@ public class GameStateObserver
 		}
 	}
 
+	/// <summary>How many of the level's checkpoints the local player has not driven through yet.</summary>
+	public static int CheckpointsLeft
+	{
+		get
+		{
+			GameMaster master = Master;
+
+			if (master == null || master.playerResults == null || master.playerResults.Count == 0)
+			{
+				return 0;
+			}
+
+			return Math.Max(0, master.racePoints - master.playerResults[0].racepoints);
+		}
+	}
+
 	/// <summary>Whether the local player drove through the finish on this attempt, with or without every checkpoint.</summary>
 	public static bool HasFinished
 	{
@@ -192,6 +208,37 @@ public class GameStateObserver
 			ReadyToReset player = master.PlayersReady[0];
 
 			return player?.ticker == null ? -1d : player.ticker.GetTicker();
+		}
+	}
+
+	/// <summary>Whether an attempt is on the track, finished or wrecked included: not between two levels, at a start or in photo mode.</summary>
+	public static bool IsDrivingAttempt => IsRacing && RunTime >= 0d && !Master.isPhotoMode;
+
+	/// <summary>
+	///     How fast the driver goes, or 0 while there is none. After a crash that is the ragdoll, not the wreck: the body is
+	///     what still reaches the finish.
+	/// </summary>
+	public static float DriverSpeedKmh
+	{
+		get
+		{
+			GameMaster master = Master;
+
+			if (master == null || master.PlayersReady == null || master.PlayersReady.Count == 0)
+			{
+				return 0f;
+			}
+
+			DamageCharacterScript driver = master.PlayersReady[0]?.character;
+
+			if (driver == null)
+			{
+				return 0f;
+			}
+
+			Rigidbody body = driver.IsDead() ? driver.topRB : driver.rb;
+
+			return body == null ? 0f : body.velocity.magnitude * _speedToKmh;
 		}
 	}
 
@@ -311,6 +358,19 @@ public class GameStateObserver
 
 	/// <summary><see cref="IsRacing" /> turned false: the podium, a level loading, or the lobby is left.</summary>
 	public event Action StoppedRacing;
+
+	/// <summary>The player's best time on a level, from the game's <c>Replays.json</c>, or -1 without one.</summary>
+	public static float ReplayTime(string levelUid)
+	{
+		if (string.IsNullOrEmpty(levelUid) || ReplayManager.Instance == null)
+		{
+			return -1f;
+		}
+
+		ReplayManager.ReplayInfo replay = ReplayManager.Instance.GetReplay(levelUid);
+
+		return replay == null || replay.Time <= 0f ? -1f : replay.Time;
+	}
 
 	/// <summary>
 	///     The checkpoints of the player's best run on a level, from the game's <c>Replays.json</c>.

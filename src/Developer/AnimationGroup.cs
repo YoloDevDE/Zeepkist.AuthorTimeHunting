@@ -5,6 +5,7 @@ public enum AnimationGroup
 {
 	HuntBar,
 	Level,
+	Finish,
 	Cards,
 	Recap,
 	Multiplayer,

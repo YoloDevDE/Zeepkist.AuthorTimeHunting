@@ -30,6 +30,9 @@ public class PauseMenuButtons
 {
 	private const string _rowName = "ATH Row";
 
+	/// <summary>How bright a button may be under its white word.</summary>
+	private const float _brightestBack = 0.42f;
+
 	private const string _athTitle = "ATH";
 
 	private const string _huntTitle = "Hunt";
@@ -470,7 +473,7 @@ public class PauseMenuButtons
 	{
 		GameButtons.Label(_skip, $"{view.SkipLabel}: {view.NextSkip}");
 		GameButtons.Icon(_skip, SkipIcon(view.NextSkipKind));
-		GameButtons.Paint(_skip, view.SkipCostColour);
+		GameButtons.Paint(_skip, Backing(view.SkipCostColour));
 	}
 
 	/// <summary>A skull when the skip costs time or ends the run, a broken heart for a life, the skip arrow when it is free.</summary>
@@ -534,6 +537,14 @@ public class PauseMenuButtons
 	}
 
 	/// <summary>Closes the pause menu and lets the player drag the HUD around at once.</summary>
+	/// <summary>The color dark enough for the white word on it.</summary>
+	private static Color Backing(Color color)
+	{
+		float brightness = color.grayscale;
+
+		return brightness <= _brightestBack ? color : Color.Lerp(Color.black, color, _brightestBack / brightness);
+	}
+
 	private void MoveHud()
 	{
 		Leave();

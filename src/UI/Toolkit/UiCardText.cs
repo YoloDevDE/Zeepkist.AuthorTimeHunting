@@ -202,10 +202,10 @@ public static class UiCardText
 			["silver"] = new(Color.Zeepkist.Medal.Silver, null),
 			["bronze"] = new(Color.Zeepkist.Medal.Bronze, null),
 			["consolation skip"] = new(Color.Zeepkist.Medal.Gold, null),
-			["free skip"] = new(Color.Style.Status.FreeSkip, null),
-			["free"] = new(Color.Style.Status.FreeSkip, null),
+			["free skip"] = new(Color.Style.Skip.Free, null),
+			["free"] = new(Color.Style.Skip.Free, null),
 			["penalty skip"] = new(Color.Style.Status.Bad, null),
-			["overtime"] = new(Color.Style.Status.Overtime, null),
+			["overtime"] = new(Color.Style.Clock.Overtime, null),
 			["warning"] = new(Color.Style.Status.Warning, null)
 		};
 

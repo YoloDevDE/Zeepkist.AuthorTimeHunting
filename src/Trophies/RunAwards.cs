@@ -1184,7 +1184,7 @@ public static class RunAwards
 		}
 
 		awards.Add(new RunAward(TrophyCatalog.SkipHappy, UiNumbers.Text(levels.Count), "skips that cost time", "", Uids(levels),
-			Color.Style.Status.Penalty));
+			Color.Style.Skip.Penalty));
 	}
 
 	private static void AddWrittenOff(List<RunAward> awards, RunStatistics stats)

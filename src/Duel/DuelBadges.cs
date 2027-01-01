@@ -23,6 +23,9 @@ public static class DuelBadges
 
 	private const float _checkSize = 0.7f;
 
+	/// <summary>The room around the host's star, as a share of the row's height.</summary>
+	private const float _starPad = 0.18f;
+
 	/// <summary>How wide a row of this height is with <paramref name="count" /> symbols.</summary>
 	public static float Width(ImRect row, int count)
 	{
@@ -44,7 +47,7 @@ public static class DuelBadges
 		{
 			ImRect icon = rect.TakeLeft(rect.H, gui.Style.Layout.InnerSpacing, out ImRect count);
 
-			UiWidgets.Medal(gui, icon.WithPadding(rect.H * _pad), medal, Color.Zeepkist.Medal.AuthorText);
+			UiWidgets.Medal(gui, icon.WithPadding(rect.H * _pad), medal, MedalColours.Of(rules.Goal));
 			UiText.Draw(gui, entry.CountOf(rules), Color.Style.Text.Strong, count, gui.Style.Layout.TextSize, 0f);
 			return;
 		}
@@ -90,27 +93,46 @@ public static class DuelBadges
 		}
 	}
 
-	/// <summary>A gold "1" for who is ahead.</summary>
-	public static void DrawLeader(ImGui gui, ImRect rect, DuelEntry entry)
+	/// <summary>The name in its chat color, with a gold star before the host's, as far left as <paramref name="align" /> says.</summary>
+	public static void DrawName(ImGui gui, ImRect rect, DuelEntry entry, float align)
 	{
-		if (!entry.Leads)
+		float star = entry.IsHost ? rect.H : 0f;
+		float size = UiText.Fit(gui, entry.Name, gui.Style.Layout.TextSize, rect.W - star);
+		float width = Mathf.Min(rect.W, UiText.Width(gui, entry.Name, size) + star);
+		ImRect both = new(rect.X + (rect.W - width) * align, rect.Y, width, rect.H);
+
+		UiText.Draw(gui, entry.Name, entry.NameColor, new ImRect(both.X + star, both.Y, rect.Right - both.X - star, both.H), size,
+			0f);
+
+		if (!entry.IsHost)
 		{
 			return;
 		}
 
-		UiIcons.Draw(gui, rect.WithPadding(rect.H * _pad), UiIcon.One, Color.Zeepkist.Medal.Gold);
+		UiIcons.Draw(gui, new ImRect(both.X, both.Y, star, star).WithPadding(star * _starPad), UiIcon.Star,
+			Color.Zeepkist.Medal.Gold);
 	}
 
-	/// <summary>A heart for every life the duel starts with, the lost ones faint.</summary>
+	/// <summary>A heart for every life the duel starts with, the lost ones faint. The one just lost goes over the others, as it swells.</summary>
 	public static void DrawLives(ImGui gui, ImRect rect, DuelEntry entry, int lives)
 	{
 		for (int life = 0; life < lives; life++)
 		{
-			ImRect cell = Cell(rect, life);
+			if (entry.Loss != null && life == entry.Score.Lives)
+			{
+				continue;
+			}
 
-			UiIcons.Draw(gui, cell.WithPadding(cell.H * _pad), UiIcon.Heart,
+			UiIcons.Draw(gui, Heart(rect, life), UiIcon.Heart,
 				life < entry.Score.Lives ? Color.Style.Status.Bad : Color.Style.Surface.TileHovered);
 		}
+
+		if (entry.Loss == null || entry.Score.Lives >= lives)
+		{
+			return;
+		}
+
+		entry.Loss.DrawHeart(gui, Heart(rect, entry.Score.Lives ?? 0), Color.Style.Surface.TileHovered);
 	}
 
 	/// <summary>The cards that count right now: their symbols, then their names.</summary>
@@ -144,6 +166,11 @@ public static class DuelBadges
 	private static Color32 ColorOf(HuntCard card)
 	{
 		return card.Good ? Color.Style.Status.Good : Color.Style.Status.Bad;
+	}
+
+	private static ImRect Heart(ImRect row, int life)
+	{
+		return Cell(row, life).WithPadding(row.H * _pad);
 	}
 
 	private static ImRect Cell(ImRect row, int index)

@@ -1,16 +1,19 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.Trophies;
@@ -32,6 +35,9 @@ public class AnimationDeck
 
 	private const float _noteSeconds = 5f;
 
+	/// <summary>Short enough for the Screenshot Tour that a note is gone before the next picture.</summary>
+	private const float _shortNoteSeconds = 1.8f;
+
 	private const int _votesNeeded = 3;
 
 	/// <summary>The card the opponent throws, and the one thrown at them.</summary>
@@ -46,6 +52,22 @@ public class AnimationDeck
 	private static readonly HudSpot[] _spots =
 		[HudSpot.Timer, HudSpot.LevelCard, HudSpot.Target, HudSpot.Score, HudSpot.Skip, HudSpot.Broken];
 
+	/// <summary>How long the start lights take until they are green.</summary>
+	private const float _startSeconds = 1.9f;
+
+	/// <summary>How long a tier of trophies takes until its last card is on, and the two the cards wait for.</summary>
+	private const float _tierSeconds = 2.6f;
+
+	private const float _legendarySeconds = 4f;
+
+	private const float _mythicSeconds = HudSounds.MythicClimaxSeconds + _tierSeconds;
+
+	/// <summary>How long a recap with a Common and a Rare tier takes to get to its page.</summary>
+	private const float _twoTierSeconds = 9.5f;
+
+	/// <summary>How long a Level Summary takes to count its medal and its time in.</summary>
+	private const float _summarySeconds = 4f;
+
 	private readonly ModServices _services;
 
 	/// <summary>Whether the loading picture or the cover over a wrong level is up.</summary>
@@ -57,14 +79,20 @@ public class AnimationDeck
 	public AnimationDeck(ModServices services)
 	{
 		_services = services;
+		StartLights = new AnimationEntry(AnimationGroup.HuntBar, UiIcon.Stopwatch, "Start Lights",
+			() => Sample.SimulateStartLights(), _startSeconds);
 		Entries =
 		[
-			.. HuntBar(), .. Messages(), .. LevelEnds(), .. CardPicks(), .. Recaps(), .. Multiplayer(), .. DuelWindows(),
+			.. HuntBar(), .. Messages(), .. LevelEnds(), .. Finishes(), .. CardPicks(), .. Recaps(), .. Multiplayer(),
+			.. DuelWindows(),
 			.. DuelEvents(), .. Others()
 		];
 	}
 
 	public IReadOnlyList<AnimationEntry> Entries { get; }
+
+	/// <summary>The one animation that needs a soapbox on the start.</summary>
+	public AnimationEntry StartLights { get; }
 
 	/// <summary>What was played last, or null before the first.</summary>
 	public AnimationEntry Last { get; private set; }
@@ -83,6 +111,8 @@ public class AnimationDeck
 	                            || _services.CardPick.Visible || _services.ResumePrompt.Visible
 	                            || _services.Overhaul.Visible || _services.DuelWait.Visible || _services.DuelRecap.Visible
 	                            || _services.DuelLobby.Visible;
+
+	private static float NoteSeconds => Developer.Photographing ? _shortNoteSeconds : _noteSeconds;
 
 	private AdjustUiRun Sample => _services.AdjustUi.Sample;
 
@@ -107,10 +137,12 @@ public class AnimationDeck
 		Simulate(HudSimulation.None);
 		RunMessage.Clear();
 		VoteMessage.Clear();
+		_services.Recap.Hide();
 		_services.LevelSummary.Hide();
 		_services.CardPick.Hide();
 		_services.ResumePrompt.Hide();
 		_services.DuelPanel.Preview = null;
+		_services.FinishPanel.Preview = null;
 		_services.DuelWait.Preview = null;
 		_services.DuelLobby.Preview = null;
 		_services.DuelRecap.Hide();
@@ -146,7 +178,7 @@ public class AnimationDeck
 	{
 		return
 		[
-			new AnimationEntry(AnimationGroup.HuntBar, UiIcon.Stopwatch, "Start Lights", () => Sample.SimulateStartLights()),
+			StartLights,
 			Simulation(AnimationGroup.HuntBar, UiIcon.Flag, "Half Time", HudSimulation.HalfTime),
 			Simulation(AnimationGroup.HuntBar, UiIcon.Hourglass, "Low Time", HudSimulation.LowTime),
 			Simulation(AnimationGroup.HuntBar, UiIcon.Warning, "Skip Ends Hunt", HudSimulation.SkipEndsRun),
@@ -162,12 +194,12 @@ public class AnimationDeck
 	{
 		return
 		[
-			Message(UiIcon.Skip, "Free Skip", Color.Style.Status.Positive, () => _services.Sounds.FreeSkip()),
+			Message(UiIcon.Skip, "Free Skip", Color.Style.Skip.Free, () => _services.Sounds.FreeSkip()),
 			Message(UiIcon.Award, "Consolation Skip", Color.Zeepkist.Medal.Gold, () => _services.Sounds.FreeSkip()),
-			Message(UiIcon.Skull, "Penalty Skip", Color.Style.Status.Bad, () => _services.Sounds.PenaltySkip()),
+			Message(UiIcon.Skull, "Penalty Skip", Color.Style.Skip.Penalty, () => _services.Sounds.PenaltySkip()),
 			Message(UiIcon.Heartbreak, "1 Life Left", Color.Style.Status.Bad, () => _services.Sounds.PenaltySkip()),
 			Message(UiIcon.Heart, "No Lives Left", Color.Style.Status.Alert, () => _services.Sounds.CriticalSkip()),
-			Message(UiIcon.Hammer, "Broken Skip", Color.Style.Status.Negative, () => { }),
+			Message(UiIcon.Hammer, "Broken Skip", Color.Style.Skip.Broken, () => { }),
 			Message(UiIcon.Cross, "Level Lost", Color.Style.Status.Bad, () => { }),
 			new AnimationEntry(AnimationGroup.HuntBar, UiIcon.Slow, "1 Minute Left", () =>
 			{
@@ -201,6 +233,23 @@ public class AnimationDeck
 		];
 	}
 
+	/// <summary>The finish panel for what an attempt can bring, in the format of the settings.</summary>
+	private IEnumerable<AnimationEntry> Finishes()
+	{
+		return
+		[
+			Finish(UiIcon.Cross, "No Medal", SampleFinish.NoMedal),
+			Finish(UiIcon.Award, "Gold Unlocked", SampleFinish.Gold),
+			Finish(UiIcon.Trophy, "Author Unlocked", SampleFinish.Author),
+			Finish(UiIcon.Warning, "Checkpoints Missed", SampleFinish.MissedCheckpoints)
+		];
+	}
+
+	private AnimationEntry Finish(UiIcon icon, string label, Func<FinishView> sample)
+	{
+		return new AnimationEntry(AnimationGroup.Finish, icon, label, () => _services.FinishPanel.Preview = sample());
+	}
+
 	private IEnumerable<AnimationEntry> CardPicks()
 	{
 		return
@@ -221,8 +270,10 @@ public class AnimationDeck
 			RecapOf(UiIcon.Trophy, "Full Recap", TrophyTier.Common, TrophyTier.Uncommon, TrophyTier.Rare, TrophyTier.Epic,
 				TrophyTier.Legendary, TrophyTier.Mythic),
 			RecapOf(UiIcon.Flag, "Without Trophies"),
+			new AnimationEntry(AnimationGroup.Recap, UiIcon.Bars, "Recap Page", () => _services.Recap.Show(null,
+				SampleRecap.Of(TrophyTier.Common, TrophyTier.Rare, TrophyTier.Legendary), false)),
 			new AnimationEntry(AnimationGroup.Recap, UiIcon.LayersFull, "Roguelike Recap",
-				() => _services.Recap.Show(null, SampleRecap.WithCards(), true)),
+				() => _services.Recap.Show(null, SampleRecap.WithCards(), true), _twoTierSeconds),
 			RecapOf(UiIcon.Star, "Common", TrophyTier.Common),
 			RecapOf(UiIcon.Star, "Uncommon", TrophyTier.Uncommon),
 			RecapOf(UiIcon.Star, "Rare", TrophyTier.Rare),
@@ -278,7 +329,7 @@ public class AnimationDeck
 		{
 			end(level);
 			Sample.Lobby = SampleLobby.Of(level, RulesOf("free4all"));
-		}));
+		}), _summarySeconds);
 	}
 
 	/// <summary>The recap of a made-up lobby after a hunt by these rules, over the levels of the last hunt.</summary>
@@ -289,7 +340,7 @@ public class AnimationDeck
 			RunReportView own = SampleRecap.Of(TrophyTier.Common, TrophyTier.Rare);
 
 			_services.Recap.Show(null, own, true, SampleLobby.Recap(own, rules));
-		});
+		}, _twoTierSeconds);
 	}
 
 	private void CountVote(int cast)
@@ -352,6 +403,7 @@ public class AnimationDeck
 			DuelEvent(UiIcon.Repeat, "Start Over", Duel.Reset),
 			DuelEvent(UiIcon.Trophy, "You Take a Level", () => Duel.Own(SampleDuel.TakeLevel)),
 			DuelEvent(UiIcon.Flag, "Your Next Level", () => Duel.Own(SampleDuel.NextLevel)),
+			DuelEvent(UiIcon.Heartbreak, "You Lose a Life", () => Duel.Own(SampleDuel.LoseLife)),
 			RivalEvent(UiIcon.Award, "Opponent Takes It", SampleDuel.TakeLevel),
 			RivalEvent(UiIcon.Rocket, "Opponent: Next Level", SampleDuel.NextLevel),
 			RivalEvent(UiIcon.Repeat, "Opponent: New Attempt", SampleDuel.StartAttempt),
@@ -390,7 +442,7 @@ public class AnimationDeck
 			return;
 		}
 
-		FrogNotification.Info(news, _noteSeconds);
+		FrogNotification.Info(news, NoteSeconds);
 	}
 
 	private void CatchCard()
@@ -399,7 +451,7 @@ public class AnimationDeck
 
 		Duel.Own(score => SampleDuel.Catch(score, card));
 		_services.Sounds.Stamp();
-		FrogNotification.Error($"{_opponent} throws {card.Name} at you! {card.Span(card.Levels)}", _noteSeconds);
+		FrogNotification.Error($"{_opponent} throws {card.Name} at you! {card.Span(card.Levels)}", NoteSeconds);
 	}
 
 	private void ThrowCard()
@@ -407,7 +459,7 @@ public class AnimationDeck
 		HuntCard card = HuntCards.Of(_thrownCard);
 
 		Duel.Rival(score => SampleDuel.Catch(score, card));
-		FrogNotification.Success($"You threw {card.Name}", _noteSeconds);
+		FrogNotification.Success($"You threw {card.Name}", NoteSeconds);
 	}
 
 	private IEnumerable<AnimationEntry> Others()
@@ -447,13 +499,23 @@ public class AnimationDeck
 
 	private AnimationEntry Summary(UiIcon icon, string label, Action<Level> end)
 	{
-		return new AnimationEntry(AnimationGroup.Level, icon, label, () => ShowSummary(end));
+		return new AnimationEntry(AnimationGroup.Level, icon, label, () => ShowSummary(end), _summarySeconds);
 	}
 
 	private AnimationEntry RecapOf(UiIcon icon, string label, params TrophyTier[] tiers)
 	{
 		return new AnimationEntry(AnimationGroup.Recap, icon, label,
-			() => _services.Recap.Show(null, SampleRecap.Of(tiers), true));
+			() => _services.Recap.Show(null, SampleRecap.Of(tiers), true), SecondsOf(tiers.FirstOrDefault()));
+	}
+
+	private static float SecondsOf(TrophyTier tier)
+	{
+		return tier switch
+		{
+			TrophyTier.Legendary => _legendarySeconds,
+			TrophyTier.Mythic => _mythicSeconds,
+			_ => _tierSeconds
+		};
 	}
 
 	private AnimationEntry DuelWindow(UiIcon icon, string label, Func<DuelView> view)

@@ -292,6 +292,9 @@ public class PlayPage
 	/// <summary>The setup's code the field was last filled with, so a changed setup fills it again.</summary>
 	private string _shownCode;
 
+	/// <summary>The gamemode whose card the page opens on, or null for the card of its category.</summary>
+	private Gamemode _opensOn;
+
 	/// <summary>A playlist mode was pressed, so the playlist picked next starts it.</summary>
 	private bool _startAfterPick;
 
@@ -352,8 +355,29 @@ public class PlayPage
 		bool start = _setupPage.Draw(gui, () => DrawSetupHeader(gui), () => DrawSetup(gui, registry), mode.DisplayName,
 			mode.Description);
 
-		_summary.Draw(gui, _setupPage.Below, mode.DisplayName, registry.CodeOf(registry.Setup), registry.Setup,
-			SummaryRows(registry.Setup), SetupChanges.Of(registry.Setup, Preset));
+		return DrawAside(gui, registry, mode) || start;
+	}
+
+	/// <summary>
+	///     The rules at a glance and under them Start Hunt, on every tab. The controller's focus stays with the rows, so it
+	///     has Start Hunt on the last tab instead, one LB from the first.
+	/// </summary>
+	private bool DrawAside(ImGui gui, GamemodeRegistry registry, Gamemode mode)
+	{
+		ImRect room = _setupPage.Below;
+		bool start = false;
+
+		if (!UiFocus.PadInUse)
+		{
+			ImRect button = new(room.X, room.Y, room.W, StartHeight(gui));
+
+			start = DrawStart(gui, button, registry.Setup);
+			room = new ImRect(room.X, button.Top + UiMetrics.Gap(gui), room.W,
+				Mathf.Max(0f, room.Top - button.Top - UiMetrics.Gap(gui)));
+		}
+
+		_summary.Draw(gui, room, mode.DisplayName, registry.CodeOf(registry.Setup), registry.Setup, SummaryRows(registry.Setup),
+			SetupChanges.Of(registry.Setup, Preset));
 
 		return start;
 	}
@@ -433,10 +457,42 @@ public class PlayPage
 		_quickRules.Clear();
 		_category = null;
 		_kind = null;
+		_opensOn = null;
 		_refocusCategory = false;
 		_refocusKind = false;
 		_refocusMode = false;
 		_refocusShown = false;
+	}
+
+	public void OpenKind(PlayKind kind)
+	{
+		Reset();
+		_kind = kind;
+	}
+
+	/// <summary>The gamemodes with this one picked.</summary>
+	public void OpenGamemode(Gamemode preset)
+	{
+		GamemodeGroup group = Plugin.Instance.Services.Gamemodes.GroupOf(preset);
+
+		OpenKind(group.Multiplayer ? PlayKind.Multiplayer : PlayKind.Singleplayer);
+		_category = group.Id;
+		_opensOn = preset;
+	}
+
+	/// <summary>Create Gamemode on this tab, with the rules in use.</summary>
+	public void OpenTab(SetupTab tab)
+	{
+		Reset();
+		_setupTab = tab;
+		_setupPage.Forget();
+		OpenSetup(Plugin.Instance.Services.Gamemodes);
+	}
+
+	/// <summary>The question whether to save, with nothing waiting for the answer.</summary>
+	public void OpenSavePrompt()
+	{
+		_savePrompt.Open(() => { }, _saveName);
 	}
 
 	/// <summary>
@@ -554,11 +610,8 @@ public class PlayPage
 	}
 
 	/// <summary>Start Hunt under the setup, gray with the reason while the setup cannot start.</summary>
-	private static bool DrawStart(ImGui gui, RunSettings setup)
+	private static bool DrawStart(ImGui gui, ImRect start, RunSettings setup)
 	{
-		gui.AddSpacing(UiMetrics.Gap(gui));
-
-		ImRect start = UiMetrics.CardRow(gui, UiMetrics.ButtonHeight(gui) * _startRows);
 		string blocker = Blocker(setup);
 
 		if (blocker != null)
@@ -588,11 +641,12 @@ public class PlayPage
 		UiText.Paragraph(gui, services.Snapshots.Summary(services.Gamemodes), Color.Style.Text.Muted);
 
 		ImRect row = UiMetrics.ButtonRow(gui);
-
+		ImRect end = UiWidgets.Column(gui, row, 0, 3);
 		ImRect trash = UiWidgets.Column(gui, row, 1, 3);
 		ImRect resume = UiWidgets.Column(gui, row, 2, 3);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Stop, "End Hunt", Color.Style.Action.Stop))
+		if (UiHold.Button(gui, end, "Hold End Hunt to end the hunt",
+			    () => UiWidgets.IconButton(gui, end, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop)))
 		{
 			RunArchive.SaveAbandoned(services);
 		}
@@ -610,6 +664,11 @@ public class PlayPage
 		}
 
 		gui.AddSpacing();
+	}
+
+	private static float StartHeight(ImGui gui)
+	{
+		return UiMetrics.ButtonHeight(gui) * _startRows;
 	}
 
 	private static string StartCaption(RunSettings setup)
@@ -1167,6 +1226,13 @@ public class PlayPage
 			return _shown;
 		}
 
+		if (_opensOn != null)
+		{
+			_shown = PresetDetail(gui, registry, _opensOn);
+
+			return _shown;
+		}
+
 		PlayKind kind = Kind(registry);
 
 		_shown = kind == PlayKind.Custom ? KindDetail(gui, registry, kind) : CategoryDetail(gui, registry, Category(registry));
@@ -1242,8 +1308,10 @@ public class PlayPage
 			return;
 		}
 
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Stop, "Stop Community Hunt",
-			    Color.Style.Action.Stop))
+		ImRect stop = UiMetrics.ButtonRow(gui);
+
+		if (!UiHold.Button(gui, stop, "Hold Stop Community Hunt to end it for the whole lobby",
+			    () => UiWidgets.IconButton(gui, stop, UiIcon.Stop, "Stop Community Hunt", Color.Style.Action.Stop)))
 		{
 			return;
 		}
@@ -1619,11 +1687,19 @@ public class PlayPage
 			return false;
 		}
 
-		bool start = DrawStart(gui, registry.Setup);
+		bool start = DrawPadStart(gui, registry.Setup);
 
 		EligibleTrophies.Draw(gui, registry.Setup, _setupTrophyColumns);
 
 		return start;
+	}
+
+	/// <summary>Start Hunt among the rows, for the controller only.</summary>
+	private static bool DrawPadStart(ImGui gui, RunSettings setup)
+	{
+		gui.AddSpacing(UiMetrics.Gap(gui));
+
+		return UiFocus.PadInUse && DrawStart(gui, UiMetrics.CardRow(gui, StartHeight(gui)), setup);
 	}
 
 	/// <summary>What stays over the setup while it scrolls: the tools and the tabs.</summary>

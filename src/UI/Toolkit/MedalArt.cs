@@ -157,7 +157,7 @@ public class MedalArt : IDisposable
 		switch (medal)
 		{
 			case UiMedal.Supercoin:
-				Paint(copy, Color.HudStyle.Status.FreeSkip);
+				Paint(copy, Color.HudStyle.Skip.Free);
 				break;
 			case UiMedal.SpentSupercoin:
 				Paint(copy, _spent);

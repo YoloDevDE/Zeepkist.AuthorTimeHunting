@@ -21,14 +21,25 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 	/// <summary>How much less time they have used than the next best player, 0 for who is not ahead.</summary>
 	public int LeadMs { get; set; }
 
-	/// <summary>Whether they win if everyone stopped now.</summary>
-	public bool Leads { get; set; }
+	/// <summary>1 for who wins if everyone stopped now, 2 for the next one, or 0 in a tie.</summary>
+	public int Rank { get; set; }
+
+	/// <summary>Whether they host the duel.</summary>
+	public bool IsHost { get; set; }
+
+	/// <summary>The life they are just losing, or null.</summary>
+	public DuelLifeLoss Loss { get; set; }
 
 	/// <summary>Whether it is the player on this PC.</summary>
 	public bool Own { get; } = own;
 
 	/// <summary>Their chat color.</summary>
 	public Color32 NameColor { get; } = new(color.r, color.g, color.b, byte.MaxValue);
+
+	/// <summary>"#1", or nothing in a tie.</summary>
+	public string RankText => Rank == 0 ? "" : $"#{Rank}";
+
+	public Color32 RankColor => Rank == 1 ? Color.Zeepkist.Medal.Gold : Color.Zeepkist.Medal.Silver;
 
 	/// <summary>The checkmark on a medal they have: the opponent's are bad news.</summary>
 	public Color32 CheckColor => Own ? Color.Style.Status.Positive : Color.Style.Status.Bad;
@@ -89,7 +100,7 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 			{
 				DuelActivity.Driving => Color.Style.Status.Positive,
 				DuelActivity.Finished or DuelActivity.Done => Color.Style.Status.Good,
-				DuelActivity.InMenu or DuelActivity.Paused => Color.Style.Status.Warning,
+				DuelActivity.InMenu or DuelActivity.Paused => Color.Style.Clock.Paused,
 				_ => Color.Style.Text.Muted
 			};
 		}
@@ -126,9 +137,9 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 	///     Their clock so far, like on the Hunt Bar: one stretch for every level in the color of how it went, the one being
 	///     played last. <paramref name="budgetMs" /> is the whole bar.
 	/// </summary>
-	public IReadOnlyList<TimelineSegment> TimelineOf(int budgetMs)
+	public IReadOnlyList<TimelineSegment> TimelineOf(RunSettings rules, int budgetMs)
 	{
-		List<TimelineSegment> segments = Score.Past.Zip(Score.PastMs, (kind, ms) => Segment(ms, budgetMs, ColorOf(kind)))
+		List<TimelineSegment> segments = Score.Past.Zip(Score.PastMs, (kind, ms) => Segment(ms, budgetMs, ColorOf(kind, rules)))
 			.ToList();
 
 		segments.Add(Segment(Score.SpentMs - Score.PastMs.Sum(), budgetMs, Color.Style.Text.Default));
@@ -164,14 +175,14 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 		return new TimelineSegment(Mathf.Clamp01((float)milliseconds / budgetMs), color);
 	}
 
-	private static Color32 ColorOf(SkipKind kind)
+	private static Color32 ColorOf(SkipKind kind, RunSettings rules)
 	{
 		return kind switch
 		{
-			SkipKind.Author => Color.Zeepkist.Medal.Author,
-			SkipKind.Gold => Color.Zeepkist.Medal.Gold,
-			SkipKind.FreeSkip => Color.Style.Status.FreeSkip,
-			SkipKind.Life or SkipKind.Penalty => Color.Style.Status.Penalty,
+			SkipKind.Author => MedalColours.Filled(rules.Goal),
+			SkipKind.Gold => MedalColours.Filled(rules.SkipMedal),
+			SkipKind.FreeSkip => Color.Style.Skip.Free,
+			SkipKind.Life or SkipKind.Penalty => Color.Style.Skip.Penalty,
 			_ => Color.Style.Text.Muted
 		};
 	}

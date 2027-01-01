@@ -59,7 +59,7 @@ public class DuelLevelTable(MedalArt medals)
 		DrawBar(gui, new ImRect(inner.X, inner.Y + line * _barLines, inner.W, line * _barLines), view.Own.PlayerName,
 			Color.Style.Text.Yours, view.OwnTimeline, view.OwnMs, view.Minute);
 		DrawBar(gui, new ImRect(inner.X, inner.Y, inner.W, line * _barLines), view.Rival.PlayerName,
-			Color.Style.Status.Overtime, view.RivalTimeline, view.RivalMs, view.Minute);
+			Color.Style.Text.Opponent, view.RivalTimeline, view.RivalMs, view.Minute);
 	}
 
 	private static void DrawHead(ImGui gui, ImRect head, DuelRecapView view)
@@ -67,7 +67,7 @@ public class DuelLevelTable(MedalArt medals)
 		DrawName(gui, UiWidgets.Cell(head, _columns, 0), "Levels", Color.Style.Text.Muted, 0f);
 		DrawName(gui, UiWidgets.Cell(head, _columns, 1), view.Own.PlayerName, Color.Style.Text.Yours, 1f);
 		DrawName(gui, UiWidgets.Cell(head, _columns, 2), "Gap", Color.Style.Text.Muted, 0.5f);
-		DrawName(gui, UiWidgets.Cell(head, _columns, 3), view.Rival.PlayerName, Color.Style.Status.Overtime, 0f);
+		DrawName(gui, UiWidgets.Cell(head, _columns, 3), view.Rival.PlayerName, Color.Style.Text.Opponent, 0f);
 	}
 
 	private static void DrawName(ImGui gui, ImRect cell, string name, Color32 color, float align)
@@ -120,7 +120,7 @@ public class DuelLevelTable(MedalArt medals)
 			return;
 		}
 
-		Color32 color = level.OwnIsFaster ? Color.Style.Text.Yours : Color.Style.Status.Overtime;
+		Color32 color = level.OwnIsFaster ? Color.Style.Text.Yours : Color.Style.Text.Opponent;
 		float side = level.OwnIsFaster ? -1f : 1f;
 		float arrow = size * 0.25f;
 		Vector2 tip = cell.Center + Vector2.right * side * (UiText.Width(gui, level.Gap, size) * 0.5f + size);

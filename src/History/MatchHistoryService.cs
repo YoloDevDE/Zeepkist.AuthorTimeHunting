@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Util;
 using BepInEx;
 using Newtonsoft.Json;
@@ -47,22 +48,38 @@ public class MatchHistoryService
 
 		records.Insert(0, record);
 
-		if (records.Count > _maxRecords)
-		{
-			records.RemoveRange(_maxRecords, records.Count - _maxRecords);
-		}
-
+		MakeRoom(records);
 		_storage.SaveToJson(_name, records);
 		Logger.LogInfo($"MatchHistoryService: Saved a {record.Gamemode} run ({record.RuleCode}): {record.LevelsPlayed} levels, "
 		               + $"{record.AuthorMedals} targets, {record.GoldMedals} consolation, {record.Penalties} penalties, "
 		               + $"{record.TotalAttempts} attempts, {record.Awards.Count} awards{(record.Aborted ? ", aborted" : "")}.");
 	}
 
-	/// <summary>Forgets every run, on disk as well.</summary>
-	public void Clear()
+	/// <summary>Forgets every run. The file moves to the deleted ones. False when it could not, and everything stays.</summary>
+	public bool Clear()
 	{
+		if (!ProgressVault.MoveToDeleted(_name))
+		{
+			return false;
+		}
+
 		_records = [];
-		_storage.DeleteJsonFile(_name);
+
+		return true;
+	}
+
+	/// <summary>The oldest runs over the limit go to the deleted files.</summary>
+	private static void MakeRoom(List<RunRecord> records)
+	{
+		if (records.Count <= _maxRecords)
+		{
+			return;
+		}
+
+		int over = records.Count - _maxRecords;
+
+		ProgressVault.KeepDeleted("old hunts", records.GetRange(_maxRecords, over));
+		records.RemoveRange(_maxRecords, over);
 	}
 
 	private List<RunRecord> Load()
@@ -102,7 +119,7 @@ public class MatchHistoryService
 		}
 	}
 
-	/// <summary>The old file is only deleted once the copy is on disk.</summary>
+	/// <summary>The old file only goes to the deleted ones once the copy is on disk.</summary>
 	private void CopyLegacyFile()
 	{
 		List<RunRecord> records = JsonConvert.DeserializeObject<List<RunRecord>>(File.ReadAllText(LegacyPath));
@@ -114,7 +131,7 @@ public class MatchHistoryService
 			return;
 		}
 
-		File.Delete(LegacyPath);
+		ProgressVault.MoveToDeletedFrom(LegacyPath);
 		Logger.LogInfo($"MatchHistoryService: Moved the history from {LegacyPath} into the mod's storage.");
 	}
 }

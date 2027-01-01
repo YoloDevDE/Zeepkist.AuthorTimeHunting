@@ -19,4 +19,7 @@ public class TeamRow
 
 	/// <summary>How long the attempt being driven has run, or 0 while not driving and in the finish.</summary>
 	public float Running { get; set; }
+
+	/// <summary>Whether they are in the finish and have not respawned yet.</summary>
+	public bool Finished { get; set; }
 }

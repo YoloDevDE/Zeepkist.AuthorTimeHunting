@@ -118,6 +118,12 @@ public class OverhaulWindow : IZeepGUIDrawer
 			return;
 		}
 
+		if (Input.GetKeyDown(KeyCode.Escape))
+		{
+			Close();
+			return;
+		}
+
 		Announce();
 
 		try

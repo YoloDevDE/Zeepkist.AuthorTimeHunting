@@ -58,19 +58,6 @@ public static class RunBarCode
 		return new Vector2(text.x + CopyRoom(gui) * ease, Mathf.Max(text.y, CopySize(gui) * ease));
 	}
 
-	/// <summary>How much room the code takes with the copy button under it.</summary>
-	public static Vector2 StackedSize(ImGui gui, List<string> lines, float ease)
-	{
-		if (lines.Count == 0)
-		{
-			return Vector2.zero;
-		}
-
-		Vector2 text = TextSize(gui, lines);
-
-		return new Vector2(text.x, text.y + CopyRoom(gui) * ease);
-	}
-
 	/// <summary>The code with the copy button at its right, both centered in <paramref name="area" />.</summary>
 	public static void DrawBeside(ImGui gui, ImRect area, RunHudView view, List<string> lines, float ease)
 	{
@@ -85,23 +72,6 @@ public static class RunBarCode
 
 		DrawLines(gui, new ImRect(place.X, place.Y, text.x, text.y), lines);
 		DrawCopy(gui, area, new ImRect(place.X + text.x + CopyRoom(gui) - copy, area.Center.y - copy * 0.5f, copy, copy),
-			view, ease);
-	}
-
-	/// <summary>The code with the copy button under it, both centered in <paramref name="area" />.</summary>
-	public static void DrawStacked(ImGui gui, ImRect area, RunHudView view, List<string> lines, float ease)
-	{
-		if (lines.Count == 0)
-		{
-			return;
-		}
-
-		Vector2 text = TextSize(gui, lines);
-		ImRect place = RunBarBand.Centered(area, text.x, text.y + CopyRoom(gui) * ease);
-		float copy = CopySize(gui);
-
-		DrawLines(gui, new ImRect(place.X, place.Top - text.y, text.x, text.y), lines);
-		DrawCopy(gui, area, new ImRect(area.Center.x - copy * 0.5f, place.Top - text.y - CopyRoom(gui), copy, copy),
 			view, ease);
 	}
 
@@ -169,7 +139,7 @@ public static class RunBarCode
 	}
 
 	/// <summary>The copy button and the gap between it and the code.</summary>
-	private static float CopyRoom(ImGui gui)
+	public static float CopyRoom(ImGui gui)
 	{
 		return CopySize(gui) + gui.Style.Layout.InnerSpacing;
 	}

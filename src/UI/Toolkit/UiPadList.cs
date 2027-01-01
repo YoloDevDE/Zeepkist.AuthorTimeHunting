@@ -67,7 +67,7 @@ public static class UiPadList
 		Show(gui, id, true);
 	}
 
-	private static void Close(ImGui gui, uint id)
+	public static void Close(ImGui gui, uint id)
 	{
 		_open = 0;
 		UiFocus.Release(id);

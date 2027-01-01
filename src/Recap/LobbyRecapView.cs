@@ -141,7 +141,7 @@ public class LobbyRecapView
 	private void AddTitles()
 	{
 		AddTitle(player => player.Medals, new LobbyTitle(UiIcon.Award, "Most medals", Color.Zeepkist.Medal.AuthorText));
-		AddTitle(player => player.Finishes, new LobbyTitle(UiIcon.Repeat, "Most finishes", Color.Style.Status.FreeSkip));
+		AddTitle(player => player.Finishes, new LobbyTitle(UiIcon.Repeat, "Most finishes", Color.Style.Status.Info));
 
 		if (KnowsFirsts)
 		{

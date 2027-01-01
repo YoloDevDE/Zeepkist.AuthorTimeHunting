@@ -78,13 +78,13 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	{
 		Level level = AthController.Ctx.CurrentLevel;
 
-		RunMessage.Show(level.AutoBroken ? "Autobroken" : "Broken Skip", Color.Style.Status.Negative);
+		RunMessage.Show(level.AutoBroken ? "Autobroken" : "Broken Skip", Color.Style.Skip.Broken);
 		AthController.Services.BrokenLevels.Add(level);
 	}
 
 	private void HandleConsolationSkip()
 	{
-		RunMessage.Show("Consolation Skip", Color.Zeepkist.Medal.Gold);
+		RunMessage.Show("Consolation Skip", MedalColours.Of(AthController.Ctx.LevelRules.SkipMedal));
 		AthController.Services.Sounds.FreeSkip();
 	}
 
@@ -92,7 +92,7 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	{
 		ctx.AvaiableFreeSkips -= 1;
 		ctx.CurrentLevel.FreeSkipped = true;
-		RunMessage.Show("Free Skip", Color.Style.Status.Positive);
+		RunMessage.Show("Free Skip", Color.Style.Skip.Free);
 		AthController.Services.Sounds.FreeSkip();
 	}
 
@@ -129,7 +129,7 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 
 	private void HandlePenaltySkip()
 	{
-		RunMessage.Show("Penalty Skip", Color.Style.Status.Bad);
+		RunMessage.Show("Penalty Skip", Color.Style.Skip.Penalty);
 		AthController.Services.Sounds.PenaltySkip();
 	}
 }

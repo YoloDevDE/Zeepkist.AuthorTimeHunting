@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -15,7 +17,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.Duel;
 
 /// <summary>
-///     The screen of a duel lobby. Its host sees everyone in it and starts with who is ready; an invited player reads what a
+///     The screen of a duel lobby. Its host sees everyone in it, picks who is ready and starts; an invited player reads what a
 ///     duel is and by which rules, and joins or leaves. Closed, it leaves the lobby as it is.
 /// </summary>
 public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
@@ -63,12 +65,18 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 	/// <summary>The most players the host's list shows.</summary>
 	private const int _shownGuests = 8;
 
-	/// <summary>Name, state, Start Duel.</summary>
-	private static readonly float[] _guestColumns = [0.38f, 0.3f, 0.32f];
+	/// <summary>The check of the picked one, name, state.</summary>
+	private static readonly float[] _guestColumns = [0.08f, 0.54f, 0.38f];
+
+	/// <summary>How much of a row its check takes.</summary>
+	private const float _checkShare = 0.7f;
 
 	private static readonly string _title = UiScreen.Spaced("DUEL LOBBY");
 
 	private readonly DuelScreen _screen = new("ATH Duel Lobby");
+
+	/// <summary>The player the host picked, or the only one ready. Who is not ready any more does not count.</summary>
+	private DuelLobbyGuest _picked;
 
 	/// <summary>What the screen showed last, so the focus starts anew on another one.</summary>
 	private DuelPhase _shown;
@@ -195,6 +203,7 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 			return;
 		}
 
+		KeepPick(view);
 		DrawRules(gui, UiWidgets.CardColumn(gui, body, 0, 2), view.Rules, _hostTiles);
 		DrawGuests(gui, UiWidgets.CardColumn(gui, body, 1, 2), view);
 	}
@@ -210,6 +219,19 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 		float height = Mathf.Min(area.H, RuleTiles.Rows(rules.Count, columns) * _tileRows * gui.GetRowHeight());
 
 		RuleTiles.DrawAll(gui, new ImRect(area.X, area.Top - height, area.W, height), rules, settings, columns, _shownAt);
+	}
+
+	/// <summary>The only one ready is picked already. A pick holds until that player is not ready any more or gone.</summary>
+	private void KeepPick(DuelLobbyView view)
+	{
+		List<DuelLobbyGuest> ready = view.Guests.Where(guest => guest.State == DuelGuestState.Ready).ToList();
+
+		if (ready.Contains(_picked))
+		{
+			return;
+		}
+
+		_picked = ready.Count == 1 ? ready[0] : null;
 	}
 
 	private void DrawGuests(ImGui gui, ImRect area, DuelLobbyView view)
@@ -230,32 +252,32 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 		UiText.Left(gui, $"and {view.Guests.Count - shown} more", Color.Style.Text.Muted, column.Row(1f));
 	}
 
+	/// <summary>A player and what they do. The whole row of who is ready can be pressed to pick them.</summary>
 	private void DrawGuest(ImGui gui, ImRect row, DuelLobbyGuest guest, bool starting)
 	{
 		float size = gui.Style.Layout.TextSize;
 		DuelGuestState state = guest.State;
-		ImRect name = UiWidgets.Cell(row, _guestColumns, 0);
-		ImRect says = UiWidgets.Cell(row, _guestColumns, 1);
-		ImRect button = UiWidgets.Cell(row, _guestColumns, 2);
+		bool picked = guest == _picked;
+		ImRect check = UiWidgets.Cell(row, _guestColumns, 0);
+		ImRect name = UiWidgets.Cell(row, _guestColumns, 1);
+		ImRect says = UiWidgets.Cell(row, _guestColumns, 2);
+
+		if (state == DuelGuestState.Ready && !starting
+		                                  && UiWidgets.MenuRow(gui, row, "", Color.Style.Action.Resume, picked, false)
+		                                  == CardState.Pressed)
+		{
+			_picked = guest;
+		}
+
+		if (picked)
+		{
+			float side = Mathf.Min(check.W, check.H) * _checkShare;
+
+			UiIcons.Draw(gui, RunBarBand.Centered(check, side, side), UiIcon.Check, Color.Style.Status.Positive);
+		}
 
 		UiText.Draw(gui, guest.Line.Name, guest.Line.Color, name, UiText.Fit(gui, guest.Line.Name, size, name.W * 0.95f), 0f);
 		UiText.Draw(gui, WordsOf(state), ColorOf(state), says, UiText.Fit(gui, WordsOf(state), size, says.W * 0.95f), 0f);
-
-		if (state != DuelGuestState.Ready)
-		{
-			return;
-		}
-
-		ImRect start = button.WithPadding(row.H * 0.06f);
-
-		if (!UiHold.Button(gui, start, "Hold Start Duel to start it", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, start, UiIcon.Play, "Start Duel", Color.Style.Action.Resume, !starting))
-		    || starting)
-		{
-			return;
-		}
-
-		Act(() => duel.StartWith(guest));
 	}
 
 	private static string WordsOf(DuelGuestState state)
@@ -292,12 +314,35 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 
 		if (view.IsHost)
 		{
-			DrawCancel(gui, UiWidgets.Column(gui, row, 0, 2));
-			DrawCopy(gui, UiWidgets.Column(gui, row, 1, 2));
+			DrawCancel(gui, UiWidgets.Column(gui, row, 0, 3));
+			DrawCopy(gui, UiWidgets.Column(gui, row, 1, 3));
+			DrawStart(gui, UiWidgets.Column(gui, row, 2, 3));
 			return;
 		}
 
 		DrawGuestButtons(gui, row, view);
+	}
+
+	/// <summary>Starts with the picked player, whose name is on it.</summary>
+	private void DrawStart(ImGui gui, ImRect rect)
+	{
+		if (_picked == null)
+		{
+			UiWidgets.IconButton(gui, rect, UiIcon.Play, "Start Duel", Color.Style.Action.Resume, false);
+			return;
+		}
+
+		string label = $"Start Duel with {_picked.Line.Name}";
+
+		if (!UiHold.Button(gui, rect, "Hold Start Duel to start it", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, rect, UiIcon.Play, label, Color.Style.Action.Resume)))
+		{
+			return;
+		}
+
+		DuelLobbyGuest opponent = _picked;
+
+		Act(() => duel.StartWith(opponent));
 	}
 
 	private void DrawCancel(ImGui gui, ImRect rect)

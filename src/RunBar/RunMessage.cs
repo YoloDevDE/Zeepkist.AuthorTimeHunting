@@ -110,6 +110,18 @@ public static class RunMessage
 		Show("Final Attempt", Color.Style.Status.Alert);
 	}
 
+	/// <summary>The recap counts down. The Hunt Bar does that in its drawer, so a message on it makes way.</summary>
+	public static void RecapComing(int seconds)
+	{
+		if (HasBar)
+		{
+			Clear();
+			return;
+		}
+
+		FrogNotification.Info($"Hunt over - your recap comes in {seconds} seconds");
+	}
+
 	/// <summary>A medal the rules care about, just taken, in its color. Only on the bar: the race timer says it too.</summary>
 	public static void MedalTaken(HuntMedal medal)
 	{

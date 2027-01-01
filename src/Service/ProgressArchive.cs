@@ -24,7 +24,7 @@ public static class ProgressArchive
 	private static readonly string[] _storedFiles = ["history.json", "trophies.json", "resume.json", "gamemodes.json"];
 
 	/// <summary>The folder ZeepSDK keeps the mod's storage in.</summary>
-	private static string StorageFolder => Path.Combine(
+	public static string StorageFolder => Path.Combine(
 		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Zeepkist", "Mods",
 		MyPluginInfo.PLUGIN_GUID);
 

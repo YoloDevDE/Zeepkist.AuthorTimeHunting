@@ -75,8 +75,8 @@ public static class HistoryTable
 		Count(gui, gold, icon, record.GoldMedals, Color.Zeepkist.Medal.Gold);
 
 		UiIcons.Draw(gui, new ImRect(skull.X, skull.Y + (skull.H - icon) * 0.5f, icon, icon), UiIcon.Skull,
-			record.Penalties == 0 ? Color.Style.Text.Muted : Color.Style.Status.Penalty);
-		Count(gui, skull, icon, record.Penalties, Color.Style.Status.Penalty);
+			record.Penalties == 0 ? Color.Style.Text.Muted : Color.Style.Skip.Penalty);
+		Count(gui, skull, icon, record.Penalties, Color.Style.Skip.Penalty);
 	}
 
 	/// <summary>The number beside a picture. A zero is drawn muted, so the runs that earned something stand out.</summary>

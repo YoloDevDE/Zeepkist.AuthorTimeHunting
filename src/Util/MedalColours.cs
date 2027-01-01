@@ -17,6 +17,12 @@ public static class MedalColours
 		return Of(medal, Color.HudZeepkist);
 	}
 
+	/// <summary>The same for a surface with white on it or a piece of a bar, where the author purple does not have to be read.</summary>
+	public static Color32 Filled(HuntMedal medal)
+	{
+		return medal == HuntMedal.Author ? Color.Zeepkist.Medal.Author : Of(medal);
+	}
+
 	/// <summary>Gold, silver and bronze for the first three places, counted from 1, and muted for everyone else.</summary>
 	public static Color32 OfPlace(int place)
 	{

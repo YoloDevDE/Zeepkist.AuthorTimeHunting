@@ -59,7 +59,7 @@ public static class CardFace
 	{
 		if (card.Effect == CardEffect.DoubleCards)
 		{
-			return Color.Style.Status.Overtime;
+			return Color.Style.Status.Close;
 		}
 
 		return card.Good ? Color.Style.Status.Positive : Color.Style.Status.Bad;

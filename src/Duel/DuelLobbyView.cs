@@ -85,7 +85,12 @@ public class DuelLobbyView
 			return "Waiting for someone to join the duel.";
 		}
 
-		return $"Pick your opponent, {ready} {(ready == 1 ? "player is" : "players are")} ready.";
+		if (ready == 1)
+		{
+			return $"{guests.First(guest => guest.State == DuelGuestState.Ready).Line.Name} is ready.";
+		}
+
+		return $"Pick your opponent, {ready} players are ready.";
 	}
 
 	private static string HeadlineOf(DuelService duel)

@@ -72,9 +72,9 @@ headings, lead with the big one, keep the internals out of it.
 - **Levels You Know** - leave out every random level you already have a record on.
 - **Test Duel** - challenge someone to be the first to 5 author medals in 15 minutes: ATH gives each of you a lobby of your own with the same levels. You have 3 lives, and a skip never costs time. Take the medal and the next level comes by itself, and the clock runs on at the finish. It is under Multiplayer, Multi Lobby. Both of you need this version.
 - **Roguelike Duel** - 3 lives, 5 minutes per level, the same levels for both. Take a level and throw 1 of 3 bad cards at your opponent. Who is behind may throw the worst ones, and gets a good card for a lost level.
-- **Duel Progress** - you and your opponent side by side. Both have the Hunt Bar's timeline, a medal for every one you need with a checkmark on those you have, and the lives. A gold 1 stands beside whoever is ahead. You also see your opponent's clock, skips, cards, level, attempt and best time, and their name has their chat color. Choose vertical or horizontal in the HUD Editor.
+- **Duel Progress** - you and your opponent side by side. Both have the Hunt Bar's timeline, a medal for every one you need with a checkmark on those you have, and the lives. A gold #1 and a silver #2 stand over the names, and a star marks the host. When someone loses a life, the window flashes red and the heart blinks. You also see your opponent's clock, skips, cards, level, attempt and best time, and their name has their chat color. Choose vertical or horizontal in the HUD Editor.
 - **Ask in a duel** - Pause, Restart, End Duel and Broken ask your opponent first, and only happen when they agree. All pauses of a duel are 2 minutes together. Giving up needs no yes.
-- **Duel lobby** - start a duel and everyone with ATH in your lobby sees what it is, the rules and the rule code, and can join it. You see who is ready and pick your opponent. From the main menu ATH opens a private lobby for it, and in a lobby someone else hosts it asks before it opens your own. In the chat, /ath duel and /ath duel accept do the same.
+- **Duel lobby** - start a duel and everyone with ATH in your lobby sees what it is, the rules and the rule code, and can join it. You see who is ready, pick your opponent and start with one button. From the main menu ATH opens a private lobby for it, and in a lobby someone else hosts it asks before it opens your own. In the chat, /ath duel and /ath duel accept do the same.
 - **Starting together** - once you both have the first level, a countdown of 3 seconds starts both hunts, after 2 minutes at the latest.
 - **Waiting for your opponent** - whoever is done first sees how far the other one is. While it is still open who wins, you can go and watch them, invisible and in photo mode. If you came to someone's duel lobby, you go back there by yourself after 3 seconds and watch, unless you say no.
 - **Duel recap** - when both hunts are over, you both get the same recap: your medals and trophies side by side, then every level with its picture, medal, time and attempts of both and the gap between you in the middle, and both timelines under each other. Your last finish stays on the screen for a moment first, and on a tie it says who was sooner.
@@ -113,17 +113,33 @@ headings, lead with the big one, keep the internals out of it.
 - **ATH button on Play Game** - the purple button can be turned off in the settings.
 - **Main Menu from the recap** - when you leave the recap with the controller, Main Menu takes you straight to the game's main menu.
 - **Button hints** - they say what to hold, like Hold Start Hunt, and more windows have them.
-- **Escape in the ATH Menu** - it goes back one page now, like B, and only closes the menu from its first page.
+- **Escape in the ATH Menu** - it goes back one step now, like B, and only closes the menu from its first page. The game's own menu behind it stays where it is, and an open list or a text field closes first.
+- **No more fading back in** - the Hunt Bar, the Level Card and the menus fade in once when they open. When they were only hidden for a moment, they are back at once.
+- **Escape closes everything** - every ATH window closes with Escape now, and what still waits for you, like the start window or a card pick, folds into a small button.
+- **Backups** - ATH backs up your hunts, trophies, gamemodes and settings once a day when you start the game and keeps the last 20. What you delete moves to a folder of its own instead of being gone. Open Backup Folder in the settings leads there.
+- **Hold to start, hold to end** - everything that starts or ends a hunt has to be held now, also Play, Start Hunt after picking a playlist, and End Hunt when you leave.
+- **Reset All Progress** - it has to be held, makes a backup first and clears your trophies too, as it always said. You stay on the settings.
+- **Find your way in the ATH Menu** - over the page stands where you are, like Play / Create Gamemode. An X at the top right closes the menu, and Exit Menu is called Close ATH Menu.
+- **Start Hunt in Create Gamemode** - it stands under your rules on every tab, not only on the last one. With the controller it stays on Save & Play, one LB from the first tab.
+- **Current Hunt while paused** - there is one Resume instead of three.
+- **Recap on the Hunt Bar** - it brings back the same recap you saw after the hunt. End Hunt for an unfinished hunt shows it too.
+- **Skip in the pause menu** - its price is readable on bright colors.
 - **Roomier Quick Edit** - it has the width of the whole list now, so the sliders are easy to hit, and the card beside it says what the row under your pointer does.
 - **Clearer medal settings** - the settings of Medals and Live Ranking in the HUD Editor have plain names, like Consolation to Target or Yours and Next One.
 - **Hold to start a duel** - Start Duel in the duel lobby is held now, like every other start.
 - **Continue ends the pause** - as the host of a multiplayer hunt, Continue in the pause menu lets the clock run again.
 - **Mouse pointer** - it stays while any screen of ATH is open, also with Where Is My Cursor.
-- **Finish screen** - right over the race instead of the game's big time and checkpoints: what this attempt brought, like NO MEDAL, GOLD UNLOCKED or UNCHANGED with the medal you have, your time, and how far you are off the target. A new medal says what it gets you, like skipping for free. Turn on Medal Times at the Finish under Stopwatch in the HUD Editor to see the medals' times too. The consolation medal is only there until you have it. When the hunt is over it says so in the same place, instead of the red text at the bottom.
+- **Finish screen** - right over the race instead of the game's big time and checkpoints: what this attempt brought, like NO MEDAL, GOLD UNLOCKED or UNCHANGED with the medal you have, your time, and how far you are off the target. A new medal says what it gets you, like skipping for free. Choose in the HUD Editor under Stopwatch whether you see the medals' times with the gap in brackets or only the gap, and add a row with your PB. The consolation medal is only there until you have it. A level's last attempt without a medal says Level failed, or Target missed if you have the consolation medal. With checkpoints missed it says how many. When the hunt is over it counts down to your recap.
 - **Attempt counter** - only the digits that change roll, and the number is orange instead of green and bigger. A level's last attempt rolls in like any other, as Attempt 3 of 3, and turns red. It is there before the first light and stays with the lights for a moment after the start.
-- **Final Attempt** - when a level's last attempt begins, the Hunt Bar says so, with a small warning sound.
+- **Final Attempt** - when the number turns red for a level's last attempt, the Hunt Bar says so, with a small warning sound.
+- **The recap waits for you** - when the hunt ends while you are still driving, or your driver is still sliding down a hill after a crash, you can finish that attempt for a PB. Once you are through the finish or lying still, the recap counts down five seconds and comes by itself, also after a medal in overtime. Respawn to see it right away.
 - **Clock clicks** - the hunt's clock clicks like a stopwatch when it starts, pauses or stops, each in its own way. Volume and switch are in the sound settings.
+- **One color, one meaning** - attempts, free skips, broken levels, overtime and medals have the same color everywhere now, also when you hunt another medal than author and gold. How far ahead or behind you are is in your split colors from Zeepkist.
 - **Live ranking off** - the dark boxes behind it go too.
+- **Level Card** - your attempts and the time on the level stand in two fields with big numbers now. The day a level went up is small and gray, so it no longer looks like part of the author's name.
+- **Team Panel** - it looks like ATH's other windows now, and shows who is on an attempt or in the finish, with the time of their attempt beside their best one.
+- **Vertical Hunt Bar** - messages slide out right under the clock and push the buttons down, and the rule code stands there too. The code and what a skip costs only show while you move the mouse.
+- **Stopwatch size** - it no longer comes up too small on some levels, like after Resume Hunt.
 - **No camera jerk** - at the finish and after a crash the camera looks at your driver right away, instead of past them for a moment. The game does that on its own, so this works without a hunt too.
 - **Stopwatch with Any Time** - where any finish earns the Consolation Skip, like in Sightreading, the row under the Stopwatch says Any Time instead of a huge number.
 - **Selected button** - in the race results and the pause menu a soft ring shows which button the controller is on, and its words no longer blink away.
@@ -132,7 +148,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Chat and server message in multiplayer** - headings, lines and columns instead of long sentences: the points per place, who has the level, the standings and the result are small tables now, for players without ATH too.
 - **Medals window** - medals your hunt does not need no longer have a dark square behind them, and without a time of your own the dashes stand right under the digits.
 - **Level Summary of a lobby** - it shows the hunt's clock now, with the time lost to skips and the time gained beside it, like in singleplayer.
-- **A hunt closes by itself** - once it is over, the Hunt Bar counts down a minute and then the hunt ends on its own. Your recap stays open. Duels are not affected.
+- **A hunt closes by itself** - once it is over, the Hunt Bar counts down a minute after your recap and then the hunt ends on its own. Your recap stays open. Duels are not affected.
 - **Softer overtime** - a low gong and two slow, dark war horns start overtime instead of the air horn.
 - **Heartbeat in overtime** - a heart beats while overtime runs, faster and louder the less is left. It has its own volume in the sound settings.
 - **Silent start lights** - while the last ten seconds beep, the start lights make no sound, so you always know which one you hear.

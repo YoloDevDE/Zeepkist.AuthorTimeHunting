@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using AuthorTimeHunting.Duel;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.RunBar;
@@ -43,6 +44,9 @@ public static class HudWindowEditor
 
 	private static readonly CardOrientation[] _orientations =
 		[CardOrientation.Auto, CardOrientation.Horizontal, CardOrientation.Vertical];
+
+	private static readonly FinishFormat[] _finishFormats =
+		[FinishFormat.TimesAndGaps, FinishFormat.ShortGaps, FinishFormat.SpacedGaps];
 
 	private static readonly DuelLayout[] _duelLayouts = [DuelLayout.Vertical, DuelLayout.Horizontal];
 
@@ -238,7 +242,8 @@ public static class HudWindowEditor
 
 		Check(gui, "Show", config.ShowStopwatch);
 		DrawScale(gui, HudTarget.Stopwatch);
-		Check(gui, "Medal Times at the Finish", config.ShowFinishTimes);
+		Choice(gui, "At the Finish", config.FinishFormat, _finishFormats, NameOf);
+		Check(gui, "PB at the Finish", config.ShowFinishBest);
 	}
 
 	/// <summary>The attempt, the start lights and their beep, each with its switch. Without the lights there is no beep.</summary>
@@ -251,7 +256,7 @@ public static class HudWindowEditor
 		SoundControls.DrawOne(gui, config.Sound(AthSound.StartLights), config.StartLights.Value);
 	}
 
-	/// <summary>The Team Panel: its switch and size, and the running times.</summary>
+	/// <summary>The Team Panel: its switch and size.</summary>
 	private static void DrawTeamPanel(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -259,8 +264,6 @@ public static class HudWindowEditor
 		UiText.Paragraph(gui, _teamPanelHint, Color.Style.Text.Muted);
 		Check(gui, "Show", config.ShowTeamPanel);
 		DrawScale(gui, HudTarget.TeamPanel);
-		Group(gui, "Content");
-		Check(gui, "Live Times", config.LiveTimes);
 	}
 
 	/// <summary>The Duel Progress: its switch, layout and size.</summary>
@@ -346,7 +349,7 @@ public static class HudWindowEditor
 			return
 			[
 				config.ShowTeamPanel, config.TeamPanelOffsetX, config.TeamPanelOffsetY, config.TeamPanelScale,
-				config.TeamPanelFont, config.TeamPanelWidth, config.TeamPanelHeight, config.LiveTimes
+				config.TeamPanelFont, config.TeamPanelWidth, config.TeamPanelHeight
 			];
 		}
 
@@ -364,7 +367,8 @@ public static class HudWindowEditor
 			return
 			[
 				config.ShowStopwatch, config.StopwatchOffsetX, config.StopwatchOffsetY, config.StopwatchScale,
-				config.StopwatchFont, config.StopwatchWidth, config.StopwatchHeight, config.ShowFinishTimes
+				config.StopwatchFont, config.StopwatchWidth, config.StopwatchHeight, config.FinishFormat,
+				config.ShowFinishBest
 			];
 		}
 
@@ -578,6 +582,17 @@ public static class HudWindowEditor
 		Group(gui, "Flip");
 		Choice(gui, "Left and Right", horizontal, _mirrorModes, mode => mode.ToString());
 		Choice(gui, "Top and Bottom", vertical, _mirrorModes, mode => mode.ToString());
+	}
+
+	/// <summary>The format by what it looks like.</summary>
+	private static string NameOf(FinishFormat format)
+	{
+		return format switch
+		{
+			FinishFormat.ShortGaps => "+01.234",
+			FinishFormat.SpacedGaps => "+ 1.234",
+			_ => "00:42.345 (+1.234)"
+		};
 	}
 
 	/// <summary>A checkbox for <paramref name="entry" />, with its reset button.</summary>

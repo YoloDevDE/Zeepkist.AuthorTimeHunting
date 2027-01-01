@@ -361,7 +361,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		_newBest = Plugin.Instance.Services.AdjustUi.Visible
 		           || report.Awards.Any(award => award.Title == TrophyCatalog.NewBest.Title);
 		_bestStamped = false;
-		_results.Show(report, false);
+		_results.Show(report);
 		_stage = animate && animated.Any(award => award.Kind.Tier != TrophyTier.Stats) ?
 			RecapStage.Trophies :
 			RecapStage.Overview;
@@ -370,6 +370,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		_push.Stop();
 		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
 		_openedAt = _shownAt;
+		Fade(animate);
 		_reveal.Start(animated);
 		_award = null;
 		_refocusLevels = false;
@@ -627,7 +628,7 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	/// <summary>
 	///     Escape closes the recap. B skips the trophies, steps back out of the levels and the overview's details, and
-	///     then asks before it closes. While the recap is locked, both only say how to skip it. True when the recap was closed.
+	///     then asks before it closes. While the recap is locked, B only says how to skip it. True when the recap was closed.
 	/// </summary>
 	private bool Cancel()
 	{
@@ -643,16 +644,16 @@ public class RecapOverlay : IZeepGUIDrawer
 			return false;
 		}
 
-		if (Locked())
-		{
-			FrogNotification.Info(_lockedHint, 4f);
-			return false;
-		}
-
 		if (escape)
 		{
 			Close();
 			return true;
+		}
+
+		if (Locked())
+		{
+			FrogNotification.Info(_lockedHint, 4f);
+			return false;
 		}
 
 		switch (_stage)
@@ -782,9 +783,21 @@ public class RecapOverlay : IZeepGUIDrawer
 			_shownAt = Time.unscaledTime;
 		}
 
+		Fade(false);
+	}
+
+	/// <summary>The overview's parts fade in one after the other, or are all there at once.</summary>
+	private void Fade(bool animate)
+	{
 		foreach (UiFadeIn fade in (UiFadeIn[])[_resultFade, _timeFade, _rulesFade, _levelsFade, _trophiesFade])
 		{
-			fade.Settle();
+			if (!animate)
+			{
+				fade.Settle();
+				continue;
+			}
+
+			fade.Restart();
 		}
 	}
 
@@ -1058,9 +1071,9 @@ public class RecapOverlay : IZeepGUIDrawer
 		int columns = _report.HasSkipMedal ? 3 : 2;
 
 		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 0, columns), _medals.Of(_report.Goal),
-			Counted(_report.AuthorMedals), Color.Zeepkist.Medal.AuthorText);
+			Counted(_report.AuthorMedals), MedalColours.Of(_report.Goal));
 		UiWidgets.IconCount(gui, UiWidgets.Column(gui, counts, columns - 1, columns), UiIcon.Skull, Counted(_report.Penalties),
-			Color.Style.Status.Penalty);
+			Color.Style.Skip.Penalty);
 		DrawTierCounts(gui, card.Row(1.2f), size);
 
 		if (!_report.HasSkipMedal)
@@ -1069,7 +1082,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 
 		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 1, columns), _medals.Of(_report.SkipMedal),
-			Counted(_report.GoldMedals), Color.Zeepkist.Medal.Gold);
+			Counted(_report.GoldMedals), MedalColours.Of(_report.SkipMedal));
 	}
 
 	/// <summary>How many trophies the run earned of each tier, the rarest first, each in its tier's color.</summary>
@@ -1339,7 +1352,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 
 		if (!UiWidgets.ActionButton(gui, Slot(gui, row, first + 1, columns), UiIcon.Share, "Share",
-			    Color.Style.Status.FreeSkip, true))
+			    Color.Style.Status.Info, true))
 		{
 			return;
 		}
@@ -1554,7 +1567,7 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 
 		if (!UiWidgets.ActionButton(gui, Slot(gui, row, count - 1, count), UiIcon.Skip, "Skip to the overview",
-			    Color.Style.Status.FreeSkip, true))
+			    Color.Style.Status.Info, true))
 		{
 			return;
 		}
@@ -1580,7 +1593,7 @@ public class RecapOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     Whether B and Escape are kept from ending the recap: while the trophies come and in its first seconds, so
+	///     Whether B is kept from ending the recap: while the trophies come and in its first seconds, so
 	///     it is not missed by accident. The setting to skip lifts it, and a preview is never locked.
 	/// </summary>
 	private bool Locked()

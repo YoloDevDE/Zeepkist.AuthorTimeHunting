@@ -155,15 +155,15 @@ public class StartGuide
 				[GuideBlock.Cards(Outcomes(settings)), GuideBlock.Example(RulebookText.ScoreExample(settings))],
 				HudSpot.Score),
 			new("THE TIMER", UiIcon.Alarm, Color.Style.Status.Bad, Timer(settings), HudSpot.Timer),
-			new("WHEN A LEVEL IS TOO HARD", UiIcon.Skip, Color.Style.Status.Overtime,
+			new("WHEN A LEVEL IS TOO HARD", UiIcon.Skip, Color.Style.Status.Missed,
 				[GuideBlock.Paragraph(RulebookText.SkipIntro(settings)), GuideBlock.Cards(Skips(settings))],
 				HudSpot.Skip),
-			new("BROKEN LEVELS", UiIcon.Warning, Color.Style.Status.Close,
+			new("BROKEN LEVELS", UiIcon.Warning, Color.Style.Skip.Broken,
 			[
 				GuideBlock.Paragraph(RulebookText.BrokenIntro()), GuideBlock.Cards(BrokenLevels()),
 				GuideBlock.Paragraph(RulebookText.BrokenResult(settings))
 			], HudSpot.Broken),
-			new("THE PAUSE MENU", UiIcon.Pause, Color.Style.Status.FreeSkip, Menus(pauseMenu)),
+			new("THE PAUSE MENU", UiIcon.Pause, Color.Style.Status.Info, Menus(pauseMenu)),
 			new("ARE YOU READY?", UiIcon.Check, Color.Style.Status.Positive,
 			[
 				GuideBlock.Lead("That is all you need to know."), GuideBlock.Cards(Parameters(settings)),
@@ -225,7 +225,7 @@ public class StartGuide
 				Card(SkipKind.None, UiIcon.Playlist, settings.ShufflePlaylist ? "Random Order" : "In Order",
 					RulebookText.PlaylistOrder(settings), Color.Style.Text.LevelName),
 				Card(SkipKind.None, UiIcon.Flag, "At the End", GamemodeRules.PlaylistThrough(settings),
-					Color.Style.Status.Overtime)
+					Color.Style.Clock.Overtime)
 			];
 		}
 
@@ -247,7 +247,7 @@ public class StartGuide
 
 		if (rerolls != null)
 		{
-			cards.Add(Card(SkipKind.None, UiIcon.Restart, "First Level", rerolls, Color.Style.Status.FreeSkip));
+			cards.Add(Card(SkipKind.None, UiIcon.Restart, "First Level", rerolls, Color.Style.Status.Info));
 		}
 
 		return cards.ToArray();
@@ -259,7 +259,7 @@ public class StartGuide
 		GuideEntry[] cards =
 		[
 			TargetCard(settings, RulebookText.Target(settings)),
-			Card(SkipKind.None, UiIcon.Restart, "Attempts", RulebookText.Attempts(settings), Color.Style.Text.LevelName)
+			Card(SkipKind.None, UiIcon.Restart, "Attempts", RulebookText.Attempts(settings), Color.Style.Attempt.Number)
 		];
 
 		return
@@ -293,7 +293,7 @@ public class StartGuide
 
 		if (overtime != null)
 		{
-			cards.Add(Card(SkipKind.None, UiIcon.Fire, "Overtime", overtime, Color.Style.Status.Overtime));
+			cards.Add(Card(SkipKind.None, UiIcon.Fire, "Overtime", overtime, Color.Style.Clock.Overtime));
 		}
 
 		return
@@ -340,7 +340,7 @@ public class StartGuide
 			return
 			[
 				new GuideEntry(SkipKind.FreeSkip, UiIcon.None, "Skip", RulebookText.AnySkip(settings), "FREE",
-					Color.Style.Status.FreeSkip)
+					Color.Style.Skip.Free)
 			];
 		}
 
@@ -349,13 +349,13 @@ public class StartGuide
 		if (settings.HasSkipMedal)
 		{
 			skips.Add(new GuideEntry(SkipKind.Gold, UiIcon.None, "Consolation Skip",
-				RulebookText.ConsolationSkip(settings), "FREE", Color.Zeepkist.Medal.Gold));
+				RulebookText.ConsolationSkip(settings), "FREE", MedalColours.Of(settings.SkipMedal)));
 		}
 
 		if (settings.FreeSkips > 0)
 		{
 			skips.Add(new GuideEntry(SkipKind.FreeSkip, UiIcon.None, "Free Skip", RulebookText.FreeSkip(settings),
-				$"{settings.FreeSkips}x FREE", Color.Style.Status.FreeSkip));
+				$"{settings.FreeSkips}x FREE", Color.Style.Skip.Free));
 		}
 
 		skips.Add(new GuideEntry(SkipKind.Penalty, UiIcon.None, "Penalty Skip", RulebookText.PenaltySkip(settings),
@@ -371,7 +371,7 @@ public class StartGuide
 	{
 		return
 		[
-			Card(SkipKind.None, UiIcon.Cone, "Impossible", "The level **cannot be finished**.", Color.Style.Status.Overtime),
+			Card(SkipKind.None, UiIcon.Cone, "Impossible", "The level **cannot be finished**.", Color.Style.Skip.Broken),
 			Card(SkipKind.None, UiIcon.Thief, "Cheated", "Its author time is **cheated**, so nobody can beat it fairly.",
 				Color.Style.Status.Bad),
 			Card(SkipKind.None, UiIcon.Tornado, "Kacky or ZDL",
@@ -410,7 +410,7 @@ public class StartGuide
 
 		return
 		[
-			left, Card(SkipKind.None, UiIcon.Skip, "Right: Hunt", RulebookText.MenuRight(), Color.Style.Status.FreeSkip),
+			left, Card(SkipKind.None, UiIcon.Skip, "Right: Hunt", RulebookText.MenuRight(), Color.Style.Status.Info),
 			without
 		];
 	}
@@ -426,15 +426,15 @@ public class StartGuide
 		UiKeyword goal = new(MedalColours.Of(settings.Goal), medals.Of(settings.Goal));
 		UiKeyword clock = Look(Color.Style.Status.Bad);
 		UiKeyword levels = Look(Color.Style.Text.LevelName);
-		UiKeyword free = Look(Color.Style.Status.FreeSkip);
-		UiKeyword penalty = Look(Color.Style.Status.Penalty);
+		UiKeyword free = Look(Color.Style.Skip.Free);
+		UiKeyword penalty = Look(Color.Style.Skip.Penalty);
 		UiKeyword broken = Look(Color.Style.Action.Broken);
 		UiKeyword skip = Look(Color.Style.Action.Skip);
 		UiKeyword warning = Look(Color.Style.Status.Warning);
 
 		Dictionary<string, UiKeyword> palette = new()
 		{
-			[RulebookText.Keyword(settings.SkipMedal)] = new UiKeyword(Color.Zeepkist.Medal.Gold,
+			[RulebookText.Keyword(settings.SkipMedal)] = new UiKeyword(MedalColours.Of(settings.SkipMedal),
 				medals.Of(settings.SkipMedal)),
 			["first skip"] = free,
 			[$"first {settings.FreeSkips} skips"] = free,

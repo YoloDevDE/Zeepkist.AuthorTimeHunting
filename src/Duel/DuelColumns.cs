@@ -10,21 +10,20 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.Duel;
 
-/// <summary>The vertical Duel Progress: "You vs Akane" side by side, each with the Hunt Bar's timeline standing up and their state under it.</summary>
+/// <summary>The vertical Duel Progress: "Timo vs Akane" side by side, each with the Hunt Bar's timeline standing up and their state under it.</summary>
 public static class DuelColumns
 {
-	private const string _you = "You";
-
 	private const string _versus = "vs";
+
+	/// <summary>The row of "#1" and "#2" over the names.</summary>
+	private const float _rankRows = 1f;
 
 	private const float _nameRows = 1.1f;
 
 	private const float _barRows = 5f;
 
-	/// <summary>How wide the timeline is, in rows, and the badge of who is ahead beside it.</summary>
+	/// <summary>How wide the timeline is, in rows.</summary>
 	private const float _barWidth = 0.6f;
-
-	private const float _leaderRows = 1.3f;
 
 	private const float _lineRows = 1.05f;
 
@@ -46,11 +45,10 @@ public static class DuelColumns
 	{
 		float size = gui.Style.Layout.TextSize;
 
+		DrawLine(gui, entries, _rankRows, size, entry => entry.RankText, entry => entry.RankColor);
 		DrawNames(gui, entries);
-		DrawLine(gui, entries, _lineRows, size * _lineSize, entry => entry.Own ? $"({entry.Name})" : "",
-			entry => entry.NameColor);
 		gui.AddSpacing(UiMetrics.Gap(gui));
-		DrawBars(gui, entries, budgetMs);
+		DrawBars(gui, entries, rules, budgetMs);
 		gui.AddSpacing(UiMetrics.Gap(gui));
 		DrawTargets(gui, entries, rules);
 		DrawLives(gui, entries, rules.LifeCount);
@@ -74,7 +72,7 @@ public static class DuelColumns
 		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawCards(gui, cell, entry, size));
 	}
 
-	/// <summary>"You vs Akane", the opponent in their chat color.</summary>
+	/// <summary>"Timo vs Akane", both in their chat color and the host with a star.</summary>
 	private static void DrawNames(ImGui gui, IReadOnlyList<DuelEntry> entries)
 	{
 		float size = gui.Style.Layout.TextSize;
@@ -85,10 +83,8 @@ public static class DuelColumns
 		{
 			DuelEntry entry = entries[i];
 			ImRect cell = UiWidgets.CardColumn(gui, row, i, entries.Count);
-			string name = entry.Own ? _you : entry.Name;
 
-			UiText.Centre(gui, name, entry.Own ? Color.Style.Text.Strong : entry.NameColor, cell,
-				UiText.Fit(gui, name, size, cell.W - versus));
+			DuelBadges.DrawName(gui, new ImRect(cell.X + versus * 0.5f, cell.Y, cell.W - versus, cell.H), entry, 0.5f);
 
 			if (i == 0)
 			{
@@ -108,7 +104,7 @@ public static class DuelColumns
 		ImRect activity = cell.TakeLeft(cell.H, gui.Style.Layout.InnerSpacing, out ImRect attempt);
 
 		UiIcons.Draw(gui, activity.WithPadding(cell.H * 0.1f), entry.ActivityIcon, entry.ActivityColor);
-		DuelBadges.DrawValue(gui, attempt, UiIcon.Repeat, entry.Score.Attempt.ToString(), Color.Style.Text.Default, size);
+		DuelBadges.DrawValue(gui, attempt, UiIcon.Repeat, entry.Score.Attempt.ToString(), Color.Style.Attempt.Number, size);
 	}
 
 	/// <summary>One row with a cell for every player.</summary>
@@ -177,19 +173,17 @@ public static class DuelColumns
 		}
 	}
 
-	private static void DrawBars(ImGui gui, IReadOnlyList<DuelEntry> entries, int budgetMs)
+	private static void DrawBars(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int budgetMs)
 	{
 		ImRect row = UiMetrics.Row(gui, _barRows);
 		float width = gui.GetRowHeight() * _barWidth;
-		float leader = gui.GetRowHeight() * _leaderRows;
 
 		for (int i = 0; i < entries.Count; i++)
 		{
 			ImRect cell = UiWidgets.CardColumn(gui, row, i, entries.Count);
 			ImRect bar = new(cell.Center.x - width * 0.5f, cell.Y, width, cell.H);
 
-			UiWidgets.TimelineDown(gui, bar, entries[i].TimelineOf(budgetMs), _minuteMs / budgetMs);
-			DuelBadges.DrawLeader(gui, new ImRect(bar.Right + width * 0.5f, bar.Top - leader, leader, leader), entries[i]);
+			UiWidgets.TimelineDown(gui, bar, entries[i].TimelineOf(rules, budgetMs), _minuteMs / budgetMs);
 		}
 	}
 }

@@ -35,6 +35,6 @@ public interface IHuntRun
 	/// <summary>Pauses the hunt's clock, or lets it run again.</summary>
 	void TogglePause();
 
-	/// <summary>The full report in the menu, in place of the recap over the race.</summary>
-	void ShowReport();
+	/// <summary>Puts the recap of a hunt that is over back up.</summary>
+	void ReopenRecap();
 }

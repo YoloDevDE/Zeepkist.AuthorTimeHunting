@@ -182,6 +182,12 @@ public class AthCtx
 	/// <summary>The run is over and saved. The hunt stays open for the recap until it is ended or restarted.</summary>
 	public bool IsOver { get; set; }
 
+	/// <summary>The hunt is over, but its recap waits until the attempt on the track is through.</summary>
+	public bool AwaitsRecap { get; set; }
+
+	/// <summary>How many seconds until the recap comes up by itself, or null while it does not count down.</summary>
+	public int? RecapIn { get; set; }
+
 	/// <summary>The recap has been up once: from then on it opens at once, without counting up or sounds.</summary>
 	public bool RecapShown { get; set; }
 
@@ -191,7 +197,19 @@ public class AthCtx
 	/// <summary>The best medal the rules care about that the last finish took for the first time on its level, or null.</summary>
 	public HuntMedal? LastRunNewMedal { get; private set; }
 
-	public double LastRunTime { get; set; } = -1;
+	public double LastRunTime { get; private set; } = -1;
+
+	/// <summary>The time of a finish with checkpoints missed, which counts for nothing, or below 0 without one.</summary>
+	public double InvalidRunTime { get; private set; } = -1;
+
+	/// <summary>How many checkpoints that finish missed.</summary>
+	public int MissedCheckpoints { get; private set; }
+
+	/// <summary>Whether the attempt went through the finish, whether it counts or not.</summary>
+	public bool HasFinish => LastRunTime >= 0 || InvalidRunTime >= 0;
+
+	/// <summary>The player's best time on the level before the last finish, in the hunt or ever, or below 0 without one.</summary>
+	public double BestBefore { get; private set; } = -1;
 
 	/// <summary>The targets the player took. What only the team took in a multiplayer hunt does not count.</summary>
 	public int AuthorMedals => Levels.Count(level => level.TargetBeaten);
@@ -456,7 +474,7 @@ public class AthCtx
 		CurrentLevel = level;
 		Levels.Add(level);
 
-		LastRunTime = -1;
+		ForgetFinish();
 		LastRunMedalStatus = LevelStatus.Unknown;
 		LastRunMedalWasNew = false;
 
@@ -471,12 +489,16 @@ public class AthCtx
 	public void StartSharedLevel(LevelScriptableObject levelScriptableObject, double target, double skip)
 	{
 		Level level =
-			new(levelScriptableObject, target, skip, 0d, levelScriptableObject.WorkshopID, Settings.TiesCount) { Shared = true };
+			new(levelScriptableObject, target, skip, 0d, levelScriptableObject.WorkshopID, Settings.TiesCount)
+			{
+				Shared = true, Goal = Settings.Goal
+			};
 
 		level.Start();
+		level.BestBeforeHunt = GameStateObserver.ReplayTime(level.LevelUid);
 		CurrentLevel = level;
 		Levels.Add(level);
-		LastRunTime = -1;
+		ForgetFinish();
 		LastRunMedalStatus = LevelStatus.Unknown;
 		LastRunMedalWasNew = false;
 		LogLevel();
@@ -493,6 +515,7 @@ public class AthCtx
 		bool hadBonus = CurrentLevel.HasBonus;
 		HuntMedal? before = RelevantMedal();
 
+		BestBefore = CurrentLevel.BestEver;
 		CurrentLevel.RecordRun(time);
 
 		HuntMedal? after = RelevantMedal();
@@ -514,6 +537,22 @@ public class AthCtx
 
 		AddTimeBonus(CurrentLevel);
 		Logger.LogInfo($"AthCtx: {CurrentLevel.TimeBonusMs / 1000} s back on the clock. {ClockText()}.");
+	}
+
+	/// <summary>A finish with checkpoints missed. Nothing is booked, it is only shown.</summary>
+	public void NoteInvalidFinish(float time, int missed)
+	{
+		InvalidRunTime = time;
+		MissedCheckpoints = missed;
+		Logger.LogInfo(
+			$"AthCtx: Finished '{CurrentLevel.Name}' in {TimeFormatter.FormatTime(time)} without {missed} checkpoints.");
+	}
+
+	/// <summary>A new attempt has no finish yet.</summary>
+	public void ForgetFinish()
+	{
+		LastRunTime = -1;
+		InvalidRunTime = -1;
 	}
 
 	/// <summary>
@@ -705,6 +744,7 @@ public class AthCtx
 	/// </summary>
 	private static void SeedSplits(Level level)
 	{
+		level.BestBeforeHunt = GameStateObserver.ReplayTime(level.LevelUid);
 		level.TrackSplits(GameStateObserver.ReplaySplits(level.LevelUid));
 		level.SealAttempt();
 	}

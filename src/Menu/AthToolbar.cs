@@ -73,7 +73,7 @@ public class AthToolbar : IZeepToolbarDrawer
 	}
 
 	/// <summary>
-	///     Quickstart, or Resume Run while a run is left behind. Neither while a hunt runs, a lobby still loads, or the
+	///     Quickstart, or Resume Hunt while a hunt is left behind. Neither while a hunt runs, a lobby still loads, or the
 	///     ATH Menu is open, which has both.
 	/// </summary>
 	private void DrawStart(ImGui gui)

@@ -456,8 +456,9 @@ public class CommunityBroadcast
 
 	public void OvertimeStarted()
 	{
-		Chat(ChatTable.Heading(Color.HudStyle.Status.Close, "OVERTIME", CommunityMessage.Short(_ctx.Clock)) + ChatTable.LineBreak
-			+ $"{Medal(_ctx.LevelGoal)} still counts until then");
+		Chat(ChatTable.Heading(Color.HudStyle.Clock.Overtime, "OVERTIME", CommunityMessage.Short(_ctx.Clock)) +
+		     ChatTable.LineBreak
+		     + $"{Medal(_ctx.LevelGoal)} still counts until then");
 	}
 
 	public void Broken()

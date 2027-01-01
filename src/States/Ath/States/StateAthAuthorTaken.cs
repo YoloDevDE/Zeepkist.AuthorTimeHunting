@@ -8,13 +8,17 @@ namespace AuthorTimeHunting.States.Ath.States;
 
 /// <summary>
 ///     The author time is beaten and the level is over. It stays drivable with the clock and the counters
-///     stopped. Autoskip moves the hunt on, by itself or with the next respawn, unless the player chose to stay.
+///     stopped. Autoskip moves the hunt on, by itself or with the next respawn, unless the player chose to stay. The
+///     hunt's last target ends it by itself.
 ///     Nothing is announced here - <see cref="FinishVerdict" /> already says it.
 /// </summary>
 public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
 	/// <summary>How long after the finish Autoskip moves on by itself, so the time and the medal are seen.</summary>
 	private const float _successSeconds = 0.5f;
+
+	/// <summary>How long after the finish the hunt ends with its last target, so the medal's sound is heard first.</summary>
+	private const float _lastSeconds = 1.5f;
 
 	/// <summary>When Autoskip moves on by itself. Set as the target is taken, so a setting changed later waits for a respawn.</summary>
 	private float _skipAt = float.PositiveInfinity;
@@ -31,6 +35,12 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 	{
 		AthController.Ctx.CurrentLevel.Stop();
 		AthController.Services.Stay.Refresh();
+
+		if (IsLastLevel())
+		{
+			_skipAt = Time.unscaledTime + _lastSeconds;
+			return;
+		}
 
 		if (Autoskip != AutoskipMode.OnSuccess)
 		{
@@ -49,13 +59,13 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 			return;
 		}
 
-		if (!IsLastLevel())
+		if (IsLastLevel())
 		{
-			MoveOn();
+			phase.RunOut();
 			return;
 		}
 
-		EndDuel();
+		MoveOn();
 	}
 
 	/// <summary>Keeps the level to drive on: from here a respawn only respawns.</summary>
@@ -121,17 +131,6 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		}
 
 		phase.MoveOn();
-	}
-
-	/// <summary>The last level of a duel ends the hunt by itself, as the opponent waits for it. Any other hunt waits for a respawn.</summary>
-	private void EndDuel()
-	{
-		if (!AthController.Ctx.Settings.Duel)
-		{
-			return;
-		}
-
-		phase.RunOut();
 	}
 
 	private bool IsLastLevel()

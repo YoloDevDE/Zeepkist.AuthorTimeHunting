@@ -21,7 +21,7 @@ public static class SampleLobby
 		bool broken = level.LevelBroken;
 		float target = (float)level.TargetTime;
 		LobbyRow you = Row(level, "You", Color.Style.Text.Yours, broken ? 0f : target * 0.995f, 3);
-		LobbyRow sniper = Row(level, "Sniper", Color.Style.Status.Overtime, broken ? 0f : target * 0.98f, 6);
+		LobbyRow sniper = Row(level, "Sniper", Color.Style.Text.Opponent, broken ? 0f : target * 0.98f, 6);
 		LobbyRow close = Row(level, "Unlucky", Color.Style.Status.Positive, broken ? 0f : target * 1.002f, 11);
 		LobbyRow late = Row(level, "Late", Color.Style.Status.Close, broken ? 0f : target * 1.2f, 2);
 
@@ -39,7 +39,7 @@ public static class SampleLobby
 		string[] names = ["You", "Sniper", "Unlucky", "Late", "Newcomer"];
 		Color32[] colors =
 		[
-			Color.Style.Text.Yours, Color.Style.Status.Overtime, Color.Style.Status.Positive, Color.Style.Status.Close,
+			Color.Style.Text.Yours, Color.Style.Text.Opponent, Color.Style.Status.Positive, Color.Style.Status.Close,
 			Color.Style.Text.Default
 		];
 		int[] medals = [6, 7, 3, 1, 0];

@@ -163,7 +163,8 @@ public class RunBarRow
 			DivideFreeSkips(gui, medal, content, view);
 			Divider(gui, clock.X - gap, content);
 			Divider(gui, skip.X - gap, content);
-			RunBarBand.DrawSkips(gui, skip, broken, view, _medals, false);
+			RunBarBand.DrawSkips(gui, skip, broken, view,
+				(inner, colour) => RunBarBand.SkipInLine(gui, inner, view, colour, _medals));
 		}
 		finally
 		{

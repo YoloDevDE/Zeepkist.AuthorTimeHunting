@@ -126,7 +126,7 @@ public class AdjustUiRun : IHuntRun
 	{
 	}
 
-	public void ShowReport()
+	public void ReopenRecap()
 	{
 	}
 

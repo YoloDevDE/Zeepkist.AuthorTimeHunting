@@ -113,8 +113,7 @@ public static class UiText
 	/// </summary>
 	public static void Digits(ImGui gui, string text, Color32 colour, ImRect rect, float size, bool right)
 	{
-		float digit = Width(gui, "0", size);
-		float[] widths = text.Select(letter => char.IsDigit(letter) ? digit : Width(gui, letter.ToString(), size)).ToArray();
+		float[] widths = DigitWidths(gui, text, size);
 		float x = right ? rect.Right - widths.Sum() : rect.X;
 
 		for (int i = 0; i < text.Length; i++)
@@ -123,6 +122,12 @@ public static class UiText
 			Draw(gui, text[i].ToString(), colour, new ImRect(x - widths[i], rect.Y, widths[i] * 3f, rect.H), size, 0.5f);
 			x += widths[i];
 		}
+	}
+
+	/// <summary>How wide <see cref="Digits" /> writes a text.</summary>
+	public static float DigitsWidth(ImGui gui, string text, float size)
+	{
+		return DigitWidths(gui, text, size).Sum();
 	}
 
 	/// <summary>
@@ -167,6 +172,13 @@ public static class UiText
 		ImTextSettings settings = new(size, 0f, 0.5f);
 
 		return gui.MeasureTextSize(text.AsSpan(), in settings).x;
+	}
+
+	private static float[] DigitWidths(ImGui gui, string text, float size)
+	{
+		float digit = Width(gui, "0", size);
+
+		return text.Select(letter => char.IsDigit(letter) ? digit : Width(gui, letter.ToString(), size)).ToArray();
 	}
 
 	/// <summary>A rect too short for one line, grown around its own middle until it is not.</summary>

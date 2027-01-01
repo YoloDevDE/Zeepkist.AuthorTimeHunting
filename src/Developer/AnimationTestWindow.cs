@@ -58,10 +58,18 @@ public class AnimationTestWindow(ModServices services) : IZeepGUIDrawer
 			return;
 		}
 
+		bool covered = Deck.CoversScreen;
+
 		Deck.Tick();
 
-		if (Deck.CoversScreen)
+		if (covered || Deck.CoversScreen || Developer.Photographing)
 		{
+			return;
+		}
+
+		if (UiEscape.Pressed(gui))
+		{
+			services.AdjustUi.Finish();
 			return;
 		}
 
@@ -216,6 +224,7 @@ public class AnimationTestWindow(ModServices services) : IZeepGUIDrawer
 		{
 			AnimationGroup.HuntBar => UiIcon.Stopwatch,
 			AnimationGroup.Level => UiIcon.Flag,
+			AnimationGroup.Finish => UiIcon.Check,
 			AnimationGroup.Cards => UiIcon.Layers,
 			AnimationGroup.Recap => UiIcon.Trophy,
 			AnimationGroup.Multiplayer => UiIcon.People,

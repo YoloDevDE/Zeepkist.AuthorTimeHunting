@@ -56,8 +56,8 @@ public static class UiWarningFrame
 	{
 		return warning switch
 		{
-			RunWarning.ShortTime => Color.Style.Status.Warning,
-			RunWarning.Overtime => Color.Style.Status.Overtime,
+			RunWarning.ShortTime => Color.Style.Clock.Low,
+			RunWarning.Overtime => Color.Style.Clock.Overtime,
 			_ => Color.Style.Status.Alert
 		};
 	}

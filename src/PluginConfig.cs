@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Enums;
+using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
@@ -114,9 +115,8 @@ public class PluginConfig
 			+ "and the History always show all of them.");
 
 		RecapSkip = config.Bind("General", "Enable Button to Skip to Recap", false,
-			"While the recap turns over the trophies, a button and B skip straight to the overview, and Escape closes "
-			+ "the recap at any time. Disabled, every tier is revealed, and the recap cannot be closed for its "
-			+ "first seconds.");
+			"While the recap turns over the trophies, a button and B skip straight to the overview. Disabled, every "
+			+ "tier is revealed, and only Escape closes the recap in its first seconds.");
 
 		RecapNextTier = config.Bind("General", "Enable Next Tier Button", false,
 			"While the recap turns over the trophies, a button brings the next tier on at once. Disabled, each tier "
@@ -309,19 +309,23 @@ public class PluginConfig
 			"ATH's Stopwatch in the middle during a hunt: the time with the medal still in reach under it. Off, the "
 			+ "game shows its own race timer. The menu bar's ATH > HUD switches it too.");
 
-		ShowFinishTimes = config.Bind("Stopwatch", "Show Medal Times at the Finish", false,
-			"The medals' own times at the finish too, not only your time and how far you are off the medals.");
+		FinishFormat = config.Bind("Stopwatch", "Finish Format", GameUi.FinishFormat.TimesAndGaps,
+			"How the finish shows the medals: their time with how far you are off it in brackets, or only how far you are off, "
+			+ "like +01.234 or + 1.234.");
+		ShowFinishBest = config.Bind("Stopwatch", "Show PB at the Finish", false,
+			"A row at the finish with your best time on the level before this attempt.");
 
 		ShowRunBar = config.Bind("HUD", "Show Hunt Bar", true,
 			"The Hunt Bar during a hunt: the clock, the score and the buttons. The menu bar's ATH > HUD switches "
 			+ "it too.");
 
 		ShowRunBarCode = config.Bind("HUD", "Show Hunt Bar Rule Code", true,
-			"The hunt's rule code on the Hunt Bar's tab, with a button to copy it once the Hunt Controls are out.");
+			"The hunt's rule code on the Hunt Bar's tab, with a button to copy it once the Hunt Controls are out. "
+			+ "In the Vertical layout it stands under the clock and only comes out with them.");
 
 		CompactRunBar = config.Bind("HUD", "Hunt Bar Compact While Driving", false,
-			"While you drive, the Hunt Bar is only the clock, the timeline and the rule code. Everything else comes back when "
-			+ "you respawn, reach the finish or move the mouse. Messages still slide out.");
+			"While you drive, the Hunt Bar is only the clock, the timeline and, unless it is vertical, the rule code. Everything "
+			+ "else comes back when you respawn, reach the finish or move the mouse. Messages still slide out.");
 
 		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
 			"The Level Card during a hunt: the level, who made it, your attempts and the time spent on it. The menu "
@@ -422,9 +426,6 @@ public class PluginConfig
 		ShowHuntChat = config.Bind("Community", "Show Hunt Chat Messages", false,
 			"Shows a Community Medal Hunt's chat lines about each level: its name, who took it, skips and the next map. "
 			+ "Off: they stay out of your chat, as ATH's own HUD shows all of it. Players without ATH always get them.");
-
-		LiveTimes = config.Bind("Community", "Live Times", false,
-			"The Team Panel shows the running time of every player driving right now.");
 
 		ShowDisabledSettings = config.Bind("General", "Show Disabled Settings", false,
 			"Some settings of a gamemode build on others, so you cannot always reach all of them: Snipe Window only counts "
@@ -622,7 +623,9 @@ public class PluginConfig
 
 	public ConfigEntry<bool> ShowStopwatch { get; }
 
-	public ConfigEntry<bool> ShowFinishTimes { get; }
+	public ConfigEntry<FinishFormat> FinishFormat { get; }
+
+	public ConfigEntry<bool> ShowFinishBest { get; }
 
 	public ConfigEntry<bool> ShowRunBar { get; }
 
@@ -679,8 +682,6 @@ public class PluginConfig
 	public ConfigEntry<int> BigLobbyPlayers { get; }
 
 	public ConfigEntry<bool> ShowHuntChat { get; }
-
-	public ConfigEntry<bool> LiveTimes { get; }
 
 	public ConfigEntry<bool> ShowDisabledSettings { get; }
 
@@ -874,9 +875,9 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.TimeRunningLow, "WARNING", "HUNT CLOCK", "Time Running Low",
 				"The next penalty skip would end the hunt: three urgent notes down."),
 			new SoundSetting(config, AthSound.FinalAttempt, "WARNING", "HUNT CLOCK", "Final Attempt",
-				"The last attempt a level gives begins, if it gives more than one: two small notes down."),
+				"The last attempt a level gives is about to start, if it gives more than one: two small notes down."),
 			new SoundSetting(config, AthSound.ClockClick, "MISC", "HUNT CLOCK", "Clock Click",
-				"The hunt's clock starts, pauses or stops: the click of a stopwatch, a different one for each."),
+				"The hunt's clock starts, pauses or stops: the button of a stopwatch, pressed a different way for each."),
 			new SoundSetting(config, AthSound.LastMinute, "ALARMING", "HUNT CLOCK", "Last Minute",
 				"The hunt clock's last minute: an analog clock ticking every quarter second, louder on each whole "
 				+ "second, very quiet at first and louder the closer it gets to zero."),

@@ -35,9 +35,6 @@ public class DuelService : IDisposable
 
 	private const float _tickSeconds = 0.1f;
 
-	/// <summary>How long the last finish stays on the screen before the recap or the wait comes up by itself.</summary>
-	private const float _revealSeconds = 5f;
-
 	/// <summary>How often the score goes out without any news, so the others see that the player is still there.</summary>
 	private const float _scoreSeconds = 1f;
 
@@ -112,8 +109,8 @@ public class DuelService : IDisposable
 
 	private DuelResult _result;
 
-	/// <summary>When the recap or the wait may cover the last finish, or null while the player's hunt is on.</summary>
-	private float? _revealsAt;
+	/// <summary>Whether the recap or the wait may cover the last finish: the recap's countdown is through.</summary>
+	private bool _revealed;
 
 	private List<DuelRival> _rivals = [];
 
@@ -250,7 +247,7 @@ public class DuelService : IDisposable
 		HoldsRecap && !_compared && Controls.Vote == null && (IsOnScreen || Spectator.IsLost);
 
 	/// <summary>Whether the recap or the wait may cover the last finish by now.</summary>
-	private bool IsRevealed => !Spectator.IsTravelling && Time.unscaledTime >= _revealsAt;
+	private bool IsRevealed => !Spectator.IsTravelling && _revealed;
 
 	/// <summary>Whether something else keeps the player from a duel.</summary>
 	private bool IsBusy =>
@@ -462,15 +459,10 @@ public class DuelService : IDisposable
 		AthRequests.Stop();
 	}
 
-	/// <summary>The player has seen their last finish and wants to go on.</summary>
+	/// <summary>The player has seen their last finish, or wants to go on.</summary>
 	public void Reveal()
 	{
-		if (_revealsAt == null)
-		{
-			return;
-		}
-
-		_revealsAt = Time.unscaledTime;
+		_revealed = true;
 	}
 
 	/// <summary>The winner goes to the recap while the opponent still plays their last level.</summary>
@@ -649,7 +641,7 @@ public class DuelService : IDisposable
 		_run = null;
 		_report = null;
 		_compared = false;
-		_revealsAt = null;
+		_revealed = false;
 		_beeped = null;
 		_skipsWait = false;
 		_staysAway = false;
@@ -1368,7 +1360,6 @@ public class DuelService : IDisposable
 		if (_report == null && _run?.Ctx.IsOver == true)
 		{
 			_report = RunArchive.RecordOf(_run);
-			_revealsAt = Time.unscaledTime + _revealSeconds;
 		}
 
 		if (_report == null || _rivals.All(rival => rival.Gone || rival.Score.HasReports)
@@ -1559,6 +1550,11 @@ public class DuelService : IDisposable
 		}
 
 		_closesAt = null;
+
+		if (_run.Ctx.AwaitsRecap)
+		{
+			return;
+		}
 
 		// The opponent left while the player waited for them, which held the player's own recap back.
 		if (!_run.Ctx.RecapShown)

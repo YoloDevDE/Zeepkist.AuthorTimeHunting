@@ -25,13 +25,25 @@ public static class UiScroll
 	/// <summary>How far the right stick has to lean before it scrolls.</summary>
 	private const float _deadZone = 0.2f;
 
+	/// <summary>How much of an area's height one step of <see cref="Down" /> is, so nothing is left out between two pictures.</summary>
+	private const float _stepShare = 0.7f;
+
 	/// <summary>The last frame a page's own scroll area had something to scroll.</summary>
 	private static int _areaScrolledAt = -1;
+
+	/// <summary>How many steps down every area is held, for the pictures of the Screenshot Tour. 0 leaves them alone.</summary>
+	public static int Down { get; set; }
 
 	/// <summary>Call inside the scroll area, before it ends. Only a wheel turned over <paramref name="area" /> counts.</summary>
 	public static void Wheel(ImGui gui, ImRect area)
 	{
 		ImMouseEvent wheel = gui.Input.MouseEvent;
+
+		if (Down > 0)
+		{
+			gui.SetScrollOffset(new Vector2(0f, area.H * _stepShare * Down));
+			return;
+		}
 
 		if (wheel.Type != ImMouseEventType.Scroll || !area.Contains(gui.Input.MousePosition))
 		{

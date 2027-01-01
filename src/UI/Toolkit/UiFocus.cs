@@ -449,6 +449,22 @@ public static class UiFocus
 		return _drawing && _yHeld && FocusedIn(area);
 	}
 
+	/// <summary>Lets go of the text field being typed in, or of the held slider. False when nothing was held.</summary>
+	public static bool Drop(ImGui gui)
+	{
+		if (Typing(gui))
+		{
+			gui.ResetActiveControl();
+			return true;
+		}
+
+		bool held = Holding;
+
+		_gripped = 0;
+
+		return held;
+	}
+
 	private static void TakeFocus(uint id)
 	{
 		if (!_takeNext)

@@ -5,6 +5,7 @@ using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
@@ -184,6 +185,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private readonly UiFadeIn _statusFade = new(1.2f);
 
+	private readonly UiFoldedWindow _small = new("ATH Start Folded", UiIcon.Play, 6f);
+
 	private readonly AthImage _thumbnail;
 
 	/// <summary>Set while Adjust UI is open in place of the window.</summary>
@@ -239,6 +242,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>How often this hunt has drawn its first level anew.</summary>
 	private int _rerollsUsed;
 
+	/// <summary>The made-up hunt the window is only looked at with, or null.</summary>
+	private IHuntRun _sample;
+
 	/// <summary>When the hop along the start page's rules begins.</summary>
 	private float _rulesAt;
 
@@ -273,6 +279,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	public bool Visible { get; private set; }
 
+	/// <summary>Whether Escape put the window away. The hunt still waits for Start, and a small button brings the window back.</summary>
+	public bool Folded { get; private set; }
+
 	/// <summary>
 	///     The hunt this window is waiting for. The window is only drawn once there is one, so it comes in after
 	///     the run's own HUD.
@@ -297,7 +306,12 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	///     How many more times the hunt may draw its first level anew, as many as its rules give it. There is no way
 	///     back to one rerolled away.
 	/// </summary>
-	public int RerollsLeft => Math.Max(0, (ActiveRun?.Ctx.Settings.Rerolls ?? 0) - _rerollsUsed);
+	public int RerollsLeft => Math.Max(0, (Rules?.Rerolls ?? 0) - _rerollsUsed);
+
+	/// <summary>How many pages the window has: the tutorial's and the one that starts the hunt.</summary>
+	public int Pages => _guide.Tutorial.Length + 1;
+
+	private RunSettings Rules => ActiveRun?.Ctx.Settings ?? _sample?.Ctx.Settings;
 
 	public void Dispose()
 	{
@@ -335,18 +349,30 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 			return;
 		}
 
-		if (ActiveRun == null)
+		if (ActiveRun == null && _sample == null)
 		{
 			return;
 		}
 
-		if (Plugin.Instance.Services.AdjustUi.Visible)
+		if (Plugin.Instance.Services.AdjustUi.Visible && _sample == null)
 		{
 			_adjusting = true;
 			return;
 		}
 
 		ComeBack();
+
+		if (!Plugin.Instance.Services.Menu.Visible && Input.GetKeyDown(KeyCode.Escape))
+		{
+			Folded = true;
+			return;
+		}
+
+		if (Folded)
+		{
+			Unfold(_small.Clicked(gui, "Start Hunt"));
+			return;
+		}
 
 		try
 		{
@@ -405,6 +431,25 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_firstPageLeftAt = null;
 	}
 
+	/// <summary>The window over a made-up hunt, to look at until <see cref="Hide" />. Nothing starts by itself.</summary>
+	public void ShowSample(Gamemode gamemode, IHuntRun sample)
+	{
+		ShowWelcome(gamemode);
+		_sample = sample;
+		_nextLevel = NextLevelView.From(sample);
+		_start = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+		_rerollsUsed = 0;
+		_podium = false;
+		_page = 0;
+		Folded = false;
+		Open();
+	}
+
+	public void TurnTo(int page)
+	{
+		_page = page;
+	}
+
 	/// <summary>A resumed hunt goes to its level by itself, as soon as that is downloaded.</summary>
 	public void Continue()
 	{
@@ -440,7 +485,8 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		_transition = _continues;
-		Visible = true;
+		Open();
+		Folded = false;
 		_hideAt = Time.unscaledTime + _maxSeconds;
 		_autostartAt = AutostartAt();
 		_rulesAt = Time.unscaledTime + _rulesDelay;
@@ -477,6 +523,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	public void Hide()
 	{
 		_start.TrySetResult(true);
+		_sample = null;
 		Visible = false;
 		_adjusting = false;
 		_autostartAt = float.PositiveInfinity;
@@ -492,8 +539,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	/// <summary>
 	///     Two ways this window ends early: the hunt got its level, or nothing has happened for long enough that
-	///     nothing is going to. Escape is not one - it opens the game's own menu, and closing the window would start
-	///     the hunt. Start now is how to skip the wait.
+	///     nothing is going to. Escape is not one: it only folds the window, as closing it would start the hunt.
 	/// </summary>
 	private bool Done()
 	{
@@ -557,8 +603,25 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		_podium = true;
-		Visible = true;
+		Folded = false;
+		Open();
 		Step(_loadingLevel);
+	}
+
+	/// <summary>Brings the window up. Only one that was closed fades in.</summary>
+	private void Open()
+	{
+		if (Visible)
+		{
+			return;
+		}
+
+		Visible = true;
+
+		foreach (UiFadeIn fade in (UiFadeIn[])[_fade, _headerFade, _rulesFade, _levelFade, _statusFade])
+		{
+			fade.Restart();
+		}
 	}
 
 	/// <summary>
@@ -634,7 +697,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		try
 		{
 			DrawContent(gui, body);
-			ButtonHints.Draw(gui, UiScreen.Full(gui), CanGoBack() ? _backLabel : null, null);
+			ButtonHints.Draw(gui, UiScreen.Full(gui), CanGoBack() ? _backLabel : null, UiFocus.PadInUse ? null : "Hide");
 		}
 		finally
 		{
@@ -866,6 +929,24 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		}
 
 		_adjusting = false;
+		Refresh();
+	}
+
+	private void Unfold(bool clicked)
+	{
+		if (!clicked)
+		{
+			return;
+		}
+
+		Folded = false;
+		Plugin.Instance.Services.PauseMenu.Close();
+		Refresh();
+	}
+
+	/// <summary>The window is back in view, so the focus and Autostart begin anew.</summary>
+	private void Refresh()
+	{
 		_focusPending = true;
 		_autostartAt = AutostartAt();
 		UiFocus.Reset();
@@ -1158,7 +1239,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>Only a new hunt on random levels with rerolls in its rules rerolls its first level.</summary>
 	private bool OffersReroll()
 	{
-		RunSettings settings = ActiveRun?.Ctx.Settings;
+		RunSettings settings = Rules;
 
 		return settings != null && settings.RandomPlaylist && settings.Rerolls > 0 && !_podium
 		       && _statusFade.Shown;
@@ -1320,14 +1401,14 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	{
 		if (!_nextLevel.HasSkipMedal)
 		{
-			Target(gui, row, _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, Color.Zeepkist.Medal.AuthorText);
+			Target(gui, row, _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, MedalColours.Of(_nextLevel.Goal));
 			return;
 		}
 
 		ImRect target = row.TakeLeft(row.W * 0.5f, gui.Style.Layout.Spacing, out ImRect skip);
 
-		Target(gui, target, _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, Color.Zeepkist.Medal.AuthorText);
-		Target(gui, skip, _medals.Of(_nextLevel.SkipMedal), _nextLevel.SkipTime, Color.Zeepkist.Medal.Gold);
+		Target(gui, target, _medals.Of(_nextLevel.Goal), _nextLevel.TargetTime, MedalColours.Of(_nextLevel.Goal));
+		Target(gui, skip, _medals.Of(_nextLevel.SkipMedal), _nextLevel.SkipTime, MedalColours.Of(_nextLevel.SkipMedal));
 	}
 
 	/// <summary>A medal and the time it stands for beside it, the two centered in the row.</summary>

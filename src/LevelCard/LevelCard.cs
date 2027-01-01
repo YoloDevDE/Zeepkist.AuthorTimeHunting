@@ -60,7 +60,7 @@ public class LevelCard : IZeepGUIDrawer
 	/// <summary>How big the level's name is, and the day it went up, as a multiple of the theme's text.</summary>
 	private const float _nameSize = 1.15f;
 
-	private const float _dateSize = 0.85f;
+	private const float _dateSize = 0.75f;
 
 	/// <summary>The room inside a window around what it holds, as a multiple of the room between things in a row.</summary>
 	private const float _padShare = 2.5f;
@@ -73,8 +73,6 @@ public class LevelCard : IZeepGUIDrawer
 	private const string _splitsLabel = "Splits";
 
 	private const string _by = "by ";
-
-	private const string _attemptsLabel = "Attempts ";
 
 	/// <summary>What a block is taken to need, in rows, before it has been drawn once.</summary>
 	private const float _fallbackRows = 3f;
@@ -126,6 +124,12 @@ public class LevelCard : IZeepGUIDrawer
 			Logger.LogError($"LevelCard: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
 			Visible = false;
 		}
+	}
+
+	/// <summary>A hunt starts, so the windows fade in once. After that they come and go at once.</summary>
+	public void FadeIn()
+	{
+		_fade.Restart();
 	}
 
 	private void Draw(ImGui gui)
@@ -470,7 +474,7 @@ public class LevelCard : IZeepGUIDrawer
 			DrawReleased(gui, view, rows.Row(_dateSize), size * _dateSize);
 		}
 
-		DrawEffort(gui, view, rows.Row(1f));
+		EffortFields.Draw(gui, view, rows.Row(EffortFields.Rows));
 
 		foreach (ActiveCard card in CardsInPlay())
 		{
@@ -612,7 +616,7 @@ public class LevelCard : IZeepGUIDrawer
 
 		float doubles = DoublesLeft() > 0 ? 1f : 0f;
 
-		return gui.GetRowHeight() * (name + author + age + 1f + CardsInPlay().Count + doubles);
+		return gui.GetRowHeight() * (name + author + age + EffortFields.Rows + CardsInPlay().Count + doubles);
 	}
 
 	/// <summary>How wide the name, the author and the attempts may be, grown and shrunk with the card's Scale and Width.</summary>
@@ -622,26 +626,6 @@ public class LevelCard : IZeepGUIDrawer
 		float scale = _scale * UiScale.Factor(window.Scale.Value) * UiScale.Factor(window.Width.Value);
 
 		return UiMetrics.Width(gui, _widthFraction * scale, _minWidth * scale, _maxWidth * scale);
-	}
-
-	/// <summary>The attempts, and the stopwatch and the time spent.</summary>
-	private static void DrawEffort(ImGui gui, RunHudView view, ImRect row)
-	{
-		float size = gui.Style.Layout.TextSize;
-		float half = row.W * 0.5f;
-		float label = UiText.Width(gui, _attemptsLabel, size);
-		float icon = Mathf.Min(row.H * 0.8f, size * _iconSize);
-		float gap = gui.Style.Layout.InnerSpacing;
-
-		Line(gui, _attemptsLabel, UiText.Muted(gui), new ImRect(row.X, row.Y, label, row.H), size);
-		Line(gui, view.Attempts, Color.Style.Text.Strong,
-			new ImRect(row.X + label, row.Y, half - label, row.H), size);
-
-		UiIcons.Draw(gui, new ImRect(row.X + half, row.Y + (row.H - icon) * 0.5f, icon, icon), UiIcon.Stopwatch,
-			UiText.Muted(gui));
-		Line(gui, view.LevelDuration, Color.Style.Text.Strong,
-			new ImRect(row.X + half + icon + gap, row.Y, half - icon - gap, row.H),
-			UiText.Fit(gui, view.LevelDuration, size, half - icon - gap));
 	}
 
 	/// <summary>"by" and the author, each in the color every other ATH screen gives them.</summary>
@@ -662,7 +646,7 @@ public class LevelCard : IZeepGUIDrawer
 			return;
 		}
 
-		Line(gui, $"{view.Released} ({view.ReleasedAgo})", Color.Style.Text.Joiner, row, size);
+		Line(gui, $"{view.Released} ({view.ReleasedAgo})", UiText.Muted(gui), row, size);
 	}
 
 	/// <summary>One line of text that gives way with an ellipsis rather than running out of the card.</summary>

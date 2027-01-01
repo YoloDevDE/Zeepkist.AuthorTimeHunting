@@ -71,9 +71,9 @@ public class DuelRecapCard(MedalArt medals, bool mirrored)
 	{
 		int columns = player.HasSkipMedal ? 3 : 2;
 
-		DrawCount(gui, Column(gui, row, 0, columns), player.AuthorMedals, Color.Zeepkist.Medal.AuthorText,
+		DrawCount(gui, Column(gui, row, 0, columns), player.AuthorMedals, MedalColours.Of(player.Goal),
 			(icon, tint) => UiWidgets.Medal(gui, icon, medals.Of(player.Goal), tint));
-		DrawCount(gui, Column(gui, row, columns - 1, columns), player.Penalties, Color.Style.Status.Penalty,
+		DrawCount(gui, Column(gui, row, columns - 1, columns), player.Penalties, Color.Style.Skip.Penalty,
 			(icon, tint) => UiIcons.Draw(gui, icon, UiIcon.Heartbreak, tint));
 
 		if (!player.HasSkipMedal)
@@ -81,7 +81,7 @@ public class DuelRecapCard(MedalArt medals, bool mirrored)
 			return;
 		}
 
-		DrawCount(gui, Column(gui, row, 1, columns), player.GoldMedals, Color.Zeepkist.Medal.Gold,
+		DrawCount(gui, Column(gui, row, 1, columns), player.GoldMedals, MedalColours.Of(player.SkipMedal),
 			(icon, tint) => UiWidgets.Medal(gui, icon, medals.Of(player.SkipMedal), tint));
 	}
 

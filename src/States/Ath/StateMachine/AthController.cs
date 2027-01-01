@@ -113,11 +113,15 @@ public class AthController : StateMachineBase, IHuntRun
 		return RandomLevels.Drawn(levelUid);
 	}
 
-	/// <summary>The full report in the menu, with its tabs, in place of the recap over the race.</summary>
-	public void ShowReport()
+	/// <summary>The player asks for the recap, so it comes up in a duel too, before the opponent's is there.</summary>
+	public void ReopenRecap()
 	{
-		Services.Recap.Hide();
-		Services.Menu.ShowRecap(Report());
+		if (Services.Recap.Visible && !Services.Recap.ShowsPast)
+		{
+			return;
+		}
+
+		Services.Recap.Show(this, Report(), !Ctx.RecapShown);
 		Ctx.RecapShown = true;
 	}
 

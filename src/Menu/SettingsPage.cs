@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -10,15 +11,23 @@ namespace AuthorTimeHunting.Menu;
 public class SettingsPage
 {
 	/// <summary>How long the reset button waits for the second click that makes it delete.</summary>
-	private const float _resetConfirmSeconds = 4f;
+	/// <summary>How long Reset All Progress is held, longer than anything else.</summary>
+	private const float _resetSeconds = 2f;
 
 	/// <summary>How wide the prompt before turning ATH off is, in rows.</summary>
 	private const float _promptRows = 30f;
 
 	private const string _resetLabel = "Reset All Progress";
 
-	private const string _resetDescription = "Deletes every hunt in your History, and the trophies and medals counted "
-	                                         + "from them. Click it twice within a few seconds to be sure.";
+	private const string _resetDescription = "Clears your History, your trophies and the medals counted from them. Hold it. ATH "
+	                                         + "makes a backup first, and the old files move to the folder \"deleted\".";
+
+	private const string _backupLabel = "Open Backup Folder";
+
+	private const string _backupDescription =
+		"Opens the folder with ATH's files. \"backups\" has your hunts, trophies, gamemodes and settings of the last 20 days you "
+		+ "played, \"deleted\" everything you deleted. To go back to a backup, close Zeepkist and copy its .json files into the "
+		+ "folder this opens.";
 
 	private const string _nothingPointed = "Point at a setting to read what it does. LB and RB on the controller "
 	                                       + "switch the tabs.";
@@ -37,17 +46,13 @@ public class SettingsPage
 	/// <summary>The prompt just opened: its first button takes the focus.</summary>
 	private bool _focusPrompt;
 
-	/// <summary>Until when a second click on the reset button deletes everything.</summary>
-	private float _resetArmedUntil;
-
 	private SettingsTab _tab = SettingsTab.General;
 
 	/// <summary>
 	///     Grouped and named the way the game's mod settings show them, in a column on the left that scrolls; on the
 	///     right, what the setting under the pointer or the focus does, as the game's mod settings say it.
 	/// </summary>
-	/// <returns>True once every recorded run was deleted.</returns>
-	public bool Draw(ImGui gui)
+	public void Draw(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
@@ -55,10 +60,16 @@ public class SettingsPage
 		{
 			DrawTurnOffPrompt(gui, config);
 
-			return false;
+			return;
 		}
 
-		return _page.Draw(gui, () => DrawTabs(gui), () => DrawSettings(gui, config), "Settings", _nothingPointed);
+		_page.Draw(gui, () => DrawTabs(gui), () => DrawSettings(gui, config), "Settings", _nothingPointed);
+	}
+
+	public void Open(SettingsTab tab)
+	{
+		_tab = tab;
+		_page.Forget();
 	}
 
 	/// <summary>B while the prompt is open closes it. False when there was none.</summary>
@@ -93,27 +104,26 @@ public class SettingsPage
 	{
 		_tabBar.Begin(gui);
 
-		bool reset = DrawTab(gui, config);
-
+		DrawTab(gui, config);
 		_tabBar.End(gui);
 
-		return reset;
+		return false;
 	}
 
 	/// <summary>The settings of the open tab. Only General turns ATH off and resets the progress.</summary>
-	private bool DrawTab(ImGui gui, PluginConfig config)
+	private void DrawTab(ImGui gui, PluginConfig config)
 	{
 		SettingsRows.Draw(gui, _tab);
 
 		if (_tab != SettingsTab.General)
 		{
-			return false;
+			return;
 		}
 
 		UiFields.Group(gui, "MOD");
 		DrawEnabled(gui, config);
-
-		return DrawReset(gui);
+		DrawBackups(gui);
+		DrawReset(gui);
 	}
 
 	/// <summary>Disabled does not turn ATH off yet: it opens the prompt that asks first.</summary>
@@ -187,31 +197,41 @@ public class SettingsPage
 		UiFocus.FocusNext();
 	}
 
-	/// <summary>Deletes every recorded run. The first click only arms it; the second, within a few seconds, deletes.</summary>
-	private bool DrawReset(ImGui gui)
+	/// <summary>Takes every hunt and trophy away once held, after a backup. Nothing is lost: the files move to the deleted ones.</summary>
+	private static void DrawReset(ImGui gui)
 	{
-		bool armed = Time.unscaledTime < _resetArmedUntil;
-		string label = armed ? "Click again to delete every hunt" : _resetLabel;
 		ImRect button = UiMetrics.ButtonRow(gui);
 
 		UiFields.Describe(gui, button, _resetLabel, _resetDescription);
 
-		if (!UiWidgets.IconButton(gui, button, UiIcon.Warning, label, Color.Style.Action.Stop))
+		if (!UiHold.Button(gui, button, $"Hold {_resetLabel} to clear your History and your trophies", _resetSeconds,
+			    () => UiWidgets.IconButton(gui, button, UiIcon.Warning, _resetLabel, Color.Style.Action.Stop)))
 		{
-			return false;
+			return;
 		}
 
-		if (!armed)
-		{
-			_resetArmedUntil = Time.unscaledTime + _resetConfirmSeconds;
+		ModServices services = Plugin.Instance.Services;
 
-			return false;
+		if (!ProgressVault.BackUp(Plugin.Instance.Config) || !services.History.Clear() || !services.Trophies.Clear())
+		{
+			FrogNotification.Error("Not everything could be reset. The log says why");
+			return;
 		}
 
-		_resetArmedUntil = 0f;
-		Plugin.Instance.Services.History.Clear();
-		FrogNotification.Info("Every hunt deleted - a fresh start");
+		FrogNotification.Info("A fresh start. Your old hunts and trophies are in the backup folder");
+	}
 
-		return true;
+	private static void DrawBackups(ImGui gui)
+	{
+		ImRect button = UiMetrics.ButtonRow(gui);
+
+		UiFields.Describe(gui, button, _backupLabel, _backupDescription);
+
+		if (!UiWidgets.IconButton(gui, button, UiIcon.History, _backupLabel, Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		ProgressVault.OpenFolder();
 	}
 }

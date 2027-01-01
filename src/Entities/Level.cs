@@ -342,6 +342,23 @@ public class Level
 		}
 	} = -1f;
 
+	/// <summary>The player's best time here before the hunt, from the game's replays, or below 0 without one.</summary>
+	public float BestBeforeHunt { get; set; } = -1f;
+
+	/// <summary>The player's best time here, in the hunt or before it, or below 0 without one.</summary>
+	public float BestEver
+	{
+		get
+		{
+			if (BestBeforeHunt < 0f || PersonalBestTime < 0f)
+			{
+				return Math.Max(BestBeforeHunt, PersonalBestTime);
+			}
+
+			return Math.Min(BestBeforeHunt, PersonalBestTime);
+		}
+	}
+
 	/// <summary>
 	///     What an attempt is measured against: the checkpoints of the fastest finished run, or, until there is one,
 	///     the best each checkpoint has been driven by any attempt at all.

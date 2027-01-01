@@ -194,7 +194,7 @@ public class MedalsCard
 			return Color.Style.Text.Muted;
 		}
 
-		return ahead ? Color.Style.Status.Positive : Color.Style.Status.Overtime;
+		return ahead ? Color.Style.Split.Good : Color.Style.Split.Bad;
 	}
 
 	/// <summary>

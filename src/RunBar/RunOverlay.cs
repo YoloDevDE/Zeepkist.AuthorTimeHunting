@@ -92,7 +92,7 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>The Vertical and Horizontal layouts, which are one band rather than a window.</summary>
 	private readonly RunBarColumn _column;
 
-	/// <summary>First of the run's windows to come in.</summary>
+	/// <summary>First of the hunt's windows to come in.</summary>
 	private readonly UiFadeIn _fade = new(0.5f);
 
 	private readonly MedalArt _medals;
@@ -146,6 +146,8 @@ public class RunOverlay : IZeepGUIDrawer
 	}
 
 	public bool Visible { get; set; }
+
+	public RunBarPose Pose { get; set; }
 
 	/// <summary>
 	///     How much room the bar takes with the Hunt Controls all the way out, so nothing has to move when they come;
@@ -211,13 +213,19 @@ public class RunOverlay : IZeepGUIDrawer
 			view.TimeLeft, ClockColour(view), Color.Style.Surface.Segment);
 	}
 
+	/// <summary>A hunt starts, so the bar fades in once. After that it comes and goes at once.</summary>
+	public void FadeIn()
+	{
+		_fade.Restart();
+	}
+
 	/// <summary>Puts a made-up bar on screen for a moment, so its place can be picked while it is seen.</summary>
 	public void Preview()
 	{
 		_previewUntil = Time.unscaledTime + _previewSeconds;
 	}
 
-	/// <summary>Fades the bar in whenever a level puts it back on screen, in its Scale and Font.</summary>
+	/// <summary>The bar in its Scale and Font.</summary>
 	private void Draw(ImGui gui)
 	{
 		IHuntRun run = ActiveRun;
@@ -263,14 +271,16 @@ public class RunOverlay : IZeepGUIDrawer
 
 		bool overPills = (layout == HudLayout.Vertical && _column.MouseOver)
 		                 || (layout == HudLayout.Horizontal && _row.MouseOver);
-		bool wanted = _pointer.Active() || _mouseOverWindow || _mouseOverArm || overPills || view.Over;
-		bool tucks = config.CompactRunBar.Value && !wanted && VoteMessage.Out <= 0f && IsDriving(run, view);
+		bool used = _pointer.Active() || _mouseOverWindow || _mouseOverArm || overPills || view.Over;
+		bool wanted = Pose == RunBarPose.Live ? used : Pose == RunBarPose.Controls;
+		bool driving = config.CompactRunBar.Value && !wanted && VoteMessage.Out <= 0f && IsDriving(run, view);
+		bool tucks = Pose == RunBarPose.Live ? driving : Pose == RunBarPose.Compact;
 
 		_compact = Mathf.MoveTowards(_compact, tucks ? 1f : 0f, Time.unscaledDeltaTime / _compactSeconds);
 		_reveal = Mathf.MoveTowards(_reveal, wanted ? 1f : 0f, Time.unscaledDeltaTime / _revealSeconds);
 		Footprint = layout switch
 		{
-			HudLayout.Vertical => RunBarColumn.Footprint(gui, view),
+			HudLayout.Vertical => RunBarColumn.Footprint(gui, view, _reveal),
 			HudLayout.Corner => CornerFootprint(gui, view),
 			_ => RunBarRow.Footprint(gui, view)
 		};
@@ -589,7 +599,7 @@ public class RunOverlay : IZeepGUIDrawer
 	/// <summary>"OVERTIME" where the hour was, blinking yellow like a paused clock.</summary>
 	private static void DrawOvertime(ImGui gui, ImRect rect, float digits)
 	{
-		Color32 colour = Color32.Lerp(Color.Style.Status.Warning, Color.Style.Surface.Track, PauseBlink());
+		Color32 colour = Color32.Lerp(Color.Style.Clock.Overtime, Color.Style.Surface.Track, PauseBlink());
 
 		UiText.Draw(gui, _overtimeWord, colour, rect, digits, 0.5f);
 	}
@@ -607,7 +617,7 @@ public class RunOverlay : IZeepGUIDrawer
 
 		if (view.Paused)
 		{
-			return Color32.Lerp(Color.Style.Status.Close, Color.Style.Surface.Track, PauseBlink());
+			return Color32.Lerp(Color.Style.Clock.Paused, Color.Style.Surface.Track, PauseBlink());
 		}
 
 		return RunMessage.ShowsHalfTime ? HalfTimeColour() : view.TimeColour;
@@ -644,7 +654,7 @@ public class RunOverlay : IZeepGUIDrawer
 
 		if (view.Paused)
 		{
-			UiIcons.Draw(gui, dot, UiIcon.Pause, Color32.Lerp(Color.Style.Status.Close, Color.Style.Surface.Track,
+			UiIcons.Draw(gui, dot, UiIcon.Pause, Color32.Lerp(Color.Style.Clock.Paused, Color.Style.Surface.Track,
 				PauseBlink()));
 
 			return;
@@ -677,11 +687,11 @@ public class RunOverlay : IZeepGUIDrawer
 		float penalties = rect.X + column * (view.HasSkipMedal ? 2 : 1);
 		float y = rect.Y + row * 0.5f;
 
-		UiWidgets.Medal(gui, Icon(rect.X, y, row), _medals.Of(view.Goal), Color.Zeepkist.Medal.Author);
+		UiWidgets.Medal(gui, Icon(rect.X, y, row), _medals.Of(view.Goal), MedalColours.Of(view.Goal));
 		DrawCount(gui, new ImRect(rect.X, y, column, row), view.AuthorMedals, AuthorColour(gui, view.AuthorMedals));
 
-		UiIcons.Draw(gui, Icon(penalties, y, row), view.LossIcon, Tint(gui, view.LossCount, Color.Style.Status.Penalty));
-		DrawCount(gui, new ImRect(penalties, y, column, row), view.LossCount, Color.Style.Status.Penalty);
+		UiIcons.Draw(gui, Icon(penalties, y, row), view.LossIcon, Tint(gui, view.LossCount, Color.Style.Skip.Penalty));
+		DrawCount(gui, new ImRect(penalties, y, column, row), view.LossCount, Color.Style.Skip.Penalty);
 		UiSpotlight.Draw(gui, new ImRect(rect.X, rect.Y, column, rect.H), HudSpot.Target);
 		UiSpotlight.Draw(gui, rect, HudSpot.Score);
 
@@ -695,14 +705,14 @@ public class RunOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		UiWidgets.Medal(gui, Icon(rect.X + column, y, row), _medals.Of(view.SkipMedal), Color.Zeepkist.Medal.Gold);
-		DrawCount(gui, new ImRect(rect.X + column, y, column, row), view.GoldMedals, Color.Zeepkist.Medal.Gold);
+		UiWidgets.Medal(gui, Icon(rect.X + column, y, row), _medals.Of(view.SkipMedal), MedalColours.Of(view.SkipMedal));
+		DrawCount(gui, new ImRect(rect.X + column, y, column, row), view.GoldMedals, MedalColours.Of(view.SkipMedal));
 	}
 
 	private void DrawFreeSkips(ImGui gui, ImRect rect, RunHudView view)
 	{
 		int left = view.FreeSkips.Value;
-		Color32 colour = Tint(gui, left, Color.Style.Status.FreeSkip);
+		Color32 colour = Tint(gui, left, Color.Style.Skip.Free);
 
 		Divider(gui, rect.X - gui.Style.Layout.Spacing, rect.Y - rect.H * 0.5f, rect.H);
 		UiWidgets.Medal(gui, Icon(rect.X, rect.Y, rect.H), _medals.FreeSkips(left), colour);

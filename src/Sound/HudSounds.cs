@@ -106,10 +106,12 @@ public class HudSounds : IDisposable
 
 	private const float _secondTickPitch = 0.75f;
 
-	/// <summary>The stopwatch's clicks, and how long the final attempt's warning waits for the start's beep.</summary>
-	private const float _clickVolume = 0.4f;
+	/// <summary>The stopwatch's clicks, and the final attempt's warning with how long it waits for the amber light's beep.</summary>
+	private const float _clickVolume = 0.35f;
 
-	private const float _afterStartSeconds = 0.4f;
+	private const float _finalAttemptVolume = 0.7f;
+
+	private const float _afterLampSeconds = 0.4f;
 
 	/// <summary>The clock's ticks: how many, how far apart, and how high. Together as long as the summary's count.</summary>
 	private const int _ticks = 12;
@@ -322,6 +324,16 @@ public class HudSounds : IDisposable
 
 	private const int _knockSeed = 11;
 
+	/// <summary>A click's scrape of metal: how fast it dies away, how loud it is, and how dull, from 0 to 1.</summary>
+	private const float _scrapeDecay = 420f;
+
+	private const float _scrapeLoudness = 0.55f;
+
+	private const float _scrapeDullness = 0.7f;
+
+	/// <summary>How much of a click's ringing is left at its end, as a power of e.</summary>
+	private const float _clickDecay = 6f;
+
 	private const float _stampVolume = 0.6f;
 
 	/// <summary>The samples of one cycle of the buzz, worked out once per note and then only read.</summary>
@@ -345,12 +357,15 @@ public class HudSounds : IDisposable
 	/// <summary>One tick of an analog clock: a short, high click that dies away at once.</summary>
 	private static readonly Tone[] _clockworkNotes = [new(3200f, 0f, 0.025f)];
 
-	/// <summary>The button of a stopwatch: up as the clock starts, down as it stops, twice the same for a pause.</summary>
-	private static readonly Tone[] _clockStartNotes = [new(1900f, 0f, 0.03f), new(2800f, 0.055f, 0.04f)];
+	/// <summary>
+	///     The knocks of a stopwatch's button: pressed and let go as the clock starts, one deep clack as it stops, two soft
+	///     ones for a pause. Each rings as high as its case and for as long as it takes to die away.
+	/// </summary>
+	private static readonly Tone[] _clockStartKnocks = [new(620f, 0f, 0.035f), new(980f, 0.07f, 0.025f)];
 
-	private static readonly Tone[] _clockStopNotes = [new(2800f, 0f, 0.03f), new(1600f, 0.055f, 0.05f)];
+	private static readonly Tone[] _clockStopKnocks = [new(380f, 0f, 0.06f)];
 
-	private static readonly Tone[] _clockPauseNotes = [new(1500f, 0f, 0.04f), new(1500f, 0.13f, 0.04f)];
+	private static readonly Tone[] _clockPauseKnocks = [new(480f, 0f, 0.04f), new(480f, 0.15f, 0.04f)];
 
 	/// <summary>The level's last attempt begins: two small notes down.</summary>
 	private static readonly Tone[] _finalAttemptNotes = [new(932.33f, 0f, 0.12f), new(739.99f, 0.13f, 0.25f)];
@@ -897,11 +912,11 @@ public class HudSounds : IDisposable
 		Play(AthSound.ClockClick, _clockPause, default, _ownPitch, _clickVolume, _now);
 	}
 
-	/// <summary>A level's last attempt begins. A moment after the start, so its beep does not cover it.</summary>
+	/// <summary>The attempt's number turned red at the amber light. Between that light's beep and the green one's.</summary>
 	public void FinalAttempt()
 	{
 		Make();
-		Play(AthSound.FinalAttempt, _finalAttempt, default, _ownPitch, _medalVolume, _afterStartSeconds);
+		Play(AthSound.FinalAttempt, _finalAttempt, default, _ownPitch, _finalAttemptVolume, _afterLampSeconds);
 	}
 
 	/// <summary>One beat of the heart through overtime, louder as <paramref name="closeness" /> goes from 0 to 1, none left.</summary>
@@ -1252,9 +1267,9 @@ public class HudSounds : IDisposable
 		_targetSkip = Clip(_targetSkipNotes);
 		_clockLow = Clip(_clockLowNotes);
 		_clockwork = Clip(_clockworkNotes);
-		_clockStart = Clip(_clockStartNotes);
-		_clockStop = Clip(_clockStopNotes);
-		_clockPause = Clip(_clockPauseNotes);
+		_clockStart = Clip(ClickWave(_clockStartKnocks));
+		_clockStop = Clip(ClickWave(_clockStopKnocks));
+		_clockPause = Clip(ClickWave(_clockPauseKnocks));
 		_finalAttempt = Clip(_finalAttemptNotes);
 		_heart = Clip(HeartWave());
 		_lastSkip = Clip(_lastSkipNotes);
@@ -1317,6 +1332,38 @@ public class HudSounds : IDisposable
 		}
 
 		return wave;
+	}
+
+	/// <summary>Knocks on a small case: a dull scrape and a short low ring, nothing that sounds like a note.</summary>
+	private static float[] ClickWave(Tone[] knocks)
+	{
+		Tone last = knocks[knocks.Length - 1];
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * (last.Start + last.Seconds))];
+		Random random = new(_knockSeed);
+
+		foreach (Tone knock in knocks)
+		{
+			AddKnock(wave, knock, random);
+		}
+
+		return wave;
+	}
+
+	private static void AddKnock(float[] wave, Tone knock, Random random)
+	{
+		int start = Mathf.RoundToInt(knock.Start * _sampleRate);
+		int end = Mathf.Min(wave.Length, start + Mathf.RoundToInt(knock.Seconds * _sampleRate));
+		float scrape = 0f;
+
+		for (int i = start; i < end; i++)
+		{
+			float t = (float)(i - start) / _sampleRate;
+			float noise = (float)random.NextDouble() * 2f - 1f;
+			float ring = Mathf.Sin(2f * Mathf.PI * knock.Frequency * t) * Mathf.Exp(-t / knock.Seconds * _clickDecay);
+
+			scrape = Mathf.Lerp(noise, scrape, _scrapeDullness);
+			wave[i] += ring + scrape * _scrapeLoudness * Mathf.Exp(-t * _scrapeDecay);
+		}
 	}
 
 	/// <summary>Quick soft ticks, evenly spaced.</summary>

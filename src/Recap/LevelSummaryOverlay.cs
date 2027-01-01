@@ -220,6 +220,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			return;
 		}
 
+		if (UiEscape.Pressed(gui))
+		{
+			Hide();
+			return;
+		}
+
 		try
 		{
 			Draw(gui, view);
@@ -239,6 +245,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_shownAt = Time.unscaledTime;
 		_scroll = 0f;
 		_lobby.Restart();
+		_fade.Restart();
 		_chimed = false;
 		_stamped = false;
 		_ticked = false;
@@ -396,7 +403,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Left(gui, view.ByAuthor, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
 		side.Space(0.5f);
 
-		Stat(gui, side.Row(_valueRows), view.TargetName, view.TargetTime, Color.Zeepkist.Medal.AuthorText, size);
+		Stat(gui, side.Row(_valueRows), view.TargetName, view.TargetTime, MedalColours.Of(view.Goal), size);
 		Stat(gui, side.Row(_valueRows), "Your Time", view.Best ?? "never finished", Color.Style.Text.Default, size);
 		DrawDelta(gui, side.Row(_valueRows), view, size);
 		side.Space(0.3f);
@@ -497,10 +504,10 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	{
 		return view.Status switch
 		{
-			LevelStatus.Target => Color.Zeepkist.Medal.Author,
+			LevelStatus.Target => MedalColours.Filled(view.Goal),
 			LevelStatus.Second => Color32.Lerp(MedalColours.Of(view.SkipMedal), Color.black, _stampDarken),
-			LevelStatus.Free => Color.Style.Action.Skip,
-			LevelStatus.Failed => Color.Style.Status.Penalty,
+			LevelStatus.Free => Color32.Lerp(Color.Style.Skip.Free, Color.black, _stampDarken),
+			LevelStatus.Failed => Color32.Lerp(Color.Style.Skip.Penalty, Color.black, _stampDarken),
 			_ => Color.Style.Action.Broken
 		};
 	}
@@ -534,7 +541,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		side.Space(0.5f);
 
 		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.Goal), _next.TargetTime,
-			Color.Zeepkist.Medal.AuthorText, size);
+			MedalColours.Of(_next.Goal), size);
 		DrawNextSkip(gui, side, size);
 		side.Space(1f);
 		Left(gui, _prepare, Color.Style.Status.Positive, side.Row(_statusSize), size * _statusSize);
@@ -563,7 +570,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.SkipMedal), _next.SkipTime, Color.Zeepkist.Medal.Gold,
+		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.SkipMedal), _next.SkipTime, MedalColours.Of(_next.SkipMedal),
 			size);
 	}
 
@@ -645,7 +652,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		int columns = 2 + (view.HasSkipMedal ? 1 : 0) + (view.FreeSkips != null ? 1 : 0);
 
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, columns), _medals.Of(view.Goal), view.AuthorMedalsBefore,
-			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
+			view.AuthorMedals, MedalColours.Of(view.Goal));
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, view.HasSkipMedal ? 2 : 1, columns), view);
 
 		DrawTime(gui, body.Row(_scoreSize), view);
@@ -661,7 +668,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, columns), _medals.Of(view.SkipMedal), view.GoldMedalsBefore,
-			view.GoldMedals, Color.Zeepkist.Medal.Gold);
+			view.GoldMedals, MedalColours.Of(view.SkipMedal));
 	}
 
 	/// <summary>The clock with this level's change, between what penalty skips cost the hunt and what time gains gave it.</summary>
@@ -682,7 +689,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		float counted = Progress(_changeAt, _changeSeconds);
 		float eased = UiMotion.Ease(counted);
 		float glow = view.TimeChangeMs == 0d ? 0f : Mathf.Sin(counted * Mathf.PI);
-		Color32 colour = view.TimeChangeMs < 0d ? Color.Style.Status.Penalty : Color.Style.Status.Positive;
+		Color32 colour = view.TimeChangeMs < 0d ? Color.Style.Skip.Penalty : Color.Style.Status.Positive;
 
 		string clock = Clock(view.TimeLeftMs - view.TimeChangeMs * (1d - eased));
 		float height = row.H * _clockHeight;
@@ -790,7 +797,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	{
 		ImRect icon = Group(gui, rect, view.PenaltiesBefore, view.Penalties, "")
 			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
-		Color32 colour = Color.Style.Status.Penalty;
+		Color32 colour = Color.Style.Skip.Penalty;
 
 		UiIcons.Draw(gui, icon, UiIcon.Skull, Tint(view.Penalties, colour));
 		DrawCount(gui, number, view.PenaltiesBefore, view.Penalties, "", colour);
@@ -801,7 +808,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 	{
 		int left = view.FreeSkips.Value;
 		string all = $"/{Digits(view.AllFreeSkips)}";
-		Color32 colour = Color.Style.Status.FreeSkip;
+		Color32 colour = Color.Style.Skip.Free;
 		ImRect icon = Group(gui, rect, view.FreeSkipsBefore, left, all)
 			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
 
@@ -1031,7 +1038,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			size * 0.85f, 0f);
 		Cell(gui, UiWidgets.Cell(info, _weights, 1), level.Status, level.StatusColour, size, 0f);
 		DrawMedal(gui, UiWidgets.Cell(info, _weights, 2), level, size);
-		Cell(gui, UiWidgets.Cell(info, _weights, 3), level.Attempts, Color.Style.Text.Muted, size, 1f);
+		Cell(gui, UiWidgets.Cell(info, _weights, 3), level.Attempts, Color.Style.Text.Default, size, 1f);
 		Cell(gui, UiWidgets.Cell(info, _weights, 4), level.Duration, Color.Style.Text.Muted, size, 1f);
 	}
 

@@ -68,6 +68,15 @@ public class RunSnapshotService
 		_writing.Wait();
 	}
 
+	/// <summary>The player throws the run away: it moves to the deleted files.</summary>
+	public void Trash()
+	{
+		Saved = null;
+		Flush();
+		ProgressVault.MoveToDeleted(_name);
+	}
+
+	/// <summary>The run is through, and the history has it.</summary>
 	public void Clear()
 	{
 		Saved = null;

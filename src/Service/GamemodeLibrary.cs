@@ -46,12 +46,19 @@ public class GamemodeLibrary
 			return;
 		}
 
+		if (_saved[index].Code != code)
+		{
+			ProgressVault.KeepDeleted($"gamemode {name}", _saved[index]);
+		}
+
 		_saved[index] = gamemode;
 		_storage.SaveToJson(_name, _saved);
 	}
 
+	/// <summary>Takes it off the list. It goes to the deleted files.</summary>
 	public void Delete(SavedGamemode gamemode)
 	{
+		ProgressVault.KeepDeleted($"gamemode {gamemode.Name}", gamemode);
 		_saved.Remove(gamemode);
 		_storage.SaveToJson(_name, _saved);
 	}

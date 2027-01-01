@@ -60,6 +60,9 @@ public class CommunityRun : IHuntRun
 	/// <summary>The level a guest last fetched ahead, so each is asked for once.</summary>
 	private string _fetchedUid;
 
+	/// <summary>Brings up the recap once the hunt is over, or null before that and after it.</summary>
+	private RecapCountdown _countdown;
+
 	private int _freeSkipsBefore;
 
 	/// <summary>What time gains had given the hunt as the level started, or null when its host does not say.</summary>
@@ -240,10 +243,14 @@ public class CommunityRun : IHuntRun
 		Hunt.TogglePause();
 	}
 
-	public void ShowReport()
+	public void ReopenRecap()
 	{
-		_services.Recap.Hide();
-		_services.Menu.ShowRecap(Report());
+		if (_services.Recap.Visible && !_services.Recap.ShowsPast)
+		{
+			return;
+		}
+
+		_services.Recap.Show(this, Report(), !Ctx.RecapShown, LobbyPage());
 		Ctx.RecapShown = true;
 	}
 
@@ -288,6 +295,7 @@ public class CommunityRun : IHuntRun
 		}
 
 		Follow(message);
+		EndCountdown();
 	}
 
 	/// <summary>What the player knows of the hunt, to run it on as its new host. Null when the last host's ATH did not say enough.</summary>
@@ -445,6 +453,7 @@ public class CommunityRun : IHuntRun
 		}
 
 		Follow(message);
+		FollowCountdown();
 		CatchUpLevel(message);
 		TrackAttempt();
 		CloseWhenDue();
@@ -539,6 +548,7 @@ public class CommunityRun : IHuntRun
 			_names.Clear();
 			_tally = new LobbyTally();
 			_services.Recap.HideLobby();
+			_services.FadeInHud();
 		}
 
 		Ctx = goesOn ? _left : new AthCtx(SettingsOf(message)) { LobbyMovesOn = true, Cheated = Developer.Developer.TestLevels };
@@ -587,6 +597,7 @@ public class CommunityRun : IHuntRun
 		Logger.LogInfo(
 			$"CommunityRun: {reason}, left the hunt after {Ctx.Levels.Count} levels with {Ctx.AuthorMedals} own medals.");
 		_left = Ctx.IsOver ? null : Ctx;
+		EndCountdown();
 		Ctx = null;
 		_takesOver = false;
 		_services.LevelSummary.Hide();
@@ -680,10 +691,16 @@ public class CommunityRun : IHuntRun
 		Ctx.IsOver = true;
 		Logger.LogInfo($"CommunityRun: The hunt is over with {message.TeamScore} for the lobby, {message.Result}.");
 		Ctx.CurrentLevel?.Stop();
-		Ctx.StartClosing();
 		GameHud.Restore();
 		Finish(message);
-		ShowRecap();
+
+		if (Ctx.Levels.Count == 0)
+		{
+			Ctx.StartClosing();
+			return;
+		}
+
+		_countdown = new RecapCountdown(Ctx);
 	}
 
 	/// <summary>
@@ -829,7 +846,7 @@ public class CommunityRun : IHuntRun
 		level.LobbySkip = LevelStatus.Unknown;
 		level.PenaltyMs = -1;
 		Logger.LogInfo($"CommunityRun: The host wrote '{level.Name}' off as broken.");
-		RunMessage.Show("Broken Skip", Color.Style.Status.Negative);
+		RunMessage.Show("Broken Skip", Color.Style.Skip.Broken);
 
 		if (!_services.LevelSummary.Visible)
 		{
@@ -861,16 +878,17 @@ public class CommunityRun : IHuntRun
 			case SkipKind.Penalty:
 				level.LobbySkip = LevelStatus.Failed;
 				level.PenaltyMs = _penaltyMs;
-				RunMessage.Show("Penalty Skip", Color.Style.Status.Bad);
+				RunMessage.Show("Penalty Skip", Color.Style.Skip.Penalty);
 				_services.Sounds.PenaltySkip();
 				break;
 			case SkipKind.Gold:
-				RunMessage.Show("Consolation Skip", Color.Zeepkist.Medal.Gold);
+				RunMessage.Show("Consolation Skip", MedalColours.Of(Ctx.Settings.SkipMedal));
 				_services.Sounds.FreeSkip();
 				break;
 			default:
 				level.LobbySkip = LevelStatus.Free;
-				RunMessage.Show(kind == SkipKind.FreeSkip ? "Free Skip" : "Skipped", Color.Style.Status.Positive);
+				RunMessage.Show(kind == SkipKind.FreeSkip ? "Free Skip" : "Skipped",
+					kind == SkipKind.FreeSkip ? Color.Style.Skip.Free : Color.Style.Status.Positive);
 				_services.Sounds.FreeSkip();
 				break;
 		}
@@ -1328,7 +1346,7 @@ public class CommunityRun : IHuntRun
 	{
 		level.SealAttempt();
 		level.ResumeTiming();
-		Ctx.LastRunTime = -1;
+		Ctx.ForgetFinish();
 
 		if (level.TargetBeaten)
 		{
@@ -1337,6 +1355,30 @@ public class CommunityRun : IHuntRun
 
 		level.Attempt++;
 		Logger.LogInfo($"CommunityRun: Attempt {level.Attempt}.");
+	}
+
+	/// <summary>The recap of a hunt that is over, once the player's attempt is through. Only then does the hunt close by itself.</summary>
+	private void FollowCountdown()
+	{
+		if (_countdown == null || (!Ctx.RecapShown && !_countdown.Tick()))
+		{
+			return;
+		}
+
+		EndCountdown();
+		Ctx.StartClosing();
+	}
+
+	private void EndCountdown()
+	{
+		if (_countdown == null)
+		{
+			return;
+		}
+
+		_countdown.End();
+		_countdown = null;
+		ShowRecap();
 	}
 
 	/// <summary>The recap, with the whole lobby as its first page unless the player was alone.</summary>
@@ -1351,7 +1393,13 @@ public class CommunityRun : IHuntRun
 		Ctx.RecapShown = true;
 		_services.LevelSummary.Hide();
 
-		_services.Recap.Show(this, Report(), true, _lobby?.Players.Count > 1 ? _lobby : null);
+		_services.Recap.Show(this, Report(), true, LobbyPage());
+	}
+
+	/// <summary>The recap's page of the whole lobby, or null for a player who was alone.</summary>
+	private LobbyRecapView LobbyPage()
+	{
+		return _lobby?.Players.Count > 1 ? _lobby : null;
 	}
 
 	/// <summary>
@@ -1397,6 +1445,7 @@ public class CommunityRun : IHuntRun
 		if (!GameStateObserver.AllCheckpointsPassed)
 		{
 			level.NoteInvalidFinish(GameStateObserver.CheckpointCount);
+			Ctx.NoteInvalidFinish(time, GameStateObserver.CheckpointsLeft);
 			return;
 		}
 

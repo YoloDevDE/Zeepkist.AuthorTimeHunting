@@ -13,7 +13,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
-///     Judges a finish, or the end of the hunt without one: your best medal on the level, whether this attempt unlocked it, and
+///     Judges a finish: your best medal on the level, whether this attempt unlocked it, and
 ///     the time driven among the medals it was about. The <see cref="FinishPanel" /> draws it in place of the game's own time and
 ///     checkpoints, which are blank meanwhile. The game's prompt says what the respawn key does next.
 /// </summary>
@@ -27,9 +27,13 @@ public class FinishVerdict
 
 	private const string _unchanged = "UNCHANGED";
 
-	private const string _runOverWord = "HUNT OVER";
-
 	private const string _forRecap = "Respawn for your recap";
+
+	private const string _levelFailed = "Level failed!";
+
+	private const string _targetMissed = "Target missed!";
+
+	private const string _doesNotCount = "This finish does not count.";
 
 	private const string _skipIsFree = "You can skip for free now.";
 
@@ -80,7 +84,6 @@ public class FinishVerdict
 		Blank(player.screenPointer);
 		WritePrompt(player, ctx);
 		View = Judge(ctx, ctx.Settings.AutoskipFor(Plugin.Instance.MyConfig.Autoskip.Value));
-		ColorGaps(View, player.screenPointer);
 	}
 
 	/// <summary>Takes the game's place for a finish about to be judged. One that never is gets the game's time after all.</summary>
@@ -188,41 +191,61 @@ public class FinishVerdict
 		return string.IsNullOrEmpty(name) ? _unnamedKey : name;
 	}
 
-	private static void ColorGaps(FinishView view, PlayerScreenPointer screen)
-	{
-		GameSettingsScriptableObject settings = PlayerManager.Instance.instellingen.Settings;
-
-		view.Ahead = screen.splitTimeColor_Good;
-		view.Behind = screen.splitTimeColor_Bad;
-
-		if (!settings.SPLITS_useCustomColor)
-		{
-			return;
-		}
-
-		view.Ahead = Color.HSVToRGB(settings.SPLITS_goodColorH, settings.SPLITS_goodColorS, settings.SPLITS_goodColorV);
-		view.Behind = Color.HSVToRGB(settings.SPLITS_badColorH, settings.SPLITS_badColorS, settings.SPLITS_badColorV);
-	}
-
 	private static FinishView Judge(AthCtx ctx, AutoskipMode autoskip)
 	{
-		FinishView view = new()
+		FinishView view = new() { Attempt = ctx.CurrentLevel.Attempt, AttemptLimit = ctx.LevelRules.AttemptLimit };
+
+		if (ctx.InvalidRunTime >= 0d)
 		{
-			Rows = Times(ctx), Attempt = ctx.IsOver ? 0 : ctx.CurrentLevel.Attempt, AttemptLimit = ctx.LevelRules.AttemptLimit
-		};
+			Reject(view, ctx);
+			return view;
+		}
 
 		Entitle(view, ctx);
+		view.Rows = Times(ctx);
 		view.Line = LineOf(ctx, autoskip);
 
 		return view;
 	}
 
-	/// <summary>What the finish lets you do now, or null when it changed nothing. A hunt that is over says where its recap is.</summary>
+	/// <summary>A finish with checkpoints missed: how many, and your time, which counts for nothing.</summary>
+	private static void Reject(FinishView view, AthCtx ctx)
+	{
+		string checkpoints = ctx.MissedCheckpoints == 1 ? "CHECKPOINT" : "CHECKPOINTS";
+
+		view.Picture = UiMedal.OhNo;
+		Say(view, $"{ctx.MissedCheckpoints} {checkpoints} MISSED", Color.HudStyle.Status.Bad);
+		view.Rows = [new FinishRow(FinishRowKind.Yours, ctx.InvalidRunTime, 0d)];
+		view.Line = RejectedLineOf(ctx);
+	}
+
+	private static string RejectedLineOf(AthCtx ctx)
+	{
+		if (ctx.IsOver)
+		{
+			return RecapLine(ctx);
+		}
+
+		return LosesLevel(ctx) ? LossOf(ctx) : _doesNotCount;
+	}
+
+	private static string RecapLine(AthCtx ctx)
+	{
+		return ctx.RecapIn == null ? _forRecap : $"Hunt over! Recap in {ctx.RecapIn}";
+	}
+
+	/// <summary>Whether the level's last attempt was driven and the hunt goes on after it.</summary>
+	private static bool LosesLevel(AthCtx ctx)
+	{
+		return !ctx.Overtime && !ctx.HasReachedEnd && !ctx.LobbyMovesOn && ctx.OnLastAttempt;
+	}
+
+	/// <summary>What the finish lets you do now, or null when it changed nothing. A hunt that is over says when its recap comes.</summary>
 	private static string LineOf(AthCtx ctx, AutoskipMode autoskip)
 	{
 		if (ctx.IsOver)
 		{
-			return _forRecap;
+			return RecapLine(ctx);
 		}
 
 		bool stays = !ctx.Overtime && !ctx.HasReachedEnd;
@@ -235,18 +258,23 @@ public class FinishVerdict
 		bool skipsHadPrice = ctx.Settings.SkipsCost || ctx.Settings.LifeCount > 0;
 		bool unlocked = ctx.LastRunMedalStatus == LevelStatus.Second && ctx.LastRunMedalWasNew;
 
-		return stays && skipsHadPrice && unlocked ? _skipIsFree : null;
+		if (stays && skipsHadPrice && unlocked)
+		{
+			return _skipIsFree;
+		}
+
+		return LosesLevel(ctx) ? LossOf(ctx) : null;
+	}
+
+	/// <summary>The level's last attempt is through without the target. With the consolation medal the level is not failed.</summary>
+	private static string LossOf(AthCtx ctx)
+	{
+		return BestMedal(ctx) == null ? _levelFailed : _targetMissed;
 	}
 
 	/// <summary>What the attempt brought, beside your best medal on the level.</summary>
 	private static void Entitle(FinishView view, AthCtx ctx)
 	{
-		if (ctx.IsOver)
-		{
-			Say(view, _runOverWord, Color.HudStyle.Status.Alert);
-			return;
-		}
-
 		HuntMedal? best = BestMedal(ctx);
 
 		if (best == null)
@@ -293,19 +321,14 @@ public class FinishVerdict
 	}
 
 	/// <summary>
-	///     Your time beside the target, and beside the medal under it until that is unlocked. None when the hunt ended without a
-	///     finish.
+	///     The target, the medal under it until that is unlocked, your best time before this one, and yours, the fastest first
+	///     like on a leaderboard.
 	/// </summary>
 	private static List<FinishRow> Times(AthCtx ctx)
 	{
 		double yours = ctx.LastRunTime;
 
-		if (yours < 0d)
-		{
-			return [];
-		}
-
-		List<FinishRow> rows = [new(null, yours, 0d, false)];
+		List<FinishRow> rows = [];
 
 		AddMedal(rows, ctx.LevelRules.Goal, ctx.CurrentLevel.TargetTime, yours, ctx.LastRunMedalStatus == LevelStatus.Target);
 
@@ -315,7 +338,25 @@ public class FinishVerdict
 				ctx.LastRunMedalStatus == LevelStatus.Second);
 		}
 
-		return rows.OrderBy(row => row.Time).ToList();
+		if (ctx.BestBefore > 0d)
+		{
+			rows.Add(new FinishRow(FinishRowKind.Best, ctx.BestBefore, yours - ctx.BestBefore));
+		}
+
+		rows.Add(new FinishRow(FinishRowKind.Yours, yours, 0d));
+
+		return rows.OrderBy(row => row.Time).ThenBy(PlaceInTie).ToList();
+	}
+
+	/// <summary>With the same time as you, a medal you reached stands under you and one you missed over you.</summary>
+	private static int PlaceInTie(FinishRow row)
+	{
+		if (row.Kind == FinishRowKind.Yours)
+		{
+			return 1;
+		}
+
+		return row.Reached ? 2 : 0;
 	}
 
 	/// <summary>Whether this attempt could still unlock the medal under the target, or just did.</summary>
@@ -332,6 +373,6 @@ public class FinishVerdict
 			return;
 		}
 
-		rows.Add(new FinishRow(medal, time, yours - time, reached));
+		rows.Add(new FinishRow(FinishRowKind.Medal, time, yours - time) { Medal = medal, Reached = reached });
 	}
 }

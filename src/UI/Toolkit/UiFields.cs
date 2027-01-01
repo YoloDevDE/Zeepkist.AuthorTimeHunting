@@ -55,6 +55,11 @@ public static class UiFields
 
 	private static int _keyFrame = -1;
 
+	/// <summary>The dropdown whose list was open last, and the last frame it was.</summary>
+	private static uint _list;
+
+	private static int _listFrame = -1;
+
 	/// <summary>The number field being typed in, and what is typed so far.</summary>
 	private static uint _numberField;
 
@@ -71,6 +76,11 @@ public static class UiFields
 
 	/// <summary>Whether a key field waits for a key or just took one, so hotkeys hold still meanwhile.</summary>
 	public static bool TakingKey => Time.frameCount - _keyFrame <= 1;
+
+	/// <summary>Whether Escape belongs to a row: a key field keeps its key, an open list closes.</summary>
+	public static bool TakesEscape => TakingKey || ListOpen;
+
+	private static bool ListOpen => Time.frameCount - _listFrame <= 1;
 
 	/// <summary>Grays out the rows up to <see cref="EndDisabled" /> while <paramref name="disabled" />.</summary>
 	public static void BeginDisabled(ImGui gui, bool disabled)
@@ -672,6 +682,8 @@ public static class UiFields
 	{
 		ImStyleButton previous = gui.Style.Dropdown.Button;
 
+		CloseList(gui, id);
+
 		if (Disabled)
 		{
 			gui.Style.Dropdown.Button.Normal.FrontColor = Color.Style.Text.Muted;
@@ -679,12 +691,37 @@ public static class UiFields
 
 		try
 		{
-			return ImDropdown.BeginDropdown(gui, id, chosen.AsSpan(), rect, label.AsSpan());
+			return NoteList(id, ImDropdown.BeginDropdown(gui, id, chosen.AsSpan(), rect, label.AsSpan()));
 		}
 		finally
 		{
 			gui.Style.Dropdown.Button = previous;
 		}
+	}
+
+	/// <summary>Escape closes this dropdown's list, before it is drawn.</summary>
+	private static void CloseList(ImGui gui, uint id)
+	{
+		if (_list != id || !ListOpen || !Input.GetKeyDown(KeyCode.Escape))
+		{
+			return;
+		}
+
+		UiPadList.Close(gui, id);
+	}
+
+	/// <summary>Remembers the dropdown as the one with its list open. Passes <paramref name="open" /> on.</summary>
+	private static bool NoteList(uint id, bool open)
+	{
+		if (!open)
+		{
+			return false;
+		}
+
+		_list = id;
+		_listFrame = Time.frameCount;
+
+		return true;
 	}
 
 	/// <summary>Draws the picture at the left end of the rect and gives back the rest. Without one, its place stays empty.</summary>
@@ -889,7 +926,7 @@ public static class UiFields
 	}
 
 	/// <summary>Whether one of the game's own text fields, like the chat, takes the keys right now.</summary>
-	private static bool TypingInGame()
+	public static bool TypingInGame()
 	{
 		GameObject selected = EventSystem.current == null ? null : EventSystem.current.currentSelectedGameObject;
 		TMP_InputField field = selected == null ? null : selected.GetComponent<TMP_InputField>();

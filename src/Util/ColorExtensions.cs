@@ -4,7 +4,8 @@ using UnityEngine;
 namespace AuthorTimeHunting.Util;
 
 /// <summary>
-///     Every color the mod draws, hung off <see cref="Color" />: <c>Color.Style.Status.Danger</c>.
+///     Every color the mod draws, hung off <see cref="Color" />: <c>Color.Style.Split.Good</c>. Attempts, splits, skips and the
+///     clock have groups of their own, named after what they mean. Use those before a status.
 ///     Nested types on purpose - the palette reads as one table. The only such exception.
 /// </summary>
 public static class ColorExtensions
@@ -67,6 +68,10 @@ public static class ColorExtensions
 		{
 			Text = new TextColors(light);
 			Status = new StatusColors(light);
+			Attempt = new AttemptColors(light);
+			Split = new SplitColors(light);
+			Skip = new SkipColors(light);
+			Clock = new ClockColors(light);
 			Surface = new SurfaceColors(light);
 			Tier = new TierColors(light);
 			Value = new ValueColors(light);
@@ -75,6 +80,14 @@ public static class ColorExtensions
 		public TextColors Text { get; }
 
 		public StatusColors Status { get; }
+
+		public AttemptColors Attempt { get; }
+
+		public SplitColors Split { get; }
+
+		public SkipColors Skip { get; }
+
+		public ClockColors Clock { get; }
 
 		public ActionColors Action { get; } = new();
 
@@ -97,7 +110,7 @@ public static class ColorExtensions
 			Command = light ? new Color32(15, 115, 25, 255) : new Color32(122, 255, 122, 255);
 			LevelName = light ? new Color32(0, 90, 150, 255) : new Color32(100, 210, 255, 255);
 			AuthorName = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
-			Joiner = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
+			Opponent = light ? new Color32(200, 95, 0, 255) : new Color32(255, 140, 20, 255);
 			Yours = light ? new Color32(0, 85, 160, 255) : new Color32(120, 200, 255, 255);
 			Key = light ? new Color32(170, 70, 0, 255) : new Color32(255, 140, 0, 255);
 			Tag = light ? new Color32(0, 105, 120, 255) : new Color32(52, 173, 188, 255);
@@ -118,11 +131,11 @@ public static class ColorExtensions
 
 		public Color32 AuthorName { get; }
 
-		/// <summary>The little word between two names, colored so that both of them read as names.</summary>
-		public Color32 Joiner { get; }
-
 		/// <summary>The player's own time, set apart from the medal times around it.</summary>
 		public Color32 Yours { get; }
+
+		/// <summary>The opponent of a duel looked back on, beside <see cref="Yours" />.</summary>
+		public Color32 Opponent { get; }
 
 		/// <summary>A key the player has bound, wherever the mod names one.</summary>
 		public Color32 Key { get; }
@@ -142,10 +155,9 @@ public static class ColorExtensions
 			Negative = light ? new Color32(155, 100, 0, 255) : new Color32(237, 178, 39, 255);
 			Bad = light ? new Color32(185, 30, 30, 255) : new Color32(255, 90, 90, 255);
 			Alert = light ? new Color32(210, 0, 0, 255) : new Color32(255, 0, 0, 255);
-			FreeSkip = light ? new Color32(0, 115, 135, 255) : new Color32(0, 255, 255, 255);
+			Info = light ? new Color32(0, 115, 135, 255) : new Color32(0, 255, 255, 255);
 			Missed = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
 			Close = light ? new Color32(145, 105, 0, 255) : new Color32(255, 226, 84, 255);
-			Overtime = light ? new Color32(200, 95, 0, 255) : new Color32(255, 140, 20, 255);
 		}
 
 		public Color32 Good { get; }
@@ -162,19 +174,86 @@ public static class ColorExtensions
 
 		public Color32 Alert { get; }
 
-		public Color32 Fatal { get; } = new(15, 15, 15, 255);
-
-		public Color32 FreeSkip { get; }
-
-		public Color32 Penalty { get; } = new(191, 57, 57, 255);
+		/// <summary>Worth a look, but neither good nor bad.</summary>
+		public Color32 Info { get; }
 
 		/// <summary>A target that was not reached.</summary>
 		public Color32 Missed { get; }
 
 		/// <summary>The medal is still in reach, but not by much.</summary>
 		public Color32 Close { get; }
+	}
 
-		/// <summary>The hour is spent and the run is in overtime.</summary>
+	/// <summary>The number of an attempt and of how many there are.</summary>
+	public class AttemptColors
+	{
+		public AttemptColors(bool light)
+		{
+			Number = light ? new Color32(170, 70, 0, 255) : new Color32(255, 140, 0, 255);
+			Last = light ? new Color32(210, 0, 0, 255) : new Color32(255, 0, 0, 255);
+		}
+
+		public Color32 Number { get; }
+
+		/// <summary>Both numbers on the last attempt a level gives.</summary>
+		public Color32 Last { get; }
+	}
+
+	/// <summary>A time against another one, in the split colors the player has set in the game.</summary>
+	public class SplitColors(bool light)
+	{
+		public Color32 Good => Shown(GameSplits.Good);
+
+		public Color32 Bad => Shown(GameSplits.Bad);
+
+		private Color32 Shown(Color32 color)
+		{
+			return light ? UiTheme.Readable(color) : color;
+		}
+	}
+
+	/// <summary>What leaving a level costs or brought.</summary>
+	public class SkipColors
+	{
+		public SkipColors(bool light)
+		{
+			Free = light ? new Color32(0, 115, 135, 255) : new Color32(0, 255, 255, 255);
+			Penalty = light ? new Color32(185, 30, 30, 255) : new Color32(255, 90, 90, 255);
+			EndsHunt = light ? new Color32(210, 0, 0, 255) : new Color32(255, 0, 0, 255);
+			Broken = light ? new Color32(155, 100, 0, 255) : new Color32(237, 178, 39, 255);
+		}
+
+		public Color32 Free { get; }
+
+		/// <summary>Time or a life lost, and the level lost with it.</summary>
+		public Color32 Penalty { get; }
+
+		public Color32 EndsHunt { get; }
+
+		public Color32 Broken { get; }
+	}
+
+	/// <summary>The hunt's clock.</summary>
+	public class ClockColors
+	{
+		public ClockColors(bool light)
+		{
+			Running = light ? new Color32(15, 120, 35, 255) : new Color32(80, 228, 81, 255);
+			Low = light ? new Color32(120, 80, 0, 255) : new Color32(179, 179, 0, 255);
+			Paused = light ? new Color32(145, 105, 0, 255) : new Color32(255, 226, 84, 255);
+			Overtime = light ? new Color32(200, 95, 0, 255) : new Color32(255, 140, 20, 255);
+		}
+
+		public Color32 Running { get; }
+
+		/// <summary>One more penalty, and the next one ends the hunt.</summary>
+		public Color32 Low { get; }
+
+		/// <summary>The next penalty ends the hunt, or the hunt is over.</summary>
+		public Color32 Critical { get; } = new(191, 57, 57, 255);
+
+		public Color32 Paused { get; }
+
 		public Color32 Overtime { get; }
 	}
 

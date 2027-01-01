@@ -60,7 +60,7 @@ public class NetworkLogWindow : IZeepGUIDrawer
 
 	private static Color32 InColor => Color.Style.Status.Positive;
 
-	private static Color32 OutColor => Color.Style.Status.FreeSkip;
+	private static Color32 OutColor => Color.Style.Status.Info;
 
 	public void OnZeepGUI(ImGui gui)
 	{

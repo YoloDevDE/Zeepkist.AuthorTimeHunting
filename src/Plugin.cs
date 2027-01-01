@@ -55,6 +55,7 @@ public class Plugin : BaseUnityPlugin
 	{
 		Developer.Developer.Load(this);
 		ProgressArchive.MoveOnce(Config);
+		ProgressVault.BackUpDaily(Config);
 		MyConfig = new PluginConfig(Developer.Developer.Config(Config));
 		ConfigureSettingsTabs();
 		InitializeHarmony();
@@ -65,6 +66,7 @@ public class Plugin : BaseUnityPlugin
 	private void Update()
 	{
 		FollowEnabled();
+		Services?.NoteKeys();
 		SampleFrameCost();
 		LiveRankingMedals.Refresh();
 		RankingMotion.Animate();

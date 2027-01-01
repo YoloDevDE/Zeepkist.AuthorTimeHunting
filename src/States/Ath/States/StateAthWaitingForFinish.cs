@@ -64,7 +64,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		if (!GameStateObserver.AllCheckpointsPassed)
 		{
-			CrossedWithoutCheckpoints();
+			CrossedWithoutCheckpoints(time);
 			return;
 		}
 
@@ -198,11 +198,19 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 	/// <summary>
 	///     A finish with a checkpoint missed counts for nothing but ANY%, and stops the clock where the rules say
-	///     so.
+	///     so. In overtime it was the last chance.
 	/// </summary>
-	private void CrossedWithoutCheckpoints()
+	private void CrossedWithoutCheckpoints(float time)
 	{
 		AthController.Ctx.CurrentLevel.NoteInvalidFinish(GameStateObserver.CheckpointCount);
+		AthController.Ctx.NoteInvalidFinish(time, GameStateObserver.CheckpointsLeft);
+
+		if (AthController.Ctx.Overtime)
+		{
+			Logger.LogInfo("StateAthWaitingForFinish: Finish crossed without every checkpoint in overtime, the run is over.");
+			phase.RunOut();
+			return;
+		}
 
 		if (AthController.Ctx.Settings.ClockStop != FinishPause.FinishLine)
 		{
@@ -326,23 +334,8 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		AthController.Ctx.CurrentLevel.SealAttempt();
 		AthController.Ctx.CurrentLevel.Attempt++;
 		Logger.LogInfo($"StateAthWaitingForFinish: Attempt {AthController.Ctx.CurrentLevel.Attempt}.");
-		AthController.Ctx.LastRunTime = -1;
+		AthController.Ctx.ForgetFinish();
 		_gremlin.Arm();
-		AnnounceFinalAttempt();
-	}
-
-	/// <summary>The last of several attempts begins. Where a level only ever gives one, there is nothing to warn of.</summary>
-	private void AnnounceFinalAttempt()
-	{
-		int limit = AthController.Ctx.LevelRules.AttemptLimit;
-
-		if (limit <= 1 || AthController.Ctx.CurrentLevel.Attempt != limit || AthController.Ctx.DuelLost)
-		{
-			return;
-		}
-
-		AthController.Services.Sounds.FinalAttempt();
-		RunMessage.LastAttempt();
 	}
 
 	/// <summary>
