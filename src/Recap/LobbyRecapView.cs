@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.Recap;
 
-/// <summary>The recap of the whole lobby after a multiplayer hunt, as the <see cref="LobbyRecapOverlay" /> shows it.</summary>
+/// <summary>The recap of the whole lobby after a multiplayer hunt, as the <see cref="LobbyRecapPage" /> shows it.</summary>
 public class LobbyRecapView
 {
 	private const string _unknownName = "Unknown player";

@@ -305,8 +305,9 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		if (view.Lobby != null)
 		{
 			_lobby.Draw(gui, view, _next, Time.unscaledTime - _shownAt, (picture, size) => DrawStamp(gui, picture, view, size,
-				UiMotion.Ease(Progress(_stampAt, _stampSeconds))));
+				UiMotion.Ease(Progress(_stampAt, _stampSeconds))), row => DrawTime(gui, row, view));
 			Stamp(view);
+			Tick(view);
 			return;
 		}
 
@@ -647,11 +648,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			view.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, view.HasSkipMedal ? 2 : 1, columns), view);
 
-		ImRect clock = body.Row(_scoreSize);
-
-		DrawClock(gui, clock, view);
-		DrawTimeLost(gui, clock, view);
-		DrawTimeGained(gui, clock, view);
+		DrawTime(gui, body.Row(_scoreSize), view);
 
 		if (view.FreeSkips != null)
 		{
@@ -665,6 +662,14 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, columns), _medals.Of(view.SkipMedal), view.GoldMedalsBefore,
 			view.GoldMedals, Color.Zeepkist.Medal.Gold);
+	}
+
+	/// <summary>The clock with this level's change, between what penalty skips cost the hunt and what time gains gave it.</summary>
+	private void DrawTime(ImGui gui, ImRect row, LevelSummaryView view)
+	{
+		DrawClock(gui, row, view);
+		DrawTimeLost(gui, row, view);
+		DrawTimeGained(gui, row, view);
 	}
 
 	/// <summary>

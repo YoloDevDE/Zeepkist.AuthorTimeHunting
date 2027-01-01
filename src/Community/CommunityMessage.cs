@@ -238,7 +238,7 @@ public class CommunityMessage
 	/// <summary>The level up next, or null while the host does not know it.</summary>
 	public NextLevelView Next { get; set; }
 
-	/// <summary>The hunt's time left - or on a hunt without a clock the time played.</summary>
+	/// <summary>The hunt's time left, also of overtime - or on a hunt without a clock the time played.</summary>
 	public TimeSpan Clock { get; set; }
 
 	/// <summary>The hunt has no clock: <see cref="Clock" /> is the time played and counts up.</summary>
@@ -667,12 +667,12 @@ public class CommunityMessage
 		return $"{Tinted(_dim, _nextPrefix.Trim())} {Tinted(_text, $"<b>{Short(NextLevel.Value)}</b>")}";
 	}
 
-	/// <summary>The clock, red in its last minute: time left, time played, or overtime.</summary>
+	/// <summary>The clock, red in its last minute and in overtime: time left or time played.</summary>
 	private string ClockShown()
 	{
 		if (Overtime)
 		{
-			return Tinted(_alert, $"<b>{_overtime}</b>");
+			return $"{Tinted(_alert, $"<b>{Short(Clock)}</b>")} {Tinted(_alert, _overtime)}";
 		}
 
 		if (CountsUp)

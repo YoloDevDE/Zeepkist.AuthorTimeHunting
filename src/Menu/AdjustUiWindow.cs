@@ -36,19 +36,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>How tall the window is taken to be before it has been drawn once, in rows.</summary>
 	private const float _fallbackRows = 12f;
 
-	/// <summary>
-	///     Imui draws a window's title bar at its order times 128 plus 64, over its content; one more puts Minimize
-	///     over the title bar.
-	/// </summary>
-	private const int _ordersPerWindow = 128;
-
-	private const int _overTitleBar = 65;
-
-	/// <summary>How long the minimize dash is, and how thick, as parts of its button.</summary>
-	private const float _dashShare = 0.5f;
-
-	private const float _dashThickness = 0.08f;
-
 	private const string _intro = "Drive, and see how the HUD answers. The HUD shows a made-up hunt on the level you "
 	                              + "are on; click any part of it, or turn the carousel, to set it up below.";
 
@@ -363,8 +350,10 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		try
 		{
-			DrawTitleMinimize(gui, rect);
+			_minimized ^= UiTitleDash.Clicked(gui, rect);
 			_contentHeight = DrawBody(gui);
+			ButtonHints.DrawMouse(gui, (Plugin.Instance.Services.Prompts.Click, "Drag a HUD Element"),
+				(Plugin.Instance.Services.Prompts.Wheel, "Scroll"));
 		}
 		finally
 		{
@@ -527,55 +516,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		}
 
 		Finish();
-	}
-
-	/// <summary>A dash in the title bar left of the close button, styled like it, that folds the window and back.</summary>
-	private void DrawTitleMinimize(ImGui gui, ImRect window)
-	{
-		if (!gui.WindowManager.TryGetDrawingWindowId(out uint id))
-		{
-			return;
-		}
-
-		float spacing = gui.Style.Layout.InnerSpacing;
-		ImRect close = ImWindow.GetTitleBarRect(gui, window).WithPadding(spacing)
-			.TakeRight(gui.GetRowHeight() - spacing).WithAspect(1f);
-		ImRect button = new(close.X - close.W - spacing, close.Y, close.W, close.H);
-		int order = (gui.WindowManager.GetWindowState(id).Order + 1) * _ordersPerWindow + _overTitleBar;
-		bool clicked;
-
-		gui.Canvas.PushOrder(order);
-		gui.Canvas.PushNoClipRect();
-
-		try
-		{
-			clicked = TitleButton(gui, button);
-		}
-		finally
-		{
-			gui.Canvas.PopClipRect();
-			gui.Canvas.PopOrder();
-		}
-
-		if (!clicked)
-		{
-			return;
-		}
-
-		_minimized = !_minimized;
-	}
-
-	/// <summary>A button in the close button's style with a dash on it.</summary>
-	private static bool TitleButton(ImGui gui, ImRect rect)
-	{
-		ImStyleButton style = gui.Style.Window.TitleBar.CloseButton;
-		bool clicked = gui.Button(gui.GetNextControlId(), rect, style, out ImButtonState state);
-		float half = rect.W * _dashShare * 0.5f;
-		Vector2[] dash = [rect.Center + Vector2.left * half, rect.Center + Vector2.right * half];
-
-		gui.Canvas.Line(dash, ImButton.GetStateFrontColor(style, state), false, rect.W * _dashThickness);
-
-		return clicked;
 	}
 
 	/// <summary>All settings, and Done, which closes the window like its X.</summary>

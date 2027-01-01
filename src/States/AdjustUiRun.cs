@@ -44,8 +44,12 @@ public class AdjustUiRun : IHuntRun
 
 	private const int _snipeMs = 20000;
 
+	private const int _overtimeMs = 42000;
+
 	/// <summary>How many made-up levels the Level Summary preview stacks under its cards: as many as it ever shows.</summary>
 	private const int _runSoFar = 8;
+
+	private readonly Heartbeat _heartbeat = new();
 
 	/// <summary>What the clock showed last frame, for the sounds that play as it passes a mark.</summary>
 	private int _shownMs;
@@ -166,10 +170,10 @@ public class AdjustUiRun : IHuntRun
 		Restart();
 	}
 
-	/// <summary>The clock runs on, unless it is on a break or in overtime, and plays what it passes.</summary>
+	/// <summary>The clock runs on, unless it is on a break, and plays what it passes.</summary>
 	public void Tick(HudSounds sounds)
 	{
-		if (Simulated.HasFlag(HudSimulation.Break) || Simulated.HasFlag(HudSimulation.Overtime))
+		if (Simulated.HasFlag(HudSimulation.Break))
 		{
 			return;
 		}
@@ -180,6 +184,13 @@ public class AdjustUiRun : IHuntRun
 		int before = shown > _shownMs ? StartMs + 1 : _shownMs;
 
 		_shownMs = shown;
+
+		if (Simulated.HasFlag(HudSimulation.Overtime))
+		{
+			_heartbeat.Follow(TimeSpan.FromMilliseconds(shown), sounds);
+			return;
+		}
+
 		Sound(sounds, before, shown);
 	}
 
@@ -220,7 +231,7 @@ public class AdjustUiRun : IHuntRun
 
 	/// <summary>
 	///     What a hunt's clock plays on the way from <paramref name="before" /> to <paramref name="shown" />: the
-	///     warnings at their marks, the last minute's clockwork and the last ten seconds' beeps.
+	///     warnings at their marks and the countdown.
 	/// </summary>
 	private void Sound(HudSounds sounds, int before, int shown)
 	{
@@ -248,6 +259,12 @@ public class AdjustUiRun : IHuntRun
 			RunMessage.SkipEndsRun();
 		}
 
+		SoundCountdown(sounds, before, shown);
+	}
+
+	/// <summary>The last minute's clockwork and the last ten seconds' beeps.</summary>
+	private static void SoundCountdown(HudSounds sounds, int before, int shown)
+	{
 		int quarter = (int)Math.Ceiling(shown / 250d);
 
 		if (quarter < (int)Math.Ceiling(before / 250d) && quarter > 0 && quarter <= AthCtx.ClockworkQuarters)
@@ -288,6 +305,11 @@ public class AdjustUiRun : IHuntRun
 		if (simulated.HasFlag(HudSimulation.Snipe))
 		{
 			return _snipeMs;
+		}
+
+		if (simulated.HasFlag(HudSimulation.Overtime))
+		{
+			return _overtimeMs;
 		}
 
 		if (simulated.HasFlag(HudSimulation.HalfTime))

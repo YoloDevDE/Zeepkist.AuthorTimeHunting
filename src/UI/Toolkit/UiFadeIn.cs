@@ -45,6 +45,13 @@ public class UiFadeIn
 		_firstVertex = gui.MeshBuffer.VerticesCount;
 	}
 
+	/// <summary>The next draw is fully there at once, also of a window that was away.</summary>
+	public void Settle()
+	{
+		_since = float.NegativeInfinity;
+		_lastFrame = Time.frameCount;
+	}
+
 	public void End(ImGui gui)
 	{
 		if (_alpha >= 1f)

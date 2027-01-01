@@ -27,6 +27,17 @@ namespace AuthorTimeHunting.Menu;
 /// </summary>
 public class PlayPage
 {
+	public const string FreeSkipsNote = "The skips the hunt starts with that cost no time.";
+
+	public const string ConsolationNote = "The medal under the target that lets you skip for free, as a consolation.";
+
+	public const string TimeLimitNote = "How long the hunt runs until the clock hits zero.";
+
+	public const string OvertimeNote = "Enabled: when the clock hits zero mid-attempt, finish under the target to still take it. "
+	                                   + "Disabled: the hunt is over the moment the clock hits zero.";
+
+	public const string PenaltyNote = "What a skip costs off the clock.";
+
 	/// <summary>How tall a row of the category and mode columns is, in rows.</summary>
 	private const float _menuRowRows = 1.6f;
 
@@ -40,16 +51,23 @@ public class PlayPage
 
 	private const float _modeShare = 0.23f;
 
-	/// <summary>The least room for the trophies under the columns, in rows.</summary>
-	private const float _trophyRows = 10f;
+	/// <summary>The least room for the rules and for the trophies under a gamemode's card, in rows.</summary>
+	private const float _rulesRows = 8f;
+
+	private const float _trophyRows = 7f;
 
 	/// <summary>How tall the code over the rules is, in rows, and how big its text is.</summary>
 	private const float _codeRows = 1.1f;
 
 	private const float _codeSize = 1.15f;
 
-	/// <summary>The least rows a gamemode's card gets over its quick edit.</summary>
-	private const float _cardRows = 12f;
+	/// <summary>The least rows a gamemode's card gets.</summary>
+	private const float _cardRows = 10f;
+
+	/// <summary>How much of the height beside the columns the rules and the trophies take. The card has the rest.</summary>
+	private const float _rulesShare = 0.31f;
+
+	private const float _trophyShare = 0.26f;
 
 	/// <summary>How many eligible trophies stand side by side under Start Hunt.</summary>
 	private const int _setupTrophyColumns = 3;
@@ -217,8 +235,8 @@ public class PlayPage
 	/// <summary>The picked levels last put into the setup, so they are copied in once, not every frame.</summary>
 	private PlaylistSaveJSON _appliedPlaylist;
 
-	/// <summary>Where the card sat last frame, so B knows the focus was on its buttons.</summary>
-	private ImRect _cardArea;
+	/// <summary>Where the quick edit sat last frame, so B knows the focus was in it.</summary>
+	private ImRect _quickArea;
 
 	/// <summary>The category whose modes the third column lists, by its group's id. Null until drawn.</summary>
 	private string _category;
@@ -237,6 +255,9 @@ public class PlayPage
 
 	/// <summary>What the player changed in the setup since it opened, null before that.</summary>
 	private SetupHistory _history;
+
+	/// <summary>Right was pressed on a gamemode: the next frame puts the focus on its Play.</summary>
+	private bool _focusPlay;
 
 	/// <summary>The kind whose categories the second column lists. Null until drawn.</summary>
 	private PlayKind? _kind;
@@ -338,7 +359,7 @@ public class PlayPage
 	}
 
 	/// <summary>Starts the setup: as a Community Medal Hunt, as a duel once an opponent is picked, or as a singleplayer hunt.</summary>
-	public void Start()
+	public static void Start()
 	{
 		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
 
@@ -434,7 +455,7 @@ public class PlayPage
 			return false;
 		}
 
-		if (UiFocus.FocusedIn(_cardArea))
+		if (UiFocus.FocusedIn(_quickArea))
 		{
 			_refocusShown = true;
 			return true;
@@ -626,7 +647,7 @@ public class PlayPage
 
 	/// <summary>
 	///     The gamemodes as a console game lists them: the categories in one column, the modes of the one under the
-	///     pointer or the focus in the next, and the card that describes the mode under them beside.
+	///     pointer or the focus in the next, under them the quick edit of the mode shown, and beside all of it what it is about.
 	/// </summary>
 	/// <returns>True when a held gamemode can start right away.</returns>
 	private bool DrawPresets(ImGui gui, GamemodeRegistry registry)
@@ -635,7 +656,8 @@ public class PlayPage
 		float row = gui.GetRowHeight() * _menuRowRows;
 		float columns = row * RowCount(registry);
 		float quick = QuickHeight(gui, Shown(gui, registry));
-		float least = Mathf.Max(columns + gap + gui.GetRowHeight() * _trophyRows, quick + gui.GetRowHeight() * _cardRows);
+		float least = Mathf.Max(columns + gap + quick,
+			gui.GetRowHeight() * (_cardRows + _rulesRows + _trophyRows) + gap * 2f);
 		ImRect area = gui.AddLayoutRect(gui.GetLayoutWidth(), Mathf.Max(gui.GetLayoutHeight(), least));
 		ImRect kindColumn = new(area.X, area.Y, area.W * _kindShare, area.H);
 		ImRect categoryColumn = new(kindColumn.Right + gap, area.Y, area.W * _categoryShare, area.H);
@@ -649,40 +671,37 @@ public class PlayPage
 
 		_categoryColumn = categoryColumn;
 		_modeColumn = modeColumn;
-		_cardArea = island;
-		DrawUnderColumns(gui, new ImRect(area.X, area.Y, modeColumn.Right - area.X, area.H - columns - gap), shown);
+		_quickArea = new ImRect(area.X, area.Top - columns - gap - quick, modeColumn.Right - area.X, quick);
+		start = DrawQuickEdit(gui, registry, _quickArea, shown) || start;
+		DrawAbout(gui, island, shown, gap);
 
-		return DrawCard(gui, registry, island, shown) || start;
+		return start;
 	}
 
-	/// <summary>The shown gamemode's card, and under it its quick edit with Advanced Edits and Play.</summary>
+	/// <summary>The quick edit of the shown gamemode with Advanced Edits and Play, as wide as the columns over it.</summary>
 	/// <returns>True when Play was pressed and the hunt can start right away.</returns>
-	private bool DrawCard(ImGui gui, GamemodeRegistry registry, ImRect island, ModeDetail shown)
+	private bool DrawQuickEdit(ImGui gui, GamemodeRegistry registry, ImRect area, ModeDetail shown)
 	{
+		UiFields.Pointed = null;
+
 		if (shown.Settings == null)
 		{
-			ModeDetailCard.Draw(gui, island, shown, [], null);
+			_focusPlay = false;
 			return false;
 		}
 
-		float quick = QuickHeight(gui, shown);
-		string blocker = RunBlocker(shown.Settings);
+		QuickAction action = QuickSetup.Draw(gui, area, shown, RunBlocker(shown.Settings) == null, _focusPlay);
 
-		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Y + quick, island.W, island.H - quick), shown, [], blocker);
-
-		QuickAction action = QuickSetup.Draw(gui, new ImRect(island.X, island.Y, island.W, quick - UiMetrics.Gap(gui)), shown,
-			blocker == null);
-
+		_focusPlay = false;
 		shown.Follow();
 		RememberLobby(registry, shown);
 
 		return StartOrEdit(registry, action == QuickAction.Play, action == QuickAction.EditAll);
 	}
 
-	/// <summary>How tall the quick edit under a card is with the gap over it, or 0 for a card that is no gamemode's.</summary>
 	private static float QuickHeight(ImGui gui, ModeDetail shown)
 	{
-		return shown.Settings == null ? 0f : QuickSetup.Height(gui, shown.Settings) + UiMetrics.Gap(gui);
+		return shown.Settings == null ? 0f : QuickSetup.Height(gui, shown.Settings);
 	}
 
 	/// <summary>Puts the shown gamemode into the setup, with the rules changed under its card.</summary>
@@ -726,15 +745,55 @@ public class PlayPage
 		_pinned = false;
 	}
 
-	/// <summary>The rules of the mode on the card under the columns, their code over them, and beside them what it can earn.</summary>
-	private static void DrawUnderColumns(ImGui gui, ImRect room, ModeDetail shown)
+	/// <summary>
+	///     What the shown gamemode is about: its card, under it its rules with their code, or what the quick edit's row under
+	///     the pointer does, as in Create Gamemode, and at the bottom what it can earn.
+	/// </summary>
+	private static void DrawAbout(ImGui gui, ImRect island, ModeDetail shown, float gap)
 	{
 		if (shown.Settings == null)
 		{
+			ModeDetailCard.Draw(gui, island, shown, [], null);
 			return;
 		}
 
-		ImRect rules = UiWidgets.CardColumn(gui, room, 0, 2);
+		float trophies = island.H * _trophyShare;
+		float rules = island.H * _rulesShare;
+		float card = island.H - trophies - rules - gap * 2f;
+		ImRect middle = new(island.X, island.Y + trophies + gap, island.W, rules);
+
+		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Top - card, island.W, card), shown, [],
+			RunBlocker(shown.Settings));
+		DrawTrophies(gui, new ImRect(island.X, island.Y, island.W, trophies), shown);
+
+		if (UiFields.Pointed == null)
+		{
+			DrawRules(gui, middle, shown);
+			return;
+		}
+
+		DrawPointed(gui, middle, UiFields.Pointed.Value.Label, UiFields.Pointed.Value.Description);
+	}
+
+	/// <summary>What a row of the quick edit does, in place of the rules.</summary>
+	private static void DrawPointed(ImGui gui, ImRect panel, string label, string description)
+	{
+		float pad = UiMetrics.Gap(gui);
+		float text = gui.Style.Layout.TextSize;
+		ImRect inner = panel.WithPadding(pad);
+		float title = gui.GetRowHeight() * _codeRows;
+
+		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, pad * 0.5f);
+		gui.Canvas.Rect(new ImRect(panel.X, panel.Top - 2f, panel.W, 2f), Color.Style.Action.Skip);
+		UiText.Draw(gui, label.ToUpperInvariant(), Color.Style.Text.Strong,
+			new ImRect(inner.X, inner.Top - title, inner.W, title), text * _codeSize, 0f);
+		UiText.Wrapped(gui, description, Color.Style.Text.Default,
+			new ImRect(inner.X, inner.Y, inner.W, inner.H - title - pad), text);
+	}
+
+	/// <summary>The rules of the shown gamemode, their code over them.</summary>
+	private static void DrawRules(ImGui gui, ImRect rules, ModeDetail shown)
+	{
 		float pad = UiMetrics.Gap(gui);
 
 		gui.Canvas.Rect(rules, Color.Style.Surface.Panel, pad * 0.5f);
@@ -745,7 +804,6 @@ public class PlayPage
 		UiText.Draw(gui, shown.Code, Color.Style.Text.Strong, new ImRect(inner.X, inner.Top - code, inner.W, code),
 			gui.Style.Layout.TextSize * _codeSize, 0f);
 		RuleList.DrawFitted(gui, new ImRect(inner.X, inner.Y, inner.W, inner.H - code), shown.Rules, shown.Accent);
-		DrawTrophies(gui, UiWidgets.CardColumn(gui, room, 1, 2), shown);
 	}
 
 	/// <summary>What the mode on the card can earn, on a panel of its own.</summary>
@@ -1232,7 +1290,7 @@ public class PlayPage
 		};
 	}
 
-	private static string AccessNote(LobbyKind kind)
+	public static string AccessNote(LobbyKind kind)
 	{
 		return kind switch
 		{
@@ -1281,6 +1339,7 @@ public class PlayPage
 			GroupAccent(registry, registry.GroupOf(preset)), IsShown(preset.Id), false);
 		bool held = HoldToStart(gui, rect, id, state, preset.DisplayName);
 
+		_focusPlay = UiFocus.AdvancedLast() || _focusPlay;
 		RefocusMode();
 		RefocusShown(preset.Id);
 
@@ -1321,7 +1380,9 @@ public class PlayPage
 	/// </summary>
 	private static bool HoldToStart(ImGui gui, ImRect rect, uint id, CardState state, string name)
 	{
-		string hint = UiFocus.Active ? $"Hold {name} to start it, or go right to its card" : null;
+		string hint = UiFocus.Active ? $"Hold {name} to start it, or go right to its Play" : null;
+
+		UiHold.Mention($"Hold {name}", !UiFocus.PadInUse && rect.Contains(gui.Input.MousePosition));
 
 		return UiHold.Track(gui, rect, id, state == CardState.Pressed, hint, UiHold.StartSeconds);
 	}
@@ -1362,6 +1423,7 @@ public class PlayPage
 		CardState state = UiWidgets.MenuRow(gui, rect, gamemode.Name, Color.Style.Action.Skip, IsShown(key), false);
 		bool held = HoldToStart(gui, rect, id, state, gamemode.Name);
 
+		_focusPlay = UiFocus.AdvancedLast() || _focusPlay;
 		RefocusShown(key);
 		DrawBrokenMark(gui, rect, registry, gamemode);
 
@@ -2683,7 +2745,7 @@ public class PlayPage
 		string skips = UiCardText.Plain(string.Join(" ", GamemodeRules.Skips(settings)));
 
 		settings.FreeSkips = Number(gui, "Free Skips", RuleNumbers.FreeSkips, settings.FreeSkips, Preset.FreeSkips,
-			RuleCode.FreeSkipCounts, count => count.ToString(), $"The skips the hunt starts with that cost no time. {skips}");
+			RuleCode.FreeSkipCounts, count => count.ToString(), $"{FreeSkipsNote} {skips}");
 		DrawRows(gui, settings, steps.Count > 1, rules => DrawConsolation(gui, rules, steps, skips));
 	}
 
@@ -2695,7 +2757,7 @@ public class PlayPage
 		int picked = Choice(gui, "Consolation Skip", shown, Math.Min(Preset.SkipStep, steps.Count - 1), steps,
 			step => step == 0 ? "None" : MedalChoiceName(RunSettings.Ladder[goal + step]),
 			step => step == 0 ? null : MedalPicture(RunSettings.Ladder[goal + step]),
-			$"The medal under the target that lets you skip for free, as a consolation. {skips}");
+			$"{ConsolationNote} {skips}");
 
 		if (picked == shown)
 		{
@@ -2858,10 +2920,9 @@ public class PlayPage
 	{
 		settings.DurationMs = Number(gui, "Time Limit", RuleNumbers.TimeLimit, settings.DurationMs / 60000,
 			TimedPreset.DurationMs / 60000, RuleCode.ClockMinutes, MinutesName,
-			"How long the hunt runs until the clock hits zero.") * 60000;
+			TimeLimitNote) * 60000;
 		settings.Overtime = Switch(gui, "Overtime", settings.Overtime, Preset.Overtime,
-			"Enabled: when the clock hits zero mid-attempt, finish under the target to still take it. Disabled: the hunt is over the "
-			+ "moment the clock hits zero.");
+			OvertimeNote);
 		settings.TargetBonusMs = Number(gui, "Time Gain", RuleNumbers.TimeGain, settings.TargetBonusMs / 1000,
 			TimedPreset.TargetBonusMs / 1000, RuleCode.BonusSeconds, seconds => seconds == 0 ? "Off" : SecondsName(seconds),
 			"The time a medal puts back on the clock, once a level.") * 1000;
@@ -2875,7 +2936,7 @@ public class PlayPage
 
 		settings.PenaltyTimeMs = Number(gui, "Skip Penalty", RuleNumbers.Penalty, settings.PenaltyTimeMs / 1000,
 			TimedPreset.PenaltyTimeMs / 1000, RuleCode.PenaltySeconds,
-			seconds => seconds == 0 ? "None" : SecondsName(seconds), $"What a skip costs off the clock. {cost}") * 1000;
+			seconds => seconds == 0 ? "None" : SecondsName(seconds), $"{PenaltyNote} {cost}") * 1000;
 		settings.PenaltyExtra = Choice(gui, "Extra Penalty", settings.PenaltyExtra, Preset.PenaltyExtra, _penaltyExtras,
 			ExtraName, "What a skip costs on top of the Skip Penalty. Medal time: a medal's time on that level. % of time "
 			           + "left: a share of what the clock has left. % of time passed: a share of the time the hunt has run so far, "

@@ -1,7 +1,6 @@
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Duel;
 using AuthorTimeHunting.Service;
-using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.States.Master.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -16,8 +15,6 @@ namespace AuthorTimeHunting.Developer;
 /// </summary>
 public static class DevModeSettings
 {
-	private const int _cheatMinutesMs = 5 * 60 * 1000;
-
 	private const string _devModeHint = "Debug options, only in a dev build. Nothing here is meant as progress: what "
 	                                    + "it shows lasts until the game restarts, and a hunt a cheat touched stays out "
 	                                    + "of the real history.";
@@ -31,7 +28,43 @@ public static class DevModeSettings
 	private const string _trophyDebugHint = "A window with what ATH measures for one trophy, live during a hunt, and "
 	                                        + "what is met of it.";
 
+	private const string _testLevelsHint = "Every random hunt you start draws ATH All Test first, then only short, easy levels. "
+	                                       + "Such a hunt stays out of the real history. It lasts until the game restarts.";
+
+	private const int _testColumns = 2;
+
+	private const string _lockControlsHint =
+		"The game ignores every controller, for a second PC that gets the same one. Keyboard "
+		+ "and mouse still work. It stays on after a restart.";
+
+	private const string _huntDebugHint =
+		"A window that changes the running hunt: times, the clock, the level, lives and cards. The "
+		+ "hunt does the rest itself. Such a hunt stays out of the real history.";
+
+	private const string _networkLogHint = "A window with everything ATH sends and gets, to whom and when, each connection's "
+	                                       + "ping, and both as graphs of the last minute.";
+
 	private const string _debuggedTrophyHint = "The trophy the Trophy Debug window looks at.";
+
+	/// <summary>What testing needs on a PC with a beta too. A release has none of it.</summary>
+	public static void DrawTesting(ImGui gui)
+	{
+		if (!Developer.IsTestBuild)
+		{
+			return;
+		}
+
+		UiFields.Group(gui, "TESTING   only in betas");
+
+		bool locks = UiFields.Switch(gui, "Lock Controls", Developer.LockControls, _lockControlsHint);
+
+		if (locks == Developer.LockControls)
+		{
+			return;
+		}
+
+		Developer.SetLockControls(locks);
+	}
 
 	public static void Draw(ImGui gui)
 	{
@@ -57,9 +90,11 @@ public static class DevModeSettings
 		Developer.ShowAllTrophies = UiFields.Switch(gui, "Show All Trophies", Developer.ShowAllTrophies,
 			_allTrophiesHint);
 		Developer.ShowDebugInfo = UiFields.Switch(gui, "Show Debug Info", Developer.ShowDebugInfo, _debugInfoHint);
+		DrawHuntDebug(gui);
+		Developer.ShowNetworkLog = UiFields.Switch(gui, "Show Network Log", Developer.ShowNetworkLog, _networkLogHint);
 		DrawTrophyDebug(gui);
 		DrawAnimationTest(gui);
-		DrawRunCheats(gui);
+		DrawTestHunts(gui);
 		DrawProfile(gui);
 	}
 
@@ -76,17 +111,62 @@ public static class DevModeSettings
 			kind => kind.Title, _debuggedTrophyHint);
 	}
 
+	/// <summary>Whether no hunt or duel is on, which a test would get in the way of.</summary>
+	private static bool IsFree()
+	{
+		ModServices services = Plugin.Instance.Services;
+
+		return services.RunOverlay.ActiveRun == null && services.Duel.Phase == DuelPhase.Idle
+		                                             && !StateMasterCommunityHunt.IsActive;
+	}
+
+	/// <summary>A short hunt of every main gamemode, and the switch for its levels, which works for any other hunt too.</summary>
+	private static void DrawTestHunts(ImGui gui)
+	{
+		bool unfinished = Plugin.Instance.Services.HasUnfinishedRun;
+
+		UiFields.Group(gui, "TEST HUNTS   5 minutes at most, easy levels, not in the history");
+
+		// A real hunt resumed on the test levels would be lost for the history.
+		if (unfinished && !Developer.TestLevels)
+		{
+			UiText.Paragraph(gui, "Resume or end your unfinished hunt first.", Color.Style.Status.Warning);
+			return;
+		}
+
+		Developer.TestLevels = UiFields.Switch(gui, "Test Levels", Developer.TestLevels, _testLevelsHint);
+
+		for (int first = 0; first < TestHunts.Gamemodes.Count; first += _testColumns)
+		{
+			DrawTestRow(gui, first, IsFree() && !unfinished);
+		}
+	}
+
+	private static void DrawTestRow(ImGui gui, int first, bool free)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		for (int column = 0; column < _testColumns; column++)
+		{
+			(string label, UiIcon icon, string gamemode) = TestHunts.Gamemodes[first + column];
+
+			if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, column, _testColumns), icon, label,
+				    Color.Style.Action.Resume, free))
+			{
+				continue;
+			}
+
+			TestHunts.Start(gamemode);
+		}
+	}
+
 	/// <summary>The Animation Test, only while no hunt or duel is on: what it plays would get in the way of a real one.</summary>
 	private static void DrawAnimationTest(ImGui gui)
 	{
-		ModServices services = Plugin.Instance.Services;
-		bool free = services.RunOverlay.ActiveRun == null && services.Duel.Phase == DuelPhase.Idle
-		                                                  && !StateMasterCommunityHunt.IsActive;
-
 		UiFields.Group(gui, "ANIMATIONS   only without a hunt");
 
 		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Play, "Open Animation Test", Color.Style.Action.Resume,
-			    free))
+			    IsFree()))
 		{
 			return;
 		}
@@ -94,42 +174,18 @@ public static class DevModeSettings
 		AthRequests.TestAnimations();
 	}
 
-	/// <summary>Time on or off the clock and a free skip, while a run is on. The run then stays out of the history.</summary>
-	private static void DrawRunCheats(ImGui gui)
+	/// <summary>Hunt Debug opens with its switch, and folds itself after a restart.</summary>
+	private static void DrawHuntDebug(ImGui gui)
 	{
-		AthCtx ctx = Plugin.Instance.Services.RunOverlay.ActiveRun?.Ctx;
-		bool running = ctx != null && ctx.CurrentLevel != null && !ctx.IsOver;
-		ImRect row;
+		bool shown = UiFields.Switch(gui, "Show Hunt Debug", Developer.ShowHuntDebug, _huntDebugHint);
 
-		UiFields.Group(gui, "HUNT CHEATS   the hunt stays out of the real history");
-		row = UiMetrics.ButtonRow(gui);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Stopwatch, "+5 Minutes",
-			    Color.Style.Action.Resume, running))
-		{
-			AddTime(ctx, _cheatMinutesMs);
-		}
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 3), UiIcon.Hourglass, "-5 Minutes",
-			    Color.Style.Action.Stop, running))
-		{
-			AddTime(ctx, -_cheatMinutesMs);
-		}
-
-		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 2, 3), UiIcon.Skip, "+1 Free Skip",
-			    Color.Style.Action.Skip, running))
+		if (shown == Developer.ShowHuntDebug)
 		{
 			return;
 		}
 
-		ctx.AvaiableFreeSkips++;
-		ctx.Cheated = true;
-	}
-
-	private static void AddTime(AthCtx ctx, int milliseconds)
-	{
-		ctx.CurrentLevel.TimeBonusMs += milliseconds;
-		ctx.Cheated = true;
+		Developer.SetShowHuntDebug(shown);
+		Plugin.Instance.Services.HuntDebug.Unfold();
 	}
 
 	/// <summary>

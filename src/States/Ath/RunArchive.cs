@@ -21,9 +21,8 @@ public static class RunArchive
 	{
 		ath.Ctx.NewBest = BeatsHistory(ath.Ctx, ath.RuleCode, ath.Services.History.Records);
 
-		if (ath.Ctx.Cheated && !Developer.Developer.FreshProfile)
+		if (StaysOut(ath.Ctx))
 		{
-			Logger.LogInfo("RunArchive: A Devmode cheat touched the run, so it stays out of the history.");
 			ath.Services.Snapshots.Clear();
 			return false;
 		}
@@ -97,6 +96,11 @@ public static class RunArchive
 			return false;
 		}
 
+		if (StaysOut(ctx))
+		{
+			return false;
+		}
+
 		RunRecord record = BuildRecord(ctx, gamemode, ruleCode, PlayerName(), DateTime.Now);
 
 		record.Aborted = aborted;
@@ -160,6 +164,19 @@ public static class RunArchive
 		return ctx.Levels.Any(level => level.PersonalBestTime >= 0);
 	}
 
+	/// <summary>Whether Devmode touched the hunt, which keeps it out of the history but a fresh profile's.</summary>
+	private static bool StaysOut(AthCtx ctx)
+	{
+		if (!ctx.Cheated || Developer.Developer.FreshProfile)
+		{
+			return false;
+		}
+
+		Logger.LogInfo("RunArchive: Devmode touched the hunt, so it stays out of the history.");
+
+		return true;
+	}
+
 	private static RunRecord SaveLeftBehind(ModServices services, bool aborted)
 	{
 		RunSnapshot saved = services.Snapshots.Saved;
@@ -173,6 +190,13 @@ public static class RunArchive
 
 		record.Aborted = aborted;
 		record.RanOutOfTime = !aborted;
+
+		if (StaysOut(ctx))
+		{
+			services.Snapshots.Clear();
+			return record;
+		}
+
 		services.History.Add(record);
 		Collect(services, record);
 		services.Snapshots.Clear();

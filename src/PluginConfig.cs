@@ -10,6 +10,7 @@ using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Ranking;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Sound;
+using AuthorTimeHunting.Trophies;
 using BepInEx.Configuration;
 using UnityEngine;
 using Logger = AuthorTimeHunting.Util.Logger;
@@ -101,6 +102,16 @@ public class PluginConfig
 			new ConfigDescription("How many seconds the ATH Intro Screen counts down on Auto Start before the hunt "
 			                      + "starts, and each page of the tutorial before it turns.",
 				new AcceptableValueRange<int>(MinAutostartSeconds, MaxAutostartSeconds)));
+
+		ShowPlayMenuButton = config.Bind("General", "Show ATH Button on Play Game", true,
+			"The purple Author Time Hunting button beside Zeepkist Online on the game's Play Game screen. Disabled, the ATH Menu "
+			+ "still opens with its key, the menu bar and the pause menu.");
+
+		TrophyAnimation = config.Bind("General", "Trophy Animation", Trophies.TrophyAnimation.Always,
+			"When the recap turns over your trophies one by one before it shows the rest. Always: all of them, every time. When "
+			+ "One Is New: all of them, if you earned one for the first time. Only New Ones: just those. New or Epic+: the new "
+			+ "ones and everything from Epic up. Only Epic+: everything from Epic up. Never: straight to the recap. Replay Recap "
+			+ "and the History always show all of them.");
 
 		RecapSkip = config.Bind("General", "Enable Button to Skip to Recap", false,
 			"While the recap turns over the trophies, a button and B skip straight to the overview, and Escape closes "
@@ -232,11 +243,9 @@ public class PluginConfig
 			                      + "0 leaves only the text.", new AcceptableValueRange<int>(0, 100)));
 
 		LevelCardMedals = config.Bind("HUD", "Level Card Medals", MedalListMode.FromMinimum,
-			"Which medals the Medals card lists. Minimum: from the medal a free skip needs up, the ones the hunt "
-			+ "does not need grayed out. Relevant: only from the free skip's medal to the target. Next: only the next "
-			+ "medal your best time has not beaten. Adjacent: only the medals right around your best time, the next "
-			+ "one and the one it has. All: every medal. "
-			+ "None: only your time.");
+			"Which medals you see. Consolation and Up: from the medal of the Consolation Skip up, the ones past your target in "
+			+ "gray. Consolation to Target: only the ones your hunt needs. Next One: the next medal you can take. Yours and Next "
+			+ "One: the best medal you have and the next. All: every medal. Only Your Time: no medals.");
 
 		ShowLevelCardName = config.Bind("HUD", "Show Level Card Name", true,
 			"The level's name on the Level Card.");
@@ -252,16 +261,14 @@ public class PluginConfig
 			+ "Auto: Vertical while the card stands in a column down the side, Horizontal anywhere else.");
 
 		MedalLabels = config.Bind("HUD", "Medal Labels", MedalLabelMode.Icon,
-			"What stands before a medal's time on the Medals card: its picture, its name (Author Time), its short name "
-			+ "(AT), or the picture with one of them.");
+			"What stands in front of each medal's time: its icon, its full name like Author Time, its short name like AT, or the "
+			+ "icon with one of them.");
 
 		MedalColors = config.Bind("HUD", "Medal Colors", MedalColorMode.Color,
-			"How the Medals card colors a medal's name and time. Color: in the medal's own color. Shades: white for "
-			+ "the medals the hunt needs, gray for the rest.");
+			"Medal Colors: every medal in its own color. White and Gray: white for the medals your hunt needs, gray for the rest.");
 
 		MedalTimes = config.Bind("HUD", "Medal Times", MedalTimeMode.TimeAndDelta,
-			"Which numbers the Medals card shows: the medal's time and how far your best time is from it, only one of "
-			+ "the two, or none.");
+			"Time: what the medal takes. Gap: how far your best time is away from it. Show both, one or none.");
 
 		RunBarScale = SizeSetting(config, "Hunt Bar Scale", "How big the whole Hunt Bar is, its text included");
 		RunBarFont = SizeSetting(config, "Hunt Bar Font", "How big the Hunt Bar's text is, the bar keeping its size");
@@ -287,6 +294,8 @@ public class PluginConfig
 			BindMirror(config, "Splits", "Vertical", "the finish at the top, the first checkpoint at the bottom");
 		StopwatchScale = SizeSetting(config, "Stopwatch Scale", "How big the Stopwatch in the middle is");
 		StopwatchFont = SizeSetting(config, "Stopwatch Font", "How big the Stopwatch's text is");
+		StopwatchWidth = StretchSetting(config, "Stopwatch Width", "How wide the Stopwatch is, its text stretched with it");
+		StopwatchHeight = StretchSetting(config, "Stopwatch Height", "How tall the Stopwatch is, its text stretched with it");
 
 		StopwatchOffsetX = config.Bind("Stopwatch", "Stopwatch Offset X", 0,
 			new ConfigDescription("Moves the Stopwatch from its place, in pixels. More is further right.",
@@ -308,16 +317,16 @@ public class PluginConfig
 			"The hunt's rule code on the Hunt Bar's tab, with a button to copy it once the Hunt Controls are out.");
 
 		CompactRunBar = config.Bind("HUD", "Hunt Bar Compact While Driving", false,
-			"While you drive, the Hunt Bar is only the clock. Everything else comes back when you respawn, reach the finish or "
-			+ "move the mouse. Messages still slide out.");
+			"While you drive, the Hunt Bar is only the clock, the timeline and the rule code. Everything else comes back when "
+			+ "you respawn, reach the finish or move the mouse. Messages still slide out.");
 
 		ShowLevelCard = config.Bind("HUD", "Show Level Card", true,
 			"The Level Card during a hunt: the level, who made it, your attempts and the time spent on it. The menu "
 			+ "bar's ATH > HUD switches it too.");
 
 		ShowLevelCardMedals = config.Bind("HUD", "Show Level Card Medals", true,
-			"The Medals card during a hunt: the level's medals and your best time among them. Off, the game's live "
-			+ "ranking can still show them, as Live Ranking says. The menu bar's ATH > HUD switches it too.");
+			"The level's medals with your best time among them, during a hunt. The live ranking can show medals too, see Live "
+			+ "Ranking. The menu bar's ATH > HUD switches it too.");
 
 		ShowTeamPanel = config.Bind("HUD", "Show Team Panel", true,
 			"The Team Panel in a multiplayer hunt: the lobby's medals, every player's time and what the next level waits "
@@ -366,30 +375,26 @@ public class PluginConfig
 			+ "Card says it alone. Takes effect on the next level, and at once in multiplayer and in the HUD Editor.");
 
 		LiveRanking = config.Bind("HUD", "Live Ranking", LiveRankingMode.FromMinimum,
-			"What ATH does to the game's live ranking during a hunt. Do Nothing: the game's ranking as it is. Turn "
-			+ "Off: no ranking. The others merge the level's medals in among the players, picked like the Medals "
-			+ "card's List.");
+			"What the game's live ranking shows during a hunt. Players Only: the ranking as the game has it. Nothing: it is "
+			+ "hidden. The others put medals in between the players. Consolation and Up: from the medal of the Consolation Skip "
+			+ "up. Consolation to Target: only the ones your hunt needs. Next Medal: the next you can take. Yours and Next Medal: "
+			+ "the best you have and the next. All Medals: every one.");
 
 		ShortRankingMedalNames = config.Bind("HUD", "Short Medal Names in Ranking", false,
-			"The medals in the game's live ranking by two letters - AT, EX, WR - instead of their full names.");
+			"Medals in the live ranking have short names: AT instead of Author Time, WR instead of World Record.");
 
 		LevelCardLayout = config.Bind("HUD", "Level Card Layout", LevelCard.LevelCardLayout.Auto,
 			"How much the Level Card shows. Full: the level's picture. Compact: the picture tucked away. Auto: Full "
 			+ "while you stand, after a respawn too, and Compact once you have been driving for a moment.");
 
 		MedalsLayout = config.Bind("HUD", "Medals Layout", LevelCard.LevelCardLayout.Full,
-			"How much the Medals show. Full: how far your best time is from each medal. Compact: that left out while "
-			+ "the times show.");
+			"Full: everything picked under Numbers. Compact: narrower, without the gap while the time shows.");
 
 		// The Medals have no Auto any more: one saved with it shows Full.
 		if (MedalsLayout.Value == LevelCard.LevelCardLayout.Auto)
 		{
 			MedalsLayout.Value = LevelCard.LevelCardLayout.Full;
 		}
-
-		CountManualLevels = config.Bind("Community", "Count Manual Levels", true,
-			"A level the host adds to the playlist and skips to by hand joins the Community Medal Hunt like a random "
-			+ "level. Off: the hunt moves the lobby on to its own next level.");
 
 		HuntLobby = config.Bind("Community", "Hunt Lobby", LobbyKind.Public,
 			"Who can join the multiplayer gamemodes, as last picked on their cards on the Play page.");
@@ -410,9 +415,6 @@ public class PluginConfig
 			new ConfigDescription("How many players make a lobby a big one. The votes needed follow at once when someone "
 			                      + "joins or leaves.",
 				new AcceptableValueRange<int>(MinBigLobby, MaxBigLobby)));
-
-		HideServerMessage = config.Bind("Community", "Hide Server Message", true,
-			"Hides a Community Medal Hunt's server message while ATH draws the hunt itself.");
 
 		ShowHuntChat = config.Bind("Community", "Show Hunt Chat Messages", false,
 			"Shows a Community Medal Hunt's chat lines about each level: its name, who took it, skips and the next map. "
@@ -479,6 +481,10 @@ public class PluginConfig
 	public ConfigEntry<bool> Autostart { get; }
 
 	public ConfigEntry<int> AutostartSeconds { get; }
+
+	public ConfigEntry<bool> ShowPlayMenuButton { get; }
+
+	public ConfigEntry<TrophyAnimation> TrophyAnimation { get; }
 
 	public ConfigEntry<bool> RecapSkip { get; }
 
@@ -603,6 +609,10 @@ public class PluginConfig
 
 	public ConfigEntry<int> StopwatchFont { get; }
 
+	public ConfigEntry<int> StopwatchWidth { get; }
+
+	public ConfigEntry<int> StopwatchHeight { get; }
+
 	public ConfigEntry<int> StopwatchOffsetX { get; }
 
 	public ConfigEntry<int> StopwatchOffsetY { get; }
@@ -653,8 +663,6 @@ public class PluginConfig
 
 	public ConfigEntry<bool> ShowGameLevelName { get; }
 
-	public ConfigEntry<bool> CountManualLevels { get; }
-
 	public ConfigEntry<LobbyKind> HuntLobby { get; }
 
 	public ConfigEntry<bool> EnableVoteSkip { get; }
@@ -664,8 +672,6 @@ public class PluginConfig
 	public ConfigEntry<int> BigLobbyVotes { get; }
 
 	public ConfigEntry<int> BigLobbyPlayers { get; }
-
-	public ConfigEntry<bool> HideServerMessage { get; }
 
 	public ConfigEntry<bool> ShowHuntChat { get; }
 
@@ -868,7 +874,9 @@ public class PluginConfig
 			new SoundSetting(config, AthSound.LastTenSeconds, "ALARMING", "HUNT CLOCK", "Last 10 Seconds",
 				"Each of the hunt clock's last ten seconds, in a Community Hunt too: the countdown beep."),
 			new SoundSetting(config, AthSound.Overtime, "INFO", "HUNT CLOCK", "Overtime",
-				"The clock runs out mid-attempt and overtime starts: the green start beep held long, with an air horn."),
+				"The clock runs out mid-attempt and overtime starts: a low gong with a slow, dark war horn."),
+			new SoundSetting(config, AthSound.Heartbeat, "ALARMING", "HUNT CLOCK", "Overtime Heartbeat",
+				"A heart beats through overtime, faster and louder the less of it is left."),
 			new SoundSetting(config, AthSound.SnipeStart, "ALARMING", "MULTIPLAYER", "Snipe Start",
 				"Someone else is the first with the medal in a Community Hunt, and the snipe window opens: a "
 				+ "war horn echoing far away, over a deep ship horn."),

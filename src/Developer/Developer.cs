@@ -15,6 +15,8 @@ public static class Developer
 {
 	private const string _stateName = "developer";
 
+	private const string _betaVersions = "2.20.";
+
 	/// <summary>What a fresh profile's stored files and settings file start with, beside the real ones.</summary>
 	private const string _profilePrefix = "dev-profile.";
 
@@ -28,6 +30,10 @@ public static class Developer
 
 	private static bool _showTrophyDebug;
 
+	private static bool _showNetworkLog;
+
+	private static bool _testLevels;
+
 	/// <summary>Whether this is a Debug build. The releases and betas on mod.io are not, so they have no Devmode at all.</summary>
 	public static bool IsDevBuild =>
 #if DEBUG
@@ -36,7 +42,16 @@ public static class Developer
 		false;
 #endif
 
+	/// <summary>A Debug build or a beta, which all are 2.20.x. What only testing needs is gone from a release by itself.</summary>
+	public static bool IsTestBuild => IsDevBuild || MyPluginInfo.PLUGIN_VERSION.StartsWith(_betaVersions);
+
 	public static bool On => IsDevBuild && _state.DevMode;
+
+	/// <summary>Whether Hunt Debug is on the screen. Kept between starts.</summary>
+	public static bool ShowHuntDebug => On && _state.ShowHuntDebug;
+
+	/// <summary>Whether the game ignores every controller. Kept between starts, and only in a test build.</summary>
+	public static bool LockControls => IsTestBuild && _state.LockControls;
 
 	/// <summary>Whether this start plays the fresh profile. Fixed at the start, so files never mix mid-session.</summary>
 	public static bool FreshProfile { get; private set; }
@@ -65,6 +80,20 @@ public static class Developer
 		set => _showTrophyDebug = value;
 	}
 
+	/// <summary>The window with everything ATH sends and gets while Devmode is on, until the game restarts.</summary>
+	public static bool ShowNetworkLog
+	{
+		get => On && _showNetworkLog;
+		set => _showNetworkLog = value;
+	}
+
+	/// <summary>Random hunts only draw the levels of <see cref="TestHunts" /> while Devmode is on, until the game restarts.</summary>
+	public static bool TestLevels
+	{
+		get => On && _testLevels;
+		set => _testLevels = value;
+	}
+
 	/// <summary>The trophy that window looks at.</summary>
 	public static TrophyKind DebuggedTrophy { get; set; } = TrophyCatalog.Collectible[0];
 
@@ -84,6 +113,18 @@ public static class Developer
 	public static void SetDevMode(bool on)
 	{
 		_state.DevMode = on;
+		Save();
+	}
+
+	public static void SetShowHuntDebug(bool shown)
+	{
+		_state.ShowHuntDebug = shown;
+		Save();
+	}
+
+	public static void SetLockControls(bool locked)
+	{
+		_state.LockControls = locked;
 		Save();
 	}
 

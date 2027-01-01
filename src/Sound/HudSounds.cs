@@ -119,11 +119,58 @@ public class HudSounds : IDisposable
 
 	private const float _now = 0f;
 
-	/// <summary>The recorded beep's own pitch: a plain tone with a little third harmonic, like a warning pip.</summary>
-	private const float _beepHz = 740f;
+	/// <summary>
+	///     The heartbeat: how long its clip is, when its second and softer thump comes, how low the two are, and how fast they
+	///     die away. It starts at a share of its volume.
+	/// </summary>
+	private const float _heartSeconds = 0.42f;
 
-	/// <summary>How long overtime holds the beep, like a button kept pressed.</summary>
-	private const float _heldBeepSeconds = 1.6f;
+	private const float _secondThumpAt = 0.17f;
+
+	private const float _firstThumpHz = 58f;
+
+	private const float _secondThumpHz = 72f;
+
+	private const float _secondThumpShare = 0.65f;
+
+	private const float _thumpDecay = 16f;
+
+	private const float _heartVolume = 0.9f;
+
+	private const float _heartStart = 0.45f;
+
+	/// <summary>How far apart the last ten seconds' beeps are.</summary>
+	private const float _countSeconds = 1f;
+
+	/// <summary>
+	///     The gong overtime starts with: how long it rings, how low it is, how its overtones lie over the note and how loud
+	///     they are, and how fast it dies away, the higher ones faster. A softer tone a hair beside each makes it shimmer.
+	/// </summary>
+	private const float _gongSeconds = 3f;
+
+	private const float _gongHz = 77.8f;
+
+	private const float _gongDecay = 1f;
+
+	private const float _gongAttack = 0.012f;
+
+	private const float _gongShimmerHz = 1.1f;
+
+	private const float _gongShimmer = 0.3f;
+
+	private const float _gongVolume = 0.7f;
+
+	/// <summary>
+	///     The snipe's war horn over the gong: so much lower than recorded that it drags, in semitones, which the gong is tuned
+	///     to. It is dry and without its top end, and fades out early, in seconds from its start.
+	/// </summary>
+	private const float _overtimeHornSemitones = -5f;
+
+	private const float _overtimeHornVolume = 0.55f;
+
+	private const float _overtimeHornFadeStart = 2.2f;
+
+	private const float _overtimeHornFadeEnd = 4.2f;
 
 	/// <summary>How far apart the start lamps come when the settings play them.</summary>
 	private const float _lampGapSeconds = 0.6f;
@@ -272,6 +319,12 @@ public class HudSounds : IDisposable
 	/// <summary>The samples of one cycle of the buzz, worked out once per note and then only read.</summary>
 	private const int _cycleSamples = 1024;
 
+	/// <summary>The gong's overtones: where each lies over the note, and how loud it is.</summary>
+	private static readonly (float Ratio, float Loudness)[] _gongPartials =
+	[
+		(1f, 1f), (1.5f, 0.45f), (2.02f, 0.5f), (2.76f, 0.2f), (3.4f, 0.1f)
+	];
+
 	/// <summary>The partials every clip is built from, as a share of the fundamental.</summary>
 	private static readonly float[] _partials = [1f, 0.34f, 0.16f, 0.07f];
 
@@ -283,16 +336,6 @@ public class HudSounds : IDisposable
 
 	/// <summary>One tick of an analog clock: a short, high click that dies away at once.</summary>
 	private static readonly Tone[] _clockworkNotes = [new(3200f, 0f, 0.025f)];
-
-	/// <summary>
-	///     The air horn over overtime's held beep: two short blasts and a long one, each two notes a semitone apart
-	///     so they rasp against each other.
-	/// </summary>
-	private static readonly Tone[] _airhornBlasts =
-	[
-		new(415.3f, 0f, 0.16f), new(440f, 0f, 0.16f), new(415.3f, 0.22f, 0.16f), new(440f, 0.22f, 0.16f),
-		new(415.3f, 0.44f, 1.1f), new(440f, 0.44f, 1.1f)
-	];
 
 	/// <summary>The choir's singers, each tuned a few cents off the note, so together they sound like a crowd.</summary>
 	private static readonly float[] _choirCents = [-14f, -5f, 5f, 13f];
@@ -474,7 +517,7 @@ public class HudSounds : IDisposable
 	/// <summary>What plays each sound, for <see cref="Preview" />.</summary>
 	private readonly Dictionary<AthSound, Action> _previews;
 
-	private FMOD.Sound _airhorn;
+	private FMOD.Sound _gong;
 
 	private FMOD.Sound _alert;
 
@@ -488,6 +531,8 @@ public class HudSounds : IDisposable
 	private FMOD.Sound _clockLow;
 
 	private FMOD.Sound _clockwork;
+
+	private FMOD.Sound _heart;
 
 	private FMOD.Sound _commonReveal;
 
@@ -503,8 +548,6 @@ public class HudSounds : IDisposable
 	private FMOD.Sound _gold;
 
 	private FMOD.Sound _halfTime;
-
-	private FMOD.Sound _heldBeep;
 
 	private FMOD.Sound _lastSkip;
 
@@ -575,6 +618,9 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _warning;
 
+	/// <summary>When one of the last ten seconds was heard last. The next one is a second later.</summary>
+	private float _countedAt = float.NegativeInfinity;
+
 	public HudSounds()
 	{
 		_previews = new Dictionary<AthSound, Action>
@@ -582,6 +628,7 @@ public class HudSounds : IDisposable
 			[AthSound.CriticalSkip] = CriticalSkip,
 			[AthSound.LastTenSeconds] = LastTenSeconds,
 			[AthSound.LastMinute] = () => LastMinuteTick(true, 1f),
+			[AthSound.Heartbeat] = () => Heartbeat(1f),
 			[AthSound.MedalAlert] = Alert,
 			[AthSound.MedalMissed] = Missed,
 			[AthSound.TimeRunningLow] = LastSkip,
@@ -621,6 +668,9 @@ public class HudSounds : IDisposable
 		};
 	}
 
+	/// <summary>Whether the last ten seconds are being counted, which sound like the start lights.</summary>
+	private bool CountsDown => Time.unscaledTime - _countedAt < _countSeconds;
+
 	/// <summary>Whether the sound <see cref="Preview" /> played last is still heard.</summary>
 	public bool Previewing => _auditioned.Any(playing => playing());
 
@@ -634,6 +684,7 @@ public class HudSounds : IDisposable
 		Release(_targetSkip);
 		Release(_clockLow);
 		Release(_clockwork);
+		Release(_heart);
 		Release(_lastSkip);
 		Release(_halfTime);
 		Release(_question);
@@ -650,8 +701,7 @@ public class HudSounds : IDisposable
 		Release(_warning);
 		Release(_alert);
 		Release(_missed);
-		Release(_heldBeep);
-		Release(_airhorn);
+		Release(_gong);
 		Release(_mythicPedal);
 		Release(_mythicBrass);
 		Release(_mythicChoir);
@@ -676,6 +726,7 @@ public class HudSounds : IDisposable
 		_targetSkip = default;
 		_clockLow = default;
 		_clockwork = default;
+		_heart = default;
 		_lastSkip = default;
 		_halfTime = default;
 		_question = default;
@@ -697,8 +748,7 @@ public class HudSounds : IDisposable
 		_warning = default;
 		_alert = default;
 		_missed = default;
-		_heldBeep = default;
-		_airhorn = default;
+		_gong = default;
 		_mythicPedal = default;
 		_mythicBrass = default;
 		_mythicChoir = default;
@@ -730,16 +780,26 @@ public class HudSounds : IDisposable
 		MakeMythic();
 	}
 
-	/// <summary>A red or amber start lamp: the beep on its own, one note.</summary>
+	/// <summary>A red or amber start lamp: the beep on its own, one note. Silent during the last ten seconds.</summary>
 	public void Lamp()
 	{
+		if (CountsDown)
+		{
+			return;
+		}
+
 		Make();
 		Play(AthSound.StartLights, _beep, _countdown, Root(), _fullVolume, _now);
 	}
 
-	/// <summary>The start's release: the beep on its own, one step higher, the way Trackmania counts.</summary>
+	/// <summary>The start's release: the beep one step higher, the way Trackmania counts. Silent during the last ten seconds.</summary>
 	public void Go()
 	{
+		if (CountsDown)
+		{
+			return;
+		}
+
 		Make();
 		Play(AthSound.StartLights, _beep, _countdown, GoPitch(), _fullVolume, _now);
 	}
@@ -749,6 +809,13 @@ public class HudSounds : IDisposable
 	{
 		Make();
 		Play(AthSound.LastTenSeconds, _beep, _countdown, Root(), _fullVolume, _now);
+
+		if (Volume(AthSound.LastTenSeconds) <= 0f)
+		{
+			return;
+		}
+
+		_countedAt = Time.unscaledTime;
 	}
 
 	/// <summary>
@@ -764,12 +831,28 @@ public class HudSounds : IDisposable
 			wholeSecond ? volume : volume * _quarterTickShare, _now);
 	}
 
-	/// <summary>The clock ran out mid-attempt: the start's green beep held long, with an air horn over it.</summary>
+	/// <summary>One beat of the heart through overtime, louder as <paramref name="closeness" /> goes from 0 to 1, none left.</summary>
+	public void Heartbeat(float closeness)
+	{
+		Make();
+		Play(AthSound.Heartbeat, _heart, default, _ownPitch, _heartVolume * Mathf.Lerp(_heartStart, 1f, closeness), _now);
+	}
+
+	/// <summary>The clock ran out mid-attempt: a low gong, and the war horn slow and dark over it.</summary>
 	public void Overtime()
 	{
 		Make();
-		Play(AthSound.Overtime, _heldBeep, _countdown, GoPitch(), _fullVolume, _now);
-		Play(AthSound.Overtime, _airhorn, default, _ownPitch, _fullVolume, _now);
+		Play(AthSound.Overtime, _gong, default, _ownPitch, _gongVolume, _now);
+
+		Channel horn = Play(AthSound.Overtime, _warHorn, _countdown, Semitones(_overtimeHornSemitones), _overtimeHornVolume,
+			_now);
+
+		if (!horn.hasHandle())
+		{
+			return;
+		}
+
+		FadeOut(horn, _overtimeHornFadeStart, _overtimeHornFadeEnd);
 	}
 
 	public void Warning()
@@ -1095,6 +1178,7 @@ public class HudSounds : IDisposable
 		_targetSkip = Clip(_targetSkipNotes);
 		_clockLow = Clip(_clockLowNotes);
 		_clockwork = Clip(_clockworkNotes);
+		_heart = Clip(HeartWave());
 		_lastSkip = Clip(_lastSkipNotes);
 		_halfTime = Clip(_halfTimeNotes);
 		_question = Clip(_questionNotes);
@@ -1111,8 +1195,7 @@ public class HudSounds : IDisposable
 		_warning = Pips(_warningPips);
 		_alert = Pips(_alertPips);
 		_missed = Pips(_missedPips);
-		_heldBeep = Pips([new Tone(_beepHz, 0f, _heldBeepSeconds)]);
-		_airhorn = Blasts(_airhornBlasts);
+		_gong = Clip(GongWave());
 		_commonReveal = Clip(_commonNotes);
 		_uncommonReveal = Clip(_uncommonNotes);
 		_rareReveal = Clip(_rareNotes);
@@ -1561,6 +1644,33 @@ public class HudSounds : IDisposable
 		return Clip(wave);
 	}
 
+	/// <summary>A heart's two thumps, lub and dub.</summary>
+	private static float[] HeartWave()
+	{
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _heartSeconds)];
+
+		AddThump(wave, 0f, _firstThumpHz, 1f);
+		AddThump(wave, _secondThumpAt, _secondThumpHz, _secondThumpShare);
+
+		return wave;
+	}
+
+	/// <summary>A low note that drops as it is struck, with enough overtones to be heard on small speakers.</summary>
+	private static void AddThump(float[] wave, float at, float frequency, float loudness)
+	{
+		int start = Mathf.RoundToInt(at * _sampleRate);
+
+		for (int i = start; i < wave.Length; i++)
+		{
+			float t = (float)(i - start) / _sampleRate;
+			float phase = 2f * Mathf.PI * frequency * (t + 0.02f * (1f - Mathf.Exp(-t * 40f)));
+			float body = Mathf.Sin(phase) + 0.45f * Mathf.Sin(phase * 2f) + 0.2f * Mathf.Sin(phase * 3f);
+			float swell = Mathf.Clamp01(t / _attackSeconds);
+
+			wave[i] += body * swell * Mathf.Exp(-t * _thumpDecay) * loudness * 0.6f;
+		}
+	}
+
 	/// <summary>A warning's pips: plain tones switched on and off, a beeper rather than an instrument.</summary>
 	private static FMOD.Sound Pips(Tone[] pips)
 	{
@@ -1592,17 +1702,35 @@ public class HudSounds : IDisposable
 		return wave;
 	}
 
-	/// <summary>An air horn's blasts: brass held flat, without the horn's wobble.</summary>
-	private static FMOD.Sound Blasts(Tone[] blasts)
+	/// <summary>A soft gong: a low note with uneven overtones that fade before it does.</summary>
+	private static float[] GongWave()
 	{
-		float[] wave = new float[Samples(blasts)];
+		float[] wave = new float[Mathf.CeilToInt(_sampleRate * _gongSeconds)];
 
-		foreach (Tone blast in blasts)
+		for (int i = 0; i < wave.Length; i++)
 		{
-			AddBlast(wave, blast);
+			float t = (float)i / _sampleRate;
+
+			wave[i] = GongAt(t) * Mathf.Clamp01(t / _gongAttack) * Mathf.Clamp01((_gongSeconds - t) * 2f);
 		}
 
-		return Clip(wave);
+		return wave;
+	}
+
+	private static float GongAt(float t)
+	{
+		float sum = 0f;
+
+		foreach ((float ratio, float loudness) in _gongPartials)
+		{
+			float hertz = _gongHz * ratio;
+			float shimmer = _gongShimmer * Mathf.Sin(2f * Mathf.PI * (hertz + _gongShimmerHz) * t);
+			float ring = Mathf.Sin(2f * Mathf.PI * hertz * t) + shimmer;
+
+			sum += ring * loudness * Mathf.Exp(-t * _gongDecay * ratio);
+		}
+
+		return sum;
 	}
 
 	/// <summary>
@@ -2033,19 +2161,6 @@ public class HudSounds : IDisposable
 		}
 
 		return cycle;
-	}
-
-	private static void AddBlast(float[] wave, Tone blast)
-	{
-		int start = Mathf.RoundToInt(blast.Start * _sampleRate);
-		int samples = Mathf.Min(Mathf.CeilToInt(blast.Seconds * _sampleRate), wave.Length - start);
-
-		for (int i = 0; i < samples; i++)
-		{
-			float t = (float)i / _sampleRate;
-
-			wave[start + i] += Brass(2f * Mathf.PI * blast.Frequency * t) * Swell(t, blast.Seconds);
-		}
 	}
 
 	/// <summary>The pitch as a share of the note's own: steady at first, then swinging around it.</summary>

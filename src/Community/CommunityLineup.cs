@@ -72,8 +72,7 @@ public class CommunityLineup
 		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
 		OnlineZeeplevel next = lobby?.Playlist?.ElementAtOrDefault(lobby.NextPlaylistIndex);
 
-		if (next == null || next.UID == NextLevel?.UID || Ctx.WasPlayed(next.UID)
-		    || !Plugin.Instance.MyConfig.CountManualLevels.Value)
+		if (next == null || next.UID == NextLevel?.UID || Ctx.WasPlayed(next.UID))
 		{
 			return false;
 		}

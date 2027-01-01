@@ -11,11 +11,14 @@ using UnityEngine;
 namespace AuthorTimeHunting.Menu;
 
 /// <summary>
-///     The panel under a gamemode's card: its most important rules to change for the next hunt, without saving anything,
-///     and the buttons to change all of them and to play. A rule the gamemode has no use for is left out.
+///     The panel under the gamemodes: the shown one's most important rules to change for the next hunt, without saving
+///     anything, and the buttons to change all of them and to play. A rule the gamemode has no use for is left out.
 /// </summary>
 public static class QuickSetup
 {
+	private const string _poolNote = "Which random levels come up: all of them, only ones nobody has a record on, or only ones "
+	                                 + "where a medal is still open or taken already.";
+
 	private const float _headingRows = 0.9f;
 
 	/// <summary>How tall the buttons are, against a normal one.</summary>
@@ -36,9 +39,9 @@ public static class QuickSetup
 
 	/// <summary>
 	///     Draws the panel into <paramref name="area" /> and changes the rules of <paramref name="mode" />. While no hunt can
-	///     start, Play is gray.
+	///     start, Play is gray. With <paramref name="focusPlay" /> the controller's focus goes there.
 	/// </summary>
-	public static QuickAction Draw(ImGui gui, ImRect area, ModeDetail mode, bool canStart)
+	public static QuickAction Draw(ImGui gui, ImRect area, ModeDetail mode, bool canStart, bool focusPlay)
 	{
 		float pad = UiMetrics.Gap(gui);
 		ImRect inner = area.WithPadding(pad);
@@ -57,7 +60,7 @@ public static class QuickSetup
 			gui.Layout.Pop();
 		}
 
-		return DrawButtons(gui, new ImRect(inner.X, inner.Y, inner.W, buttons), area, canStart);
+		return DrawButtons(gui, new ImRect(inner.X, inner.Y, inner.W, buttons), canStart, focusPlay);
 	}
 
 	/// <summary>
@@ -139,20 +142,21 @@ public static class QuickSetup
 		{
 			DrawTimeLimit(gui, rules, standard);
 			rules.Overtime = Row(gui, rules.Overtime, standard.Overtime,
-				() => UiFields.Switch(gui, "Overtime", rules.Overtime, ""));
+				() => UiFields.Switch(gui, "Overtime", rules.Overtime, PlayPage.OvertimeNote));
 		}
 
 		if (ShowsPenalty(rules))
 		{
 			rules.PenaltyTimeMs = Row(gui, rules.PenaltyTimeMs, standard.PenaltyTimeMs, () => UiFields.Steps(gui, "Skip Penalty",
 				rules.PenaltyTimeMs / 1000, RuleCode.PenaltySeconds, RuleNumbers.Penalty.Most,
-				seconds => seconds == 0 ? "None" : PlayPage.SecondsName(seconds), "") * 1000);
+				seconds => seconds == 0 ? "None" : PlayPage.SecondsName(seconds), PlayPage.PenaltyNote) * 1000);
 		}
 
 		if (rules.SkipsCost)
 		{
 			rules.FreeSkips = Row(gui, rules.FreeSkips, standard.FreeSkips, () => UiFields.Steps(gui, "Free Skips",
-				rules.FreeSkips, RuleCode.FreeSkipCounts, RuleNumbers.FreeSkips.Most, count => count.ToString(), ""));
+				rules.FreeSkips, RuleCode.FreeSkipCounts, RuleNumbers.FreeSkips.Most, count => count.ToString(),
+				PlayPage.FreeSkipsNote));
 		}
 
 		if (ShowsConsolation(rules))
@@ -163,7 +167,7 @@ public static class QuickSetup
 		if (rules.RandomPlaylist)
 		{
 			rules.Pool = Row(gui, rules.Pool, standard.Pool,
-				() => UiFields.Choice(gui, "Level Pool", rules.Pool, _pools, PlayPage.PoolName, ""));
+				() => UiFields.Choice(gui, "Level Pool", rules.Pool, _pools, PlayPage.PoolName, _poolNote));
 		}
 
 		if (!rules.Multiplayer)
@@ -172,13 +176,14 @@ public static class QuickSetup
 		}
 
 		rules.Lobby = Row(gui, rules.Lobby, rules.Lobby,
-			() => UiFields.Choice(gui, "Lobby", rules.Lobby, _lobbies, kind => kind.ToString(), ""));
+			() => UiFields.Choice(gui, "Lobby", rules.Lobby, _lobbies, kind => kind.ToString(),
+				PlayPage.AccessNote(rules.Lobby)));
 	}
 
 	private static void DrawTarget(ImGui gui, RunSettings rules, RunSettings standard)
 	{
 		HuntMedal picked = Row(gui, rules.Goal, standard.Goal, () => UiFields.Choice(gui, "Target", rules.Goal,
-			RunSettings.Ladder, PlayPage.MedalChoiceName, PlayPage.MedalPicture, ""));
+			RunSettings.Ladder, PlayPage.MedalChoiceName, PlayPage.MedalPicture, GamemodeRules.Goal(rules)));
 
 		if (picked == rules.Goal)
 		{
@@ -196,7 +201,7 @@ public static class QuickSetup
 		int picked = Row(gui, shown, Math.Min(standard.SkipStep, Steps(rules) - 1), () => UiFields.Choice(gui,
 			"Consolation Skip", shown, Enumerable.Range(0, Steps(rules)).ToList(),
 			step => step == 0 ? "None" : PlayPage.MedalChoiceName(RunSettings.Ladder[goal + step]),
-			step => step == 0 ? null : PlayPage.MedalPicture(RunSettings.Ladder[goal + step]), ""));
+			step => step == 0 ? null : PlayPage.MedalPicture(RunSettings.Ladder[goal + step]), PlayPage.ConsolationNote));
 
 		if (picked == shown)
 		{
@@ -209,7 +214,8 @@ public static class QuickSetup
 	private static void DrawTimeLimit(ImGui gui, RunSettings rules, RunSettings standard)
 	{
 		int picked = Row(gui, rules.DurationMs, standard.DurationMs, () => UiFields.Steps(gui, "Time Limit",
-			rules.DurationMs / 60000, RuleCode.ClockMinutes, RuleNumbers.TimeLimit.Most, PlayPage.MinutesName, "") * 60000);
+			rules.DurationMs / 60000, RuleCode.ClockMinutes, RuleNumbers.TimeLimit.Most, PlayPage.MinutesName,
+			PlayPage.TimeLimitNote) * 60000);
 
 		if (picked == rules.DurationMs)
 		{
@@ -228,15 +234,18 @@ public static class QuickSetup
 		return reset ? standard : drawn;
 	}
 
-	/// <summary>Advanced Edits and Play. Play is where the controller comes into the panel.</summary>
-	private static QuickAction DrawButtons(ImGui gui, ImRect row, ImRect area, bool canStart)
+	/// <summary>Advanced Edits and Play. Play is where right on a gamemode leads with the controller.</summary>
+	private static QuickAction DrawButtons(ImGui gui, ImRect row, bool canStart, bool focusPlay)
 	{
 		bool edits = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Sliders, "Advanced Edits",
 			Color.Style.Action.Skip);
 		bool plays = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Play, "Play",
 			Color.Style.Action.Resume, canStart);
 
-		UiFocus.Entry(area);
+		if (focusPlay)
+		{
+			UiFocus.FocusLast();
+		}
 
 		if (edits)
 		{

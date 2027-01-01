@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.UI.Toolkit;
 
 namespace AuthorTimeHunting.Gamemodes;
@@ -211,7 +212,8 @@ public static class GamemodeRules
 		return
 		[
 			"Take a level and pick **1** of **3** good cards. Lose one and pick **1** of **3** bad ones.",
-			"A card counts for the next level or the next few. Broken levels use none up."
+			"A card counts for the next level or the next few. Broken levels use none up.",
+			$"Every **{CardEffects.LevelsPerMedal}** levels the target gets one medal harder."
 		];
 	}
 

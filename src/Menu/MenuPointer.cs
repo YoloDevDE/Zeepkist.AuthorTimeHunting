@@ -7,21 +7,22 @@ using Object = UnityEngine.Object;
 namespace AuthorTimeHunting.Menu;
 
 /// <summary>
-///     Keeps the mouse pointer on screen while the ATH Menu is open. The game hides it whenever a race goes on, a level
-///     loads or the chat closes, which can all happen under the menu.
+///     Keeps the mouse pointer on screen while a screen of ATH or the HUD Editor is open. The game hides it whenever a race
+///     goes on, a level loads or the chat closes, which can all happen under one. It asks the game for it every frame, as
+///     Where Is My Cursor hides a pointer nobody asked for, also one that another mod shows at the moment.
 /// </summary>
 public class MenuPointer : IDisposable
 {
 	private readonly TickBehaviour _behaviour;
 
-	private readonly AthMenu _menu;
+	private readonly ModServices _services;
 
-	/// <summary>Whether the pointer was hidden and only shows for the menu.</summary>
-	private bool _forced;
+	/// <summary>Whether ATH asked for the pointer and has not given it back yet.</summary>
+	private bool _asked;
 
-	public MenuPointer(AthMenu menu)
+	public MenuPointer(ModServices services)
 	{
-		_menu = menu;
+		_services = services;
 		_behaviour = TickBehaviour.Create(nameof(MenuPointer), Tick);
 	}
 
@@ -37,31 +38,30 @@ public class MenuPointer : IDisposable
 
 	private void Tick()
 	{
-		if (!_menu.Visible)
+		if (PlayerManager.Instance == null)
+		{
+			return;
+		}
+
+		if (!_services.KeepsPauseMenuShut && !_services.AdjustUi.Visible)
 		{
 			Release();
 			return;
 		}
 
-		if (Cursor.visible && Cursor.lockState == CursorLockMode.None)
-		{
-			return;
-		}
-
-		_forced = true;
-		Cursor.lockState = CursorLockMode.None;
-		Cursor.visible = true;
+		_asked = true;
+		PlayerManager.Instance.cursorManager.SetCursorEnabled(true);
 	}
 
 	/// <summary>Back in the race the pointer goes again. In any menu of the game it stays.</summary>
 	private void Release()
 	{
-		if (!_forced)
+		if (!_asked)
 		{
 			return;
 		}
 
-		_forced = false;
+		_asked = false;
 
 		if (!GameStateObserver.IsRacing || GameStateObserver.IsGamePaused)
 		{

@@ -27,6 +27,7 @@ public class MedalsCard
 	/// <summary>The widest time a medal shows.</summary>
 	private const string _widestTime = "00:00.000";
 
+	/// <summary>Your time before you have one, as many characters as <see cref="_widestTime" />.</summary>
 	private const string _noTime = "--:--.---";
 
 	/// <summary>What your row says when your name does not fit where the medals' labels go.</summary>
@@ -34,6 +35,9 @@ public class MedalsCard
 
 	/// <summary>How big the check is, against its row.</summary>
 	private const float _checkShare = 0.7f;
+
+	/// <summary>How much of a medal the hunt does not need is left to see.</summary>
+	private const float _unneededAlpha = 0.4f;
 
 	/// <summary>Every medal a level can have a time for; the labels' column is as wide as the widest of their words.</summary>
 	private static readonly HuntMedal[] _labeled =
@@ -134,13 +138,16 @@ public class MedalsCard
 		Line(gui, text, colour, Placed(row, textLeft, row.X + LabelWidth(gui) - textLeft), size);
 	}
 
-	/// <summary>The medal's picture in its color, under the card's color half over while the hunt does not need it.</summary>
+	/// <summary>The medal's picture in its color, half see-through while the hunt does not need it, as the window behind it is too.</summary>
 	private void DrawIcon(ImGui gui, ImRect rect, HuntMedal medal, bool needed)
 	{
 		if (rect.W <= 0f)
 		{
 			return;
 		}
+
+		ImMeshBuffer buffer = gui.MeshBuffer;
+		int first = buffer.VerticesCount;
 
 		UiWidgets.Medal(gui, rect, _medals.Of(medal), needed ? MedalColours.Of(medal) : Color.Style.Text.Muted);
 
@@ -149,9 +156,10 @@ public class MedalsCard
 			return;
 		}
 
-		Color32 back = UiWindow.Back(gui, 1f);
-
-		gui.Canvas.Rect(rect, new Color32(back.r, back.g, back.b, 150));
+		for (int i = first; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * _unneededAlpha);
+		}
 	}
 
 	private static void DrawCheck(ImGui gui, ImRect rect, bool beaten)
@@ -207,7 +215,31 @@ public class MedalsCard
 			return;
 		}
 
-		Line(gui, BestTime(level), Color.Style.Text.Yours, Placed(row, timeLeft, row.Right - timeLeft), size);
+		ImRect time = Placed(row, timeLeft, row.Right - timeLeft);
+
+		if (level == null || level.PersonalBestTime < 0)
+		{
+			DrawNoTime(gui, time, size);
+			return;
+		}
+
+		Line(gui, TimeFormatter.FormatTime(level.PersonalBestTime), Color.Style.Text.Yours, time, size);
+	}
+
+	/// <summary>A dash under every digit of the medals' times. A dash is narrower, so each is centered in a digit's room.</summary>
+	private static void DrawNoTime(ImGui gui, ImRect rect, float size)
+	{
+		float fitted = UiText.Fit(gui, _widestTime, size, rect.W);
+		float x = Mirrored() ? rect.Right - UiText.Width(gui, _widestTime, fitted) : rect.X;
+
+		for (int i = 0; i < _noTime.Length; i++)
+		{
+			float width = UiText.Width(gui, _widestTime[i].ToString(), fitted);
+
+			UiText.Draw(gui, _noTime[i].ToString(), Color.Style.Text.Yours, new ImRect(x - width, rect.Y, width * 3f, rect.H),
+				fitted, 0.5f);
+			x += width;
+		}
 	}
 
 	private static string YouLabel(ImGui gui, float width)
@@ -215,16 +247,6 @@ public class MedalsCard
 		string name = PlayerBar.PlayerName();
 
 		return UiText.Width(gui, name, gui.Style.Layout.TextSize) <= width ? name : _personalBest;
-	}
-
-	private static string BestTime(Level level)
-	{
-		if (level == null || level.PersonalBestTime < 0)
-		{
-			return _noTime;
-		}
-
-		return TimeFormatter.FormatTime(level.PersonalBestTime);
 	}
 
 	/// <summary>The medal's words in its own color, or as the Shades say: white while the hunt needs it, gray otherwise.</summary>

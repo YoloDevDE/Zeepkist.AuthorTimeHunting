@@ -33,7 +33,7 @@ public static class UiSegments
 
 	/// <summary>
 	///     Draws <paramref name="text" /> centered in <paramref name="rect" />, as tall as the rect allows and narrow
-	///     enough to fit it. Digits, colons, slashes, minus and plus signs are drawn; anything else is a gap.
+	///     enough to fit it. Digits, colons, dots, slashes, minus and plus signs are drawn; anything else is a gap.
 	/// </summary>
 	public static void Draw(ImGui gui, ImRect rect, string text, Color32 lit, Color32 unlit)
 	{
@@ -71,6 +71,13 @@ public static class UiSegments
 			return CharacterWidth(character, height);
 		}
 
+		if (character == '.')
+		{
+			Dot(gui, x, y, height, lit);
+
+			return CharacterWidth(character, height);
+		}
+
 		if (character == '/')
 		{
 			gui.Canvas.Line(new Vector2(x, y), new Vector2(x + height * _slashAspect, y + height), lit, height * _thickness);
@@ -94,7 +101,7 @@ public static class UiSegments
 	{
 		return character switch
 		{
-			':' => height * _thickness * _colonDot,
+			':' or '.' => height * _thickness * _colonDot,
 			'/' => height * _slashAspect,
 			_ => height * _digitAspect
 		};
@@ -112,10 +119,15 @@ public static class UiSegments
 
 	private static void Colon(ImGui gui, float x, float y, float height, Color32 colour)
 	{
-		float dot = height * _thickness * _colonDot;
+		Dot(gui, x, y + height * 0.25f, height, colour);
+		Dot(gui, x, y + height * 0.7f, height, colour);
+	}
 
-		gui.Canvas.Rect(new ImRect(x, y + height * 0.25f, dot, dot), colour, dot * 0.3f);
-		gui.Canvas.Rect(new ImRect(x, y + height * 0.7f, dot, dot), colour, dot * 0.3f);
+	private static void Dot(ImGui gui, float x, float y, float height, Color32 colour)
+	{
+		float side = height * _thickness * _colonDot;
+
+		gui.Canvas.Rect(new ImRect(x, y, side, side), colour, side * 0.3f);
 	}
 
 	/// <summary>A plus as two crossed bars in a digit's cell. No display has one, so it has no unlit segments.</summary>

@@ -46,6 +46,7 @@ public class AthController : StateMachineBase, IHuntRun
 		Services = services;
 		Gamemode = gamemode;
 		Ctx = resume == null ? new AthCtx(gamemode.CreateSettings().ForNewRun()) : new AthCtx(resume);
+		Ctx.Cheated |= Developer.Developer.TestLevels;
 		RuleCode = services.Gamemodes.CodeOf(Ctx.Settings);
 		Logger.LogInfo($"AthController: A {gamemode.DisplayName} run with the rules {RuleCode}.");
 		RandomLevels = services.CreateRandomLevelService(Ctx.Settings);

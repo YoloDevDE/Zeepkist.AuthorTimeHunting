@@ -90,8 +90,14 @@ public class RunHudView
 	/// <summary>The clock ran out mid-attempt: the attempt still counts, a respawn ends the run.</summary>
 	public bool Overtime { get; private set; }
 
+	/// <summary>Whether <see cref="TimeLeft" /> is what overtime has left. Without a target's time it has no clock.</summary>
+	public bool CountsOvertime { get; private set; }
+
 	/// <summary>The run is over and the hunt only waits for a restart or its end.</summary>
 	public bool Over { get; private set; }
+
+	/// <summary>Whether <see cref="TimeLeft" /> is how long the hunt that is over stays until it closes by itself.</summary>
+	public bool Closes { get; private set; }
 
 	/// <summary>Whether the hour is actually being spent right now, which is what the live dot says.</summary>
 	public bool Running { get; private set; }
@@ -121,6 +127,38 @@ public class RunHudView
 
 	/// <summary>The snipe window's time left in a Community Hunt, or null while none is open.</summary>
 	public string SnipeLeft { get; private set; }
+
+	/// <summary>What stands in the drawer under the clock while no message does, or null for nothing.</summary>
+	public string DrawerLine
+	{
+		get
+		{
+			if (SnipeLeft != null)
+			{
+				return $"SNIPE {SnipeLeft}";
+			}
+
+			if (Closes)
+			{
+				return "HUNT CLOSING";
+			}
+
+			return CountsOvertime && !Over ? "OVERTIME" : null;
+		}
+	}
+
+	public Color32 DrawerColour
+	{
+		get
+		{
+			if (Closes)
+			{
+				return Color.Style.Text.Strong;
+			}
+
+			return SnipeLeft == null ? Color.Style.Status.Overtime : Color.Style.Status.Alert;
+		}
+	}
 
 	public Color32 TimeColour { get; private set; }
 
@@ -223,6 +261,8 @@ public class RunHudView
 		bool paused = ctx.IsPaused;
 		double clock = ctx.GetHudTime().TotalMilliseconds - Unsettled(ctx, level);
 		double budget = ctx.GetBudget() - level.TimeBonusMs;
+		TimeSpan? overtime = ctx.OvertimeLeft;
+		double left = overtime == null ? clock : overtime.Value.TotalMilliseconds;
 
 		bool running = !paused && level.IsTiming;
 
@@ -240,10 +280,11 @@ public class RunHudView
 			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = paused,
 			Overtime = ctx.OnFinalLevel,
+			CountsOvertime = overtime != null,
 			Over = ctx.IsOver,
 			Running = running,
-			Timed = ctx.Settings.Timed || ctx.CountsLevelDown,
-			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock)),
+			Timed = ctx.Settings.Timed || ctx.CountsLevelDown || overtime != null,
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, left)),
 			TimeColour = timeColour,
 			Timeline = BuildTimeline(ctx, budget, timeColour),
 			Minute = MinuteOf(budget),
@@ -274,6 +315,7 @@ public class RunHudView
 		};
 
 		view.GainOnSkip(ctx, level);
+		view.CountClosing(ctx);
 
 		return view;
 	}
@@ -306,7 +348,7 @@ public class RunHudView
 		bool running = GameStateObserver.IsRacing && !message.Paused && !message.IsOver && snipe == null;
 		SkipKind skip = CommunitySkip(message, clock, level);
 
-		return new RunHudView
+		RunHudView view = new()
 		{
 			RuleCode = message.RuleCode,
 			HasLevel = true,
@@ -319,6 +361,7 @@ public class RunHudView
 			PauseAllowed = ctx.LevelRules.PauseAllowed,
 			Paused = message.Paused,
 			Overtime = message.Overtime,
+			CountsOvertime = message.Overtime,
 			Over = message.IsOver,
 			Running = running,
 			Timed = !message.CountsUp,
@@ -345,6 +388,10 @@ public class RunHudView
 			SkipOwned = level.SecondAcquired,
 			TargetOwned = level.TargetAcquired || level.TakenByTeam
 		};
+
+		view.CountClosing(ctx);
+
+		return view;
 	}
 
 	/// <summary>The time spent on the level, and how much there is if it is limited: "02:10 of 05:00".</summary>
@@ -450,8 +497,8 @@ public class RunHudView
 
 	/// <summary>
 	///     The clock warns the way a hunt's does at the time it shows: yellow once a skip would leave too little,
-	///     red once the next skip ends the run, then the last ten seconds. Overtime is a word. A break dims it. An open
-	///     snipe window has a clock of its own beside the hunt's.
+	///     red once the next skip ends the run, then the last ten seconds. Overtime counts down its own time. A
+	///     break dims it. An open snipe window has a clock of its own beside the hunt's.
 	/// </summary>
 	private void SimulateClock(HudSimulation simulated, int clockMs, int penaltyMs)
 	{
@@ -465,7 +512,8 @@ public class RunHudView
 		if (simulated.HasFlag(HudSimulation.Overtime))
 		{
 			Overtime = true;
-			Warn(RunWarning.Overtime, 0, Color.Style.Status.Danger);
+			CountsOvertime = true;
+			Warn(RunWarning.Overtime, clockMs, Color.Style.Status.Overtime);
 			EndRunOnSkip();
 			return;
 		}
@@ -513,6 +561,21 @@ public class RunHudView
 		GainsTime = true;
 		NextSkip = $"+{(int)gain.TotalMinutes:D2}:{gain.Seconds:D2}";
 		SkipCostColour = Color.Style.Status.Positive;
+	}
+
+	/// <summary>A hunt that is over shows when it closes by itself in place of its clock.</summary>
+	private void CountClosing(AthCtx ctx)
+	{
+		if (ctx.ClosesIn == null)
+		{
+			return;
+		}
+
+		int left = Math.Max(0, (int)Math.Ceiling(ctx.ClosesIn.Value.TotalSeconds));
+
+		Closes = true;
+		Timed = true;
+		TimeLeft = $"{left / 60:00}:{left % 60:00}";
 	}
 
 	private void EndRunOnSkip()
@@ -656,9 +719,14 @@ public class RunHudView
 
 	private static Color32 TimeLeftColour(AthCtx ctx, bool running)
 	{
-		if (ctx.IsOver || ctx.OnFinalLevel)
+		if (ctx.IsOver)
 		{
 			return Color.Style.Status.Danger;
+		}
+
+		if (ctx.OnFinalLevel)
+		{
+			return Color.Style.Status.Overtime;
 		}
 
 		if (!running)
@@ -773,12 +841,17 @@ public class RunHudView
 		return message.NextSkip == SkipKind.Penalty && emptiesClock ? SkipKind.EndsRun : message.NextSkip;
 	}
 
-	/// <summary>Red once the hunt is over, in overtime or in its last minute; dim while nobody races.</summary>
+	/// <summary>Red once the hunt is over or in its last minute, orange in overtime; dim while nobody races.</summary>
 	private static Color32 CommunityTimeColour(CommunityMessage message, TimeSpan clock, bool running)
 	{
-		if (message.IsOver || message.Overtime)
+		if (message.IsOver)
 		{
 			return Color.Style.Status.Danger;
+		}
+
+		if (message.Overtime)
+		{
+			return Color.Style.Status.Overtime;
 		}
 
 		if (!running)

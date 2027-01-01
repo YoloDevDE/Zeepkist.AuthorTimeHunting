@@ -93,25 +93,24 @@ public static class GameButtons
 		label.text = text;
 	}
 
-	/// <summary>The button's own color, in every state the game paints a button in.</summary>
+	/// <summary>The button's own color, in every state the game paints a button in. Selected it is brighter, never darker.</summary>
 	public static void Paint(GenericButton button, Color hunt)
 	{
 		Color lit = Color.Lerp(hunt, Color.white, 0.35f);
 		Color pressed = Color.Lerp(hunt, Color.white, 0.6f);
-		Color deep = Color.Lerp(hunt, Color.black, 0.4f);
-		Color deepLit = Color.Lerp(deep, Color.white, 0.3f);
+		Color chosen = Color.Lerp(hunt, Color.white, 0.2f);
 
 		button.normalColor = hunt;
 		button.hoverColor = lit;
 		button.clickColor = pressed;
-		button.selectedColor = deep;
-		button.selectedHoverColor = deepLit;
+		button.selectedColor = chosen;
+		button.selectedHoverColor = lit;
 
 		button.normalColor_disabled = Faded(hunt);
 		button.hoverColor_disabled = Faded(lit);
 		button.clickColor_disabled = Faded(pressed);
-		button.selectedColor_disabled = Faded(deep);
-		button.selectedHoverColor_disabled = Faded(deepLit);
+		button.selectedColor_disabled = Faded(chosen);
+		button.selectedHoverColor_disabled = Faded(lit);
 
 		button.buttonImage.color = hunt;
 	}

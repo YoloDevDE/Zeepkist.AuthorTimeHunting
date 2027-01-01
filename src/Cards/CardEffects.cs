@@ -23,6 +23,9 @@ public static class CardEffects
 	/// <summary>How many of the next cards count for twice as many levels.</summary>
 	public const int DoubledCards = 3;
 
+	/// <summary>How many levels a hunt with cards plays before its target gets one medal harder.</summary>
+	public const int LevelsPerMedal = 5;
+
 	/// <summary>Whether the card would do something on this level, under its rules and with the cards in hand.</summary>
 	public static bool Fits(CardEffect effect, RunSettings rules, CardHand hand, int level)
 	{
@@ -106,6 +109,22 @@ public static class CardEffects
 		}
 
 		return changed;
+	}
+
+	/// <summary>
+	///     The hunt's rules on that level before its cards: every <see cref="LevelsPerMedal" /> levels the target is one medal
+	///     harder, so the good cards do not make a long hunt too easy. Not in a duel, which is over before that.
+	/// </summary>
+	public static RunSettings Hardened(RunSettings hunt, int level)
+	{
+		int steps = (level - 1) / LevelsPerMedal;
+
+		if (steps <= 0 || !hunt.DealsCards || hunt.Duel)
+		{
+			return hunt;
+		}
+
+		return WithTarget(hunt, -steps);
 	}
 
 	/// <summary>The pool any level can come from. A narrower one could run empty with a card on top.</summary>

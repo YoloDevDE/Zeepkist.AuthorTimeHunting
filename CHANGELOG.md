@@ -64,7 +64,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Single levels** - search any level by its name, or add the one you are on, and hunt it without making a playlist first.
 - **Playlist End** - after the last level the hunt can also go on with random levels or with the game's adventure levels. Repeating the playlist is gray while Repeats is on Never.
 - **Adventure levels** - random hunts can mix in the game's own adventure levels.
-- **Roguelike** - a new gamemode: 3 lives and 5 minutes per level. Take a level and pick 1 of 3 good cards, lose it and it costs a life and you pick 1 of 3 bad ones. The cards change your next levels, Double Down makes your next 3 cards last twice as long, good or bad, and you can turn them on in your own gamemodes too.
+- **Roguelike** - a new gamemode: 3 lives and 5 minutes per level, and every 5 levels the target gets one medal harder. Take a level and pick 1 of 3 good cards, lose it and it costs a life and you pick 1 of 3 bad ones. The cards change your next levels, Double Down makes your next 3 cards last twice as long, good or bad, and you can turn them on in your own gamemodes too.
 - **Lives** - give your own gamemodes a number of lives. Without any left, the hunt is over.
 - **Time per Level** - set how long you can drive a level before it is lost. An attempt under way may still be finished.
 - **Random Targets** - every level gets another medal as its target, from bronze up to the world record.
@@ -106,9 +106,33 @@ headings, lead with the big one, keep the internals out of it.
 - **Quick Edit and Play** - click a gamemode and change its target, time limit, overtime, skip penalty, free skips, consolation skip and level pool right under its card, then press Play. Nothing is saved, it only counts for your next hunts.
 - **Rule code on the Play page** - every gamemode shows its code over its rules, and it changes with your Quick Edit.
 - **Advanced Edits** - opens a gamemode in Create Gamemode with all of its rules. A right click or Y on the controller does the same.
-- **Lobby recap** - after a multiplayer hunt you first see the whole lobby: everyone in order with their medals, firsts, snipes and finishes, who stood out, and who took each level first. Your own recap is one press away.
+- **Lobby recap** - after a multiplayer hunt you first see the whole lobby: everyone in order with their medals, firsts, snipes and finishes, who stood out, and who took each level first. It comes up by itself when the hunt ends, after your trophies, and your own recap is the next page: turn it with LB and RB, Q and E or a click.
+- **Overtime in multiplayer** - it lasts until the player who started last has had the target's time, not the whole target time again. The Hunt Bar counts it down, with Overtime under the clock. The last minute of a multiplayer hunt ticks now too.
+- **Overtime on your own** - the Hunt Bar counts down how long your attempt can still beat the target, like in multiplayer.
+- **Trophy Animation** - a new setting for the recap: show all trophies one by one, only when one is new, only the new ones, new or Epic+, only Epic+, or none.
+- **ATH button on Play Game** - the purple button can be turned off in the settings.
+- **Main Menu from the recap** - when you leave the recap with the controller, Main Menu takes you straight to the game's main menu.
+- **Button hints** - they say what to hold, like Hold Start Hunt, and more windows have them.
+- **Escape in the ATH Menu** - it goes back one page now, like B, and only closes the menu from its first page.
+- **Roomier Quick Edit** - it has the width of the whole list now, so the sliders are easy to hit, and the card beside it says what the row under your pointer does.
+- **Clearer medal settings** - the settings of Medals and Live Ranking in the HUD Editor have plain names, like Consolation to Target or Yours and Next One.
+- **Hold to start a duel** - Start Duel in the duel lobby is held now, like every other start.
+- **Continue ends the pause** - as the host of a multiplayer hunt, Continue in the pause menu lets the clock run again.
+- **Mouse pointer** - it stays while any screen of ATH is open, also with Where Is My Cursor.
+- **Finish screen** - a clean panel in ATH's own look instead of the game's big letters: your medal, your time among the target and the medal under it with the fastest on top, and which key comes next. With the consolation medal already taken it says so, and which medal is still missing. When the hunt is over the same panel says so, instead of the red text at the bottom.
+- **Stopwatch with Any Time** - where any finish earns the Consolation Skip, like in Sightreading, the row under the Stopwatch says Any Time instead of a huge number.
+- **Selected button** - in the race results and the pause menu a soft ring shows which button the controller is on, and its words no longer blink away.
+- **Medals window** - medals your hunt does not need no longer have a dark square behind them, and without a time of your own the dashes stand right under the digits.
+- **Level Summary of a lobby** - it shows the hunt's clock now, with the time lost to skips and the time gained beside it, like in singleplayer.
+- **A hunt closes by itself** - once it is over, the Hunt Bar counts down a minute and then the hunt ends on its own. Your recap stays open. Duels are not affected.
+- **Softer overtime** - a low gong and a slow, dark war horn start overtime instead of the air horn.
+- **Heartbeat in overtime** - a heart beats while overtime runs, faster and louder the less is left. It has its own volume in the sound settings.
+- **Silent start lights** - while the last ten seconds beep, the start lights make no sound, so you always know which one you hear.
+- **Stretch the Stopwatch** - in the HUD Editor, pull the Stopwatch by an edge or a corner to make it wider or taller.
+- **Fewer settings** - Count Manual Levels and Hide Server Message are gone: both are always on now.
+- **Digital clocks** - they have a dot before the milliseconds.
 - **Cards in the recap** - after a Roguelike hunt the recap shows every card you picked and after which level, in the History too.
-- **Compact Hunt Bar** - turn on Compact While Driving in the HUD Editor and the Hunt Bar is only the clock while you drive. The rest comes back when you respawn, reach the finish or move the mouse.
+- **Compact Hunt Bar** - turn on Compact While Driving in the HUD Editor and the Hunt Bar is only the clock, the progress bar and the gamemode's code while you drive. The rest comes back when you respawn, reach the finish or move the mouse.
 - **Lobby tab** - the Players tab in Create Gamemode is called Lobby now.
 - **Trophies on playlists** - 17 more trophies count in a Playlist Hunt now, like NEVER GIVE UP and DAREDEVIL.
 - **Eligible Trophies** - the cards of all gamemodes and the Start window show which trophies the hunt can earn, and which you already have.

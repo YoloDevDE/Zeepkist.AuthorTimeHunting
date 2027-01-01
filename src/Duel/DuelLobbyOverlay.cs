@@ -241,8 +241,16 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 		UiText.Draw(gui, guest.Line.Name, guest.Line.Color, name, UiText.Fit(gui, guest.Line.Name, size, name.W * 0.95f), 0f);
 		UiText.Draw(gui, WordsOf(state), ColorOf(state), says, UiText.Fit(gui, WordsOf(state), size, says.W * 0.95f), 0f);
 
-		if (state != DuelGuestState.Ready || !UiWidgets.IconButton(gui, button.WithPadding(row.H * 0.06f), UiIcon.Play,
-			    "Start Duel", Color.Style.Action.Resume, !starting))
+		if (state != DuelGuestState.Ready)
+		{
+			return;
+		}
+
+		ImRect start = button.WithPadding(row.H * 0.06f);
+
+		if (!UiHold.Button(gui, start, "Hold Start Duel to start it", UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, start, UiIcon.Play, "Start Duel", Color.Style.Action.Resume, !starting))
+		    || starting)
 		{
 			return;
 		}

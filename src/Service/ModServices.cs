@@ -53,6 +53,8 @@ public class ModServices
 	/// <summary>While an ATH screen has the controller, the spectator camera stays where it is.</summary>
 	private readonly IDisposable _spectateOff;
 
+	private readonly ControllerLock _controllerLock;
+
 	private readonly MenuPointer _menuPointer;
 
 	private RandomLevelService _preparedLevels;
@@ -62,6 +64,7 @@ public class ModServices
 		Playlist = new PlaylistService(WorkshopDownloads, ServerReplies);
 		Medals = new MedalArt(WorldRecordMedal);
 		RaceTime = new RaceTimeDisplay(Sounds, WorldRecordMedal);
+		FinishPanel = new FinishPanel(this);
 		Toolbar = new AthToolbar(this);
 		UiSwitch = new UiSwitch(this);
 		Health = new HealthService(GraphQL);
@@ -73,7 +76,8 @@ public class ModServices
 		Loading = new LoadingOverlay(Thumbnail, MenuBackground, Medals, PauseMenuPicture);
 		Recovery = new RecoveryOverlay(MenuBackground);
 		Menu = new AthMenu(MenuBackground, MenuPattern, Results);
-		_menuPointer = new MenuPointer(Menu);
+		_menuPointer = new MenuPointer(this);
+		_controllerLock = new ControllerLock();
 		Watch = new CommunityWatch(GameState);
 		Votes = new LobbyVotes();
 		Link = new HuntLink(Watch);
@@ -83,20 +87,22 @@ public class ModServices
 		DuelWait = new DuelWaitOverlay(Duel);
 		DuelLobby = new DuelLobbyOverlay(Duel);
 		DuelRecap = new DuelRecapOverlay(Medals, Recap);
-		LobbyRecap = new LobbyRecapOverlay(Medals, Recap);
 		Finishes = new FinishWatch(Watch);
 		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Snipes, Medals);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
 		AnimationTest = new AnimationTestWindow(this);
+		HuntDebug = new HuntDebugWindow(this);
 		FrameCost = new FrameCost([
-			QuickEditPicker, HuntHotkeys, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate, AnimationTest,
+			QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate,
+			AnimationTest,
 			HudToolbar,
 			LevelSummary,
-			DuelLobby, DuelWait, DuelRecap, LobbyRecap,
+			DuelLobby, DuelWait, DuelRecap,
 			Recap,
 			CardPick, Break, PauseRules, Menu,
-			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Overhaul, DevOverlay, TrophyDebug
+			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Overhaul, DevOverlay, TrophyDebug,
+			NetworkLog, HuntDebug
 		]);
 		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
@@ -120,6 +126,12 @@ public class ModServices
 
 	/// <summary>The numbers behind one trophy, for Devmode.</summary>
 	public TrophyDebugWindow TrophyDebug { get; } = new();
+
+	/// <summary>Changes the running hunt, for Devmode.</summary>
+	public HuntDebugWindow HuntDebug { get; }
+
+	/// <summary>Everything ATH sends and gets, for Devmode.</summary>
+	public NetworkLogWindow NetworkLog { get; } = new();
 
 	public GamemodeRegistry Gamemodes { get; } = new();
 
@@ -229,9 +241,6 @@ public class ModServices
 	/// <summary>The recap over the race once a run is over. <see cref="Results" /> is its full version in the menu.</summary>
 	public RecapOverlay Recap { get; }
 
-	/// <summary>The recap of the whole lobby after a multiplayer hunt, which leads to <see cref="Recap" />.</summary>
-	public LobbyRecapOverlay LobbyRecap { get; }
-
 	/// <summary>What a paused run shows instead of the race.</summary>
 	public BreakMenu Break { get; } = new();
 
@@ -258,8 +267,7 @@ public class ModServices
 	public bool KeepsPauseMenuShut =>
 		!UiSwitch.Hidden && (Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible
 		                     || Overhaul.Visible || CardPick.Visible || DuelPanel.OwnsController
-		                     || DuelLobby.Visible || DuelWait.Visible || DuelRecap.Visible
-		                     || LobbyRecap.Visible);
+		                     || DuelLobby.Visible || DuelWait.Visible || DuelRecap.Visible);
 
 	private bool StartWindowShown => Loading.Visible && !AdjustUi.Visible;
 
@@ -273,6 +281,9 @@ public class ModServices
 	public HudSounds Sounds { get; } = new();
 
 	public RaceTimeDisplay RaceTime { get; }
+
+	/// <summary>What a finish was worth, in the middle of the screen.</summary>
+	public FinishPanel FinishPanel { get; }
 
 	public ResultsScreen Results { get; }
 
@@ -344,6 +355,7 @@ public class ModServices
 		_spectateOff.Dispose();
 		_defaultOff.Dispose();
 		_menuPointer.Dispose();
+		_controllerLock.Dispose();
 	}
 
 	public void PublishRun(AthController run)
@@ -397,8 +409,7 @@ public class ModServices
 		}
 
 		bool prepared = settings.RandomPlaylist && settings.Pool == LevelPool.Any && settings.RejectDuplicateLevels
-		                && !settings.MixesAdventure
-		                && !settings.NeedsRecordTimes;
+		                && !settings.MixesAdventure && !settings.NeedsRecordTimes && !Developer.Developer.TestLevels;
 
 		if (!prepared)
 		{

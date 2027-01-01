@@ -347,10 +347,22 @@ public static class UiFocus
 		return true;
 	}
 
+	/// <summary>Whether right was pressed on the widget registered last, which takes the push.</summary>
+	public static bool AdvancedLast()
+	{
+		return Advanced(_last);
+	}
+
 	/// <summary>Whether A is held down this frame on the widget registered last, the one just drawn.</summary>
 	public static bool HoldingLast()
 	{
-		return _drawing && Active && _acceptHeld && _last != 0 && _last == _focused;
+		return _acceptHeld && OnLast();
+	}
+
+	/// <summary>Whether the focus is on the widget registered last.</summary>
+	public static bool OnLast()
+	{
+		return _drawing && Active && _last != 0 && _last == _focused;
 	}
 
 	/// <summary>

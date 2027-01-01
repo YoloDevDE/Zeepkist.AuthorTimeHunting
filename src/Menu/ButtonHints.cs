@@ -32,7 +32,7 @@ public static class ButtonHints
 	/// <summary>
 	///     The hints for the screen as it stands: Navigate once there is more than one button, Scroll while the page
 	///     holds more than it shows, every hotkey a widget listens to (see <see cref="UiFocus.Listen" />), Select once
-	///     there is a button, Change while the focus sits on a value.
+	///     there is a button, or what to hold on one that has to be held, Change while the focus sits on a value.
 	///     <paramref name="back" /> is the word for B and Backspace, null where there is no way back;
 	///     <paramref name="close" /> the word for Escape, and for B where there is no way back, null where nothing
 	///     closes. Call inside the window, after its buttons. Drawn over the whole screen, so a small window can show
@@ -50,6 +50,12 @@ public static class ButtonHints
 			return;
 		}
 
+		DrawOverScreen(gui, screen, hints);
+	}
+
+	/// <summary>The bar at the bottom of the screen, also from inside a small window.</summary>
+	private static void DrawOverScreen(ImGui gui, ImRect screen, List<(Texture2D[] Icons, string Word)> hints)
+	{
 		gui.Canvas.PushNoClipRect();
 		gui.Canvas.PushNoRectMask();
 
@@ -62,6 +68,18 @@ public static class ButtonHints
 			gui.Canvas.PopRectMask();
 			gui.Canvas.PopClipRect();
 		}
+	}
+
+	/// <summary>
+	///     The hints of a window that only the mouse uses: a press, or what to hold on the button under the pointer, and
+	///     <paramref name="more" />. Call it inside the window, after its buttons.
+	/// </summary>
+	public static void DrawMouse(ImGui gui, params (Texture2D Icon, string Word)[] more)
+	{
+		List<(Texture2D[] Icons, string Word)> hints = [([Plugin.Instance.Services.Prompts.Click], Press())];
+
+		hints.AddRange(more.Select(hint => ((Texture2D[])[hint.Icon], hint.Word)));
+		DrawOverScreen(gui, UiScreen.Full(gui), hints);
 	}
 
 	/// <summary>
@@ -113,7 +131,7 @@ public static class ButtonHints
 
 		if (UiFocus.Choices > 0)
 		{
-			hints.Add(([art.A], "Select"));
+			hints.Add(([art.A], Press()));
 		}
 
 		if (UiFocus.OnValue)
@@ -129,6 +147,12 @@ public static class ButtonHints
 		}
 
 		return hints;
+	}
+
+	/// <summary>What a press does on the widget under the pointer or the focus.</summary>
+	private static string Press()
+	{
+		return UiHold.Pointed ?? "Select";
 	}
 
 	/// <summary>What B does: it lets go of what A holds before it goes back.</summary>
@@ -149,7 +173,7 @@ public static class ButtonHints
 
 		if (UiFocus.Choices > 0)
 		{
-			hints.Add(([art.Click], "Select"));
+			hints.Add(([art.Click], Press()));
 		}
 
 		if (scrolls)
@@ -162,6 +186,12 @@ public static class ButtonHints
 		if (UiFocus.OnValue)
 		{
 			hints.Add(([art.Arrows], "Change"));
+		}
+
+		if (back != null && back == close)
+		{
+			hints.Add(([art.Escape, art.Backspace], back));
+			return hints;
 		}
 
 		if (back != null)

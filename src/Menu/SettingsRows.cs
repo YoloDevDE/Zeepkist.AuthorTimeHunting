@@ -3,6 +3,7 @@ using AuthorTimeHunting.Developer;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Sound;
+using AuthorTimeHunting.Trophies;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using BepInEx.Configuration;
@@ -21,6 +22,12 @@ public static class SettingsRows
 	public const string EnabledLabel = "Author Time Hunting";
 
 	private const int _voteStep = 5;
+
+	private static readonly TrophyAnimation[] _trophyAnimations =
+	[
+		TrophyAnimation.Always, TrophyAnimation.WhenOneIsNew, TrophyAnimation.OnlyNew, TrophyAnimation.NewOrEpic,
+		TrophyAnimation.OnlyEpic, TrophyAnimation.Never
+	];
 
 	private static readonly AutoskipMode[] _autoskips =
 		[AutoskipMode.OnRespawn, AutoskipMode.OnSuccess, AutoskipMode.Disabled];
@@ -55,6 +62,18 @@ public static class SettingsRows
 				DrawGeneral(gui, config);
 				return;
 		}
+	}
+
+	private static string TrophyAnimationName(TrophyAnimation animation)
+	{
+		return animation switch
+		{
+			TrophyAnimation.WhenOneIsNew => "When One Is New",
+			TrophyAnimation.OnlyNew => "Only New Ones",
+			TrophyAnimation.NewOrEpic => "New or Epic+",
+			TrophyAnimation.OnlyEpic => "Only Epic+",
+			_ => animation.ToString()
+		};
 	}
 
 	public static string AutoskipName(AutoskipMode mode)
@@ -111,7 +130,13 @@ public static class SettingsRows
 				_pauseMenuButtons, PauseMenuButtonName, config.PauseMenuButton.Description.Description));
 		Switch(gui, "Show Hunt Buttons", config.PauseMenuHuntButtons);
 
+		UiFields.Group(gui, "MAIN MENU");
+		Switch(gui, "ATH Button on Play Game", config.ShowPlayMenuButton);
+
 		UiFields.Group(gui, "RECAP");
+		UiFields.Resettable(gui, [config.TrophyAnimation],
+			() => config.TrophyAnimation.Value = UiFields.Dropdown(gui, "Trophy Animation", config.TrophyAnimation.Value,
+				_trophyAnimations, TrophyAnimationName, config.TrophyAnimation.Description.Description));
 		Switch(gui, "Skip to Recap Button", config.RecapSkip);
 		Switch(gui, "Next Tier Button", config.RecapNextTier);
 
@@ -159,6 +184,7 @@ public static class SettingsRows
 			() => config.LogLevel.Value = UiFields.Dropdown(gui, "Log Level", config.LogLevel.Value, _logLevels,
 				level => level.ToString(), config.LogLevel.Description.Description));
 		Switch(gui, "Debug Whispers", config.DebugWhispers);
+		DevModeSettings.DrawTesting(gui);
 		DevModeSettings.Draw(gui);
 		UiFields.Group(gui, "BACKEND   do not touch unless you know what you are doing");
 		UiFields.Resettable(gui, [config.GraphQlUrl], () => UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl));

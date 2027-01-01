@@ -180,7 +180,7 @@ public class AthMenu : IZeepGUIDrawer
 
 		if (Input.GetKeyDown(KeyCode.Escape))
 		{
-			Escape();
+			StepBack();
 
 			return;
 		}
@@ -249,16 +249,6 @@ public class AthMenu : IZeepGUIDrawer
 		Enter();
 	}
 
-	/// <summary>Closes the question about an unsaved gamemode while it is asked, else the menu.</summary>
-	private void Escape()
-	{
-		if (_play.Dismiss())
-		{
-			return;
-		}
-
-		Close();
-	}
 
 	/// <summary>Closes the menu, once an unsaved gamemode is dealt with.</summary>
 	private void Close()
@@ -354,7 +344,7 @@ public class AthMenu : IZeepGUIDrawer
 			PlayerBar.Draw(gui, Bar(gui, screen), true);
 			UiScroll.Wheel(gui, screen);
 			UiScroll.Stick(gui);
-			ButtonHints.Draw(gui, screen, _entered ? "Back" : null, "Close");
+			ButtonHints.Draw(gui, screen, _entered ? "Back" : null, _entered ? "Back" : "Close");
 		}
 		finally
 		{
@@ -363,10 +353,7 @@ public class AthMenu : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>
-	///     B: steps back a column on the Play page or in the recap, else out of the page to its row on the rail, and
-	///     from the rail closes the menu.
-	/// </summary>
+	/// <summary>B steps back, like Escape.</summary>
 	private void Cancel(ImGui gui, ImRect screen)
 	{
 		LeaveByRail(gui, screen);
@@ -376,6 +363,15 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
+		StepBack();
+	}
+
+	/// <summary>
+	///     A column back on the Play page or in the recap, else out of the page to its row on the rail, and from the rail out
+	///     of the menu.
+	/// </summary>
+	private void StepBack()
+	{
 		if (_page == AthMenuPage.Play && _play.StepBack())
 		{
 			return;
@@ -1071,7 +1067,7 @@ public class AthMenu : IZeepGUIDrawer
 	private void StartPicked()
 	{
 		Visible = false;
-		_play.Start();
+		PlayPage.Start();
 	}
 
 	private void DrawHistory(ImGui gui)

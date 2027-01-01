@@ -56,6 +56,17 @@ public class FinishWatch : IDisposable
 		return _runs.TryGetValue(player.SteamID, out GhostRun run) && run.Finished;
 	}
 
+	/// <summary>How long the player has been on the attempt they are driving, 0 in its countdown. Null while they drive none.</summary>
+	public float? RunTimeOf(ZeepkistNetworkPlayer player)
+	{
+		if (player.Zeepkist == null || player.Zeepkist.isDead || player.Zeepkist.isPhotoMode || HasFinished(player))
+		{
+			return null;
+		}
+
+		return player.IsLocal ? Mathf.Max(0f, (float)GameStateObserver.RunTime) : player.Zeepkist.displayRuntime;
+	}
+
 	/// <summary>How often the player finished the level being raced, as far as this player saw.</summary>
 	public int CountOf(ulong steamId)
 	{

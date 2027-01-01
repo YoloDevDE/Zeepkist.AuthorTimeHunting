@@ -1,16 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Util;
+using ZeepkistClient;
 using ZeepSDK.Level;
 
 namespace AuthorTimeHunting.Community.States;
 
 /// <summary>
 ///     The lobby races a level. Every new time under the target is a medal; the level advance the host picked
-///     decides when the next level comes. The clock running out ends the hunt - with overtime only once the
-///     target's time has passed again, or the team takes it.
+///     decides when the next level comes. The clock running out ends the hunt - with overtime only once nobody can
+///     take the target on the attempt they are on anymore, or somebody does.
 /// </summary>
 public class StateCommunityRacing(CommunityController controller) : CommunityState(controller)
 {
@@ -71,7 +73,7 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 			return;
 		}
 
-		if (Ctx.WasPlayed(loaded.UID) || !Plugin.Instance.MyConfig.CountManualLevels.Value)
+		if (Ctx.WasPlayed(loaded.UID))
 		{
 			Logger.LogInfo($"StateCommunityRacing: The lobby is on '{loaded.Name}', moving it on to the next level.");
 			Community.LeaveLevel();
@@ -112,8 +114,8 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 	}
 
 	/// <summary>
-	///     With overtime on, the hunt holds past the clock for the time of one more run at the target. A medal taken in
-	///     overtime is the hunt's last.
+	///     With overtime on, the hunt holds past the clock until the youngest attempt has had the target's time. A medal
+	///     taken in overtime is the hunt's last.
 	/// </summary>
 	private bool HoldsOvertime()
 	{
@@ -122,15 +124,26 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 			return false;
 		}
 
-		if (Ctx.Overtime)
+		if (Ctx.IsEnding)
 		{
-			return !Ctx.IsOvertimeOver;
+			return !Ctx.HasEnded;
 		}
 
-		Ctx.StartOvertime();
-		Community.Broadcast.OvertimeStarted();
+		Ctx.StartOvertime(RunTimes());
+
+		if (Ctx.Overtime)
+		{
+			Community.Broadcast.OvertimeStarted();
+		}
 
 		return true;
+	}
+
+	/// <summary>How long everyone whose times count has been on the attempt they are driving.</summary>
+	private List<float> RunTimes()
+	{
+		return ZeepkistNetwork.PlayerList.Where(player => Ctx.Counts(player.SteamID))
+			.Select(Community.Services.Finishes.RunTimeOf).OfType<float>().ToList();
 	}
 
 	private bool ShouldAdvance()

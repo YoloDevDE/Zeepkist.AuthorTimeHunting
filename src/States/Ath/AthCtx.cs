@@ -24,6 +24,9 @@ public class AthCtx
 	/// <summary>How many seconds before the end the clock beeps once a second.</summary>
 	private const int _countdownSeconds = 10;
 
+	/// <summary>How long a hunt that is over stays on the HUD before it closes by itself, in seconds.</summary>
+	private const int _closingSeconds = 60;
+
 	/// <summary>Half time sounds once a run, even if a time bonus lifts the clock back over the half.</summary>
 	private bool _halfTimeAnnounced;
 
@@ -32,6 +35,9 @@ public class AthCtx
 
 	/// <summary>The whole second of the last countdown beep, so each one sounds once.</summary>
 	private int _lastCountdownSecond = int.MaxValue;
+
+	/// <summary>When the hunt, which is over, closes by itself. Null before, and in a duel, which goes back to its lobby.</summary>
+	private DateTime? _closesAt;
 
 	/// <summary>When the break on now started.</summary>
 	private DateTime _pausedAt;
@@ -56,6 +62,8 @@ public class AthCtx
 	{
 		AvaiableFreeSkips = saved.FreeSkips;
 		Invalid = saved.Invalid;
+		Cheated = saved.Cheated;
+		ClockShiftMs = saved.ClockShiftMs;
 		Cards.Restore(saved);
 		Levels.AddRange(saved.Levels.Select(level => new Level(level, Settings.TiesCount)));
 		ResumedLevel = saved.Unfinished == null ? null : new Level(saved.Unfinished, Settings.TiesCount);
@@ -80,6 +88,9 @@ public class AthCtx
 	public LevelClock LevelClock { get; private set; }
 
 	public int Duration { get; }
+
+	/// <summary>How far Devmode moved the clock, in milliseconds. It is neither time gained nor lost.</summary>
+	public int ClockShiftMs { get; private set; }
 
 	/// <summary>Whether ATH draws the hunt's levels by now: always on random ones, else once the playlist is through.</summary>
 	public bool DrawsLevels { get; set; }
@@ -127,6 +138,31 @@ public class AthCtx
 
 	/// <summary>The clock ran out mid-attempt. The attempt still counts; a respawn ends the run.</summary>
 	public bool Overtime { get; set; }
+
+	/// <summary>
+	///     What overtime has left: the target's time less the attempt's. Null without an attempt in overtime, and on a level
+	///     any finish takes.
+	/// </summary>
+	public TimeSpan? OvertimeLeft
+	{
+		get
+		{
+			if (!Overtime || IsOver || CurrentLevel == null || !CurrentLevel.IsTiming || CurrentLevel.HasNoTarget
+			    || CurrentLevel.TargetTime >= TimeFormatter.NoLimit)
+			{
+				return null;
+			}
+
+			double driven = Math.Max(0d, GameStateObserver.RunTime);
+
+			return TimeSpan.FromSeconds(Math.Max(0d, CurrentLevel.TargetTime - driven));
+		}
+	}
+
+	/// <summary>How long the hunt that is over stays, or null while it does not close by itself.</summary>
+	public TimeSpan? ClosesIn => _closesAt == null ? null : _closesAt.Value - DateTime.UtcNow;
+
+	public bool IsClosed => ClosesIn <= TimeSpan.Zero;
 
 	/// <summary>The duel is lost, and the player still has the level they are on: its target counts for their own hunt.</summary>
 	public bool DuelLost { get; set; }
@@ -185,9 +221,9 @@ public class AthCtx
 	/// </summary>
 	public bool HasReachedEnd =>
 		EndedEarly || DuelLost
-		|| (Settings.LifeCount > 0 && LivesLeft == 0)
-		|| (Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets)
-		|| (Settings.EndLevels > 0 && Levels.Count(CountsForEnd) >= Settings.EndLevels);
+		           || (Settings.LifeCount > 0 && LivesLeft == 0)
+		           || (Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets)
+		           || (Settings.EndLevels > 0 && Levels.Count(CountsForEnd) >= Settings.EndLevels);
 
 	/// <summary>
 	///     Whether the level's last attempt has begun, by number or by time: the next respawn loses the level. A lost duel has
@@ -241,7 +277,7 @@ public class AthCtx
 
 	public TimeSpan GetRemainingTime()
 	{
-		return TimeSpan.FromMilliseconds(Duration + GetAccumulatedTimeBonus() -
+		return TimeSpan.FromMilliseconds(GetBudget() -
 		                                 (GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime()));
 	}
 
@@ -264,14 +300,34 @@ public class AthCtx
 
 	public TimeSpan GetRemainingTimeWithoutPunishments()
 	{
-		return TimeSpan.FromMilliseconds(Duration + GetAccumulatedTimeBonus() -
+		return TimeSpan.FromMilliseconds(GetBudget() -
 		                                 GetTotalLevelPlayDuration().TotalMilliseconds);
 	}
 
 	/// <summary>The clock's whole budget: the start time plus every time bonus. Spent and left add up to it.</summary>
 	public int GetBudget()
 	{
-		return Duration + GetAccumulatedTimeBonus();
+		return Duration + GetAccumulatedTimeBonus() + ClockShiftMs;
+	}
+
+	/// <summary>
+	///     Sets the clock on the Hunt Bar for Devmode, and the hunt goes on from there by itself: what lies ahead of the clock
+	///     now comes, also a second time, and what it was moved past does not.
+	/// </summary>
+	public void SetClock(TimeSpan left)
+	{
+		if (CountsLevelDown)
+		{
+			CurrentLevel.Refund(left - LevelClock.Left);
+			LevelClock = new LevelClock(CurrentLevel, LevelRules.LevelLimitMinutes);
+			return;
+		}
+
+		ClockShiftMs += (int)(left - GetRemainingTime()).TotalMilliseconds;
+		_halfTimeAnnounced = left.TotalMilliseconds <= Duration / 2d;
+		_previousTimeRunningLowState = IsTimeRunningLow;
+		_previousTimeAfterSkipRunningLowState = IsTimeAfterSkipRunningLow;
+		_lastCountdownSecond = int.MaxValue;
 	}
 
 	/// <summary>What a level did to the clock: a broken level's time back, a bonus, a penalty skip's cost.</summary>
@@ -307,6 +363,17 @@ public class AthCtx
 	public bool HasTaken(string levelUid)
 	{
 		return Levels.Any(level => level.TargetAcquired && level.LevelUid == levelUid);
+	}
+
+	/// <summary>The hunt is over: from now on it closes by itself. A duel does not.</summary>
+	public void StartClosing()
+	{
+		if (Settings.Duel)
+		{
+			return;
+		}
+
+		_closesAt = DateTime.UtcNow.AddSeconds(_closingSeconds);
 	}
 
 	public bool IsTimeOver()

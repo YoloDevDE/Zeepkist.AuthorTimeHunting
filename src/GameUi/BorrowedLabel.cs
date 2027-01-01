@@ -9,8 +9,6 @@ public class BorrowedLabel
 
 	private string _replaced;
 
-	private TMP_FontAsset _replacedFont;
-
 	private TMP_SpriteAsset _replacedSprites;
 
 	/// <summary>The last thing written here, so giving back can tell ATH's text from the game's.</summary>
@@ -32,18 +30,6 @@ public class BorrowedLabel
 		_label = label;
 		_replaced = label.text;
 		_replacedSprites = label.spriteAsset;
-		_replacedFont = label.font;
-	}
-
-	/// <summary>Draws the label in <paramref name="font" /> until it is given back. Null leaves the game's font.</summary>
-	public void UseFont(TMP_FontAsset font)
-	{
-		if (_label == null || font == null || _label.font == font)
-		{
-			return;
-		}
-
-		_label.font = font;
 	}
 
 	/// <summary>
@@ -75,12 +61,10 @@ public class BorrowedLabel
 		}
 
 		_label.spriteAsset = _replacedSprites;
-		_label.font = _replacedFont;
 
 		_label = null;
 		_replaced = null;
 		_replacedSprites = null;
-		_replacedFont = null;
 		_written = null;
 	}
 }

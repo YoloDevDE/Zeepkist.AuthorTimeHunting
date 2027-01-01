@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using AuthorTimeHunting.Link;
 using AuthorTimeHunting.Util;
 using Steamworks;
 using Steamworks.Data;
@@ -41,6 +42,7 @@ public class DuelSocket : SocketManager
 	{
 		base.OnConnected(connection, info);
 		_callers[connection] = info.Identity.SteamId;
+		LinkTraffic.Open(connection, info.Identity.SteamId, "Duel");
 		Logger.LogInfo($"DuelSocket: {info.Identity.SteamId} is connected.");
 	}
 
@@ -48,6 +50,7 @@ public class DuelSocket : SocketManager
 	{
 		base.OnDisconnected(connection, info);
 		_callers.Remove(connection);
+		LinkTraffic.Shut(connection);
 		_hangUps.Add(new DuelHangUp(info.Identity.SteamId, (DuelEnd)(int)info.EndReason));
 		Logger.LogInfo($"DuelSocket: {info.Identity.SteamId} is disconnected ({(int)info.EndReason}).");
 	}
@@ -63,7 +66,10 @@ public class DuelSocket : SocketManager
 		byte[] bytes = new byte[size];
 
 		Marshal.Copy(data, bytes, 0, size);
-		_letters.Add(new DuelLetter(from, Encoding.UTF8.GetString(bytes)));
+		string text = Encoding.UTF8.GetString(bytes);
+
+		LinkTraffic.Received(connection, text);
+		_letters.Add(new DuelLetter(from, text));
 	}
 
 	/// <summary>Every message since the last call, oldest first.</summary>
@@ -92,6 +98,7 @@ public class DuelSocket : SocketManager
 		{
 			_callers.Remove(connection);
 			Connected.Remove(connection);
+			LinkTraffic.Shut(connection);
 			connection.Close(true, (int)reason, reason.ToString());
 		}
 	}
@@ -101,6 +108,7 @@ public class DuelSocket : SocketManager
 	{
 		foreach (Connection connection in Connected.Concat(Connecting).ToList())
 		{
+			LinkTraffic.Shut(connection);
 			connection.Close();
 		}
 

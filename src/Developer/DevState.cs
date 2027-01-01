@@ -1,6 +1,6 @@
 namespace AuthorTimeHunting.Developer;
 
-/// <summary>What Devmode keeps between starts: whether it is on, and whether ATH plays a fresh profile.</summary>
+/// <summary>What Devmode and the test builds keep between starts.</summary>
 public class DevState
 {
 	public bool DevMode { get; set; }
@@ -10,4 +10,10 @@ public class DevState
 	///     real ones stay untouched.
 	/// </summary>
 	public bool FreshProfile { get; set; }
+
+	/// <summary>Hunt Debug is there, folded after a start.</summary>
+	public bool ShowHuntDebug { get; set; }
+
+	/// <summary>The game ignores every controller.</summary>
+	public bool LockControls { get; set; }
 }

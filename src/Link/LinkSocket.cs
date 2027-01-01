@@ -32,6 +32,7 @@ public class LinkSocket : SocketManager
 	{
 		base.OnConnected(connection, info);
 		Newcomers.Add(connection);
+		LinkTraffic.Open(connection, info.Identity.SteamId, "Hunt");
 		Logger.LogInfo($"LinkSocket: {info.Identity.SteamId} is connected directly, {Connected.Count} in all.");
 	}
 
@@ -39,6 +40,7 @@ public class LinkSocket : SocketManager
 	{
 		base.OnDisconnected(connection, info);
 		Newcomers.Remove(connection);
+		LinkTraffic.Shut(connection);
 		Logger.LogInfo($"LinkSocket: {info.Identity.SteamId} is disconnected ({info.EndReason}), {Connected.Count} left.");
 	}
 
@@ -47,6 +49,7 @@ public class LinkSocket : SocketManager
 	{
 		foreach (Connection connection in Connected.Concat(Connecting).ToList())
 		{
+			LinkTraffic.Shut(connection);
 			connection.Close();
 		}
 

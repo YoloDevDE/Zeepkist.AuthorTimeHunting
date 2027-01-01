@@ -8,8 +8,8 @@ namespace AuthorTimeHunting.RunBar;
 
 /// <summary>
 ///     The short message in the Hunt Bar's <see cref="MessageDrawer" />, like "HALF TIME". A new one takes the place
-///     of the last; without one, an open snipe window counts down there. Without a Hunt Bar on screen a message comes
-///     as a toast.
+///     of the last; without one, an open snipe window counts down there, or a lobby's overtime says so. Without a Hunt
+///     Bar on screen a message comes as a toast.
 /// </summary>
 public static class RunMessage
 {
@@ -30,7 +30,7 @@ public static class RunMessage
 
 	private static Color32 _colour;
 
-	/// <summary>What is on the drawer: the message or the snipe window, and the last of them while it slides back in.</summary>
+	/// <summary>What is on the drawer: the message or the line that stands there, and the last of them while it slides back in.</summary>
 	public static string Line { get; private set; } = "";
 
 	public static Color32 LineColour { get; private set; }
@@ -96,14 +96,14 @@ public static class RunMessage
 	}
 
 	/// <summary>
-	///     Called once a frame by the bar that draws it, with the time left in an open <paramref name="snipe" /> window
-	///     or null. Under the Level Summary the message waits.
+	///     Called once a frame by the bar that draws it, with the line that is <paramref name="standing" /> there without a
+	///     message, or null, and its <paramref name="colour" />. Under the Level Summary the message waits.
 	/// </summary>
-	public static void Tick(string snipe)
+	public static void Tick(string standing, Color32 colour)
 	{
-		bool wanted = Shown || snipe != null;
+		bool wanted = Shown || standing != null;
 
-		PickLine(snipe);
+		PickLine(standing, colour);
 		_slide = Mathf.MoveTowards(_slide, wanted ? 1f : 0f, Time.unscaledDeltaTime / _slideSeconds);
 
 		if (Plugin.Instance.Services.LevelSummary.Visible)
@@ -119,8 +119,8 @@ public static class RunMessage
 		_left = 0f;
 	}
 
-	/// <summary>The message while one shows, else the snipe window. Without either, the last one stays.</summary>
-	private static void PickLine(string snipe)
+	/// <summary>The message while one shows, else the standing line. Without either, the last one stays.</summary>
+	private static void PickLine(string standing, Color32 colour)
 	{
 		if (Shown)
 		{
@@ -129,13 +129,13 @@ public static class RunMessage
 			return;
 		}
 
-		if (snipe == null)
+		if (standing == null)
 		{
 			return;
 		}
 
-		Line = $"SNIPE {snipe}";
-		LineColour = Color.Style.Status.Alert;
+		Line = standing;
+		LineColour = colour;
 	}
 
 	/// <summary>Short enough for the clock's digits.</summary>

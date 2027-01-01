@@ -164,6 +164,7 @@ public class PauseMenuButtons
 		_links?.Restore();
 		_athPanel?.Destroy();
 		_huntPanel?.Destroy();
+		SelectedMark.Remove(_menu);
 		_links = null;
 		_athPanel = null;
 		_huntPanel = null;
@@ -207,6 +208,11 @@ public class PauseMenuButtons
 		_athPanel.Fit(_panelRows);
 		_huntPanel.Fit(_panelRows);
 		ClearLabels([_skip, _broken, _autoskip, _athMenu, _moveHud]);
+
+		foreach (GenericButton button in menu.GetComponentsInChildren<GenericButton>(true))
+		{
+			SelectedMark.Add(button);
+		}
 	}
 
 	/// <summary>

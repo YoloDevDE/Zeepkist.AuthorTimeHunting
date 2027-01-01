@@ -13,7 +13,7 @@ namespace AuthorTimeHunting.RunBar;
 ///     The Hunt Bar's Horizontal layout: one band along the screen's top or bottom edge, the timeline along its edge, and
 ///     on it the medals, the clock, Skip and Broken side by side, the clock in the middle. Under the clock, away from
 ///     the edge, a tab holds the rule code, and the Hunt Controls slide out in it; a message slides out over it, and the votes
-///     to skip under Skip. Compact, everything but the clock is tucked away into it.
+///     to skip under Skip. Compact, only the clock, the timeline and the rule code are left.
 /// </summary>
 public class RunBarRow
 {
@@ -45,20 +45,20 @@ public class RunBarRow
 	/// <summary>How much room the band takes with the tab all the way out, so nothing has to move when it comes.</summary>
 	public static Vector2 Footprint(ImGui gui, RunHudView view)
 	{
-		return new Vector2(BodyWidth(gui, view, 1f), BodyHeight(gui, 1f) + TabSize(gui, view, 1f, 1f).y);
+		return new Vector2(BodyWidth(gui, view, 1f), BodyHeight(gui) + TabSize(gui, view, 1f).y);
 	}
 
 	/// <summary>
 	///     The band against the edge and on the side the settings pick. <paramref name="reveal" /> is how far the
-	///     controls are out, and <paramref name="open" /> how far everything but the clock is;
+	///     controls are out, and <paramref name="open" /> how far what Compact tucks away is;
 	///     <paramref name="author" /> is the author count's color, green after a new one.
 	/// </summary>
 	public void Draw(ImGui gui, IHuntRun run, RunHudView view, HudVertical vertical, HudHorizontal horizontal,
 		float reveal, float open, Color32 author)
 	{
-		float height = BodyHeight(gui, open);
+		float height = BodyHeight(gui);
 		float message = MessageDrawer.Height(gui, RunMessage.Out);
-		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal), open).y + message,
+		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).y + message,
 			MessageDrawer.Height(gui, VoteMessage.Out));
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui, view, open), height + tab, height);
 		Color32 back = RunBarBand.Back(gui);
@@ -108,7 +108,7 @@ public class RunBarRow
 		float strip = row * RunBarBand.StripRows;
 		float sections = row * RunBarBand.ClockHeightRows;
 		float end = pad + row * RunBarBand.SectionGapRows;
-		float height = BodyHeight(gui, open);
+		float height = BodyHeight(gui);
 		float width = BodyWidth(gui, view, 1f) - end * 2f;
 
 		ImRect body = new(rect.X, bottom ? rect.Y : rect.Top - height, rect.W, height);
@@ -119,17 +119,14 @@ public class RunBarRow
 		UiWarningFrame.Draw(gui, body, RunBarBand.Radius(gui), view);
 		QuickEditFrame.Draw(gui, body, RunBarBand.Radius(gui), HudTarget.RunBar);
 
-		if (open > 0f)
-		{
-			UiWidgets.Timeline(gui, new ImRect(body.X + pad, bottom ? body.Y + pad : body.Top - pad - strip * open,
-				body.W - pad * 2f, strip * open), view.Timeline, view.Minute);
-		}
+		UiWidgets.Timeline(gui, new ImRect(body.X + pad, bottom ? body.Y + pad : body.Top - pad - strip, body.W - pad * 2f,
+			strip), view.Timeline, view.Minute);
 
 		ImRect clock = DrawSections(gui, body, content, view, open, author);
-		float tab = TabSize(gui, view, UiMotion.Ease(reveal), open).x;
+		float tab = TabSize(gui, view, UiMotion.Ease(reveal)).x;
 
 		DrawMessage(gui, body, clock, tab, bottom, back);
-		DrawTab(gui, body, clock, run, view, bottom, reveal, open, back);
+		DrawTab(gui, body, clock, run, view, bottom, reveal, back);
 		DrawVotes(gui, body, clock, Mathf.Max(MessageWidth(gui, body), tab), bottom, back);
 	}
 
@@ -256,18 +253,13 @@ public class RunBarRow
 	///     controls between it and the band as far as they are out.
 	/// </summary>
 	private static void DrawTab(ImGui gui, ImRect body, ImRect clock, IHuntRun run, RunHudView view, bool bottom,
-		float reveal, float open, Color32 back)
+		float reveal, Color32 back)
 	{
-		if (open <= 0f)
-		{
-			return;
-		}
-
 		float ease = UiMotion.Ease(reveal);
 		float radius = RunBarBand.Radius(gui);
 		float code = CodeSize(gui, view, ease).y;
 		float message = MessageDrawer.Height(gui, RunMessage.Out);
-		Vector2 size = TabSize(gui, view, ease, open);
+		Vector2 size = TabSize(gui, view, ease);
 		ImRect tab = new(clock.Center.x - size.x * 0.5f, bottom ? body.Top + message : body.Y - message - size.y, size.x,
 			size.y);
 		ImRectRadius corners = bottom ? new ImRectRadius(radius, radius) : new ImRectRadius(0f, 0f, radius, radius);
@@ -319,13 +311,13 @@ public class RunBarRow
 		}
 	}
 
-	/// <summary>The tab as far as it is out. With the controls in, it is only as big as the rule code, and compact there is none.</summary>
-	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease, float open)
+	/// <summary>The tab as far as it is out. With the controls in, it is only as big as the rule code.</summary>
+	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease)
 	{
 		Vector2 controls = RunBarBand.ControlsSize(gui) * ease;
 		Vector2 code = CodeSize(gui, view, ease);
 
-		return new Vector2(Mathf.Max(controls.x, code.x), (controls.y + code.y) * open);
+		return new Vector2(Mathf.Max(controls.x, code.x), controls.y + code.y);
 	}
 
 	/// <summary>The rule code and the room around it, or nothing without one.</summary>
@@ -359,18 +351,24 @@ public class RunBarRow
 		return Mathf.Max(MedalsWidth(gui, view), buttons);
 	}
 
-	/// <summary>The clock, its two sides and the room around them: a hairline with its gaps on each side, a gap at each end.</summary>
+	/// <summary>
+	///     The clock, its two sides and the room around them: a hairline with its gaps on each side, a gap at each end. Compact,
+	///     only the clock and its room, but never narrower than the rule code under it.
+	/// </summary>
 	private static float BodyWidth(ImGui gui, RunHudView view, float open)
 	{
 		float row = gui.GetRowHeight();
 		float sides = SideWidth(gui, view) * 2f + row * RunBarBand.SectionGapRows * 4f;
 
-		return sides * open + row * (RunBarBand.ClockWidthRows + RunBarBand.SectionGapRows * 2f + RunBarBand.PadRows * 2f);
+		float middle = row * (RunBarBand.ClockWidthRows + RunBarBand.SectionGapRows * 2f + RunBarBand.PadRows * 2f);
+		float compact = Mathf.Max(middle, CodeSize(gui, view, 0f).x + RunBarBand.Radius(gui) * 2f);
+
+		return Mathf.Lerp(compact, middle + sides, open);
 	}
 
-	private static float BodyHeight(ImGui gui, float open)
+	private static float BodyHeight(ImGui gui)
 	{
-		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + (RunBarBand.StripRows + RunBarBand.StripGapRows) * open +
+		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + RunBarBand.StripRows + RunBarBand.StripGapRows +
 		                             RunBarBand.ClockHeightRows);
 	}
 }

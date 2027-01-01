@@ -19,6 +19,9 @@ public static class UiHold
 	/// <summary>How much of the white fill shows over the button.</summary>
 	private const byte _fillAlpha = 80;
 
+	/// <summary>What opens the words for what a hint's button does: "Hold Start Hunt" to "start it".</summary>
+	private const string _purpose = " to ";
+
 	/// <summary>The button being held, by the id taken right before it, and since when.</summary>
 	private static uint _held;
 
@@ -29,6 +32,14 @@ public static class UiHold
 
 	/// <summary>The last frame a button was held in, which tells one press from the next.</summary>
 	private static int _heldFrame;
+
+	/// <summary>The button under the pointer or the focus this frame, and the frame it was there last.</summary>
+	private static string _pointed;
+
+	private static int _pointedFrame;
+
+	/// <summary>"Hold Start Hunt" while the pointer or the focus is on such a button, else null.</summary>
+	public static string Pointed => _pointedFrame == Time.frameCount ? _pointed : null;
 
 	/// <summary>
 	///     Draws the button with <paramref name="draw" />, which returns whether it was clicked, and returns true the
@@ -55,7 +66,10 @@ public static class UiHold
 	/// </summary>
 	public static bool Track(ImGui gui, ImRect rect, uint id, bool clicked, string hint, float seconds)
 	{
-		bool mouse = Input.GetMouseButton(0) && rect.Contains(gui.Input.MousePosition);
+		bool under = rect.Contains(gui.Input.MousePosition);
+		bool mouse = Input.GetMouseButton(0) && under;
+
+		Mention(hint, UiFocus.PadInUse ? UiFocus.OnLast() : under);
 
 		if (!mouse && !UiFocus.HoldingLast())
 		{
@@ -63,6 +77,20 @@ public static class UiHold
 		}
 
 		return Hold(gui, rect, id, seconds);
+	}
+
+	/// <summary>The screen's <see cref="Menu.ButtonHints" /> say what to hold while the button is <paramref name="pointed" /> at.</summary>
+	public static void Mention(string hint, bool pointed)
+	{
+		if (!pointed || hint == null)
+		{
+			return;
+		}
+
+		int purpose = hint.IndexOf(_purpose, StringComparison.Ordinal);
+
+		_pointed = purpose < 0 ? hint : hint.Substring(0, purpose);
+		_pointedFrame = Time.frameCount;
 	}
 
 	/// <summary>A press let go before it acted says to hold it, a click as well as a short A.</summary>

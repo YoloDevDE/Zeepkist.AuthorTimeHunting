@@ -10,6 +10,7 @@ using AuthorTimeHunting.History;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.Start;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.States.Ath;
@@ -59,6 +60,9 @@ public class CommunityRun : IHuntRun
 
 	private int _freeSkipsBefore;
 
+	/// <summary>What time gains had given the hunt as the level started, or null when its host does not say.</summary>
+	private double? _gainedBefore;
+
 	/// <summary>What the hunt is called in the history.</summary>
 	private string _gamemode;
 
@@ -67,8 +71,13 @@ public class CommunityRun : IHuntRun
 	/// <summary>Half the hunt's time by the host's rules, or 0 without a clock and once half time was announced.</summary>
 	private double _halfTimeMs;
 
+	private readonly Heartbeat _heartbeat = new();
+
 	/// <summary>The whole second each countdown last beeped on, so each beep sounds once.</summary>
 	private int _lastClockBeep = int.MaxValue;
+
+	/// <summary>The quarter second of the clock's last minute that ticked last.</summary>
+	private int _lastClockTick = int.MaxValue;
 
 	/// <summary>The hunt's clock last frame. 0 before the first, so nobody who joins late hears of half time.</summary>
 	private double _lastClockMs;
@@ -87,7 +96,7 @@ public class CommunityRun : IHuntRun
 	/// <summary>The recap of the whole lobby once the hunt is over, or null.</summary>
 	private LobbyRecapView _lobby;
 
-	/// <summary>The lobby the run belongs to.</summary>
+	/// <summary>The lobby the run belongs to, or null once the player left it.</summary>
 	private string _lobbyId;
 
 	/// <summary>The last message the lobby's medals were noted from, so each is read once.</summary>
@@ -174,7 +183,7 @@ public class CommunityRun : IHuntRun
 
 		if (message == null)
 		{
-			return LevelSummaryView.FromCommunity(Ctx, null, TimeSpan.Zero, _penaltiesBefore, _freeSkipsBefore);
+			return LevelSummaryView.FromCommunity(Ctx, null, TimeSpan.Zero, _penaltiesBefore, _freeSkipsBefore, null);
 		}
 
 		TimeSpan clock = _services.Watch.Clock;
@@ -185,7 +194,8 @@ public class CommunityRun : IHuntRun
 			clock -= TimeSpan.FromMilliseconds(Ctx.CurrentLevel.PenaltyMs);
 		}
 
-		LevelSummaryView view = LevelSummaryView.FromCommunity(Ctx, message, clock, _penaltiesBefore, _freeSkipsBefore);
+		LevelSummaryView view = LevelSummaryView.FromCommunity(Ctx, message, clock, _penaltiesBefore, _freeSkipsBefore,
+			_gainedBefore);
 
 		return view?.WithLobby(Lobby(message));
 	}
@@ -214,6 +224,17 @@ public class CommunityRun : IHuntRun
 	public void TogglePause()
 	{
 		Hunt?.TogglePause();
+	}
+
+	/// <summary>Continue in the pause menu lets the lobby's clock run again, if the player hosts the hunt and paused it.</summary>
+	public void EndPause()
+	{
+		if (Hunt?.Ctx.Paused != true)
+		{
+			return;
+		}
+
+		Hunt.TogglePause();
 	}
 
 	public void ShowReport()
@@ -263,9 +284,7 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
-		_services.LevelSummary.Hide();
 		Follow(message);
-		ShowRecap();
 	}
 
 	/// <summary>What the player knows of the hunt, to run it on as its new host. Null when the last host's ATH did not say enough.</summary>
@@ -290,7 +309,7 @@ public class CommunityRun : IHuntRun
 		{
 			Rules = rules,
 			Message = message,
-			Clock = _services.Watch.Clock,
+			Clock = message.Overtime ? TimeSpan.Zero : _services.Watch.Clock,
 			Snipe = _services.Watch.Snipe,
 			NextLevel = _services.Watch.NextLevel,
 			LevelUid = message.LevelNumber == _levelNumber ? Ctx.CurrentLevel?.LevelUid : null,
@@ -407,7 +426,6 @@ public class CommunityRun : IHuntRun
 
 		if (message == null)
 		{
-			ShowMissedRecap();
 			Leave("The hunt's server message is gone");
 			SaveLeftBehind();
 			return;
@@ -426,7 +444,10 @@ public class CommunityRun : IHuntRun
 		Follow(message);
 		CatchUpLevel(message);
 		TrackAttempt();
+		CloseWhenDue();
 		BeepClock(message);
+		TickClock(message);
+		BeatHeart(message);
 		NoteHalfTime(message);
 		BeepSnipe();
 		FollowVotes(message);
@@ -450,17 +471,6 @@ public class CommunityRun : IHuntRun
 		}
 
 		GameHud.MakeRoom();
-	}
-
-	/// <summary>The host took the hunt down before the player's next respawn, which would have opened the recap.</summary>
-	private void ShowMissedRecap()
-	{
-		if (Ctx == null || !Ctx.IsOver || GameStateObserver.LobbyId != _lobbyId)
-		{
-			return;
-		}
-
-		ShowRecap();
 	}
 
 	/// <summary>
@@ -524,10 +534,10 @@ public class CommunityRun : IHuntRun
 			_halfTimeMs = 0d;
 			_names.Clear();
 			_tally = new LobbyTally();
-			_services.LobbyRecap.Hide();
+			_services.Recap.HideLobby();
 		}
 
-		Ctx = goesOn ? _left : new AthCtx(SettingsOf(message)) { LobbyMovesOn = true };
+		Ctx = goesOn ? _left : new AthCtx(SettingsOf(message)) { LobbyMovesOn = true, Cheated = Developer.Developer.TestLevels };
 		_left = null;
 		_report = null;
 		_lobby = null;
@@ -587,12 +597,13 @@ public class CommunityRun : IHuntRun
 	/// <summary>The player left the lobby: the run put aside will not go on.</summary>
 	private void SaveLeftBehind()
 	{
-		if (GameStateObserver.LobbyId == _lobbyId)
+		if (_lobbyId == null || GameStateObserver.LobbyId == _lobbyId)
 		{
 			return;
 		}
 
-		_services.LobbyRecap.Hide();
+		_lobbyId = null;
+		_services.Recap.HideLobby();
 		SaveLeft();
 	}
 
@@ -665,8 +676,10 @@ public class CommunityRun : IHuntRun
 		Ctx.IsOver = true;
 		Logger.LogInfo($"CommunityRun: The hunt is over with {message.TeamScore} for the lobby, {message.Result}.");
 		Ctx.CurrentLevel?.Stop();
+		Ctx.StartClosing();
 		GameHud.Restore();
 		Finish(message);
+		ShowRecap();
 	}
 
 	/// <summary>
@@ -1032,6 +1045,47 @@ public class CommunityRun : IHuntRun
 		_teamScore = message.TeamScore;
 	}
 
+	/// <summary>The host's hunt ends by itself a while after it is over, and with its message everyone else's. Their recaps stay.</summary>
+	private void CloseWhenDue()
+	{
+		if (Hunt == null || Ctx?.IsClosed != true)
+		{
+			return;
+		}
+
+		AthRequests.Stop();
+	}
+
+	/// <summary>A heart beats through overtime, as in singleplayer.</summary>
+	private void BeatHeart(CommunityMessage message)
+	{
+		if (!message.Overtime || message.IsOver || message.Paused || !GameStateObserver.IsRacing)
+		{
+			return;
+		}
+
+		_heartbeat.Follow(_services.Watch.Clock, _services.Sounds);
+	}
+
+	/// <summary>The last minute of the hunt's clock ticks, louder the less is left, as in singleplayer.</summary>
+	private void TickClock(CommunityMessage message)
+	{
+		if (message.CountsUp || message.Overtime || message.IsOver || message.Paused || !GameStateObserver.IsRacing)
+		{
+			return;
+		}
+
+		int quarter = (int)Math.Ceiling(_services.Watch.Clock.TotalSeconds * 4d);
+
+		if (quarter <= 0 || quarter > AthCtx.ClockworkQuarters || quarter == _lastClockTick)
+		{
+			return;
+		}
+
+		_lastClockTick = quarter;
+		_services.Sounds.LastMinuteTick(quarter % 4 == 0, 1f - (float)quarter / AthCtx.ClockworkQuarters);
+	}
+
 	/// <summary>The last ten seconds of the hunt's clock, one beep each, as in singleplayer.</summary>
 	private void BeepClock(CommunityMessage message)
 	{
@@ -1057,10 +1111,20 @@ public class CommunityRun : IHuntRun
 		_services.Sounds.LastTenSeconds();
 	}
 
+	/// <summary>Devmode set the host's clock: half time can come again, unless the clock was moved past it.</summary>
+	public void FollowSetClock(TimeSpan left)
+	{
+		_lastClockMs = left.TotalMilliseconds;
+		_lastClockBeep = int.MaxValue;
+		_halfTimeMs = (_rules?.DurationMs ?? 0) / 2d;
+	}
+
 	/// <summary>Half of the hunt's time is gone, once a hunt, as in singleplayer.</summary>
 	private void NoteHalfTime(CommunityMessage message)
 	{
-		if (message.CountsUp || message.Overtime || message.IsOver || message.Paused)
+		bool counts = !message.CountsUp && !message.Overtime && !message.IsOver && !message.Paused;
+
+		if (!counts || _halfTimeMs <= 0d)
 		{
 			return;
 		}
@@ -1174,6 +1238,7 @@ public class CommunityRun : IHuntRun
 		_penaltiesBefore = message.Penalties;
 		_freeSkipsBefore = message.FreeSkips;
 		_goldsBefore = message.Golds;
+		_gainedBefore = LevelSummaryView.GainedBy(message);
 		_brokenBefore = message.Progress?.Broken ?? 0;
 		_penaltyMs = message.PenaltyMs;
 		Ctx.StartSharedLevel(LevelApi.CurrentLevel, message.TargetTime, message.SkipTime);
@@ -1208,8 +1273,8 @@ public class CommunityRun : IHuntRun
 	}
 
 	/// <summary>
-	///     Every round start is an attempt. On a level the run does not have yet, the level comes first; after the end
-	///     of the hunt, the respawn opens the Recap. A respawn still on its way as the level ended starts no round.
+	///     Every round start is an attempt, until the hunt is over. On a level the run does not have yet, the level comes
+	///     first. A respawn still on its way as the level ended starts no round.
 	/// </summary>
 	private void OnRoundStarted()
 	{
@@ -1232,7 +1297,6 @@ public class CommunityRun : IHuntRun
 
 		if (Ctx.IsOver)
 		{
-			ShowRecap();
 			return;
 		}
 
@@ -1270,7 +1334,7 @@ public class CommunityRun : IHuntRun
 		Logger.LogInfo($"CommunityRun: Attempt {level.Attempt}.");
 	}
 
-	/// <summary>The recap of the whole lobby first, which leads to the player's own. Alone it is only that one.</summary>
+	/// <summary>The recap, with the whole lobby as its first page unless the player was alone.</summary>
 	private void ShowRecap()
 	{
 		if (Ctx.RecapShown || Ctx.Levels.Count == 0)
@@ -1280,14 +1344,9 @@ public class CommunityRun : IHuntRun
 
 		Logger.LogInfo($"CommunityRun: Showing the recap of {Ctx.Levels.Count} levels with {Ctx.AuthorMedals} own medals.");
 		Ctx.RecapShown = true;
+		_services.LevelSummary.Hide();
 
-		if (_lobby == null || _lobby.Players.Count < 2)
-		{
-			_services.Recap.Show(this, Report(), true);
-			return;
-		}
-
-		_services.LobbyRecap.Show(_lobby, this, Report());
+		_services.Recap.Show(this, Report(), true, _lobby?.Players.Count > 1 ? _lobby : null);
 	}
 
 	/// <summary>

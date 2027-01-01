@@ -118,11 +118,11 @@ public class LevelSummaryView
 
 	/// <summary>
 	///     A player's level in a Community Medal Hunt: their own level, under the team's medals, golds and penalties
-	///     and the hunt's clock as its server message has them, and <paramref name="penaltiesBefore" /> from before the
-	///     level. Without a message, the player's own run.
+	///     and the hunt's clock as its server message has them, and the counts from before the level:
+	///     <paramref name="gainedBefore" /> is null where the host does not say what time gains gave. Without a message, the player's own run.
 	/// </summary>
 	public static LevelSummaryView FromCommunity(AthCtx ctx, CommunityMessage message, TimeSpan clock,
-		int penaltiesBefore, int freeSkipsBefore)
+		int penaltiesBefore, int freeSkipsBefore, double? gainedBefore)
 	{
 		LevelSummaryView view = From(ctx, message?.RuleCode);
 
@@ -145,6 +145,7 @@ public class LevelSummaryView
 		view.TimeLeftMs = clock.TotalMilliseconds;
 		view.TimeChangeMs = penalized ? -ctx.PenaltyOf(ctx.CurrentLevel) : 0d;
 		view.CountTeamTime(message, penalized && message.Penalties == penaltiesBefore);
+		view.TimeChangeMs += view.Status == LevelStatus.Broken ? 0d : view.TimeGainedMs - gainedBefore ?? 0d;
 
 		return view;
 	}
@@ -264,16 +265,21 @@ public class LevelSummaryView
 		return view;
 	}
 
+	/// <summary>What time gains gave the hunt by now, or null when its host does not say.</summary>
+	public static double? GainedBy(CommunityMessage message)
+	{
+		return message.Progress?.ClockChangeMs + message.LostMs;
+	}
+
 	/// <summary>
 	///     The team's time lost and gained in place of the player's own. While the message is <paramref name="behind" />,
 	///     this level's penalty is not in it yet. A host whose ATH does not send them leaves both out.
 	/// </summary>
 	private void CountTeamTime(CommunityMessage message, bool behind)
 	{
-		int? change = message.Progress?.ClockChangeMs;
 		double? lost = message.LostMs;
 
-		TimeGainedMs = TimeGainedMs == null ? null : change + lost;
+		TimeGainedMs = TimeGainedMs == null ? null : GainedBy(message);
 		TimeLostMs = TimeLostMs == null ? null : lost + (behind ? LostHereMs : 0d);
 	}
 

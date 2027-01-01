@@ -32,13 +32,8 @@ public class RaceTimeDisplay : IDisposable
 
 	private const string _minusSign = "-";
 
-	/// <summary>What the medal row says once the run is over, as wide as a time so both rows stay flush.</summary>
-	private const string _runOverWords = "HUNT OVER";
-
-	private const string _recapHint = "Respawn for your recap";
-
-	/// <summary>The hint under a run that is over is an aside, so it is drawn smaller than the rows.</summary>
-	private const string _hintSize = "60%";
+	/// <summary>What the medal row says while any finish takes the medal.</summary>
+	private const string _anyTimeWords = "ANY TIME";
 
 	/// <summary>Drawn but not seen: the row keeps its place, the player keeps their eye still.</summary>
 	private const string _hiddenHex = "#00000000";
@@ -154,9 +149,6 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Whether the label took the medal sprites. If it did not, the two letters stand in.</summary>
 	private bool _sprites;
 
-	/// <summary>Where the clock stood when the run ended, or -1 while it is not over. The clock holds it.</summary>
-	private double _stoppedAt = -1d;
-
 	public RaceTimeDisplay(HudSounds sounds, AthImage worldRecord)
 	{
 		_sounds = sounds;
@@ -171,6 +163,9 @@ public class RaceTimeDisplay : IDisposable
 
 	/// <summary>The medal pictures and the check, for any text of the game that should show them.</summary>
 	public MedalSpriteAsset Medals => _medals;
+
+	/// <summary>The finish on the screen, or null without one.</summary>
+	public FinishView Finish => _verdict.View;
 
 	/// <summary>The game's label the Stopwatch is drawn in, or null while it is not shown.</summary>
 	public TMP_Text Label => _label;
@@ -310,7 +305,7 @@ public class RaceTimeDisplay : IDisposable
 		Borrow(label);
 		_label = label;
 
-		double elapsed = Hold(Elapsed(player));
+		double elapsed = Elapsed(player);
 		double target = ActiveRun.Ctx.CurrentLevel.TargetTime;
 		double skip = ActiveRun.Ctx.CurrentLevel.SkipTime;
 
@@ -399,13 +394,19 @@ public class RaceTimeDisplay : IDisposable
 
 	private void Judge(ReadyToReset player)
 	{
-		if (!Finished)
+		if (!Finished && !ActiveRun.Ctx.IsOver)
 		{
 			_verdict.Restore();
 			return;
 		}
 
-		_verdict.Draw(player, ActiveRun.Ctx, _medals);
+		_verdict.Draw(player, ActiveRun.Ctx);
+
+		if (!Finished)
+		{
+			return;
+		}
+
 		Celebrate();
 	}
 
@@ -456,37 +457,15 @@ public class RaceTimeDisplay : IDisposable
 		return player.ticker.GetTicker();
 	}
 
-	/// <summary>The clock as it runs, until the run is over - from then on it stays where the run ended.</summary>
-	private double Hold(double elapsed)
-	{
-		if (!ActiveRun.Ctx.IsOver)
-		{
-			_stoppedAt = -1d;
-			return elapsed;
-		}
-
-		if (_stoppedAt < 0d)
-		{
-			_stoppedAt = elapsed;
-		}
-
-		return _stoppedAt;
-	}
-
 	/// <summary>
 	///     The whole block, always written in full: the clock and the medal still in reach. Both rows are the same
 	///     width, so centered they stay flush.
 	/// </summary>
 	private string Compose(int stage, float physicsTime, double elapsed, double goldTime, double authorTime)
 	{
-		if (Finished)
+		if (Finished || ActiveRun.Ctx.IsOver)
 		{
 			return "";
-		}
-
-		if (ActiveRun.Ctx.IsOver)
-		{
-			return Over(elapsed);
 		}
 
 		bool countingDown = stage != _noLights && physicsTime < 0f;
@@ -597,15 +576,6 @@ public class RaceTimeDisplay : IDisposable
 		return Chase(GoldCell, elapsed, goldTime);
 	}
 
-	/// <summary>The stopped clock in red, the end of the run under it, and what the respawn does now.</summary>
-	private static string Over(double stoppedAt)
-	{
-		string rows = ClockRow(false, Math.Max(0d, stoppedAt), true) + "\n"
-		                                                             + Row(_emptyCell, _noSign, _runOverWords, _missedHex);
-
-		return Mono(rows) + $"\n<size={_hintSize}>{Paint(_recapHint, _plainHex)}</size>";
-	}
-
 	/// <summary>A row nobody can see, so the one below it does not climb a line when it appears.</summary>
 	private string HiddenRow()
 	{
@@ -627,8 +597,14 @@ public class RaceTimeDisplay : IDisposable
 		return MedalSpriteAsset.Tag(medal, spriteHex) + _besideSprite;
 	}
 
+	/// <summary>What is left until the medal is gone. One that any finish takes is never gone, so its name stands there instead.</summary>
 	private string Chase(string cell, double elapsed, double target)
 	{
+		if (target >= TimeFormatter.NoLimit)
+		{
+			return Row(cell, _noSign, _anyTimeWords.PadRight(_timeWidth), _safeHex);
+		}
+
 		string paceHex = PaceHex(elapsed, target);
 
 		return Row(cell, Paint(_minusSign, paceHex), TimeFormatter.FormatTime(target - elapsed), paceHex);
@@ -755,9 +731,10 @@ public class RaceTimeDisplay : IDisposable
 		PluginConfig config = Plugin.Instance.MyConfig;
 		LabelState original = _borrowed[label];
 		Vector3 offset = new(config.StopwatchOffsetX.Value, -config.StopwatchOffsetY.Value, 0f);
+		Vector3 stretch = new(UiScale.Factor(config.StopwatchWidth.Value), UiScale.Factor(config.StopwatchHeight.Value), 1f);
 
 		label.fontSize = original.FontSize * _fontScale * UiScale.Factor(config.StopwatchFont.Value);
-		label.transform.localScale = original.Scale * UiScale.Factor(config.StopwatchScale.Value);
+		label.transform.localScale = Vector3.Scale(original.Scale, stretch) * UiScale.Factor(config.StopwatchScale.Value);
 		label.transform.localPosition = original.Position + offset;
 	}
 

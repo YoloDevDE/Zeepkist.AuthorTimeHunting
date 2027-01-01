@@ -131,6 +131,8 @@ public class RunSnapshotService
 			Cards = ctx.Cards.ToSnapshot(),
 			PickedCards = ctx.Cards.Picked.ToList(),
 			Invalid = ctx.Invalid,
+			Cheated = ctx.Cheated,
+			ClockShiftMs = ctx.ClockShiftMs,
 			Levels = ctx.Levels.Where(level => level != unfinished).Select(ToSnapshot).ToList(),
 			Unfinished = unfinished == null ? null : ToSnapshot(unfinished),
 			ClockMs = ctx.GetClockTime().TotalMilliseconds,

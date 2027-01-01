@@ -33,6 +33,12 @@ public class RunSnapshot
 	/// <summary>Something else than ATH added a level to the hunt.</summary>
 	public bool Invalid { get; set; }
 
+	/// <summary>How far Devmode moved the clock.</summary>
+	public int ClockShiftMs { get; set; }
+
+	/// <summary>Devmode touched the hunt, so it stays out of the history.</summary>
+	public bool Cheated { get; set; }
+
 	/// <summary>The levels the run is done with, in the order they were played.</summary>
 	public List<LevelSnapshot> Levels { get; set; } = [];
 

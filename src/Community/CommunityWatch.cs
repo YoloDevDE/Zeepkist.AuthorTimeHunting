@@ -1,5 +1,6 @@
 using System;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Link;
 using AuthorTimeHunting.Start;
 using AuthorTimeHunting.Util;
 using UnityEngine;
@@ -96,7 +97,7 @@ public class CommunityWatch : IDisposable
 	private CommunityMessage Received => IsGone ? null : _message;
 
 	/// <summary>
-	///     The hunt's clock: counting down, or up on a hunt without one. In overtime it stays at zero, and while the
+	///     The hunt's clock: counting down, or up on a hunt without one. In overtime it counts that down, and while the
 	///     team has the level it stands still.
 	/// </summary>
 	public TimeSpan Clock
@@ -322,6 +323,7 @@ public class CommunityWatch : IDisposable
 	private void OnLobbyMessage(byte type, Color colour, string text)
 	{
 		Logger.LogDebug($"CommunityWatch: Server message, type {type}: {text}");
+		LinkTraffic.ThroughServer(false, text ?? "");
 
 		if (type == _voteSkip)
 		{

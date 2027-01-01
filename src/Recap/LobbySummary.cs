@@ -13,7 +13,8 @@ namespace AuthorTimeHunting.Recap;
 
 /// <summary>
 ///     The Level Summary in multiplayer: the level with its stamp, then the lobby one row after another, the fastest
-///     last and bigger, each medal pressed on like a stamp. Under them small what the player did and what comes next.
+///     last and bigger, each medal pressed on like a stamp. Under them the hunt's clock, and small what the player did and what comes
+///     next.
 /// </summary>
 public class LobbySummary
 {
@@ -41,7 +42,11 @@ public class LobbySummary
 
 	private const float _playerGap = 0.14f;
 
-	private const float _footGap = 0.6f;
+	private const float _timeGap = 0.4f;
+
+	private const float _timeRows = 2f;
+
+	private const float _footGap = 0.4f;
 
 	private const float _footRows = 2.6f;
 
@@ -121,9 +126,10 @@ public class LobbySummary
 
 	/// <summary>
 	///     The whole screen, <paramref name="since" /> seconds after it came up. <paramref name="stamp" /> presses how the
-	///     level ended onto its picture, in a text size.
+	///     level ended onto its picture, in a text size, and <paramref name="time" /> draws the hunt's clock in its row.
 	/// </summary>
-	public void Draw(ImGui gui, LevelSummaryView view, NextLevelView next, float since, Action<ImRect, float> stamp)
+	public void Draw(ImGui gui, LevelSummaryView view, NextLevelView next, float since, Action<ImRect, float> stamp,
+		Action<ImRect> time)
 	{
 		List<LobbyRow> rows = Listed(view.Lobby);
 		ImRect area = UiScreen.Column(UiScreen.Full(gui));
@@ -142,6 +148,8 @@ public class LobbySummary
 			body.Space(_playerGap);
 		}
 
+		body.Space(_timeGap);
+		time(body.Row(_timeRows));
 		body.Space(_footGap);
 		DrawFoot(gui, body.Row(_footRows), view, next, line);
 		Sound(rows, since);
@@ -150,7 +158,7 @@ public class LobbySummary
 	private static float Lines(int players)
 	{
 		return _titleRows + _titleGap + _levelRows + _levelGap + _headerRows + _firstRows + _playerGap +
-		       (players - 1) * (_playerRows + _playerGap) + _footGap + _footRows;
+		       (players - 1) * (_playerRows + _playerGap) + _timeGap + _timeRows + _footGap + _footRows;
 	}
 
 	/// <summary>The fastest of the lobby, with the player among them.</summary>

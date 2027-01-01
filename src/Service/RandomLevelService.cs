@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using AuthorTimeHunting.Developer;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Util;
@@ -237,6 +238,11 @@ public class RandomLevelService
 	/// </summary>
 	private async Task<List<LevelItem>> FetchPoolAsync()
 	{
+		if (Developer.Developer.TestLevels)
+		{
+			return TestHunts.Order(await _graphQL.GetLevelsAsync(TestHunts.LevelUids()), HeldBack());
+		}
+
 		List<LevelItem> adventure = _rules.MixesAdventure || _rules.DrawsOnlyAdventure ? await FetchAdventureAsync() : [];
 
 		if (_rules.DrawsOnlyAdventure && adventure.Count > 0)

@@ -44,6 +44,9 @@ public class StayButton
 
 	public AthController ActiveRun { get; set; }
 
+	/// <summary>Whether the game's race results are open.</summary>
+	public bool ShowsResults => _results != null && _results.IsOpen;
+
 	/// <summary>Adds the button the first time this window opens, then shows it only when staying is a choice.</summary>
 	public void OnOpen(RaceResultsUI results, GenericButton retry, GenericButton quit)
 	{
@@ -51,6 +54,9 @@ public class StayButton
 		{
 			Add(results, retry, quit);
 			Refresh();
+
+			// The copy can come with Retry's selection, and keeps its own when Grind closed the window.
+			_copy.GetComponentInChildren<GenericButton>(true).isSelected = false;
 		}
 		catch (Exception e)
 		{
@@ -81,6 +87,7 @@ public class StayButton
 			Object.Destroy(_copy);
 		}
 
+		SelectedMark.Remove(_results);
 		_copy = null;
 		_hint = null;
 		_results = null;
@@ -117,6 +124,9 @@ public class StayButton
 		button.onClick.AddListener(Stay);
 
 		Link(retry, button, quit);
+		SelectedMark.Add(button);
+		SelectedMark.Add(retry);
+		SelectedMark.Add(quit);
 		Logger.LogDebug($"StayButton: Retry leads right to '{Name(retry.right)}' and down to '{Name(retry.down)}'; "
 		                + $"the button sits at {_copy.transform.GetSiblingIndex()} in '{slot.parent.name}'.");
 	}

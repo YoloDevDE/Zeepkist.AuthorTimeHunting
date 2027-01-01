@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -340,11 +341,23 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		{
 			DrawContent(gui);
 			_contentHeight = UiMetrics.ContentHeight(gui);
+			DrawHints(gui, guest);
 		}
 		finally
 		{
 			gui.EndWindow();
 		}
+	}
+
+	/// <summary>What the mouse does, while it is on the window. A guest has nothing to press.</summary>
+	private void DrawHints(ImGui gui, bool guest)
+	{
+		if (guest || !_mouseOverWindow)
+		{
+			return;
+		}
+
+		ButtonHints.DrawMouse(gui);
 	}
 
 	private void DrawContent(ImGui gui)

@@ -160,6 +160,7 @@ public static class HudWindowEditor
 		{
 			case HudTarget.Stopwatch:
 				DrawFont(gui, config.StopwatchFont);
+				DrawStretch(gui, config.StopwatchWidth, config.StopwatchHeight);
 				return;
 			case HudTarget.TeamPanel:
 				DrawFont(gui, config.TeamPanelFont);
@@ -362,7 +363,7 @@ public static class HudWindowEditor
 			return
 			[
 				config.ShowStopwatch, config.StopwatchOffsetX, config.StopwatchOffsetY, config.StopwatchScale,
-				config.StopwatchFont
+				config.StopwatchFont, config.StopwatchWidth, config.StopwatchHeight
 			];
 		}
 
@@ -545,18 +546,18 @@ public static class HudWindowEditor
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		Group(gui, "Content");
-		Choice(gui, "Medals", config.LiveRanking, _rankingModes, RankingModeName);
-		Check(gui, "Short Medal Names", config.ShortRankingMedalNames);
+		Choice(gui, "Ranking Shows", config.LiveRanking, _rankingModes, RankingModeName);
+		Check(gui, "Short Names (AT, WR)", config.ShortRankingMedalNames);
 	}
 
 	private static void DrawMedals(ImGui gui, PluginConfig config)
 	{
 		Group(gui, "Content");
-		Choice(gui, "Layout", config.MedalsLayout, _medalsLayouts, layout => layout.ToString());
-		Choice(gui, "List", config.LevelCardMedals, _medalModes, MedalModeName);
-		Choice(gui, "Labels", config.MedalLabels, _medalLabels, LabelModeName);
-		Choice(gui, "Colors", config.MedalColors, _medalColors, mode => mode.ToString());
-		Choice(gui, "Times", config.MedalTimes, _medalTimes, TimeModeName);
+		Choice(gui, "Medals", config.LevelCardMedals, _medalModes, MedalModeName);
+		Choice(gui, "Medal Name", config.MedalLabels, _medalLabels, LabelModeName);
+		Choice(gui, "Numbers", config.MedalTimes, _medalTimes, TimeModeName);
+		Choice(gui, "Colors", config.MedalColors, _medalColors, ColorModeName);
+		Choice(gui, "Size", config.MedalsLayout, _medalsLayouts, layout => layout.ToString());
 		DrawMirror(gui, config.MedalsMirrorHorizontal, config.MedalsMirrorVertical);
 	}
 
@@ -573,9 +574,9 @@ public static class HudWindowEditor
 
 	private static void DrawMirror(ImGui gui, ConfigEntry<MirrorMode> horizontal, ConfigEntry<MirrorMode> vertical)
 	{
-		Group(gui, "Mirror");
-		Choice(gui, "Horizontal", horizontal, _mirrorModes, mode => mode.ToString());
-		Choice(gui, "Vertical", vertical, _mirrorModes, mode => mode.ToString());
+		Group(gui, "Flip");
+		Choice(gui, "Left and Right", horizontal, _mirrorModes, mode => mode.ToString());
+		Choice(gui, "Top and Bottom", vertical, _mirrorModes, mode => mode.ToString());
 	}
 
 	/// <summary>A checkbox for <paramref name="entry" />, with its reset button.</summary>
@@ -602,8 +603,12 @@ public static class HudWindowEditor
 	{
 		return mode switch
 		{
-			MedalListMode.FromMinimum => "Minimum",
-			_ => mode.ToString()
+			MedalListMode.FromMinimum => "Consolation and Up",
+			MedalListMode.Relevant => "Consolation to Target",
+			MedalListMode.Next => "Next One",
+			MedalListMode.Adjacent => "Yours and Next One",
+			MedalListMode.All => "All",
+			_ => "Only Your Time"
 		};
 	}
 
@@ -611,10 +616,13 @@ public static class HudWindowEditor
 	{
 		return mode switch
 		{
-			LiveRankingMode.DoNothing => "Do Nothing",
-			LiveRankingMode.TurnOff => "Turn Off",
-			LiveRankingMode.FromMinimum => "Minimum",
-			_ => mode.ToString()
+			LiveRankingMode.DoNothing => "Players Only",
+			LiveRankingMode.TurnOff => "Nothing (Hidden)",
+			LiveRankingMode.FromMinimum => "Consolation and Up",
+			LiveRankingMode.Relevant => "Consolation to Target",
+			LiveRankingMode.Next => "Next Medal",
+			LiveRankingMode.Adjacent => "Yours and Next Medal",
+			_ => "All Medals"
 		};
 	}
 
@@ -622,9 +630,11 @@ public static class HudWindowEditor
 	{
 		return mode switch
 		{
-			MedalLabelMode.IconAndName => "Icon + Name",
-			MedalLabelMode.IconAndAbbreviation => "Icon + Abbreviation",
-			_ => mode.ToString()
+			MedalLabelMode.IconAndName => "Icon and Full Name",
+			MedalLabelMode.IconAndAbbreviation => "Icon and Short Name",
+			MedalLabelMode.Icon => "Icon",
+			MedalLabelMode.Abbreviation => "Short Name",
+			_ => "Full Name"
 		};
 	}
 
@@ -632,8 +642,15 @@ public static class HudWindowEditor
 	{
 		return mode switch
 		{
-			MedalTimeMode.TimeAndDelta => "Time + Delta",
-			_ => mode.ToString()
+			MedalTimeMode.TimeAndDelta => "Time and Gap",
+			MedalTimeMode.Time => "Time",
+			MedalTimeMode.Delta => "Gap",
+			_ => "None"
 		};
+	}
+
+	private static string ColorModeName(MedalColorMode mode)
+	{
+		return mode == MedalColorMode.Color ? "Medal Colors" : "White and Gray";
 	}
 }

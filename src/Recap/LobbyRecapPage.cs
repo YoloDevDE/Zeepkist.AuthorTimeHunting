@@ -1,33 +1,25 @@
-using System;
-using AuthorTimeHunting.Commands;
 using AuthorTimeHunting.Community;
-using AuthorTimeHunting.Duel;
-using AuthorTimeHunting.History;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
-using ZeepSDK.UI;
-using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Recap;
 
 /// <summary>
-///     The recap of the whole lobby after a multiplayer hunt: what it came to, everyone in order with what they stood out
-///     with, and every level with who took it first. The player's own recap opens from here.
+///     The recap's page about the whole lobby after a multiplayer hunt: what it came to, everyone in order with what they
+///     stood out with, and every level with who took it first.
 /// </summary>
-public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDrawer
+public class LobbyRecapPage(MedalArt medals)
 {
 	/// <summary>How tall a line is, in heights of the text.</summary>
 	private const float _lineHeight = 1.8f;
 
-	private const float _titleSize = 1.6f;
-
 	private const float _headlineSize = 1.3f;
 
-	private const float _headerLines = 5.2f;
+	private const float _headerLines = 2.8f;
 
 	private const float _headLines = 1.2f;
 
@@ -55,90 +47,30 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 
 	private const float _pictureAspect = 16f / 9f;
 
-	private const float _buttonRows = 1.5f;
-
-	private const int _buttons = 2;
-
-	private static readonly string _title = UiScreen.Spaced("HUNT OVER");
-
 	private readonly UiRowList _levels = new();
 
 	private readonly UiRowList _players = new();
 
-	private readonly DuelScreen _screen = new("ATH Lobby Recap");
-
-	/// <summary>The player's own report, which Your Recap plays.</summary>
-	private RunReportView _own;
-
-	/// <summary>The player's run in the hunt, or null for a made-up lobby.</summary>
-	private CommunityRun _run;
-
 	private LobbyRecapView _view;
 
-	public bool Visible => _view != null;
-
-	public void OnZeepGUI(ImGui gui)
+	public void Draw(ImGui gui, ImRect page, LobbyRecapView view)
 	{
-		UiTheme.Read(gui);
-
-		if (!Visible || Plugin.Instance.Services.Menu.Visible)
-		{
-			return;
-		}
-
-		try
-		{
-			_screen.Draw(gui, screen => DrawContent(gui, screen));
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"LobbyRecapOverlay: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
-			Hide();
-		}
-	}
-
-	/// <summary>Shows the lobby, and behind Your Recap <paramref name="own" />. A made-up lobby has no <paramref name="run" />.</summary>
-	public void Show(LobbyRecapView view, CommunityRun run, RunReportView own)
-	{
-		_view = view;
-		_run = run;
-		_own = own;
-		UiFocus.Reset();
-	}
-
-	public void Hide()
-	{
-		_view = null;
-		_run = null;
-		_own = null;
-	}
-
-	private void DrawContent(ImGui gui, ImRect screen)
-	{
-		float margin = UiMetrics.Margin(gui);
 		float line = gui.Style.Layout.TextSize * _lineHeight;
-		float width = UiScreen.Wide(screen);
-		float left = screen.Center.x - width * 0.5f;
-		ImRect buttons = new(left, screen.Y + ButtonHints.Height(gui) + margin, width, gui.GetRowHeight() * _buttonRows);
-		float bottom = buttons.Top + margin * 2f;
-		float height = screen.Top - line * _headerLines - bottom;
-		float gap = margin * 2f;
-		ImRect players = new(left, bottom, (width - gap) * _playersShare, height);
-		ImRect levels = new(players.Right + gap, bottom, width - players.W - gap, height);
+		float height = page.H - line * _headerLines;
+		float gap = UiMetrics.Margin(gui) * 2f;
+		ImRect players = new(page.X, page.Y, (page.W - gap) * _playersShare, height);
+		ImRect levels = new(players.Right + gap, page.Y, page.W - players.W - gap, height);
 
-		DrawHeader(gui, new UiColumn(screen, line));
+		_view = view;
+		DrawHeader(gui, new UiColumn(page, line));
 		DrawPlayers(gui, players, line);
 		DrawLevels(gui, levels, line);
-		ButtonHints.Draw(gui, screen, null, null);
-		DrawButtons(gui, buttons);
 	}
 
 	private void DrawHeader(ImGui gui, UiColumn header)
 	{
 		float text = gui.Style.Layout.TextSize;
 
-		header.Space(1f);
-		UiText.Centre(gui, _title, Color.Zeepkist.Medal.AuthorText, header.Row(_titleSize), text * _titleSize);
 		UiText.Centre(gui, _view.Headline, Color.Style.Text.Strong, header.Row(_headlineSize), text * _headlineSize);
 		UiText.Centre(gui, _view.Ending, Color.Style.Text.Muted, header.Row(0.9f), text * 0.9f);
 	}
@@ -287,44 +219,5 @@ public class LobbyRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDr
 		gui.Canvas.Rect(card, Color.Style.Surface.Panel, line * 0.3f);
 
 		return card.WithPadding(line * _padLines);
-	}
-
-	/// <summary>Your Recap, and the way out, which for the host also ends the hunt.</summary>
-	private void DrawButtons(ImGui gui, ImRect row)
-	{
-		float width = row.W * 0.5f;
-		ImRect middle = new(row.Center.x - width * 0.5f, row.Y, width, row.H);
-		bool stops = _run?.Hunt != null;
-
-		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, middle, 0, _buttons), UiIcon.Trophy, "Your Recap",
-			    Color.Style.Status.Positive, true))
-		{
-			OpenOwn();
-			return;
-		}
-
-		if (!UiWidgets.ActionButton(gui, UiWidgets.Column(gui, middle, 1, _buttons), stops ? UiIcon.Stop : UiIcon.Exit,
-			    stops ? "Close and Stop ATH" : "Close", Color.Style.Text.Strong, true))
-		{
-			return;
-		}
-
-		Hide();
-
-		if (!stops)
-		{
-			return;
-		}
-
-		AthRequests.Stop();
-	}
-
-	private void OpenOwn()
-	{
-		CommunityRun run = _run;
-		RunReportView own = _own;
-
-		Hide();
-		recap.Show(run, own, true);
 	}
 }

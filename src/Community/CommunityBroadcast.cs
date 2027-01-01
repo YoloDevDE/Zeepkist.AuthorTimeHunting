@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Link;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
@@ -451,7 +452,7 @@ public class CommunityBroadcast
 
 	public void OvertimeStarted()
 	{
-		Chat($"Time is up - overtime: {CommunityMessage.Short(_ctx.OvertimeLength)} left to take the {Medal(_ctx.LevelGoal)}");
+		Chat($"Time is up - overtime: {CommunityMessage.Short(_ctx.Clock)} left to take the {Medal(_ctx.LevelGoal)}");
 	}
 
 	public void Broken()
@@ -753,6 +754,7 @@ public class CommunityBroadcast
 	{
 		Logger.LogInfo($"CommunityBroadcast: {RichText.Plain(message)}");
 		ZeepkistNetwork.SendCustomChatMessage(true, 0, CommunityMessage.Tinted(_text, message), _chatName);
+		LinkTraffic.ThroughServer(true, message);
 	}
 
 	private static string BaseLobbyName()
@@ -844,6 +846,7 @@ public class CommunityBroadcast
 		}
 
 		ChatApi.SendMessage(command);
+		LinkTraffic.ThroughServer(true, command);
 	}
 
 	/// <summary>" within 60 minutes", or nothing on a hunt without a clock.</summary>

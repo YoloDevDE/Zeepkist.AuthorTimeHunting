@@ -195,6 +195,8 @@ public class HuntLink : IDisposable
 		{
 			Result result = guest.SendMessage(text);
 
+			LinkTraffic.Sent(guest, text);
+
 			if (result != Result.OK)
 			{
 				Logger.LogDebug($"HuntLink: A message to connection {guest.Id} did not go out: {result}.");
@@ -295,7 +297,7 @@ public class HuntLink : IDisposable
 			return;
 		}
 
-		_connection?.Close();
+		_connection?.HangUp();
 		_connection = null;
 		_hostId = 0UL;
 		_attempts = 0;

@@ -23,16 +23,22 @@ public class CardDealer(AthController ath)
 	/// <summary>Waits for the player's pick and plays it. Nothing happens in a hunt without cards.</summary>
 	public async Task DealAsync()
 	{
-		AthCtx ctx = ath.Ctx;
-		bool? good = Outcome(ctx);
+		bool? good = Outcome(ath.Ctx);
 
 		if (good == null)
 		{
 			return;
 		}
 
+		await DealAsync(good.Value);
+	}
+
+	/// <summary>The same with good cards or bad ones, however the level went.</summary>
+	public async Task DealAsync(bool good)
+	{
+		AthCtx ctx = ath.Ctx;
 		int next = ctx.LevelNumber + 1;
-		List<HuntCard> dealt = Deal(good.Value, next);
+		List<HuntCard> dealt = Deal(good, next);
 
 		if (dealt.Count == 0)
 		{
@@ -41,8 +47,8 @@ public class CardDealer(AthController ath)
 		}
 
 		Logger.LogInfo($"CardDealer: Dealing {string.Join(", ", dealt.Select(card => card.Name))}.");
-		bool throws = ctx.Settings.Duel && good.Value;
-		HuntCard picked = await ath.Services.CardPick.PickAsync(good.Value, Question(good.Value), dealt, ctx.Cards, next);
+		bool throws = ctx.Settings.Duel && good;
+		HuntCard picked = await ath.Services.CardPick.PickAsync(good, Question(good), dealt, ctx.Cards, next);
 
 		if (picked == null || !ath.IsTimerRunning)
 		{

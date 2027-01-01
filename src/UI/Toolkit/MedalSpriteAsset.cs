@@ -18,14 +18,12 @@ public class MedalSpriteAsset : IDisposable
 
 	public const int Check = 2;
 
-	public const int OhNo = 3;
+	public const int Expert = 3;
 
-	public const int Expert = 4;
-
-	public const int Apex = 5;
+	public const int Apex = 4;
 
 	/// <summary>The game's secret medal: the game hands out none for the world record.</summary>
-	public const int WorldRecord = 6;
+	public const int WorldRecord = 5;
 
 	/// <summary>The side of one cell in the strip.</summary>
 	private const int _cell = 128;
@@ -134,7 +132,7 @@ public class MedalSpriteAsset : IDisposable
 	{
 		Sprite[] all =
 		[
-			author, gold, IconSprite(UiIcon.Check), EmojiSprites.OhNo, EmojiSprites.ExpertMedal,
+			author, gold, IconSprite(UiIcon.Check), EmojiSprites.ExpertMedal,
 			EmojiSprites.ApexMedal, worldRecord
 		];
 		int missing = Array.FindIndex(all, sprite => sprite == null);
@@ -209,7 +207,6 @@ public class MedalSpriteAsset : IDisposable
 			Author => "author",
 			Gold => "gold",
 			Check => "check",
-			OhNo => "ohno",
 			Expert => "expert",
 			Apex => "apex",
 			_ => "worldrecord"

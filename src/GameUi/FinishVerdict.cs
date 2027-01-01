@@ -1,22 +1,23 @@
+using System.Collections.Generic;
+using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
-using TMPro;
 using UnityEngine;
 
 namespace AuthorTimeHunting.GameUi;
 
 /// <summary>
-///     The game's own finish panel, answering the question this mode actually asks. The headline says the level is
-///     done and what it was worth, the checkpoint count gives way to the times, and the prompt under it says what
-///     the respawn key does next.
+///     Judges a finish, or the end of the hunt without one: the best medal the level has by now, which one is still missing, the times with the fastest on top, and
+///     what the respawn key does next. The <see cref="FinishPanel" /> draws it in place of the game's own texts, which are
+///     blank meanwhile.
 /// </summary>
 public class FinishVerdict
 {
-	private const string _completed = "Level Completed";
+	private const string _completed = "Level completed";
 
 	private const string _authorWord = "AUTHOR MEDAL";
 
@@ -24,22 +25,24 @@ public class FinishVerdict
 
 	private const string _missWord = "NO MEDAL";
 
-	private const string _keepGoing = " Keep going!";
+	private const string _keepGoing = "Keep going!";
 
-	private const string _acquired = " acquired!";
+	private const string _owned = "You already have it";
 
-	private const string _goldNote = "You can now use the Consolation Skip!";
+	private const string _getNow = "Now get the";
 
-	private const string _nextLevel = "to play the next level!";
+	private const string _skipUnlocked = "Consolation Skip unlocked";
 
-	private const string _tryAgain = "to try again!";
+	private const string _skipReady = "Consolation Skip ready";
 
-	private const string _seeRecap = "to see your recap!";
+	private const string _nextLevel = "to play the next level";
 
-	private const string _press = "Press";
+	private const string _tryAgain = "to try again";
+
+	private const string _seeRecap = "to see your recap";
 
 	/// <summary>Without Autoskip a respawn only respawns; Skip in the pause menu is what moves on.</summary>
-	private const string _pauseThenSkip = "Pause, then Skip,";
+	private const string _pauseThenSkip = "Pause, then Skip";
 
 	/// <summary>The same without the hunt's buttons in the pause menu.</summary>
 	private const string _runBarSkip = "Skip on the Hunt Bar";
@@ -47,49 +50,10 @@ public class FinishVerdict
 	private const string _runOverWord = "HUNT OVER";
 
 	/// <summary>What the prompt calls the key when the game cannot name it.</summary>
-	private const string _unnamedKey = "respawn";
+	private const string _unnamedKey = "Respawn";
 
-	/// <summary>The checkpoint count is drawn huge. The times only need a fraction of that.</summary>
-	private const string _timesSize = "38%";
-
-	/// <summary>Every character of the times as wide as every other, so their columns line up when centered.</summary>
-	private const string _monoSpace = "0.6em";
-
-	/// <summary>The widest label, "Gold", plus the gap to its value.</summary>
-	private const int _labelWidth = 6;
-
-	/// <summary>The widest value, a time like "00:40.024" or a gap like "+1:02.345", plus the space before it.</summary>
-	private const int _valueWidth = 10;
-
-	/// <summary>
-	///     Between "Level Completed" and the medal under it: an empty line at a fraction of the size, so the two
-	///     lines do not touch.
-	/// </summary>
-	private const string _lineGap = "<br><size=30%> </size><br>";
-
-	/// <summary>
-	///     An invisible value as wide as the gap, so the row without one is as wide as the row with one and both
-	///     center on the same column. TMP leaves trailing spaces out when it centers.
-	/// </summary>
-	private static readonly string _blankValue = "<alpha=#00>" + new string('0', _valueWidth) + "<alpha=#FF>";
-
-	private static readonly string _white = Color.ToHex(Color.HudStyle.Surface.White);
-
-	private static readonly string _gap = Color.ToHex(Color.HudZeepkist.Medal.Gold);
-
-	private static readonly string _authorColor = Color.ToHex(Color.HudZeepkist.Medal.AuthorText);
-
-	private static readonly string _missColor = Color.ToHex(Color.HudStyle.Status.Penalty);
-
-	private static readonly string _aheadColor = Color.ToHex(Color.HudStyle.Status.Positive);
-
-	private static readonly string _labelColor = Color.ToHex(Color.HudStyle.Text.Default);
-
-	private static readonly string _yoursColor = Color.ToHex(Color.HudStyle.Text.Yours);
-
-	private static readonly string _keyColor = Color.ToHex(Color.HudStyle.Text.Key);
-
-	private static readonly string _overColor = Color.ToHex(Color.HudStyle.Status.Alert);
+	/// <summary>What the game's labels hold meanwhile. The game takes an empty result for no result.</summary>
+	private const string _blank = " ";
 
 	private readonly BorrowedLabel _headline = new();
 
@@ -97,79 +61,90 @@ public class FinishVerdict
 
 	private readonly BorrowedLabel _times = new();
 
-	public void Draw(ReadyToReset player, AthCtx ctx, MedalSpriteAsset medals)
+	/// <summary>The finish on the screen, or null without one.</summary>
+	public FinishView View { get; private set; }
+
+	public void Draw(ReadyToReset player, AthCtx ctx)
 	{
 		PlayerScreenPointer screen = player.screenPointer;
 
-		if (screen.resultTime == null)
-		{
-			return;
-		}
-
 		_headline.Take(screen.resultTime);
 		_times.Take(screen.resultCheckpoints);
-		_times.UseFont(GameFonts.Mono);
-
-		MedalSpriteAsset sprites = medals.Install(screen.resultTime) ? medals : null;
-
-		_headline.Write(Headline(ctx, sprites));
-		_times.Write(Times(ctx));
-		DrawPrompt(player, ctx);
+		_prompt.Take(screen.resultPressAnythingToContinue);
+		_headline.Write(_blank);
+		_times.Write(_blank);
+		_prompt.Write(_blank);
+		View = Judge(ctx, KeyName(player));
 	}
 
-	/// <summary>Gives every label back, and only puts the old text back where the verdict is still on it.</summary>
+	/// <summary>Gives every label back, and only puts the old text back where ATH's is still on it.</summary>
 	public void Restore()
 	{
+		View = null;
 		_headline.GiveBack();
 		_times.GiveBack();
 		_prompt.GiveBack();
 	}
 
-	/// <summary>
-	///     Waits for the game to put its own prompt up, so the rewrite appears when the game's would have, blinking
-	///     the way the game's does.
-	/// </summary>
-	private void DrawPrompt(ReadyToReset player, AthCtx ctx)
+	private static FinishView Judge(AthCtx ctx, string key)
 	{
-		TMP_Text label = player.screenPointer.resultPressAnythingToContinue;
+		FinishView view = new() { Rows = Times(ctx), Note = Note(ctx) };
 
-		if (label == null || string.IsNullOrEmpty(label.text))
+		Entitle(view, ctx);
+		Prompt(view, ctx, key);
+
+		return view;
+	}
+
+	/// <summary>The best medal the level has by now, new or not, and the one still missing. A hunt that is over says only that.</summary>
+	private static void Entitle(FinishView view, AthCtx ctx)
+	{
+		HuntMedal goal = ctx.LevelRules.Goal;
+
+		if (ctx.IsOver)
 		{
+			Say(view, _runOverWord, Color.Style.Status.Alert, null, Color.Style.Text.Default);
 			return;
 		}
 
-		_prompt.Take(label);
-		_prompt.Write(Prompt(ctx, KeyName(player)));
+		if (ctx.LastRunMedalStatus == LevelStatus.Target)
+		{
+			Award(view, goal, _completed, Color.Style.Status.Positive);
+			return;
+		}
+
+		if (ctx.CurrentLevel.TargetBeaten)
+		{
+			Award(view, goal, _owned, Color.Style.Text.Default);
+			return;
+		}
+
+		if (ctx.CurrentLevel.SecondAcquired)
+		{
+			Award(view, ctx.LevelRules.SkipMedal, $"{_getNow} {RunSettings.NameOf(goal)}", Color.Style.Text.Default);
+			return;
+		}
+
+		view.Picture = UiMedal.OhNo;
+		Say(view, _missWord, Color.Style.Status.Penalty, _keepGoing, Color.Style.Text.Default);
 	}
 
-	/// <summary>
-	///     What the run was worth. Only the author medal completes a level, so only it gets the green line on top,
-	///     two lines down so it clears the Hunt Bar. A finish that ended the run says only that.
-	/// </summary>
-	private static string Headline(AthCtx ctx, MedalSpriteAsset medals)
+	private static void Award(FinishView view, HuntMedal medal, string line, Color32 lineColor)
 	{
-		if (ctx.IsOver)
-		{
-			return $"<br><br><color={_overColor}>{_runOverWord}</color>";
-		}
-
-		switch (ctx.LastRunMedalStatus)
-		{
-			case LevelStatus.Target:
-				return $"<br><br><color={_aheadColor}>{_completed}</color>{Tick(medals)}{_lineGap}"
-				       + Medal(medals, MedalSpriteAsset.Of(ctx.LevelRules.Goal), MedalWord(ctx.LevelRules.Goal), _authorColor,
-					       _acquired);
-
-			case LevelStatus.Second when ctx.LastRunMedalWasNew:
-				return Medal(medals, MedalSpriteAsset.Of(ctx.LevelRules.SkipMedal), MedalWord(ctx.LevelRules.SkipMedal), _gap,
-					_acquired);
-
-			default:
-				return Medal(medals, MedalSpriteAsset.OhNo, _missWord, _missColor, _keepGoing);
-		}
+		view.Picture = MedalArt.PictureOf(medal);
+		Say(view, MedalWord(medal), MedalColours.Of(medal), line, lineColor);
 	}
 
-	/// <summary>The medal as the headline shouts it: "AUTHOR MEDAL", "GOLD MEDAL", "APEX", "WORLD RECORD".</summary>
+	private static void Say(FinishView view, string title, Color32 titleColor, string line,
+		Color32 lineColor)
+	{
+		view.Title = title;
+		view.TitleColor = titleColor;
+		view.Line = line;
+		view.LineColor = lineColor;
+	}
+
+	/// <summary>The medal as the title shouts it: "AUTHOR MEDAL", "GOLD MEDAL", "APEX", "WORLD RECORD".</summary>
 	private static string MedalWord(HuntMedal medal)
 	{
 		return medal switch
@@ -180,100 +155,48 @@ public class FinishVerdict
 		};
 	}
 
-	/// <summary>A green tick behind "Level Completed". The headline reads fine without it.</summary>
-	private static string Tick(MedalSpriteAsset medals)
-	{
-		if (medals == null || !medals.Has(MedalSpriteAsset.Check))
-		{
-			return "";
-		}
-
-		return " " + MedalSpriteAsset.Tag(MedalSpriteAsset.Check, _aheadColor);
-	}
-
-	/// <summary>
-	///     The medal in front of its name, only the name in the medal's color and the rest in white, in a smaller
-	///     type than the game's. The medal is sized with the words, so it sits centered on their line.
-	/// </summary>
-	private static string Medal(MedalSpriteAsset medals, int medal, string word, string color, string rest)
-	{
-		string named = $"<color={color}>{word}</color><color={_white}>{rest}</color>";
-
-		if (medals == null || !medals.Has(medal))
-		{
-			return $"<size=70%>{named}</size>";
-		}
-
-		return $"<size=70%>{MedalSpriteAsset.Tag(medal, _white)} {named}</size>";
-	}
-
-	/// <summary>Your time with the gap to the hunt's target beside it, and the target under it.</summary>
-	private static string Times(AthCtx ctx)
+	/// <summary>Your time among the target and the medal under it, the fastest on top. None when the hunt ended without a finish.</summary>
+	private static List<FinishRow> Times(AthCtx ctx)
 	{
 		double yours = ctx.LastRunTime;
-		double target = ctx.CurrentLevel?.TargetTime ?? 0d;
-		string label = ctx.LevelRules.GoalLabel;
 
-		if (target <= 0d)
+		if (yours < 0d)
 		{
-			return Sized(Mono(Yours(yours) + _blankValue));
+			return [];
 		}
 
-		if (ctx.LastRunMedalStatus == LevelStatus.Second && ctx.LastRunMedalWasNew)
+		List<FinishRow> rows = [new(null, yours, 0d)];
+
+		AddMedal(rows, ctx.LevelRules.Goal, ctx.CurrentLevel.TargetTime, yours);
+
+		if (ctx.LevelRules.HasSkipMedal)
 		{
-			return Sized(GoldTimes(ctx, yours, target, label));
+			AddMedal(rows, ctx.LevelRules.SkipMedal, ctx.CurrentLevel.SkipTime, yours);
 		}
 
-		return Sized(Mono($"{Yours(yours)}{Gap(yours - target)}<br>{Labelled(label, target)}{_blankValue}"));
+		return rows.OrderBy(row => row.Time).ToList();
 	}
 
-	/// <summary>
-	///     A new gold sits between the two: the target on top with how far off it is, your time in the middle, the
-	///     gold time under it with how far under it you came, and what the gold changes.
-	/// </summary>
-	private static string GoldTimes(AthCtx ctx, double yours, double target, string label)
+	/// <summary>Nothing for a medal without a time, like the record nobody has set yet.</summary>
+	private static void AddMedal(List<FinishRow> rows, HuntMedal medal, double time, double yours)
 	{
-		double gold = ctx.CurrentLevel?.SkipTime ?? 0d;
-		string targetRow = Labelled(label, target) + Gap(yours - target);
-		string goldRow = Labelled(ctx.Settings.SkipLabel, gold) + Gap(yours - gold);
+		if (time <= 0d || time >= TimeFormatter.NoLimit)
+		{
+			return;
+		}
 
-		return Mono($"{targetRow}<br>{Yours(yours)}{_blankValue}<br>{goldRow}")
-		       + $"<br><color={_aheadColor}>{_goldNote}</color>";
+		rows.Add(new FinishRow(medal, time, yours - time));
 	}
 
-	private static string Yours(double time)
+	/// <summary>What the medal under the target is good for while the target is missing.</summary>
+	private static string Note(AthCtx ctx)
 	{
-		return Row("You", TimeFormatter.FormatTime(time), _yoursColor, _yoursColor);
-	}
+		if (ctx.IsOver || ctx.Overtime || ctx.CurrentLevel.Status != LevelStatus.Second)
+		{
+			return null;
+		}
 
-	private static string Labelled(string label, double time)
-	{
-		return Row(label, TimeFormatter.FormatTime(time), _labelColor, _white);
-	}
-
-	/// <summary>One row: the label padded on the right, the value on the left, both at a fixed width.</summary>
-	private static string Row(string label, string value, string labelColor, string valueColor)
-	{
-		return $"<color={labelColor}>{label.PadRight(_labelWidth)}</color>"
-		       + $"<color={valueColor}>{value.PadLeft(_valueWidth)}</color>";
-	}
-
-	/// <summary>How far your time is from a medal's: green under it, gold over it.</summary>
-	private static string Gap(double delta)
-	{
-		string color = delta <= 0d ? _aheadColor : _gap;
-
-		return $"<color={color}>{TimeFormatter.FormatDelta(delta).PadLeft(_valueWidth)}</color>";
-	}
-
-	private static string Mono(string rows)
-	{
-		return $"<mspace={_monoSpace}>{rows}</mspace>";
-	}
-
-	private static string Sized(string text)
-	{
-		return $"<size={_timesSize}>{text}</size>";
+		return ctx.LastRunMedalStatus == LevelStatus.Second && ctx.LastRunMedalWasNew ? _skipUnlocked : _skipReady;
 	}
 
 	/// <summary>
@@ -281,19 +204,20 @@ public class FinishVerdict
 	///     taken, another go otherwise. After an author time without Autoskip a press only respawns, so the
 	///     prompt points to Skip in the pause menu or on the Hunt Bar - except in overtime, where a respawn ends the run.
 	/// </summary>
-	private static string Prompt(AthCtx ctx, string key)
+	private static void Prompt(FinishView view, AthCtx ctx, string key)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
+		bool respawns = ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime || ctx.LobbyMovesOn
+		                || ctx.Settings.AutoskipFor(config.Autoskip.Value) != AutoskipMode.Disabled;
 
-		if (ctx.LastRunMedalStatus != LevelStatus.Target || ctx.IsOver || ctx.Overtime || ctx.LobbyMovesOn ||
-		    ctx.Settings.AutoskipFor(config.Autoskip.Value) != AutoskipMode.Disabled)
+		if (respawns)
 		{
-			return $"<color={_white}>{_press} </color><color={_keyColor}>{key}</color><color={_white}> {Action(ctx)}</color>";
+			view.Key = key;
+			view.Next = Action(ctx);
+			return;
 		}
 
-		string skip = config.PauseMenuHuntButtons.Value ? _pauseThenSkip : _runBarSkip;
-
-		return $"<color={_white}>{skip} {Action(ctx)}</color>";
+		view.Next = $"{(config.PauseMenuHuntButtons.Value ? _pauseThenSkip : _runBarSkip)} {Action(ctx)}";
 	}
 
 	/// <summary>In a Community Medal Hunt the lobby moves on, so a respawn is always another go - until the hunt is over.</summary>

@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -339,7 +340,12 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 			return;
 		}
 
-		UiText.Paragraph(gui, OwnsController ? "B: to the pause menu" : "Pause the game to use this window.",
-			Color.Style.Text.Muted);
+		if (OwnsController)
+		{
+			ButtonHints.Draw(gui, UiScreen.Full(gui), "Pause Menu", null);
+			return;
+		}
+
+		UiText.Paragraph(gui, "Pause the game to use this window.", Color.Style.Text.Muted);
 	}
 }

@@ -56,6 +56,8 @@ public class MedalArt : IDisposable
 
 	public Texture2D Skull => Copy(UiMedal.Skull, () => EmojiSprites.Skull);
 
+	public Texture2D OhNo => Copy(UiMedal.OhNo, () => EmojiSprites.OhNo);
+
 	public Texture2D YannicEyes => Copy(UiMedal.YannicEyes, () => EmojiSprites.YannicEyes);
 
 	public void Dispose()
@@ -90,22 +92,29 @@ public class MedalArt : IDisposable
 			UiMedal.Coin => Coin,
 			UiMedal.Coin1 => Coin1,
 			UiMedal.YannicEyes => YannicEyes,
+			UiMedal.OhNo => OhNo,
 			_ => Skull
 		};
 	}
 
 	public Texture2D Of(HuntMedal medal)
 	{
+		return Of(PictureOf(medal));
+	}
+
+	/// <summary>Which picture stands for a medal of the hunt.</summary>
+	public static UiMedal PictureOf(HuntMedal medal)
+	{
 		return medal switch
 		{
-			HuntMedal.WorldRecord => WorldRecord,
-			HuntMedal.Apex => Apex,
-			HuntMedal.Expert => Expert,
-			HuntMedal.Author => Author,
-			HuntMedal.Silver => Silver,
-			HuntMedal.Bronze => Bronze,
-			HuntMedal.AnyTime => Coin,
-			_ => Gold
+			HuntMedal.WorldRecord => UiMedal.WorldRecord,
+			HuntMedal.Apex => UiMedal.Apex,
+			HuntMedal.Expert => UiMedal.Expert,
+			HuntMedal.Author => UiMedal.Author,
+			HuntMedal.Silver => UiMedal.Silver,
+			HuntMedal.Bronze => UiMedal.Bronze,
+			HuntMedal.AnyTime => UiMedal.Coin,
+			_ => UiMedal.Gold
 		};
 	}
 

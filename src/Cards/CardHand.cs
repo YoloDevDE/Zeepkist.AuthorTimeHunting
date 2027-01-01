@@ -32,6 +32,12 @@ public class CardHand
 		_picked.AddRange(saved.PickedCards);
 	}
 
+	/// <summary>Gives the hunt lives, or takes some. Only Devmode does, the cards play themselves.</summary>
+	public void AddLives(int lives)
+	{
+		ExtraLives += lives;
+	}
+
 	/// <summary>Notes a card the player picked after the level with this number.</summary>
 	public void NotePick(HuntCard card, int level)
 	{
@@ -63,10 +69,11 @@ public class CardHand
 		return DoublesLeft > 0 ? card.Levels * 2 : card.Levels;
 	}
 
-	/// <summary>The hunt's rules on that level with its cards in play, in the order they were picked.</summary>
+	/// <summary>The hunt's rules on that level, harder the longer it goes on, with its cards in play in the order they were picked.</summary>
 	public RunSettings RulesOn(int level, RunSettings hunt)
 	{
-		return On(level).Aggregate(hunt, (rules, active) => CardEffects.Apply(active.Card.Effect, rules));
+		return On(level).Aggregate(CardEffects.Hardened(hunt, level),
+			(rules, active) => CardEffects.Apply(active.Card.Effect, rules));
 	}
 
 	/// <summary>

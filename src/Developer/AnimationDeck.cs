@@ -82,7 +82,7 @@ public class AnimationDeck
 	public bool CoversScreen => _covered || _services.Recap.Visible || _services.LevelSummary.Visible
 	                            || _services.CardPick.Visible || _services.ResumePrompt.Visible
 	                            || _services.Overhaul.Visible || _services.DuelWait.Visible || _services.DuelRecap.Visible
-	                            || _services.DuelLobby.Visible || _services.LobbyRecap.Visible;
+	                            || _services.DuelLobby.Visible;
 
 	private AdjustUiRun Sample => _services.AdjustUi.Sample;
 
@@ -114,7 +114,6 @@ public class AnimationDeck
 		_services.DuelWait.Preview = null;
 		_services.DuelLobby.Preview = null;
 		_services.DuelRecap.Hide();
-		_services.LobbyRecap.Hide();
 		ShowsTeamPanel = false;
 		ShowsDuelProgress = false;
 		Duel.Reset();
@@ -289,7 +288,7 @@ public class AnimationDeck
 		{
 			RunReportView own = SampleRecap.Of(TrophyTier.Common, TrophyTier.Rare);
 
-			_services.LobbyRecap.Show(SampleLobby.Recap(own, rules), null, own);
+			_services.Recap.Show(null, own, true, SampleLobby.Recap(own, rules));
 		});
 	}
 
@@ -321,7 +320,10 @@ public class AnimationDeck
 			DuelWindow(UiIcon.Heartbreak, "Duel Lost",
 				() => new DuelView
 				{
-					Phase = DuelPhase.Decided, Outcome = $"You lost the duel. You 4 - {_opponent} 5", PlaysOn = true, ClosesIn = 30
+					Phase = DuelPhase.Decided,
+					Outcome = $"You lost the duel. You 4 - {_opponent} 5",
+					PlaysOn = true,
+					ClosesIn = 30
 				}),
 			DuelWindow(UiIcon.Trophy, "Duel Over",
 				() => new DuelView

@@ -25,10 +25,11 @@ public static class SampleRecap
 		return RunReportView.FromRecord(last ?? new RunRecord()).WithAwards(awards);
 	}
 
-	/// <summary>The same without trophies, with every card there is picked once.</summary>
+	/// <summary>The same with a few trophies and every card there is picked once.</summary>
 	public static RunReportView WithCards()
 	{
-		return Of().WithCards(HuntCards.All.Select((card, i) => new PickedCard { Id = card.Id, Level = i + 1 }).ToList());
+		return Of(TrophyTier.Common, TrophyTier.Rare)
+			.WithCards(HuntCards.All.Select((card, i) => new PickedCard { Id = card.Id, Level = i + 1 }).ToList());
 	}
 
 	private static IEnumerable<RunAward> SampleTier(List<TrophyKind> kinds, List<string> levels)

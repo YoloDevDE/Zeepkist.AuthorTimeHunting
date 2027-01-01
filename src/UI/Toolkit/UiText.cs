@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Imui.Controls;
 using Imui.Core;
 using Imui.Rendering;
@@ -93,6 +94,24 @@ public static class UiText
 
 		ImTextSettings settings = new(fitted, alignX, 0.5f, false, ImTextOverflow.Ellipsis);
 		gui.Text(text.AsSpan(), in settings, colour, Fits(gui, rect, fitted));
+	}
+
+	/// <summary>
+	///     A time or a gap with every digit as wide as the widest, so times under each other line up digit by digit; against the
+	///     right edge if <paramref name="right" />.
+	/// </summary>
+	public static void Digits(ImGui gui, string text, Color32 colour, ImRect rect, float size, bool right)
+	{
+		float digit = Width(gui, "0", size);
+		float[] widths = text.Select(letter => char.IsDigit(letter) ? digit : Width(gui, letter.ToString(), size)).ToArray();
+		float x = right ? rect.Right - widths.Sum() : rect.X;
+
+		for (int i = 0; i < text.Length; i++)
+		{
+			// Room to spare on both sides, or a letter as wide as its place is cut off.
+			Draw(gui, text[i].ToString(), colour, new ImRect(x - widths[i], rect.Y, widths[i] * 3f, rect.H), size, 0.5f);
+			x += widths[i];
+		}
 	}
 
 	/// <summary>

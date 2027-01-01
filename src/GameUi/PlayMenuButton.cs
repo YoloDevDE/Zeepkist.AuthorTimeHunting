@@ -35,10 +35,11 @@ public class PlayMenuButton
 	public void Listen()
 	{
 		SceneManager.sceneLoaded += OnSceneLoaded;
+		Plugin.Instance.MyConfig.ShowPlayMenuButton.SettingChanged += OnSettingChanged;
 		Refresh();
 	}
 
-	/// <summary>The button on the menu on screen: there, or away while ATH's UI is hidden.</summary>
+	/// <summary>The button on the menu on screen: there, or away while the setting or ATH's hidden UI says so.</summary>
 	public void Refresh()
 	{
 		OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
@@ -48,6 +49,7 @@ public class PlayMenuButton
 	public void Dispose()
 	{
 		SceneManager.sceneLoaded -= OnSceneLoaded;
+		Plugin.Instance.MyConfig.ShowPlayMenuButton.SettingChanged -= OnSettingChanged;
 		Hide();
 	}
 
@@ -63,6 +65,11 @@ public class PlayMenuButton
 		existing.SetActive(false);
 	}
 
+	private void OnSettingChanged(object sender, EventArgs e)
+	{
+		Refresh();
+	}
+
 	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
 	{
 		if (scene.name != _menuScene)
@@ -70,7 +77,7 @@ public class PlayMenuButton
 			return;
 		}
 
-		if (UiSwitch.Hidden)
+		if (UiSwitch.Hidden || !Plugin.Instance.MyConfig.ShowPlayMenuButton.Value)
 		{
 			Hide();
 			return;

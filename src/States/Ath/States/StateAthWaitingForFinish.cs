@@ -3,6 +3,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.Sound;
 using AuthorTimeHunting.States.Ath.StateMachine;
 using UnityEngine;
 using ZeepkistClient;
@@ -20,6 +21,8 @@ namespace AuthorTimeHunting.States.Ath.States;
 public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(phase, phase.Ath)
 {
 	private readonly Gremlin _gremlin = new(phase.Ath.Ctx);
+
+	private readonly Heartbeat _heartbeat = new();
 
 	/// <summary>The attempt is over at the finish without the target, and the clock runs on until the respawn.</summary>
 	private bool _attemptOver;
@@ -77,10 +80,16 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 			return;
 		}
 
+		Finish(time);
+	}
+
+	/// <summary>The attempt ends with this time and all that follows from it. Devmode ends one the same way, unknown to the game.</summary>
+	public void Finish(float time)
+	{
 		AthController.Ctx.RecordFinish(time);
 		AnnounceMedal(AthController.Ctx.LastRunNewMedal);
 
-		if (currentLevel.Status == LevelStatus.Target)
+		if (AthController.Ctx.CurrentLevel.Status == LevelStatus.Target)
 		{
 			Controller.TransitionTo(new StateAthAuthorTaken(phase));
 			return;
@@ -138,6 +147,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		if (AthController.Ctx.Overtime)
 		{
 			EndIfTargetGone();
+			_heartbeat.Follow(AthController.Ctx.OvertimeLeft, AthController.Services.Sounds);
 			return;
 		}
 
@@ -162,12 +172,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		WarnOfLevelTime();
 
-		if (AthController.Ctx.CheckAndNotifyCountdownTick())
-		{
-			AthController.Services.Sounds.LastTenSeconds();
-		}
-
-		TickClockwork();
+		SoundCountdown();
 
 		if (AthController.Ctx.CheckAndNotifyHalfTime())
 		{
@@ -222,9 +227,16 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		RunMessage.MedalTaken(medal.Value);
 	}
 
-	/// <summary>The last minute ticks like an analog clock, louder the less is left.</summary>
-	private void TickClockwork()
+	/// <summary>
+	///     The last minute of the clock ticks like an analog clock, louder the less is left, and its last ten seconds beep.
+	/// </summary>
+	private void SoundCountdown()
 	{
+		if (AthController.Ctx.CheckAndNotifyCountdownTick())
+		{
+			AthController.Services.Sounds.LastTenSeconds();
+		}
+
 		int quarter = AthController.Ctx.CheckClockworkTick();
 
 		if (quarter == 0)

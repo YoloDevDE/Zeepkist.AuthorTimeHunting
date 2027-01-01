@@ -16,6 +16,7 @@ namespace AuthorTimeHunting.QuickEdit;
 ///     Picks the HUD window the HUD Editor sets up next: the window under the pointer is framed white, and a press on it
 ///     picks it and drags it right away, with <see cref="HudMagnets" /> at the screen's edge to drop it on. Drawn before
 ///     every HUD window, so the click never reaches a button on it.
+///     A press on an edge of the Stopwatch stretches it instead, with <see cref="HudStretch" />.
 ///     The Stopwatch, the attempt over the start lights, the Game Level Name and the Live Ranking are texts of the
 ///     game, not windows, so their frames are drawn here.
 /// </summary>
@@ -41,6 +42,8 @@ public class QuickEditPicker : IZeepGUIDrawer
 	/// <summary>What a drag moved the offsets by that did not make a whole pixel yet.</summary>
 	private Vector2 _rest;
 
+	private readonly HudStretch _stretch = new();
+
 	private Dictionary<HudTarget, ImRect> _shown = new();
 
 	/// <summary>The HUD window under the pointer while a press can pick it, or null.</summary>
@@ -61,6 +64,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 		Hovered = Plugin.Instance.Services.AdjustUi.Picks ? Under(gui.Input.MousePosition) : null;
 		OfferText(gui, Plugin.Instance.Services.RaceTime.Label, HudTarget.Stopwatch);
+		ShowGrips(gui, window);
 		OfferText(gui, Plugin.Instance.Services.RaceTime.StartLabel, HudTarget.StartBanner);
 		OfferText(gui, GameLevelText(), HudTarget.GameLevelName);
 		OfferRanking(gui);
@@ -68,7 +72,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 		ImMouseEvent click = gui.Input.MouseEvent;
 		bool pressed = (click.Type == ImMouseEventType.Down && click.LeftButton) || Input.GetMouseButtonDown(0);
 
-		if (Drag(gui, window) || !pressed)
+		if (Stretch(gui) || Drag(gui, window) || !pressed)
 		{
 			return;
 		}
@@ -165,11 +169,54 @@ public class QuickEditPicker : IZeepGUIDrawer
 			return;
 		}
 
+		if (target.Value == HudTarget.Stopwatch && TakeEdge(gui))
+		{
+			return;
+		}
+
 		_held = gui.Input.MousePosition;
 		_pressedAt = gui.Input.MousePosition;
 		_dragged = false;
 		_rest = Vector2.zero;
 		gui.Input.UseMouseEvent();
+	}
+
+	/// <summary>The Stopwatch's grips, while it is the picked element.</summary>
+	private void ShowGrips(ImGui gui, HudEditorPanel window)
+	{
+		if (!window.Edits(HudTarget.Stopwatch) || !_offered.TryGetValue(HudTarget.Stopwatch, out ImRect place))
+		{
+			return;
+		}
+
+		HudStretch.DrawGrips(gui, place);
+	}
+
+	/// <summary>Whether the press took hold of an edge of the Stopwatch, which stretches it from there.</summary>
+	private bool TakeEdge(ImGui gui)
+	{
+		ImRect? place = PlaceOf(HudTarget.Stopwatch);
+
+		return place != null && _stretch.Take(gui, place.Value, gui.Input.MousePosition);
+	}
+
+	/// <summary>Stretches the Stopwatch by the edge held while the left button stays down; true while it does.</summary>
+	private bool Stretch(ImGui gui)
+	{
+		if (!_stretch.Active)
+		{
+			return false;
+		}
+
+		if (!Input.GetMouseButton(0))
+		{
+			_stretch.LetGo();
+			return false;
+		}
+
+		_stretch.Follow(gui, gui.Input.MousePosition);
+
+		return true;
 	}
 
 	/// <summary>The press picks the element unless it is picked already, and goes no further.</summary>
@@ -260,7 +307,7 @@ public class QuickEditPicker : IZeepGUIDrawer
 	}
 
 	/// <summary>The step in the space <paramref name="transform" /> is placed in, which its offsets move it in.</summary>
-	private static Vector2 CanvasStep(ImGui gui, Transform transform, Vector2 from, Vector2 to)
+	public static Vector2 CanvasStep(ImGui gui, Transform transform, Vector2 from, Vector2 to)
 	{
 		RectTransform parent = transform.parent as RectTransform;
 		Canvas canvas = transform.GetComponentInParent<Canvas>();

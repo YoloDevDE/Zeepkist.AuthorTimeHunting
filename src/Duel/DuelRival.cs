@@ -104,7 +104,10 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 			return;
 		}
 
-		Result result = _line.Connection.SendMessage(message.Write());
+		string text = message.Write();
+		Result result = _line.Connection.SendMessage(text);
+
+		LinkTraffic.Sent(_line.Connection, text);
 
 		if (result != Result.OK)
 		{
@@ -115,7 +118,7 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 	/// <summary>Ends the line for good. What was sent before still arrives.</summary>
 	public void HangUp(DuelEnd reason)
 	{
-		_line?.Close(true, (int)reason, reason.ToString());
+		_line?.HangUp(true, (int)reason, reason.ToString());
 		_line = null;
 		_opening = null;
 		IsReached = false;
@@ -149,6 +152,7 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 		try
 		{
 			_line = SteamNetworkingSockets.ConnectRelay<LinkConnection>(SteamId, port);
+			_line.Channel = "Duel";
 			Logger.LogInfo($"DuelRival: Connecting to {SteamId}.");
 		}
 		catch (Exception e)

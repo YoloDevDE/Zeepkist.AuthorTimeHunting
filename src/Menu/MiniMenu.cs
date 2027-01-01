@@ -322,7 +322,7 @@ public class MiniMenu : IZeepGUIDrawer
 		}
 
 		Visible = false;
-		_play.Start();
+		PlayPage.Start();
 	}
 
 	/// <summary>A past run's recap opens in this window, and its Back leads to the History tab.</summary>

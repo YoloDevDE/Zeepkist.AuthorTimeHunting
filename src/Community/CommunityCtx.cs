@@ -70,8 +70,8 @@ public class CommunityCtx
 	/// <summary>The last host's ATH did not say what the skips cost before this player took over.</summary>
 	private bool _lostUnknown;
 
-	/// <summary>When overtime ends, on <see cref="LevelPlayed" />.</summary>
-	private TimeSpan _overtimeEndsAt;
+	/// <summary>When the hunt whose clock ran out ends, on <see cref="LevelPlayed" />. Null while the clock runs.</summary>
+	private TimeSpan? _endsAt;
 
 	private int _penaltyMs;
 
@@ -79,6 +79,9 @@ public class CommunityCtx
 	private double _penaltyTime;
 
 	private DateTime? _runningSince;
+
+	/// <summary>How far Devmode moved the clock.</summary>
+	private TimeSpan _shift;
 
 	/// <summary>The leaderboard as the level started: a time already on it belongs to the level before.</summary>
 	private Dictionary<ulong, float> _staleTimes = new();
@@ -139,14 +142,13 @@ public class CommunityCtx
 	/// <summary>The host stopped the clock. The lobby races on, but no time passes and no level runs out.</summary>
 	public bool Paused { get; set; }
 
-	/// <summary>The clock ran out: the hunt holds for <see cref="OvertimeLength" />.</summary>
+	/// <summary>The clock ran out, and the hunt holds for whoever can still take the level on the attempt they are on.</summary>
 	public bool Overtime { get; private set; }
 
-	/// <summary>One more run at the target: its time, or the author time where any finish takes the level.</summary>
-	public TimeSpan OvertimeLength =>
-		TimeSpan.FromSeconds(TargetTime < TimeFormatter.NoLimit ? TargetTime : _level.TimeAuthor);
+	/// <summary>The clock ran out and it is settled how long the hunt still holds.</summary>
+	public bool IsEnding => _endsAt != null;
 
-	public bool IsOvertimeOver => LevelPlayed >= _overtimeEndsAt;
+	public bool HasEnded => LevelPlayed >= _endsAt;
 
 	public int FreeSkips { get; private set; }
 
@@ -203,10 +205,21 @@ public class CommunityCtx
 
 	public TimeSpan Played => _banked + (_runningSince == null ? TimeSpan.Zero : DateTime.UtcNow - _runningSince.Value);
 
-	public TimeSpan Remaining => TimeSpan.FromMilliseconds(Settings.DurationMs + _bonusMs - _penaltyMs) - Played;
+	public TimeSpan Remaining => TimeSpan.FromMilliseconds(Settings.DurationMs + _bonusMs - _penaltyMs) + _shift - Played;
 
-	/// <summary>What the clock shows: the time left, or on a hunt without a clock the time played.</summary>
-	public TimeSpan Clock => Settings.Timed ? Remaining : Played;
+	/// <summary>What the clock shows: the time left, also of overtime, or on a hunt without a clock the time played.</summary>
+	public TimeSpan Clock
+	{
+		get
+		{
+			if (Overtime)
+			{
+				return _endsAt.Value - _finishGrace - LevelPlayed;
+			}
+
+			return Settings.Timed ? Remaining : Played;
+		}
+	}
 
 	public TimeSpan LevelPlayed => _levelCarried + _levelWatch.Elapsed;
 
@@ -421,6 +434,12 @@ public class CommunityCtx
 		return true;
 	}
 
+	/// <summary>Sets the clock for Devmode, and the hunt goes on from there by itself.</summary>
+	public void SetClock(TimeSpan left)
+	{
+		_shift += left - Remaining;
+	}
+
 	/// <summary>
 	///     What leaving the level being raced would cost right now. A level the team took costs nothing; otherwise it
 	///     is a skip, priced like a singleplayer one: the free skip medal, then a free skip, then the penalty.
@@ -606,12 +625,20 @@ public class CommunityCtx
 		return _played.Contains(levelUid);
 	}
 
-	/// <summary>The clock ran out: whoever is on a run at the target can still finish it.</summary>
-	public void StartOvertime()
+	/// <summary>
+	///     The clock ran out: of the attempts being driven, <paramref name="runTimes" /> long so far, the youngest still gets
+	///     the target's time, or the author time where any finish takes the level. Without one there is no overtime.
+	/// </summary>
+	public void StartOvertime(IReadOnlyCollection<float> runTimes)
 	{
-		Overtime = true;
-		_overtimeEndsAt = LevelPlayed + OvertimeLength + _finishGrace;
-		Logger.LogInfo($"CommunityCtx: The clock ran out, overtime for {CommunityMessage.Short(OvertimeLength)}.");
+		double target = TargetTime < TimeFormatter.NoLimit ? TargetTime : _level.TimeAuthor;
+		double left = runTimes.Count == 0 ? 0d : Math.Max(0d, target - runTimes.Min());
+		TimeSpan length = TimeSpan.FromSeconds(left);
+
+		Overtime = left > 0d;
+		_endsAt = LevelPlayed + length + _finishGrace;
+		Logger.LogInfo($"CommunityCtx: The clock ran out with {runTimes.Count} on an attempt, "
+		               + $"overtime for {CommunityMessage.Short(length)}.");
 	}
 
 	/// <summary>The lobby's times.</summary>
