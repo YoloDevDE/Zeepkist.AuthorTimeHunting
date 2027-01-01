@@ -156,7 +156,10 @@ public class SampleDuel
 		RunRecord own = Record(ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You", 5, 1, 24.318d);
 		RunRecord rival = Record(Opponent, 3, 2, 24.901d);
 
-		return new DuelRecapView(DuelResult.Won, $"You 5 - {Opponent} 3", $"Back to {Opponent}'s Lobby", own, rival);
+		return new DuelRecapView(DuelResult.Won, $"You 5 - {Opponent} 3", $"Back to {Opponent}'s Lobby", own, rival)
+		{
+			OwnColor = PlayerManager.Instance.GetChatColor(), RivalColor = OpponentColor
+		};
 	}
 
 	private static RunRecord Record(string name, int targets, int lost, double best)

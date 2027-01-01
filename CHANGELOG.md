@@ -64,7 +64,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Single levels** - search any level by its name, or add the one you are on, and hunt it without making a playlist first.
 - **Playlist End** - after the last level the hunt can also go on with random levels or with the game's adventure levels. Repeating the playlist is gray while Repeats is on Never.
 - **Adventure levels** - random hunts can mix in the game's own adventure levels.
-- **Roguelike** - a new gamemode: 3 lives and 5 minutes per level, and every 5 levels the target gets one medal harder. Take a level and pick 1 of 3 good cards, lose it and it costs a life and you pick 1 of 3 bad ones. The cards change your next levels, Double Down makes your next 3 cards last twice as long, good or bad, and you can turn them on in your own gamemodes too.
+- **Roguelike** - a new gamemode: 3 lives and 5 minutes per level, and every 5 levels the target gets one medal harder. A lost level costs a life. After every 3 levels you pick a card: 1 of 3 good ones if you took most of them, else 1 of 3 bad ones. The cards change your next levels, Double Down makes your next 3 cards last twice as long, good or bad, and you can turn them on in your own gamemodes too.
 - **Lives** - give your own gamemodes a number of lives. Without any left, the hunt is over.
 - **Time per Level** - set how long you can drive a level before it is lost. An attempt under way may still be finished.
 - **Random Targets** - every level gets another medal as its target, from bronze up to the world record.
@@ -77,11 +77,13 @@ headings, lead with the big one, keep the internals out of it.
 - **Duel lobby** - start a duel and everyone with ATH in your lobby sees what it is, the rules and the rule code, and can join it. You see who is ready, pick your opponent and start with one button. From the main menu ATH opens a private lobby for it, and in a lobby someone else hosts it asks before it opens your own. In the chat, /ath duel and /ath duel accept do the same.
 - **Starting together** - once you both have the first level, a countdown of 3 seconds starts both hunts, after 2 minutes at the latest.
 - **Waiting for your opponent** - whoever is done first sees how far the other one is. While it is still open who wins, you can go and watch them, invisible and in photo mode. If you came to someone's duel lobby, you go back there by yourself after 3 seconds and watch, unless you say no.
-- **Duel recap** - when both hunts are over, you both get the same recap: your medals and trophies side by side, then every level with its picture, medal, time and attempts of both and the gap between you in the middle, and both timelines under each other. Your last finish stays on the screen for a moment first, and on a tie it says who was sooner.
+- **Duel recap** - when both hunts are over, you both get the same recap: your medals and trophies side by side, then every level with its picture, medal, time and attempts of both and the gap between you in the middle, and both timelines under each other. Your last finish stays on the screen for a moment first, and on a tie it says who was sooner. Each of you has your chat color.
 - **Duel sounds** - you hear when your opponent takes a medal, when they need only one more, and when they have no lives left. Each has its own setting.
 - **Overtime after a duel** - when you lose, you keep the level you are on. A window lets you continue it or go back to the lobby, and after 30 seconds your attempt becomes the last one. The medal still counts for your own hunt.
 - **Broken in a duel** - a level you both agree is broken counts as broken for both of you, also when one of you only gets there later.
-- **End of a duel** - when one of you gives up, the other has 30 seconds to say that they keep hunting, then you both come back together in the duel lobby: the button under the recap takes you there, ready for a rematch on new levels.
+- **End of a duel** - when one of you gives up, the other has 30 seconds to say that they keep hunting, then you both come back together in the duel lobby: the button under the recap takes you there, ready for a rematch on new levels. If someone walks out of a running duel, nobody is moved anywhere.
+- **Chat in a duel** - what you type in the chat reaches your opponent in their lobby too, marked with [Duel]. Commands stay with you.
+- **Reconnect** - your part in a multiplayer hunt is saved while you play. After a lost connection or a crash, a window takes you straight back to the lobby, with your medals, attempts and trophies. You can also end the hunt there and keep it in your History.
 - **Broken in multiplayer** - a level the host skips as broken gets the Broken stamp for everyone now, no longer Penalty Skip or no stamp at all.
 - **Broken with a reason** - over the stamp it says why the level was written off: what ATH found, or that you or the host did it.
 - **Mouse pointer** - it always shows while the ATH Menu is open.
@@ -136,7 +138,10 @@ headings, lead with the big one, keep the internals out of it.
 - **Clock clicks** - the hunt's clock clicks like a stopwatch when it starts, pauses or stops, each in its own way. Volume and switch are in the sound settings.
 - **One color, one meaning** - attempts, free skips, broken levels, overtime and medals have the same color everywhere now, also when you hunt another medal than author and gold. How far ahead or behind you are is in your split colors from Zeepkist.
 - **Live ranking off** - the dark boxes behind it go too.
-- **Level Card** - your attempts and the time on the level stand in two fields with big numbers now. The day a level went up is small and gray, so it no longer looks like part of the author's name.
+- **Level Card** - a bar on top shows every attempt on the level, like the Hunt Bar shows every level: in its medal's color, or gray without a finish. Under it stands your attempt and the time on the level, and your last 4 attempts slide out with their times while you are not driving. The day a level went up is small and gray.
+- **Level Card under the Hunt Bar** - drag it onto the Hunt Bar in the HUD Editor and it becomes one line right under it.
+- **Level and time at the start** - under the attempt stands which level of the hunt it is and how long you have been on it. You can turn it off in the HUD Editor.
+- **Your time** - it has the same soft beige everywhere: Medals, finish, Level Summary and Team Panel.
 - **Team Panel** - it looks like ATH's other windows now, and shows who is on an attempt or in the finish, with the time of their attempt beside their best one.
 - **Vertical Hunt Bar** - messages slide out right under the clock and push the buttons down, and the rule code stands there too. The code and what a skip costs only show while you move the mouse.
 - **Stopwatch size** - it no longer comes up too small on some levels, like after Resume Hunt.

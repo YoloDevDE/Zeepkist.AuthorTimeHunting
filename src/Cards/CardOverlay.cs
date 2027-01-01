@@ -16,7 +16,7 @@ using Logger = AuthorTimeHunting.Util.Logger;
 namespace AuthorTimeHunting.Cards;
 
 /// <summary>
-///     The three cards over the level just played, dealt one after the other. The player has to pick one; it stays up
+///     The three cards over the last level played, dealt one after the other. The player has to pick one; it stays up
 ///     with the pick until the next level comes.
 /// </summary>
 public class CardOverlay : IZeepGUIDrawer
@@ -77,6 +77,9 @@ public class CardOverlay : IZeepGUIDrawer
 	private string _question;
 
 	private float _shownAt;
+
+	/// <summary>How the levels went that the cards are for.</summary>
+	private string _title;
 
 	private readonly UiFoldedWindow _small = new("ATH Cards Folded", UiIcon.LayersFull, 6.5f);
 
@@ -141,9 +144,11 @@ public class CardOverlay : IZeepGUIDrawer
 	}
 
 	/// <summary>Shows the cards and waits for the pick. Null when the level went away before there was one.</summary>
-	public Task<HuntCard> PickAsync(bool good, string question, List<HuntCard> dealt, CardHand hand, int next)
+	public Task<HuntCard> PickAsync(bool good, string title, string question, List<HuntCard> dealt, CardHand hand,
+		int next)
 	{
 		_good = good;
+		_title = title;
 		_question = question;
 		_dealt = dealt;
 		_levels = dealt.Select(hand.LevelsOf).ToList();
@@ -221,7 +226,7 @@ public class CardOverlay : IZeepGUIDrawer
 		UiColumn below = new(new ImRect(screen.X, screen.Y, screen.W, cards.Y - gap - screen.Y), row);
 
 		gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
-		UiText.Centre(gui, UiScreen.Spaced(_good ? "LEVEL TAKEN" : "LEVEL LOST"), Accent(_good), above.Row(_titleRows),
+		UiText.Centre(gui, UiScreen.Spaced(_title), Accent(_good), above.Row(_titleRows),
 			text * _titleSize);
 		UiText.Centre(gui, _question, Color.Style.Text.Default, above.Row(_textRows), text * _textSize);
 

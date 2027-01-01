@@ -14,9 +14,9 @@ using ZeepkistNetworking;
 namespace AuthorTimeHunting.Cards;
 
 /// <summary>
-///     Deals three cards when a level is over: good ones for a level taken, bad ones for a level lost. The next level is
-///     on the playlist by then, so a card that changes which levels come up swaps it for another one. In a duel, whose
-///     players hunt the same levels, it stays.
+///     Deals three cards after every three levels: good ones when most of them were taken, else bad ones. The next level is
+///     on the playlist by then, so a card that changes which levels come up swaps it for another one. A duel deals after
+///     every level, and as its players hunt the same levels, the next one stays.
 /// </summary>
 public class CardDealer(AthController ath)
 {
@@ -30,11 +30,25 @@ public class CardDealer(AthController ath)
 			return;
 		}
 
-		await DealAsync(good.Value);
+		if (ath.Ctx.Settings.Duel)
+		{
+			await DealAsync(good.Value, good.Value ? "LEVEL TAKEN" : "LEVEL LOST");
+			return;
+		}
+
+		int? taken = ath.Ctx.Cards.Collect(good.Value);
+
+		if (taken == null)
+		{
+			Logger.LogInfo($"CardDealer: {ath.Ctx.Cards.Collected.Count} of {CardEffects.LevelsPerDeal} levels collected.");
+			return;
+		}
+
+		await DealAsync(taken.Value * 2 > CardEffects.LevelsPerDeal, $"{taken} OF {CardEffects.LevelsPerDeal} LEVELS TAKEN");
 	}
 
-	/// <summary>The same with good cards or bad ones, however the level went.</summary>
-	public async Task DealAsync(bool good)
+	/// <summary>Good cards or bad ones, under a <paramref name="title" /> that says what for.</summary>
+	public async Task DealAsync(bool good, string title)
 	{
 		AthCtx ctx = ath.Ctx;
 		int next = ctx.LevelNumber + 1;
@@ -48,7 +62,7 @@ public class CardDealer(AthController ath)
 
 		Logger.LogInfo($"CardDealer: Dealing {string.Join(", ", dealt.Select(card => card.Name))}.");
 		bool throws = ctx.Settings.Duel && good;
-		HuntCard picked = await ath.Services.CardPick.PickAsync(good, Question(good), dealt, ctx.Cards, next);
+		HuntCard picked = await ath.Services.CardPick.PickAsync(good, title, Question(good), dealt, ctx.Cards, next);
 
 		if (picked == null || !ath.IsTimerRunning)
 		{

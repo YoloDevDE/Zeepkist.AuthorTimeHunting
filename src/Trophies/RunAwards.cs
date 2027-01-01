@@ -1077,7 +1077,7 @@ public static class RunAwards
 		}
 
 		awards.Add(OnLevel(TrophyCatalog.TopSpeed, $"{UiNumbers.Text((int)speed)} km/h", "through a checkpoint", level,
-			Color.Style.Text.Yours));
+			Color.Style.Value.Speed));
 	}
 
 	private static void AddSpotless(List<RunAward> awards, RunStatistics stats)

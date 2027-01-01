@@ -1,4 +1,5 @@
 using System.Linq;
+using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -69,6 +70,34 @@ public class HudMagnets
 		window.Horizontal.Value = horizontal;
 		window.OffsetX.Value = 0;
 		window.OffsetY.Value = 0;
+		DockLevelCard(window, vertical, horizontal);
+	}
+
+	/// <summary>The Level Card dropped on the Hunt Bar hangs under it. Dropped anywhere else it is a card again.</summary>
+	private static void DockLevelCard(HudWindow window, HudVertical vertical, HudHorizontal horizontal)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+
+		if (window != config.LevelCardWindow)
+		{
+			return;
+		}
+
+		bool onBar = config.RunBarLayout.Value == HudLayout.Horizontal && config.RunBarVertical.Value == vertical
+		             && config.RunBarHorizontal.Value == horizontal;
+
+		if (onBar)
+		{
+			config.LevelCardOrientation.Value = CardOrientation.UnderHuntBar;
+			return;
+		}
+
+		if (config.LevelCardOrientation.Value != CardOrientation.UnderHuntBar)
+		{
+			return;
+		}
+
+		config.LevelCardOrientation.Value = CardOrientation.Auto;
 	}
 
 	public void Forget()

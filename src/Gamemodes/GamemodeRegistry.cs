@@ -307,8 +307,8 @@ public class GamemodeRegistry
 			+ "record on at all.", "",
 			[
 				new Gamemode("roguelike", "Roguelike", "Roguelike",
-					"**3** lives and **5 min|time** for every **author time**. Take a level and pick a good card, miss it and pick a "
-					+ "bad one.\n-# How far do you get?",
+					"**3** lives and **5 min|time** for every **author time**. Every **3** levels you pick a card: a good "
+					+ "one if you took most of them, else a bad one.\n-# How far do you get?",
 					"3 lives, 5 minutes per level, and cards.", UiIcon.Heart, Roguelike()),
 				new Gamemode("sightreading", "Sightreading", "Sightreading",
 					"Beat the **author time** at first sight: **one attempt** per level, no practice, then the next one comes."

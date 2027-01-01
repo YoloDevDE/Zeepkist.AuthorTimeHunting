@@ -254,7 +254,7 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 
 		if (time.Kind == FinishRowKind.Yours)
 		{
-			WriteDigits(gui, TimeFormatter.FormatTime(time.Time), Color.HudStyle.Text.Default, words,
+			WriteDigits(gui, TimeFormatter.FormatTime(time.Time), Color.HudStyle.Text.Yours, words,
 				gui.GetRowHeight() * _timeSize, false);
 			return;
 		}

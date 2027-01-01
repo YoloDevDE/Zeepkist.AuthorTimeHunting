@@ -30,6 +30,10 @@ public class LevelSnapshot
 	public double BonusTime { get; set; }
 
 	public int Attempts { get; set; }
+
+	/// <summary>Null in a snapshot written before it was kept.</summary>
+	public List<LevelAttempt> AttemptLog { get; set; }
+
 	public int LaterFinishes { get; set; }
 	public int Crashes { get; set; }
 	public int WheelsLost { get; set; }
@@ -79,6 +83,17 @@ public class LevelSnapshot
 
 	/// <summary>-1 for a level not skipped, and in a snapshot written before it was kept.</summary>
 	public int PenaltyMs { get; set; } = -1;
+
+	/// <summary>What the lobby did on the level, in a multiplayer hunt.</summary>
+	public bool Shared { get; set; }
+
+	public bool TakenByTeam { get; set; }
+
+	public bool TakenByAll { get; set; }
+
+	public int LobbySize { get; set; }
+
+	public int MedalPlace { get; set; }
 
 	/// <summary>Null in a snapshot written before it was kept, or when GTR did not know the level.</summary>
 	public LevelBoard Board { get; set; }

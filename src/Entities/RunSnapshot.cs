@@ -27,6 +27,9 @@ public class RunSnapshot
 
 	public List<CardSnapshot> Cards { get; set; } = [];
 
+	/// <summary>The levels since the last deal, true for one taken.</summary>
+	public List<bool> CollectedLevels { get; set; } = [];
+
 	/// <summary>Every card picked so far, for the recap.</summary>
 	public List<PickedCard> PickedCards { get; set; } = [];
 

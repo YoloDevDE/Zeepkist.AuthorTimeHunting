@@ -419,7 +419,7 @@ public class RaceTimeDisplay : IDisposable
 		float rollAt = _attempt > 1 ? _amberAt : 0f;
 		bool rolled = physicsTime >= 0f || _countdownSeconds + physicsTime >= rollAt;
 
-		_banner.Draw(_attempt, limit, rolled, stage, alpha);
+		_banner.Draw(_attempt, limit, LevelLine(), rolled, stage, alpha);
 
 		if (!rolled)
 		{
@@ -463,7 +463,16 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		_banner.Draw(attempt, Settings.AttemptLimit, false, _noLights, 1f);
+		_banner.Draw(attempt, Settings.AttemptLimit, LevelLine(), false, _noLights, 1f);
+	}
+
+	/// <summary>Like on a film's slate: "Level 12  -  02:10", the time spent on it in the color of the player's times.</summary>
+	private string LevelLine()
+	{
+		AthCtx ctx = ActiveRun.Ctx;
+		string time = TimeFormatter.FormatDuration((int)(ctx.CurrentLevel?.GetPlayDuration().TotalMilliseconds ?? 0d));
+
+		return $"Level {Math.Max(1, ctx.LevelNumber)}  -  <color={Color.ToHex(Color.HudStyle.Text.Yours)}>{time}</color>";
 	}
 
 	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>
@@ -477,7 +486,7 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		_banner.Draw(Math.Max(1, _attempt), Settings.AttemptLimit, true, _greenStage, 1f);
+		_banner.Draw(Math.Max(1, _attempt), Settings.AttemptLimit, LevelLine(), true, _greenStage, 1f);
 	}
 
 	/// <summary>The author time going past, said once.</summary>

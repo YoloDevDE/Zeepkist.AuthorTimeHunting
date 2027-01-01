@@ -255,11 +255,11 @@ public class AnimationDeck
 		return
 		[
 			new AnimationEntry(AnimationGroup.Cards, UiIcon.Layers, "Good Cards",
-				() => PickCard(true, "Pick a card to help you", DealAlone(true))),
+				() => PickCard(true, "2 OF 3 LEVELS TAKEN", "Pick a card to help you", DealAlone(true))),
 			new AnimationEntry(AnimationGroup.Cards, UiIcon.LayersFull, "Bad Cards",
-				() => PickCard(false, "Pick the card that hurts least", DealAlone(false))),
+				() => PickCard(false, "1 OF 3 LEVELS TAKEN", "Pick the card that hurts least", DealAlone(false))),
 			new AnimationEntry(AnimationGroup.Cards, UiIcon.People, "Duel Cards",
-				() => PickCard(true, "Pick a card to throw at your opponent", DealThrown()))
+				() => PickCard(true, "LEVEL TAKEN", "Pick a card to throw at your opponent", DealThrown()))
 		];
 	}
 
@@ -575,9 +575,9 @@ public class AnimationDeck
 		return DuelCards.Deal(true, new AthCtx(DuelRules()), [rival]);
 	}
 
-	private async void PickCard(bool good, string question, List<HuntCard> dealt)
+	private async void PickCard(bool good, string title, string question, List<HuntCard> dealt)
 	{
-		HuntCard picked = await _services.CardPick.PickAsync(good, question, dealt, new CardHand(), 1);
+		HuntCard picked = await _services.CardPick.PickAsync(good, title, question, dealt, new CardHand(), 1);
 
 		if (picked == null)
 		{

@@ -60,6 +60,12 @@ public abstract class MasterState : StateBase
 	{
 	}
 
+	/// <summary>Only asked for outside a lobby, where nothing keeps the player.</summary>
+	public virtual void OnReconnectRequested()
+	{
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.Reconnect));
+	}
+
 	/// <summary>The player's part in the duel is over, so they can leave wherever they are to watch the opponent.</summary>
 	public virtual void OnDuelSpectateRequested()
 	{

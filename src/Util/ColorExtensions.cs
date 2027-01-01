@@ -110,8 +110,7 @@ public static class ColorExtensions
 			Command = light ? new Color32(15, 115, 25, 255) : new Color32(122, 255, 122, 255);
 			LevelName = light ? new Color32(0, 90, 150, 255) : new Color32(100, 210, 255, 255);
 			AuthorName = light ? new Color32(170, 70, 0, 255) : new Color32(255, 150, 60, 255);
-			Opponent = light ? new Color32(200, 95, 0, 255) : new Color32(255, 140, 20, 255);
-			Yours = light ? new Color32(0, 85, 160, 255) : new Color32(120, 200, 255, 255);
+			Yours = light ? new Color32(105, 84, 48, 255) : new Color32(240, 224, 192, 255);
 			Key = light ? new Color32(170, 70, 0, 255) : new Color32(255, 140, 0, 255);
 			Tag = light ? new Color32(0, 105, 120, 255) : new Color32(52, 173, 188, 255);
 		}
@@ -131,11 +130,8 @@ public static class ColorExtensions
 
 		public Color32 AuthorName { get; }
 
-		/// <summary>The player's own time, set apart from the medal times around it.</summary>
+		/// <summary>The player's own time: a beige that says neither good nor bad.</summary>
 		public Color32 Yours { get; }
-
-		/// <summary>The opponent of a duel looked back on, beside <see cref="Yours" />.</summary>
-		public Color32 Opponent { get; }
 
 		/// <summary>A key the player has bound, wherever the mod names one.</summary>
 		public Color32 Key { get; }

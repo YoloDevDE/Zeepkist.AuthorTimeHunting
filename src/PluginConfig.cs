@@ -191,6 +191,9 @@ public class PluginConfig
 		StartAttempt = config.Bind("Stopwatch", "Show Attempt at Start", true,
 			"Shows which attempt it is during the start countdown, and when it is your final one.");
 
+		StartLevel = config.Bind("Stopwatch", "Show Level at Start", true,
+			"Under the attempt: which level of the hunt it is, and the time you have spent on it.");
+
 		StartLightPitch = config.Bind("Stopwatch", "Start Light Pitch", -12,
 			new ConfigDescription("Moves the start lights' beep up or down, in semitones.",
 				new AcceptableValueRange<int>(-12, 12)));
@@ -256,9 +259,13 @@ public class PluginConfig
 		ShowLevelCardThumbnail = config.Bind("HUD", "Show Level Card Thumbnail", true,
 			"The level's picture on the Level Card.");
 
+		ShowLevelCardAttempts = config.Bind("HUD", "Show Level Card Attempts", true,
+			"Your last attempts on the level in a list, with their times. With the Auto layout it slides in while you drive.");
+
 		LevelCardOrientation = config.Bind("HUD", "Level Card Orientation", CardOrientation.Auto,
 			"How the Level Card lays out. Horizontal: the picture beside the words. Vertical: the picture above them. "
-			+ "Auto: Vertical while the card stands in a column down the side, Horizontal anywhere else.");
+			+ "Auto: Vertical while the card stands in a column down the side, Horizontal anywhere else. UnderHuntBar: one line "
+			+ "as wide as a horizontal Hunt Bar, right under it.");
 
 		MedalLabels = config.Bind("HUD", "Medal Labels", MedalLabelMode.Icon,
 			"What stands in front of each medal's time: its icon, its full name like Author Time, its short name like AT, or the "
@@ -391,7 +398,7 @@ public class PluginConfig
 			"Medals in the live ranking have short names: AT instead of Author Time, WR instead of World Record.");
 
 		LevelCardLayout = config.Bind("HUD", "Level Card Layout", LevelCard.LevelCardLayout.Auto,
-			"How much the Level Card shows. Full: the level's picture. Compact: the picture tucked away. Auto: Full "
+			"How much the Level Card shows. Full: the level's picture and your last attempts. Compact: both tucked away. Auto: Full "
 			+ "while you stand, after a respawn too, and Compact once you have been driving for a moment.");
 
 		MedalsLayout = config.Bind("HUD", "Medals Layout", LevelCard.LevelCardLayout.Full,
@@ -532,6 +539,8 @@ public class PluginConfig
 
 	public ConfigEntry<bool> StartAttempt { get; }
 
+	public ConfigEntry<bool> StartLevel { get; }
+
 	public ConfigEntry<int> StartLightPitch { get; }
 
 	public ConfigEntry<int> StartLightGoStep { get; }
@@ -569,6 +578,8 @@ public class PluginConfig
 	public ConfigEntry<bool> ShowLevelCardThumbnail { get; }
 
 	public ConfigEntry<CardOrientation> LevelCardOrientation { get; }
+
+	public ConfigEntry<bool> ShowLevelCardAttempts { get; }
 
 	public ConfigEntry<MedalLabelMode> MedalLabels { get; }
 

@@ -155,6 +155,10 @@ public class RunOverlay : IZeepGUIDrawer
 	/// </summary>
 	public Vector2 Footprint { get; private set; }
 
+	/// <summary>Where the bar stands with all that is out under it, or null while it is hidden or not Horizontal.</summary>
+	public ImRect? Row =>
+		Footprint.y > 0f && Plugin.Instance.MyConfig.RunBarLayout.Value == HudLayout.Horizontal ? _row.Place : null;
+
 	/// <summary>Whether the made-up bar is up: while its place is being picked and no hunt runs.</summary>
 	public bool Previewing => ActiveRun == null && Time.unscaledTime < _previewUntil;
 

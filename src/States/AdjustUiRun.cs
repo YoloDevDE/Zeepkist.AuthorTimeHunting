@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Menu;
@@ -358,6 +359,7 @@ public class AdjustUiRun : IHuntRun
 		}
 
 		Ctx.CurrentLevel.PersonalBestTime = BestFor(Ctx.CurrentLevel);
+		Ctx.CurrentLevel.CarryAttempts(MakeUpAttempts(Ctx.CurrentLevel.AuthorTime));
 
 		if (!timing)
 		{
@@ -365,6 +367,19 @@ public class AdjustUiRun : IHuntRun
 		}
 
 		Ctx.CurrentLevel.ResumeTiming();
+	}
+
+	/// <summary>A crash, two finishes, one given up and the one being driven, so the Level Card has something to show.</summary>
+	private static List<LevelAttempt> MakeUpAttempts(double authorTime)
+	{
+		return
+		[
+			new LevelAttempt { Number = 1, Seconds = authorTime * 0.4d, Checkpoints = 1, Crashed = true },
+			new LevelAttempt { Number = 2, Seconds = authorTime * 1.2d, Time = (float)(authorTime * 1.2d) },
+			new LevelAttempt { Number = 3, Seconds = authorTime * 1.02d, Time = (float)(authorTime * 1.02d) },
+			new LevelAttempt { Number = 4, Seconds = authorTime * 0.2d },
+			new LevelAttempt { Number = 5, Seconds = authorTime * 0.5d }
+		];
 	}
 
 	/// <summary>A time just inside the author time, between gold and author for gold, or none.</summary>

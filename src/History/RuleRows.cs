@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Util;
 
@@ -43,7 +44,7 @@ public static class RuleRows
 			new ReportRow(TimeGainLabel, TimeGain(settings)),
 			new ReportRow(EndsAfterLabel, EndsAfter(settings)),
 			new ReportRow(LivesLabel, settings.LifeCount > 0 ? settings.LifeCount.ToString() : "-"),
-			new ReportRow(CardsLabel, settings.DealsCards ? "1 of 3 after a level" : "-"),
+			new ReportRow(CardsLabel, CardsText(settings)),
 			new ReportRow(LevelsLabel, Levels(settings)),
 			new ReportRow(LevelTimeLabel, LevelTime(settings)),
 			new ReportRow(AttemptsLabel, settings.AttemptLimit > 0 ? settings.AttemptLimit.ToString() : "unlimited"),
@@ -157,6 +158,16 @@ public static class RuleRows
 			LevelPool.Beaten => $"Random, beaten {RunSettings.LabelOf(settings.BeatenMedal)}",
 			_ => "Random"
 		} + extras;
+	}
+
+	private static string CardsText(RunSettings settings)
+	{
+		if (!settings.DealsCards)
+		{
+			return "-";
+		}
+
+		return settings.Duel ? "1 of 3 after a level" : $"1 of 3 after {CardEffects.LevelsPerDeal} levels";
 	}
 
 	private static string LevelTime(RunSettings settings)

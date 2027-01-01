@@ -45,6 +45,12 @@ public class CommunityRun : IHuntRun
 	/// <summary>How close to its end a level's time limit is what ended the level.</summary>
 	private static readonly TimeSpan _timeUp = TimeSpan.FromSeconds(1);
 
+	/// <summary>How often the hunt is written to disk.</summary>
+	private static readonly TimeSpan _keepInterval = TimeSpan.FromSeconds(5);
+
+	/// <summary>The longest gap in the messages of a hunt that still goes on.</summary>
+	private static readonly TimeSpan _gapTime = TimeSpan.FromSeconds(10);
+
 	/// <summary>The name of everyone seen in the hunt, by Steam id, for a new host to know who has left.</summary>
 	private readonly Dictionary<ulong, string> _names = new();
 
@@ -88,6 +94,13 @@ public class CommunityRun : IHuntRun
 	private double _lastClockMs;
 
 	private int _lastSnipeBeep = int.MaxValue;
+
+	private DateTime _keptAt;
+
+	/// <summary>Since when the hunt's message is missed, and whether the player stayed in the lobby without it: then the hunt is over there.</summary>
+	private DateTime _leftAt;
+
+	private bool _stayed;
 
 	/// <summary>The run put aside when the hunt's message went, to carry on with if the hunt comes back.</summary>
 	private AthCtx _left;
@@ -155,7 +168,18 @@ public class CommunityRun : IHuntRun
 		services.Votes.Counted += OnVoteCounted;
 		ZeepkistNetwork.MasterChanged += OnMasterChanged;
 		TickBehaviour.Create(nameof(CommunityRun), Update);
+		PickUp(services.LobbySnapshots.Saved);
 	}
+
+	/// <summary>The lobby of the hunt the player is out of, or null without one.</summary>
+	public string LeftLobbyId => _left == null ? null : _lobbyId;
+
+	/// <summary>Whether the player is out of a hunt they can still go back to.</summary>
+	public bool CanReconnect => LeftLobbyId != null && !GameStateObserver.IsInOnlineLobby && !_services.Loading.Visible
+	                            && !_services.CoversGame && _services.LobbySnapshots.IsFresh;
+
+	/// <summary>What the hunt the player is out of was: "Community Medal Hunt - 7 levels, 4 medals of your own".</summary>
+	public string LeftText => $"{_gamemode} - {_left.Levels.Count} levels, {_left.AuthorMedals} medals of your own";
 
 	/// <summary>The hunt this player hosts, which the HUD's controls act on; null when they only race in it.</summary>
 	public CommunityController Hunt { get; set; }
@@ -438,7 +462,7 @@ public class CommunityRun : IHuntRun
 		if (message == null)
 		{
 			Leave("The hunt's server message is gone");
-			SaveLeftBehind();
+			FollowLeft();
 			return;
 		}
 
@@ -466,6 +490,7 @@ public class CommunityRun : IHuntRun
 		FollowVotes(message);
 		TakeOver(message);
 		MakeRoom();
+		Keep();
 
 		if (!IsDriving)
 		{
@@ -536,7 +561,7 @@ public class CommunityRun : IHuntRun
 			return false;
 		}
 
-		bool goesOn = _left != null && _teamScore > 0 && message.TeamScore >= _teamScore;
+		bool goesOn = GoesOn(message);
 
 		if (!goesOn)
 		{
@@ -549,6 +574,12 @@ public class CommunityRun : IHuntRun
 			_tally = new LobbyTally();
 			_services.Recap.HideLobby();
 			_services.FadeInHud();
+		}
+
+		if (_rules == null)
+		{
+			// A hunt picked up from disk learns its rules from the host once more.
+			_ruleCode = null;
 		}
 
 		Ctx = goesOn ? _left : new AthCtx(SettingsOf(message)) { LobbyMovesOn = true, Cheated = Developer.Developer.TestLevels };
@@ -570,6 +601,64 @@ public class CommunityRun : IHuntRun
 		               + $"{ZeepkistNetwork.PlayerList.Count} players, {Ctx.Levels.Count} levels played.");
 
 		return true;
+	}
+
+	/// <summary>Whether the message is about the hunt put aside: the same lobby, with no fewer medals and on no earlier level.</summary>
+	private bool GoesOn(CommunityMessage message)
+	{
+		return _left != null && _lobbyId == GameStateObserver.LobbyId && message.TeamScore >= _teamScore
+		       && (_teamScore > 0 || (_levelNumber > 0 && message.LevelNumber >= _levelNumber))
+		       && (_ruleCode == null || message.RuleCode == null || message.RuleCode == _ruleCode);
+	}
+
+	/// <summary>A hunt the game was closed or crashed in waits like one the player just left.</summary>
+	private void PickUp(LobbySnapshot saved)
+	{
+		if (saved?.Run == null)
+		{
+			return;
+		}
+
+		_left = new AthCtx(saved.Run) { LobbyMovesOn = true };
+
+		if (_left.ResumedLevel != null)
+		{
+			_left.Levels.Add(_left.ResumedLevel);
+		}
+
+		_left.CurrentLevel = _left.Levels.LastOrDefault();
+		_left.CurrentLevel?.ReopenShared();
+		_lobbyId = saved.LobbyId;
+		_gamemode = saved.Gamemode;
+		_ruleCode = saved.RuleCode;
+		_teamScore = saved.TeamScore;
+		_levelNumber = saved.LevelNumber;
+		Logger.LogInfo($"CommunityRun: A {_gamemode} of {_left.Levels.Count} levels waits for a way back.");
+	}
+
+	/// <summary>Writes the hunt to disk every few seconds, so even a crash leaves little of it behind.</summary>
+	private void Keep()
+	{
+		if (Ctx.IsOver || Ctx.Levels.Count == 0 || DateTime.Now - _keptAt < _keepInterval)
+		{
+			return;
+		}
+
+		Write(Ctx);
+	}
+
+	private void Write(AthCtx ctx)
+	{
+		_keptAt = DateTime.Now;
+		_services.LobbySnapshots.Keep(new LobbySnapshot
+		{
+			LobbyId = _lobbyId,
+			Gamemode = _gamemode,
+			RuleCode = _ruleCode,
+			TeamScore = _teamScore,
+			LevelNumber = _levelNumber,
+			Run = RunSnapshotService.Build(ctx, null)
+		});
 	}
 
 	/// <summary>What the History calls the hunt.</summary>
@@ -597,6 +686,14 @@ public class CommunityRun : IHuntRun
 		Logger.LogInfo(
 			$"CommunityRun: {reason}, left the hunt after {Ctx.Levels.Count} levels with {Ctx.AuthorMedals} own medals.");
 		_left = Ctx.IsOver ? null : Ctx;
+		_leftAt = DateTime.Now;
+		_stayed = false;
+
+		if (_left?.Levels.Count > 0)
+		{
+			Write(_left);
+		}
+
 		EndCountdown();
 		Ctx = null;
 		_takesOver = false;
@@ -609,17 +706,42 @@ public class CommunityRun : IHuntRun
 		}
 	}
 
-	/// <summary>The player left the lobby: the run put aside will not go on.</summary>
-	private void SaveLeftBehind()
+	/// <summary>
+	///     Outside its lobby the run put aside waits for a way back. It is over once the player goes somewhere else, or when it has
+	///     waited too long.
+	/// </summary>
+	private void FollowLeft()
 	{
-		if (_lobbyId == null || GameStateObserver.LobbyId == _lobbyId)
+		if (_lobbyId == null)
 		{
 			return;
 		}
 
-		_lobbyId = null;
+		if (GameStateObserver.LobbyId == _lobbyId)
+		{
+			_stayed = DateTime.Now - _leftAt > _gapTime;
+			return;
+		}
+
 		_services.Recap.HideLobby();
+
+		bool movedOn = GameStateObserver.IsInOnlineLobby || _services.SoloRun != null;
+
+		if (_left != null && !_stayed && !movedOn && _services.LobbySnapshots.IsFresh)
+		{
+			// Back in the lobby, the message gets its time to come again.
+			_leftAt = DateTime.Now;
+			return;
+		}
+
+		EndLeft();
+	}
+
+	/// <summary>The player does not go back to the hunt they are out of.</summary>
+	public void EndLeft()
+	{
 		SaveLeft();
+		_lobbyId = null;
 	}
 
 	/// <summary>The run put aside goes into the history as aborted.</summary>
@@ -630,6 +752,7 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
+		_services.LobbySnapshots.Clear();
 		_left.NewBest = RunArchive.BeatsHistory(_left, _ruleCode, _services.History.Records);
 
 		int known = _services.Trophies.Records.Count;
@@ -902,6 +1025,7 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
+		_services.LobbySnapshots.Clear();
 		_ranOutOfTime = message.RanOutOfTime;
 		Ctx.CarriedLobby = HasMostMedals(message);
 		Ctx.NewBest = RunArchive.BeatsHistory(Ctx, _ruleCode, _services.History.Records);
@@ -1049,11 +1173,9 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
-		int attempt = level.Attempt;
-
 		Ctx.Levels.Remove(level);
 		StartLevel(message);
-		Ctx.CurrentLevel.Attempt = attempt;
+		Ctx.CurrentLevel.CarryAttempts(level.Attempts);
 	}
 
 	/// <summary>A level the team took counts as the player's too - not in a hunt for points, where the lobby is no team.</summary>
@@ -1353,7 +1475,7 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
-		level.Attempt++;
+		level.CountAttempt();
 		Logger.LogInfo($"CommunityRun: Attempt {level.Attempt}.");
 	}
 

@@ -50,7 +50,7 @@ public class RunSnapshotService
 	/// <summary>Writes the run as it stands, in the background. A run with nothing played yet is not worth a resume.</summary>
 	public void Keep(AthController run)
 	{
-		RunSnapshot snapshot = Build(run);
+		RunSnapshot snapshot = Build(run.Ctx, run.Gamemode.Id);
 
 		if (snapshot.Levels.Count == 0 && snapshot.Unfinished == null)
 		{
@@ -122,16 +122,15 @@ public class RunSnapshotService
 	///     The level being played is the unfinished one; one already done with counts as finished. While a resume
 	///     is still starting, the level it waits for is the unfinished one.
 	/// </summary>
-	private static RunSnapshot Build(AthController run)
+	public static RunSnapshot Build(AthCtx ctx, string gamemodeId)
 	{
-		AthCtx ctx = run.Ctx;
 		Level unfinished = ctx.ResumedLevel ?? Unfinished(ctx.CurrentLevel);
 
 		return new RunSnapshot
 		{
 			SavedAt = DateTime.Now,
 			PlayerName = RunArchive.PlayerName(),
-			GamemodeId = run.Gamemode.Id,
+			GamemodeId = gamemodeId,
 			Settings = ctx.Settings,
 			FreeSkips = ctx.AvaiableFreeSkips,
 			LivesLeft = ctx.LivesLeft,
@@ -139,6 +138,7 @@ public class RunSnapshotService
 			DoublesLeft = ctx.Cards.DoublesLeft,
 			Cards = ctx.Cards.ToSnapshot(),
 			PickedCards = ctx.Cards.Picked.ToList(),
+			CollectedLevels = ctx.Cards.Collected.ToList(),
 			Invalid = ctx.Invalid,
 			Cheated = ctx.Cheated,
 			ClockShiftMs = ctx.ClockShiftMs,
@@ -178,6 +178,7 @@ public class RunSnapshotService
 			Goal = level.Goal,
 			BonusTime = level.BonusTime,
 			Attempts = level.Attempt,
+			AttemptLog = level.Attempts.ToList(),
 			Crashes = level.Crashes,
 			WheelsLost = level.WheelsLost,
 			TopSpeedKmh = level.TopSpeedKmh,
@@ -208,6 +209,11 @@ public class RunSnapshotService
 			AutoBroken = level.AutoBroken,
 			BrokenReason = level.BrokenReason,
 			Stopped = level.IsStopped,
+			Shared = level.Shared,
+			TakenByTeam = level.TakenByTeam,
+			TakenByAll = level.TakenByAll,
+			LobbySize = level.LobbySize,
+			MedalPlace = level.MedalPlace,
 			PersonalBest = level.PersonalBestTime,
 			PlayedMs = level.GetPlayDuration().TotalMilliseconds,
 			TimeBonusMs = level.TimeBonusMs,

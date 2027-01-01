@@ -31,5 +31,8 @@ public enum DuelMessageKind
 	InviteAnswer,
 
 	/// <summary>The invitation no longer stands: the duel is on with someone else, or called off.</summary>
-	InviteOver
+	InviteOver,
+
+	/// <summary>A line the player typed in the chat of their own lobby.</summary>
+	Chat
 }

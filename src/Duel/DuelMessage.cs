@@ -43,6 +43,9 @@ public class DuelMessage
 	/// <summary>A report only.</summary>
 	public RunRecord Report { get; set; }
 
+	/// <summary>A chat line only.</summary>
+	public string Line { get; set; }
+
 	/// <summary>How often the duel was started over. What was said before the last restart no longer counts.</summary>
 	public int Round { get; set; }
 

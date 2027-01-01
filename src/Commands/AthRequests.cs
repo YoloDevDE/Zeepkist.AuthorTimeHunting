@@ -19,6 +19,9 @@ public static class AthRequests
 	/// <summary>Open a private lobby to wait for an opponent in.</summary>
 	public static event Action DuelLobbyRequested;
 
+	/// <summary>Go back to the lobby of the multiplayer hunt the player is out of.</summary>
+	public static event Action ReconnectRequested;
+
 	/// <summary>Go back to the lobby the last duel began in.</summary>
 	public static event Action DuelReturnRequested;
 
@@ -62,6 +65,11 @@ public static class AthRequests
 	public static void OpenDuelLobby()
 	{
 		Ask(DuelLobbyRequested, nameof(DuelLobbyRequested));
+	}
+
+	public static void Reconnect()
+	{
+		Ask(ReconnectRequested, nameof(ReconnectRequested));
 	}
 
 	public static void ReturnToDuelLobby()

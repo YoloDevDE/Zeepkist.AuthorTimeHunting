@@ -42,6 +42,9 @@ public class RunBarRow
 
 	public bool MouseOver => _mouseOver;
 
+	/// <summary>Where the band and what is out under it stood last frame.</summary>
+	public ImRect Place { get; private set; }
+
 	/// <summary>How much room the band takes with the tab all the way out, so nothing has to move when it comes.</summary>
 	public static Vector2 Footprint(ImGui gui, RunHudView view)
 	{
@@ -63,6 +66,8 @@ public class RunBarRow
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui, view, open), height + tab, height);
 		Color32 back = RunBarBand.Back(gui);
 		ImStyleWindow previous = gui.Style.Window;
+
+		Place = rect;
 
 		RunBarBand.Bare(gui);
 

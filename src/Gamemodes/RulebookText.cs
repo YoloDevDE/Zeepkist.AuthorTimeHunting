@@ -1,3 +1,4 @@
+using AuthorTimeHunting.Cards;
 using AuthorTimeHunting.Enums;
 using AuthorTimeHunting.Util;
 
@@ -279,7 +280,7 @@ public static class RulebookText
 			return "Lose a level while you are behind and pick **1** of **3** for yourself.";
 		}
 
-		return "Take a level and pick **1** of **3**. It makes the next levels easier.";
+		return $"Take most of **{CardEffects.LevelsPerDeal}** levels and pick **1** of **3**. It makes the next levels easier.";
 	}
 
 	public static string BadCard(RunSettings settings)
@@ -289,7 +290,7 @@ public static class RulebookText
 			return "Take a level and throw **1** of **3** at your opponent.";
 		}
 
-		return "Lose a level and pick **1** of **3**. It makes the next levels harder.";
+		return $"Lose most of **{CardEffects.LevelsPerDeal}** levels and pick **1** of **3**. It makes the next levels harder.";
 	}
 
 	/// <summary>How many levels can be lost.</summary>

@@ -404,7 +404,7 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		side.Space(0.5f);
 
 		Stat(gui, side.Row(_valueRows), view.TargetName, view.TargetTime, MedalColours.Of(view.Goal), size);
-		Stat(gui, side.Row(_valueRows), "Your Time", view.Best ?? "never finished", Color.Style.Text.Default, size);
+		Stat(gui, side.Row(_valueRows), "Your Time", view.Best ?? "never finished", Color.Style.Text.Yours, size);
 		DrawDelta(gui, side.Row(_valueRows), view, size);
 		side.Space(0.3f);
 		Left(gui, Effort(view), Color.Style.Text.Muted, side.Row(1f), size * _labelSize);

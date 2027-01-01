@@ -11,10 +11,16 @@ public class CardHand
 {
 	private readonly List<ActiveCard> _cards = [];
 
+	/// <summary>The levels since the last deal, true for one taken.</summary>
+	private readonly List<bool> _collected = [];
+
 	private readonly List<PickedCard> _picked = [];
 
 	/// <summary>Every card the player picked, in order: also the ones that worked at once, and those thrown in a duel.</summary>
 	public IReadOnlyList<PickedCard> Picked => _picked;
+
+	/// <summary>The levels that count toward the next deal, true for one taken.</summary>
+	public IReadOnlyList<bool> Collected => _collected;
 
 	/// <summary>The lives cards gave the hunt on top of its own, less the ones they took.</summary>
 	public int ExtraLives { get; private set; }
@@ -30,6 +36,24 @@ public class CardHand
 		_cards.AddRange(saved.Cards.Where(card => HuntCards.Of(card.Id) != null)
 			.Select(card => new ActiveCard(HuntCards.Of(card.Id), card.FirstLevel, card.LastLevel)));
 		_picked.AddRange(saved.PickedCards);
+		_collected.AddRange(saved.CollectedLevels);
+	}
+
+	/// <summary>Notes how a level went. Says how many of the last levels were taken once it is time to deal, null before.</summary>
+	public int? Collect(bool taken)
+	{
+		_collected.Add(taken);
+
+		if (_collected.Count < CardEffects.LevelsPerDeal)
+		{
+			return null;
+		}
+
+		int count = _collected.Count(level => level);
+
+		_collected.Clear();
+
+		return count;
 	}
 
 	/// <summary>Gives the hunt lives, or takes some. Only Devmode does, the cards play themselves.</summary>

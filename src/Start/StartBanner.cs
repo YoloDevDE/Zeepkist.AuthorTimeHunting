@@ -12,7 +12,7 @@ namespace AuthorTimeHunting.Start;
 
 /// <summary>
 ///     The Start Banner: a copy of the game's "Round ending :)" text, in the same place and type, that shows the
-///     attempt and the start lights while a level starts, each with a setting of its own. A level's last attempt turns
+///     attempt, which level it is on and the start lights while a level starts, each with a setting of its own. A level's last attempt turns
 ///     red.
 /// </summary>
 public class StartBanner
@@ -44,6 +44,9 @@ public class StartBanner
 
 	/// <summary>The banner's size against the game's "Round ending :)", which is far bigger than a caption needs.</summary>
 	private const float _scale = 0.62f;
+
+	/// <summary>How big the level's line is against the attempt's, in percent.</summary>
+	private const int _levelSize = 45;
 
 	/// <summary>The width every digit is drawn at, so the old number and the new one can sit on the same spot.</summary>
 	private const float _digitWidth = 0.6f;
@@ -106,9 +109,10 @@ public class StartBanner
 	/// <summary>
 	///     Puts the attempt over the lamps, <paramref name="lit" /> of them lit, at the given opacity. Until
 	///     <paramref name="rolled" />, the last attempt is still on screen; then the new one rolls in over it.
-	///     <paramref name="limit" /> is how many attempts the level gives, 0 for any number.
+	///     <paramref name="limit" /> is how many attempts the level gives, 0 for any number, and <paramref name="level" />
+	///     stands small under it.
 	/// </summary>
-	public void Draw(int attempt, int limit, bool rolled, int lit, float alpha)
+	public void Draw(int attempt, int limit, string level, bool rolled, int lit, float alpha)
 	{
 		if (_label == null)
 		{
@@ -133,7 +137,7 @@ public class StartBanner
 
 		float appeared = Mathf.Clamp01((Time.unscaledTime - _shownAt) / _appearSeconds);
 
-		_label.text = Lines(attempt, limit, rolled, lit);
+		_label.text = Lines(attempt, limit, level, rolled, lit);
 		_label.alpha = Mathf.Min(alpha, appeared);
 		_label.gameObject.SetActive(true);
 		Lift();
@@ -179,7 +183,7 @@ public class StartBanner
 	}
 
 	/// <summary>The attempt over the lamps, without what the settings turn off.</summary>
-	private string Lines(int attempt, int limit, bool rolled, int lit)
+	private string Lines(int attempt, int limit, string level, bool rolled, int lit)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 		List<string> lines = [];
@@ -187,6 +191,11 @@ public class StartBanner
 		if (config.StartAttempt.Value)
 		{
 			lines.Add(Caption(attempt, limit, rolled));
+		}
+
+		if (config.StartLevel.Value)
+		{
+			lines.Add($"<size={_levelSize}%><color={Color.ToHex(_replaced)}>{level}</color></size>");
 		}
 
 		if (config.StartLights.Value)

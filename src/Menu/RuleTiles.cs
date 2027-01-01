@@ -101,7 +101,7 @@ public static class RuleTiles
 	{
 		return label switch
 		{
-			RuleRows.PlayersLabel => Color.Style.Text.Yours,
+			RuleRows.PlayersLabel => Color.Style.Status.Info,
 			RuleRows.ClockLabel => Color.Style.Clock.Overtime,
 			RuleRows.TimeGainLabel => Color.Style.Status.Positive,
 			RuleRows.EndsAfterLabel or RuleRows.CardsLabel => Color.Style.Tier.Mythic,

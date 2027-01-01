@@ -446,7 +446,7 @@ public class LobbySummary
 
 		gui.Canvas.Rect(own, Color.Style.Surface.Panel, own.H * _radius * 0.5f);
 		DrawWords(gui, new ImRect(own.X + gap, own.Y, own.W - gap * 2f, own.H), line, "YOU", view.Best ?? "never finished",
-			Color.Style.Text.Strong, delta + attempts, Color.Style.Text.Default);
+			Color.Style.Text.Yours, delta + attempts, Color.Style.Text.Default);
 
 		ImRect picture = DrawPictured(gui, ahead, next?.LevelUid);
 

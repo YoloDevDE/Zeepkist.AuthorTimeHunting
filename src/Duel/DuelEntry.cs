@@ -34,7 +34,7 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 	public bool Own { get; } = own;
 
 	/// <summary>Their chat color.</summary>
-	public Color32 NameColor { get; } = new(color.r, color.g, color.b, byte.MaxValue);
+	public Color32 NameColor { get; } = UiTheme.Readable(new Color32(color.r, color.g, color.b, byte.MaxValue));
 
 	/// <summary>"#1", or nothing in a tie.</summary>
 	public string RankText => Rank == 0 ? "" : $"#{Rank}";

@@ -43,7 +43,7 @@ public static class HudWindowEditor
 	private static readonly LevelCardLayout[] _medalsLayouts = [LevelCardLayout.Full, LevelCardLayout.Compact];
 
 	private static readonly CardOrientation[] _orientations =
-		[CardOrientation.Auto, CardOrientation.Horizontal, CardOrientation.Vertical];
+		[CardOrientation.Auto, CardOrientation.Horizontal, CardOrientation.Vertical, CardOrientation.UnderHuntBar];
 
 	private static readonly FinishFormat[] _finishFormats =
 		[FinishFormat.TimesAndGaps, FinishFormat.ShortGaps, FinishFormat.SpacedGaps];
@@ -252,6 +252,7 @@ public static class HudWindowEditor
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		Check(gui, "Attempt Counter", config.StartAttempt);
+		Check(gui, "Level and Time", config.StartLevel);
 		Check(gui, "Start Lights", config.StartLights);
 		SoundControls.DrawOne(gui, config.Sound(AthSound.StartLights), config.StartLights.Value);
 	}
@@ -376,7 +377,7 @@ public static class HudWindowEditor
 		{
 			SoundSetting beep = config.Sound(AthSound.StartLights);
 
-			return [config.StartAttempt, config.StartLights, beep.Enabled, beep.Volume];
+			return [config.StartAttempt, config.StartLevel, config.StartLights, beep.Enabled, beep.Volume];
 		}
 
 		ConfigEntryBase[] own = target switch
@@ -386,6 +387,7 @@ public static class HudWindowEditor
 			[
 				config.LevelCardLayout, config.LevelCardOrientation, config.ShowLevelCardName,
 				config.ShowLevelCardAuthor, config.ShowLevelCardAge, config.ShowLevelCardThumbnail,
+				config.ShowLevelCardAttempts,
 				config.LevelCardMirrorHorizontal, config.LevelCardMirrorVertical
 			],
 			HudTarget.Medals =>
@@ -537,11 +539,12 @@ public static class HudWindowEditor
 	{
 		Group(gui, "Content");
 		Choice(gui, "Layout", config.LevelCardLayout, _cardLayouts, layout => layout.ToString());
-		Choice(gui, "Orientation", config.LevelCardOrientation, _orientations, orientation => orientation.ToString());
+		Choice(gui, "Orientation", config.LevelCardOrientation, _orientations, NameOf);
 		Check(gui, "Name", config.ShowLevelCardName);
 		Check(gui, "Author", config.ShowLevelCardAuthor);
 		Check(gui, "Age", config.ShowLevelCardAge);
 		Check(gui, "Thumbnail", config.ShowLevelCardThumbnail);
+		Check(gui, "Last Attempts", config.ShowLevelCardAttempts);
 		DrawMirror(gui, config.LevelCardMirrorHorizontal, config.LevelCardMirrorVertical);
 	}
 
@@ -582,6 +585,11 @@ public static class HudWindowEditor
 		Group(gui, "Flip");
 		Choice(gui, "Left and Right", horizontal, _mirrorModes, mode => mode.ToString());
 		Choice(gui, "Top and Bottom", vertical, _mirrorModes, mode => mode.ToString());
+	}
+
+	private static string NameOf(CardOrientation orientation)
+	{
+		return orientation == CardOrientation.UnderHuntBar ? "Under Hunt Bar" : orientation.ToString();
 	}
 
 	/// <summary>The format by what it looks like.</summary>

@@ -93,6 +93,11 @@ public class StateMasterConnectingToServer : MasterState
 		FrogNotification.Warn("ATH is already starting");
 	}
 
+	public override void OnReconnectRequested()
+	{
+		OnStartRequested();
+	}
+
 	public override void OnResumeRequested()
 	{
 		OnStartRequested();
@@ -185,6 +190,12 @@ public class StateMasterConnectingToServer : MasterState
 		if (_purpose == LobbyPurpose.DuelReturn)
 		{
 			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.Duel.ReturnLobbyId, _purpose));
+			return;
+		}
+
+		if (_purpose == LobbyPurpose.Reconnect)
+		{
+			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.CommunityRun.LeftLobbyId, _purpose));
 			return;
 		}
 

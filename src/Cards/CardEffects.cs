@@ -23,6 +23,9 @@ public static class CardEffects
 	/// <summary>How many of the next cards count for twice as many levels.</summary>
 	public const int DoubledCards = 3;
 
+	/// <summary>How many levels are collected before cards are dealt. The majority of them makes the cards good or bad.</summary>
+	public const int LevelsPerDeal = 3;
+
 	/// <summary>How many levels a hunt with cards plays before its target gets one medal harder.</summary>
 	public const int LevelsPerMedal = 5;
 

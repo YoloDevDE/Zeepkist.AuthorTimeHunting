@@ -2868,8 +2868,8 @@ public class PlayPage
 			"Every level you leave without its target costs a life, and without lives the hunt is over. A free skip or a broken "
 			+ "level costs none."));
 		DrawRows(gui, setup, !setup.Multiplayer, rules => rules.Cards = Switch(gui, "Cards", rules.Cards, Preset.Cards,
-			"After every level you pick 1 of 3 cards: good ones when you took it, bad ones when you lost it. They change the "
-			+ "next levels."));
+			"After every 3 levels you pick 1 of 3 cards: good ones when you took most of them, else bad ones. In a duel after "
+			+ "every level. They change the next levels."));
 	}
 
 	/// <summary>The ends as checkboxes, as they go together, and under them No Limit, which clears them all.</summary>

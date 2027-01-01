@@ -219,7 +219,7 @@ public class HuntDebug(ModServices services)
 
 		try
 		{
-			await new CardDealer(Run).DealAsync(good);
+			await new CardDealer(Run).DealAsync(good, good ? "GOOD CARDS" : "BAD CARDS");
 		}
 		catch (Exception e)
 		{

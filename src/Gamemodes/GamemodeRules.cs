@@ -211,7 +211,8 @@ public static class GamemodeRules
 
 		return
 		[
-			"Take a level and pick **1** of **3** good cards. Lose one and pick **1** of **3** bad ones.",
+			$"Cards come after every **{CardEffects.LevelsPerDeal}** levels. Take most of them and pick **1** of **3** good ones, "
+			+ "else **1** of **3** bad ones.",
 			"A card counts for the next level or the next few. Broken levels use none up.",
 			$"Every **{CardEffects.LevelsPerMedal}** levels the target gets one medal harder."
 		];

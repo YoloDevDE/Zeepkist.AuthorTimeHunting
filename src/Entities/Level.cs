@@ -31,6 +31,8 @@ public class Level
 
 	private const float _rioluMinSeconds = 10f;
 
+	private readonly List<LevelAttempt> _attempts = [];
+
 	private readonly HashSet<string> _surfaces = [];
 
 	/// <summary>How long the zeepkist has been in the air in this go, 0 while a wheel is down.</summary>
@@ -119,6 +121,26 @@ public class Level
 		PenaltyTime = saved.PenaltyTime;
 		PenaltyMs = saved.PenaltyMs;
 		Board = saved.Board;
+		_attempts.AddRange(saved.AttemptLog ?? []);
+		TakenByTeam = saved.TakenByTeam;
+		TakenByAll = saved.TakenByAll;
+		LobbySize = saved.LobbySize;
+		MedalPlace = saved.MedalPlace;
+		Shared = saved.Shared;
+
+		if (!Shared)
+		{
+			return;
+		}
+
+		EndTime = DateTime.Now;
+		StartTime = EndTime - Carried;
+	}
+
+	/// <summary>The lobby is still on the level, so its time runs on.</summary>
+	public void ReopenShared()
+	{
+		EndTime = default;
 	}
 
 	public string LevelUid { get; }
@@ -151,6 +173,9 @@ public class Level
 	public bool HasBonus => BonusTime > 0d && PersonalBestTime >= 0 && Reaches(PersonalBestTime, BonusTime);
 
 	public int Attempt { get; set; }
+
+	/// <summary>Every attempt at the target, the first one first.</summary>
+	public IReadOnlyList<LevelAttempt> Attempts => _attempts;
 
 	/// <summary>How often it was finished again after its target was taken.</summary>
 	public int LaterFinishes { get; private set; }
@@ -384,6 +409,9 @@ public class Level
 	/// </summary>
 	private SplitSet AttemptSplits { get; set; } = SplitSet.Empty;
 
+	/// <summary>The attempt being driven, or null before the first one and after its finish.</summary>
+	private LevelAttempt Driven => _attempts.Count > 0 && _attempts.Last().Time < 0f ? _attempts.Last() : null;
+
 	/// <summary>The time spent on a level that was penalty skipped in the end. Every other level was worth its time.</summary>
 	public TimeSpan TimeWasted => PenaltySkipped ? GetPlayDuration() : TimeSpan.Zero;
 
@@ -510,6 +538,8 @@ public class Level
 	{
 		float previous = PersonalBestTime;
 
+		NoteTime(time);
+
 		PersonalBestTime = time;
 
 		if (PersonalBestTime == previous)
@@ -532,6 +562,28 @@ public class Level
 		}
 
 		AttemptSplits = splits;
+
+		if (Driven == null)
+		{
+			return;
+		}
+
+		Driven.Checkpoints = Math.Max(Driven.Checkpoints, splits.Count);
+	}
+
+	/// <summary>The next attempt at the target begins.</summary>
+	public void CountAttempt()
+	{
+		Attempt++;
+		_attempts.Add(new LevelAttempt { Number = Attempt });
+	}
+
+	/// <summary>Takes over the attempts of the same level, which was set up anew.</summary>
+	public void CarryAttempts(IReadOnlyList<LevelAttempt> attempts)
+	{
+		_attempts.Clear();
+		_attempts.AddRange(attempts);
+		Attempt = attempts.Count == 0 ? 0 : attempts.Last().Number;
 	}
 
 	/// <summary>
@@ -558,6 +610,13 @@ public class Level
 		}
 
 		Crashes++;
+
+		if (Driven == null)
+		{
+			return;
+		}
+
+		Driven.Crashed = true;
 	}
 
 	/// <summary>Driving into a cat is meeting it too, however fast it went by.</summary>
@@ -586,6 +645,7 @@ public class Level
 
 		AttemptHandsOnSeconds += sample.Touched ? seconds : 0d;
 		TrackSteering(sample.SteerDirection);
+		NoteSeconds(seconds);
 
 		if (IsStopped)
 		{
@@ -653,6 +713,26 @@ public class Level
 		FastestFinishByHand = byHand;
 	}
 
+	private void NoteTime(float time)
+	{
+		if (Driven == null)
+		{
+			return;
+		}
+
+		Driven.Time = time;
+	}
+
+	private void NoteSeconds(float seconds)
+	{
+		if (Driven == null)
+		{
+			return;
+		}
+
+		Driven.Seconds += seconds;
+	}
+
 	/// <summary>The finish crossed with a checkpoint missed. A level without checkpoints cannot miss one.</summary>
 	public void NoteInvalidFinish(int checkpoints)
 	{
@@ -684,6 +764,7 @@ public class Level
 	{
 		StartTime = DateTime.Now;
 		TimeStamps.Clear();
+		_attempts.Clear();
 		Attempt = 0;
 		IsStopped = false;
 	}

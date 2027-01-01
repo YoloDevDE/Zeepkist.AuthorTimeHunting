@@ -332,7 +332,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		_attemptOver = false;
 
 		AthController.Ctx.CurrentLevel.SealAttempt();
-		AthController.Ctx.CurrentLevel.Attempt++;
+		AthController.Ctx.CurrentLevel.CountAttempt();
 		Logger.LogInfo($"StateAthWaitingForFinish: Attempt {AthController.Ctx.CurrentLevel.Attempt}.");
 		AthController.Ctx.ForgetFinish();
 		_gremlin.Arm();

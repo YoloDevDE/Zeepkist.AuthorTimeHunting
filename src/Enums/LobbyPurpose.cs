@@ -19,5 +19,8 @@ public enum LobbyPurpose
 	DuelReturn,
 
 	/// <summary>No lobby of its own: the one the opponent of the duel still hunts in.</summary>
-	DuelSpectate
+	DuelSpectate,
+
+	/// <summary>No lobby of its own: the one of the multiplayer hunt the player is out of.</summary>
+	Reconnect
 }

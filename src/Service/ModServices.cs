@@ -96,6 +96,8 @@ public class ModServices
 		DuelRecap = new DuelRecapOverlay(Medals, Recap);
 		Finishes = new FinishWatch(Watch);
 		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Snipes, Medals);
+		CommunityRun = new CommunityRun(this);
+		Reconnect = new ReconnectPrompt(CommunityRun);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
 		Overhaul = new OverhaulWindow(Thumbnail);
 		AnimationTest = new AnimationTestWindow(this);
@@ -109,10 +111,9 @@ public class ModServices
 			DuelLobby, DuelWait, DuelRecap,
 			Recap,
 			CardPick, Break, PauseRules, Menu,
-			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Overhaul, DevOverlay, TrophyDebug,
+			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Reconnect, Overhaul, DevOverlay, TrophyDebug,
 			NetworkLog, HuntDebug
 		]);
-		CommunityRun = new CommunityRun(this);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => KeepsPauseMenuShut);
 		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => KeepsPauseMenuShut);
@@ -160,6 +161,9 @@ public class ModServices
 
 	/// <summary>Where a duel's opponent is picked and a challenge is answered.</summary>
 	public DuelPanel DuelPanel { get; }
+
+	/// <summary>The way back into a multiplayer hunt the player is out of.</summary>
+	public ReconnectPrompt Reconnect { get; }
 
 	/// <summary>The screen for who is done first in the duel.</summary>
 	public DuelWaitOverlay DuelWait { get; }
@@ -278,7 +282,7 @@ public class ModServices
 	public bool KeepsPauseMenuShut =>
 		!UiSwitch.Hidden && (HasKeys || Time.frameCount - _hadKeysAt <= _closingFrames);
 
-	private bool HasKeys => CoversGame || DuelPanel.OwnsController || UiEscape.Takes;
+	private bool HasKeys => CoversGame || DuelPanel.OwnsController || Reconnect.Open || UiEscape.Takes;
 
 	/// <summary>Whether an ATH screen is up that the game cannot be played behind.</summary>
 	public bool CoversGame =>
@@ -349,6 +353,9 @@ public class ModServices
 
 	/// <summary>The run left behind by a quit or a lost connection, kept for a resume.</summary>
 	public RunSnapshotService Snapshots { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
+
+	/// <summary>The player's part in a multiplayer hunt, kept for a way back.</summary>
+	public LobbySnapshots LobbySnapshots { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
 	/// <summary>
 	///     Whether a run waits to be resumed or stopped. Not while a hunt is on or its Start Window is up: a running one

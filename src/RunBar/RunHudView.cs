@@ -483,7 +483,7 @@ public class RunHudView
 		RunHudView view = Preview();
 		Level level = ctx.CurrentLevel;
 
-		view.Attempts = ctx.LevelRules.AttemptsText(1);
+		view.Attempts = ctx.LevelRules.AttemptsText(Math.Max(1, level?.Attempt ?? 1));
 
 		if (level != null)
 		{

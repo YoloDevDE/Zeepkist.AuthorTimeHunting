@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using UnityEngine;
 
@@ -45,6 +46,19 @@ public class DuelRecapView
 	public RunReportView Own { get; }
 
 	public RunReportView Rival { get; }
+
+	/// <summary>The players' chat colors, as on the Duel Progress.</summary>
+	public Color32 OwnColor
+	{
+		get => UiTheme.Readable(field);
+		set;
+	}
+
+	public Color32 RivalColor
+	{
+		get => UiTheme.Readable(field);
+		set;
+	}
 
 	/// <summary>Every level one of them got to, in the order both had them.</summary>
 	public IReadOnlyList<DuelLevelRow> Levels { get; }

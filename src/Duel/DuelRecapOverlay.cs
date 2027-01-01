@@ -94,8 +94,8 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 		float bottom = buttons.Top + margin * 2f;
 
 		DrawHeader(gui, new UiColumn(screen, line));
-		_ownCard.Draw(gui, UiWidgets.CardColumn(gui, players, 0, 2), _view.Own, Color.Style.Text.Yours, _view.OwnWon, line);
-		_rivalCard.Draw(gui, UiWidgets.CardColumn(gui, players, 1, 2), _view.Rival, Color.Style.Text.Opponent, _view.RivalWon,
+		_ownCard.Draw(gui, UiWidgets.CardColumn(gui, players, 0, 2), _view.Own, _view.OwnColor, _view.OwnWon, line);
+		_rivalCard.Draw(gui, UiWidgets.CardColumn(gui, players, 1, 2), _view.Rival, _view.RivalColor, _view.RivalWon,
 			line);
 		_levels.Draw(gui, new ImRect(left, bottom, width, players.Y - margin - bottom), _view, line);
 		DrawButtons(gui, buttons);
@@ -114,14 +114,14 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 	private void DrawButtons(ImGui gui, ImRect row)
 	{
 		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 0, _buttons), UiIcon.Trophy, "Your Recap",
-			    Color.Style.Text.Yours, true))
+			    _view.OwnColor, true))
 		{
 			recap.ShowPast(_view.Own);
 			return;
 		}
 
 		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 1, _buttons), UiIcon.Eye,
-			    $"Recap of {_view.Rival.PlayerName}", Color.Style.Text.Opponent, true))
+			    $"Recap of {_view.Rival.PlayerName}", _view.RivalColor, true))
 		{
 			recap.ShowPast(_view.Rival);
 			return;

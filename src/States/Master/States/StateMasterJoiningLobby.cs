@@ -11,7 +11,7 @@ using ZeepkistNetworking;
 namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
-///     Joins a lobby by its id from the lobby server, for the way back after a duel or to watch its opponent. ATH leaves it
+///     Joins a lobby by its id from the lobby server, for the way back after a duel or into a hunt, or to watch an opponent. ATH leaves it
 ///     alone from there.
 /// </summary>
 public class StateMasterJoiningLobby(AthMasterController controller, string lobbyId, LobbyPurpose purpose)
@@ -28,12 +28,24 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 
 	private bool _refused;
 
-	private bool Spectates => purpose == LobbyPurpose.DuelSpectate;
+	private string Title => purpose switch
+	{
+		LobbyPurpose.DuelSpectate => "Joining your opponent",
+		LobbyPurpose.Reconnect => "Going back to your hunt",
+		_ => "Going back to the lobby"
+	};
+
+	private string Problem => purpose switch
+	{
+		LobbyPurpose.DuelSpectate => "Could not join your opponent",
+		LobbyPurpose.Reconnect => "Could not join the lobby of your hunt. Try again, or end the hunt if the lobby is gone",
+		_ => "The lobby the duel began in is gone"
+	};
 
 	public override async void Enter()
 	{
 		ZeepkistNetwork.JoinLobbyFailed += OnJoinFailed;
-		AthMaster.Services.Loading.Show(Spectates ? "Joining your opponent" : "Going back to the lobby");
+		AthMaster.Services.Loading.Show(Title);
 
 		try
 		{
@@ -65,6 +77,11 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 	public override void OnStartRequested()
 	{
 		FrogNotification.Warn("ATH is still joining the lobby");
+	}
+
+	public override void OnReconnectRequested()
+	{
+		OnStartRequested();
 	}
 
 	public override void OnResumeRequested()
@@ -122,7 +139,7 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 
 		if (!joined)
 		{
-			FrogNotification.Error(Spectates ? "Could not join your opponent" : "The lobby the duel began in is gone");
+			FrogNotification.Error(Problem);
 		}
 
 		Close();

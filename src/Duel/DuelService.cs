@@ -545,6 +545,22 @@ public class DuelService : IDisposable
 		}
 	}
 
+	/// <summary>A line the player typed in the chat, for everyone of the duel who is in another lobby and cannot read it there.</summary>
+	public void PassOn(string typed)
+	{
+		if (_rivals.Count == 0 || !DuelChat.IsTalk(typed))
+		{
+			return;
+		}
+
+		DuelMessage message = new() { Kind = DuelMessageKind.Chat, Line = DuelChat.Clean(typed), Round = _round };
+
+		foreach (DuelRival rival in _rivals.Where(rival => !IsHere(rival)))
+		{
+			rival.Send(message);
+		}
+	}
+
 	/// <summary>Both agreed to start over: the same rules on other levels.</summary>
 	public void Restart(List<LevelItem> levels)
 	{
@@ -738,6 +754,12 @@ public class DuelService : IDisposable
 		_socket = null;
 	}
 
+	/// <summary>Whether they are in the player's lobby, before the duel, after it, or to watch.</summary>
+	private static bool IsHere(DuelRival rival)
+	{
+		return ZeepkistNetwork.PlayerList?.Any(player => player.SteamID == rival.SteamId) == true;
+	}
+
 	private DuelRival RivalOf(ulong steamId)
 	{
 		return _rivals.FirstOrDefault(rival => rival.SteamId == steamId);
@@ -792,6 +814,9 @@ public class DuelService : IDisposable
 				break;
 			case DuelMessageKind.Card when rival != null:
 				OnCard(rival, HuntCards.Of(message.Card));
+				break;
+			case DuelMessageKind.Chat when rival != null && !IsHere(rival):
+				DuelChat.Show(rival.Name, rival.Color, message.Line);
 				break;
 			case DuelMessageKind.Report when rival != null && message.Report != null:
 				OnReport(rival, message.Report);
@@ -1513,7 +1538,10 @@ public class DuelService : IDisposable
 			_compared = true;
 			// The levels only the opponent got to were never loaded here, so their pictures are missing.
 			_services.DownloadAhead(_levels.Where(level => theirs.Levels?.Any(played => played.Uid == level.FileUid) == true));
-			_services.DuelRecap.Show(new DuelRecapView(_result, _standing, WayBack(), _report, theirs));
+			_services.DuelRecap.Show(new DuelRecapView(_result, _standing, WayBack(), _report, theirs)
+			{
+				OwnColor = PlayerManager.Instance.GetChatColor(), RivalColor = Opponent.Color
+			});
 			return;
 		}
 
@@ -1598,17 +1626,19 @@ public class DuelService : IDisposable
 	/// <summary>
 	///     The player is done with the duel, and both come back together: who hosted its lobby waits in the own one with the
 	///     invitation up again, the other one goes there. Who went out to the menus stays there. When they share a lobby
-	///     already after watching, its host is the next one to invite. The button under the recap goes there at once.
+	///     already after watching, its host is the next one to invite. The button under the recap goes there at once. A duel one
+	///     of them walked out of leaves everyone where they are.
 	/// </summary>
 	private void Leave(DuelEnd reason)
 	{
 		bool together = ZeepkistNetwork.PlayerList?.Any(player => RivalOf(player.SteamID) != null) == true;
 		string hostLobbyId = _rivals.FirstOrDefault()?.Score.LobbyId ?? _meetingLobbyId;
 		float wait = _compared ? 0f : _returnSeconds;
+		bool brokenOff = ReadyCheck.IsThrough && (reason == DuelEnd.GaveUp || _rivals.All(rival => rival.Gone));
 
 		End(reason);
 
-		if (!GameStateObserver.IsInOnlineLobby)
+		if (brokenOff || !GameStateObserver.IsInOnlineLobby)
 		{
 			return;
 		}
