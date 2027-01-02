@@ -38,6 +38,16 @@ public class StateMasterWaitingForRace : MasterState
 		AthMaster.Services.GameState.BecameRacing -= BeginRun;
 	}
 
+	public override void OnAdjustUiRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
 	public override void OnLocationChanged()
 	{
 		if (GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
@@ -49,24 +59,14 @@ public class StateMasterWaitingForRace : MasterState
 		OnStopRequested();
 	}
 
-	public override void OnStartRequested()
-	{
-		FrogNotification.Warn("ATH is already starting");
-	}
-
 	public override void OnResumeRequested()
 	{
 		OnStartRequested();
 	}
 
-	public override void OnCommunityStartRequested()
+	public override void OnStartRequested()
 	{
-		OnStartRequested();
-	}
-
-	public override void OnAdjustUiRequested()
-	{
-		OnStartRequested();
+		FrogNotification.Warn("ATH is already starting");
 	}
 
 	public override void OnStopRequested()
@@ -75,6 +75,18 @@ public class StateMasterWaitingForRace : MasterState
 		AthMaster.Services.Loading.Hide();
 		FrogNotification.Info("Start canceled");
 		AthMaster.FollowGame();
+	}
+
+	private static bool IsHudReady()
+	{
+		if (PlayerManager.Instance == null || PlayerManager.Instance.currentMaster == null ||
+		    PlayerManager.Instance.currentMaster.OnlineGameplayUI == null)
+		{
+			FrogNotification.Warn("Online HUD not ready yet, try again in a moment");
+			return false;
+		}
+
+		return true;
 	}
 
 	/// <summary>
@@ -109,17 +121,5 @@ public class StateMasterWaitingForRace : MasterState
 
 		Logger.LogInfo($"StateMasterWaitingForRace: Race is running, starting the {_gamemode.Id} run.");
 		Controller.TransitionTo(new StateMasterHunting(AthMaster, _gamemode, _resume));
-	}
-
-	private static bool IsHudReady()
-	{
-		if (PlayerManager.Instance == null || PlayerManager.Instance.currentMaster == null ||
-		    PlayerManager.Instance.currentMaster.OnlineGameplayUI == null)
-		{
-			FrogNotification.Warn("Online HUD not ready yet, try again in a moment");
-			return false;
-		}
-
-		return true;
 	}
 }

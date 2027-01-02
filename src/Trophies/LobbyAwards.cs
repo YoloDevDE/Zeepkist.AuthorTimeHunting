@@ -31,21 +31,43 @@ public static class LobbyAwards
 	{
 		List<Level> levels = ctx.Levels.Where(level => level.LobbySize >= Friends).ToList();
 
-		AddLevels(awards, TrophyCatalog.FullHouse, "everyone in the lobby took",
-			levels.Where(level => level.TakenByAll).ToList(), 1);
-		AddLevels(awards, TrophyCatalog.Sniper, "taken after someone else",
-			levels.Where(level => level.MedalPlace > 1).ToList(), Habit);
-		AddLevels(awards, TrophyCatalog.FirstBlood, "taken before anyone else",
-			levels.Where(level => level.MedalPlace == 1).ToList(), Habit);
+		AddLevels(
+			awards,
+			TrophyCatalog.FullHouse,
+			"everyone in the lobby took",
+			levels.Where(level => level.TakenByAll).ToList(),
+			1
+		);
+		AddLevels(
+			awards,
+			TrophyCatalog.Sniper,
+			"taken after someone else",
+			levels.Where(level => level.MedalPlace > 1).ToList(),
+			Habit
+		);
+		AddLevels(
+			awards,
+			TrophyCatalog.FirstBlood,
+			"taken before anyone else",
+			levels.Where(level => level.MedalPlace == 1).ToList(),
+			Habit
+		);
 
 		if (!ctx.CarriedLobby || levels.Count == 0)
 		{
 			return;
 		}
 
-		awards.Add(new RunAward(TrophyCatalog.TheCarry, UiNumbers.Text(ctx.AuthorMedals),
-			$"{UiNumbers.Noun(ctx.AuthorMedals, "medal")}, the most in the lobby", "", [],
-			TrophyCatalog.ColorOf(TrophyCatalog.TheCarry.Tier)));
+		awards.Add(
+			new RunAward(
+				TrophyCatalog.TheCarry,
+				UiNumbers.Text(ctx.AuthorMedals),
+				$"{UiNumbers.Noun(ctx.AuthorMedals, "medal")}, the most in the lobby",
+				"",
+				[],
+				TrophyCatalog.ColorOf(TrophyCatalog.TheCarry.Tier)
+			)
+		);
 	}
 
 	private static void AddCrowd(List<RunAward> awards, TrophyKind kind, int players, int needed)
@@ -55,8 +77,7 @@ public static class LobbyAwards
 			return;
 		}
 
-		awards.Add(new RunAward(kind, UiNumbers.Text(players), "players in the hunt", "", [],
-			TrophyCatalog.ColorOf(kind.Tier)));
+		awards.Add(new RunAward(kind, UiNumbers.Text(players), "players in the hunt", "", [], TrophyCatalog.ColorOf(kind.Tier)));
 	}
 
 	private static void AddLevels(List<RunAward> awards, TrophyKind kind, string caption, List<Level> levels, int needed)
@@ -66,8 +87,15 @@ public static class LobbyAwards
 			return;
 		}
 
-		awards.Add(new RunAward(kind, UiNumbers.Text(levels.Count),
-			$"{UiNumbers.Noun(levels.Count, "level")} {caption}", "",
-			levels.Select(level => level.LevelUid).ToList(), TrophyCatalog.ColorOf(kind.Tier)));
+		awards.Add(
+			new RunAward(
+				kind,
+				UiNumbers.Text(levels.Count),
+				$"{UiNumbers.Noun(levels.Count, "level")} {caption}",
+				"",
+				levels.Select(level => level.LevelUid).ToList(),
+				TrophyCatalog.ColorOf(kind.Tier)
+			)
+		);
 	}
 }

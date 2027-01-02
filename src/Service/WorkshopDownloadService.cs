@@ -33,6 +33,17 @@ public class WorkshopDownloadService
 		_behaviour = TickBehaviour.Create(nameof(WorkshopDownloadService), PrefetchNextLevel);
 	}
 
+	public void Dispose()
+	{
+		if (_behaviour == null)
+		{
+			return;
+		}
+
+		Object.Destroy(_behaviour.gameObject);
+		_behaviour = null;
+	}
+
 	public void EnsureDownloaded(OnlineZeeplevel level)
 	{
 		_ = EnsureDownloadedAsync(level);
@@ -63,29 +74,6 @@ public class WorkshopDownloadService
 		return download;
 	}
 
-	public async Task WaitUntilReadyAsync(OnlineZeeplevel level)
-	{
-		if (level == null || level.WorkshopID == 0)
-		{
-			return;
-		}
-
-		Task<bool> download = EnsureDownloadedAsync(level);
-
-		using CancellationTokenSource timeout = new();
-
-		if (await Task.WhenAny(download, Task.Delay(ReadyTimeout, timeout.Token)) == download)
-		{
-			timeout.Cancel();
-
-			return;
-		}
-
-		Logger.LogWarning(
-			$"WorkshopDownloadService: '{level.Name}' ({level.WorkshopID}) is still downloading after "
-			+ $"{ReadyTimeout.TotalSeconds:F0}s, going ahead without it.");
-	}
-
 	public void PrefetchNextLevel()
 	{
 		OnlineZeeplevel next = GetNextLevel();
@@ -106,15 +94,28 @@ public class WorkshopDownloadService
 		EnsureDownloaded(next);
 	}
 
-	public void Dispose()
+	public async Task WaitUntilReadyAsync(OnlineZeeplevel level)
 	{
-		if (_behaviour == null)
+		if (level == null || level.WorkshopID == 0)
 		{
 			return;
 		}
 
-		Object.Destroy(_behaviour.gameObject);
-		_behaviour = null;
+		Task<bool> download = EnsureDownloadedAsync(level);
+
+		using CancellationTokenSource timeout = new();
+
+		if (await Task.WhenAny(download, Task.Delay(ReadyTimeout, timeout.Token)) == download)
+		{
+			timeout.Cancel();
+
+			return;
+		}
+
+		Logger.LogWarning(
+			$"WorkshopDownloadService: '{level.Name}' ({level.WorkshopID}) is still downloading after " +
+			$"{ReadyTimeout.TotalSeconds:F0}s, going ahead without it."
+		);
 	}
 
 	private static OnlineZeeplevel GetNextLevel()
@@ -187,8 +188,7 @@ public class WorkshopDownloadService
 		catch (Exception e)
 		{
 			_downloads.Remove(workshopId);
-			Logger.LogError(
-				$"WorkshopDownloadService: Pre-download of '{levelName}' ({workshopId}) failed: {e.Message}");
+			Logger.LogError($"WorkshopDownloadService: Pre-download of '{levelName}' ({workshopId}) failed: {e.Message}");
 
 			return false;
 		}

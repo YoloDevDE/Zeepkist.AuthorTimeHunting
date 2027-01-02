@@ -41,8 +41,13 @@ public class DuelWaitView
 				rival.Score.LobbyId != null && !rival.Score.Over &&
 				(duel.RivalPlaysOn || !duel.IsOpener || !HasAllTargets(duel)),
 			GoesBack = duel.GoesBack,
-			CanSkip = duel.RivalPlaysOn
+			CanSkip = duel.RivalPlaysOn,
 		};
+	}
+
+	private static bool HasAllTargets(DuelService duel)
+	{
+		return duel.Rules.EndTargets > 0 && duel.Score.Targets >= duel.Rules.EndTargets;
 	}
 
 	private static string StatusOf(DuelService duel, DuelRival rival)
@@ -72,10 +77,5 @@ public class DuelWaitView
 		int left = Mathf.Max(0, duel.Rules.DurationMs - rival.Score.SpentMs);
 
 		return $"You have {duel.Score.Targets}. {rival.Name} has {TimeFormatter.FormatDuration(left)} left.";
-	}
-
-	private static bool HasAllTargets(DuelService duel)
-	{
-		return duel.Rules.EndTargets > 0 && duel.Score.Targets >= duel.Rules.EndTargets;
 	}
 }

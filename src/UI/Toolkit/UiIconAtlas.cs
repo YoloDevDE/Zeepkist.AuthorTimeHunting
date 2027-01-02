@@ -53,6 +53,25 @@ public static class UiIconAtlas
 		return new Vector4(1f / _cells, 1f, index / (float)_cells, 0f);
 	}
 
+	public static void Release()
+	{
+		foreach (Sprite sprite in _sprites.Values)
+		{
+			Object.Destroy(sprite);
+		}
+
+		_sprites.Clear();
+
+		if (_strip == null)
+		{
+			return;
+		}
+
+		Object.Destroy(_strip);
+		_strip = null;
+		_tried = false;
+	}
+
 	/// <summary>The icon as a sprite, for a Unity UI image; null when the strip could not be loaded.</summary>
 	public static Sprite Sprite(UiIcon icon)
 	{
@@ -78,25 +97,6 @@ public static class UiIconAtlas
 		return sprite;
 	}
 
-	public static void Release()
-	{
-		foreach (Sprite sprite in _sprites.Values)
-		{
-			Object.Destroy(sprite);
-		}
-
-		_sprites.Clear();
-
-		if (_strip == null)
-		{
-			return;
-		}
-
-		Object.Destroy(_strip);
-		_strip = null;
-		_tried = false;
-	}
-
 	private static Texture2D Load()
 	{
 		try
@@ -115,7 +115,7 @@ public static class UiIconAtlas
 
 			Texture2D strip = new(2, 2, TextureFormat.RGBA32, false)
 			{
-				hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear
+				hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear,
 			};
 
 			strip.LoadImage(png);

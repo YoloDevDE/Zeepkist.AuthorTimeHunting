@@ -16,6 +16,31 @@ public static class RankingMotion
 	/// <summary>Where each row was, by its <see cref="RankingRow.Id" />, when the rows were last written.</summary>
 	private static Dictionary<string, int> _places = new();
 
+	public static void Animate()
+	{
+		foreach (KeyValuePair<int, RankingMove> move in _moves.ToList())
+		{
+			if (move.Value.Done)
+			{
+				move.Value.Restore();
+				_moves.Remove(move.Key);
+				continue;
+			}
+
+			move.Value.Step();
+		}
+	}
+
+	/// <summary>Takes every row to have been where its mirror image is, so the next writing moves them all.</summary>
+	public static void Mirror()
+	{
+		int last = _places.Values.DefaultIfEmpty().Max();
+		Dictionary<string, int> mirrored = _places.ToDictionary(row => row.Key, row => last - row.Value);
+
+		Stop();
+		_places = mirrored;
+	}
+
 	/// <summary>Starts a move for every row of <paramref name="shown" /> that is in another place than last time.</summary>
 	public static void Moved(List<GUI_OnlineLeaderboardPosition> rows, List<RankingRow> shown)
 	{
@@ -33,31 +58,6 @@ public static class RankingMotion
 		}
 
 		_places = places;
-	}
-
-	/// <summary>Takes every row to have been where its mirror image is, so the next writing moves them all.</summary>
-	public static void Mirror()
-	{
-		int last = _places.Values.DefaultIfEmpty().Max();
-		Dictionary<string, int> mirrored = _places.ToDictionary(row => row.Key, row => last - row.Value);
-
-		Stop();
-		_places = mirrored;
-	}
-
-	public static void Animate()
-	{
-		foreach (KeyValuePair<int, RankingMove> move in _moves.ToList())
-		{
-			if (move.Value.Done)
-			{
-				move.Value.Restore();
-				_moves.Remove(move.Key);
-				continue;
-			}
-
-			move.Value.Step();
-		}
 	}
 
 	/// <summary>Puts every moving row back in its place at once, for rows the ranking no longer writes.</summary>

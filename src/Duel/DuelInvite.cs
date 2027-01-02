@@ -28,8 +28,15 @@ public class DuelInvite(DuelRival host, string lobbyId, DuelMessage invitation, 
 	public bool IsLeft => GameStateObserver.LobbyId != lobbyId;
 
 	/// <summary>Whether the lobby has another host, or its host is gone.</summary>
-	public bool HasLostHost => ZeepkistNetwork.PlayerList.All(player => player.SteamID != Host.SteamId)
-	                           || ZeepkistNetwork.PlayerList.Any(player => player.isHost && player.SteamID != Host.SteamId);
+	public bool HasLostHost =>
+		ZeepkistNetwork.PlayerList.All(player => player.SteamID != Host.SteamId) ||
+		ZeepkistNetwork.PlayerList.Any(player => player.isHost && player.SteamID != Host.SteamId);
+
+	/// <summary>The host asks again, so they have not heard the answer.</summary>
+	public void Repeat()
+	{
+		_told = DuelGuestState.Connecting;
+	}
 
 	public DuelGuestState StateFor(bool busy)
 	{
@@ -60,11 +67,5 @@ public class DuelInvite(DuelRival host, string lobbyId, DuelMessage invitation, 
 
 		_told = state;
 		Host.Say(port, new DuelMessage { Kind = DuelMessageKind.InviteAnswer, State = state });
-	}
-
-	/// <summary>The host asks again, so they have not heard the answer.</summary>
-	public void Repeat()
-	{
-		_told = DuelGuestState.Connecting;
 	}
 }

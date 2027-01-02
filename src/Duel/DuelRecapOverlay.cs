@@ -45,6 +45,11 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 	/// <summary>Whether it is up, the recap of one player opened from it included.</summary>
 	public bool Visible => _view != null;
 
+	public void Hide()
+	{
+		_view = null;
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -78,9 +83,47 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 		UiFocus.Reset();
 	}
 
-	public void Hide()
+	private void DrawButtons(ImGui gui, ImRect row)
 	{
-		_view = null;
+		if (UiWidgets.ActionButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 0, _buttons),
+			    UiIcon.Trophy,
+			    "Your Recap",
+			    _view.OwnColor,
+			    true
+		    ))
+		{
+			recap.ShowPast(_view.Own);
+			return;
+		}
+
+		if (UiWidgets.ActionButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 1, _buttons),
+			    UiIcon.Eye,
+			    $"Recap of {_view.Rival.PlayerName}",
+			    _view.RivalColor,
+			    true
+		    ))
+		{
+			recap.ShowPast(_view.Rival);
+			return;
+		}
+
+		if (!UiWidgets.ActionButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 2, _buttons),
+			    UiIcon.People,
+			    _view.WayBack,
+			    Color.Style.Status.Positive,
+			    true
+		    ))
+		{
+			return;
+		}
+
+		Hide();
 	}
 
 	private void DrawContent(ImGui gui, ImRect screen)
@@ -95,8 +138,7 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 
 		DrawHeader(gui, new UiColumn(screen, line));
 		_ownCard.Draw(gui, UiWidgets.CardColumn(gui, players, 0, 2), _view.Own, _view.OwnColor, _view.OwnWon, line);
-		_rivalCard.Draw(gui, UiWidgets.CardColumn(gui, players, 1, 2), _view.Rival, _view.RivalColor, _view.RivalWon,
-			line);
+		_rivalCard.Draw(gui, UiWidgets.CardColumn(gui, players, 1, 2), _view.Rival, _view.RivalColor, _view.RivalWon, line);
 		_levels.Draw(gui, new ImRect(left, bottom, width, players.Y - margin - bottom), _view, line);
 		DrawButtons(gui, buttons);
 		ButtonHints.Draw(gui, screen, null, UiFocus.PadInUse ? null : "Close");
@@ -109,30 +151,5 @@ public class DuelRecapOverlay(MedalArt medals, RecapOverlay recap) : IZeepGUIDra
 		header.Space(1f);
 		UiText.Centre(gui, _title, _view.TitleColor, header.Row(_titleSize), text * _titleSize);
 		UiText.Centre(gui, _view.Standing, Color.Style.Text.Strong, header.Row(_standingSize), text * _standingSize);
-	}
-
-	private void DrawButtons(ImGui gui, ImRect row)
-	{
-		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 0, _buttons), UiIcon.Trophy, "Your Recap",
-			    _view.OwnColor, true))
-		{
-			recap.ShowPast(_view.Own);
-			return;
-		}
-
-		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 1, _buttons), UiIcon.Eye,
-			    $"Recap of {_view.Rival.PlayerName}", _view.RivalColor, true))
-		{
-			recap.ShowPast(_view.Rival);
-			return;
-		}
-
-		if (!UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 2, _buttons), UiIcon.People, _view.WayBack,
-			    Color.Style.Status.Positive, true))
-		{
-			return;
-		}
-
-		Hide();
 	}
 }

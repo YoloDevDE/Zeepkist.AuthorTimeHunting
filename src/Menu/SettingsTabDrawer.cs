@@ -24,6 +24,42 @@ public class SettingsTabDrawer(SettingsTab tab) : IZeepSettingsDrawer
 		DrawTooltip(gui);
 	}
 
+	private static void DrawEnabled(ImGui gui)
+	{
+		ConfigEntry<bool> enabled = Plugin.Instance.MyConfig.Enabled;
+
+		enabled.Value = UiFields.Switch(gui, SettingsRows.EnabledLabel, enabled.Value, enabled.Description.Description);
+	}
+
+	private static void DrawTooltip(ImGui gui)
+	{
+		if (UiFields.Pointed == null)
+		{
+			return;
+		}
+
+		gui.Tooltip(
+			Wrapped(UiFields.Pointed.Value.Description),
+			gui.Input.MousePosition + gui.Style.Tooltip.OffsetPixels / gui.Canvas.ScreenScale
+		);
+	}
+
+	private static string Wrapped(string text)
+	{
+		StringBuilder lines = new();
+		int column = 0;
+
+		foreach (string word in text.Split(' '))
+		{
+			bool breaks = column + word.Length > _tooltipColumns;
+
+			lines.Append(breaks ? "\n" : "").Append(word).Append(' ');
+			column = (breaks ? 0 : column) + word.Length + 1;
+		}
+
+		return lines.ToString();
+	}
+
 	private void DrawRows(ImGui gui)
 	{
 		if (Plugin.Instance.Services == null)
@@ -41,39 +77,5 @@ public class SettingsTabDrawer(SettingsTab tab) : IZeepSettingsDrawer
 
 		UiFields.Group(gui, "MOD");
 		DrawEnabled(gui);
-	}
-
-	private static void DrawEnabled(ImGui gui)
-	{
-		ConfigEntry<bool> enabled = Plugin.Instance.MyConfig.Enabled;
-
-		enabled.Value = UiFields.Switch(gui, SettingsRows.EnabledLabel, enabled.Value, enabled.Description.Description);
-	}
-
-	private static void DrawTooltip(ImGui gui)
-	{
-		if (UiFields.Pointed == null)
-		{
-			return;
-		}
-
-		gui.Tooltip(Wrapped(UiFields.Pointed.Value.Description),
-			gui.Input.MousePosition + gui.Style.Tooltip.OffsetPixels / gui.Canvas.ScreenScale);
-	}
-
-	private static string Wrapped(string text)
-	{
-		StringBuilder lines = new();
-		int column = 0;
-
-		foreach (string word in text.Split(' '))
-		{
-			bool breaks = column + word.Length > _tooltipColumns;
-
-			lines.Append(breaks ? "\n" : "").Append(word).Append(' ');
-			column = (breaks ? 0 : column) + word.Length + 1;
-		}
-
-		return lines.ToString();
 	}
 }

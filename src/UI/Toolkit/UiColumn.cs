@@ -19,6 +19,12 @@ public class UiColumn
 
 	public float Width => _rect.W;
 
+	/// <summary>Everything the cursor has not handed out yet.</summary>
+	public ImRect Rest()
+	{
+		return new ImRect(_rect.X, _rect.Y, _rect.W, _top - _rect.Y);
+	}
+
 	public ImRect Row(float scale)
 	{
 		float height = _line * scale;
@@ -31,11 +37,5 @@ public class UiColumn
 	public void Space(float scale)
 	{
 		_top -= _line * scale;
-	}
-
-	/// <summary>Everything the cursor has not handed out yet.</summary>
-	public ImRect Rest()
-	{
-		return new ImRect(_rect.X, _rect.Y, _rect.W, _top - _rect.Y);
 	}
 }

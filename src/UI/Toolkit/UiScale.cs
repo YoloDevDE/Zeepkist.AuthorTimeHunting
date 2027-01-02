@@ -7,6 +7,12 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// <summary>One HUD element bigger or smaller than the theme: its rows and gaps, and its text on its own.</summary>
 public static class UiScale
 {
+	/// <summary>A size setting in percent as a factor: 100 is 1.</summary>
+	public static float Factor(int percent)
+	{
+		return percent / 100f;
+	}
+
 	/// <summary>
 	///     Scales the layout for the element about to be drawn and hands back what it was, to put back after.
 	///     <paramref name="scale" /> grows everything; <paramref name="font" /> only the text, the rows keeping the
@@ -31,11 +37,5 @@ public static class UiScale
 	public static void Stretch(ImGui gui, float height)
 	{
 		gui.Style.Layout.ExtraRowHeight += gui.GetRowHeight() * (height - 1f);
-	}
-
-	/// <summary>A size setting in percent as a factor: 100 is 1.</summary>
-	public static float Factor(int percent)
-	{
-		return percent / 100f;
 	}
 }

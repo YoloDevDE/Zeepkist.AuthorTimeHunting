@@ -8,5 +8,5 @@ public enum HudLayout
 {
 	Horizontal,
 	Vertical,
-	Corner
+	Corner,
 }

@@ -83,9 +83,23 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		{
 			CommunityWatch watch = Plugin.Instance.Services.Watch;
 
-			return !_settingUp && watch.WaitingCode != null && watch.WaitingCode != _dismissedCode
-			       && GameStateObserver.IsInOnlineLobby && !GameStateObserver.IsLobbyHost;
+			return !_settingUp && watch.WaitingCode != null && watch.WaitingCode != _dismissedCode &&
+			       GameStateObserver.IsInOnlineLobby && !GameStateObserver.IsLobbyHost;
 		}
+	}
+
+	public void Hide()
+	{
+		_settingUp = false;
+		_offeringNewLobby = false;
+		_askingPublic = false;
+	}
+
+	/// <summary>Asks whether to leave the lobby someone else hosts for a new one.</summary>
+	public void OfferNewLobby(bool duel)
+	{
+		_offeringNewLobby = true;
+		_offersDuel = duel;
 	}
 
 	public void OnZeepGUI(ImGui gui)
@@ -139,18 +153,22 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		return _askingPublic;
 	}
 
-	/// <summary>Asks whether to leave the lobby someone else hosts for a new one.</summary>
-	public void OfferNewLobby(bool duel)
+	/// <summary>Kicks the player and puts them on the game's own ban list, as its host menu does.</summary>
+	private static void Ban(ZeepkistNetworkPlayer player)
 	{
-		_offeringNewLobby = true;
-		_offersDuel = duel;
+		ZeepkistNetwork.KickPlayer(player);
+
+		List<string> banned = PlayerManager.Instance.instellingen.Settings.online_banned_players;
+
+		banned.RemoveAll(entry => JsonUtility.FromJson<PlayerBanned>(entry).steamID == player.SteamID);
+		banned.Add(JsonUtility.ToJson(new PlayerBanned { steamID = player.SteamID, name = player.GetTaggedUsername() }));
+		PlayerManager.Instance.instellingen.SaveWaarden();
 	}
 
-	public void Hide()
+	/// <summary>How many of the lobby's places are taken, over the players.</summary>
+	private static void DrawCount(ImGui gui, int players)
 	{
-		_settingUp = false;
-		_offeringNewLobby = false;
-		_askingPublic = false;
+		gui.Separator($"PLAYERS ({players} / {ZeepkistNetwork.CurrentLobby.MaxPlayerCount})".AsSpan());
 	}
 
 	/// <summary>The lobby's whole name, and whether it is on the room list, which the host can change here.</summary>
@@ -181,57 +199,6 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		SetPublic(!lobby.IsPublic);
 	}
 
-	private static void SetPublic(bool isPublic)
-	{
-		ZeepkistNetwork.CurrentLobby.UpdateVisibility(isPublic);
-		Logger.LogInfo($"LobbySetupPanel: The host made the lobby {(isPublic ? "public" : "private")}.");
-	}
-
-	/// <summary>The rules of the hunt a guest waits for, in a few lines. Rules of a newer ATH only show their code.</summary>
-	private static void DrawRules(ImGui gui)
-	{
-		string code = Plugin.Instance.Services.Watch.WaitingCode;
-		RunSettings rules = Plugin.Instance.Services.Gamemodes.ParseCode(code);
-
-		gui.Separator("STARTING SOON".AsSpan());
-		UiWidgets.BeginLines(gui);
-		UiWidgets.Line(gui, "Rule Code", code, Color.Style.Text.Strong);
-
-		if (rules != null)
-		{
-			DrawRuleLines(gui, rules);
-		}
-
-		gui.EndTable();
-	}
-
-	private static void DrawRuleLines(ImGui gui, RunSettings rules)
-	{
-		UiWidgets.Line(gui, "Teams", GamemodeRules.Teams(rules), Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Target", RunSettings.NameOf(rules.Goal), Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Time", rules.Timed ? GamemodeRules.Span(rules.DurationMs) : "No Limit",
-			Color.Style.Text.Strong);
-		UiWidgets.Line(gui, "Levels", rules.RandomPlaylist ? "Random" : "The host's playlist", Color.Style.Text.Strong);
-	}
-
-	/// <summary>Kicks the player and puts them on the game's own ban list, as its host menu does.</summary>
-	private static void Ban(ZeepkistNetworkPlayer player)
-	{
-		ZeepkistNetwork.KickPlayer(player);
-
-		List<string> banned = PlayerManager.Instance.instellingen.Settings.online_banned_players;
-
-		banned.RemoveAll(entry => JsonUtility.FromJson<PlayerBanned>(entry).steamID == player.SteamID);
-		banned.Add(JsonUtility.ToJson(new PlayerBanned { steamID = player.SteamID, name = player.GetTaggedUsername() }));
-		PlayerManager.Instance.instellingen.SaveWaarden();
-	}
-
-	/// <summary>How many of the lobby's places are taken, over the players.</summary>
-	private static void DrawCount(ImGui gui, int players)
-	{
-		gui.Separator($"PLAYERS ({players} / {ZeepkistNetwork.CurrentLobby.MaxPlayerCount})".AsSpan());
-	}
-
 	/// <summary>The players by name, for a guest.</summary>
 	private static void DrawNames(ImGui gui)
 	{
@@ -242,28 +209,6 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		foreach (ZeepkistNetworkPlayer player in players)
 		{
 			UiText.Left(gui, player.GetTaggedUsername(), UiText.Default(gui), UiMetrics.Row(gui, 1f));
-		}
-	}
-
-	/// <summary>A count on top, then one row a player: the name, and Kick and Ban for everyone but the host.</summary>
-	private static void DrawPlayers(ImGui gui)
-	{
-		List<ZeepkistNetworkPlayer> players = ZeepkistNetwork.PlayerList ?? [];
-		RunSettings rules = Plugin.Instance.Services.Gamemodes.Setup;
-
-		Plugin.Instance.Services.Roster.Use(rules);
-
-		DrawCount(gui, players.Count);
-
-		foreach (ZeepkistNetworkPlayer player in players)
-		{
-			DrawPlayer(gui, UiMetrics.ButtonRow(gui), player);
-		}
-
-		if (rules.HasTeams && UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Restart, "Shuffle Teams",
-			    Color.Style.Action.Skip))
-		{
-			Plugin.Instance.Services.Roster.Shuffle();
 		}
 	}
 
@@ -289,6 +234,82 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>A count on top, then one row a player: the name, and Kick and Ban for everyone but the host.</summary>
+	private static void DrawPlayers(ImGui gui)
+	{
+		List<ZeepkistNetworkPlayer> players = ZeepkistNetwork.PlayerList ?? [];
+		RunSettings rules = Plugin.Instance.Services.Gamemodes.Setup;
+
+		Plugin.Instance.Services.Roster.Use(rules);
+
+		DrawCount(gui, players.Count);
+
+		foreach (ZeepkistNetworkPlayer player in players)
+		{
+			DrawPlayer(gui, UiMetrics.ButtonRow(gui), player);
+		}
+
+		if (rules.HasTeams && UiWidgets.IconButton(
+			    gui,
+			    UiMetrics.ButtonRow(gui),
+			    UiIcon.Restart,
+			    "Shuffle Teams",
+			    Color.Style.Action.Skip
+		    ))
+		{
+			Plugin.Instance.Services.Roster.Shuffle();
+		}
+	}
+
+	private static void DrawRuleLines(ImGui gui, RunSettings rules)
+	{
+		UiWidgets.Line(gui, "Teams", GamemodeRules.Teams(rules), Color.Style.Text.Strong);
+		UiWidgets.Line(gui, "Target", RunSettings.NameOf(rules.Goal), Color.Style.Text.Strong);
+		UiWidgets.Line(gui, "Time", rules.Timed ? GamemodeRules.Span(rules.DurationMs) : "No Limit", Color.Style.Text.Strong);
+		UiWidgets.Line(gui, "Levels", rules.RandomPlaylist ? "Random" : "The host's playlist", Color.Style.Text.Strong);
+	}
+
+	/// <summary>The rules of the hunt a guest waits for, in a few lines. Rules of a newer ATH only show their code.</summary>
+	private static void DrawRules(ImGui gui)
+	{
+		string code = Plugin.Instance.Services.Watch.WaitingCode;
+		RunSettings rules = Plugin.Instance.Services.Gamemodes.ParseCode(code);
+
+		gui.Separator("STARTING SOON".AsSpan());
+		UiWidgets.BeginLines(gui);
+		UiWidgets.Line(gui, "Rule Code", code, Color.Style.Text.Strong);
+
+		if (rules != null)
+		{
+			DrawRuleLines(gui, rules);
+		}
+
+		gui.EndTable();
+	}
+
+	private static void DrawSetupChoices(ImGui gui)
+	{
+		gui.Separator(ReadOnlySpan<char>.Empty);
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect start = UiWidgets.Column(gui, row, 0, 2);
+
+		if (UiHold.Button(
+			    gui,
+			    start,
+			    "Hold Start hunt to start it",
+			    UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, start, UiIcon.Play, "Start hunt", Color.Style.Action.Resume)
+		    ))
+		{
+			AthRequests.StartCommunity();
+		}
+
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Stop, "Cancel", Color.Style.Action.Stop))
+		{
+			AthRequests.Stop();
+		}
+	}
+
 	/// <summary>The player's team as a button that moves them to the next one. Nothing without teams.</summary>
 	private static void DrawTeam(ImGui gui, ImRect cell, ZeepkistNetworkPlayer player)
 	{
@@ -308,22 +329,22 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		roster.MoveOn(player.SteamID);
 	}
 
-	private static void DrawSetupChoices(ImGui gui)
+	private static void SetPublic(bool isPublic)
 	{
-		gui.Separator(ReadOnlySpan<char>.Empty);
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect start = UiWidgets.Column(gui, row, 0, 2);
+		ZeepkistNetwork.CurrentLobby.UpdateVisibility(isPublic);
+		Logger.LogInfo($"LobbySetupPanel: The host made the lobby {(isPublic ? "public" : "private")}.");
+	}
 
-		if (UiHold.Button(gui, start, "Hold Start hunt to start it", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, start, UiIcon.Play, "Start hunt", Color.Style.Action.Resume)))
+	/// <summary>The X sends a guest's window away. The host's only folds: the hunt still has to be started or canceled.</summary>
+	private void Close(bool guest, ImRect window)
+	{
+		if (!guest)
 		{
-			AthRequests.StartCommunity();
+			Fold(window);
+			return;
 		}
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Stop, "Cancel", Color.Style.Action.Stop))
-		{
-			AthRequests.Stop();
-		}
+		_dismissedCode = Plugin.Instance.Services.Watch.WaitingCode;
 	}
 
 	private void Draw(ImGui gui)
@@ -346,17 +367,68 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		DrawOpen(gui, asks);
 	}
 
-	/// <summary>Escape says no to a question, and folds the window without one: the lobby stays as it is.</summary>
-	private void StepBack(bool asks)
+	private void DrawContent(ImGui gui)
 	{
-		if (!asks)
+		if (_offeringNewLobby)
 		{
-			Fold(_rect);
+			DrawNewLobbyQuestion(gui);
 			return;
 		}
 
-		_offeringNewLobby = false;
-		_askingPublic = false;
+		if (_askingPublic)
+		{
+			DrawPublicQuestion(gui);
+			return;
+		}
+
+		DrawLobby(gui, _settingUp);
+
+		if (!_settingUp)
+		{
+			DrawRules(gui);
+			DrawNames(gui);
+			return;
+		}
+
+		DrawPlayers(gui);
+		DrawSetupChoices(gui);
+	}
+
+	/// <summary>What the mouse does, while it is on the window. A guest has nothing to press.</summary>
+	private void DrawHints(ImGui gui, bool guest)
+	{
+		if (guest || !_mouseOverWindow)
+		{
+			return;
+		}
+
+		ButtonHints.DrawMouse(gui);
+	}
+
+	private void DrawNewLobbyQuestion(ImGui gui)
+	{
+		string hunt = _offersDuel ? "start a duel" : "run a Community Medal Hunt";
+
+		gui.Text($"Someone else hosts this lobby, so ATH cannot {hunt} in it.".AsSpan(), UiText.Default(gui), true);
+		ImRect row = UiMetrics.ButtonRow(gui);
+		ImRect lobby = UiWidgets.Column(gui, row, 0, 2);
+
+		if (UiHold.Button(
+			    gui,
+			    lobby,
+			    "Hold New lobby to open it",
+			    UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, lobby, UiIcon.People, "New lobby", Color.Style.Action.Resume)
+		    ))
+		{
+			_offeringNewLobby = false;
+			OpenNewLobby();
+		}
+
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Back, "Cancel", Color.Style.Action.Skip))
+		{
+			_offeringNewLobby = false;
+		}
 	}
 
 	private void DrawOpen(ImGui gui, bool asks)
@@ -402,71 +474,24 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The X sends a guest's window away. The host's only folds: the hunt still has to be started or canceled.</summary>
-	private void Close(bool guest, ImRect window)
-	{
-		if (!guest)
-		{
-			Fold(window);
-			return;
-		}
-
-		_dismissedCode = Plugin.Instance.Services.Watch.WaitingCode;
-	}
-
-	private void Fold(ImRect window)
-	{
-		_folded = true;
-		_small.TakeCorner(window);
-	}
-
-	/// <summary>What the mouse does, while it is on the window. A guest has nothing to press.</summary>
-	private void DrawHints(ImGui gui, bool guest)
-	{
-		if (guest || !_mouseOverWindow)
-		{
-			return;
-		}
-
-		ButtonHints.DrawMouse(gui);
-	}
-
-	private void DrawContent(ImGui gui)
-	{
-		if (_offeringNewLobby)
-		{
-			DrawNewLobbyQuestion(gui);
-			return;
-		}
-
-		if (_askingPublic)
-		{
-			DrawPublicQuestion(gui);
-			return;
-		}
-
-		DrawLobby(gui, _settingUp);
-
-		if (!_settingUp)
-		{
-			DrawRules(gui);
-			DrawNames(gui);
-			return;
-		}
-
-		DrawPlayers(gui);
-		DrawSetupChoices(gui);
-	}
-
 	/// <summary>The rules want a public lobby, and this one is private: the host makes it public, or starts as it is.</summary>
 	private void DrawPublicQuestion(ImGui gui)
 	{
-		gui.Text(("This lobby is private, but your gamemode is set to a public one. Nobody can find it on the room list: "
-		          + "players only join by room ID.").AsSpan(), Color.Style.Status.Warning, true);
+		gui.Text(
+			("This lobby is private, but your gamemode is set to a public one. Nobody can find it on the room list: " +
+			 "players only join by room ID.").AsSpan(),
+			Color.Style.Status.Warning,
+			true
+		);
 		ImRect open = UiMetrics.ButtonRow(gui);
 
-		if (UiHold.Button(gui, open, "Hold Make Public and Start to start the hunt", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, open, UiIcon.People, "Make Public and Start", Color.Style.Action.Resume)))
+		if (UiHold.Button(
+			    gui,
+			    open,
+			    "Hold Make Public and Start to start the hunt",
+			    UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, open, UiIcon.People, "Make Public and Start", Color.Style.Action.Resume)
+		    ))
 		{
 			SetPublic(true);
 			_answeredPrivate = true;
@@ -476,8 +501,13 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		ImRect row = UiMetrics.ButtonRow(gui);
 		ImRect stay = UiWidgets.Column(gui, row, 0, 2);
 
-		if (UiHold.Button(gui, stay, "Hold Start Private to start the hunt", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, stay, UiIcon.Play, "Start Private", Color.Style.Action.Skip)))
+		if (UiHold.Button(
+			    gui,
+			    stay,
+			    "Hold Start Private to start the hunt",
+			    UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, stay, UiIcon.Play, "Start Private", Color.Style.Action.Skip)
+		    ))
 		{
 			_answeredPrivate = true;
 			AthRequests.StartCommunity();
@@ -487,6 +517,12 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		{
 			_askingPublic = false;
 		}
+	}
+
+	private void Fold(ImRect window)
+	{
+		_folded = true;
+		_small.TakeCorner(window);
 	}
 
 	private void OpenNewLobby()
@@ -500,24 +536,16 @@ public class LobbySetupPanel : IZeepGUIDrawer
 		AthRequests.OpenCommunityLobby();
 	}
 
-	private void DrawNewLobbyQuestion(ImGui gui)
+	/// <summary>Escape says no to a question, and folds the window without one: the lobby stays as it is.</summary>
+	private void StepBack(bool asks)
 	{
-		string hunt = _offersDuel ? "start a duel" : "run a Community Medal Hunt";
-
-		gui.Text($"Someone else hosts this lobby, so ATH cannot {hunt} in it.".AsSpan(), UiText.Default(gui), true);
-		ImRect row = UiMetrics.ButtonRow(gui);
-		ImRect lobby = UiWidgets.Column(gui, row, 0, 2);
-
-		if (UiHold.Button(gui, lobby, "Hold New lobby to open it", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, lobby, UiIcon.People, "New lobby", Color.Style.Action.Resume)))
+		if (!asks)
 		{
-			_offeringNewLobby = false;
-			OpenNewLobby();
+			Fold(_rect);
+			return;
 		}
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Back, "Cancel", Color.Style.Action.Skip))
-		{
-			_offeringNewLobby = false;
-		}
+		_offeringNewLobby = false;
+		_askingPublic = false;
 	}
 }

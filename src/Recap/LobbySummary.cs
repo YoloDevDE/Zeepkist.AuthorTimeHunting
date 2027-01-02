@@ -120,17 +120,18 @@ public class LobbySummary
 		_sounds = sounds;
 	}
 
-	public void Restart()
-	{
-		_heard = 0;
-	}
-
 	/// <summary>
 	///     The whole screen, <paramref name="since" /> seconds after it came up. <paramref name="stamp" /> presses how the
 	///     level ended onto its picture, in a text size, and <paramref name="time" /> draws the hunt's clock in its row.
 	/// </summary>
-	public void Draw(ImGui gui, LevelSummaryView view, NextLevelView next, float since, Action<ImRect, float> stamp,
-		Action<ImRect> time)
+	public void Draw(
+		ImGui gui,
+		LevelSummaryView view,
+		NextLevelView next,
+		float since,
+		Action<ImRect, float> stamp,
+		Action<ImRect> time
+	)
 	{
 		List<LobbyRow> rows = Listed(view.Lobby);
 		ImRect area = UiScreen.Column(UiScreen.Full(gui));
@@ -156,26 +157,9 @@ public class LobbySummary
 		Sound(rows, since);
 	}
 
-	private static float Lines(int players)
+	public void Restart()
 	{
-		return _titleRows + _titleGap + _levelRows + _levelGap + _headerRows + _firstRows + _playerGap +
-		       (players - 1) * (_playerRows + _playerGap) + _timeGap + _timeRows + _footGap + _footRows;
-	}
-
-	/// <summary>The fastest of the lobby, with the player among them.</summary>
-	private static List<LobbyRow> Listed(LobbyLevelView lobby)
-	{
-		List<LobbyRow> rows = lobby.Rows.Take(_maxRows).ToList();
-		LobbyRow own = lobby.Rows.FirstOrDefault(row => row.IsLocal);
-
-		if (own == null || rows.Contains(own))
-		{
-			return rows;
-		}
-
-		rows[rows.Count - 1] = own;
-
-		return rows;
+		_heard = 0;
 	}
 
 	/// <summary>The last row comes in first. The fastest waits a moment longer than the others.</summary>
@@ -187,94 +171,13 @@ public class LobbySummary
 		return index == 0 ? arrives + _winnerPause : arrives;
 	}
 
-	private static float Progress(float since, float at, float seconds)
-	{
-		return Mathf.Clamp01((since - at) / seconds);
-	}
-
-	/// <summary>The level's picture with the stamp, its name, the free skips left, its target and how many have it.</summary>
-	private void DrawLevel(ImGui gui, ImRect tile, LevelSummaryView view, float line, Action<ImRect, float> stamp)
-	{
-		float text = line / _lineHeight;
-		float pad = line * _pad;
-		ImRect picture = DrawPictured(gui, tile, view.Uid);
-		ImRect words = new(picture.Right + pad, tile.Y + pad, tile.Right - picture.Right - pad * 2f, tile.H - pad * 2f);
-		UiColumn lines = new(words, words.H / 3.2f);
-		string have = $"{view.Lobby.Medalists} of {view.Lobby.Rows.Count} have it";
-
-		stamp(picture, text * _stampSize);
-		UiText.Draw(gui, view.Name, Color.Style.Text.LevelName, lines.Row(1.3f), text * 1.5f, 0f);
-
-		ImRect author = lines.Row(0.9f);
-
-		UiText.Draw(gui, view.ByAuthor, Color.Style.Text.AuthorName,
-			new ImRect(author.X, author.Y, author.W * 0.6f, author.H), text, 0f);
-		DrawFreeSkips(gui, author, view, text);
-
-		ImRect target = lines.Row(1f);
-
-		UiText.Right(gui, have, Color.Style.Text.Default, new ImRect(target.Center.x, target.Y, target.W * 0.5f, target.H),
-			text);
-		UiText.Draw(gui, $"{view.TargetName}  {view.TargetTime}", MedalColours.Of(view.Goal),
-			new ImRect(target.X, target.Y, target.W * 0.5f, target.H), text * 1.1f, 0f);
-	}
-
-	/// <summary>The supercoin and "1/3 free skips" at the right end of a line. Nothing in a hunt that never had any.</summary>
-	private void DrawFreeSkips(ImGui gui, ImRect row, LevelSummaryView view, float text)
-	{
-		if (view.FreeSkips == null)
-		{
-			return;
-		}
-
-		int left = view.FreeSkips.Value;
-		string words = $"{left}/{view.AllFreeSkips} free skips";
-		Color32 colour = left == 0 ? Color.Style.Text.Muted : Color.Style.Skip.Free;
-		float icon = row.H * 0.9f;
-		float width = UiText.Width(gui, words, text);
-
-		UiText.Right(gui, words, colour, row, text);
-		UiWidgets.Medal(gui, new ImRect(row.Right - width - icon * 1.3f, row.Center.y - icon * 0.5f, icon, icon),
-			_medals.FreeSkips(left), colour);
-	}
-
-	/// <summary>A tile with a level's picture at its left end. Returns the picture's place.</summary>
-	private static ImRect DrawPictured(ImGui gui, ImRect tile, string levelUid)
-	{
-		float radius = tile.H * _radius * 0.5f;
-		ImRect picture = new(tile.X, tile.Y, tile.H * _pictureAspect, tile.H);
-
-		gui.Canvas.Rect(tile, Color.Style.Surface.Panel, radius);
-		UiThumbnail.Draw(gui, picture, levelUid, radius);
-
-		return picture;
-	}
-
-	private static void DrawHeaders(ImGui gui, ImRect row, LobbyLevelView lobby, float line)
-	{
-		ImRect[] columns = Columns(row, line);
-		float size = line / _lineHeight * _headerSize;
-		Color32 dim = Color.Style.Text.Muted;
-
-		UiText.Draw(gui, "LOBBY", dim, columns[2], size, 0f);
-		UiText.Right(gui, "BEST TIME", dim, columns[3], size);
-		UiText.Right(gui, "FINISHES", dim, columns[4], size);
-
-		if (!lobby.ScoresPoints)
-		{
-			return;
-		}
-
-		UiText.Right(gui, "POINTS", dim, columns[5], size);
-	}
-
 	/// <summary>The place, the medal, the name with its badges, the best time, the finishes and the points.</summary>
 	private static ImRect[] Columns(ImRect row, float line)
 	{
 		float gap = line * _columnGap;
 		float[] widths =
 		[
-			row.W * _placeShare, line * _playerRows, 0f, row.W * _timeShare, row.W * _finishesShare, row.W * _pointsShare
+			row.W * _placeShare, line * _playerRows, 0f, row.W * _timeShare, row.W * _finishesShare, row.W * _pointsShare,
 		];
 		ImRect[] columns = new ImRect[widths.Length];
 		float x = row.X + gap;
@@ -288,45 +191,6 @@ public class LobbySummary
 		}
 
 		return columns;
-	}
-
-	/// <summary>One player's row, sliding in from the right as it fades in.</summary>
-	private void DrawPlayer(ImGui gui, ImRect row, LobbyLevelView lobby, List<LobbyRow> rows, int index, float since,
-		float line)
-	{
-		float arrives = ArrivesAt(index, rows.Count);
-		float arrived = UiMotion.Ease(Progress(since, arrives, _rowSeconds));
-
-		if (arrived <= 0f)
-		{
-			return;
-		}
-
-		LobbyRow player = rows[index];
-		ImRect placed = new(row.X + row.W * 0.08f * (1f - arrived), row.Y, row.W, row.H);
-		int firstVertex = gui.MeshBuffer.VerticesCount;
-
-		DrawBack(gui, placed, player, index == 0);
-		DrawColumns(gui, placed, lobby, player, index, line);
-		DrawBadges(gui, Columns(placed, line)[2], player, line, index == 0 ? _firstSize : 1f,
-			Progress(since, ArrivesAt(0, rows.Count) + _pressAfter + _pressSeconds + _badgesAfter, _badgeSeconds));
-		Fade(gui, firstVertex, arrived);
-		DrawMedal(gui, Columns(placed, line)[1], player, Progress(since, arrives + _pressAfter, _pressSeconds));
-	}
-
-	private static void Fade(ImGui gui, int firstVertex, float alpha)
-	{
-		ImMeshBuffer buffer = gui.MeshBuffer;
-
-		if (alpha >= 1f)
-		{
-			return;
-		}
-
-		for (int i = firstVertex; i < buffer.VerticesCount; i++)
-		{
-			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * alpha);
-		}
 	}
 
 	/// <summary>The fastest player's row has the color of their medal, the player's own is lighter.</summary>
@@ -349,50 +213,23 @@ public class LobbySummary
 		gui.Canvas.Rect(row, Color.Style.Surface.TileHovered, radius);
 	}
 
-	private static void DrawColumns(ImGui gui, ImRect row, LobbyLevelView lobby, LobbyRow player, int index, float line)
+	private static void DrawBadge(ImGui gui, ImRect rect, LobbyTitle title, float size, float shown)
 	{
-		ImRect[] columns = Columns(row, line);
-		float size = line / _lineHeight * (index == 0 ? _firstSize : 1f);
-		bool finished = player.Best > 0f;
-		Color32 value = finished ? Color.Style.Text.Default : Color.Style.Text.Muted;
+		int firstVertex = gui.MeshBuffer.VerticesCount;
+		float icon = rect.H * 0.6f;
+		float inset = rect.H * 0.35f;
 
-		UiText.Centre(gui, finished ? UiNumbers.Text(index + 1) : "-", PlaceColour(index, finished), columns[0], size);
-		UiText.Draw(gui, player.Name, UiTheme.Readable(player.NameColour), columns[2], size, 0f);
-		UiText.Right(gui, finished ? TimeFormatter.FormatTime(player.Best) : "-",
-			player.HasTarget ? Color.Style.Status.Positive : value, columns[3], size);
-		UiText.Right(gui, player.Finishes > 0 ? UiNumbers.Text(player.Finishes) : "-", value, columns[4], size);
-
-		if (!lobby.ScoresPoints)
-		{
-			return;
-		}
-
-		UiText.Right(gui, player.Points > 0 ? $"+{player.Points}" : "-",
-			player.Points > 0 ? Color.Zeepkist.Medal.Gold : Color.Style.Text.Muted, columns[5], size);
-	}
-
-	private static Color32 PlaceColour(int index, bool finished)
-	{
-		if (!finished)
-		{
-			return Color.Style.Text.Muted;
-		}
-
-		return MedalColours.OfPlace(index + 1);
-	}
-
-	/// <summary>The medal of the player's best time, shrinking into its place as it is pressed on.</summary>
-	private void DrawMedal(ImGui gui, ImRect cell, LobbyRow player, float pressed)
-	{
-		if (player.Medal == null || pressed <= 0f)
-		{
-			return;
-		}
-
-		float size = Mathf.Min(cell.H * 0.8f, cell.W) * Mathf.Lerp(_pressGrow, 1f, UiMotion.Ease(pressed));
-		ImRect place = new(cell.Center.x - size * 0.5f, cell.Center.y - size * 0.5f, size, size);
-
-		UiWidgets.Medal(gui, place, _medals.Of(player.Medal.Value), MedalColours.Of(player.Medal.Value));
+		UiTile.Back(gui, rect, title.Colour, _badgeTint, rect.H * 0.5f);
+		UiIcons.Draw(gui, new ImRect(rect.X + inset, rect.Center.y - icon * 0.5f, icon, icon), title.Icon, title.Colour);
+		UiText.Draw(
+			gui,
+			title.Text,
+			title.Colour,
+			new ImRect(rect.X + rect.H * 1.15f, rect.Y, rect.W - rect.H * 1.15f, rect.H),
+			size,
+			0f
+		);
+		Fade(gui, firstVertex, shown);
 	}
 
 	/// <summary>The player's titles behind their name, as far as they fit.</summary>
@@ -416,23 +253,47 @@ public class LobbySummary
 				return;
 			}
 
-			DrawBadge(gui, new ImRect(x, cell.Center.y - height * 0.5f, width, height), title, text * _badgeSize,
-				UiMotion.Ease(shown));
+			DrawBadge(
+				gui,
+				new ImRect(x, cell.Center.y - height * 0.5f, width, height),
+				title,
+				text * _badgeSize,
+				UiMotion.Ease(shown)
+			);
 			x += width + line * _columnGap * 0.5f;
 		}
 	}
 
-	private static void DrawBadge(ImGui gui, ImRect rect, LobbyTitle title, float size, float shown)
+	private static void DrawColumns(ImGui gui, ImRect row, LobbyLevelView lobby, LobbyRow player, int index, float line)
 	{
-		int firstVertex = gui.MeshBuffer.VerticesCount;
-		float icon = rect.H * 0.6f;
-		float inset = rect.H * 0.35f;
+		ImRect[] columns = Columns(row, line);
+		float size = line / _lineHeight * (index == 0 ? _firstSize : 1f);
+		bool finished = player.Best > 0f;
+		Color32 value = finished ? Color.Style.Text.Default : Color.Style.Text.Muted;
 
-		UiTile.Back(gui, rect, title.Colour, _badgeTint, rect.H * 0.5f);
-		UiIcons.Draw(gui, new ImRect(rect.X + inset, rect.Center.y - icon * 0.5f, icon, icon), title.Icon, title.Colour);
-		UiText.Draw(gui, title.Text, title.Colour,
-			new ImRect(rect.X + rect.H * 1.15f, rect.Y, rect.W - rect.H * 1.15f, rect.H), size, 0f);
-		Fade(gui, firstVertex, shown);
+		UiText.Centre(gui, finished ? UiNumbers.Text(index + 1) : "-", PlaceColour(index, finished), columns[0], size);
+		UiText.Draw(gui, player.Name, UiTheme.Readable(player.NameColour), columns[2], size, 0f);
+		UiText.Right(
+			gui,
+			finished ? TimeFormatter.FormatTime(player.Best) : "-",
+			player.HasTarget ? Color.Style.Status.Positive : value,
+			columns[3],
+			size
+		);
+		UiText.Right(gui, player.Finishes > 0 ? UiNumbers.Text(player.Finishes) : "-", value, columns[4], size);
+
+		if (!lobby.ScoresPoints)
+		{
+			return;
+		}
+
+		UiText.Right(
+			gui,
+			player.Points > 0 ? $"+{player.Points}" : "-",
+			player.Points > 0 ? Color.Zeepkist.Medal.Gold : Color.Style.Text.Muted,
+			columns[5],
+			size
+		);
 	}
 
 	/// <summary>What the player did on the left, the level up next on the right.</summary>
@@ -446,19 +307,72 @@ public class LobbySummary
 		string delta = view.TargetDelta == null ? "" : $"{view.TargetDeltaLabel} {view.TargetDelta}  -  ";
 
 		gui.Canvas.Rect(own, Color.Style.Surface.Panel, own.H * _radius * 0.5f);
-		DrawWords(gui, new ImRect(own.X + gap, own.Y, own.W - gap * 2f, own.H), line, "YOU", view.Best ?? "never finished",
-			Color.Style.Text.Yours, delta + attempts, Color.Style.Text.Default);
+		DrawWords(
+			gui,
+			new ImRect(own.X + gap, own.Y, own.W - gap * 2f, own.H),
+			line,
+			"YOU",
+			view.Best ?? "never finished",
+			Color.Style.Text.Yours,
+			delta + attempts,
+			Color.Style.Text.Default
+		);
 
 		ImRect picture = DrawPictured(gui, ahead, next?.LevelUid);
 
-		DrawWords(gui, new ImRect(picture.Right + gap, ahead.Y, ahead.Right - picture.Right - gap * 2f, ahead.H), line,
-			"UP NEXT", next?.Name ?? "Picking the next level...", Color.Style.Text.LevelName,
-			next == null ? "" : $"by {next.Author}", Color.Style.Text.AuthorName);
+		DrawWords(
+			gui,
+			new ImRect(picture.Right + gap, ahead.Y, ahead.Right - picture.Right - gap * 2f, ahead.H),
+			line,
+			"UP NEXT",
+			next?.Name ?? "Picking the next level...",
+			Color.Style.Text.LevelName,
+			next == null ? "" : $"by {next.Author}",
+			Color.Style.Text.AuthorName
+		);
+	}
+
+	private static void DrawHeaders(ImGui gui, ImRect row, LobbyLevelView lobby, float line)
+	{
+		ImRect[] columns = Columns(row, line);
+		float size = line / _lineHeight * _headerSize;
+		Color32 dim = Color.Style.Text.Muted;
+
+		UiText.Draw(gui, "LOBBY", dim, columns[2], size, 0f);
+		UiText.Right(gui, "BEST TIME", dim, columns[3], size);
+		UiText.Right(gui, "FINISHES", dim, columns[4], size);
+
+		if (!lobby.ScoresPoints)
+		{
+			return;
+		}
+
+		UiText.Right(gui, "POINTS", dim, columns[5], size);
+	}
+
+	/// <summary>A tile with a level's picture at its left end. Returns the picture's place.</summary>
+	private static ImRect DrawPictured(ImGui gui, ImRect tile, string levelUid)
+	{
+		float radius = tile.H * _radius * 0.5f;
+		ImRect picture = new(tile.X, tile.Y, tile.H * _pictureAspect, tile.H);
+
+		gui.Canvas.Rect(tile, Color.Style.Surface.Panel, radius);
+		UiThumbnail.Draw(gui, picture, levelUid, radius);
+
+		return picture;
 	}
 
 	/// <summary>A small heading, a big line and a small one under each other.</summary>
-	private static void DrawWords(ImGui gui, ImRect rect, float line, string heading, string big, Color32 bigColour,
-		string small, Color32 smallColour)
+	private static void DrawWords(
+		ImGui gui,
+		ImRect rect,
+		float line,
+		string heading,
+		string big,
+		Color32 bigColour,
+		string small,
+		Color32 smallColour
+	)
 	{
 		float text = line / _lineHeight;
 		float height = line * 2.2f;
@@ -467,6 +381,162 @@ public class LobbySummary
 		UiText.Draw(gui, heading, Color.Style.Text.Muted, lines.Row(0.6f), text * 0.7f, 0f);
 		UiText.Draw(gui, big, bigColour, lines.Row(0.9f), text * 1.2f, 0f);
 		UiText.Draw(gui, small, smallColour, lines.Row(0.7f), text * 0.8f, 0f);
+	}
+
+	private static void Fade(ImGui gui, int firstVertex, float alpha)
+	{
+		ImMeshBuffer buffer = gui.MeshBuffer;
+
+		if (alpha >= 1f)
+		{
+			return;
+		}
+
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * alpha);
+		}
+	}
+
+	private static float Lines(int players)
+	{
+		return _titleRows + _titleGap + _levelRows + _levelGap + _headerRows + _firstRows + _playerGap +
+		       (players - 1) * (_playerRows + _playerGap) + _timeGap + _timeRows + _footGap + _footRows;
+	}
+
+	/// <summary>The fastest of the lobby, with the player among them.</summary>
+	private static List<LobbyRow> Listed(LobbyLevelView lobby)
+	{
+		List<LobbyRow> rows = lobby.Rows.Take(_maxRows).ToList();
+		LobbyRow own = lobby.Rows.FirstOrDefault(row => row.IsLocal);
+
+		if (own == null || rows.Contains(own))
+		{
+			return rows;
+		}
+
+		rows[rows.Count - 1] = own;
+
+		return rows;
+	}
+
+	private static Color32 PlaceColour(int index, bool finished)
+	{
+		if (!finished)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		return MedalColours.OfPlace(index + 1);
+	}
+
+	private static float Progress(float since, float at, float seconds)
+	{
+		return Mathf.Clamp01((since - at) / seconds);
+	}
+
+	/// <summary>The supercoin and "1/3 free skips" at the right end of a line. Nothing in a hunt that never had any.</summary>
+	private void DrawFreeSkips(ImGui gui, ImRect row, LevelSummaryView view, float text)
+	{
+		if (view.FreeSkips == null)
+		{
+			return;
+		}
+
+		int left = view.FreeSkips.Value;
+		string words = $"{left}/{view.AllFreeSkips} free skips";
+		Color32 colour = left == 0 ? Color.Style.Text.Muted : Color.Style.Skip.Free;
+		float icon = row.H * 0.9f;
+		float width = UiText.Width(gui, words, text);
+
+		UiText.Right(gui, words, colour, row, text);
+		UiWidgets.Medal(
+			gui,
+			new ImRect(row.Right - width - icon * 1.3f, row.Center.y - icon * 0.5f, icon, icon),
+			_medals.FreeSkips(left),
+			colour
+		);
+	}
+
+	/// <summary>The level's picture with the stamp, its name, the free skips left, its target and how many have it.</summary>
+	private void DrawLevel(ImGui gui, ImRect tile, LevelSummaryView view, float line, Action<ImRect, float> stamp)
+	{
+		float text = line / _lineHeight;
+		float pad = line * _pad;
+		ImRect picture = DrawPictured(gui, tile, view.Uid);
+		ImRect words = new(picture.Right + pad, tile.Y + pad, tile.Right - picture.Right - pad * 2f, tile.H - pad * 2f);
+		UiColumn lines = new(words, words.H / 3.2f);
+		string have = $"{view.Lobby.Medalists} of {view.Lobby.Rows.Count} have it";
+
+		stamp(picture, text * _stampSize);
+		UiText.Draw(gui, view.Name, Color.Style.Text.LevelName, lines.Row(1.3f), text * 1.5f, 0f);
+
+		ImRect author = lines.Row(0.9f);
+
+		UiText.Draw(
+			gui,
+			view.ByAuthor,
+			Color.Style.Text.AuthorName,
+			new ImRect(author.X, author.Y, author.W * 0.6f, author.H),
+			text,
+			0f
+		);
+		DrawFreeSkips(gui, author, view, text);
+
+		ImRect target = lines.Row(1f);
+
+		UiText.Right(gui, have, Color.Style.Text.Default, new ImRect(target.Center.x, target.Y, target.W * 0.5f, target.H), text);
+		UiText.Draw(
+			gui,
+			$"{view.TargetName}  {view.TargetTime}",
+			MedalColours.Of(view.Goal),
+			new ImRect(target.X, target.Y, target.W * 0.5f, target.H),
+			text * 1.1f,
+			0f
+		);
+	}
+
+	/// <summary>The medal of the player's best time, shrinking into its place as it is pressed on.</summary>
+	private void DrawMedal(ImGui gui, ImRect cell, LobbyRow player, float pressed)
+	{
+		if (player.Medal == null || pressed <= 0f)
+		{
+			return;
+		}
+
+		float size = Mathf.Min(cell.H * 0.8f, cell.W) * Mathf.Lerp(_pressGrow, 1f, UiMotion.Ease(pressed));
+		ImRect place = new(cell.Center.x - size * 0.5f, cell.Center.y - size * 0.5f, size, size);
+
+		UiWidgets.Medal(gui, place, _medals.Of(player.Medal.Value), MedalColours.Of(player.Medal.Value));
+	}
+
+	/// <summary>One player's row, sliding in from the right as it fades in.</summary>
+	private void DrawPlayer(ImGui gui, ImRect row, LobbyLevelView lobby, List<LobbyRow> rows, int index, float since, float line)
+	{
+		float arrives = ArrivesAt(index, rows.Count);
+		float arrived = UiMotion.Ease(Progress(since, arrives, _rowSeconds));
+
+		if (arrived <= 0f)
+		{
+			return;
+		}
+
+		LobbyRow player = rows[index];
+		ImRect placed = new(row.X + row.W * 0.08f * (1f - arrived), row.Y, row.W, row.H);
+		int firstVertex = gui.MeshBuffer.VerticesCount;
+
+		DrawBack(gui, placed, player, index == 0);
+		DrawColumns(gui, placed, lobby, player, index, line);
+		DrawBadges(
+			gui,
+			Columns(placed, line)[2],
+			player,
+			line,
+			index == 0 ? _firstSize : 1f,
+			Progress(since, ArrivesAt(0, rows.Count) + _pressAfter + _pressSeconds + _badgesAfter, _badgeSeconds)
+		);
+		Fade(gui, firstVertex, arrived);
+		DrawMedal(gui, Columns(placed, line)[1], player, Progress(since, arrives + _pressAfter, _pressSeconds));
 	}
 
 	/// <summary>A thud as each medal is pressed on, and a chime for the fastest player's.</summary>

@@ -26,7 +26,6 @@ public class RaceTimeDisplay : IDisposable
 {
 	private const string _monoSpace = "0.62em";
 
-
 	private const int _labelWidth = 3;
 
 	/// <summary>Glyphs in "00:00.000".</summary>
@@ -202,21 +201,25 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>A hunt is on a level.</summary>
 	private bool IsActive => ActiveRun?.Ctx.CurrentLevel != null;
 
-	private string AuthorCell => Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel,
-		Hex(MedalColours.OverRace(Settings.Goal)), _plainHex);
+	private string AuthorCell =>
+		Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, Hex(MedalColours.OverRace(Settings.Goal)), _plainHex);
 
 	/// <summary>
 	///     Whether a start on the level is an attempt at its target. Not once the player has taken it, between levels
 	///     or after the run. One another player took can still be sniped.
 	/// </summary>
-	private bool HuntsTarget =>
-		ActiveRun.IsDriving && !ActiveRun.Ctx.IsOver && !ActiveRun.Ctx.CurrentLevel.TargetBeaten;
+	private bool HuntsTarget => ActiveRun.IsDriving && !ActiveRun.Ctx.IsOver && !ActiveRun.Ctx.CurrentLevel.TargetBeaten;
 
 	/// <summary>The rules on the level, which name the medal it is hunted for and the one below it.</summary>
 	private RunSettings Settings => ActiveRun.Ctx.LevelRules;
 
-	private string GoldCell => Cell(MedalSpriteAsset.Of(Settings.SkipMedal), Settings.SkipLabel,
-		Hex(MedalColours.OverRace(Settings.SkipMedal)), _plainHex);
+	private string GoldCell =>
+		Cell(
+			MedalSpriteAsset.Of(Settings.SkipMedal),
+			Settings.SkipLabel,
+			Hex(MedalColours.OverRace(Settings.SkipMedal)),
+			_plainHex
+		);
 
 	/// <summary>The attempt is over and its time is on the board, until the next respawn. The level's clock may run on.</summary>
 	private bool Finished
@@ -227,6 +230,13 @@ public class RaceTimeDisplay : IDisposable
 
 			return ctx?.CurrentLevel != null && ctx.HasFinish && !_spawned && !_grinding;
 		}
+	}
+
+	/// <summary>The game's race results opened: the finish goes for good, and the game's own texts stay hidden.</summary>
+	public void DismissFinish()
+	{
+		_dismissed = true;
+		_verdict.Dismiss();
 	}
 
 	public void Dispose()
@@ -267,8 +277,8 @@ public class RaceTimeDisplay : IDisposable
 	/// </summary>
 	public bool TakesResult(ReadyToReset player, float time)
 	{
-		if (!IsActive || (ActiveRun.Ctx.IsOver && !Finished) || _grinding || UiSwitch.Hidden
-		    || !Plugin.Instance.MyConfig.ShowStopwatch.Value)
+		if (!IsActive || (ActiveRun.Ctx.IsOver && !Finished) || _grinding || UiSwitch.Hidden ||
+		    !Plugin.Instance.MyConfig.ShowStopwatch.Value)
 		{
 			return false;
 		}
@@ -279,18 +289,241 @@ public class RaceTimeDisplay : IDisposable
 		return true;
 	}
 
-	/// <summary>The game's race results opened: the finish goes for good, and the game's own texts stay hidden.</summary>
-	public void DismissFinish()
+	/// <summary>
+	///     The clock itself goes red the moment the last medal is out of reach and stays that way, driving or finished.
+	/// </summary>
+	private static string ClockRow(bool countingDown, double clock, bool gone)
 	{
-		_dismissed = true;
-		_verdict.Dismiss();
+		if (countingDown)
+		{
+			return Row(_emptyCell, Paint(_minusSign, _amberHex), TimeFormatter.FormatTime(clock), _amberHex);
+		}
+
+		return Row(_emptyCell, _noSign, TimeFormatter.FormatTime(clock), gone ? _missedHex : _plainHex);
 	}
 
-	private void OnPlayerSpawned()
+	private static int Countdown(float countedDown)
 	{
-		_spawned = true;
-		_dismissed = false;
-		_verdict.Restore();
+		return countedDown < _amberAt ? _allRed : _allAmber;
+	}
+
+	/// <summary>
+	///     How big the game's clock is with a time on it. It sizes itself, but only when drawn with a text while it is active:
+	///     before that, as at the start of a level, it still has a far smaller size.
+	/// </summary>
+	private static float FullSize(TMP_Text label)
+	{
+		if (!label.enableAutoSizing)
+		{
+			return label.fontSize;
+		}
+
+		string text = label.text;
+
+		label.text = TimeFormatter.FormatTime(0d);
+		label.ForceMeshUpdate(true);
+
+		float size = label.fontSize;
+
+		label.text = text;
+
+		return size;
+	}
+
+	private static string Hex(Color32 colour)
+	{
+		return Color.ToHex(colour);
+	}
+
+	private static string Mono(string text)
+	{
+		return $"<mspace={_monoSpace}>{text}</mspace>";
+	}
+
+	private static int Pace(double fraction)
+	{
+		if (fraction < _closeFraction)
+		{
+			return _paceSafe;
+		}
+
+		return fraction < _criticalFraction ? _paceClose : _paceCritical;
+	}
+
+	private static string Paint(string text, string hex)
+	{
+		return $"<color={hex}>{text}</color>";
+	}
+
+	/// <summary>A sine between 0 and 1.</summary>
+	private static float Pulse()
+	{
+		return (Mathf.Sin(Time.unscaledTime * _pulsesPerSecond * 2f * Mathf.PI) + 1f) * 0.5f;
+	}
+
+	private static string Row(string cell, string sign, string time, string timeHex)
+	{
+		return cell + sign + Paint(time, timeHex);
+	}
+
+	private static int Stage(float physicsTime, double authorTime)
+	{
+		if (!Plugin.Instance.MyConfig.StartLights.Value)
+		{
+			return _noLights;
+		}
+
+		if (physicsTime < 0f)
+		{
+			return Countdown(_countdownSeconds + physicsTime);
+		}
+
+		if (physicsTime < _greenHoldSeconds && authorTime > _shortestLevelWorthLights)
+		{
+			return _greenStage;
+		}
+
+		return _noLights;
+	}
+
+	private void Adopt(TMP_Text label)
+	{
+		if (_borrowed.ContainsKey(label))
+		{
+			return;
+		}
+
+		float fontSize = FullSize(label);
+
+		Logger.LogDebug(
+			$"RaceTimeDisplay: The game's clock said size {label.fontSize:F1}, full size is {fontSize:F1}, " +
+			$"auto sizing {label.enableAutoSizing}."
+		);
+		_borrowed[label] = new LabelState(
+			label.overflowMode,
+			label.enableAutoSizing,
+			fontSize,
+			label.enableWordWrapping,
+			label.spriteAsset,
+			label.alignment,
+			label.transform.localScale,
+			label.transform.localPosition
+		);
+
+		label.overflowMode = TextOverflowModes.Overflow;
+
+		label.enableWordWrapping = false;
+
+		label.enableAutoSizing = false;
+
+		label.alignment = TextAlignmentOptions.Top;
+	}
+
+	/// <summary>
+	///     One click per lamp and a different one on the release, played on the edge so a stage that lasts half a
+	///     second does not turn into a drum roll.
+	/// </summary>
+	private void Announce(int stage)
+	{
+		if (stage == _lastStage)
+		{
+			return;
+		}
+
+		_lastStage = stage;
+
+		try
+		{
+			PlayStage(stage);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"RaceTimeDisplay: Could not play the start light sound: {e.Message}");
+		}
+	}
+
+	/// <summary>
+	///     Taking the label and then dressing it, in that order: what the label had is written down first, or the
+	///     sprite asset put on it a moment later is what <see cref="GiveBack" /> would hand back to the game.
+	/// </summary>
+	private void Borrow(TMP_Text label)
+	{
+		Adopt(label);
+		Dress(label);
+		Size(label);
+	}
+
+	/// <summary>A medal taken, said once per finish: the author time loud, a new gold a little quieter.</summary>
+	private void Celebrate()
+	{
+		Level level = ActiveRun.Ctx.CurrentLevel;
+
+		if (level == _celebratedLevel && level.Attempt == _celebratedAttempt)
+		{
+			return;
+		}
+
+		_celebratedLevel = level;
+		_celebratedAttempt = level.Attempt;
+
+		try
+		{
+			PlayMedal(ActiveRun.Ctx);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"RaceTimeDisplay: Could not play the medal sound: {e.Message}");
+		}
+	}
+
+	/// <summary>
+	///     What a row is labelled with: the medal itself where the game's art and the label are both there for it,
+	///     and the letters it used to say where they are not.
+	/// </summary>
+	private string Cell(int medal, string text, string textHex, string spriteHex)
+	{
+		if (!_sprites)
+		{
+			return Paint(text.PadRight(_labelWidth), textHex);
+		}
+
+		return MedalSpriteAsset.Tag(medal, spriteHex) + _besideSprite;
+	}
+
+	/// <summary>What is left until the medal is gone. One that any finish takes is never gone, so its name stands there instead.</summary>
+	private string Chase(string cell, double elapsed, double target)
+	{
+		if (target >= TimeFormatter.NoLimit)
+		{
+			return Row(cell, _noSign, _anyTimeWords.PadRight(_timeWidth), _safeHex);
+		}
+
+		string paceHex = PaceHex(elapsed, target);
+
+		return Row(cell, Paint(_minusSign, paceHex), TimeFormatter.FormatTime(target - elapsed), paceHex);
+	}
+
+	/// <summary>
+	///     The whole block, always written in full: the clock and the medal still in reach. Both rows are the same
+	///     width, so centered they stay flush.
+	/// </summary>
+	private string Compose(int stage, float physicsTime, double elapsed, double goldTime, double authorTime)
+	{
+		if (Finished)
+		{
+			return "";
+		}
+
+		bool countingDown = stage != _noLights && physicsTime < 0f;
+		double run = Math.Max(0d, elapsed);
+
+		double last = _goldOwned ? authorTime : goldTime;
+		bool gone = !countingDown && last > 0d && run >= last;
+
+		return Mono(
+			ClockRow(countingDown, countingDown ? -physicsTime : run, gone) + "\n" +
+			MedalRows(countingDown, run, goldTime, authorTime)
+		);
 	}
 
 	private void Draw()
@@ -378,6 +611,237 @@ public class RaceTimeDisplay : IDisposable
 		Judge(player);
 	}
 
+	/// <summary>
+	///     Asks for the medals every frame rather than once, and asks on behalf of the label that is about to be
+	///     written rather than on behalf of the session.
+	/// </summary>
+	private void Dress(TMP_Text label)
+	{
+		_sprites = _medals.Install(label);
+	}
+
+	private double Elapsed(ReadyToReset player)
+	{
+		if (Finished)
+		{
+			return ActiveRun.Ctx.LastRunTime;
+		}
+
+		return player.ticker.GetTicker();
+	}
+
+	/// <summary>The attempt with its lights off while the level restarts, so it is there before the first light.</summary>
+	private void Foreshadow()
+	{
+		Level level = ActiveRun.Ctx.CurrentLevel;
+
+		if (level == null || !HuntsTarget)
+		{
+			return;
+		}
+
+		int attempt = level.Attempt + 1;
+
+		// A respawn after the last attempt loses the level.
+		if (Settings.AttemptLimit > 0 && attempt > Settings.AttemptLimit)
+		{
+			return;
+		}
+
+		_banner.Draw(attempt, Settings.AttemptLimit, LevelLine(), false, _noLights, 1f);
+	}
+
+	/// <summary>
+	///     Handing the labels back includes handing back their sprite assets, so the next run has to be dressed
+	///     again from scratch.
+	/// </summary>
+	private void GiveBack()
+	{
+		_verdict.Restore();
+		_sprites = false;
+		_label = null;
+
+		foreach (KeyValuePair<TMP_Text, LabelState> entry in _borrowed)
+		{
+			if (entry.Key == null)
+			{
+				continue;
+			}
+
+			entry.Key.overflowMode = entry.Value.Overflow;
+			entry.Key.fontSize = entry.Value.FontSize;
+			entry.Key.enableAutoSizing = entry.Value.AutoSizing;
+			entry.Key.enableWordWrapping = entry.Value.WordWrapping;
+			entry.Key.spriteAsset = entry.Value.SpriteAsset;
+			entry.Key.alignment = entry.Value.Alignment;
+			entry.Key.transform.localScale = entry.Value.Scale;
+			entry.Key.transform.localPosition = entry.Value.Position;
+		}
+
+		_borrowed.Clear();
+	}
+
+	/// <summary>A row nobody can see, so the one below it does not climb a line when it appears.</summary>
+	private string HiddenRow()
+	{
+		return Row(
+			Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _hiddenHex, _hiddenHex),
+			_noSign,
+			TimeFormatter.FormatTime(0d),
+			_hiddenHex
+		);
+	}
+
+	private void Judge(ReadyToReset player)
+	{
+		if (!ActiveRun.Ctx.IsOver && !ActiveRun.Ctx.HasFinish)
+		{
+			_spawned = false;
+		}
+
+		if (_dismissed)
+		{
+			return;
+		}
+
+		if (!Finished)
+		{
+			_verdict.Rest();
+			return;
+		}
+
+		_verdict.Draw(player, ActiveRun.Ctx);
+
+		if (ActiveRun.Ctx.InvalidRunTime >= 0d)
+		{
+			return;
+		}
+
+		Celebrate();
+	}
+
+	/// <summary>Like on a film's slate: "Level 12  -  02:10", the time spent on it in the color of the player's times.</summary>
+	private string LevelLine()
+	{
+		AthCtx ctx = ActiveRun.Ctx;
+		string time = TimeFormatter.FormatDuration((int)(ctx.CurrentLevel?.GetPlayDuration().TotalMilliseconds ?? 0d));
+
+		return $"Level {Math.Max(1, ctx.LevelNumber)}  -  <color={Color.ToHex(Color.HudStyle.Text.Yours)}>{time}</color>";
+	}
+
+	/// <summary>The one medal still in reach, and nothing once there is none.</summary>
+	private string MedalRows(bool countingDown, double elapsed, double goldTime, double authorTime)
+	{
+		if (countingDown || goldTime <= 0d || authorTime <= 0d)
+		{
+			return HiddenRow();
+		}
+
+		if (elapsed < authorTime)
+		{
+			return Chase(AuthorCell, elapsed, authorTime);
+		}
+
+		if (_goldOwned || elapsed >= goldTime)
+		{
+			return HiddenRow();
+		}
+
+		return Chase(GoldCell, elapsed, goldTime);
+	}
+
+	/// <summary>The author time going past, said once.</summary>
+	private void Mourn(double elapsed, double authorTime)
+	{
+		if (_missedAuthor || authorTime <= 0d || elapsed < authorTime || Finished || ActiveRun.Ctx.IsOver)
+		{
+			return;
+		}
+
+		_missedAuthor = true;
+
+		try
+		{
+			_sounds.Missed();
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"RaceTimeDisplay: Could not play the missed author time: {e.Message}");
+		}
+	}
+
+	private void OnPlayerSpawned()
+	{
+		_spawned = true;
+		_dismissed = false;
+		_verdict.Restore();
+	}
+
+	/// <summary>The last stretch breathes between the two warning colors rather than sitting on one.</summary>
+	private string PaceHex(double elapsed, double target)
+	{
+		int pace = Pace(elapsed / target);
+
+		Sound(pace);
+
+		if (pace == _paceSafe)
+		{
+			return _safeHex;
+		}
+
+		if (pace == _paceClose)
+		{
+			return _closeHex;
+		}
+
+		return Hex(Color32.Lerp(Color.HudStyle.Status.Close, Color.HudStyle.Status.Alert, Pulse()));
+	}
+
+	private void PlayMedal(AthCtx ctx)
+	{
+		switch (ctx.LastRunMedalStatus)
+		{
+			case LevelStatus.Target:
+				_sounds.Author();
+				break;
+
+			case LevelStatus.Second when ctx.LastRunMedalWasNew:
+				_sounds.Gold();
+				break;
+		}
+	}
+
+	/// <summary>Two pips as the medal gets tight, four quicker ones as it is about to be gone.</summary>
+	private void PlayPace(int pace)
+	{
+		if (pace == _paceClose)
+		{
+			_sounds.Warning();
+
+			return;
+		}
+
+		if (pace == _paceCritical)
+		{
+			_sounds.Alert();
+		}
+	}
+
+	private void PlayStage(int stage)
+	{
+		switch (stage)
+		{
+			case _allRed:
+			case _allAmber:
+				_sounds.Lamp();
+				break;
+
+			case _greenStage:
+				_sounds.Go();
+				break;
+		}
+	}
+
 	/// <summary>A new attempt is a new warning, and the countdown running is what says one has begun.</summary>
 	private void Rearm(float physicsTime)
 	{
@@ -392,6 +856,26 @@ public class RaceTimeDisplay : IDisposable
 		_missedAuthor = false;
 		_goldOwned = ActiveRun.Ctx.CurrentLevel.SecondAcquired;
 		_attempt = ActiveRun.Ctx.CurrentLevel.Attempt + 1;
+	}
+
+	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>
+	private void RestBanner()
+	{
+		_warnedOfLast = false;
+
+		if (!Plugin.Instance.Services.AdjustUi.Edits)
+		{
+			_banner.Hide();
+			return;
+		}
+
+		_banner.Draw(Math.Max(1, _attempt), Settings.AttemptLimit, LevelLine(), true, _greenStage, 1f);
+	}
+
+	private void Restore()
+	{
+		_banner.Hide();
+		GiveBack();
 	}
 
 	/// <summary>
@@ -430,362 +914,19 @@ public class RaceTimeDisplay : IDisposable
 	}
 
 	/// <summary>
-	///     The number turns red on the last of several attempts, with a tone and a word on the Hunt Bar. Where a level only ever
-	///     gives one, there is nothing to warn of.
+	///     The label as big and as far from its place as the Stopwatch's settings say, every frame so a change shows
+	///     at once.
 	/// </summary>
-	private void WarnOfLast(int limit)
+	private void Size(TMP_Text label)
 	{
-		if (_warnedOfLast || limit <= 1 || _attempt != limit || ActiveRun.Ctx.DuelLost)
-		{
-			return;
-		}
-
-		_warnedOfLast = true;
-		_sounds.FinalAttempt();
-		RunMessage.LastAttempt();
-	}
-
-	/// <summary>The attempt with its lights off while the level restarts, so it is there before the first light.</summary>
-	private void Foreshadow()
-	{
-		Level level = ActiveRun.Ctx.CurrentLevel;
-
-		if (level == null || !HuntsTarget)
-		{
-			return;
-		}
-
-		int attempt = level.Attempt + 1;
-
-		// A respawn after the last attempt loses the level.
-		if (Settings.AttemptLimit > 0 && attempt > Settings.AttemptLimit)
-		{
-			return;
-		}
-
-		_banner.Draw(attempt, Settings.AttemptLimit, LevelLine(), false, _noLights, 1f);
-	}
-
-	/// <summary>Like on a film's slate: "Level 12  -  02:10", the time spent on it in the color of the player's times.</summary>
-	private string LevelLine()
-	{
-		AthCtx ctx = ActiveRun.Ctx;
-		string time = TimeFormatter.FormatDuration((int)(ctx.CurrentLevel?.GetPlayDuration().TotalMilliseconds ?? 0d));
-
-		return $"Level {Math.Max(1, ctx.LevelNumber)}  -  <color={Color.ToHex(Color.HudStyle.Text.Yours)}>{time}</color>";
-	}
-
-	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>
-	private void RestBanner()
-	{
-		_warnedOfLast = false;
-
-		if (!Plugin.Instance.Services.AdjustUi.Edits)
-		{
-			_banner.Hide();
-			return;
-		}
-
-		_banner.Draw(Math.Max(1, _attempt), Settings.AttemptLimit, LevelLine(), true, _greenStage, 1f);
-	}
-
-	/// <summary>The author time going past, said once.</summary>
-	private void Mourn(double elapsed, double authorTime)
-	{
-		if (_missedAuthor || authorTime <= 0d || elapsed < authorTime || Finished || ActiveRun.Ctx.IsOver)
-		{
-			return;
-		}
-
-		_missedAuthor = true;
-
-		try
-		{
-			_sounds.Missed();
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"RaceTimeDisplay: Could not play the missed author time: {e.Message}");
-		}
-	}
-
-	private void Judge(ReadyToReset player)
-	{
-		if (!ActiveRun.Ctx.IsOver && !ActiveRun.Ctx.HasFinish)
-		{
-			_spawned = false;
-		}
-
-		if (_dismissed)
-		{
-			return;
-		}
-
-		if (!Finished)
-		{
-			_verdict.Rest();
-			return;
-		}
-
-		_verdict.Draw(player, ActiveRun.Ctx);
-
-		if (ActiveRun.Ctx.InvalidRunTime >= 0d)
-		{
-			return;
-		}
-
-		Celebrate();
-	}
-
-	/// <summary>A medal taken, said once per finish: the author time loud, a new gold a little quieter.</summary>
-	private void Celebrate()
-	{
-		Level level = ActiveRun.Ctx.CurrentLevel;
-
-		if (level == _celebratedLevel && level.Attempt == _celebratedAttempt)
-		{
-			return;
-		}
-
-		_celebratedLevel = level;
-		_celebratedAttempt = level.Attempt;
-
-		try
-		{
-			PlayMedal(ActiveRun.Ctx);
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"RaceTimeDisplay: Could not play the medal sound: {e.Message}");
-		}
-	}
-
-	private void PlayMedal(AthCtx ctx)
-	{
-		switch (ctx.LastRunMedalStatus)
-		{
-			case LevelStatus.Target:
-				_sounds.Author();
-				break;
-
-			case LevelStatus.Second when ctx.LastRunMedalWasNew:
-				_sounds.Gold();
-				break;
-		}
-	}
-
-	private double Elapsed(ReadyToReset player)
-	{
-		if (Finished)
-		{
-			return ActiveRun.Ctx.LastRunTime;
-		}
-
-		return player.ticker.GetTicker();
-	}
-
-	/// <summary>
-	///     The whole block, always written in full: the clock and the medal still in reach. Both rows are the same
-	///     width, so centered they stay flush.
-	/// </summary>
-	private string Compose(int stage, float physicsTime, double elapsed, double goldTime, double authorTime)
-	{
-		if (Finished)
-		{
-			return "";
-		}
-
-		bool countingDown = stage != _noLights && physicsTime < 0f;
-		double run = Math.Max(0d, elapsed);
-
-		double last = _goldOwned ? authorTime : goldTime;
-		bool gone = !countingDown && last > 0d && run >= last;
-
-		return Mono(ClockRow(countingDown, countingDown ? -physicsTime : run, gone)
-		            + "\n" + MedalRows(countingDown, run, goldTime, authorTime));
-	}
-
-	private static int Stage(float physicsTime, double authorTime)
-	{
-		if (!Plugin.Instance.MyConfig.StartLights.Value)
-		{
-			return _noLights;
-		}
-
-		if (physicsTime < 0f)
-		{
-			return Countdown(_countdownSeconds + physicsTime);
-		}
-
-		if (physicsTime < _greenHoldSeconds && authorTime > _shortestLevelWorthLights)
-		{
-			return _greenStage;
-		}
-
-		return _noLights;
-	}
-
-	private static int Countdown(float countedDown)
-	{
-		return countedDown < _amberAt ? _allRed : _allAmber;
-	}
-
-	/// <summary>
-	///     One click per lamp and a different one on the release, played on the edge so a stage that lasts half a
-	///     second does not turn into a drum roll.
-	/// </summary>
-	private void Announce(int stage)
-	{
-		if (stage == _lastStage)
-		{
-			return;
-		}
-
-		_lastStage = stage;
-
-		try
-		{
-			PlayStage(stage);
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"RaceTimeDisplay: Could not play the start light sound: {e.Message}");
-		}
-	}
-
-	private void PlayStage(int stage)
-	{
-		switch (stage)
-		{
-			case _allRed:
-			case _allAmber:
-				_sounds.Lamp();
-				break;
-
-			case _greenStage:
-				_sounds.Go();
-				break;
-		}
-	}
-
-
-	/// <summary>
-	///     The clock itself goes red the moment the last medal is out of reach and stays that way, driving or finished.
-	/// </summary>
-	private static string ClockRow(bool countingDown, double clock, bool gone)
-	{
-		if (countingDown)
-		{
-			return Row(_emptyCell, Paint(_minusSign, _amberHex), TimeFormatter.FormatTime(clock), _amberHex);
-		}
-
-		return Row(_emptyCell, _noSign, TimeFormatter.FormatTime(clock), gone ? _missedHex : _plainHex);
-	}
-
-	/// <summary>The one medal still in reach, and nothing once there is none.</summary>
-	private string MedalRows(bool countingDown, double elapsed, double goldTime, double authorTime)
-	{
-		if (countingDown || goldTime <= 0d || authorTime <= 0d)
-		{
-			return HiddenRow();
-		}
-
-		if (elapsed < authorTime)
-		{
-			return Chase(AuthorCell, elapsed, authorTime);
-		}
-
-		if (_goldOwned || elapsed >= goldTime)
-		{
-			return HiddenRow();
-		}
-
-		return Chase(GoldCell, elapsed, goldTime);
-	}
-
-	/// <summary>A row nobody can see, so the one below it does not climb a line when it appears.</summary>
-	private string HiddenRow()
-	{
-		return Row(Cell(MedalSpriteAsset.Of(Settings.Goal), Settings.GoalLabel, _hiddenHex, _hiddenHex), _noSign,
-			TimeFormatter.FormatTime(0d), _hiddenHex);
-	}
-
-	/// <summary>
-	///     What a row is labelled with: the medal itself where the game's art and the label are both there for it,
-	///     and the letters it used to say where they are not.
-	/// </summary>
-	private string Cell(int medal, string text, string textHex, string spriteHex)
-	{
-		if (!_sprites)
-		{
-			return Paint(text.PadRight(_labelWidth), textHex);
-		}
-
-		return MedalSpriteAsset.Tag(medal, spriteHex) + _besideSprite;
-	}
-
-	/// <summary>What is left until the medal is gone. One that any finish takes is never gone, so its name stands there instead.</summary>
-	private string Chase(string cell, double elapsed, double target)
-	{
-		if (target >= TimeFormatter.NoLimit)
-		{
-			return Row(cell, _noSign, _anyTimeWords.PadRight(_timeWidth), _safeHex);
-		}
-
-		string paceHex = PaceHex(elapsed, target);
-
-		return Row(cell, Paint(_minusSign, paceHex), TimeFormatter.FormatTime(target - elapsed), paceHex);
-	}
-
-	private static string Row(string cell, string sign, string time, string timeHex)
-	{
-		return cell + sign + Paint(time, timeHex);
-	}
-
-	private static string Paint(string text, string hex)
-	{
-		return $"<color={hex}>{text}</color>";
-	}
-
-	private static string Mono(string text)
-	{
-		return $"<mspace={_monoSpace}>{text}</mspace>";
-	}
-
-	/// <summary>The last stretch breathes between the two warning colors rather than sitting on one.</summary>
-	private string PaceHex(double elapsed, double target)
-	{
-		int pace = Pace(elapsed / target);
-
-		Sound(pace);
-
-		if (pace == _paceSafe)
-		{
-			return _safeHex;
-		}
-
-		if (pace == _paceClose)
-		{
-			return _closeHex;
-		}
-
-		return Hex(Color32.Lerp(Color.HudStyle.Status.Close, Color.HudStyle.Status.Alert, Pulse()));
-	}
-
-	private static int Pace(double fraction)
-	{
-		if (fraction < _closeFraction)
-		{
-			return _paceSafe;
-		}
-
-		return fraction < _criticalFraction ? _paceClose : _paceCritical;
-	}
-
-	/// <summary>A sine between 0 and 1.</summary>
-	private static float Pulse()
-	{
-		return (Mathf.Sin(Time.unscaledTime * _pulsesPerSecond * 2f * Mathf.PI) + 1f) * 0.5f;
+		PluginConfig config = Plugin.Instance.MyConfig;
+		LabelState original = _borrowed[label];
+		Vector3 offset = new(config.StopwatchOffsetX.Value, -config.StopwatchOffsetY.Value, 0f);
+		Vector3 stretch = new(UiScale.Factor(config.StopwatchWidth.Value), UiScale.Factor(config.StopwatchHeight.Value), 1f);
+
+		label.fontSize = original.FontSize * _fontScale * UiScale.Factor(config.StopwatchFont.Value);
+		label.transform.localScale = Vector3.Scale(original.Scale, stretch) * UiScale.Factor(config.StopwatchScale.Value);
+		label.transform.localPosition = original.Position + offset;
 	}
 
 	/// <summary>One tone as each step is entered, and none while it lasts.</summary>
@@ -808,143 +949,19 @@ public class RaceTimeDisplay : IDisposable
 		}
 	}
 
-	/// <summary>Two pips as the medal gets tight, four quicker ones as it is about to be gone.</summary>
-	private void PlayPace(int pace)
-	{
-		if (pace == _paceClose)
-		{
-			_sounds.Warning();
-
-			return;
-		}
-
-		if (pace == _paceCritical)
-		{
-			_sounds.Alert();
-		}
-	}
-
-	private static string Hex(Color32 colour)
-	{
-		return Color.ToHex(colour);
-	}
-
 	/// <summary>
-	///     Asks for the medals every frame rather than once, and asks on behalf of the label that is about to be
-	///     written rather than on behalf of the session.
+	///     The number turns red on the last of several attempts, with a tone and a word on the Hunt Bar. Where a level only ever
+	///     gives one, there is nothing to warn of.
 	/// </summary>
-	private void Dress(TMP_Text label)
+	private void WarnOfLast(int limit)
 	{
-		_sprites = _medals.Install(label);
-	}
-
-	/// <summary>
-	///     Taking the label and then dressing it, in that order: what the label had is written down first, or the
-	///     sprite asset put on it a moment later is what <see cref="GiveBack" /> would hand back to the game.
-	/// </summary>
-	private void Borrow(TMP_Text label)
-	{
-		Adopt(label);
-		Dress(label);
-		Size(label);
-	}
-
-	/// <summary>
-	///     The label as big and as far from its place as the Stopwatch's settings say, every frame so a change shows
-	///     at once.
-	/// </summary>
-	private void Size(TMP_Text label)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		LabelState original = _borrowed[label];
-		Vector3 offset = new(config.StopwatchOffsetX.Value, -config.StopwatchOffsetY.Value, 0f);
-		Vector3 stretch = new(UiScale.Factor(config.StopwatchWidth.Value), UiScale.Factor(config.StopwatchHeight.Value), 1f);
-
-		label.fontSize = original.FontSize * _fontScale * UiScale.Factor(config.StopwatchFont.Value);
-		label.transform.localScale = Vector3.Scale(original.Scale, stretch) * UiScale.Factor(config.StopwatchScale.Value);
-		label.transform.localPosition = original.Position + offset;
-	}
-
-	private void Adopt(TMP_Text label)
-	{
-		if (_borrowed.ContainsKey(label))
+		if (_warnedOfLast || limit <= 1 || _attempt != limit || ActiveRun.Ctx.DuelLost)
 		{
 			return;
 		}
 
-		float fontSize = FullSize(label);
-
-		Logger.LogDebug($"RaceTimeDisplay: The game's clock said size {label.fontSize:F1}, full size is {fontSize:F1}, "
-		                + $"auto sizing {label.enableAutoSizing}.");
-		_borrowed[label] = new LabelState(label.overflowMode, label.enableAutoSizing, fontSize,
-			label.enableWordWrapping, label.spriteAsset, label.alignment, label.transform.localScale,
-			label.transform.localPosition);
-
-		label.overflowMode = TextOverflowModes.Overflow;
-
-		label.enableWordWrapping = false;
-
-		label.enableAutoSizing = false;
-
-		label.alignment = TextAlignmentOptions.Top;
-	}
-
-	/// <summary>
-	///     How big the game's clock is with a time on it. It sizes itself, but only when drawn with a text while it is active:
-	///     before that, as at the start of a level, it still has a far smaller size.
-	/// </summary>
-	private static float FullSize(TMP_Text label)
-	{
-		if (!label.enableAutoSizing)
-		{
-			return label.fontSize;
-		}
-
-		string text = label.text;
-
-		label.text = TimeFormatter.FormatTime(0d);
-		label.ForceMeshUpdate(true);
-
-		float size = label.fontSize;
-
-		label.text = text;
-
-		return size;
-	}
-
-	private void Restore()
-	{
-		_banner.Hide();
-		GiveBack();
-	}
-
-	/// <summary>
-	///     Handing the labels back includes handing back their sprite assets, so the next run has to be dressed
-	///     again from scratch.
-	/// </summary>
-	private void GiveBack()
-	{
-		_verdict.Restore();
-		_sprites = false;
-		_label = null;
-
-		foreach (KeyValuePair<TMP_Text, LabelState> entry in _borrowed)
-		{
-			if (entry.Key == null)
-			{
-				continue;
-			}
-
-			entry.Key.overflowMode = entry.Value.Overflow;
-			entry.Key.fontSize = entry.Value.FontSize;
-			entry.Key.enableAutoSizing = entry.Value.AutoSizing;
-			entry.Key.enableWordWrapping = entry.Value.WordWrapping;
-			entry.Key.spriteAsset = entry.Value.SpriteAsset;
-			entry.Key.alignment = entry.Value.Alignment;
-			entry.Key.transform.localScale = entry.Value.Scale;
-			entry.Key.transform.localPosition = entry.Value.Position;
-		}
-
-		_borrowed.Clear();
+		_warnedOfLast = true;
+		_sounds.FinalAttempt();
+		RunMessage.LastAttempt();
 	}
 }

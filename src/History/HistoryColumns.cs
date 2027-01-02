@@ -51,22 +51,6 @@ public class HistoryColumns
 	/// <summary>The runs the filter shows, in its order.</summary>
 	private IReadOnlyList<HistoryRow> _shown = [];
 
-	/// <summary>Reads the records again, so a hunt finished since the last look shows up.</summary>
-	public void Refresh()
-	{
-		_runs = RunReportView.HistoryOnly(ZeepkistNetwork.LocalPlayer?.Username,
-			Plugin.Instance.Services.History.Records).History;
-		_selected = null;
-		_filter.Read(_runs);
-		Arrange();
-	}
-
-	/// <summary>Puts the focus back on the run whose recap was open.</summary>
-	public void Refocus()
-	{
-		_refocusRun = true;
-	}
-
 	/// <returns>The report of the run pressed this frame, else null. The menu shows its recap.</returns>
 	public RunReportView Draw(ImGui gui)
 	{
@@ -90,63 +74,52 @@ public class HistoryColumns
 		return picked;
 	}
 
-	/// <summary>The card of the selected run under its buttons.</summary>
-	private void DrawIsland(ImGui gui, ImRect island)
+	/// <summary>Puts the focus back on the run whose recap was open.</summary>
+	public void Refocus()
 	{
-		float button = UiMetrics.ButtonHeight(gui);
-
-		ImRect actions = new(island.X, island.Top - button, island.W, button);
-
-		DrawShowRecap(gui, UiWidgets.Column(gui, actions, 0, 2));
-		DrawCopyButton(gui, UiWidgets.Column(gui, actions, 1, 2));
-		ModeDetailCard.Draw(gui, new ImRect(island.X, island.Y, island.W, island.H - button - UiMetrics.Gap(gui)),
-			Detail(gui), Detail(gui).Rules, null);
+		_refocusRun = true;
 	}
 
-	/// <summary>The search and how many runs it shows, over the list whatever its scroll.</summary>
-	private void DrawHeader(ImGui gui)
+	/// <summary>Reads the records again, so a hunt finished since the last look shows up.</summary>
+	public void Refresh()
 	{
-		if (_filter.DrawBar(gui))
-		{
-			Arrange();
-		}
-
-		UiText.Left(gui, _filter.Summary(_shown.Count), Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
+		_runs = RunReportView.HistoryOnly(ZeepkistNetwork.LocalPlayer?.Username, Plugin.Instance.Services.History.Records)
+			.History;
+		_selected = null;
+		_filter.Read(_runs);
+		Arrange();
 	}
 
-	/// <summary>Plays the recap of the run on the card, trophies first, as it came up after the run.</summary>
-	private void DrawShowRecap(ImGui gui, ImRect rect)
+	/// <summary>The medal the run hunted and how many of it the run took, at the right end of its row.</summary>
+	/// <returns>Where they start.</returns>
+	private static float DrawMedals(ImGui gui, ImRect rect, HistoryRow run)
 	{
-		bool pressed = UiWidgets.ActionButton(gui, rect, UiIcon.Trophy, "Show Recap", Color.Style.Action.Resume, true);
+		float pad = UiMetrics.Gap(gui);
+		float icon = rect.H * 0.9f;
+		float text = gui.Style.Layout.TextSize;
+		string count = UiNumbers.Text(run.AuthorMedals);
+		float countWidth = UiText.Width(gui, count, text);
+		Color32 colour = run.AuthorMedals == 0 ? Color.Style.Text.Muted : Color.Zeepkist.Medal.AuthorText;
+		ImRect number = new(rect.Right - pad - countWidth, rect.Y, countWidth, rect.H);
+		ImRect medal = new(number.X - gui.Style.Layout.InnerSpacing - icon, rect.Y + (rect.H - icon) * 0.5f, icon, icon);
 
-		if (_refocusShow)
-		{
-			_refocusShow = false;
-			UiFocus.FocusLast();
-		}
+		UiWidgets.Medal(gui, medal, Plugin.Instance.Services.Medals.Of(run.Goal), colour);
+		UiText.Right(gui, count, colour, number, text);
 
-		if (!pressed)
-		{
-			return;
-		}
-
-		_refocusShow = true;
-		Plugin.Instance.Services.Recap.ShowPast(HistoryPage.Report(_selected ?? _shown[0].Record));
+		return medal.X;
 	}
 
-	/// <summary>Copies the rule code of the run on the card. Runs from before there were codes have none.</summary>
-	private void DrawCopyButton(ImGui gui, ImRect rect)
+	private static void DrawName(ImGui gui, ImRect rect, HistoryRow run, bool selected)
 	{
-		string code = (_selected ?? _shown[0].Record).RuleCode;
-		bool hasCode = !string.IsNullOrEmpty(code);
+		float left = DrawMedals(gui, rect, run);
+		Color32 color = selected ? Color.Style.Text.Strong : Color.Style.Text.Default;
 
-		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Copy, hasCode ? "Copy Code" : "No Code",
-			    Color.Zeepkist.Medal.Author, hasCode))
-		{
-			return;
-		}
-
-		RuleCodeClipboard.Copy(code);
+		UiText.Left(
+			gui,
+			$"{run.When}   {run.Gamemode}".ToUpperInvariant(),
+			color,
+			new ImRect(rect.X, rect.Y, left - UiMetrics.Gap(gui) - rect.X, rect.H)
+		);
 	}
 
 	/// <summary>The card of a run: its mode, what it came to, and the rules it ran by.</summary>
@@ -162,8 +135,14 @@ public class HistoryColumns
 		string description =
 			$"# {report.Headline}\n{levels}{driven}{skipMedals}, {run.Penalties} {penalties}\n-# {run.When}.{TrophyNames(run)}";
 
-		return new ModeDetail(run.Record.RuleCode, report.Mode ?? run.Gamemode, description, settings,
-			Color.Zeepkist.Medal.Author, (square, colour) => UiWidgets.Medal(gui, square, medal, colour));
+		return new ModeDetail(
+			run.Record.RuleCode,
+			report.Mode ?? run.Gamemode,
+			description,
+			settings,
+			Color.Zeepkist.Medal.Author,
+			(square, colour) => UiWidgets.Medal(gui, square, medal, colour)
+		);
 	}
 
 	private static string TrophyNames(HistoryRow run)
@@ -176,25 +155,86 @@ public class HistoryColumns
 		return $" Trophies: {string.Join(", ", run.Trophies.Select(kind => kind.ShownTitle))}.";
 	}
 
-	/// <summary>The filters while they are open, then the runs they show.</summary>
-	private RunReportView DrawRows(ImGui gui)
+	/// <summary>Lists the runs the filter shows, from the top. A run no longer listed gives up its card.</summary>
+	private void Arrange()
 	{
-		RunReportView picked = null;
+		_shown = _filter.Apply();
+		_selected = _shown.Any(run => ReferenceEquals(run.Record, _selected)) ? _selected : null;
+		_detail = null;
+		_list.ToTop();
+	}
 
-		if (_filter.DrawChoices(gui))
+	/// <summary>The card of the selected run, made the first time it is shown.</summary>
+	private ModeDetail Detail(ImGui gui)
+	{
+		if (_detail != null)
+		{
+			return _detail;
+		}
+
+		RunRecord selected = _selected ?? _shown[0].Record;
+
+		foreach (HistoryRow run in _runs)
+		{
+			if (!ReferenceEquals(run.Record, selected))
+			{
+				continue;
+			}
+
+			_detail = RunDetail(gui, run);
+		}
+
+		return _detail;
+	}
+
+	/// <summary>Copies the rule code of the run on the card. Runs from before there were codes have none.</summary>
+	private void DrawCopyButton(ImGui gui, ImRect rect)
+	{
+		string code = (_selected ?? _shown[0].Record).RuleCode;
+		bool hasCode = !string.IsNullOrEmpty(code);
+
+		if (!UiWidgets.ActionButton(
+			    gui,
+			    rect,
+			    UiIcon.Copy,
+			    hasCode ? "Copy Code" : "No Code",
+			    Color.Zeepkist.Medal.Author,
+			    hasCode
+		    ))
+		{
+			return;
+		}
+
+		RuleCodeClipboard.Copy(code);
+	}
+
+	/// <summary>The search and how many runs it shows, over the list whatever its scroll.</summary>
+	private void DrawHeader(ImGui gui)
+	{
+		if (_filter.DrawBar(gui))
 		{
 			Arrange();
 		}
 
-		RunRecord selected = _selected ?? _shown.FirstOrDefault().Record;
+		UiText.Left(gui, _filter.Summary(_shown.Count), Color.Style.Text.Muted, UiMetrics.Row(gui, 1f));
+	}
 
-		foreach (HistoryRow run in _shown)
-		{
-			picked = DrawRow(gui, UiMetrics.Row(gui, _rowRows), run,
-				ReferenceEquals(run.Record, selected)) ?? picked;
-		}
+	/// <summary>The card of the selected run under its buttons.</summary>
+	private void DrawIsland(ImGui gui, ImRect island)
+	{
+		float button = UiMetrics.ButtonHeight(gui);
 
-		return picked;
+		ImRect actions = new(island.X, island.Top - button, island.W, button);
+
+		DrawShowRecap(gui, UiWidgets.Column(gui, actions, 0, 2));
+		DrawCopyButton(gui, UiWidgets.Column(gui, actions, 1, 2));
+		ModeDetailCard.Draw(
+			gui,
+			new ImRect(island.X, island.Y, island.W, island.H - button - UiMetrics.Gap(gui)),
+			Detail(gui),
+			Detail(gui).Rules,
+			null
+		);
 	}
 
 	/// <summary>A run: when and what, its medals at the right, its trophies below. Under the pointer or the focus the card shows it.</summary>
@@ -225,42 +265,44 @@ public class HistoryColumns
 		return HistoryPage.Report(run.Record);
 	}
 
-	private static void DrawName(ImGui gui, ImRect rect, HistoryRow run, bool selected)
+	/// <summary>The filters while they are open, then the runs they show.</summary>
+	private RunReportView DrawRows(ImGui gui)
 	{
-		float left = DrawMedals(gui, rect, run);
-		Color32 color = selected ? Color.Style.Text.Strong : Color.Style.Text.Default;
+		RunReportView picked = null;
 
-		UiText.Left(gui, $"{run.When}   {run.Gamemode}".ToUpperInvariant(), color,
-			new ImRect(rect.X, rect.Y, left - UiMetrics.Gap(gui) - rect.X, rect.H));
+		if (_filter.DrawChoices(gui))
+		{
+			Arrange();
+		}
+
+		RunRecord selected = _selected ?? _shown.FirstOrDefault().Record;
+
+		foreach (HistoryRow run in _shown)
+		{
+			picked = DrawRow(gui, UiMetrics.Row(gui, _rowRows), run, ReferenceEquals(run.Record, selected)) ?? picked;
+		}
+
+		return picked;
 	}
 
-	/// <summary>The medal the run hunted and how many of it the run took, at the right end of its row.</summary>
-	/// <returns>Where they start.</returns>
-	private static float DrawMedals(ImGui gui, ImRect rect, HistoryRow run)
+	/// <summary>Plays the recap of the run on the card, trophies first, as it came up after the run.</summary>
+	private void DrawShowRecap(ImGui gui, ImRect rect)
 	{
-		float pad = UiMetrics.Gap(gui);
-		float icon = rect.H * 0.9f;
-		float text = gui.Style.Layout.TextSize;
-		string count = UiNumbers.Text(run.AuthorMedals);
-		float countWidth = UiText.Width(gui, count, text);
-		Color32 colour = run.AuthorMedals == 0 ? Color.Style.Text.Muted : Color.Zeepkist.Medal.AuthorText;
-		ImRect number = new(rect.Right - pad - countWidth, rect.Y, countWidth, rect.H);
-		ImRect medal = new(number.X - gui.Style.Layout.InnerSpacing - icon, rect.Y + (rect.H - icon) * 0.5f, icon,
-			icon);
+		bool pressed = UiWidgets.ActionButton(gui, rect, UiIcon.Trophy, "Show Recap", Color.Style.Action.Resume, true);
 
-		UiWidgets.Medal(gui, medal, Plugin.Instance.Services.Medals.Of(run.Goal), colour);
-		UiText.Right(gui, count, colour, number, text);
+		if (_refocusShow)
+		{
+			_refocusShow = false;
+			UiFocus.FocusLast();
+		}
 
-		return medal.X;
-	}
+		if (!pressed)
+		{
+			return;
+		}
 
-	/// <summary>Lists the runs the filter shows, from the top. A run no longer listed gives up its card.</summary>
-	private void Arrange()
-	{
-		_shown = _filter.Apply();
-		_selected = _shown.Any(run => ReferenceEquals(run.Record, _selected)) ? _selected : null;
-		_detail = null;
-		_list.ToTop();
+		_refocusShow = true;
+		Plugin.Instance.Services.Recap.ShowPast(HistoryPage.Report(_selected ?? _shown[0].Record));
 	}
 
 	private void RefocusRun(bool selected)
@@ -283,28 +325,5 @@ public class HistoryColumns
 
 		_selected = run.Record;
 		_detail = null;
-	}
-
-	/// <summary>The card of the selected run, made the first time it is shown.</summary>
-	private ModeDetail Detail(ImGui gui)
-	{
-		if (_detail != null)
-		{
-			return _detail;
-		}
-
-		RunRecord selected = _selected ?? _shown[0].Record;
-
-		foreach (HistoryRow run in _runs)
-		{
-			if (!ReferenceEquals(run.Record, selected))
-			{
-				continue;
-			}
-
-			_detail = RunDetail(gui, run);
-		}
-
-		return _detail;
 	}
 }

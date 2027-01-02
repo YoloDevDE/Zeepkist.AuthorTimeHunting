@@ -39,29 +39,6 @@ public static class UiCardText
 	/// <summary>Whether <see cref="_palette" /> is the one for a light theme.</summary>
 	private static bool _light;
 
-	/// <summary>The text in one line without any formatting, for a tooltip or the search.</summary>
-	public static string Plain(string text)
-	{
-		string words = Regex.Replace(text, @"\*\*([^*|]+)(\|[^*]+)?\*\*", "$1");
-		string line = Regex.Replace(words, "^# (.+)\n", "$1: ");
-
-		return Regex.Replace(line, @"\.?\n(-# )?", ". ");
-	}
-
-	/// <summary>How tall <see cref="Draw" /> comes out when the lines break at <paramref name="width" />.</summary>
-	public static float Height(ImGui gui, string text, float width, float size)
-	{
-		string[] lines = text.Split('\n');
-		float height = 0f;
-
-		for (int i = 0; i < lines.Length; i++)
-		{
-			height += GapOver(lines, i) * size + LineHeight(gui, lines[i], width, size);
-		}
-
-		return height;
-	}
-
 	/// <summary>The text from the rect's top down, with a line over an aside. A justified text has its heading in the middle.</summary>
 	public static void Draw(ImGui gui, string text, ImRect rect, float size, UiAlign align)
 	{
@@ -75,8 +52,16 @@ public static class UiCardText
 			float height = LineHeight(gui, line, rect.W, size);
 			ImRect row = new(rect.X, top - gap - height, rect.W, height);
 
-			UiRichText.Draw(gui, WordsOf(line), ColourOf(line), row, size * SizeOf(line), Palette(),
-				AlignOf(line, align), IsAside(line));
+			UiRichText.Draw(
+				gui,
+				WordsOf(line),
+				ColourOf(line),
+				row,
+				size * SizeOf(line),
+				Palette(),
+				AlignOf(line, align),
+				IsAside(line)
+			);
 			DrawRule(gui, line, new ImRect(rect.X, row.Top, rect.W, gap));
 			top = row.Y;
 		}
@@ -98,15 +83,53 @@ public static class UiCardText
 		return fitted;
 	}
 
+	/// <summary>How tall <see cref="Draw" /> comes out when the lines break at <paramref name="width" />.</summary>
+	public static float Height(ImGui gui, string text, float width, float size)
+	{
+		string[] lines = text.Split('\n');
+		float height = 0f;
+
+		for (int i = 0; i < lines.Length; i++)
+		{
+			height += GapOver(lines, i) * size + LineHeight(gui, lines[i], width, size);
+		}
+
+		return height;
+	}
+
 	/// <summary>Whether this line of a text is a heading.</summary>
 	public static bool IsHeading(string line)
 	{
 		return line.StartsWith(_heading, StringComparison.Ordinal);
 	}
 
+	/// <summary>The text in one line without any formatting, for a tooltip or the search.</summary>
+	public static string Plain(string text)
+	{
+		string words = Regex.Replace(text, @"\*\*([^*|]+)(\|[^*]+)?\*\*", "$1");
+		string line = Regex.Replace(words, "^# (.+)\n", "$1: ");
+
+		return Regex.Replace(line, @"\.?\n(-# )?", ". ");
+	}
+
 	private static UiAlign AlignOf(string line, UiAlign align)
 	{
 		return IsHeading(line) && align == UiAlign.Justified ? UiAlign.Centered : align;
+	}
+
+	private static Color32 ColourOf(string line)
+	{
+		if (IsHeading(line))
+		{
+			return Color.Style.Text.Strong;
+		}
+
+		if (IsAside(line))
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		return Color32.Lerp(Color.Style.Text.Default, Color.Style.Text.Muted, _grayness);
 	}
 
 	/// <summary>The line over an aside, in the middle of the <paramref name="gap" /> above it. The first line has no gap.</summary>
@@ -133,49 +156,14 @@ public static class UiCardText
 		return IsAside(lines[index]) ? _asideGap : _gap;
 	}
 
-	private static float LineHeight(ImGui gui, string line, float width, float size)
-	{
-		return UiRichText.Height(gui, WordsOf(line), width, size * SizeOf(line), Palette());
-	}
-
 	private static bool IsAside(string line)
 	{
 		return line.StartsWith(_aside, StringComparison.Ordinal);
 	}
 
-	private static string WordsOf(string line)
+	private static float LineHeight(ImGui gui, string line, float width, float size)
 	{
-		if (IsHeading(line))
-		{
-			return line.Substring(_heading.Length);
-		}
-
-		return IsAside(line) ? line.Substring(_aside.Length) : line;
-	}
-
-	private static float SizeOf(string line)
-	{
-		if (IsHeading(line))
-		{
-			return _headingSize;
-		}
-
-		return IsAside(line) ? _asideSize : 1f;
-	}
-
-	private static Color32 ColourOf(string line)
-	{
-		if (IsHeading(line))
-		{
-			return Color.Style.Text.Strong;
-		}
-
-		if (IsAside(line))
-		{
-			return Color.Style.Text.Muted;
-		}
-
-		return Color32.Lerp(Color.Style.Text.Default, Color.Style.Text.Muted, _grayness);
+		return UiRichText.Height(gui, WordsOf(line), width, size * SizeOf(line), Palette());
 	}
 
 	/// <summary>What the kinds of values and the medals look like, built again when the theme turns light or dark.</summary>
@@ -206,9 +194,29 @@ public static class UiCardText
 			["free"] = new(Color.Style.Skip.Free, null),
 			["penalty skip"] = new(Color.Style.Status.Bad, null),
 			["overtime"] = new(Color.Style.Clock.Overtime, null),
-			["warning"] = new(Color.Style.Status.Warning, null)
+			["warning"] = new(Color.Style.Status.Warning, null),
 		};
 
 		return _palette;
+	}
+
+	private static float SizeOf(string line)
+	{
+		if (IsHeading(line))
+		{
+			return _headingSize;
+		}
+
+		return IsAside(line) ? _asideSize : 1f;
+	}
+
+	private static string WordsOf(string line)
+	{
+		if (IsHeading(line))
+		{
+			return line.Substring(_heading.Length);
+		}
+
+		return IsAside(line) ? line.Substring(_aside.Length) : line;
 	}
 }

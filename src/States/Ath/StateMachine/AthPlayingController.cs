@@ -13,7 +13,8 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 /// </summary>
 public class AthPlayingController : AthPhaseController
 {
-	public AthPlayingController(AthController ath) : base(ath)
+	public AthPlayingController(AthController ath)
+		: base(ath)
 	{
 		InitialState = new StateAthWaitingForFirstRun(this);
 		FinalState = new StateAthPhaseFinished(this);

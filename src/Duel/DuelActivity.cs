@@ -18,5 +18,5 @@ public enum DuelActivity
 	Paused,
 
 	/// <summary>Their hunt is over.</summary>
-	Done
+	Done,
 }

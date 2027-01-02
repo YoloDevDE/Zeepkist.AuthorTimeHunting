@@ -7,5 +7,5 @@ public enum LevelStatus
 	Free = 2,
 	Failed = 3,
 	Broken = 4,
-	Unknown = 5
+	Unknown = 5,
 }

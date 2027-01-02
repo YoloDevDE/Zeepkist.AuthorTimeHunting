@@ -17,10 +17,10 @@ public static class SampleFinish
 
 	private const double _best = 46.001d;
 
-	public static FinishView NoMedal()
+	public static FinishView Author()
 	{
-		FinishView view = View(UiMedal.OhNo, "NO MEDAL", null, 46.002d);
-		view.TitleColor = Color.HudStyle.Status.Bad;
+		FinishView view = View(UiMedal.Author, "AUTHOR UNLOCKED", "Target reached! Grind it or skip to the next level.", 42.1d);
+		view.TitleColor = MedalColours.OverRace(HuntMedal.Author);
 
 		return view;
 	}
@@ -29,14 +29,6 @@ public static class SampleFinish
 	{
 		FinishView view = View(UiMedal.Gold, "GOLD UNLOCKED", "You can skip for free now.", 43.579d);
 		view.TitleColor = MedalColours.OverRace(HuntMedal.Gold);
-
-		return view;
-	}
-
-	public static FinishView Author()
-	{
-		FinishView view = View(UiMedal.Author, "AUTHOR UNLOCKED", "Target reached! Grind it or skip to the next level.", 42.1d);
-		view.TitleColor = MedalColours.OverRace(HuntMedal.Author);
 
 		return view;
 	}
@@ -51,8 +43,29 @@ public static class SampleFinish
 			Line = "This finish does not count.",
 			Attempt = 3,
 			AttemptLimit = 5,
-			Rows = [new FinishRow(FinishRowKind.Yours, 38.2d, 0d)]
+			Rows = [new FinishRow(FinishRowKind.Yours, 38.2d, 0d)],
 		};
+	}
+
+	public static FinishView NoMedal()
+	{
+		FinishView view = View(UiMedal.OhNo, "NO MEDAL", null, 46.002d);
+		view.TitleColor = Color.HudStyle.Status.Bad;
+
+		return view;
+	}
+
+	private static List<FinishRow> Rows(double yours)
+	{
+		return
+		[
+			new FinishRow(FinishRowKind.Medal, _author, yours - _author)
+			{
+				Medal = HuntMedal.Author, Reached = yours <= _author,
+			},
+			new FinishRow(FinishRowKind.Medal, _gold, yours - _gold) { Medal = HuntMedal.Gold, Reached = yours <= _gold },
+			new FinishRow(FinishRowKind.Best, _best, yours - _best), new FinishRow(FinishRowKind.Yours, yours, 0d),
+		];
 	}
 
 	private static FinishView View(UiMedal picture, string title, string line, double yours)
@@ -64,18 +77,7 @@ public static class SampleFinish
 			Line = line,
 			Attempt = 3,
 			AttemptLimit = 5,
-			Rows = Rows(yours).OrderBy(row => row.Time).ToList()
+			Rows = Rows(yours).OrderBy(row => row.Time).ToList(),
 		};
-	}
-
-	private static List<FinishRow> Rows(double yours)
-	{
-		return
-		[
-			new FinishRow(FinishRowKind.Medal, _author, yours - _author) { Medal = HuntMedal.Author, Reached = yours <= _author },
-			new FinishRow(FinishRowKind.Medal, _gold, yours - _gold) { Medal = HuntMedal.Gold, Reached = yours <= _gold },
-			new FinishRow(FinishRowKind.Best, _best, yours - _best),
-			new FinishRow(FinishRowKind.Yours, yours, 0d)
-		];
 	}
 }

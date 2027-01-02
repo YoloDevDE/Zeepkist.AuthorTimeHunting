@@ -43,6 +43,12 @@ public class HudToolbar : IZeepGUIDrawer
 	/// <summary>The element the toolbar is at, and where that was seen last.</summary>
 	private HudTarget _target;
 
+	/// <summary>Whether <paramref name="pointer" /> is on the toolbar.</summary>
+	public bool Covers(Vector2 pointer)
+	{
+		return _rect.Contains(pointer);
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -74,63 +80,6 @@ public class HudToolbar : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Whether <paramref name="pointer" /> is on the toolbar.</summary>
-	public bool Covers(Vector2 pointer)
-	{
-		return _rect.Contains(pointer);
-	}
-
-	/// <summary>Stays at the last place of an element that does not show anymore, until another one is picked.</summary>
-	private void Follow(HudTarget target, ImRect? place)
-	{
-		if (target != _target)
-		{
-			_place = null;
-		}
-
-		_target = target;
-		_place = place ?? _place;
-	}
-
-	private void Draw(ImGui gui, ImRect element)
-	{
-		ConfigEntry<int> scale = HudWindowEditor.Scale(_target);
-		bool hides = HudWindowEditor.Movable(_target);
-		float button = UiMetrics.ButtonHeight(gui);
-		float gap = gui.Style.Layout.InnerSpacing;
-		float size = scale == null ? 0f : button * (2f + _sizeWidth) + gap * 3f;
-		float hide = hides ? button + gap : 0f;
-		float width = size + hide + button + gap + button * _moreWidth;
-
-		_rect = Beside(gui, element, width + gui.Style.Window.ContentPadding.Horizontal,
-			button + gui.Style.Window.ContentPadding.Vertical + 1f);
-
-		bool open = true;
-		ImStyleWindow style = UiWindow.Translucent(gui, _opacity);
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, _rect, _windowFlags);
-
-		gui.Style.Window = style;
-
-		if (!began)
-		{
-			return;
-		}
-
-		try
-		{
-			ImRect row = gui.AddLayoutRect(width, button);
-
-			DrawSize(gui, new ImRect(row.X, row.Y, size, button), scale);
-			DrawHide(gui, new ImRect(row.X + size, row.Y, button, button), hides);
-			DrawReset(gui, new ImRect(row.X + size + hide, row.Y, button, button));
-			DrawMore(gui, new ImRect(row.Right - button * _moreWidth, row.Y, button * _moreWidth, button));
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
-	}
-
 	/// <summary>Under the element, or over it where the screen ends, and never past the screen's sides.</summary>
 	private static ImRect Beside(ImGui gui, ImRect element, float width, float height)
 	{
@@ -140,6 +89,16 @@ public class HudToolbar : IZeepGUIDrawer
 		float y = under < screen.Y ? Mathf.Min(element.Top + gap, screen.Top - height) : under;
 
 		return new ImRect(Mathf.Clamp(element.Center.x - width * 0.5f, screen.X, screen.Right - width), y, width, height);
+	}
+
+	private static void DrawMore(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.Button(gui, rect, "More"))
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.AdjustUi.Expand();
 	}
 
 	private static void DrawSize(ImGui gui, ImRect room, ConfigEntry<int> scale)
@@ -169,6 +128,49 @@ public class HudToolbar : IZeepGUIDrawer
 		scale.Value += _sizeStep;
 	}
 
+	private void Draw(ImGui gui, ImRect element)
+	{
+		ConfigEntry<int> scale = HudWindowEditor.Scale(_target);
+		bool hides = HudWindowEditor.Movable(_target);
+		float button = UiMetrics.ButtonHeight(gui);
+		float gap = gui.Style.Layout.InnerSpacing;
+		float size = scale == null ? 0f : button * (2f + _sizeWidth) + gap * 3f;
+		float hide = hides ? button + gap : 0f;
+		float width = size + hide + button + gap + button * _moreWidth;
+
+		_rect = Beside(
+			gui,
+			element,
+			width + gui.Style.Window.ContentPadding.Horizontal,
+			button + gui.Style.Window.ContentPadding.Vertical + 1f
+		);
+
+		bool open = true;
+		ImStyleWindow style = UiWindow.Translucent(gui, _opacity);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, _rect, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
+		{
+			return;
+		}
+
+		try
+		{
+			ImRect row = gui.AddLayoutRect(width, button);
+
+			DrawSize(gui, new ImRect(row.X, row.Y, size, button), scale);
+			DrawHide(gui, new ImRect(row.X + size, row.Y, button, button), hides);
+			DrawReset(gui, new ImRect(row.X + size + hide, row.Y, button, button));
+			DrawMore(gui, new ImRect(row.Right - button * _moreWidth, row.Y, button * _moreWidth, button));
+		}
+		finally
+		{
+			gui.EndWindow();
+		}
+	}
+
 	/// <summary>The eye is green while the element shows and red while it is hidden.</summary>
 	private void DrawHide(ImGui gui, ImRect rect, bool hides)
 	{
@@ -179,8 +181,13 @@ public class HudToolbar : IZeepGUIDrawer
 
 		ConfigEntry<bool> shown = HudWindowEditor.Shown(_target);
 
-		if (!UiWidgets.GlyphButton(gui, rect, UiIcon.Eye, shown.Value ? Color.Style.Status.Positive : Color.Style.Status.Bad,
-			    true))
+		if (!UiWidgets.GlyphButton(
+			    gui,
+			    rect,
+			    UiIcon.Eye,
+			    shown.Value ? Color.Style.Status.Positive : Color.Style.Status.Bad,
+			    true
+		    ))
 		{
 			return;
 		}
@@ -198,13 +205,15 @@ public class HudToolbar : IZeepGUIDrawer
 		HudWindowEditor.Reset(HudWindowEditor.Entries(_target));
 	}
 
-	private static void DrawMore(ImGui gui, ImRect rect)
+	/// <summary>Stays at the last place of an element that does not show anymore, until another one is picked.</summary>
+	private void Follow(HudTarget target, ImRect? place)
 	{
-		if (!UiWidgets.Button(gui, rect, "More"))
+		if (target != _target)
 		{
-			return;
+			_place = null;
 		}
 
-		Plugin.Instance.Services.AdjustUi.Expand();
+		_target = target;
+		_place = place ?? _place;
 	}
 }

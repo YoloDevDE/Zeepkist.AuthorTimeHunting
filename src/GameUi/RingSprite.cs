@@ -36,18 +36,43 @@ public static class RingSprite
 
 		Texture2D texture = new(_size, _size, TextureFormat.RGBA32, false)
 		{
-			hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp
+			hideFlags = HideFlags.HideAndDontSave, wrapMode = TextureWrapMode.Clamp,
 		};
 
 		texture.SetPixels32(Pixels());
 		texture.Apply();
 
-		_sprite = Sprite.Create(texture, new Rect(0f, 0f, _size, _size), new Vector2(0.5f, 0.5f), 100f, 0,
+		_sprite = Sprite.Create(
+			texture,
+			new Rect(0f, 0f, _size, _size),
+			new Vector2(0.5f, 0.5f),
+			100f,
+			0,
 			SpriteMeshType.FullRect,
-			Vector4.one * Border);
+			Vector4.one * Border
+		);
 		_sprite.hideFlags = HideFlags.HideAndDontSave;
 
 		return _sprite;
+	}
+
+	/// <summary>Full on the ring, with soft edges, and fading away outside it.</summary>
+	private static float AlphaAt(float outside)
+	{
+		float ring = Mathf.Clamp01(0.5f - outside) * Mathf.Clamp01(outside + _thickness + 0.5f);
+		float fade = Mathf.Clamp01(1f - outside / _inset);
+
+		return outside <= 0f ? ring : Mathf.Max(ring, _glow * fade * fade);
+	}
+
+	/// <summary>How far a point lies outside the ring's outer edge, or below 0 inside it.</summary>
+	private static float OutsideBy(float x, float y)
+	{
+		float half = _size * 0.5f - _inset - _radius;
+		float dx = Mathf.Max(0f, Mathf.Abs(x - _size * 0.5f) - half);
+		float dy = Mathf.Max(0f, Mathf.Abs(y - _size * 0.5f) - half);
+
+		return Mathf.Sqrt(dx * dx + dy * dy) - _radius;
 	}
 
 	private static Color32[] Pixels()
@@ -62,24 +87,5 @@ public static class RingSprite
 		}
 
 		return pixels;
-	}
-
-	/// <summary>How far a point lies outside the ring's outer edge, or below 0 inside it.</summary>
-	private static float OutsideBy(float x, float y)
-	{
-		float half = _size * 0.5f - _inset - _radius;
-		float dx = Mathf.Max(0f, Mathf.Abs(x - _size * 0.5f) - half);
-		float dy = Mathf.Max(0f, Mathf.Abs(y - _size * 0.5f) - half);
-
-		return Mathf.Sqrt(dx * dx + dy * dy) - _radius;
-	}
-
-	/// <summary>Full on the ring, with soft edges, and fading away outside it.</summary>
-	private static float AlphaAt(float outside)
-	{
-		float ring = Mathf.Clamp01(0.5f - outside) * Mathf.Clamp01(outside + _thickness + 0.5f);
-		float fade = Mathf.Clamp01(1f - outside / _inset);
-
-		return outside <= 0f ? ring : Mathf.Max(ring, _glow * fade * fade);
 	}
 }

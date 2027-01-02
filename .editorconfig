@@ -69,12 +69,15 @@ csharp_new_line_between_query_expression_clauses = true
 
 # Always braces, even for a one-line body. A guard clause that later grows a second
 # statement is exactly where a missing brace bites.
-resharper_braces_for_ifelse = required
-resharper_braces_for_foreach = required
-resharper_braces_for_for = required
-resharper_braces_for_while = required
-resharper_braces_for_using = required
-resharper_braces_for_lock = required
+resharper_csharp_empty_block_style = multiline
+resharper_csharp_braces_for_ifelse = required
+resharper_csharp_braces_for_for = required
+resharper_csharp_braces_for_foreach = required
+resharper_csharp_braces_for_while = required
+resharper_csharp_braces_for_dowhile = required
+resharper_csharp_braces_for_using = required
+resharper_csharp_braces_for_lock = required
+resharper_csharp_braces_for_fixed = required
 
 # ... except for a single-statement body that is itself a block-bodied lambda or a
 # property accessor, where a brace on its own line is pure noise.
@@ -125,9 +128,79 @@ resharper_csharp_max_line_length = 130
 resharper_csharp_wrap_lines = true
 
 ##
+## Strict: line breaks and arrangements made by hand are not kept
+##
+
+resharper_csharp_keep_user_linebreaks = false
+resharper_csharp_keep_existing_arrangement = false
+resharper_csharp_extra_spaces = remove_all
+
+resharper_csharp_place_attribute_on_same_line = never
+resharper_csharp_place_record_field_attribute_on_same_line = always
+resharper_csharp_place_simple_blocks_on_single_line = false
+resharper_csharp_place_abstract_accessorholder_on_single_line = true
+resharper_csharp_place_simple_embedded_statement_on_same_line = never
+resharper_csharp_place_simple_case_statement_on_same_line = never
+resharper_csharp_place_constructor_initializer_on_same_line = false
+resharper_csharp_place_type_constraints_on_same_line = false
+resharper_csharp_max_enum_members_on_line = 1
+
+# It fits on one line, or every element gets its own.
+resharper_csharp_wrap_parameters_style = chop_if_long
+resharper_csharp_wrap_primary_constructor_parameters_style = chop_if_long
+resharper_csharp_wrap_arguments_style = chop_if_long
+resharper_csharp_wrap_extends_list_style = chop_if_long
+resharper_csharp_wrap_multiple_type_parameter_constraints_style = chop_always
+resharper_csharp_wrap_object_and_collection_initializer_style = chop_if_long
+resharper_csharp_wrap_chained_method_calls = chop_if_long
+resharper_csharp_wrap_switch_expression = chop_always
+resharper_csharp_wrap_enum_declaration = chop_always
+resharper_csharp_wrap_after_declaration_lpar = true
+resharper_csharp_wrap_before_declaration_rpar = true
+resharper_csharp_wrap_after_invocation_lpar = true
+resharper_csharp_wrap_before_invocation_rpar = true
+resharper_csharp_trailing_comma_in_multiline_lists = true
+resharper_csharp_trailing_comma_in_singleline_lists = false
+
+resharper_csharp_keep_blank_lines_in_code = 1
+resharper_csharp_keep_blank_lines_in_declarations = 1
+resharper_csharp_remove_blank_lines_near_braces_in_code = true
+resharper_csharp_remove_blank_lines_near_braces_in_declarations = true
+resharper_csharp_blank_lines_after_using_list = 1
+resharper_csharp_blank_lines_around_type = 1
+resharper_csharp_blank_lines_around_property = 1
+resharper_csharp_blank_lines_around_invocable = 1
+resharper_csharp_blank_lines_around_single_line_invocable = 1
+
+##
+## Syntax
+##
+
+resharper_csharp_namespace_body = file_scoped
+resharper_csharp_default_private_modifier = explicit
+resharper_csharp_default_internal_modifier = explicit
+csharp_preferred_modifier_order = public,private,protected,internal,file,new,static,abstract,virtual,sealed,readonly,override,extern,unsafe,volatile,async,required
+resharper_csharp_object_creation_when_type_evident = target_typed
+resharper_csharp_object_creation_when_type_not_evident = explicitly_typed
+resharper_csharp_builtin_type_reference_style = use_keyword
+resharper_csharp_builtin_type_reference_for_member_access_style = use_keyword
+resharper_csharp_instance_members_qualify_members = none
+resharper_csharp_parentheses_redundancy_style = remove_if_not_clarifies_precedence
+resharper_csharp_null_checking_pattern_style = not_null_pattern
+resharper_csharp_force_attribute_style = separate
+resharper_csharp_use_heuristics_for_body_style = false
+resharper_csharp_method_or_operator_body = block_body
+resharper_csharp_local_function_body = block_body
+resharper_csharp_constructor_or_destructor_body = block_body
+resharper_csharp_accessor_owner_body = expression_body
+
+##
 ## var
 ##
 
+resharper_csharp_for_built_in_types = use_explicit_type
+resharper_csharp_for_simple_types = use_explicit_type
+resharper_csharp_for_other_types = use_explicit_type
 csharp_style_var_for_built_in_types = false:suggestion
 csharp_style_var_when_type_is_apparent = false:suggestion
 csharp_style_var_elsewhere = false:suggestion
@@ -155,13 +228,24 @@ dotnet_naming_style.pascal_case_style.capitalization = pascal_case
 
 dotnet_naming_rule.private_fields_must_be_underscore_camel_case.symbols = private_fields
 dotnet_naming_rule.private_fields_must_be_underscore_camel_case.style = underscore_camel_case_style
-dotnet_naming_rule.private_fields_must_be_underscore_camel_case.severity = suggestion
+dotnet_naming_rule.private_fields_must_be_underscore_camel_case.severity = error
 
 dotnet_naming_symbols.private_fields.applicable_kinds = field
 dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 
 dotnet_naming_style.underscore_camel_case_style.capitalization = camel_case
 dotnet_naming_style.underscore_camel_case_style.required_prefix = _
+
+# A private constant is a private field, so it is _camelCase too. Everything public is PascalCase.
+dotnet_naming_rule.interfaces_start_with_i.symbols = interfaces
+dotnet_naming_rule.interfaces_start_with_i.style = prefix_i_style
+dotnet_naming_rule.interfaces_start_with_i.severity = error
+
+dotnet_naming_symbols.interfaces.applicable_kinds = interface
+dotnet_naming_symbols.interfaces.applicable_accessibilities = *
+
+dotnet_naming_style.prefix_i_style.capitalization = pascal_case
+dotnet_naming_style.prefix_i_style.required_prefix = I
 
 ##
 ## Analyzers
@@ -170,3 +254,24 @@ dotnet_naming_style.underscore_camel_case_style.required_prefix = _
 # Formatting violations show up as build warnings, so a file that drifted is visible
 # before it reaches a commit rather than after.
 dotnet_diagnostic.IDE0055.severity = warning
+
+# Shown as errors in Rider. The build does not fail on them.
+resharper_arrange_namespace_body_highlighting = error
+resharper_arrange_type_modifiers_highlighting = error
+resharper_arrange_type_member_modifiers_highlighting = error
+resharper_enforce_if_statement_braces_highlighting = error
+resharper_enforce_for_statement_braces_highlighting = error
+resharper_enforce_foreach_statement_braces_highlighting = error
+resharper_enforce_while_statement_braces_highlighting = error
+resharper_suggest_var_or_type_built_in_types_highlighting = error
+resharper_suggest_var_or_type_simple_types_highlighting = error
+resharper_suggest_var_or_type_elsewhere_highlighting = error
+resharper_redundant_using_directive_highlighting = error
+
+# Guard clauses: a nested if that could be turned around. Alt+Enter fixes it.
+resharper_invert_if_highlighting = error
+
+# ?., ?? and "is null" go past Unity's check for destroyed objects, == null does not.
+resharper_unity_no_null_propagation_highlighting = error
+resharper_unity_no_null_coalescing_highlighting = error
+resharper_unity_no_null_pattern_matching_highlighting = error

@@ -16,5 +16,5 @@ public enum SplitColumnMode
 	Speed,
 
 	/// <summary>The time over its difference, the speed over its difference: two columns.</summary>
-	Compact
+	Compact,
 }

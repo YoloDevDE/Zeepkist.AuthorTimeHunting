@@ -5,5 +5,5 @@ public enum CardState
 {
 	Idle,
 	Hovered,
-	Pressed
+	Pressed,
 }

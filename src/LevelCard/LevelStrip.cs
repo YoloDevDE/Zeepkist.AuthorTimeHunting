@@ -29,18 +29,16 @@ public static class LevelStrip
 	/// <summary>The level's name, the bar and the effort, as shares of the width.</summary>
 	private static readonly float[] _columns = [0.38f, 0.3f, 0.32f];
 
-	/// <summary>How tall it is with the list <paramref name="shown" /> of the way out.</summary>
-	public static float Height(ImGui gui, AthCtx ctx, float shown)
-	{
-		return gui.GetRowHeight() * (_lineRows + _padRows * 2f + CardRows.Count(ctx)) + AttemptList.Height(gui, ctx) * shown;
-	}
-
 	/// <summary>The line on the side of the Hunt Bar, which is under it at the bottom of the screen.</summary>
 	public static void Draw(ImGui gui, RunHudView view, AthCtx ctx, ImRect strip, bool bottom)
 	{
 		float row = gui.GetRowHeight();
-		ImRect rect = new(strip.X + row * _sideRows, strip.Y + row * _padRows, strip.W - row * _sideRows * 2f,
-			strip.H - row * _padRows * 2f);
+		ImRect rect = new(
+			strip.X + row * _sideRows,
+			strip.Y + row * _padRows,
+			strip.W - row * _sideRows * 2f,
+			strip.H - row * _padRows * 2f
+		);
 		float height = row * _lineRows;
 		float cards = row * CardRows.Count(ctx);
 		float list = rect.H - height - cards;
@@ -55,6 +53,12 @@ public static class LevelStrip
 		EffortRow.Draw(gui, view, UiWidgets.Cell(line, _columns, 2));
 		CardRows.Draw(gui, new UiColumn(below, row), ctx);
 		AttemptList.Draw(gui, new ImRect(below.X, below.Y, below.W, list), ctx);
+	}
+
+	/// <summary>How tall it is with the list <paramref name="shown" /> of the way out.</summary>
+	public static float Height(ImGui gui, AthCtx ctx, float shown)
+	{
+		return gui.GetRowHeight() * (_lineRows + _padRows * 2f + CardRows.Count(ctx)) + AttemptList.Height(gui, ctx) * shown;
 	}
 
 	/// <summary>"Level A-01 by Yannic". A long name gets smaller, and leaves out who made the level before that.</summary>

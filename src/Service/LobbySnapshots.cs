@@ -33,19 +33,6 @@ public class LobbySnapshots
 	/// <summary>Whether the lobby may still play the hunt.</summary>
 	public bool IsFresh => Saved?.Run != null && DateTime.Now - Saved.Run.SavedAt < _worthIt;
 
-	public void Keep(LobbySnapshot snapshot)
-	{
-		Saved = snapshot;
-		Flush();
-		_writing = Task.Run(() => _storage.SaveToJson(_name, snapshot));
-	}
-
-	/// <summary>Waits until the last write is on disk.</summary>
-	public void Flush()
-	{
-		_writing.Wait();
-	}
-
 	/// <summary>The hunt is through, and the history has it.</summary>
 	public void Clear()
 	{
@@ -58,5 +45,18 @@ public class LobbySnapshots
 		}
 
 		_storage.DeleteJsonFile(_name);
+	}
+
+	/// <summary>Waits until the last write is on disk.</summary>
+	public void Flush()
+	{
+		_writing.Wait();
+	}
+
+	public void Keep(LobbySnapshot snapshot)
+	{
+		Saved = snapshot;
+		Flush();
+		_writing = Task.Run(() => _storage.SaveToJson(_name, snapshot));
 	}
 }

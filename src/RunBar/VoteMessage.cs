@@ -53,6 +53,12 @@ public static class VoteMessage
 
 	private static bool Passing => Time.unscaledTime - _passedAt < _passedSeconds;
 
+	public static void Clear()
+	{
+		_counting = false;
+		_passedAt = float.NegativeInfinity;
+	}
+
 	/// <summary>One more player voted.</summary>
 	public static void Count(int cast, int needed)
 	{
@@ -68,24 +74,18 @@ public static class VoteMessage
 		_passedAt = Time.unscaledTime;
 	}
 
-	/// <summary>The votes are off the table. One that passed shines on.</summary>
-	public static void Withdraw()
-	{
-		_counting = false;
-	}
-
-	public static void Clear()
-	{
-		_counting = false;
-		_passedAt = float.NegativeInfinity;
-	}
-
 	/// <summary>Called once a frame by the bar that draws it.</summary>
 	public static void Tick()
 	{
 		bool wanted = _counting || Passing;
 
 		_slide = Mathf.MoveTowards(_slide, wanted ? 1f : 0f, Time.unscaledDeltaTime / _slideSeconds);
+	}
+
+	/// <summary>The votes are off the table. One that passed shines on.</summary>
+	public static void Withdraw()
+	{
+		_counting = false;
 	}
 
 	/// <summary>Flashes white and green while it shines.</summary>

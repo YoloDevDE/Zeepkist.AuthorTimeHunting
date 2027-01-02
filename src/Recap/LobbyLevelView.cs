@@ -44,41 +44,6 @@ public class LobbyLevelView
 
 	public bool ScoresPoints { get; }
 
-	private void Score(RunSettings rules)
-	{
-		List<LobbyRow> placed = Rows.Where(row => row.HasTarget).ToList();
-
-		for (int place = 0; place < placed.Count; place++)
-		{
-			placed[place].Points = rules.PointsFor(place, placed.Count);
-		}
-	}
-
-	/// <summary>The rarest first, until there are enough.</summary>
-	private void AddTitles(double target)
-	{
-		List<(LobbyRow Row, LobbyTitle Title)> titles = [];
-
-		titles.AddRange(Rows.Where(row => row.IsFirst).Take(1)
-			.Select(row => (row, new LobbyTitle(UiIcon.Flag, "FIRST MEDAL", Color.Zeepkist.Medal.Gold))));
-		titles.AddRange(Rows.Where(row => row.SnipeLeft != null).OrderBy(row => row.SnipeLeft).Take(1)
-			.Select(row => (row, new LobbyTitle(UiIcon.Thief, SniperText(row.SnipeLeft.Value), Color.Style.Status.Bad))));
-		titles.AddRange(Rows.Where(row => IsClose(row, target)).Take(1)
-			.Select(row => (row, new LobbyTitle(UiIcon.Bullseye, CloseText(row, target), Color.Style.Status.Close))));
-		titles.AddRange(Rows.Where(HasMostFinishes)
-			.Select(row => (row, new LobbyTitle(UiIcon.Repeat, "MOST FINISHES", Color.Style.Status.Info))));
-
-		foreach ((LobbyRow row, LobbyTitle title) in titles.Take(_maxTitles))
-		{
-			row.Titles.Add(title);
-		}
-	}
-
-	private static string SniperText(TimeSpan left)
-	{
-		return $"SNIPER  {(int)Math.Ceiling(left.TotalSeconds)} s left";
-	}
-
 	private static string CloseText(LobbyRow row, double target)
 	{
 		return $"SO CLOSE  {TimeFormatter.FormatDelta(row.Best - target)}";
@@ -89,10 +54,57 @@ public class LobbyLevelView
 		return !row.HasTarget && row.Best > 0f && row.Best <= target * (1d + _closeShare);
 	}
 
+	private static string SniperText(TimeSpan left)
+	{
+		return $"SNIPER  {(int)Math.Ceiling(left.TotalSeconds)} s left";
+	}
+
+	/// <summary>The rarest first, until there are enough.</summary>
+	private void AddTitles(double target)
+	{
+		List<(LobbyRow Row, LobbyTitle Title)> titles = [];
+
+		titles.AddRange(
+			Rows.Where(row => row.IsFirst)
+				.Take(1)
+				.Select(row => (row, new LobbyTitle(UiIcon.Flag, "FIRST MEDAL", Color.Zeepkist.Medal.Gold)))
+		);
+		titles.AddRange(
+			Rows.Where(row => row.SnipeLeft != null)
+				.OrderBy(row => row.SnipeLeft)
+				.Take(1)
+				.Select(row => (row, new LobbyTitle(UiIcon.Thief, SniperText(row.SnipeLeft.Value), Color.Style.Status.Bad)))
+		);
+		titles.AddRange(
+			Rows.Where(row => IsClose(row, target))
+				.Take(1)
+				.Select(row => (row, new LobbyTitle(UiIcon.Bullseye, CloseText(row, target), Color.Style.Status.Close)))
+		);
+		titles.AddRange(
+			Rows.Where(HasMostFinishes)
+				.Select(row => (row, new LobbyTitle(UiIcon.Repeat, "MOST FINISHES", Color.Style.Status.Info)))
+		);
+
+		foreach ((LobbyRow row, LobbyTitle title) in titles.Take(_maxTitles))
+		{
+			row.Titles.Add(title);
+		}
+	}
+
 	/// <summary>Whether the player finished more than a few times and more often than anyone else, of whom someone did too.</summary>
 	private bool HasMostFinishes(LobbyRow row)
 	{
-		return row.Finishes >= _manyFinishes && Rows.Any(other => other != row && other.Finishes > 0)
-		                                     && Rows.All(other => other == row || other.Finishes < row.Finishes);
+		return row.Finishes >= _manyFinishes && Rows.Any(other => other != row && other.Finishes > 0) &&
+		       Rows.All(other => other == row || other.Finishes < row.Finishes);
+	}
+
+	private void Score(RunSettings rules)
+	{
+		List<LobbyRow> placed = Rows.Where(row => row.HasTarget).ToList();
+
+		for (int place = 0; place < placed.Count; place++)
+		{
+			placed[place].Points = rules.PointsFor(place, placed.Count);
+		}
 	}
 }

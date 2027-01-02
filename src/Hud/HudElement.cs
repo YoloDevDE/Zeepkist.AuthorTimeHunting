@@ -66,18 +66,33 @@ public abstract class HudElement
 		return gui.GetRowHeight() * _spacingRows;
 	}
 
-	/// <summary>A hunt starts: an element that failed gets another try.</summary>
-	public void Retry()
+	/// <summary>Where it stands while it hangs on another element, or null while its settings place it.</summary>
+	public virtual ImRect? Dock(ImGui gui, Vector2 size)
 	{
-		Failed = false;
+		return null;
 	}
 
-	/// <summary>Whether it is on the screen this frame. Without a hunt on the HUD <paramref name="view" /> is null.</summary>
-	public abstract bool Shows(RunHudView view);
-
-	/// <summary>Called in every frame it is not on the screen.</summary>
-	public virtual void Rest()
+	public void Draw(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
 	{
+		if (Failed)
+		{
+			return;
+		}
+
+		ImStyleSheet previous = Enter(gui);
+
+		try
+		{
+			DrawWindow(gui, rect, view, ctx);
+		}
+		catch (Exception e)
+		{
+			Fail(e);
+		}
+		finally
+		{
+			gui.Style = previous;
+		}
 	}
 
 	/// <summary>Moves on toward what its layout asks for, or back.</summary>
@@ -109,38 +124,19 @@ public abstract class HudElement
 		}
 	}
 
-	/// <summary>Where it stands while it hangs on another element, or null while its settings place it.</summary>
-	public virtual ImRect? Dock(ImGui gui, Vector2 size)
+	/// <summary>Called in every frame it is not on the screen.</summary>
+	public virtual void Rest()
 	{
-		return null;
 	}
 
-	public void Draw(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
+	/// <summary>A hunt starts: an element that failed gets another try.</summary>
+	public void Retry()
 	{
-		if (Failed)
-		{
-			return;
-		}
-
-		ImStyleSheet previous = Enter(gui);
-
-		try
-		{
-			DrawWindow(gui, rect, view, ctx);
-		}
-		catch (Exception e)
-		{
-			Fail(e);
-		}
-		finally
-		{
-			gui.Style = previous;
-		}
+		Failed = false;
 	}
 
-	protected abstract Vector2 Size(ImGui gui, AthCtx ctx);
-
-	protected abstract void DrawContent(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx);
+	/// <summary>Whether it is on the screen this frame. Without a hunt on the HUD <paramref name="view" /> is null.</summary>
+	public abstract bool Shows(RunHudView view);
 
 	protected static float Pad(ImGui gui)
 	{
@@ -155,24 +151,23 @@ public abstract class HudElement
 		return UiMetrics.Width(gui, share * scale, min * scale, max * scale);
 	}
 
-	private void Fail(Exception e)
+	protected abstract void DrawContent(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx);
+
+	protected abstract Vector2 Size(ImGui gui, AthCtx ctx);
+
+	/// <summary>The back, round at every corner, with the Warning Frame and the HUD Editor's frame around it.</summary>
+	private void DrawIsland(ImGui gui, ImRect rect, Color32 back, RunHudView view)
 	{
-		Logger.LogError($"{_title}: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
-		Failed = true;
-	}
+		float radius = RunBarBand.Radius(gui);
 
-	/// <summary>
-	///     ATH's theme a little smaller, then as big as Scale and Font say, the rows as tall as Height does. Hands back the
-	///     style it replaced.
-	/// </summary>
-	private ImStyleSheet Enter(ImGui gui)
-	{
-		ImStyleSheet previous = gui.Style;
+		gui.Canvas.Rect(rect, back, radius);
 
-		UiScale.Push(gui, _baseScale * UiScale.Factor(Window.Scale.Value), UiScale.Factor(Window.Font.Value));
-		UiScale.Stretch(gui, UiScale.Factor(Window.Height.Value));
+		if (view != null)
+		{
+			UiWarningFrame.Draw(gui, rect, radius, view);
+		}
 
-		return previous;
+		QuickEditFrame.Draw(gui, rect, radius, _target);
 	}
 
 	/// <summary>
@@ -208,18 +203,23 @@ public abstract class HudElement
 		}
 	}
 
-	/// <summary>The back, round at every corner, with the Warning Frame and the HUD Editor's frame around it.</summary>
-	private void DrawIsland(ImGui gui, ImRect rect, Color32 back, RunHudView view)
+	/// <summary>
+	///     ATH's theme a little smaller, then as big as Scale and Font say, the rows as tall as Height does. Hands back the
+	///     style it replaced.
+	/// </summary>
+	private ImStyleSheet Enter(ImGui gui)
 	{
-		float radius = RunBarBand.Radius(gui);
+		ImStyleSheet previous = gui.Style;
 
-		gui.Canvas.Rect(rect, back, radius);
+		UiScale.Push(gui, _baseScale * UiScale.Factor(Window.Scale.Value), UiScale.Factor(Window.Font.Value));
+		UiScale.Stretch(gui, UiScale.Factor(Window.Height.Value));
 
-		if (view != null)
-		{
-			UiWarningFrame.Draw(gui, rect, radius, view);
-		}
+		return previous;
+	}
 
-		QuickEditFrame.Draw(gui, rect, radius, _target);
+	private void Fail(Exception e)
+	{
+		Logger.LogError($"{_title}: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
+		Failed = true;
 	}
 }

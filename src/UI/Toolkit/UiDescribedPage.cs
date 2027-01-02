@@ -42,8 +42,12 @@ public class UiDescribedPage
 		float left = column.Right + UiScrollColumn.Aside(gui);
 		bool result = DrawColumn(gui, column, view, header, rows);
 
-		DrawCards(gui, new ImRect(left, view.Y, view.Right - left, view.H), _described?.Label ?? title,
-			_described?.Description ?? text);
+		DrawCards(
+			gui,
+			new ImRect(left, view.Y, view.Right - left, view.H),
+			_described?.Label ?? title,
+			_described?.Description ?? text
+		);
 
 		return result;
 	}
@@ -53,6 +57,28 @@ public class UiDescribedPage
 	{
 		_described = null;
 		_rows.ToTop();
+	}
+
+	/// <summary>A card at the top of the room: a name and what it is about, broken into lines.</summary>
+	private ImRect DrawCard(ImGui gui, ImRect side, string title, string words, Color32 accent)
+	{
+		float pad = UiMetrics.Gap(gui);
+		float text = gui.Style.Layout.TextSize;
+		float wrapped = UiText.WrappedHeight(gui, words, text, side.W - pad * 2f);
+		float titleHeight = gui.GetRowHeight() * 1.4f;
+		float height = Mathf.Min(side.H, pad * 3f + titleHeight + wrapped);
+		ImRect card = new(side.X, side.Top - height, side.W, height);
+		UiColumn rows = new(card.WithPadding(pad), 1f);
+
+		Below = new ImRect(side.X, side.Y, side.W, Mathf.Max(0f, card.Y - pad * 2f - side.Y));
+
+		gui.Canvas.Rect(card, Color.Style.Surface.Panel, pad * 0.5f);
+		gui.Canvas.Rect(new ImRect(card.X, card.Top - 2f, card.W, 2f), accent);
+		UiText.Draw(gui, title.ToUpperInvariant(), Color.Style.Text.Strong, rows.Row(titleHeight), text * 1.2f, 0f);
+		rows.Space(pad);
+		UiText.Wrapped(gui, words, Color.Style.Text.Default, rows.Row(wrapped), text);
+
+		return card;
 	}
 
 	/// <summary>The page's own card, if it has one, and under it, in another color, the pointed row's.</summary>
@@ -83,27 +109,5 @@ public class UiDescribedPage
 		_described = UiFields.Pointed ?? _described;
 
 		return result;
-	}
-
-	/// <summary>A card at the top of the room: a name and what it is about, broken into lines.</summary>
-	private ImRect DrawCard(ImGui gui, ImRect side, string title, string words, Color32 accent)
-	{
-		float pad = UiMetrics.Gap(gui);
-		float text = gui.Style.Layout.TextSize;
-		float wrapped = UiText.WrappedHeight(gui, words, text, side.W - pad * 2f);
-		float titleHeight = gui.GetRowHeight() * 1.4f;
-		float height = Mathf.Min(side.H, pad * 3f + titleHeight + wrapped);
-		ImRect card = new(side.X, side.Top - height, side.W, height);
-		UiColumn rows = new(card.WithPadding(pad), 1f);
-
-		Below = new ImRect(side.X, side.Y, side.W, Mathf.Max(0f, card.Y - pad * 2f - side.Y));
-
-		gui.Canvas.Rect(card, Color.Style.Surface.Panel, pad * 0.5f);
-		gui.Canvas.Rect(new ImRect(card.X, card.Top - 2f, card.W, 2f), accent);
-		UiText.Draw(gui, title.ToUpperInvariant(), Color.Style.Text.Strong, rows.Row(titleHeight), text * 1.2f, 0f);
-		rows.Space(pad);
-		UiText.Wrapped(gui, words, Color.Style.Text.Default, rows.Row(wrapped), text);
-
-		return card;
 	}
 }

@@ -21,12 +21,6 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		Controller.TransitionTo(new StateAthLevelSummary(AthController));
 	}
 
-	/// <summary>What the skip costs, read before it is paid. A broken level costs nothing.</summary>
-	private SkipKind LeftBy(AthCtx ctx)
-	{
-		return ctx.CurrentLevel.LevelBroken ? SkipKind.Broken : AthController.Hud().NextSkipKind;
-	}
-
 	private void Announce(AthCtx ctx)
 	{
 		if (ctx.CurrentLevel.LevelBroken)
@@ -88,14 +82,6 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		AthController.Services.Sounds.FreeSkip();
 	}
 
-	private void HandleFreeSkip(AthCtx ctx)
-	{
-		ctx.AvaiableFreeSkips -= 1;
-		ctx.CurrentLevel.FreeSkipped = true;
-		RunMessage.Show("Free Skip", Color.Style.Skip.Free);
-		AthController.Services.Sounds.FreeSkip();
-	}
-
 	/// <summary>Without lives, and without a clock or a penalty, there is nothing a skip could cost.</summary>
 	private void HandleCostlessSkip(AthCtx ctx)
 	{
@@ -104,10 +90,12 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 		AthController.Services.Sounds.FreeSkip();
 	}
 
-	private void HandleTimeExpiredSkip()
+	private void HandleFreeSkip(AthCtx ctx)
 	{
-		FrogNotification.Error("Well... I tried to warn you... The hunt is over once the level is loaded.", 10f);
-		AthController.Services.Sounds.CriticalSkip();
+		ctx.AvaiableFreeSkips -= 1;
+		ctx.CurrentLevel.FreeSkipped = true;
+		RunMessage.Show("Free Skip", Color.Style.Skip.Free);
+		AthController.Services.Sounds.FreeSkip();
 	}
 
 	/// <summary>The lives left once this level counts as lost. With none the hunt is over as soon as the next one loads.</summary>
@@ -131,5 +119,17 @@ public class StateAthSkippingLevel(AthController controller) : AthState(controll
 	{
 		RunMessage.Show("Penalty Skip", Color.Style.Skip.Penalty);
 		AthController.Services.Sounds.PenaltySkip();
+	}
+
+	private void HandleTimeExpiredSkip()
+	{
+		FrogNotification.Error("Well... I tried to warn you... The hunt is over once the level is loaded.", 10f);
+		AthController.Services.Sounds.CriticalSkip();
+	}
+
+	/// <summary>What the skip costs, read before it is paid. A broken level costs nothing.</summary>
+	private SkipKind LeftBy(AthCtx ctx)
+	{
+		return ctx.CurrentLevel.LevelBroken ? SkipKind.Broken : AthController.Hud().NextSkipKind;
 	}
 }

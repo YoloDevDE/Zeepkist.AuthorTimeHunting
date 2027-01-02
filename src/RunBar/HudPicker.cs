@@ -34,20 +34,19 @@ public static class HudPicker
 
 	private const float _columnLength = 0.22f;
 
-	private const string _priorityHint = "Right click to set priority: windows in the same place line up by it, "
-	                                     + "1 first.";
+	private const string _priorityHint = "Right click to set priority: windows in the same place line up by it, " + "1 first.";
 
 	/// <summary>How big the priority hint is, against the theme's text, and how many rows it may take.</summary>
 	private const float _hintSize = 0.8f;
 
 	private const float _hintRows = 2f;
 
-	private static readonly (HudLayout Layout, HudVertical Vertical, HudHorizontal Horizontal)[] _places = (
-		from HudLayout layout in Enum.GetValues(typeof(HudLayout))
-		from HudVertical vertical in Enum.GetValues(typeof(HudVertical))
-		from HudHorizontal horizontal in Enum.GetValues(typeof(HudHorizontal))
-		where RunBarPlacement.Allows(layout, vertical, horizontal)
-		select (layout, vertical, horizontal)).ToArray();
+	private static readonly (HudLayout Layout, HudVertical Vertical, HudHorizontal Horizontal)[] _places =
+		(from HudLayout layout in Enum.GetValues(typeof(HudLayout))
+			from HudVertical vertical in Enum.GetValues(typeof(HudVertical))
+			from HudHorizontal horizontal in Enum.GetValues(typeof(HudHorizontal))
+			where RunBarPlacement.Allows(layout, vertical, horizontal)
+			select (layout, vertical, horizontal)).ToArray();
 
 	/// <summary>
 	///     The label, the little screen as wide as a setting's value and at most a few rows tall, under it the name of
@@ -72,8 +71,7 @@ public static class HudPicker
 		UiFields.Describe(gui, row, window.Name, window.Layout.Description.Description);
 		RunIfPointed(gui, row, pointed);
 
-		UiText.Left(gui, window.Name, Color.Style.Text.Muted, new ImRect(labelRect.X, labelRect.Top - line, labelRect.W,
-			line));
+		UiText.Left(gui, window.Name, Color.Style.Text.Muted, new ImRect(labelRect.X, labelRect.Top - line, labelRect.W, line));
 
 		gui.Canvas.Rect(Grown(screen), Color.Style.Surface.Outline, line * 0.3f);
 		gui.Canvas.Rect(screen, Color.Style.Surface.Tile, line * 0.3f);
@@ -85,34 +83,94 @@ public static class HudPicker
 			DrawPlace(gui, Shape(area, layout, vertical, horizontal), window, layout, vertical, horizontal);
 		}
 
-		UiText.Centre(gui, Caption(gui, area, window), Color.Style.Text.Default,
-			new ImRect(value.X, value.Y, screenWidth, line), gui.Style.Layout.TextSize);
+		UiText.Centre(
+			gui,
+			Caption(gui, area, window),
+			Color.Style.Text.Default,
+			new ImRect(value.X, value.Y, screenWidth, line),
+			gui.Style.Layout.TextSize
+		);
 	}
 
-	/// <summary>How a right click sets the priority and what it does, under the caption.</summary>
-	private static void DrawPriorityHint(ImGui gui, ImRect rect)
+	/// <summary>A lying bar along the top or bottom edge: next to a corner's square, or in the middle.</summary>
+	private static ImRect Bar(ImRect area, HudVertical vertical, HudHorizontal horizontal)
 	{
-		if (rect.H <= 0f)
-		{
-			return;
-		}
+		float thickness = area.H * _thickness;
+		float inset = thickness + area.H * _gap;
+		float length = area.W * _barLength;
 
-		UiText.Wrapped(gui, _priorityHint, Color.Style.Text.Muted, rect, gui.Style.Layout.TextSize * _hintSize);
+		float x = horizontal switch
+		{
+			HudHorizontal.Left => area.X + inset,
+			HudHorizontal.Right => area.Right - inset - length,
+			_ => area.X + (area.W - length) * 0.5f,
+		};
+
+		float y = vertical == HudVertical.Top ? area.Top - thickness : area.Y;
+
+		return new ImRect(x, y, length, thickness);
 	}
 
-	private static void RunIfPointed(ImGui gui, ImRect row, Action pointed)
+	/// <summary>The name of the place under the pointer, or of the one picked while the pointer is elsewhere.</summary>
+	private static string Caption(ImGui gui, ImRect area, HudWindow window)
 	{
-		if (!row.Contains(gui.Input.MousePosition))
+		foreach ((HudLayout layout, HudVertical vertical, HudHorizontal horizontal) in _places)
 		{
-			return;
+			if (!Shape(area, layout, vertical, horizontal).Contains(gui.Input.MousePosition))
+			{
+				continue;
+			}
+
+			return Name(layout, vertical, horizontal);
 		}
 
-		pointed();
+		HudLayout picked = window.Layout.Value;
+
+		return Name(
+			picked,
+			RunBarPlacement.Row(picked, window.Vertical.Value),
+			RunBarPlacement.Column(picked, window.Horizontal.Value)
+		);
+	}
+
+	/// <summary>A standing column down the left or right side: next to a corner's square, or in the middle.</summary>
+	private static ImRect Column(ImRect area, HudVertical vertical, HudHorizontal horizontal)
+	{
+		float thickness = area.H * _thickness;
+		float inset = thickness + area.H * _gap;
+		float length = area.H * _columnLength;
+
+		float x = horizontal == HudHorizontal.Left ? area.X : area.Right - thickness;
+
+		float y = vertical switch
+		{
+			HudVertical.Top => area.Top - inset - length,
+			HudVertical.Bottom => area.Y + inset,
+			_ => area.Y + (area.H - length) * 0.5f,
+		};
+
+		return new ImRect(x, y, thickness, length);
+	}
+
+	/// <summary>The square in the corner itself.</summary>
+	private static ImRect Corner(ImRect area, HudVertical vertical, HudHorizontal horizontal)
+	{
+		float size = area.H * _thickness;
+		float x = horizontal == HudHorizontal.Left ? area.X : area.Right - size;
+		float y = vertical == HudVertical.Top ? area.Top - size : area.Y;
+
+		return new ImRect(x, y, size, size);
 	}
 
 	/// <summary>One place as a button: ATH's purple while picked, lighter under the pointer.</summary>
-	private static void DrawPlace(ImGui gui, ImRect shape, HudWindow window, HudLayout layout,
-		HudVertical vertical, HudHorizontal horizontal)
+	private static void DrawPlace(
+		ImGui gui,
+		ImRect shape,
+		HudWindow window,
+		HudLayout layout,
+		HudVertical vertical,
+		HudHorizontal horizontal
+	)
 	{
 		uint id = gui.GetNextControlId();
 		UiFocus.Register(id, shape);
@@ -146,21 +204,24 @@ public static class HudPicker
 			return;
 		}
 
-		UiText.Centre(gui, UiNumbers.Text(window.Priority.Value), Color.Style.Surface.White, shape,
-			Mathf.Min(shape.W, shape.H) * 0.8f);
+		UiText.Centre(
+			gui,
+			UiNumbers.Text(window.Priority.Value),
+			Color.Style.Surface.White,
+			shape,
+			Mathf.Min(shape.W, shape.H) * 0.8f
+		);
 	}
 
-	/// <summary>A right click steps the priority on, from the lowest back to the top.</summary>
-	private static void StepPriority(HudWindow window, bool stepped)
+	/// <summary>How a right click sets the priority and what it does, under the caption.</summary>
+	private static void DrawPriorityHint(ImGui gui, ImRect rect)
 	{
-		if (!stepped)
+		if (rect.H <= 0f)
 		{
 			return;
 		}
 
-		int next = window.Priority.Value + 1;
-
-		window.Priority.Value = next > HudWindow.LowestPriority ? HudWindow.TopPriority : next;
+		UiText.Wrapped(gui, _priorityHint, Color.Style.Text.Muted, rect, gui.Style.Layout.TextSize * _hintSize);
 	}
 
 	private static Color32 Fill(ImGui gui, uint id, bool picked)
@@ -173,30 +234,10 @@ public static class HudPicker
 		return gui.IsControlHovered(id) ? Color.Style.Surface.ButtonHovered : Color.Style.Surface.Button;
 	}
 
-	private static bool Picked(HudWindow window, HudLayout layout, HudVertical vertical, HudHorizontal horizontal)
+	/// <summary>A hairline's worth bigger on every side, for the outline drawn behind a fill.</summary>
+	private static ImRect Grown(ImRect rect)
 	{
-		return window.Layout.Value == layout
-		       && RunBarPlacement.Row(layout, window.Vertical.Value) == vertical
-		       && RunBarPlacement.Column(layout, window.Horizontal.Value) == horizontal;
-	}
-
-	/// <summary>The name of the place under the pointer, or of the one picked while the pointer is elsewhere.</summary>
-	private static string Caption(ImGui gui, ImRect area, HudWindow window)
-	{
-		foreach ((HudLayout layout, HudVertical vertical, HudHorizontal horizontal) in _places)
-		{
-			if (!Shape(area, layout, vertical, horizontal).Contains(gui.Input.MousePosition))
-			{
-				continue;
-			}
-
-			return Name(layout, vertical, horizontal);
-		}
-
-		HudLayout picked = window.Layout.Value;
-
-		return Name(picked, RunBarPlacement.Row(picked, window.Vertical.Value),
-			RunBarPlacement.Column(picked, window.Horizontal.Value));
+		return Shrunk(rect, -1f);
 	}
 
 	/// <summary>"Corner - Top Right", or "Horizontal - Top" for the middle of an edge.</summary>
@@ -215,6 +256,22 @@ public static class HudPicker
 		return layout + " - " + vertical + " " + horizontal;
 	}
 
+	private static bool Picked(HudWindow window, HudLayout layout, HudVertical vertical, HudHorizontal horizontal)
+	{
+		return window.Layout.Value == layout && RunBarPlacement.Row(layout, window.Vertical.Value) == vertical &&
+		       RunBarPlacement.Column(layout, window.Horizontal.Value) == horizontal;
+	}
+
+	private static void RunIfPointed(ImGui gui, ImRect row, Action pointed)
+	{
+		if (!row.Contains(gui.Input.MousePosition))
+		{
+			return;
+		}
+
+		pointed();
+	}
+
 	private static ImRect Shape(ImRect area, HudLayout layout, HudVertical vertical, HudHorizontal horizontal)
 	{
 		switch (layout)
@@ -228,62 +285,21 @@ public static class HudPicker
 		}
 	}
 
-	/// <summary>The square in the corner itself.</summary>
-	private static ImRect Corner(ImRect area, HudVertical vertical, HudHorizontal horizontal)
-	{
-		float size = area.H * _thickness;
-		float x = horizontal == HudHorizontal.Left ? area.X : area.Right - size;
-		float y = vertical == HudVertical.Top ? area.Top - size : area.Y;
-
-		return new ImRect(x, y, size, size);
-	}
-
-	/// <summary>A lying bar along the top or bottom edge: next to a corner's square, or in the middle.</summary>
-	private static ImRect Bar(ImRect area, HudVertical vertical, HudHorizontal horizontal)
-	{
-		float thickness = area.H * _thickness;
-		float inset = thickness + area.H * _gap;
-		float length = area.W * _barLength;
-
-		float x = horizontal switch
-		{
-			HudHorizontal.Left => area.X + inset,
-			HudHorizontal.Right => area.Right - inset - length,
-			_ => area.X + (area.W - length) * 0.5f
-		};
-
-		float y = vertical == HudVertical.Top ? area.Top - thickness : area.Y;
-
-		return new ImRect(x, y, length, thickness);
-	}
-
-	/// <summary>A standing column down the left or right side: next to a corner's square, or in the middle.</summary>
-	private static ImRect Column(ImRect area, HudVertical vertical, HudHorizontal horizontal)
-	{
-		float thickness = area.H * _thickness;
-		float inset = thickness + area.H * _gap;
-		float length = area.H * _columnLength;
-
-		float x = horizontal == HudHorizontal.Left ? area.X : area.Right - thickness;
-
-		float y = vertical switch
-		{
-			HudVertical.Top => area.Top - inset - length,
-			HudVertical.Bottom => area.Y + inset,
-			_ => area.Y + (area.H - length) * 0.5f
-		};
-
-		return new ImRect(x, y, thickness, length);
-	}
-
-	/// <summary>A hairline's worth bigger on every side, for the outline drawn behind a fill.</summary>
-	private static ImRect Grown(ImRect rect)
-	{
-		return Shrunk(rect, -1f);
-	}
-
 	private static ImRect Shrunk(ImRect rect, float by)
 	{
 		return new ImRect(rect.X + by, rect.Y + by, rect.W - by * 2f, rect.H - by * 2f);
+	}
+
+	/// <summary>A right click steps the priority on, from the lowest back to the top.</summary>
+	private static void StepPriority(HudWindow window, bool stepped)
+	{
+		if (!stepped)
+		{
+			return;
+		}
+
+		int next = window.Priority.Value + 1;
+
+		window.Priority.Value = next > HudWindow.LowestPriority ? HudWindow.TopPriority : next;
 	}
 }

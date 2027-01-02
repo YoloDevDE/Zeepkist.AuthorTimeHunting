@@ -26,8 +26,12 @@ public class DuelRecapView
 		WayBack = wayBack;
 		Own = HistoryPage.Report(own);
 		Rival = HistoryPage.Report(rival);
-		Levels = LevelsOf(own).Concat(LevelsOf(rival)).Select(level => level.Uid).Distinct()
-			.Select(uid => new DuelLevelRow(uid, Own, Rival, TimeOf(own, uid), TimeOf(rival, uid))).ToList();
+		Levels = LevelsOf(own)
+			.Concat(LevelsOf(rival))
+			.Select(level => level.Uid)
+			.Distinct()
+			.Select(uid => new DuelLevelRow(uid, Own, Rival, TimeOf(own, uid), TimeOf(rival, uid)))
+			.ToList();
 		OwnMs = SpentOf(own);
 		RivalMs = SpentOf(rival);
 
@@ -80,28 +84,25 @@ public class DuelRecapView
 
 	public bool RivalWon => _result == DuelResult.Lost;
 
-	public string Title => _result switch
-	{
-		DuelResult.Won => "YOU WON THE DUEL",
-		DuelResult.Lost => "YOU LOST THE DUEL",
-		_ => "THE DUEL IS A DRAW"
-	};
+	public string Title =>
+		_result switch
+		{
+			DuelResult.Won => "YOU WON THE DUEL",
+			DuelResult.Lost => "YOU LOST THE DUEL",
+			_ => "THE DUEL IS A DRAW",
+		};
 
-	public Color32 TitleColor => _result switch
-	{
-		DuelResult.Won => Color.Zeepkist.Medal.Gold,
-		DuelResult.Lost => Color.Style.Status.Bad,
-		_ => Color.Style.Text.Strong
-	};
+	public Color32 TitleColor =>
+		_result switch
+		{
+			DuelResult.Won => Color.Zeepkist.Medal.Gold,
+			DuelResult.Lost => Color.Style.Status.Bad,
+			_ => Color.Style.Text.Strong,
+		};
 
 	private static List<RunLevelRecord> LevelsOf(RunRecord record)
 	{
 		return record.Levels ?? [];
-	}
-
-	private static double SpentOf(RunRecord record)
-	{
-		return LevelsOf(record).Sum(PlayedMs);
 	}
 
 	/// <summary>A broken level gave its time back.</summary>
@@ -110,14 +111,24 @@ public class DuelRecapView
 		return level.Status is "Broken" or "Autobroken" ? 0d : level.DurationMs;
 	}
 
-	private static List<TimelineSegment> TimelineOf(RunRecord record, RunReportView report, double longest)
+	private static double SpentOf(RunRecord record)
 	{
-		return LevelsOf(record).Select(level => new TimelineSegment((float)(PlayedMs(level) / longest),
-			report.Levels.First(row => row.Uid == level.Uid).StatusColour)).ToList();
+		return LevelsOf(record).Sum(PlayedMs);
 	}
 
 	private static double TimeOf(RunRecord record, string uid)
 	{
 		return LevelsOf(record).FirstOrDefault(level => level.Uid == uid)?.PersonalBest ?? -1d;
+	}
+
+	private static List<TimelineSegment> TimelineOf(RunRecord record, RunReportView report, double longest)
+	{
+		return LevelsOf(record)
+			.Select(level => new TimelineSegment(
+					(float)(PlayedMs(level) / longest),
+					report.Levels.First(row => row.Uid == level.Uid).StatusColour
+				)
+			)
+			.ToList();
 	}
 }

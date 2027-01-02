@@ -7,15 +7,15 @@ public static class UiNumbers
 
 	private static readonly string[] _labels = Build();
 
-	public static string Text(int value)
-	{
-		return value >= 0 && value < _labels.Length ? _labels[value] : value.ToString();
-	}
-
 	/// <summary>The noun a count stands before: "level" for one, "levels" for any other number.</summary>
 	public static string Noun(int count, string noun)
 	{
 		return count == 1 ? noun : $"{noun}s";
+	}
+
+	public static string Text(int value)
+	{
+		return value >= 0 && value < _labels.Length ? _labels[value] : value.ToString();
 	}
 
 	private static string[] Build()

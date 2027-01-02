@@ -90,8 +90,6 @@ public class AthController : StateMachineBase, IHuntRun
 	public bool IsBetweenAttempts =>
 		Ctx.CurrentLevel != null && CurrentLeafState is StateAthWaitingForNextRun or StateAthAuthorTaken;
 
-	private AthState Current => CurrentState as AthState;
-
 	/// <summary>Whether the level's last attempt is being driven. A break would end in a respawn and lose the level.</summary>
 	public bool IsDrivingLastAttempt => CurrentLeafState is StateAthWaitingForFinish && Ctx.OnLastAttempt;
 
@@ -101,106 +99,28 @@ public class AthController : StateMachineBase, IHuntRun
 	///     Whether the run drives the level on screen: an attempt counts, or a taken level is driven on by choice.
 	///     Between levels, and on a level Autoskip is already leaving, nothing is.
 	/// </summary>
-	public bool IsDriving => CurrentLeafState switch
-	{
-		StateAthWaitingForFirstRun or StateAthWaitingForFinish or StateAthWaitingForNextRun => true,
-		StateAthAuthorTaken taken => !taken.MovingOn,
-		_ => false
-	};
-
-	public LevelItem Drawn(string levelUid)
-	{
-		return RandomLevels.Drawn(levelUid);
-	}
-
-	/// <summary>The player asks for the recap, so it comes up in a duel too, before the opponent's is there.</summary>
-	public void ReopenRecap()
-	{
-		if (Services.Recap.Visible && !Services.Recap.ShowsPast)
+	public bool IsDriving =>
+		CurrentLeafState switch
 		{
-			return;
-		}
-
-		Services.Recap.Show(this, Report(), !Ctx.RecapShown);
-		Ctx.RecapShown = true;
-	}
-
-	public RunHudView Hud()
-	{
-		return RunHudView.From(this);
-	}
-
-	public LevelSummaryView Summary()
-	{
-		return LevelSummaryView.From(Ctx, RuleCode);
-	}
-
-	public NextLevelView Next()
-	{
-		return IsRunOut() ? NextLevelView.Recap() : NextLevelView.From(this);
-	}
-
-	/// <summary>A break while the run is on, back to the race during one. In a duel the opponent has to agree to a break.</summary>
-	public void TogglePause()
-	{
-		if (Ctx.IsPaused)
-		{
-			ResumeRun();
-			return;
-		}
-
-		if (Services.Duel.Controls.MustAsk(DuelAsk.Pause))
-		{
-			return;
-		}
-
-		PauseRun();
-	}
-
-	/// <summary>A hunt with cards deals them before it leaves the level.</summary>
-	public async void SkipLevel()
-	{
-		if (Ctx.Settings.DealsCards && CurrentState is StateAthPlayingLevel { Phase: AthPlayingController playing })
-		{
-			playing.LeaveLevel();
-			return;
-		}
-
-		try
-		{
-			await Services.Playlist.SkipLevel();
-		}
-		catch (Exception ex)
-		{
-			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
-			RunMessage.Show("Skip Failed", Color.Style.Status.Bad);
-		}
-	}
-
-	/// <summary>
-	///     Whether the run has nothing left to play: the clock is up, the targets or levels it ends after are in, or
-	///     the playlist is through. A hunt that draws levels never runs out, it just draws another one.
-	/// </summary>
-	public bool IsRunOut()
-	{
-		if (Ctx.IsTimeOver() || Ctx.HasReachedEnd)
-		{
-			return true;
-		}
-
-		if (Ctx.Settings.RandomPlaylist || Ctx.Settings.DrawsAfterPlaylist)
-		{
-			return false;
-		}
-
-		List<OnlineZeeplevel> playlist = ZeepkistNetwork.CurrentLobby.Playlist;
-
-		return Ctx.Settings.PlaylistEnd switch
-		{
-			PlaylistEnd.StartOver => false,
-			PlaylistEnd.Missed => playlist.All(level => Ctx.HasTaken(level.UID)),
-			_ => Ctx.Levels.Count >= playlist.Count
+			StateAthWaitingForFirstRun or StateAthWaitingForFinish or StateAthWaitingForNextRun => true,
+			StateAthAuthorTaken taken => !taken.MovingOn,
+			_ => false,
 		};
+
+	private AthState Current => CurrentState as AthState;
+
+	public void Dispose()
+	{
+		ResumeRun();
+		StopTimer();
+
+		if (_behaviour == null)
+		{
+			return;
+		}
+
+		Object.Destroy(_behaviour.gameObject);
+		_behaviour = null;
 	}
 
 	/// <summary>
@@ -229,6 +149,91 @@ public class AthController : StateMachineBase, IHuntRun
 
 			return await RandomLevels.DrawRandomLevelAsync();
 		}
+	}
+
+	public LevelItem Drawn(string levelUid)
+	{
+		return RandomLevels.Drawn(levelUid);
+	}
+
+	/// <summary>The attempt being driven is the last one: it ends the hunt as in overtime. Without one, the hunt ends now.</summary>
+	public void EndAfterAttempt()
+	{
+		if (CurrentLeafState is not StateAthWaitingForFinish)
+		{
+			EndEarly();
+			return;
+		}
+
+		Ctx.Overtime = true;
+	}
+
+	/// <summary>Ends the hunt at once while a level is played, else before the next one, and shows its recap.</summary>
+	public void EndEarly()
+	{
+		Ctx.EndedEarly = true;
+
+		if (CurrentState is not StateAthPlayingLevel playing)
+		{
+			return;
+		}
+
+		playing.Phase.RunOut();
+	}
+
+	public RunHudView Hud()
+	{
+		return RunHudView.From(this);
+	}
+
+	/// <summary>
+	///     Whether the run has nothing left to play: the clock is up, the targets or levels it ends after are in, or
+	///     the playlist is through. A hunt that draws levels never runs out, it just draws another one.
+	/// </summary>
+	public bool IsRunOut()
+	{
+		if (Ctx.IsTimeOver() || Ctx.HasReachedEnd)
+		{
+			return true;
+		}
+
+		if (Ctx.Settings.RandomPlaylist || Ctx.Settings.DrawsAfterPlaylist)
+		{
+			return false;
+		}
+
+		List<OnlineZeeplevel> playlist = ZeepkistNetwork.CurrentLobby.Playlist;
+
+		return Ctx.Settings.PlaylistEnd switch
+		{
+			PlaylistEnd.StartOver => false,
+			PlaylistEnd.Missed => playlist.All(level => Ctx.HasTaken(level.UID)),
+			_ => Ctx.Levels.Count >= playlist.Count,
+		};
+	}
+
+	/// <summary>
+	///     The duel is lost, but the player keeps the level they are driving. False when there is none to keep: its target is
+	///     taken, or the hunt is between two levels.
+	/// </summary>
+	public bool KeepLevel()
+	{
+		if (CurrentLeafState is not (StateAthWaitingForFirstRun or StateAthWaitingForFinish or StateAthWaitingForNextRun))
+		{
+			return false;
+		}
+
+		ResumeRun();
+		Ctx.Overtime = false;
+		Ctx.DuelLost = true;
+		Services.Sounds.Overtime();
+
+		return true;
+	}
+
+	public NextLevelView Next()
+	{
+		return IsRunOut() ? NextLevelView.Recap() : NextLevelView.From(this);
 	}
 
 	/// <summary>
@@ -263,6 +268,18 @@ public class AthController : StateMachineBase, IHuntRun
 		RunHudView.Clear();
 		Logger.LogInfo("AthStateMachine: Run paused.");
 		Services.Break.Show(this);
+	}
+
+	/// <summary>The player asks for the recap, so it comes up in a duel too, before the opponent's is there.</summary>
+	public void ReopenRecap()
+	{
+		if (Services.Recap.Visible && !Services.Recap.ShowsPast)
+		{
+			return;
+		}
+
+		Services.Recap.Show(this, Report(), !Ctx.RecapShown);
+		Ctx.RecapShown = true;
 	}
 
 	/// <summary>Ends the break. Leaving photo mode restarts the level, so the run goes on with a fresh attempt.</summary>
@@ -310,54 +327,24 @@ public class AthController : StateMachineBase, IHuntRun
 		Ctx.RecapShown = true;
 	}
 
-	/// <summary>Ends the hunt at once while a level is played, else before the next one, and shows its recap.</summary>
-	public void EndEarly()
+	/// <summary>A hunt with cards deals them before it leaves the level.</summary>
+	public async void SkipLevel()
 	{
-		Ctx.EndedEarly = true;
-
-		if (CurrentState is not StateAthPlayingLevel playing)
+		if (Ctx.Settings.DealsCards && CurrentState is StateAthPlayingLevel { Phase: AthPlayingController playing })
 		{
+			playing.LeaveLevel();
 			return;
 		}
 
-		playing.Phase.RunOut();
-	}
-
-	/// <summary>
-	///     The duel is lost, but the player keeps the level they are driving. False when there is none to keep: its target is
-	///     taken, or the hunt is between two levels.
-	/// </summary>
-	public bool KeepLevel()
-	{
-		if (CurrentLeafState is not (StateAthWaitingForFirstRun or StateAthWaitingForFinish or StateAthWaitingForNextRun))
+		try
 		{
-			return false;
+			await Services.Playlist.SkipLevel();
 		}
-
-		ResumeRun();
-		Ctx.Overtime = false;
-		Ctx.DuelLost = true;
-		Services.Sounds.Overtime();
-
-		return true;
-	}
-
-	/// <summary>The attempt being driven is the last one: it ends the hunt as in overtime. Without one, the hunt ends now.</summary>
-	public void EndAfterAttempt()
-	{
-		if (CurrentLeafState is not StateAthWaitingForFinish)
+		catch (Exception ex)
 		{
-			EndEarly();
-			return;
+			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
+			RunMessage.Show("Skip Failed", Color.Style.Status.Bad);
 		}
-
-		Ctx.Overtime = true;
-	}
-
-	private RunReportView Report()
-	{
-		return RunReportView.From(Ctx, RunArchive.PlayerName()).WithEnding(Ctx.IsTimeOver()).WithRules(
-			Gamemode?.DisplayName, RuleCode, Services.Gamemodes.Recognize(Ctx.Settings) != null, Ctx.Settings);
 	}
 
 	public void StartTimer()
@@ -382,18 +369,26 @@ public class AthController : StateMachineBase, IHuntRun
 		IsTimerRunning = false;
 	}
 
-	public void Dispose()
+	public LevelSummaryView Summary()
 	{
-		ResumeRun();
-		StopTimer();
+		return LevelSummaryView.From(Ctx, RuleCode);
+	}
 
-		if (_behaviour == null)
+	/// <summary>A break while the run is on, back to the race during one. In a duel the opponent has to agree to a break.</summary>
+	public void TogglePause()
+	{
+		if (Ctx.IsPaused)
+		{
+			ResumeRun();
+			return;
+		}
+
+		if (Services.Duel.Controls.MustAsk(DuelAsk.Pause))
 		{
 			return;
 		}
 
-		Object.Destroy(_behaviour.gameObject);
-		_behaviour = null;
+		PauseRun();
 	}
 
 	/// <summary>Devmode's test levels start turned on, but a real hunt goes on without them, or the history would lose it.</summary>
@@ -405,36 +400,6 @@ public class AthController : StateMachineBase, IHuntRun
 		}
 
 		Developer.Developer.TestLevels = false;
-	}
-
-	/// <summary>A resumed run draws none of the levels it has already had, and says where it picks up.</summary>
-	private void PickUp(RunSnapshot saved)
-	{
-		RandomLevels.Exclude(saved.Levels.Select(level => level.Uid));
-
-		LevelSnapshot unfinished = saved.Unfinished;
-
-		if (unfinished == null)
-		{
-			Logger.LogInfo($"AthController: Resuming after {saved.Levels.Count} levels, on a new one.");
-			return;
-		}
-
-		RandomLevels.Exclude([unfinished.Uid]);
-		Logger.LogInfo($"AthController: Resuming after {saved.Levels.Count} levels, on '{unfinished.Name}' "
-		               + $"(UID {unfinished.Uid}, workshop {unfinished.WorkshopId}).");
-	}
-
-	private void TickWhileRunning()
-	{
-		if (!IsTimerRunning)
-		{
-			return;
-		}
-
-		Update();
-		_clicks.Tick(!Ctx.IsPaused && Ctx.CurrentLevel?.IsTiming == true, Ctx.IsPaused);
-		KeepForResume();
 	}
 
 	/// <summary>Writes the run to disk every few seconds, so even a crash leaves little of it behind.</summary>
@@ -449,24 +414,32 @@ public class AthController : StateMachineBase, IHuntRun
 		Services.Snapshots.Keep(this);
 	}
 
-	private void OnRoundStarted()
+	private void OnCatHit()
 	{
-		Current?.OnRoundStarted();
+		Ctx.CurrentLevel?.RegisterCatHit();
 	}
 
-	private void OnRoundEnded()
+	private void OnCrashed(CrashReason reason)
 	{
-		Current?.OnRoundEnded();
-	}
-
-	private void OnPlayerSpawned()
-	{
-		Current?.OnPlayerSpawned();
+		Ctx.CurrentLevel?.RegisterCrash();
 	}
 
 	private void OnCrossedFinishLine(float time)
 	{
 		Current?.OnCrossedFinishLine(time);
+	}
+
+	/// <summary>Another mod put a level between the drawn ones: the run goes on, but it is invalid. Devmode may add levels.</summary>
+	private void OnForeignLevelFound(OnlineZeeplevel level)
+	{
+		if (Ctx.Invalid || Ctx.IsOver || !Ctx.DrawsLevels || Developer.Developer.On)
+		{
+			return;
+		}
+
+		Ctx.Invalid = true;
+		Logger.LogWarning($"AthController: '{level.Name}' (UID {level.UID}) is none of ATH's levels, the run is invalid.");
+		FrogNotification.Error(InvalidNote, InvalidNoteSeconds);
 	}
 
 	private void OnLevelLoaded()
@@ -485,9 +458,19 @@ public class AthController : StateMachineBase, IHuntRun
 		Ctx?.ExitPhotoMode();
 	}
 
-	private void OnCrashed(CrashReason reason)
+	private void OnPlayerSpawned()
 	{
-		Ctx.CurrentLevel?.RegisterCrash();
+		Current?.OnPlayerSpawned();
+	}
+
+	private void OnRoundEnded()
+	{
+		Current?.OnRoundEnded();
+	}
+
+	private void OnRoundStarted()
+	{
+		Current?.OnRoundStarted();
 	}
 
 	private void OnWheelBroken()
@@ -495,22 +478,31 @@ public class AthController : StateMachineBase, IHuntRun
 		Ctx.CurrentLevel?.RegisterWheelLost();
 	}
 
-	private void OnCatHit()
+	/// <summary>A resumed run draws none of the levels it has already had, and says where it picks up.</summary>
+	private void PickUp(RunSnapshot saved)
 	{
-		Ctx.CurrentLevel?.RegisterCatHit();
-	}
+		RandomLevels.Exclude(saved.Levels.Select(level => level.Uid));
 
-	/// <summary>Another mod put a level between the drawn ones: the run goes on, but it is invalid. Devmode may add levels.</summary>
-	private void OnForeignLevelFound(OnlineZeeplevel level)
-	{
-		if (Ctx.Invalid || Ctx.IsOver || !Ctx.DrawsLevels || Developer.Developer.On)
+		LevelSnapshot unfinished = saved.Unfinished;
+
+		if (unfinished == null)
 		{
+			Logger.LogInfo($"AthController: Resuming after {saved.Levels.Count} levels, on a new one.");
 			return;
 		}
 
-		Ctx.Invalid = true;
-		Logger.LogWarning($"AthController: '{level.Name}' (UID {level.UID}) is none of ATH's levels, the run is invalid.");
-		FrogNotification.Error(InvalidNote, InvalidNoteSeconds);
+		RandomLevels.Exclude([unfinished.Uid]);
+		Logger.LogInfo(
+			$"AthController: Resuming after {saved.Levels.Count} levels, on '{unfinished.Name}' " +
+			$"(UID {unfinished.Uid}, workshop {unfinished.WorkshopId})."
+		);
+	}
+
+	private RunReportView Report()
+	{
+		return RunReportView.From(Ctx, RunArchive.PlayerName())
+			.WithEnding(Ctx.IsTimeOver())
+			.WithRules(Gamemode?.DisplayName, RuleCode, Services.Gamemodes.Recognize(Ctx.Settings) != null, Ctx.Settings);
 	}
 
 	private void SubscribeEvents()
@@ -533,6 +525,18 @@ public class AthController : StateMachineBase, IHuntRun
 		Services.Playlist.ForeignLevelFound += OnForeignLevelFound;
 
 		_eventsSubscribed = true;
+	}
+
+	private void TickWhileRunning()
+	{
+		if (!IsTimerRunning)
+		{
+			return;
+		}
+
+		Update();
+		_clicks.Tick(!Ctx.IsPaused && Ctx.CurrentLevel?.IsTiming == true, Ctx.IsPaused);
+		KeepForResume();
 	}
 
 	private void UnsubscribeEvents()

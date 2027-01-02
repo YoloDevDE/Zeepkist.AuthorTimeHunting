@@ -47,6 +47,22 @@ public class StayButton
 	/// <summary>Whether the game's race results are open.</summary>
 	public bool ShowsResults => _results != null && _results.IsOpen;
 
+	/// <summary>Takes the button out of the results window, when ATH is turned off.</summary>
+	public void Dispose()
+	{
+		if (_copy != null)
+		{
+			Show(false);
+			Object.Destroy(_copy);
+		}
+
+		SelectedMark.Remove(_results);
+		_copy = null;
+		_hint = null;
+		_results = null;
+		_retry = null;
+	}
+
 	/// <summary>Adds the button the first time this window opens, then shows it only when staying is a choice.</summary>
 	public void OnOpen(RaceResultsUI results, GenericButton retry, GenericButton quit)
 	{
@@ -78,20 +94,48 @@ public class StayButton
 		Show(Stayable() != null && !UiSwitch.Hidden);
 	}
 
-	/// <summary>Takes the button out of the results window, when ATH is turned off.</summary>
-	public void Dispose()
+	/// <summary>The new button, then Retry, then Quit - sideways if Retry led sideways to Quit, otherwise down.</summary>
+	private static void Link(GenericButton retry, GenericButton stay, GenericButton quit)
 	{
-		if (_copy != null)
+		if (retry.right == quit)
 		{
-			Show(false);
-			Object.Destroy(_copy);
+			stay.right = retry;
+			retry.left = stay;
+			return;
 		}
 
-		SelectedMark.Remove(_results);
-		_copy = null;
-		_hint = null;
-		_results = null;
-		_retry = null;
+		stay.down = retry;
+		retry.up = stay;
+	}
+
+	/// <summary>
+	///     The game places its buttons by anchors, not by a layout group, so the copy would lie under Retry. It moves
+	///     one slot left: as far from Retry as Retry is from Quit.
+	/// </summary>
+	private static void MoveLeft(RectTransform copy, RectTransform retry, RectTransform quit)
+	{
+		Vector2 step = new(quit.anchorMin.x - retry.anchorMin.x, 0f);
+
+		copy.anchorMin = retry.anchorMin - step;
+		copy.anchorMax = retry.anchorMax - step;
+	}
+
+	private static string Name(GenericButton button)
+	{
+		return button == null ? "nothing" : button.name;
+	}
+
+	/// <summary>The holder the game hangs the button in by itself, or the button when it shares its parent.</summary>
+	private static Transform Slot(Transform button)
+	{
+		Transform slot = button;
+
+		while (slot.parent != null && slot.parent.childCount == 1)
+		{
+			slot = slot.parent;
+		}
+
+		return slot;
 	}
 
 	private void Add(RaceResultsUI results, GenericButton retry, GenericButton quit)
@@ -127,20 +171,10 @@ public class StayButton
 		SelectedMark.Add(button);
 		SelectedMark.Add(retry);
 		SelectedMark.Add(quit);
-		Logger.LogDebug($"StayButton: Retry leads right to '{Name(retry.right)}' and down to '{Name(retry.down)}'; "
-		                + $"the button sits at {_copy.transform.GetSiblingIndex()} in '{slot.parent.name}'.");
-	}
-
-	private void Show(bool stayable)
-	{
-		_copy.SetActive(stayable);
-		NameRetry(stayable);
-		PaintRetry(stayable);
-
-		if (_hint != null)
-		{
-			_hint.SetActive(!stayable);
-		}
+		Logger.LogDebug(
+			$"StayButton: Retry leads right to '{Name(retry.right)}' and down to '{Name(retry.down)}'; " +
+			$"the button sits at {_copy.transform.GetSiblingIndex()} in '{slot.parent.name}'."
+		);
 	}
 
 	/// <summary>Retry is "Next Level" while staying is the other choice, and the game's own word otherwise.</summary>
@@ -150,6 +184,17 @@ public class StayButton
 		{
 			Rename(label, stayable);
 		}
+	}
+
+	private void PaintRetry(bool stayable)
+	{
+		if (!stayable)
+		{
+			_retryColors.Apply(_retry);
+			return;
+		}
+
+		GameButtons.Paint(_retry, Color.HudZeepkist.Medal.Author);
 	}
 
 	/// <summary>The game's localizer would write its own word back over "Next Level", so it rests meanwhile.</summary>
@@ -170,15 +215,23 @@ public class StayButton
 		label.text = stayable ? _nextLabel : _retryText;
 	}
 
-	private void PaintRetry(bool stayable)
+	private void Show(bool stayable)
 	{
-		if (!stayable)
-		{
-			_retryColors.Apply(_retry);
-			return;
-		}
+		_copy.SetActive(stayable);
+		NameRetry(stayable);
+		PaintRetry(stayable);
 
-		GameButtons.Paint(_retry, Color.HudZeepkist.Medal.Author);
+		if (_hint != null)
+		{
+			_hint.SetActive(!stayable);
+		}
+	}
+
+	/// <summary>Stays, then retries: the respawn that follows keeps the level.</summary>
+	private void Stay()
+	{
+		Stayable()?.Stay();
+		_results.OnRetry();
 	}
 
 	/// <summary>The level the run is on, if the player may still choose to stay on it.</summary>
@@ -198,56 +251,5 @@ public class StayButton
 		}
 
 		return taken;
-	}
-
-	/// <summary>Stays, then retries: the respawn that follows keeps the level.</summary>
-	private void Stay()
-	{
-		Stayable()?.Stay();
-		_results.OnRetry();
-	}
-
-	/// <summary>
-	///     The game places its buttons by anchors, not by a layout group, so the copy would lie under Retry. It moves
-	///     one slot left: as far from Retry as Retry is from Quit.
-	/// </summary>
-	private static void MoveLeft(RectTransform copy, RectTransform retry, RectTransform quit)
-	{
-		Vector2 step = new(quit.anchorMin.x - retry.anchorMin.x, 0f);
-
-		copy.anchorMin = retry.anchorMin - step;
-		copy.anchorMax = retry.anchorMax - step;
-	}
-
-	/// <summary>The holder the game hangs the button in by itself, or the button when it shares its parent.</summary>
-	private static Transform Slot(Transform button)
-	{
-		Transform slot = button;
-
-		while (slot.parent != null && slot.parent.childCount == 1)
-		{
-			slot = slot.parent;
-		}
-
-		return slot;
-	}
-
-	/// <summary>The new button, then Retry, then Quit - sideways if Retry led sideways to Quit, otherwise down.</summary>
-	private static void Link(GenericButton retry, GenericButton stay, GenericButton quit)
-	{
-		if (retry.right == quit)
-		{
-			stay.right = retry;
-			retry.left = stay;
-			return;
-		}
-
-		stay.down = retry;
-		retry.up = stay;
-	}
-
-	private static string Name(GenericButton button)
-	{
-		return button == null ? "nothing" : button.name;
 	}
 }

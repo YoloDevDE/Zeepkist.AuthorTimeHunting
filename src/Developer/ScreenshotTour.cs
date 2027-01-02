@@ -97,6 +97,29 @@ public class ScreenshotTour(ModServices services)
 		}
 	}
 
+	private static Task PauseAsync(float seconds)
+	{
+		return UntilAsync(() => false, seconds);
+	}
+
+	/// <summary>Lets the game run on until <paramref name="ready" />. False when the time ran out first. Escape ends the tour.</summary>
+	private static async Task<bool> UntilAsync(Func<bool> ready, float seconds)
+	{
+		float end = Time.unscaledTime + seconds;
+
+		while (!ready() && Time.unscaledTime < end)
+		{
+			if (Input.GetKey(KeyCode.Escape))
+			{
+				throw new OperationCanceledException();
+			}
+
+			await Task.Yield();
+		}
+
+		return ready();
+	}
+
 	/// <summary>Takes everything down and puts the player's own rules back into the setup.</summary>
 	private void End(SetupStep setup)
 	{
@@ -120,6 +143,62 @@ public class ScreenshotTour(ModServices services)
 
 		services.AdjustUi.Testing = true;
 		services.AdjustUi.Finish();
+	}
+
+	/// <summary>Steam names its files by the PC's own time, so the log does too.</summary>
+	private void OnTaken(Screenshot picture)
+	{
+		if (_awaited == null)
+		{
+			return;
+		}
+
+		_taken++;
+		picture.SetLocation(_awaited);
+		Logger.LogInfo($"ScreenshotTour: {_taken:000} | {DateTime.Now:yyyyMMddHHmmss} | {_awaited}");
+		_awaited = null;
+	}
+
+	private ScreenshotShot ShotOf(AnimationEntry entry)
+	{
+		return new ScreenshotShot($"{entry.Group} {entry.Label}", entry.Seconds, () => Animations.Play(entry));
+	}
+
+	private async Task TakeAllAsync(IEnumerable<ScreenshotShot> shots)
+	{
+		foreach (ScreenshotShot shot in shots)
+		{
+			await TakeAsync(shot);
+		}
+	}
+
+	private async Task TakeAnimationsAsync()
+	{
+		IEnumerable<IGrouping<AnimationGroup, AnimationEntry>> groups = Animations.Entries
+			.Where(entry => entry != Animations.StartLights)
+			.GroupBy(entry => entry.Group);
+
+		foreach (IGrouping<AnimationGroup, AnimationEntry> group in groups)
+		{
+			await TakeAllAsync(group.Select(ShotOf));
+			await PauseAsync(_groupSeconds);
+		}
+	}
+
+	/// <summary>Brings the UI up, waits for its animation and then for Steam, which takes the picture of a frame to come.</summary>
+	private async Task TakeAsync(ScreenshotShot shot)
+	{
+		shot.Show();
+		await PauseAsync(shot.Seconds);
+		_awaited = shot.Name;
+		SteamScreenshots.TriggerScreenshot();
+
+		if (await UntilAsync(() => _awaited == null, _steamSeconds))
+		{
+			return;
+		}
+
+		throw new TimeoutException("Steam took no picture");
 	}
 
 	/// <summary>
@@ -176,83 +255,5 @@ public class ScreenshotTour(ModServices services)
 		{
 			menu.Close(true);
 		}
-	}
-
-	private async Task TakeAnimationsAsync()
-	{
-		IEnumerable<IGrouping<AnimationGroup, AnimationEntry>> groups = Animations.Entries
-			.Where(entry => entry != Animations.StartLights).GroupBy(entry => entry.Group);
-
-		foreach (IGrouping<AnimationGroup, AnimationEntry> group in groups)
-		{
-			await TakeAllAsync(group.Select(ShotOf));
-			await PauseAsync(_groupSeconds);
-		}
-	}
-
-	private ScreenshotShot ShotOf(AnimationEntry entry)
-	{
-		return new ScreenshotShot($"{entry.Group} {entry.Label}", entry.Seconds, () => Animations.Play(entry));
-	}
-
-	private async Task TakeAllAsync(IEnumerable<ScreenshotShot> shots)
-	{
-		foreach (ScreenshotShot shot in shots)
-		{
-			await TakeAsync(shot);
-		}
-	}
-
-	/// <summary>Brings the UI up, waits for its animation and then for Steam, which takes the picture of a frame to come.</summary>
-	private async Task TakeAsync(ScreenshotShot shot)
-	{
-		shot.Show();
-		await PauseAsync(shot.Seconds);
-		_awaited = shot.Name;
-		SteamScreenshots.TriggerScreenshot();
-
-		if (await UntilAsync(() => _awaited == null, _steamSeconds))
-		{
-			return;
-		}
-
-		throw new TimeoutException("Steam took no picture");
-	}
-
-	/// <summary>Steam names its files by the PC's own time, so the log does too.</summary>
-	private void OnTaken(Screenshot picture)
-	{
-		if (_awaited == null)
-		{
-			return;
-		}
-
-		_taken++;
-		picture.SetLocation(_awaited);
-		Logger.LogInfo($"ScreenshotTour: {_taken:000} | {DateTime.Now:yyyyMMddHHmmss} | {_awaited}");
-		_awaited = null;
-	}
-
-	private static Task PauseAsync(float seconds)
-	{
-		return UntilAsync(() => false, seconds);
-	}
-
-	/// <summary>Lets the game run on until <paramref name="ready" />. False when the time ran out first. Escape ends the tour.</summary>
-	private static async Task<bool> UntilAsync(Func<bool> ready, float seconds)
-	{
-		float end = Time.unscaledTime + seconds;
-
-		while (!ready() && Time.unscaledTime < end)
-		{
-			if (Input.GetKey(KeyCode.Escape))
-			{
-				throw new OperationCanceledException();
-			}
-
-			await Task.Yield();
-		}
-
-		return ready();
 	}
 }

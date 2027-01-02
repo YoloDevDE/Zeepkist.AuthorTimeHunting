@@ -4,7 +4,8 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 
 public class AthPreparingController : AthPhaseController
 {
-	public AthPreparingController(AthController ath) : base(ath)
+	public AthPreparingController(AthController ath)
+		: base(ath)
 	{
 		InitialState = new StateAthWaitingForLevelLoad(this);
 		FinalState = new StateAthPhaseFinished(this);

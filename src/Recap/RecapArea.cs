@@ -8,5 +8,5 @@ public enum RecapArea
 {
 	Choice,
 	Page,
-	Question
+	Question,
 }

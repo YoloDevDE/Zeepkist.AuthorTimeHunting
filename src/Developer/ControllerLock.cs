@@ -34,6 +34,18 @@ public class ControllerLock : IDisposable
 		Object.Destroy(_behaviour.gameObject);
 	}
 
+	private void Lock(Joystick joystick)
+	{
+		if (!joystick.enabled)
+		{
+			return;
+		}
+
+		joystick.enabled = false;
+		_locked.Add(joystick);
+		Logger.LogInfo($"ControllerLock: The game no longer hears '{joystick.name}'.");
+	}
+
 	private void Tick()
 	{
 		if (!Developer.LockControls)
@@ -51,18 +63,6 @@ public class ControllerLock : IDisposable
 		{
 			Lock(joystick);
 		}
-	}
-
-	private void Lock(Joystick joystick)
-	{
-		if (!joystick.enabled)
-		{
-			return;
-		}
-
-		joystick.enabled = false;
-		_locked.Add(joystick);
-		Logger.LogInfo($"ControllerLock: The game no longer hears '{joystick.name}'.");
 	}
 
 	private void Unlock()

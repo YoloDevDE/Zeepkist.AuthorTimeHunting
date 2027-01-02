@@ -23,6 +23,16 @@ public class LobbySilence
 		return bus.isValid() && bus.getMute(out bool muted) == RESULT.OK && muted;
 	}
 
+	public void Restore()
+	{
+		if (!_muted)
+		{
+			return;
+		}
+
+		Mute(false);
+	}
+
 	/// <summary>A game somebody else muted already is left to them, so <see cref="Restore" /> does not unmute it.</summary>
 	public void Silence()
 	{
@@ -34,14 +44,17 @@ public class LobbySilence
 		Mute(true);
 	}
 
-	public void Restore()
+	/// <summary>The bus every sound of the game runs through. Not valid while FMOD is not up.</summary>
+	private static Bus MasterBus()
 	{
-		if (!_muted)
+		if (!RuntimeManager.IsInitialized)
 		{
-			return;
+			return default;
 		}
 
-		Mute(false);
+		RuntimeManager.StudioSystem.getBus(_masterBus, out Bus bus);
+
+		return bus;
 	}
 
 	private void Mute(bool mute)
@@ -57,18 +70,5 @@ public class LobbySilence
 
 		bus.setMute(mute);
 		_muted = mute;
-	}
-
-	/// <summary>The bus every sound of the game runs through. Not valid while FMOD is not up.</summary>
-	private static Bus MasterBus()
-	{
-		if (!RuntimeManager.IsInitialized)
-		{
-			return default;
-		}
-
-		RuntimeManager.StudioSystem.getBus(_masterBus, out Bus bus);
-
-		return bus;
 	}
 }

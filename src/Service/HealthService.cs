@@ -64,81 +64,19 @@ public class HealthService : IDisposable
 		_ = RefreshAsync();
 	}
 
-	private async Task RefreshAsync()
-	{
-		IsChecking = true;
-		CheckSteam();
-
-		try
-		{
-			await Task.WhenAll(CheckGraphQlAsync(), CheckGtrAsync(), CheckZeepkistAsync());
-		}
-		finally
-		{
-			IsChecking = false;
-			Logger.LogInfo($"HealthService: GTR {GraphQl.Verdict}, GTR upload {Gtr.Verdict}, Steam {Steam.Verdict}, "
-			               + $"Zeepkist {Zeepkist.Verdict}.");
-		}
-	}
-
-	/// <summary>
-	///     Logged on means the game can get the ticket Zeepkist Online asks for. On Steam's weekly maintenance it
-	///     cannot, and no lobby opens.
-	/// </summary>
-	private void CheckSteam()
-	{
-		bool loggedOn = SteamClient.IsValid && SteamClient.IsLoggedOn;
-
-		Steam.ReportLocal(loggedOn, loggedOn ? "logged on" : "not logged on - Zeepkist Online needs it");
-	}
-
-	/// <summary>
-	///     Connected, the game already times every message to the server, so its round trip is the real answer.
-	///     Read before the first await, while still on the game's thread.
-	/// </summary>
-	private async Task CheckZeepkistAsync()
-	{
-		NetworkClient client = ZeepkistNetwork.NetworkClient;
-
-		if (client != null && client.RTT > 0d)
-		{
-			string server = ZeepkistNetwork.CurrentLobby != null ? "game server" : "master server";
-
-			Zeepkist.Report(true, $"connected to the {server}", (long)(client.RTT * 1000d));
-			return;
-		}
-
-		await PingZeepkistAsync(NetworkClientManager.Instance?.ServerSettings?.IP);
-	}
-
-	/// <summary>Down only once every one of <see cref="_attempts" /> pings went unanswered.</summary>
-	private async Task PingZeepkistAsync(string host)
-	{
-		if (string.IsNullOrEmpty(host))
-		{
-			Zeepkist.ReportLocal(false, "the game has not said where its server is yet");
-			return;
-		}
-
-		PingReply reply = null;
-
-		for (int attempt = 0; attempt < _attempts && !Answered(reply); attempt++)
-		{
-			reply = await TryPingAsync(host, attempt);
-		}
-
-		if (!Answered(reply))
-		{
-			Zeepkist.Report(false, $"{host} answered none of {_attempts} pings", _pingTimeoutMs);
-			return;
-		}
-
-		Zeepkist.Report(true, $"{host} answers a ping, not connected", reply.RoundtripTime);
-	}
-
 	private static bool Answered(PingReply reply)
 	{
 		return reply != null && reply.Status == IPStatus.Success;
+	}
+
+	private static string Describe(Exception e)
+	{
+		if (e is TaskCanceledException)
+		{
+			return $"no answer within {_requestTimeout.TotalSeconds:F0}s";
+		}
+
+		return e.InnerException?.Message ?? e.Message;
 	}
 
 	/// <summary>One ping, after a pause when it is a retry. Null when it could not be sent at all.</summary>
@@ -176,6 +114,105 @@ public class HealthService : IDisposable
 		GraphQl.Report(result.Error == null, result.Error ?? "answered a query", result.Ms);
 	}
 
+	private async Task CheckGtrAsync()
+	{
+		Stopwatch stopwatch = Stopwatch.StartNew();
+
+		try
+		{
+			HttpResponseMessage response = await _http.GetAsync(Plugin.Instance.MyConfig.GtrUrl.Value);
+			stopwatch.Stop();
+
+			GtrUp(response, stopwatch.ElapsedMilliseconds);
+		}
+		catch (Exception e)
+		{
+			stopwatch.Stop();
+			Logger.LogWarning($"HealthService: GTR check failed: {e.Message}");
+			Gtr.Report(false, Describe(e), stopwatch.ElapsedMilliseconds);
+		}
+	}
+
+	/// <summary>
+	///     Logged on means the game can get the ticket Zeepkist Online asks for. On Steam's weekly maintenance it
+	///     cannot, and no lobby opens.
+	/// </summary>
+	private void CheckSteam()
+	{
+		bool loggedOn = SteamClient.IsValid && SteamClient.IsLoggedOn;
+
+		Steam.ReportLocal(loggedOn, loggedOn ? "logged on" : "not logged on - Zeepkist Online needs it");
+	}
+
+	/// <summary>
+	///     Connected, the game already times every message to the server, so its round trip is the real answer.
+	///     Read before the first await, while still on the game's thread.
+	/// </summary>
+	private async Task CheckZeepkistAsync()
+	{
+		NetworkClient client = ZeepkistNetwork.NetworkClient;
+
+		if (client != null && client.RTT > 0d)
+		{
+			string server = ZeepkistNetwork.CurrentLobby != null ? "game server" : "master server";
+
+			Zeepkist.Report(true, $"connected to the {server}", (long)(client.RTT * 1000d));
+			return;
+		}
+
+		await PingZeepkistAsync(NetworkClientManager.Instance?.ServerSettings?.IP);
+	}
+
+	private void GtrUp(HttpResponseMessage response, long latencyMs)
+	{
+		Gtr.Report(true, $"answered {(int)response.StatusCode}", latencyMs);
+		response.Dispose();
+	}
+
+	/// <summary>Down only once every one of <see cref="_attempts" /> pings went unanswered.</summary>
+	private async Task PingZeepkistAsync(string host)
+	{
+		if (string.IsNullOrEmpty(host))
+		{
+			Zeepkist.ReportLocal(false, "the game has not said where its server is yet");
+			return;
+		}
+
+		PingReply reply = null;
+
+		for (int attempt = 0; attempt < _attempts && !Answered(reply); attempt++)
+		{
+			reply = await TryPingAsync(host, attempt);
+		}
+
+		if (!Answered(reply))
+		{
+			Zeepkist.Report(false, $"{host} answered none of {_attempts} pings", _pingTimeoutMs);
+			return;
+		}
+
+		Zeepkist.Report(true, $"{host} answers a ping, not connected", reply.RoundtripTime);
+	}
+
+	private async Task RefreshAsync()
+	{
+		IsChecking = true;
+		CheckSteam();
+
+		try
+		{
+			await Task.WhenAll(CheckGraphQlAsync(), CheckGtrAsync(), CheckZeepkistAsync());
+		}
+		finally
+		{
+			IsChecking = false;
+			Logger.LogInfo(
+				$"HealthService: GTR {GraphQl.Verdict}, GTR upload {Gtr.Verdict}, Steam {Steam.Verdict}, " +
+				$"Zeepkist {Zeepkist.Verdict}."
+			);
+		}
+	}
+
 	/// <summary>One query, after a pause when it is a retry: what went wrong, or null, and how long it took.</summary>
 	private async Task<(string Error, long Ms)> TryGraphQlAsync(int attempt)
 	{
@@ -198,40 +235,5 @@ public class HealthService : IDisposable
 
 			return (Describe(e), stopwatch.ElapsedMilliseconds);
 		}
-	}
-
-	private async Task CheckGtrAsync()
-	{
-		Stopwatch stopwatch = Stopwatch.StartNew();
-
-		try
-		{
-			HttpResponseMessage response = await _http.GetAsync(Plugin.Instance.MyConfig.GtrUrl.Value);
-			stopwatch.Stop();
-
-			GtrUp(response, stopwatch.ElapsedMilliseconds);
-		}
-		catch (Exception e)
-		{
-			stopwatch.Stop();
-			Logger.LogWarning($"HealthService: GTR check failed: {e.Message}");
-			Gtr.Report(false, Describe(e), stopwatch.ElapsedMilliseconds);
-		}
-	}
-
-	private void GtrUp(HttpResponseMessage response, long latencyMs)
-	{
-		Gtr.Report(true, $"answered {(int)response.StatusCode}", latencyMs);
-		response.Dispose();
-	}
-
-	private static string Describe(Exception e)
-	{
-		if (e is TaskCanceledException)
-		{
-			return $"no answer within {_requestTimeout.TotalSeconds:F0}s";
-		}
-
-		return e.InnerException?.Message ?? e.Message;
 	}
 }

@@ -81,23 +81,6 @@ public class TrophyReveal
 	/// <summary>Every tier has been on show.</summary>
 	public bool Done => _tier >= _tiers.Count;
 
-	public void Start(IReadOnlyList<RunAward> awards)
-	{
-		_tiers.Clear();
-		_tiers.AddRange(awards.Where(award => award.Kind.Tier != TrophyTier.Stats).GroupBy(award => award.Kind.Tier)
-			.OrderBy(tier => tier.Key)
-			.Select(tier => tier.ToList()));
-		_steps = 0;
-		PrepareMythic();
-		Show(0);
-	}
-
-	public void Next()
-	{
-		StopMythicIntro();
-		Show(_tier + 1);
-	}
-
 	/// <summary>Epic's purple behind the cards: a soft glow breathing in and out, and faint rays turning slowly.</summary>
 	public static void DrawShimmer(ImGui gui, ImRect page, float since, float fade)
 	{
@@ -151,139 +134,24 @@ public class TrophyReveal
 		DrawFlash(gui, tier, since);
 	}
 
-	private void Show(int tier)
+	public void Next()
 	{
-		_tier = tier;
-		_shownAt = Time.unscaledTime;
-		_announced = 0;
-
-		if (Done)
-		{
-			return;
-		}
-
-		PlayTierSound(_tiers[_tier][0].Kind.Tier);
+		StopMythicIntro();
+		Show(_tier + 1);
 	}
 
-	/// <summary>A recap with a Mythic tier gets its music ready now, while the first tiers play, not when it starts.</summary>
-	private void PrepareMythic()
+	public void Start(IReadOnlyList<RunAward> awards)
 	{
-		if (_tiers.Count == 0 || _tiers[_tiers.Count - 1][0].Kind.Tier != TrophyTier.Mythic)
-		{
-			return;
-		}
-
-		_sounds.PrepareMythic();
-	}
-
-	/// <summary>Leaving a Mythic tier before its climax stops its music; after the climax it may ring out.</summary>
-	private void StopMythicIntro()
-	{
-		if (Done || _tiers[_tier][0].Kind.Tier != TrophyTier.Mythic)
-		{
-			return;
-		}
-
-		if (Time.unscaledTime - _shownAt >= HudSounds.MythicClimaxSeconds)
-		{
-			return;
-		}
-
-		_sounds.StopMythic();
-	}
-
-	/// <summary>Each tier comes in with a sound of its own, grander the rarer it is.</summary>
-	private void PlayTierSound(TrophyTier tier)
-	{
-		switch (tier)
-		{
-			case TrophyTier.Mythic:
-				_sounds.MythicReveal();
-				return;
-			case TrophyTier.Legendary:
-				_sounds.LegendaryReveal();
-				return;
-			case TrophyTier.Epic:
-				_sounds.EpicReveal();
-				return;
-			case TrophyTier.Rare:
-				_sounds.RareReveal();
-				return;
-			case TrophyTier.Uncommon:
-				_sounds.UncommonReveal();
-				return;
-			default:
-				_sounds.CommonReveal();
-				return;
-		}
-	}
-
-	/// <summary>How long a tier stays: its spotlight, its cards coming one after another, and the hold after them.</summary>
-	private static float TierSeconds(TrophyTier tier, int cards)
-	{
-		return Hush(tier) + CardsDelay(tier) + _stepSeconds * (cards - 1) + _appearSeconds + Held(tier);
-	}
-
-	/// <summary>How long a tier stays once its cards are on: Mythic's until its finale's last hit has rung.</summary>
-	private static float Held(TrophyTier tier)
-	{
-		if (tier != TrophyTier.Mythic)
-		{
-			return _holdSeconds;
-		}
-
-		return HudSounds.MythicFinalHitSeconds - HudSounds.MythicClimaxSeconds + _holdSeconds;
-	}
-
-	/// <summary>Under the cards: what comes next with a bar filling up to it, and the dots.</summary>
-	private void DrawFoot(ImGui gui, ImRect page, ImRect grid, TrophyTier tier, float progress)
-	{
-		float row = gui.GetRowHeight();
-		float gap = gui.Style.Layout.Spacing * 2f;
-		ImRect next = new(page.X, grid.Y - gap - row, page.W, row);
-
-		DrawNext(gui, next, grid.W, tier, progress);
-		DrawDots(gui, page, next.Y - gap);
-	}
-
-	/// <summary>What comes after this tier, and a bar under it filling up until it does.</summary>
-	private void DrawNext(ImGui gui, ImRect rect, float width, TrophyTier tier, float progress)
-	{
-		float text = gui.Style.Layout.TextSize;
-		float thickness = text * 0.35f;
-		string label = $"NEXT: {NextName()}";
-		ImRect words = new(rect.X, rect.Y + thickness * 2f, rect.W, rect.H - thickness * 2f);
-		ImRect track = new(rect.Center.x - width * 0.5f, rect.Y, width, thickness);
-
-		UiText.Centre(gui, label, Color.Style.Text.Muted, words, text * 0.75f);
-		gui.Canvas.Rect(track, Color.Style.Surface.Track, thickness * 0.5f);
-		gui.Canvas.Rect(new ImRect(track.X, track.Y, track.W * Mathf.Clamp01(progress), track.H),
-			TrophyCatalog.ColorOf(tier), thickness * 0.5f);
-	}
-
-	/// <summary>What comes after this tier. A Mythic tier is never given away: until it is on, it is the recap.</summary>
-	private string NextName()
-	{
-		if (_tier + 1 >= Announced())
-		{
-			return "THE RECAP";
-		}
-
-		return _tiers[_tier + 1][0].Kind.Tier.ToString().ToUpperInvariant();
-	}
-
-	/// <summary>How many tiers may be shown as coming: all of them, but a Mythic one not on yet.</summary>
-	private int Announced()
-	{
-		bool hidden = _tiers[_tiers.Count - 1][0].Kind.Tier == TrophyTier.Mythic && _tier < _tiers.Count - 1;
-
-		return hidden ? _tiers.Count - 1 : _tiers.Count;
-	}
-
-	/// <summary>The wait before a tier: only Mythic waits in the dark, for the climax of its music.</summary>
-	private static float Hush(TrophyTier tier)
-	{
-		return tier == TrophyTier.Mythic ? HudSounds.MythicClimaxSeconds : 0f;
+		_tiers.Clear();
+		_tiers.AddRange(
+			awards.Where(award => award.Kind.Tier != TrophyTier.Stats)
+				.GroupBy(award => award.Kind.Tier)
+				.OrderBy(tier => tier.Key)
+				.Select(tier => tier.ToList())
+		);
+		_steps = 0;
+		PrepareMythic();
+		Show(0);
 	}
 
 	/// <summary>How long a tier's cards wait once it is on: Legendary's spotlight first, Mythic's come on the climax.</summary>
@@ -292,45 +160,13 @@ public class TrophyReveal
 		return tier == TrophyTier.Legendary ? _spotlightSeconds : 0f;
 	}
 
-	/// <summary>
-	///     Mythic's intro while its music builds: the whole screen dark, the buttons too, and the tier's color rising
-	///     from the bottom like a sun, <paramref name="rise" /> going from 0 to 1 up to the climax.
-	/// </summary>
-	private static void DrawSunrise(ImGui gui, ImRect page, float rise)
+	/// <summary>As many columns as there are cards, as many as fit across the page, and six at most.</summary>
+	private static int Columns(ImGui gui, ImRect page, int count)
 	{
-		float risen = Mathf.Clamp01(rise);
-		ImRect screen = UiScreen.Full(gui);
-		Vector2 sun = new(screen.Center.x, screen.Y + screen.H * 0.5f * risen);
+		float gap = gui.Style.Layout.Spacing * 2f;
+		int fit = Mathf.FloorToInt((page.W + gap) / (TrophyCard.Width(gui) + gap));
 
-		gui.Canvas.PushOrder(gui.Canvas.GetOrder() + 1);
-		gui.Canvas.PushNoClipRect();
-		gui.Canvas.PushNoRectMask();
-
-		try
-		{
-			gui.Canvas.Rect(screen, new Color32(0, 0, 0, 245));
-			DrawGlow(gui, sun, Mathf.Min(screen.W, screen.H) * (0.1f + 0.35f * risen),
-				TrophyCatalog.ColorOf(TrophyTier.Mythic), 0.3f + 0.7f * risen);
-		}
-		finally
-		{
-			gui.Canvas.PopRectMask();
-			gui.Canvas.PopClipRect();
-			gui.Canvas.PopOrder();
-		}
-	}
-
-	/// <summary>The page shaking as Mythic bursts in, calming down in half a second; every other tier stands still.</summary>
-	private static ImRect Shaken(ImGui gui, ImRect page, TrophyTier tier, float since)
-	{
-		if (tier != TrophyTier.Mythic || since >= _shakeSeconds)
-		{
-			return page;
-		}
-
-		float reach = gui.GetRowHeight() * _shakeRows * (1f - since / _shakeSeconds);
-
-		return new ImRect(page.X + Mathf.Sin(since * 90f) * reach, page.Y + Mathf.Cos(since * 70f) * reach, page.W, page.H);
+		return Mathf.Clamp(Mathf.Min(count, fit), 1, _maxColumns);
 	}
 
 	/// <summary>The white flash Mythic bursts in with, fading out over the cards.</summary>
@@ -346,8 +182,7 @@ public class TrophyReveal
 
 		try
 		{
-			gui.Canvas.Rect(UiScreen.Full(gui),
-				new Color32(255, 255, 255, (byte)(200 * (1f - since / _flashSeconds))));
+			gui.Canvas.Rect(UiScreen.Full(gui), new Color32(255, 255, 255, (byte)(200 * (1f - since / _flashSeconds))));
 		}
 		finally
 		{
@@ -356,35 +191,23 @@ public class TrophyReveal
 		}
 	}
 
-	private static bool Special(TrophyTier tier)
-	{
-		return tier >= TrophyTier.Legendary;
-	}
-
-	/// <summary>As many columns as there are cards, as many as fit across the page, and six at most.</summary>
-	private static int Columns(ImGui gui, ImRect page, int count)
-	{
-		float gap = gui.Style.Layout.Spacing * 2f;
-		int fit = Mathf.FloorToInt((page.W + gap) / (TrophyCard.Width(gui) + gap));
-
-		return Mathf.Clamp(Mathf.Min(count, fit), 1, _maxColumns);
-	}
-
 	/// <summary>
-	///     The cards' place: <paramref name="columns" /> across, the heading over them and the foot under
-	///     them, all centered.
+	///     Circles laid over each other, so the color is strongest in the middle and fades out. Imui fails on a
+	///     circle too small to have corners, so the first frames draw no glow.
 	/// </summary>
-	private static ImRect Grid(ImGui gui, ImRect page, int count, int columns)
+	private static void DrawGlow(ImGui gui, Vector2 center, float radius, Color32 colour, float dim)
 	{
-		float gap = gui.Style.Layout.Spacing * 2f;
-		int rows = (count + columns - 1) / columns;
-		float width = columns * TrophyCard.Width(gui) + (columns - 1) * gap;
-		float height = rows * TrophyCard.Height(gui) + (rows - 1) * gap;
-		float heading = gui.GetRowHeight() * _headingRows;
-		float foot = gui.GetRowHeight() * _footRows;
-		float top = Mathf.Min(page.Top, page.Center.y + (heading + height + foot) * 0.5f) - heading;
+		const int layers = 6;
 
-		return new ImRect(page.Center.x - width * 0.5f, top - height, width, height);
+		if (radius < layers)
+		{
+			return;
+		}
+
+		for (int i = 0; i < layers; i++)
+		{
+			gui.Canvas.Circle(center, radius * (1f - (float)i / layers), Faded(colour, 0.07f * dim));
+		}
 	}
 
 	/// <summary>The tier's name in its color, and how many of it the run earned under it.</summary>
@@ -397,88 +220,20 @@ public class TrophyReveal
 		string count = awards.Count == 1 ? "1 TROPHY" : $"{awards.Count} TROPHIES";
 		ImRect name = new(rect.X, rect.Top - row * _titleSize * 1.2f, rect.W, row * _titleSize * 1.2f);
 
-		UiText.Centre(gui, UiScreen.Spaced(tier.ToString().ToUpperInvariant()),
-			Faded(TrophyCatalog.ColorOf(tier), opacity), name, text * _titleSize);
-		UiText.Centre(gui, count, Faded(Color.Style.Text.Muted, opacity), new ImRect(rect.X, name.Y - row, rect.W, row),
-			text * 0.9f);
-	}
-
-	/// <summary>Every card that has started to appear, one after another. Says how many that is.</summary>
-	private int DrawCards(ImGui gui, ImRect grid, List<RunAward> awards, float since, int columns)
-	{
-		float gap = gui.Style.Layout.Spacing * 2f;
-		float width = TrophyCard.Width(gui);
-		float height = TrophyCard.Height(gui);
-		int shown = 0;
-
-		for (int i = 0; i < awards.Count; i++)
-		{
-			float appear = Mathf.Clamp01((since - i * _stepSeconds) / _appearSeconds);
-
-			if (appear <= 0f)
-			{
-				continue;
-			}
-
-			shown++;
-
-			float x = grid.X + i % columns * (width + gap);
-			float top = grid.Top - i / columns * (height + gap);
-			ImRect rect = new(x, top - height, width, height);
-			TrophyCard.DrawStill(gui, rect, awards[i], UiMotion.Ease(appear));
-		}
-
-		return shown;
-	}
-
-	/// <summary>The cling for each card the moment it comes, a step higher every time.</summary>
-	private void Announce(int shown)
-	{
-		if (shown <= _announced)
-		{
-			return;
-		}
-
-		_sounds.Award(_steps);
-		_steps++;
-		_announced = shown;
-	}
-
-	/// <summary>One dot for each tier, its top at <paramref name="top" />: the ones shown in their color, the rest dim.</summary>
-	private void DrawDots(ImGui gui, ImRect page, float top)
-	{
-		int count = Announced();
-		float dot = gui.Style.Layout.TextSize * 0.5f;
-		float width = count * dot * 2f - dot;
-		float y = Mathf.Max(page.Y, top - dot);
-
-		for (int i = 0; i < count; i++)
-		{
-			ImRect rect = new(page.Center.x - width * 0.5f + i * dot * 2f, y, dot, dot);
-			Color32 colour = i <= _tier ? TrophyCatalog.ColorOf(_tiers[i][0].Kind.Tier) : Color.Style.Surface.Track;
-
-			gui.Canvas.Rect(rect, colour, dot * 0.5f);
-		}
-	}
-
-	/// <summary>
-	///     The tier's light over the whole screen, not only the page: the header is behind it too, and the buttons, drawn
-	///     later, stay on top.
-	/// </summary>
-	private static void DrawSpotlight(ImGui gui, ImRect page, TrophyTier tier, float since)
-	{
-		gui.Canvas.PushNoClipRect();
-		gui.Canvas.PushNoRectMask();
-
-		try
-		{
-			DrawLight(gui, page, tier, since);
-		}
-		finally
-		{
-			gui.Canvas.PopRectMask();
-			gui.Canvas.PopClipRect();
-		}
+		UiText.Centre(
+			gui,
+			UiScreen.Spaced(tier.ToString().ToUpperInvariant()),
+			Faded(TrophyCatalog.ColorOf(tier), opacity),
+			name,
+			text * _titleSize
+		);
+		UiText.Centre(
+			gui,
+			count,
+			Faded(Color.Style.Text.Muted, opacity),
+			new ImRect(rect.X, name.Y - row, rect.W, row),
+			text * 0.9f
+		);
 	}
 
 	/// <summary>
@@ -537,8 +292,7 @@ public class TrophyReveal
 		}
 	}
 
-	private static void DrawRays(ImGui gui, Vector2 center, float length, Color32 colour, float since, float dim,
-		int count)
+	private static void DrawRays(ImGui gui, Vector2 center, float length, Color32 colour, float since, float dim, int count)
 	{
 		Color32 ray = Faded(colour, 0.16f * dim);
 		float half = _rayHalfWidth * Mathf.Deg2Rad;
@@ -555,21 +309,55 @@ public class TrophyReveal
 	}
 
 	/// <summary>
-	///     Circles laid over each other, so the color is strongest in the middle and fades out. Imui fails on a
-	///     circle too small to have corners, so the first frames draw no glow.
+	///     The tier's light over the whole screen, not only the page: the header is behind it too, and the buttons, drawn
+	///     later, stay on top.
 	/// </summary>
-	private static void DrawGlow(ImGui gui, Vector2 center, float radius, Color32 colour, float dim)
+	private static void DrawSpotlight(ImGui gui, ImRect page, TrophyTier tier, float since)
 	{
-		const int layers = 6;
+		gui.Canvas.PushNoClipRect();
+		gui.Canvas.PushNoRectMask();
 
-		if (radius < layers)
+		try
 		{
-			return;
+			DrawLight(gui, page, tier, since);
 		}
-
-		for (int i = 0; i < layers; i++)
+		finally
 		{
-			gui.Canvas.Circle(center, radius * (1f - (float)i / layers), Faded(colour, 0.07f * dim));
+			gui.Canvas.PopRectMask();
+			gui.Canvas.PopClipRect();
+		}
+	}
+
+	/// <summary>
+	///     Mythic's intro while its music builds: the whole screen dark, the buttons too, and the tier's color rising
+	///     from the bottom like a sun, <paramref name="rise" /> going from 0 to 1 up to the climax.
+	/// </summary>
+	private static void DrawSunrise(ImGui gui, ImRect page, float rise)
+	{
+		float risen = Mathf.Clamp01(rise);
+		ImRect screen = UiScreen.Full(gui);
+		Vector2 sun = new(screen.Center.x, screen.Y + screen.H * 0.5f * risen);
+
+		gui.Canvas.PushOrder(gui.Canvas.GetOrder() + 1);
+		gui.Canvas.PushNoClipRect();
+		gui.Canvas.PushNoRectMask();
+
+		try
+		{
+			gui.Canvas.Rect(screen, new Color32(0, 0, 0, 245));
+			DrawGlow(
+				gui,
+				sun,
+				Mathf.Min(screen.W, screen.H) * (0.1f + 0.35f * risen),
+				TrophyCatalog.ColorOf(TrophyTier.Mythic),
+				0.3f + 0.7f * risen
+			);
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+			gui.Canvas.PopClipRect();
+			gui.Canvas.PopOrder();
 		}
 	}
 
@@ -578,5 +366,236 @@ public class TrophyReveal
 		colour.a = (byte)(colour.a * opacity);
 
 		return colour;
+	}
+
+	/// <summary>
+	///     The cards' place: <paramref name="columns" /> across, the heading over them and the foot under
+	///     them, all centered.
+	/// </summary>
+	private static ImRect Grid(ImGui gui, ImRect page, int count, int columns)
+	{
+		float gap = gui.Style.Layout.Spacing * 2f;
+		int rows = (count + columns - 1) / columns;
+		float width = columns * TrophyCard.Width(gui) + (columns - 1) * gap;
+		float height = rows * TrophyCard.Height(gui) + (rows - 1) * gap;
+		float heading = gui.GetRowHeight() * _headingRows;
+		float foot = gui.GetRowHeight() * _footRows;
+		float top = Mathf.Min(page.Top, page.Center.y + (heading + height + foot) * 0.5f) - heading;
+
+		return new ImRect(page.Center.x - width * 0.5f, top - height, width, height);
+	}
+
+	/// <summary>How long a tier stays once its cards are on: Mythic's until its finale's last hit has rung.</summary>
+	private static float Held(TrophyTier tier)
+	{
+		if (tier != TrophyTier.Mythic)
+		{
+			return _holdSeconds;
+		}
+
+		return HudSounds.MythicFinalHitSeconds - HudSounds.MythicClimaxSeconds + _holdSeconds;
+	}
+
+	/// <summary>The wait before a tier: only Mythic waits in the dark, for the climax of its music.</summary>
+	private static float Hush(TrophyTier tier)
+	{
+		return tier == TrophyTier.Mythic ? HudSounds.MythicClimaxSeconds : 0f;
+	}
+
+	/// <summary>The page shaking as Mythic bursts in, calming down in half a second; every other tier stands still.</summary>
+	private static ImRect Shaken(ImGui gui, ImRect page, TrophyTier tier, float since)
+	{
+		if (tier != TrophyTier.Mythic || since >= _shakeSeconds)
+		{
+			return page;
+		}
+
+		float reach = gui.GetRowHeight() * _shakeRows * (1f - since / _shakeSeconds);
+
+		return new ImRect(page.X + Mathf.Sin(since * 90f) * reach, page.Y + Mathf.Cos(since * 70f) * reach, page.W, page.H);
+	}
+
+	private static bool Special(TrophyTier tier)
+	{
+		return tier >= TrophyTier.Legendary;
+	}
+
+	/// <summary>How long a tier stays: its spotlight, its cards coming one after another, and the hold after them.</summary>
+	private static float TierSeconds(TrophyTier tier, int cards)
+	{
+		return Hush(tier) + CardsDelay(tier) + _stepSeconds * (cards - 1) + _appearSeconds + Held(tier);
+	}
+
+	/// <summary>The cling for each card the moment it comes, a step higher every time.</summary>
+	private void Announce(int shown)
+	{
+		if (shown <= _announced)
+		{
+			return;
+		}
+
+		_sounds.Award(_steps);
+		_steps++;
+		_announced = shown;
+	}
+
+	/// <summary>How many tiers may be shown as coming: all of them, but a Mythic one not on yet.</summary>
+	private int Announced()
+	{
+		bool hidden = _tiers[_tiers.Count - 1][0].Kind.Tier == TrophyTier.Mythic && _tier < _tiers.Count - 1;
+
+		return hidden ? _tiers.Count - 1 : _tiers.Count;
+	}
+
+	/// <summary>Every card that has started to appear, one after another. Says how many that is.</summary>
+	private int DrawCards(ImGui gui, ImRect grid, List<RunAward> awards, float since, int columns)
+	{
+		float gap = gui.Style.Layout.Spacing * 2f;
+		float width = TrophyCard.Width(gui);
+		float height = TrophyCard.Height(gui);
+		int shown = 0;
+
+		for (int i = 0; i < awards.Count; i++)
+		{
+			float appear = Mathf.Clamp01((since - i * _stepSeconds) / _appearSeconds);
+
+			if (appear <= 0f)
+			{
+				continue;
+			}
+
+			shown++;
+
+			float x = grid.X + i % columns * (width + gap);
+			float top = grid.Top - i / columns * (height + gap);
+			ImRect rect = new(x, top - height, width, height);
+			TrophyCard.DrawStill(gui, rect, awards[i], UiMotion.Ease(appear));
+		}
+
+		return shown;
+	}
+
+	/// <summary>One dot for each tier, its top at <paramref name="top" />: the ones shown in their color, the rest dim.</summary>
+	private void DrawDots(ImGui gui, ImRect page, float top)
+	{
+		int count = Announced();
+		float dot = gui.Style.Layout.TextSize * 0.5f;
+		float width = count * dot * 2f - dot;
+		float y = Mathf.Max(page.Y, top - dot);
+
+		for (int i = 0; i < count; i++)
+		{
+			ImRect rect = new(page.Center.x - width * 0.5f + i * dot * 2f, y, dot, dot);
+			Color32 colour = i <= _tier ? TrophyCatalog.ColorOf(_tiers[i][0].Kind.Tier) : Color.Style.Surface.Track;
+
+			gui.Canvas.Rect(rect, colour, dot * 0.5f);
+		}
+	}
+
+	/// <summary>Under the cards: what comes next with a bar filling up to it, and the dots.</summary>
+	private void DrawFoot(ImGui gui, ImRect page, ImRect grid, TrophyTier tier, float progress)
+	{
+		float row = gui.GetRowHeight();
+		float gap = gui.Style.Layout.Spacing * 2f;
+		ImRect next = new(page.X, grid.Y - gap - row, page.W, row);
+
+		DrawNext(gui, next, grid.W, tier, progress);
+		DrawDots(gui, page, next.Y - gap);
+	}
+
+	/// <summary>What comes after this tier, and a bar under it filling up until it does.</summary>
+	private void DrawNext(ImGui gui, ImRect rect, float width, TrophyTier tier, float progress)
+	{
+		float text = gui.Style.Layout.TextSize;
+		float thickness = text * 0.35f;
+		string label = $"NEXT: {NextName()}";
+		ImRect words = new(rect.X, rect.Y + thickness * 2f, rect.W, rect.H - thickness * 2f);
+		ImRect track = new(rect.Center.x - width * 0.5f, rect.Y, width, thickness);
+
+		UiText.Centre(gui, label, Color.Style.Text.Muted, words, text * 0.75f);
+		gui.Canvas.Rect(track, Color.Style.Surface.Track, thickness * 0.5f);
+		gui.Canvas.Rect(
+			new ImRect(track.X, track.Y, track.W * Mathf.Clamp01(progress), track.H),
+			TrophyCatalog.ColorOf(tier),
+			thickness * 0.5f
+		);
+	}
+
+	/// <summary>What comes after this tier. A Mythic tier is never given away: until it is on, it is the recap.</summary>
+	private string NextName()
+	{
+		if (_tier + 1 >= Announced())
+		{
+			return "THE RECAP";
+		}
+
+		return _tiers[_tier + 1][0].Kind.Tier.ToString().ToUpperInvariant();
+	}
+
+	/// <summary>Each tier comes in with a sound of its own, grander the rarer it is.</summary>
+	private void PlayTierSound(TrophyTier tier)
+	{
+		switch (tier)
+		{
+			case TrophyTier.Mythic:
+				_sounds.MythicReveal();
+				return;
+			case TrophyTier.Legendary:
+				_sounds.LegendaryReveal();
+				return;
+			case TrophyTier.Epic:
+				_sounds.EpicReveal();
+				return;
+			case TrophyTier.Rare:
+				_sounds.RareReveal();
+				return;
+			case TrophyTier.Uncommon:
+				_sounds.UncommonReveal();
+				return;
+			default:
+				_sounds.CommonReveal();
+				return;
+		}
+	}
+
+	/// <summary>A recap with a Mythic tier gets its music ready now, while the first tiers play, not when it starts.</summary>
+	private void PrepareMythic()
+	{
+		if (_tiers.Count == 0 || _tiers[_tiers.Count - 1][0].Kind.Tier != TrophyTier.Mythic)
+		{
+			return;
+		}
+
+		_sounds.PrepareMythic();
+	}
+
+	private void Show(int tier)
+	{
+		_tier = tier;
+		_shownAt = Time.unscaledTime;
+		_announced = 0;
+
+		if (Done)
+		{
+			return;
+		}
+
+		PlayTierSound(_tiers[_tier][0].Kind.Tier);
+	}
+
+	/// <summary>Leaving a Mythic tier before its climax stops its music; after the climax it may ring out.</summary>
+	private void StopMythicIntro()
+	{
+		if (Done || _tiers[_tier][0].Kind.Tier != TrophyTier.Mythic)
+		{
+			return;
+		}
+
+		if (Time.unscaledTime - _shownAt >= HudSounds.MythicClimaxSeconds)
+		{
+			return;
+		}
+
+		_sounds.StopMythic();
 	}
 }

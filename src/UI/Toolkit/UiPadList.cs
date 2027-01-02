@@ -21,10 +21,11 @@ public static class UiPadList
 	/// <summary>Whether a list is open, so B closes it and goes nowhere.</summary>
 	public static bool IsOpen => _open != 0 && UiFocus.Holds(_open);
 
-	/// <summary>The option marked in this dropdown's list, or -1 while the controller has it not open.</summary>
-	public static int MarkedIn(uint id)
+	public static void Close(ImGui gui, uint id)
 	{
-		return _open == id ? _marked : _none;
+		_open = 0;
+		UiFocus.Release(id);
+		Show(gui, id, false);
 	}
 
 	/// <summary>
@@ -59,19 +60,18 @@ public static class UiPadList
 		return _marked;
 	}
 
+	/// <summary>The option marked in this dropdown's list, or -1 while the controller has it not open.</summary>
+	public static int MarkedIn(uint id)
+	{
+		return _open == id ? _marked : _none;
+	}
+
 	private static void Open(ImGui gui, uint id, int chosen)
 	{
 		_open = id;
 		_marked = chosen;
 		UiFocus.Grip(id);
 		Show(gui, id, true);
-	}
-
-	public static void Close(ImGui gui, uint id)
-	{
-		_open = 0;
-		UiFocus.Release(id);
-		Show(gui, id, false);
 	}
 
 	/// <summary>Imui keeps whether a dropdown is open under its id.</summary>

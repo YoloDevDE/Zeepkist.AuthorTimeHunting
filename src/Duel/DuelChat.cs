@@ -14,6 +14,21 @@ public static class DuelChat
 	/// <summary>What the game leaves out of a chat line too, so nobody breaks out of their own text.</summary>
 	private static readonly Regex _breakout = new("</?noparse[^>]*>?", RegexOptions.IgnoreCase);
 
+	/// <summary>The line without anything that could end the part shown as plain text, and not too long.</summary>
+	public static string Clean(string line)
+	{
+		string clean = line ?? "";
+
+		while (_breakout.IsMatch(clean))
+		{
+			clean = _breakout.Replace(clean, "");
+		}
+
+		clean = clean.Trim();
+
+		return clean.Length <= _mostLetters ? clean : clean.Substring(0, _mostLetters);
+	}
+
 	/// <summary>Whether a typed line is meant for people: commands are for the player's own lobby only.</summary>
 	public static bool IsTalk(string typed)
 	{
@@ -33,23 +48,9 @@ public static class DuelChat
 			return;
 		}
 
-		ChatApi.AddLocalMessage($"<color={Color.ToHex(Color.HudStyle.Text.Muted)}>[Duel]</color> "
-		                        + $"<color={Color.ToHex(color)}><noparse>{Clean(name)}</noparse></color>: "
-		                        + $"<noparse>{text}</noparse>");
-	}
-
-	/// <summary>The line without anything that could end the part shown as plain text, and not too long.</summary>
-	public static string Clean(string line)
-	{
-		string clean = line ?? "";
-
-		while (_breakout.IsMatch(clean))
-		{
-			clean = _breakout.Replace(clean, "");
-		}
-
-		clean = clean.Trim();
-
-		return clean.Length <= _mostLetters ? clean : clean.Substring(0, _mostLetters);
+		ChatApi.AddLocalMessage(
+			$"<color={Color.ToHex(Color.HudStyle.Text.Muted)}>[Duel]</color> " +
+			$"<color={Color.ToHex(color)}><noparse>{Clean(name)}</noparse></color>: " + $"<noparse>{text}</noparse>"
+		);
 	}
 }

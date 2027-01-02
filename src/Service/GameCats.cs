@@ -19,11 +19,6 @@ public static class GameCats
 		_cats.Add(cat);
 	}
 
-	public static void ReportHit()
-	{
-		Hit?.Invoke();
-	}
-
 	/// <summary>How far the nearest cat is, infinity without one.</summary>
 	public static double NearestMeters(Vector3 position)
 	{
@@ -40,5 +35,10 @@ public static class GameCats
 		}
 
 		return nearest;
+	}
+
+	public static void ReportHit()
+	{
+		Hit?.Invoke();
 	}
 }

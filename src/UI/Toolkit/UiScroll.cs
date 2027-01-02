@@ -34,28 +34,6 @@ public static class UiScroll
 	/// <summary>How many steps down every area is held, for the pictures of the Screenshot Tour. 0 leaves them alone.</summary>
 	public static int Down { get; set; }
 
-	/// <summary>Call inside the scroll area, before it ends. Only a wheel turned over <paramref name="area" /> counts.</summary>
-	public static void Wheel(ImGui gui, ImRect area)
-	{
-		ImMouseEvent wheel = gui.Input.MouseEvent;
-
-		if (Down > 0)
-		{
-			gui.SetScrollOffset(new Vector2(0f, area.H * _stepShare * Down));
-			return;
-		}
-
-		if (wheel.Type != ImMouseEventType.Scroll || !area.Contains(gui.Input.MousePosition))
-		{
-			return;
-		}
-
-		float line = gui.TextDrawer.GetLineHeightFromFontSize(gui.Style.Layout.TextSize);
-		Vector2 offset = gui.GetScrollOffset();
-
-		gui.SetScrollOffset(new Vector2(offset.x, offset.y + wheel.Delta.y * line * _extraLines));
-	}
-
 	/// <summary>The wheel, the right stick and the focus, for a page with a scroll area of its own. Call it inside, after its rows.</summary>
 	public static void Area(ImGui gui, ImRect wheelArea)
 	{
@@ -82,6 +60,25 @@ public static class UiScroll
 	{
 		return _areaScrolledAt == Time.frameCount ||
 		       (gui.GetCurrentScope<ImScrollState>().State & ImScrollStateFlag.VerScrollable) != 0;
+	}
+
+	/// <summary>
+	///     How far the wheel and the right stick move a list this frame, down positive, for a list painted on the
+	///     canvas outside any Imui window. The wheel is read from Unity, as Imui only gets it over a window, and moves
+	///     as far as it does in a menu's scroll area.
+	/// </summary>
+	public static float Pull(ImGui gui)
+	{
+		float line = gui.TextDrawer.GetLineHeightFromFontSize(gui.Style.Layout.TextSize);
+		float lean = RightStick();
+		float pull = -Input.mouseScrollDelta.y * line * (_extraLines + _imuiLines);
+
+		if (Mathf.Abs(lean) >= _deadZone)
+		{
+			pull -= lean * line * _stickLines * Time.unscaledDeltaTime;
+		}
+
+		return pull;
 	}
 
 	/// <summary>
@@ -118,23 +115,26 @@ public static class UiScroll
 		gui.SetScrollOffset(new Vector2(offset.x, offset.y - lean * line * _stickLines * Time.unscaledDeltaTime));
 	}
 
-	/// <summary>
-	///     How far the wheel and the right stick move a list this frame, down positive, for a list painted on the
-	///     canvas outside any Imui window. The wheel is read from Unity, as Imui only gets it over a window, and moves
-	///     as far as it does in a menu's scroll area.
-	/// </summary>
-	public static float Pull(ImGui gui)
+	/// <summary>Call inside the scroll area, before it ends. Only a wheel turned over <paramref name="area" /> counts.</summary>
+	public static void Wheel(ImGui gui, ImRect area)
 	{
-		float line = gui.TextDrawer.GetLineHeightFromFontSize(gui.Style.Layout.TextSize);
-		float lean = RightStick();
-		float pull = -Input.mouseScrollDelta.y * line * (_extraLines + _imuiLines);
+		ImMouseEvent wheel = gui.Input.MouseEvent;
 
-		if (Mathf.Abs(lean) >= _deadZone)
+		if (Down > 0)
 		{
-			pull -= lean * line * _stickLines * Time.unscaledDeltaTime;
+			gui.SetScrollOffset(new Vector2(0f, area.H * _stepShare * Down));
+			return;
 		}
 
-		return pull;
+		if (wheel.Type != ImMouseEventType.Scroll || !area.Contains(gui.Input.MousePosition))
+		{
+			return;
+		}
+
+		float line = gui.TextDrawer.GetLineHeightFromFontSize(gui.Style.Layout.TextSize);
+		Vector2 offset = gui.GetScrollOffset();
+
+		gui.SetScrollOffset(new Vector2(offset.x, offset.y + wheel.Delta.y * line * _extraLines));
 	}
 
 	/// <summary>How far the right stick leans up, -1 to 1. 0 when the controller used last is no gamepad.</summary>

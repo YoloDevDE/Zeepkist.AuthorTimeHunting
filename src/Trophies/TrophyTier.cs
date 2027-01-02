@@ -16,5 +16,5 @@ public enum TrophyTier
 	///     Not a trophy: a best of the run, like the closest win, that nearly every run has. Shown on the recap only,
 	///     never revealed or collected.
 	/// </summary>
-	Stats
+	Stats,
 }

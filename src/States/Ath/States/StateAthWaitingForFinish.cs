@@ -53,36 +53,6 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		LogDrift();
 	}
 
-	public override void OnRoundEnded()
-	{
-		phase.Skip();
-	}
-
-	public override void OnCrossedFinishLine(float time)
-	{
-		LogFinishFrame();
-
-		if (!GameStateObserver.AllCheckpointsPassed)
-		{
-			CrossedWithoutCheckpoints(time);
-			return;
-		}
-
-		ZeepkistNetworkPlayer networkPlayer = ZeepkistNetwork.LocalPlayer;
-		PlayerBase.Result currentResult = networkPlayer?.CurrentResult;
-		Level currentLevel = AthController.Ctx.CurrentLevel;
-
-		currentLevel.NoteFinish(time, GameStateObserver.WheelsLeft);
-
-		if (currentResult == null)
-		{
-			Controller.TransitionTo(new StateAthWaitingForNextRun(phase));
-			return;
-		}
-
-		Finish(time);
-	}
-
 	/// <summary>The attempt ends with this time and all that follows from it. Devmode ends one the same way, unknown to the game.</summary>
 	public void Finish(float time)
 	{
@@ -111,10 +81,29 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		Controller.TransitionTo(new StateAthWaitingForNextRun(phase));
 	}
 
-	public override void OnRoundStarted()
+	public override void OnCrossedFinishLine(float time)
 	{
-		BeginAttempt();
-		Update();
+		LogFinishFrame();
+
+		if (!GameStateObserver.AllCheckpointsPassed)
+		{
+			CrossedWithoutCheckpoints(time);
+			return;
+		}
+
+		ZeepkistNetworkPlayer networkPlayer = ZeepkistNetwork.LocalPlayer;
+		PlayerBase.Result currentResult = networkPlayer?.CurrentResult;
+		Level currentLevel = AthController.Ctx.CurrentLevel;
+
+		currentLevel.NoteFinish(time, GameStateObserver.WheelsLeft);
+
+		if (currentResult == null)
+		{
+			Controller.TransitionTo(new StateAthWaitingForNextRun(phase));
+			return;
+		}
+
+		Finish(time);
 	}
 
 	/// <summary>
@@ -135,6 +124,17 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		Controller.TransitionTo(new StateAthLevelLost(phase));
+	}
+
+	public override void OnRoundEnded()
+	{
+		phase.Skip();
+	}
+
+	public override void OnRoundStarted()
+	{
+		BeginAttempt();
+		Update();
 	}
 
 	public override void Update()
@@ -196,6 +196,46 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		AutoRespawn.Check(AthController.Ctx);
 	}
 
+	private static void AnnounceMedal(HuntMedal? medal)
+	{
+		if (medal == null)
+		{
+			return;
+		}
+
+		RunMessage.MedalTaken(medal.Value);
+	}
+
+	/// <summary>
+	///     How long the game and other mods spent in this frame before ATH heard of the finish. A big number here is
+	///     a hitch on the finish line that is not ATH's own.
+	/// </summary>
+	private static void LogFinishFrame()
+	{
+		double spent = Time.realtimeSinceStartupAsDouble - Time.unscaledTimeAsDouble;
+
+		Logger.LogDebug($"StateAthWaitingForFinish: The finish frame was {spent * 1000d:F0} ms old when ATH got it.");
+	}
+
+	/// <summary>
+	///     Seals the last attempt's splits into the level's reference before the game's split list
+	///     starts belonging to the new attempt. The last finish time goes, since this attempt has none yet.
+	/// </summary>
+	private void BeginAttempt()
+	{
+		LogDrift();
+		_realStart = Time.realtimeSinceStartupAsDouble;
+		_gameStart = Time.timeAsDouble;
+		_worstFrame = 0f;
+		_attemptOver = false;
+
+		AthController.Ctx.CurrentLevel.SealAttempt();
+		AthController.Ctx.CurrentLevel.CountAttempt();
+		Logger.LogInfo($"StateAthWaitingForFinish: Attempt {AthController.Ctx.CurrentLevel.Attempt}.");
+		AthController.Ctx.ForgetFinish();
+		_gremlin.Arm();
+	}
+
 	/// <summary>
 	///     A finish with a checkpoint missed counts for nothing but ANY%, and stops the clock where the rules say
 	///     so. In overtime it was the last chance.
@@ -215,24 +255,48 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		if (AthController.Ctx.Settings.ClockStop != FinishPause.FinishLine)
 		{
 			_attemptOver = true;
-			Logger.LogInfo(
-				"StateAthWaitingForFinish: Finish crossed without every checkpoint, the level keeps running.");
+			Logger.LogInfo("StateAthWaitingForFinish: Finish crossed without every checkpoint, the level keeps running.");
 			return;
 		}
 
-		Logger.LogInfo("StateAthWaitingForFinish: Finish crossed without every checkpoint, the clock stops until the "
-		               + "respawn.");
+		Logger.LogInfo(
+			"StateAthWaitingForFinish: Finish crossed without every checkpoint, the clock stops until the " + "respawn."
+		);
 		Controller.TransitionTo(new StateAthWaitingForNextRun(phase));
 	}
 
-	private static void AnnounceMedal(HuntMedal? medal)
+	/// <summary>Overtime is only worth driving while the author time can still be beaten.</summary>
+	private void EndIfTargetGone()
 	{
-		if (medal == null)
+		if (!TargetGone())
 		{
 			return;
 		}
 
-		RunMessage.MedalTaken(medal.Value);
+		Logger.LogInfo("StateAthWaitingForFinish: The target is out of reach in overtime, the run is over.");
+		phase.RunOut();
+	}
+
+	/// <summary>
+	///     How far the game's clock fell behind the real one during the attempt that just ended. The run clock
+	///     counts real time, so a drift here is time a slow machine loses that a fast one does not.
+	/// </summary>
+	private void LogDrift()
+	{
+		if (_realStart < 0d)
+		{
+			return;
+		}
+
+		double real = Time.realtimeSinceStartupAsDouble - _realStart;
+		double game = Time.timeAsDouble - _gameStart;
+
+		Logger.LogDebug(
+			$"StateAthWaitingForFinish: Drift on attempt {AthController.Ctx.CurrentLevel.Attempt}: " +
+			$"real {real:F3} s, game {game:F3} s, behind {real - game:F3} s, " +
+			$"worst frame {_worstFrame * 1000f:F0} ms, cap {Time.maximumDeltaTime * 1000f:F0} ms."
+		);
+		_realStart = -1d;
 	}
 
 	/// <summary>
@@ -253,6 +317,33 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		AthController.Services.Sounds.LastMinuteTick(quarter % 4 == 0, 1f - (float)quarter / AthCtx.ClockworkQuarters);
+	}
+
+	private void StartOvertime()
+	{
+		if (!AthController.Ctx.Settings.Overtime)
+		{
+			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out and the mode has no overtime, the run is over.");
+			phase.RunOut();
+			return;
+		}
+
+		if (TargetGone())
+		{
+			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out past the author time, the run is over.");
+			phase.RunOut();
+			return;
+		}
+
+		AthController.Ctx.Overtime = true;
+		AthController.Services.Snapshots.Keep(AthController);
+		AthController.Services.Sounds.Overtime();
+		Logger.LogInfo("StateAthWaitingForFinish: The clock ran out mid-attempt, overtime.");
+	}
+
+	private bool TargetGone()
+	{
+		return _attemptOver || AthController.Ctx.CurrentLevel.MedalFor(GameStateObserver.RunTime) != LevelStatus.Target;
 	}
 
 	/// <summary>The level's own clock: a minute left, the last seconds, and that the attempt under way is the last one.</summary>
@@ -278,94 +369,5 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 
 		AthController.Services.Sounds.Overtime();
 		RunMessage.LastAttempt();
-	}
-
-	private void StartOvertime()
-	{
-		if (!AthController.Ctx.Settings.Overtime)
-		{
-			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out and the mode has no overtime, the run is over.");
-			phase.RunOut();
-			return;
-		}
-
-		if (TargetGone())
-		{
-			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out past the author time, the run is over.");
-			phase.RunOut();
-			return;
-		}
-
-		AthController.Ctx.Overtime = true;
-		AthController.Services.Snapshots.Keep(AthController);
-		AthController.Services.Sounds.Overtime();
-		Logger.LogInfo("StateAthWaitingForFinish: The clock ran out mid-attempt, overtime.");
-	}
-
-	/// <summary>Overtime is only worth driving while the author time can still be beaten.</summary>
-	private void EndIfTargetGone()
-	{
-		if (!TargetGone())
-		{
-			return;
-		}
-
-		Logger.LogInfo("StateAthWaitingForFinish: The target is out of reach in overtime, the run is over.");
-		phase.RunOut();
-	}
-
-	private bool TargetGone()
-	{
-		return _attemptOver || AthController.Ctx.CurrentLevel.MedalFor(GameStateObserver.RunTime) != LevelStatus.Target;
-	}
-
-	/// <summary>
-	///     Seals the last attempt's splits into the level's reference before the game's split list
-	///     starts belonging to the new attempt. The last finish time goes, since this attempt has none yet.
-	/// </summary>
-	private void BeginAttempt()
-	{
-		LogDrift();
-		_realStart = Time.realtimeSinceStartupAsDouble;
-		_gameStart = Time.timeAsDouble;
-		_worstFrame = 0f;
-		_attemptOver = false;
-
-		AthController.Ctx.CurrentLevel.SealAttempt();
-		AthController.Ctx.CurrentLevel.CountAttempt();
-		Logger.LogInfo($"StateAthWaitingForFinish: Attempt {AthController.Ctx.CurrentLevel.Attempt}.");
-		AthController.Ctx.ForgetFinish();
-		_gremlin.Arm();
-	}
-
-	/// <summary>
-	///     How far the game's clock fell behind the real one during the attempt that just ended. The run clock
-	///     counts real time, so a drift here is time a slow machine loses that a fast one does not.
-	/// </summary>
-	private void LogDrift()
-	{
-		if (_realStart < 0d)
-		{
-			return;
-		}
-
-		double real = Time.realtimeSinceStartupAsDouble - _realStart;
-		double game = Time.timeAsDouble - _gameStart;
-
-		Logger.LogDebug($"StateAthWaitingForFinish: Drift on attempt {AthController.Ctx.CurrentLevel.Attempt}: "
-		                + $"real {real:F3} s, game {game:F3} s, behind {real - game:F3} s, "
-		                + $"worst frame {_worstFrame * 1000f:F0} ms, cap {Time.maximumDeltaTime * 1000f:F0} ms.");
-		_realStart = -1d;
-	}
-
-	/// <summary>
-	///     How long the game and other mods spent in this frame before ATH heard of the finish. A big number here is
-	///     a hitch on the finish line that is not ATH's own.
-	/// </summary>
-	private static void LogFinishFrame()
-	{
-		double spent = Time.realtimeSinceStartupAsDouble - Time.unscaledTimeAsDouble;
-
-		Logger.LogDebug($"StateAthWaitingForFinish: The finish frame was {spent * 1000d:F0} ms old when ATH got it.");
 	}
 }

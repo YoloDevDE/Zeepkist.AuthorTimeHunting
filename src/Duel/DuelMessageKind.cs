@@ -34,5 +34,5 @@ public enum DuelMessageKind
 	InviteOver,
 
 	/// <summary>A line the player typed in the chat of their own lobby.</summary>
-	Chat
+	Chat,
 }

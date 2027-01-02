@@ -31,19 +31,6 @@ public static class UiSpotlight
 	/// <summary>The HUD may draw before or after the tutorial, so the light holds for the next frame too.</summary>
 	private static bool On => Time.frameCount - _frame <= 1;
 
-	/// <summary>Lights <paramref name="spot" /> for this frame. A new spot starts dark.</summary>
-	public static void Shine(HudSpot spot, Color32 colour)
-	{
-		if (spot != _spot || !On)
-		{
-			_since = Time.unscaledTime;
-		}
-
-		_spot = spot;
-		_colour = colour;
-		_frame = Time.frameCount;
-	}
-
 	/// <summary>The light over <paramref name="rect" />, while it is on <paramref name="spot" />.</summary>
 	public static void Draw(ImGui gui, ImRect rect, HudSpot spot)
 	{
@@ -57,6 +44,19 @@ public static class UiSpotlight
 
 		gui.Canvas.Rect(rect, Faded(_faceAlpha * light), radius);
 		gui.Canvas.RectOutline(rect, Faded(_edgeAlpha * light), _edge, radius);
+	}
+
+	/// <summary>Lights <paramref name="spot" /> for this frame. A new spot starts dark.</summary>
+	public static void Shine(HudSpot spot, Color32 colour)
+	{
+		if (spot != _spot || !On)
+		{
+			_since = Time.unscaledTime;
+		}
+
+		_spot = spot;
+		_colour = colour;
+		_frame = Time.frameCount;
 	}
 
 	private static Color32 Faded(float alpha)

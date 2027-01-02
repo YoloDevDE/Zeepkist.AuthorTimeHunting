@@ -17,10 +17,22 @@ public static class ShareCapture
 {
 	private const string _folderName = "Author Time Hunting";
 
-	private static string Folder =>
-		Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), _folderName);
+	private static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), _folderName);
 
 	private static bool SavesPictures => Plugin.Instance.MyConfig.SaveSharedPictures.Value;
+
+	/// <summary>An Imui rect in the screen pixels a capture counts in, from the bottom left.</summary>
+	public static RectInt Pixels(ImGui gui, ImRect rect)
+	{
+		float scale = gui.Canvas.ScreenScale;
+
+		return new RectInt(
+			Mathf.RoundToInt(rect.X * scale),
+			Mathf.RoundToInt(rect.Y * scale),
+			Mathf.RoundToInt(rect.W * scale),
+			Mathf.RoundToInt(rect.H * scale)
+		);
+	}
 
 	/// <summary>
 	///     Waits until the frames that draw the card are on screen, then takes the picture where <paramref name="area" /> says the
@@ -49,46 +61,6 @@ public static class ShareCapture
 		{
 			done(copied);
 		}
-	}
-
-	/// <summary>An Imui rect in the screen pixels a capture counts in, from the bottom left.</summary>
-	public static RectInt Pixels(ImGui gui, ImRect rect)
-	{
-		float scale = gui.Canvas.ScreenScale;
-
-		return new RectInt(Mathf.RoundToInt(rect.X * scale), Mathf.RoundToInt(rect.Y * scale),
-			Mathf.RoundToInt(rect.W * scale), Mathf.RoundToInt(rect.H * scale));
-	}
-
-	/// <summary>Writes the picture to the clipboard, and to the folder if it is saved. Says whether the clipboard took it.</summary>
-	private static bool Write(RectInt area, string text)
-	{
-		Texture2D screen = ScreenCapture.CaptureScreenshotAsTexture();
-		RectInt inside = Inside(area, screen.width, screen.height);
-		Texture2D card = new(inside.width, inside.height, TextureFormat.RGB24, false);
-
-		card.SetPixels(screen.GetPixels(inside.x, inside.y, inside.width, inside.height));
-		card.Apply();
-
-		SaveIfConfigured(card);
-
-		bool copied = Copy(card, text);
-
-		Object.Destroy(screen);
-		Object.Destroy(card);
-
-		return copied;
-	}
-
-	private static void SaveIfConfigured(Texture2D card)
-	{
-		if (!SavesPictures)
-		{
-			return;
-		}
-
-		Directory.CreateDirectory(Folder);
-		File.WriteAllBytes(Path.Combine(Folder, $"ATH {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png"), card.EncodeToPNG());
 	}
 
 	/// <summary>
@@ -126,5 +98,36 @@ public static class ShareCapture
 		int y = Mathf.Clamp(area.y, 0, height - 1);
 
 		return new RectInt(x, y, Mathf.Clamp(area.xMax, x + 1, width) - x, Mathf.Clamp(area.yMax, y + 1, height) - y);
+	}
+
+	private static void SaveIfConfigured(Texture2D card)
+	{
+		if (!SavesPictures)
+		{
+			return;
+		}
+
+		Directory.CreateDirectory(Folder);
+		File.WriteAllBytes(Path.Combine(Folder, $"ATH {DateTime.Now:yyyy-MM-dd HH-mm-ss}.png"), card.EncodeToPNG());
+	}
+
+	/// <summary>Writes the picture to the clipboard, and to the folder if it is saved. Says whether the clipboard took it.</summary>
+	private static bool Write(RectInt area, string text)
+	{
+		Texture2D screen = ScreenCapture.CaptureScreenshotAsTexture();
+		RectInt inside = Inside(area, screen.width, screen.height);
+		Texture2D card = new(inside.width, inside.height, TextureFormat.RGB24, false);
+
+		card.SetPixels(screen.GetPixels(inside.x, inside.y, inside.width, inside.height));
+		card.Apply();
+
+		SaveIfConfigured(card);
+
+		bool copied = Copy(card, text);
+
+		Object.Destroy(screen);
+		Object.Destroy(card);
+
+		return copied;
 	}
 }

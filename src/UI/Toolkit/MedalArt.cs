@@ -60,6 +60,22 @@ public class MedalArt : IDisposable
 
 	public Texture2D YannicEyes => Copy(UiMedal.YannicEyes, () => EmojiSprites.YannicEyes);
 
+	/// <summary>Which picture stands for a medal of the hunt.</summary>
+	public static UiMedal PictureOf(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => UiMedal.WorldRecord,
+			HuntMedal.Apex => UiMedal.Apex,
+			HuntMedal.Expert => UiMedal.Expert,
+			HuntMedal.Author => UiMedal.Author,
+			HuntMedal.Silver => UiMedal.Silver,
+			HuntMedal.Bronze => UiMedal.Bronze,
+			HuntMedal.AnyTime => UiMedal.Coin,
+			_ => UiMedal.Gold,
+		};
+	}
+
 	public void Dispose()
 	{
 		foreach (Texture2D copy in _copies.Values)
@@ -93,91 +109,13 @@ public class MedalArt : IDisposable
 			UiMedal.Coin1 => Coin1,
 			UiMedal.YannicEyes => YannicEyes,
 			UiMedal.OhNo => OhNo,
-			_ => Skull
+			_ => Skull,
 		};
 	}
 
 	public Texture2D Of(HuntMedal medal)
 	{
 		return Of(PictureOf(medal));
-	}
-
-	/// <summary>Which picture stands for a medal of the hunt.</summary>
-	public static UiMedal PictureOf(HuntMedal medal)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => UiMedal.WorldRecord,
-			HuntMedal.Apex => UiMedal.Apex,
-			HuntMedal.Expert => UiMedal.Expert,
-			HuntMedal.Author => UiMedal.Author,
-			HuntMedal.Silver => UiMedal.Silver,
-			HuntMedal.Bronze => UiMedal.Bronze,
-			HuntMedal.AnyTime => UiMedal.Coin,
-			_ => UiMedal.Gold
-		};
-	}
-
-	/// <summary>The copy made earlier, or a new one. The sprite is only asked for when there is no copy yet.</summary>
-	private Texture2D Copy(UiMedal medal, Func<Sprite> source)
-	{
-		if (_copies.TryGetValue(medal, out Texture2D done) && done != null)
-		{
-			return done;
-		}
-
-		if (_failed)
-		{
-			return null;
-		}
-
-		Sprite sprite = source();
-
-		if (sprite == null)
-		{
-			return null;
-		}
-
-		Texture2D copy = Cut(sprite);
-
-		if (copy == null)
-		{
-			return null;
-		}
-
-		Recolor(medal, copy);
-
-		_copies[medal] = copy;
-
-		return copy;
-	}
-
-	private static void Recolor(UiMedal medal, Texture2D copy)
-	{
-		switch (medal)
-		{
-			case UiMedal.Supercoin:
-				Paint(copy, Color.HudStyle.Skip.Free);
-				break;
-			case UiMedal.SpentSupercoin:
-				Paint(copy, _spent);
-				break;
-		}
-	}
-
-	private Texture2D Cut(Sprite sprite)
-	{
-		try
-		{
-			return Blit(sprite);
-		}
-		catch (Exception e)
-		{
-			_failed = true;
-			Logger.LogWarning($"MedalArt: The medals stay dots: {e.Message}");
-
-			return null;
-		}
 	}
 
 	/// <summary>
@@ -231,5 +169,67 @@ public class MedalArt : IDisposable
 
 		copy.SetPixels32(pixels);
 		copy.Apply();
+	}
+
+	private static void Recolor(UiMedal medal, Texture2D copy)
+	{
+		switch (medal)
+		{
+			case UiMedal.Supercoin:
+				Paint(copy, Color.HudStyle.Skip.Free);
+				break;
+			case UiMedal.SpentSupercoin:
+				Paint(copy, _spent);
+				break;
+		}
+	}
+
+	/// <summary>The copy made earlier, or a new one. The sprite is only asked for when there is no copy yet.</summary>
+	private Texture2D Copy(UiMedal medal, Func<Sprite> source)
+	{
+		if (_copies.TryGetValue(medal, out Texture2D done) && done != null)
+		{
+			return done;
+		}
+
+		if (_failed)
+		{
+			return null;
+		}
+
+		Sprite sprite = source();
+
+		if (sprite == null)
+		{
+			return null;
+		}
+
+		Texture2D copy = Cut(sprite);
+
+		if (copy == null)
+		{
+			return null;
+		}
+
+		Recolor(medal, copy);
+
+		_copies[medal] = copy;
+
+		return copy;
+	}
+
+	private Texture2D Cut(Sprite sprite)
+	{
+		try
+		{
+			return Blit(sprite);
+		}
+		catch (Exception e)
+		{
+			_failed = true;
+			Logger.LogWarning($"MedalArt: The medals stay dots: {e.Message}");
+
+			return null;
+		}
 	}
 }

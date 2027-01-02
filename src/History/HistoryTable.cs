@@ -53,30 +53,23 @@ public static class HistoryTable
 		DrawMedals(gui, Cell(row, 2), record, medals);
 		UiText.Right(gui, record.Levels, Color.Style.Text.Default, Cell(row, 3), gui.Style.Layout.TextSize);
 		UiText.Right(gui, record.Driven, Color.Style.Text.Default, Cell(row, 4), gui.Style.Layout.TextSize);
-		TrophyStrip.Draw(gui, new ImRect(inner.X, inner.Y + gui.GetRowHeight() * _trophyRows * 0.2f, inner.W,
-			gui.GetRowHeight() * _trophyRows * 0.8f), record.Trophies);
+		TrophyStrip.Draw(
+			gui,
+			new ImRect(
+				inner.X,
+				inner.Y + gui.GetRowHeight() * _trophyRows * 0.2f,
+				inner.W,
+				gui.GetRowHeight() * _trophyRows * 0.8f
+			),
+			record.Trophies
+		);
 
 		return clicked;
 	}
 
-	/// <summary>The author medals, the gold medals and the penalties, each as its picture and a number.</summary>
-	private static void DrawMedals(ImGui gui, ImRect cell, HistoryRow record, MedalArt medals)
+	private static ImRect Cell(ImRect row, int column)
 	{
-		ImRect author = UiWidgets.Column(gui, cell, 0, 3);
-		ImRect gold = UiWidgets.Column(gui, cell, 1, 3);
-		ImRect skull = UiWidgets.Column(gui, cell, 2, 3);
-		float icon = cell.H * 0.8f;
-
-		UiWidgets.Medal(gui, new ImRect(author.X, author.Y, icon, author.H), medals.Author,
-			Color.Zeepkist.Medal.AuthorText);
-		Count(gui, author, icon, record.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
-
-		UiWidgets.Medal(gui, new ImRect(gold.X, gold.Y, icon, gold.H), medals.Gold, Color.Zeepkist.Medal.Gold);
-		Count(gui, gold, icon, record.GoldMedals, Color.Zeepkist.Medal.Gold);
-
-		UiIcons.Draw(gui, new ImRect(skull.X, skull.Y + (skull.H - icon) * 0.5f, icon, icon), UiIcon.Skull,
-			record.Penalties == 0 ? Color.Style.Text.Muted : Color.Style.Skip.Penalty);
-		Count(gui, skull, icon, record.Penalties, Color.Style.Skip.Penalty);
+		return UiWidgets.Cell(row, _weights, column);
 	}
 
 	/// <summary>The number beside a picture. A zero is drawn muted, so the runs that earned something stand out.</summary>
@@ -88,16 +81,34 @@ public static class HistoryTable
 		UiText.Left(gui, UiNumbers.Text(count), count == 0 ? Color.Style.Text.Muted : colour, text);
 	}
 
+	/// <summary>The author medals, the gold medals and the penalties, each as its picture and a number.</summary>
+	private static void DrawMedals(ImGui gui, ImRect cell, HistoryRow record, MedalArt medals)
+	{
+		ImRect author = UiWidgets.Column(gui, cell, 0, 3);
+		ImRect gold = UiWidgets.Column(gui, cell, 1, 3);
+		ImRect skull = UiWidgets.Column(gui, cell, 2, 3);
+		float icon = cell.H * 0.8f;
+
+		UiWidgets.Medal(gui, new ImRect(author.X, author.Y, icon, author.H), medals.Author, Color.Zeepkist.Medal.AuthorText);
+		Count(gui, author, icon, record.AuthorMedals, Color.Zeepkist.Medal.AuthorText);
+
+		UiWidgets.Medal(gui, new ImRect(gold.X, gold.Y, icon, gold.H), medals.Gold, Color.Zeepkist.Medal.Gold);
+		Count(gui, gold, icon, record.GoldMedals, Color.Zeepkist.Medal.Gold);
+
+		UiIcons.Draw(
+			gui,
+			new ImRect(skull.X, skull.Y + (skull.H - icon) * 0.5f, icon, icon),
+			UiIcon.Skull,
+			record.Penalties == 0 ? Color.Style.Text.Muted : Color.Style.Skip.Penalty
+		);
+		Count(gui, skull, icon, record.Penalties, Color.Style.Skip.Penalty);
+	}
+
 	/// <summary>The tile with room left and right, so the text does not touch its edges.</summary>
 	private static ImRect Inner(ImGui gui, ImRect tile)
 	{
 		float pad = gui.Style.Layout.Spacing * 1.5f;
 
 		return new ImRect(tile.X + pad, tile.Y, tile.W - pad * 2f, tile.H);
-	}
-
-	private static ImRect Cell(ImRect row, int column)
-	{
-		return UiWidgets.Cell(row, _weights, column);
 	}
 }

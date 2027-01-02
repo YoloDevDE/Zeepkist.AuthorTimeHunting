@@ -55,7 +55,7 @@ public class DuelView
 			PlaysOn = duel.PlaysOn,
 			ClosesIn = duel.ClosesIn,
 			IsLobbyHidden = duel.IsBefore && duel.IsLobbyHidden,
-			LobbyStatus = duel.IsBefore ? DuelLobbyView.StatusOf(duel) : null
+			LobbyStatus = duel.IsBefore ? DuelLobbyView.StatusOf(duel) : null,
 		};
 	}
 }

@@ -21,26 +21,26 @@ public class RunSettings
 	public static readonly HuntMedal[] Ladder =
 	[
 		HuntMedal.WorldRecord, HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver,
-		HuntMedal.Bronze, HuntMedal.AnyTime
+		HuntMedal.Bronze, HuntMedal.AnyTime,
 	];
 
 	/// <summary>
 	///     The medals a level can be unbeaten on, in the order of a rule code's number: only add at the end. GTR works
 	///     apex and expert out from the world record, so that is never slower than them.
 	/// </summary>
-	public static readonly HuntMedal[] UnbeatenMedals =
-		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
+	public static readonly HuntMedal[] UnbeatenMedals = [HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
 
 	/// <summary>
 	///     The medals a level can be beaten on, in the order of a rule code's number: only add at the end. Not the world
 	///     record, which every level with a record has.
 	/// </summary>
 	public static readonly HuntMedal[] BeatenMedals =
-		[HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
+	[
+		HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze,
+	];
 
 	/// <summary>The medals every level has a time for, in the order of a rule code's number: only add at the end.</summary>
-	public static readonly HuntMedal[] PenaltyMedals =
-		[HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
+	public static readonly HuntMedal[] PenaltyMedals = [HuntMedal.Author, HuntMedal.Gold, HuntMedal.Silver, HuntMedal.Bronze];
 
 	/// <summary>What the first places among a level's medals score on the fixed point table. Every place after scores 1.</summary>
 	private static readonly int[] _fixedPoints = [10, 8, 6, 5, 4, 3, 2];
@@ -251,19 +251,14 @@ public class RunSettings
 
 	/// <summary>Whether a level can be without the goal. In a pool of beaten or unbeaten medals each has a world record.</summary>
 	public bool MayLackRecord =>
-		HuntsRecord && !(RandomPlaylist && Goal == HuntMedal.WorldRecord
-		                                && Pool is LevelPool.Unbeaten or LevelPool.Beaten);
+		HuntsRecord && !(RandomPlaylist && Goal == HuntMedal.WorldRecord && Pool is LevelPool.Unbeaten or LevelPool.Beaten);
 
 	/// <summary>Whether a level without the goal is left out. A pool of levels without records has no other ones.</summary>
 	public bool LeavesOutUnrecorded =>
 		WithoutRecord == WithoutRecord.SkipLevel && MayLackRecord && !(RandomPlaylist && Pool == LevelPool.NoRecords);
 
-	/// <summary>The record medal every level of the pool has, or null when none is asked for.</summary>
-	private HuntMedal? NeededRecord => LeavesOutUnrecorded ? Goal : null;
-
 	/// <summary>Whether any finish takes a level nobody has a record on: it sets the world record the hunt is after.</summary>
-	public bool AnyTimeSetsRecord =>
-		WithoutRecord == WithoutRecord.AnyTime && Goal == HuntMedal.WorldRecord && MayLackRecord;
+	public bool AnyTimeSetsRecord => WithoutRecord == WithoutRecord.AnyTime && Goal == HuntMedal.WorldRecord && MayLackRecord;
 
 	/// <summary>Whether every level has a medal of its own as its target, drawn from its times. Never in multiplayer.</summary>
 	public bool HuntsRandomTargets => !Multiplayer && RandomTargets;
@@ -330,18 +325,81 @@ public class RunSettings
 
 	public string SkipLabel => LabelOf(SkipMedal);
 
-	/// <summary>
-	///     What the place, counted from 0, scores among <paramref name="medalists" /> medals on a level: the fixed
-	///     table, or as many points for the first as there are medals.
-	/// </summary>
-	public int PointsFor(int place, int medalists)
-	{
-		if (Points == PointTable.ByCount)
-		{
-			return medalists - place;
-		}
+	/// <summary>The record medal every level of the pool has, or null when none is asked for.</summary>
+	private HuntMedal? NeededRecord => LeavesOutUnrecorded ? Goal : null;
 
-		return place < _fixedPoints.Length ? _fixedPoints[place] : 1;
+	/// <summary>GTR works these out from the records on a level, so a level without records has none of them.</summary>
+	public static bool IsRecordMedal(HuntMedal medal)
+	{
+		return medal is HuntMedal.WorldRecord or HuntMedal.Apex or HuntMedal.Expert;
+	}
+
+	/// <summary>A medal as the race timer labels it, next to a time: "AT", "WR".</summary>
+	public static string LabelOf(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "WR",
+			HuntMedal.Apex => "APEX",
+			HuntMedal.Expert => "EXP",
+			HuntMedal.Author => "AT",
+			HuntMedal.Silver => "S",
+			HuntMedal.Bronze => "B",
+			HuntMedal.AnyTime => "ANY",
+			_ => "G",
+		};
+	}
+
+	public static int LadderIndex(HuntMedal medal)
+	{
+		return Array.IndexOf(Ladder, medal);
+	}
+
+	/// <summary>A medal in a word or two, for headings and rows: "Author Time", "World Record".</summary>
+	public static string NameOf(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "World Record",
+			HuntMedal.Apex => "Apex",
+			HuntMedal.Expert => "Expert",
+			HuntMedal.Author => "Author Time",
+			HuntMedal.Silver => "Silver",
+			HuntMedal.Bronze => "Bronze",
+			HuntMedal.AnyTime => "Any Time",
+			_ => "Gold",
+		};
+	}
+
+	/// <summary>
+	///     What a medal takes on this level. Only the level pool knows the world record and the medals past the author;
+	///     a medal it does not know is 0.
+	/// </summary>
+	public static double TimeOf(HuntMedal medal, LevelScriptableObject level, LevelItem drawn)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => drawn?.WorldRecordTime ?? 0f,
+			HuntMedal.Apex => drawn?.ApexTime ?? 0f,
+			HuntMedal.Expert => drawn?.ExpertTime ?? 0f,
+			HuntMedal.Author => level.TimeAuthor,
+			HuntMedal.Silver => level.TimeSilver,
+			HuntMedal.Bronze => level.TimeBronze,
+			HuntMedal.AnyTime => TimeFormatter.NoLimit,
+			_ => level.TimeGold,
+		};
+	}
+
+	/// <summary>A level's attempts so far: "2 of 3" under a limit, else "2".</summary>
+	public string AttemptsText(int attempts)
+	{
+		return AttemptLimit > 0 ? $"{attempts} of {AttemptLimit}" : attempts.ToString();
+	}
+
+	/// <summary>The Autoskip the hunt plays by: the player's own, but always at once in a duel.</summary>
+	public AutoskipMode AutoskipFor(AutoskipMode chosen)
+	{
+		return Duel ? AutoskipMode.OnSuccess : chosen;
 	}
 
 	public RunSettings Copy()
@@ -350,6 +408,14 @@ public class RunSettings
 		copy.Playlist = [.. Playlist];
 
 		return copy;
+	}
+
+	/// <summary>Whether both rules draw their random levels from the same pool, so a level drawn under one fits the other.</summary>
+	public bool DrawsLike(RunSettings other)
+	{
+		return LeastRecords == other.LeastRecords && MostRecords == other.MostRecords &&
+		       LeastAuthorSeconds == other.LeastAuthorSeconds && MostAuthorSeconds == other.MostAuthorSeconds &&
+		       NeedsRecordTimes == other.NeedsRecordTimes && NeededRecord == other.NeededRecord;
 	}
 
 	/// <summary>
@@ -375,6 +441,18 @@ public class RunSettings
 		return copy;
 	}
 
+	/// <summary>What <paramref name="medal" /> takes on the level in this hunt: any time for a world record nobody has set yet.</summary>
+	public double HuntTimeOf(HuntMedal medal, LevelScriptableObject level, LevelItem drawn)
+	{
+		return IsOpenRecord(medal, drawn) ? TimeFormatter.NoLimit : TimeOf(medal, level, drawn);
+	}
+
+	/// <summary>The same for a level that has not loaded yet, 0 when nobody knows.</summary>
+	public float HuntTimeOf(HuntMedal medal, LevelItem drawn)
+	{
+		return IsOpenRecord(medal, drawn) ? (float)TimeFormatter.NoLimit : drawn?.TimeOf(medal) ?? 0f;
+	}
+
 	/// <summary>
 	///     The rules as they are on one level: a hunt for random targets gets the level's own there, always the same one.
 	///     <paramref name="drawn" /> is what the level pool knows of the level, or null.
@@ -382,24 +460,6 @@ public class RunSettings
 	public RunSettings On(string levelUid, LevelItem drawn)
 	{
 		return HuntsRandomTargets ? WithGoal(RandomGoal(levelUid ?? "", drawn)) : this;
-	}
-
-	/// <summary>Hunts another medal. The time gain follows it, unless it was on another one.</summary>
-	public void SetGoal(HuntMedal goal)
-	{
-		BonusMedal = BonusMedal == Goal ? goal : BonusMedal;
-		Goal = goal;
-	}
-
-	/// <summary>A copy that hunts one medal on every level, as <see cref="SetGoal" /> does.</summary>
-	public RunSettings WithGoal(HuntMedal goal)
-	{
-		RunSettings copy = Copy();
-
-		copy.RandomTargets = false;
-		copy.SetGoal(goal);
-
-		return copy;
 	}
 
 	/// <summary>
@@ -418,7 +478,7 @@ public class RunSettings
 			PenaltyExtra.MedalTime => medalSeconds * 1000d,
 			PenaltyExtra.TimeLeft => Math.Max(0d, leftMs) * PenaltyPercent / 100d,
 			PenaltyExtra.TimePassed => passedMs * PenaltyPercent / 100d,
-			_ => 0d
+			_ => 0d,
 		};
 
 		return PenaltyTimeMs + (int)Math.Round(extraMs / 1000d) * 1000;
@@ -433,25 +493,17 @@ public class RunSettings
 	}
 
 	/// <summary>
-	///     What <see cref="SkipMedal" /> takes on the level. Where GTR has none, like an apex on a level with few records,
-	///     the next slower medal stands in.
+	///     What the place, counted from 0, scores among <paramref name="medalists" /> medals on a level: the fixed
+	///     table, or as many points for the first as there are medals.
 	/// </summary>
-	public double SkipTimeOf(LevelScriptableObject level, LevelItem drawn)
+	public int PointsFor(int place, int medalists)
 	{
-		return Ladder.Skip(LadderIndex(SkipMedal)).Select(medal => TimeOf(medal, level, drawn))
-			.FirstOrDefault(time => time > 0d);
-	}
+		if (Points == PointTable.ByCount)
+		{
+			return medalists - place;
+		}
 
-	/// <summary>What <paramref name="medal" /> takes on the level in this hunt: any time for a world record nobody has set yet.</summary>
-	public double HuntTimeOf(HuntMedal medal, LevelScriptableObject level, LevelItem drawn)
-	{
-		return IsOpenRecord(medal, drawn) ? TimeFormatter.NoLimit : TimeOf(medal, level, drawn);
-	}
-
-	/// <summary>The same for a level that has not loaded yet, 0 when nobody knows.</summary>
-	public float HuntTimeOf(HuntMedal medal, LevelItem drawn)
-	{
-		return IsOpenRecord(medal, drawn) ? (float)TimeFormatter.NoLimit : drawn?.TimeOf(medal) ?? 0f;
+		return place < _fixedPoints.Length ? _fixedPoints[place] : 1;
 	}
 
 	/// <summary>Whether a run on these settings plays by the same rules as one on <paramref name="other" />.</summary>
@@ -460,21 +512,39 @@ public class RunSettings
 		return RuleCode.Of(this) == RuleCode.Of(other);
 	}
 
-	/// <summary>Whether both rules draw their random levels from the same pool, so a level drawn under one fits the other.</summary>
-	public bool DrawsLike(RunSettings other)
+	/// <summary>Hunts another medal. The time gain follows it, unless it was on another one.</summary>
+	public void SetGoal(HuntMedal goal)
 	{
-		return LeastRecords == other.LeastRecords && MostRecords == other.MostRecords
-		                                          && LeastAuthorSeconds == other.LeastAuthorSeconds
-		                                          && MostAuthorSeconds == other.MostAuthorSeconds
-		                                          && NeedsRecordTimes == other.NeedsRecordTimes
-		                                          && NeededRecord == other.NeededRecord;
+		BonusMedal = BonusMedal == Goal ? goal : BonusMedal;
+		Goal = goal;
+	}
+
+	/// <summary>
+	///     What <see cref="SkipMedal" /> takes on the level. Where GTR has none, like an apex on a level with few records,
+	///     the next slower medal stands in.
+	/// </summary>
+	public double SkipTimeOf(LevelScriptableObject level, LevelItem drawn)
+	{
+		return Ladder.Skip(LadderIndex(SkipMedal)).Select(medal => TimeOf(medal, level, drawn)).FirstOrDefault(time => time > 0d);
+	}
+
+	/// <summary>A copy that hunts one medal on every level, as <see cref="SetGoal" /> does.</summary>
+	public RunSettings WithGoal(HuntMedal goal)
+	{
+		RunSettings copy = Copy();
+
+		copy.RandomTargets = false;
+		copy.SetGoal(goal);
+
+		return copy;
 	}
 
 	/// <summary>One of the medals the level has a time for. Its UID picks it, so asking twice gives the same.</summary>
 	private static HuntMedal RandomGoal(string levelUid, LevelItem drawn)
 	{
 		List<HuntMedal> medals = Ladder.Where(medal => medal != HuntMedal.AnyTime)
-			.Where(medal => !IsRecordMedal(medal) || drawn?.TimeOf(medal) > 0f).ToList();
+			.Where(medal => !IsRecordMedal(medal) || drawn?.TimeOf(medal) > 0f)
+			.ToList();
 
 		return medals[levelUid.Sum(letter => letter) % medals.Count];
 	}
@@ -482,81 +552,7 @@ public class RunSettings
 	/// <summary>Whether any finish on the level sets the world record. Not when GTR could not be asked for its records.</summary>
 	private bool IsOpenRecord(HuntMedal medal, LevelItem drawn)
 	{
-		return AnyTimeSetsRecord && medal == HuntMedal.WorldRecord && drawn != null && drawn.RecordsKnown
-		       && drawn.WorldRecordTime <= 0f;
-	}
-
-	/// <summary>The Autoskip the hunt plays by: the player's own, but always at once in a duel.</summary>
-	public AutoskipMode AutoskipFor(AutoskipMode chosen)
-	{
-		return Duel ? AutoskipMode.OnSuccess : chosen;
-	}
-
-	/// <summary>A level's attempts so far: "2 of 3" under a limit, else "2".</summary>
-	public string AttemptsText(int attempts)
-	{
-		return AttemptLimit > 0 ? $"{attempts} of {AttemptLimit}" : attempts.ToString();
-	}
-
-	/// <summary>GTR works these out from the records on a level, so a level without records has none of them.</summary>
-	public static bool IsRecordMedal(HuntMedal medal)
-	{
-		return medal is HuntMedal.WorldRecord or HuntMedal.Apex or HuntMedal.Expert;
-	}
-
-	public static int LadderIndex(HuntMedal medal)
-	{
-		return Array.IndexOf(Ladder, medal);
-	}
-
-	/// <summary>A medal in a word or two, for headings and rows: "Author Time", "World Record".</summary>
-	public static string NameOf(HuntMedal medal)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => "World Record",
-			HuntMedal.Apex => "Apex",
-			HuntMedal.Expert => "Expert",
-			HuntMedal.Author => "Author Time",
-			HuntMedal.Silver => "Silver",
-			HuntMedal.Bronze => "Bronze",
-			HuntMedal.AnyTime => "Any Time",
-			_ => "Gold"
-		};
-	}
-
-	/// <summary>A medal as the race timer labels it, next to a time: "AT", "WR".</summary>
-	public static string LabelOf(HuntMedal medal)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => "WR",
-			HuntMedal.Apex => "APEX",
-			HuntMedal.Expert => "EXP",
-			HuntMedal.Author => "AT",
-			HuntMedal.Silver => "S",
-			HuntMedal.Bronze => "B",
-			HuntMedal.AnyTime => "ANY",
-			_ => "G"
-		};
-	}
-
-	/// <summary>
-	///     What a medal takes on this level. Only the level pool knows the world record and the medals past the author;
-	///     a medal it does not know is 0.
-	/// </summary>
-	public static double TimeOf(HuntMedal medal, LevelScriptableObject level, LevelItem drawn)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => drawn?.WorldRecordTime ?? 0f,
-			HuntMedal.Apex => drawn?.ApexTime ?? 0f,
-			HuntMedal.Expert => drawn?.ExpertTime ?? 0f,
-			HuntMedal.Author => level.TimeAuthor,
-			HuntMedal.Silver => level.TimeSilver,
-			HuntMedal.Bronze => level.TimeBronze,
-			HuntMedal.AnyTime => TimeFormatter.NoLimit,
-			_ => level.TimeGold
-		};
+		return AnyTimeSetsRecord && medal == HuntMedal.WorldRecord && drawn != null && drawn.RecordsKnown &&
+		       drawn.WorldRecordTime <= 0f;
 	}
 }

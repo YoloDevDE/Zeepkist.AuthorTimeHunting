@@ -14,10 +14,20 @@ public class HudWindow
 
 	public const int LowestPriority = 5;
 
-	public HudWindow(string name, ConfigEntry<HudLayout> layout, ConfigEntry<HudVertical> vertical,
-		ConfigEntry<HudHorizontal> horizontal, ConfigEntry<int> offsetX, ConfigEntry<int> offsetY,
-		ConfigEntry<int> scale, ConfigEntry<int> font, ConfigEntry<int> opacity, ConfigEntry<int> priority,
-		ConfigEntry<int> width, ConfigEntry<int> height)
+	public HudWindow(
+		string name,
+		ConfigEntry<HudLayout> layout,
+		ConfigEntry<HudVertical> vertical,
+		ConfigEntry<HudHorizontal> horizontal,
+		ConfigEntry<int> offsetX,
+		ConfigEntry<int> offsetY,
+		ConfigEntry<int> scale,
+		ConfigEntry<int> font,
+		ConfigEntry<int> opacity,
+		ConfigEntry<int> priority,
+		ConfigEntry<int> width,
+		ConfigEntry<int> height
+	)
 	{
 		Name = name;
 		Layout = layout;
@@ -76,17 +86,6 @@ public class HudWindow
 		}
 	}
 
-	/// <summary>Whether the window reads right to left: as <paramref name="mode" /> says, or on Auto while it stands on the left.</summary>
-	public bool Mirrored(ConfigEntry<MirrorMode> mode)
-	{
-		return mode.Value switch
-		{
-			MirrorMode.On => true,
-			MirrorMode.Off => false,
-			_ => RunBarPlacement.Column(Layout.Value, Horizontal.Value) == HudHorizontal.Left
-		};
-	}
-
 	/// <summary>Whether the window reads bottom to top: as <paramref name="mode" /> says, or on Auto while it stands at the bottom.</summary>
 	public bool Flipped(ConfigEntry<MirrorMode> mode)
 	{
@@ -94,7 +93,18 @@ public class HudWindow
 		{
 			MirrorMode.On => true,
 			MirrorMode.Off => false,
-			_ => RunBarPlacement.Row(Layout.Value, Vertical.Value) == HudVertical.Bottom
+			_ => RunBarPlacement.Row(Layout.Value, Vertical.Value) == HudVertical.Bottom,
+		};
+	}
+
+	/// <summary>Whether the window reads right to left: as <paramref name="mode" /> says, or on Auto while it stands on the left.</summary>
+	public bool Mirrored(ConfigEntry<MirrorMode> mode)
+	{
+		return mode.Value switch
+		{
+			MirrorMode.On => true,
+			MirrorMode.Off => false,
+			_ => RunBarPlacement.Column(Layout.Value, Horizontal.Value) == HudHorizontal.Left,
 		};
 	}
 }

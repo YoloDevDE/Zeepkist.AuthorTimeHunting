@@ -32,21 +32,6 @@ public static class AttemptList
 
 	private const float _gapSize = 0.9f;
 
-	/// <summary>
-	///     The attempts one after the other: each in the color of its medal, one without a finish in gray, the one being driven in
-	///     the color of the player's time. Under a limit every attempt has the same share, else its time is its width.
-	/// </summary>
-	public static void DrawBar(ImGui gui, ImRect rect, AthCtx ctx)
-	{
-		UiWidgets.Timeline(gui, rect, Segments(ctx), 0f);
-	}
-
-	/// <summary>How tall the list is, 0 without an attempt to show.</summary>
-	public static float Height(ImGui gui, AthCtx ctx)
-	{
-		return Past(ctx).Count * gui.GetRowHeight();
-	}
-
 	/// <summary>The list in <paramref name="visible" />, cut off at its edge while it slides in or out.</summary>
 	public static void Draw(ImGui gui, ImRect visible, AthCtx ctx)
 	{
@@ -72,6 +57,43 @@ public static class AttemptList
 		}
 	}
 
+	/// <summary>
+	///     The attempts one after the other: each in the color of its medal, one without a finish in gray, the one being driven in
+	///     the color of the player's time. Under a limit every attempt has the same share, else its time is its width.
+	/// </summary>
+	public static void DrawBar(ImGui gui, ImRect rect, AthCtx ctx)
+	{
+		UiWidgets.Timeline(gui, rect, Segments(ctx), 0f);
+	}
+
+	/// <summary>How tall the list is, 0 without an attempt to show.</summary>
+	public static float Height(ImGui gui, AthCtx ctx)
+	{
+		return Past(ctx).Count * gui.GetRowHeight();
+	}
+
+	private static Color32 BarColor(AthCtx ctx, LevelAttempt attempt)
+	{
+		Level level = ctx.CurrentLevel;
+
+		if (!attempt.IsOver && attempt == level.Attempts.Last())
+		{
+			return Color.Style.Text.Yours;
+		}
+
+		if (attempt.Time < 0f)
+		{
+			return Color.Style.Action.Off;
+		}
+
+		return level.MedalFor(attempt.Time) switch
+		{
+			LevelStatus.Target => MedalColours.Filled(ctx.LevelRules.Goal),
+			LevelStatus.Second => MedalColours.Filled(ctx.LevelRules.SkipMedal),
+			_ => Color.Style.Text.Default,
+		};
+	}
+
 	/// <summary>"3   00:41.020   +0.912", or "2   Crashed   CP 1". The one that just ended stands out.</summary>
 	private static void DrawRow(ImGui gui, ImRect row, AthCtx ctx, LevelAttempt attempt)
 	{
@@ -86,14 +108,24 @@ public static class AttemptList
 			gui.Canvas.Rect(row, Color.Style.Surface.Track, row.H * 0.2f);
 		}
 
-		UiText.Centre(gui, UiNumbers.Text(attempt.Number), last ? Color.Style.Attempt.Number : Color.Style.Text.Muted, number,
-			size);
+		UiText.Centre(
+			gui,
+			UiNumbers.Text(attempt.Number),
+			last ? Color.Style.Attempt.Number : Color.Style.Text.Muted,
+			number,
+			size
+		);
 
 		if (attempt.Time < 0f)
 		{
 			UiText.Left(gui, attempt.Crashed ? "Crashed" : "Respawned", Color.Style.Text.Muted, words);
-			UiText.Right(gui, attempt.Checkpoints == 0 ? "" : $"CP {attempt.Checkpoints}", Color.Style.Text.Muted, words,
-				size * _gapSize);
+			UiText.Right(
+				gui,
+				attempt.Checkpoints == 0 ? "" : $"CP {attempt.Checkpoints}",
+				Color.Style.Text.Muted,
+				words,
+				size * _gapSize
+			);
 			return;
 		}
 
@@ -101,20 +133,14 @@ public static class AttemptList
 		double gap = attempt.Time - level.TargetTime;
 
 		UiText.Digits(gui, TimeFormatter.FormatTime(attempt.Time), TimeColor(ctx, medal), words, size, false);
-		UiText.Digits(gui, TimeFormatter.FormatDelta(gap),
+		UiText.Digits(
+			gui,
+			TimeFormatter.FormatDelta(gap),
 			medal == LevelStatus.Target ? Color.Style.Split.Good : Color.Style.Split.Bad,
-			words, size * _gapSize, true);
-	}
-
-	/// <summary>The medal the time takes, else the color of the player's times.</summary>
-	private static Color32 TimeColor(AthCtx ctx, LevelStatus medal)
-	{
-		return medal switch
-		{
-			LevelStatus.Target => MedalColours.Of(ctx.LevelRules.Goal),
-			LevelStatus.Second => MedalColours.Of(ctx.LevelRules.SkipMedal),
-			_ => Color.Style.Text.Yours
-		};
+			words,
+			size * _gapSize,
+			true
+		);
 	}
 
 	/// <summary>The newest attempts that are over, the last one first. The one being driven is on the Stopwatch.</summary>
@@ -139,28 +165,21 @@ public static class AttemptList
 		int limit = ctx.LevelRules.AttemptLimit;
 
 		return level.Attempts.Select(attempt => new TimelineSegment(
-			limit > 0 ? 1f / limit : (float)(attempt.Seconds / whole), BarColor(ctx, attempt))).ToList();
+					limit > 0 ? 1f / limit : (float)(attempt.Seconds / whole),
+					BarColor(ctx, attempt)
+				)
+			)
+			.ToList();
 	}
 
-	private static Color32 BarColor(AthCtx ctx, LevelAttempt attempt)
+	/// <summary>The medal the time takes, else the color of the player's times.</summary>
+	private static Color32 TimeColor(AthCtx ctx, LevelStatus medal)
 	{
-		Level level = ctx.CurrentLevel;
-
-		if (!attempt.IsOver && attempt == level.Attempts.Last())
+		return medal switch
 		{
-			return Color.Style.Text.Yours;
-		}
-
-		if (attempt.Time < 0f)
-		{
-			return Color.Style.Action.Off;
-		}
-
-		return level.MedalFor(attempt.Time) switch
-		{
-			LevelStatus.Target => MedalColours.Filled(ctx.LevelRules.Goal),
-			LevelStatus.Second => MedalColours.Filled(ctx.LevelRules.SkipMedal),
-			_ => Color.Style.Text.Default
+			LevelStatus.Target => MedalColours.Of(ctx.LevelRules.Goal),
+			LevelStatus.Second => MedalColours.Of(ctx.LevelRules.SkipMedal),
+			_ => Color.Style.Text.Yours,
 		};
 	}
 }

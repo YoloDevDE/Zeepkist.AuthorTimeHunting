@@ -37,6 +37,14 @@ public class HudElements(List<HudElement> elements) : IZeepGUIDrawer
 	/// <summary>Whether the hunt is on the HUD, which a pause takes off. What needs no hunt of your own stays.</summary>
 	public bool Visible { get; set; } = true;
 
+	/// <summary>A hunt starts, so the elements fade in once. After that they come and go at once.</summary>
+	public void FadeIn()
+	{
+		_fade.Restart();
+		_failed = false;
+		elements.ForEach(element => element.Retry());
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -57,12 +65,33 @@ public class HudElements(List<HudElement> elements) : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>A hunt starts, so the elements fade in once. After that they come and go at once.</summary>
-	public void FadeIn()
+	/// <summary>Every element is measured before the first is placed, since those in the same place make room for each other.</summary>
+	private static void DrawAll(ImGui gui, List<HudElement> shown, RunHudView view, AthCtx ctx)
 	{
-		_fade.Restart();
-		_failed = false;
-		elements.ForEach(element => element.Retry());
+		List<Vector2> sizes = [.. shown.Select(element => element.Measure(gui, ctx))];
+		List<ImRect?> docks = [.. shown.Select((element, index) => element.Dock(gui, sizes[index]))];
+		List<(HudWindow Window, Vector2 Size)> stack =
+		[
+			(Plugin.Instance.MyConfig.RunBarWindow, Plugin.Instance.Services.RunOverlay.Footprint),
+			.. shown.Select((element, index) => (element.Window, docks[index] == null ? sizes[index] : Vector2.zero)),
+		];
+
+		for (int index = 0; index < shown.Count; index++)
+		{
+			ImRect rect = docks[index] ?? OnScreen(gui, HudStack.Place(gui, stack, index + 1, HudElement.Spacing(gui)));
+
+			shown[index].Draw(gui, rect, view, ctx);
+		}
+	}
+
+	/// <summary>Moved back in where its offsets would take it off the screen.</summary>
+	private static ImRect OnScreen(ImGui gui, ImRect rect)
+	{
+		ImRect screen = gui.Canvas.SafeScreenRect;
+		float x = Mathf.Clamp(rect.X, screen.Left, Mathf.Max(screen.Left, screen.Right - rect.W));
+		float y = Mathf.Clamp(rect.Y, Mathf.Min(screen.Bottom, screen.Top - rect.H), screen.Top - rect.H);
+
+		return new ImRect(x, y, rect.W, rect.H);
 	}
 
 	private void Draw(ImGui gui)
@@ -106,34 +135,5 @@ public class HudElements(List<HudElement> elements) : IZeepGUIDrawer
 		}
 
 		Plugin.Instance.Services.AdjustUi.Raise();
-	}
-
-	/// <summary>Every element is measured before the first is placed, since those in the same place make room for each other.</summary>
-	private static void DrawAll(ImGui gui, List<HudElement> shown, RunHudView view, AthCtx ctx)
-	{
-		List<Vector2> sizes = [.. shown.Select(element => element.Measure(gui, ctx))];
-		List<ImRect?> docks = [.. shown.Select((element, index) => element.Dock(gui, sizes[index]))];
-		List<(HudWindow Window, Vector2 Size)> stack =
-		[
-			(Plugin.Instance.MyConfig.RunBarWindow, Plugin.Instance.Services.RunOverlay.Footprint),
-			.. shown.Select((element, index) => (element.Window, docks[index] == null ? sizes[index] : Vector2.zero))
-		];
-
-		for (int index = 0; index < shown.Count; index++)
-		{
-			ImRect rect = docks[index] ?? OnScreen(gui, HudStack.Place(gui, stack, index + 1, HudElement.Spacing(gui)));
-
-			shown[index].Draw(gui, rect, view, ctx);
-		}
-	}
-
-	/// <summary>Moved back in where its offsets would take it off the screen.</summary>
-	private static ImRect OnScreen(ImGui gui, ImRect rect)
-	{
-		ImRect screen = gui.Canvas.SafeScreenRect;
-		float x = Mathf.Clamp(rect.X, screen.Left, Mathf.Max(screen.Left, screen.Right - rect.W));
-		float y = Mathf.Clamp(rect.Y, Mathf.Min(screen.Bottom, screen.Top - rect.H), screen.Top - rect.H);
-
-		return new ImRect(x, y, rect.W, rect.H);
 	}
 }

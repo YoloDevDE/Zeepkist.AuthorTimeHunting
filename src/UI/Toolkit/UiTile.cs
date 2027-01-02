@@ -30,9 +30,14 @@ public static class UiTile
 
 	private const float _valueSize = 0.8f;
 
+	/// <summary>A back tinted in a color, for a banner.</summary>
+	public static void Back(ImGui gui, ImRect rect, Color32 accent, float tint, float radius)
+	{
+		gui.Canvas.Rect(rect, new Color32(accent.r, accent.g, accent.b, (byte)(255 * tint)), radius);
+	}
+
 	/// <summary><paramref name="hop" /> is 0 at rest and 1 at the top of a hop: the symbol grows and the tile lights up.</summary>
-	public static void Draw(ImGui gui, ImRect tile, string label, string value, Color32 accent, Action<ImRect> symbol,
-		float hop)
+	public static void Draw(ImGui gui, ImRect tile, string label, string value, Color32 accent, Action<ImRect> symbol, float hop)
 	{
 		float pad = tile.H * _pad;
 		float side = tile.H - pad * 2f;
@@ -46,12 +51,6 @@ public static class UiTile
 		symbol(Hopped(badge, side * _symbolShare, hop));
 		UiText.Draw(gui, label.ToUpperInvariant(), Color.Style.Text.Muted, top, top.H * _labelSize, 0f);
 		UiText.Draw(gui, value, Color.Style.Text.Strong, bottom, bottom.H * _valueSize, 0f);
-	}
-
-	/// <summary>A back tinted in a color, for a banner.</summary>
-	public static void Back(ImGui gui, ImRect rect, Color32 accent, float tint, float radius)
-	{
-		gui.Canvas.Rect(rect, new Color32(accent.r, accent.g, accent.b, (byte)(255 * tint)), radius);
 	}
 
 	/// <summary>A symbol's square in the middle of <paramref name="room" />, grown by its hop.</summary>

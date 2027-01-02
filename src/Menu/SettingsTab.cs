@@ -6,5 +6,5 @@ public enum SettingsTab
 	General,
 	Sound,
 	Hotkeys,
-	Developer
+	Developer,
 }

@@ -7,5 +7,5 @@ public enum PickTab
 
 	Levels,
 
-	Rules
+	Rules,
 }

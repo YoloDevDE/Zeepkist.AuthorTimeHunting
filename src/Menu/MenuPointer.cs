@@ -35,23 +35,6 @@ public class MenuPointer : IDisposable
 		Object.Destroy(_behaviour.gameObject);
 	}
 
-	private void Tick()
-	{
-		if (PlayerManager.Instance == null)
-		{
-			return;
-		}
-
-		if (!_services.KeepsPauseMenuShut && !_services.AdjustUi.Visible)
-		{
-			Release();
-			return;
-		}
-
-		_asked = true;
-		PlayerManager.Instance.cursorManager.SetCursorEnabled(true);
-	}
-
 	/// <summary>Back in the race the pointer goes again. In any menu of the game it stays.</summary>
 	private void Release()
 	{
@@ -68,5 +51,22 @@ public class MenuPointer : IDisposable
 		}
 
 		PlayerManager.Instance.cursorManager.SetCursorEnabled(false);
+	}
+
+	private void Tick()
+	{
+		if (PlayerManager.Instance == null)
+		{
+			return;
+		}
+
+		if (!_services.KeepsPauseMenuShut && !_services.AdjustUi.Visible)
+		{
+			Release();
+			return;
+		}
+
+		_asked = true;
+		PlayerManager.Instance.cursorManager.SetCursorEnabled(true);
 	}
 }

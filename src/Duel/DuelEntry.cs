@@ -61,7 +61,7 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 				DuelActivity.InMenu => "In a menu",
 				DuelActivity.Paused => "Paused",
 				DuelActivity.Done => "Done",
-				_ => "Loading"
+				_ => "Loading",
 			};
 		}
 	}
@@ -82,7 +82,7 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 				DuelActivity.InMenu => UiIcon.Gear,
 				DuelActivity.Paused => UiIcon.Pause,
 				DuelActivity.Done => UiIcon.Check,
-				_ => UiIcon.Hourglass
+				_ => UiIcon.Hourglass,
 			};
 		}
 	}
@@ -101,7 +101,7 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 				DuelActivity.Driving => Color.Style.Status.Positive,
 				DuelActivity.Finished or DuelActivity.Done => Color.Style.Status.Good,
 				DuelActivity.InMenu or DuelActivity.Paused => Color.Style.Clock.Paused,
-				_ => Color.Style.Text.Muted
+				_ => Color.Style.Text.Muted,
 			};
 		}
 	}
@@ -122,16 +122,39 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 	public string Clock => $"{TimeFormatter.FormatDuration(Score.SpentMs)} played";
 
 	/// <summary>What the player has left to lose.</summary>
-	public string Lives => Score.Lives switch
-	{
-		null => "Skips are free",
-		0 => "No lives left",
-		1 => "Last life",
-		_ => $"{Score.Lives} lives left"
-	};
+	public string Lives =>
+		Score.Lives switch
+		{
+			null => "Skips are free",
+			0 => "No lives left",
+			1 => "Last life",
+			_ => $"{Score.Lives} lives left",
+		};
 
-	public List<HuntCard> Cards =>
-		(Score.Cards ?? "").Split(' ').Select(HuntCards.Of).Where(card => card != null).ToList();
+	public List<HuntCard> Cards => (Score.Cards ?? "").Split(' ').Select(HuntCards.Of).Where(card => card != null).ToList();
+
+	/// <summary>"3 / 5", or "3" when no number of medals ends the duel.</summary>
+	public string CountOf(RunSettings rules)
+	{
+		return rules.EndTargets > 0 ? $"{Score.Targets} / {rules.EndTargets}" : UiNumbers.Text(Score.Targets);
+	}
+
+	/// <summary>How much more time they have left, "+00:24", or how much less they have used without a clock. Empty for no lead.</summary>
+	public string LeadOn(RunSettings rules)
+	{
+		if (LeadMs < _leastLeadMs)
+		{
+			return "";
+		}
+
+		return $"{(rules.Timed ? "+" : "-")}{Clocked(LeadMs)}";
+	}
+
+	/// <summary>The time left, or the time played without a clock.</summary>
+	public string TimeOn(RunSettings rules)
+	{
+		return Clocked(rules.Timed ? Mathf.Max(0, rules.DurationMs - Score.SpentMs) : Score.SpentMs);
+	}
 
 	/// <summary>
 	///     Their clock so far, like on the Hunt Bar: one stretch for every level in the color of how it went, the one being
@@ -147,32 +170,12 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 		return segments;
 	}
 
-	/// <summary>"3 / 5", or "3" when no number of medals ends the duel.</summary>
-	public string CountOf(RunSettings rules)
+	/// <summary>Whole seconds, "08:48": the other player's clock only comes in once a second.</summary>
+	private static string Clocked(int milliseconds)
 	{
-		return rules.EndTargets > 0 ? $"{Score.Targets} / {rules.EndTargets}" : UiNumbers.Text(Score.Targets);
-	}
+		int seconds = milliseconds / 1000;
 
-	/// <summary>The time left, or the time played without a clock.</summary>
-	public string TimeOn(RunSettings rules)
-	{
-		return Clocked(rules.Timed ? Mathf.Max(0, rules.DurationMs - Score.SpentMs) : Score.SpentMs);
-	}
-
-	/// <summary>How much more time they have left, "+00:24", or how much less they have used without a clock. Empty for no lead.</summary>
-	public string LeadOn(RunSettings rules)
-	{
-		if (LeadMs < _leastLeadMs)
-		{
-			return "";
-		}
-
-		return $"{(rules.Timed ? "+" : "-")}{Clocked(LeadMs)}";
-	}
-
-	private static TimelineSegment Segment(int milliseconds, int budgetMs, Color32 color)
-	{
-		return new TimelineSegment(Mathf.Clamp01((float)milliseconds / budgetMs), color);
+		return $"{seconds / 60:D2}:{seconds % 60:D2}";
 	}
 
 	private static Color32 ColorOf(SkipKind kind, RunSettings rules)
@@ -183,15 +186,12 @@ public class DuelEntry(string name, Color32 color, DuelScore score, bool own, bo
 			SkipKind.Gold => MedalColours.Filled(rules.SkipMedal),
 			SkipKind.FreeSkip => Color.Style.Skip.Free,
 			SkipKind.Life or SkipKind.Penalty => Color.Style.Skip.Penalty,
-			_ => Color.Style.Text.Muted
+			_ => Color.Style.Text.Muted,
 		};
 	}
 
-	/// <summary>Whole seconds, "08:48": the other player's clock only comes in once a second.</summary>
-	private static string Clocked(int milliseconds)
+	private static TimelineSegment Segment(int milliseconds, int budgetMs, Color32 color)
 	{
-		int seconds = milliseconds / 1000;
-
-		return $"{seconds / 60:D2}:{seconds % 60:D2}";
+		return new TimelineSegment(Mathf.Clamp01((float)milliseconds / budgetMs), color);
 	}
 }

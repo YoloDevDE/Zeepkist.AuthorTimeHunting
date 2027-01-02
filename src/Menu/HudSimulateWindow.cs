@@ -40,19 +40,18 @@ public class HudSimulateWindow : IZeepGUIDrawer
 
 	/// <summary>The tiers Preview Recap shows. Mythic stays out, so it stays a surprise.</summary>
 	private static readonly TrophyTier[] _tiers =
-		[TrophyTier.Common, TrophyTier.Uncommon, TrophyTier.Rare, TrophyTier.Epic, TrophyTier.Legendary];
+	[
+		TrophyTier.Common, TrophyTier.Uncommon, TrophyTier.Rare, TrophyTier.Epic, TrophyTier.Legendary,
+	];
 
 	private static readonly (HudSimulation Simulation, UiIcon Icon, string Label)[] _deck =
 	[
-		(HudSimulation.HalfTime, UiIcon.Flag, "Half Time"),
-		(HudSimulation.LowTime, UiIcon.Hourglass, "Low Time"),
+		(HudSimulation.HalfTime, UiIcon.Flag, "Half Time"), (HudSimulation.LowTime, UiIcon.Hourglass, "Low Time"),
 		(HudSimulation.SkipEndsRun, UiIcon.Warning, "Skip Ends Hunt"),
 		(HudSimulation.LastMinute, UiIcon.Stopwatch, "Last Minute"),
-		(HudSimulation.LastTenSeconds, UiIcon.Alarm, "Last 10 Seconds"),
-		(HudSimulation.Overtime, UiIcon.Fire, "Overtime"),
-		(HudSimulation.Break, UiIcon.Pause, "Break"),
-		(HudSimulation.GoldTaken, UiIcon.Award, "Gold Taken"),
-		(HudSimulation.AuthorTaken, UiIcon.Trophy, "Author Taken")
+		(HudSimulation.LastTenSeconds, UiIcon.Alarm, "Last 10 Seconds"), (HudSimulation.Overtime, UiIcon.Fire, "Overtime"),
+		(HudSimulation.Break, UiIcon.Pause, "Break"), (HudSimulation.GoldTaken, UiIcon.Award, "Gold Taken"),
+		(HudSimulation.AuthorTaken, UiIcon.Trophy, "Author Taken"),
 	];
 
 	/// <summary>How tall the content came out last frame; the window is sized to it.</summary>
@@ -73,9 +72,14 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		{
 			ModServices services = Plugin.Instance.Services;
 
-			return Shown && services.AdjustUi.Edits && !services.Recap.Visible
-			       && !services.LevelSummary.Visible;
+			return Shown && services.AdjustUi.Edits && !services.Recap.Visible && !services.LevelSummary.Visible;
 		}
+	}
+
+	/// <summary>Whether <paramref name="pointer" /> is on the window.</summary>
+	public bool Covers(Vector2 pointer)
+	{
+		return Showing && _rect.Contains(pointer);
 	}
 
 	public void OnZeepGUI(ImGui gui)
@@ -97,84 +101,6 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Whether <paramref name="pointer" /> is on the window.</summary>
-	public bool Covers(Vector2 pointer)
-	{
-		return Showing && _rect.Contains(pointer);
-	}
-
-	/// <summary>The simulation with <paramref name="flip" /> switched; a clock warning switched on drops the others.</summary>
-	private static HudSimulation Toggled(HudSimulation simulated, HudSimulation flip)
-	{
-		if (simulated.HasFlag(flip))
-		{
-			return simulated & ~flip;
-		}
-
-		if ((flip & AdjustUiRun.ClockWarnings) == 0)
-		{
-			return simulated | flip;
-		}
-
-		return (simulated & ~AdjustUiRun.ClockWarnings) | flip;
-	}
-
-	/// <summary>
-	///     The window without a scroll bar: one coming and going would change the width the content is laid out in,
-	///     and with it the height, every frame.
-	/// </summary>
-	private void DrawWithoutBar(ImGui gui)
-	{
-		float bar = gui.Style.Scroll.Size;
-
-		gui.Style.Scroll.Size = 0f;
-
-		try
-		{
-			Draw(gui);
-		}
-		finally
-		{
-			gui.Style.Scroll.Size = bar;
-		}
-	}
-
-	private void Draw(ImGui gui)
-	{
-		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
-		float height = UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows);
-		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height,
-			ImWindowAnchor.MiddleRight);
-		bool open = true;
-		ImStyleWindow style = UiWindow.Translucent(gui);
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
-
-		_rect = rect;
-		gui.Style.Window = style;
-
-		if (!began)
-		{
-			return;
-		}
-
-		try
-		{
-			_contentHeight = UiBlock.Draw(gui, UiMetrics.ColumnWidth(gui),
-				() => DrawDeck(gui, Plugin.Instance.Services.AdjustUi.Sample));
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
-
-		if (open)
-		{
-			return;
-		}
-
-		Shown = false;
-	}
-
 	/// <summary>
 	///     The start lights once, then each state of the hunt on and off, lit while it is on, each with the sound a
 	///     hunt plays for it. Under them the recap and the Level Summary to look at.
@@ -184,8 +110,14 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		float height = UiMetrics.ButtonHeight(gui) * _deckButtons;
 		ImRect row = UiMetrics.CardRow(gui, height);
 
-		if (UiWidgets.IconTile(gui, UiWidgets.CardColumn(gui, row, 0, _deckColumns), UiIcon.Stopwatch, "Start Lights",
-			    Color.Style.Action.Skip, true))
+		if (UiWidgets.IconTile(
+			    gui,
+			    UiWidgets.CardColumn(gui, row, 0, _deckColumns),
+			    UiIcon.Stopwatch,
+			    "Start Lights",
+			    Color.Style.Action.Skip,
+			    true
+		    ))
 		{
 			sample.SimulateStartLights();
 		}
@@ -208,14 +140,26 @@ public class HudSimulateWindow : IZeepGUIDrawer
 	/// <summary>The recap and the Level Summary, two wide tiles in a color of their own: they show, not simulate.</summary>
 	private static void DrawPreviews(ImGui gui, ImRect row, AdjustUiRun sample)
 	{
-		if (UiWidgets.IconTile(gui, UiWidgets.CardColumn(gui, row, 0, 2), UiIcon.Trophy, "Preview Recap",
-			    Color.Style.Action.Restart, true))
+		if (UiWidgets.IconTile(
+			    gui,
+			    UiWidgets.CardColumn(gui, row, 0, 2),
+			    UiIcon.Trophy,
+			    "Preview Recap",
+			    Color.Style.Action.Restart,
+			    true
+		    ))
 		{
 			Plugin.Instance.Services.Recap.Show(null, SampleRecap.Of(_tiers), true);
 		}
 
-		if (!UiWidgets.IconTile(gui, UiWidgets.CardColumn(gui, row, 1, 2), UiIcon.Layers, "Preview Level Summary",
-			    Color.Style.Action.Restart, true))
+		if (!UiWidgets.IconTile(
+			    gui,
+			    UiWidgets.CardColumn(gui, row, 1, 2),
+			    UiIcon.Layers,
+			    "Preview Level Summary",
+			    Color.Style.Action.Restart,
+			    true
+		    ))
 		{
 			return;
 		}
@@ -223,8 +167,12 @@ public class HudSimulateWindow : IZeepGUIDrawer
 		Plugin.Instance.Services.LevelSummary.Show(sample);
 	}
 
-	private static void DrawSimulation(ImGui gui, ImRect rect, AdjustUiRun sample,
-		(HudSimulation Simulation, UiIcon Icon, string Label) button)
+	private static void DrawSimulation(
+		ImGui gui,
+		ImRect rect,
+		AdjustUiRun sample,
+		(HudSimulation Simulation, UiIcon Icon, string Label) button
+	)
 	{
 		bool on = sample.Simulated.HasFlag(button.Simulation);
 		Color32 accent = on ? Color.Style.Action.Resume : Color.Style.Action.Off;
@@ -236,5 +184,79 @@ public class HudSimulateWindow : IZeepGUIDrawer
 
 		sample.Simulate(Toggled(sample.Simulated, button.Simulation), Plugin.Instance.Services.Sounds);
 		RunHudView.Clear();
+	}
+
+	/// <summary>The simulation with <paramref name="flip" /> switched; a clock warning switched on drops the others.</summary>
+	private static HudSimulation Toggled(HudSimulation simulated, HudSimulation flip)
+	{
+		if (simulated.HasFlag(flip))
+		{
+			return simulated & ~flip;
+		}
+
+		if ((flip & AdjustUiRun.ClockWarnings) == 0)
+		{
+			return simulated | flip;
+		}
+
+		return (simulated & ~AdjustUiRun.ClockWarnings) | flip;
+	}
+
+	private void Draw(ImGui gui)
+	{
+		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
+		float height = UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows);
+		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height, ImWindowAnchor.MiddleRight);
+		bool open = true;
+		ImStyleWindow style = UiWindow.Translucent(gui);
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
+
+		_rect = rect;
+		gui.Style.Window = style;
+
+		if (!began)
+		{
+			return;
+		}
+
+		try
+		{
+			_contentHeight = UiBlock.Draw(
+				gui,
+				UiMetrics.ColumnWidth(gui),
+				() => DrawDeck(gui, Plugin.Instance.Services.AdjustUi.Sample)
+			);
+		}
+		finally
+		{
+			gui.EndWindow();
+		}
+
+		if (open)
+		{
+			return;
+		}
+
+		Shown = false;
+	}
+
+	/// <summary>
+	///     The window without a scroll bar: one coming and going would change the width the content is laid out in,
+	///     and with it the height, every frame.
+	/// </summary>
+	private void DrawWithoutBar(ImGui gui)
+	{
+		float bar = gui.Style.Scroll.Size;
+
+		gui.Style.Scroll.Size = 0f;
+
+		try
+		{
+			Draw(gui);
+		}
+		finally
+		{
+			gui.Style.Scroll.Size = bar;
+		}
 	}
 }

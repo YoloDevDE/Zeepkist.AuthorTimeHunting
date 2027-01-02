@@ -236,10 +236,16 @@ public class RunHudView
 
 	public bool TargetOwned { get; private set; }
 
-
 	public Color32 SkipCostColour { get; private set; }
 
 	public RunWarning Warning { get; private set; }
+
+	public static void Clear()
+	{
+		_frame = -1;
+		_run = null;
+		_view = null;
+	}
 
 	public static RunHudView ForFrame(IHuntRun run)
 	{
@@ -255,13 +261,6 @@ public class RunHudView
 		return _view;
 	}
 
-	public static void Clear()
-	{
-		_frame = -1;
-		_run = null;
-		_view = null;
-	}
-
 	public static RunHudView From(AthController run)
 	{
 		AthCtx ctx = run.Ctx;
@@ -269,8 +268,15 @@ public class RunHudView
 
 		if (level == null)
 		{
-			return Waiting(ctx, run.RuleCode, ctx.GetHudTime(), ctx.GetBudget(),
-				ctx.Settings.Timed || ctx.CountsLevelDown, true, ctx.FreeSkipsLeft);
+			return Waiting(
+				ctx,
+				run.RuleCode,
+				ctx.GetHudTime(),
+				ctx.GetBudget(),
+				ctx.Settings.Timed || ctx.CountsLevelDown,
+				true,
+				ctx.FreeSkipsLeft
+			);
 		}
 
 		bool paused = ctx.IsPaused;
@@ -326,7 +332,7 @@ public class RunHudView
 			Released = ReleasedOf(run, level),
 			ReleasedAgo = ReleasedAgoOf(run, level),
 			SkipOwned = level.SecondAcquired,
-			TargetOwned = level.TargetAcquired
+			TargetOwned = level.TargetAcquired,
 		};
 
 		view.GainOnSkip(ctx, level);
@@ -355,8 +361,7 @@ public class RunHudView
 
 		if (level == null)
 		{
-			return Waiting(ctx, message.RuleCode, clock, 0d, !message.CountsUp, controls,
-				FreeSkipsOf(ctx, message));
+			return Waiting(ctx, message.RuleCode, clock, 0d, !message.CountsUp, controls, FreeSkipsOf(ctx, message));
 		}
 
 		TimeSpan? snipe = watch.Snipe;
@@ -401,41 +406,12 @@ public class RunHudView
 			Goal = ctx.Settings.Goal,
 			SkipMedal = ctx.Settings.SkipMedal,
 			SkipOwned = level.SecondAcquired,
-			TargetOwned = level.TargetAcquired || level.TakenByTeam
+			TargetOwned = level.TargetAcquired || level.TakenByTeam,
 		};
 
 		view.CountClosing(ctx);
 
 		return view;
-	}
-
-	/// <summary>The time spent on the level, and how much there is if it is limited: "02:10 of 05:00".</summary>
-	private static string LevelTimeOf(AthCtx ctx, Level level)
-	{
-		string spent = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds);
-		int minutes = ctx.LevelRules.LevelLimitMinutes;
-
-		return minutes == 0 ? spent : $"{spent} of {TimeFormatter.FormatDuration(minutes * _minuteMs)}";
-	}
-
-	/// <summary>The lives left, with <paramref name="unsettled" /> lost ones held back, or null in a hunt without lives.</summary>
-	private static int? LivesOf(AthCtx ctx, int unsettled)
-	{
-		return ctx.Settings.LifeCount == 0 ? null : ctx.LivesLeft + unsettled;
-	}
-
-	private static string ReleasedOf(AthController run, Level level)
-	{
-		DateTime? created = run.Drawn(level.LevelUid)?.CreatedAt;
-
-		return created?.ToString("yyyy-MM-dd");
-	}
-
-	private static string ReleasedAgoOf(AthController run, Level level)
-	{
-		DateTime? created = run.Drawn(level.LevelUid)?.CreatedAt;
-
-		return created == null ? null : TimeFormatter.Ago(created.Value);
 	}
 
 	/// <summary>
@@ -470,7 +446,7 @@ public class RunHudView
 			SkipTime = _placeholder,
 			SkipName = "Gold",
 			Goal = HuntMedal.Author,
-			SkipMedal = HuntMedal.Gold
+			SkipMedal = HuntMedal.Gold,
 		};
 	}
 
@@ -501,161 +477,33 @@ public class RunHudView
 		return view;
 	}
 
-	/// <summary>A break stops the clock and a medal taken is owned.</summary>
-	private void Simulate(HudSimulation simulated)
+	private static void Add(List<TimelineSegment> segments, double budget, double milliseconds, Color32 colour)
 	{
-		Paused = simulated.HasFlag(HudSimulation.Break);
-		Running = Running && !Paused;
-		TargetOwned = simulated.HasFlag(HudSimulation.AuthorTaken);
-		SkipOwned = TargetOwned || simulated.HasFlag(HudSimulation.GoldTaken);
+		if (milliseconds <= 0d)
+		{
+			return;
+		}
+
+		segments.Add(new TimelineSegment(Mathf.Clamp01((float)(milliseconds / budget)), colour));
 	}
 
 	/// <summary>
-	///     The clock warns the way a hunt's does at the time it shows: yellow once a skip would leave too little,
-	///     red once the next skip ends the run, then the last ten seconds. Overtime counts down its own time. A
-	///     break dims it. An open snipe window has a clock of its own beside the hunt's.
+	///     A penalty sits where it was taken, so the levels after it never slide over it. The level being driven keeps
+	///     its time and shows no penalty until the Level Summary has counted it in.
 	/// </summary>
-	private void SimulateClock(HudSimulation simulated, int clockMs, int penaltyMs)
+	private static void AddLevel(List<TimelineSegment> segments, AthCtx ctx, double budget, Level level, Color32 liveColour)
 	{
-		if (simulated.HasFlag(HudSimulation.Snipe))
-		{
-			Warning = clockMs <= _finalSeconds * 1000d ? RunWarning.FinalSeconds : RunWarning.Snipe;
-			SnipeLeft = CommunityMessage.Short(TimeSpan.FromMilliseconds(clockMs));
-			return;
-		}
+		bool current = ReferenceEquals(level, ctx.CurrentLevel) && !ctx.IsOver;
+		double played = level.LevelBroken && !current ? 0d : level.GetPlayDuration().TotalMilliseconds;
 
-		if (simulated.HasFlag(HudSimulation.Overtime))
-		{
-			Overtime = true;
-			CountsOvertime = true;
-			Warn(RunWarning.Overtime, clockMs, Color.Style.Clock.Overtime);
-			EndRunOnSkip();
-			return;
-		}
+		Add(segments, budget, played, SegmentColour(level, ctx.CurrentLevel, liveColour, ctx.Settings.SkipMedal));
 
-		Color32 dimmed = Paused ? Color.Style.Text.Muted : Color.Style.Clock.Running;
-
-		Warn(RunWarning.None, clockMs, dimmed);
-
-		if (clockMs <= penaltyMs)
-		{
-			RunWarning warning = clockMs <= _finalSeconds * 1000d ? RunWarning.FinalSeconds : RunWarning.EndsRun;
-
-			Warn(warning, clockMs, Paused ? dimmed : Color.Style.Clock.Critical);
-			EndRunOnSkip();
-			return;
-		}
-
-		if (clockMs > 2 * penaltyMs)
+		if (level.Status != LevelStatus.Failed || current)
 		{
 			return;
 		}
 
-		Warn(RunWarning.ShortTime, clockMs, Paused ? dimmed : Color.Style.Clock.Low);
-	}
-
-	private void Warn(RunWarning warning, int timeLeftMs, Color32 colour)
-	{
-		Warning = warning;
-		TimeLeft = TimeFormatter.FormatDuration(timeLeftMs);
-		TimeColour = colour;
-	}
-
-	/// <summary>The level's time gain in place of "Free", once it is earned and the clock's cap left at least a second of it.</summary>
-	private void GainOnSkip(AthCtx ctx, Level level)
-	{
-		bool costs = NextSkipKind is SkipKind.Penalty or SkipKind.EndsRun or SkipKind.Life;
-
-		if (costs || !ctx.Settings.Timed || level.TimeBonusMs < _secondMs)
-		{
-			return;
-		}
-
-		TimeSpan gain = TimeSpan.FromMilliseconds(level.TimeBonusMs);
-
-		GainsTime = true;
-		NextSkip = $"+{(int)gain.TotalMinutes:D2}:{gain.Seconds:D2}";
-		SkipCostColour = Color.Style.Status.Positive;
-	}
-
-	/// <summary>A hunt that is over shows when its recap comes, and then when it closes by itself in place of its clock.</summary>
-	private void CountClosing(AthCtx ctx)
-	{
-		AwaitsRecap = ctx.AwaitsRecap;
-		RecapIn = ctx.RecapIn;
-
-		if (ctx.ClosesIn == null)
-		{
-			return;
-		}
-
-		int left = Math.Max(0, (int)Math.Ceiling(ctx.ClosesIn.Value.TotalSeconds));
-
-		Closes = true;
-		Timed = true;
-		TimeLeft = $"{left / 60:00}:{left % 60:00}";
-	}
-
-	private void EndRunOnSkip()
-	{
-		NextSkipKind = SkipKind.EndsRun;
-		NextSkip = NextSkipLabel(SkipKind.EndsRun, 0, false);
-		SkipCostColour = Color.Style.Skip.EndsHunt;
-	}
-
-	/// <summary>The free skips the lobby has left, or null in a hunt that never had any.</summary>
-	private static int? FreeSkipsOf(AthCtx ctx, CommunityMessage message)
-	{
-		return ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
-	}
-
-	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
-	private static RunHudView Waiting(AthCtx ctx, string ruleCode, TimeSpan clock, double budget, bool timed,
-		bool controls, int? freeSkips)
-	{
-		return new RunHudView
-		{
-			RuleCode = ruleCode,
-			Controls = controls,
-			PauseAllowed = ctx.LevelRules.PauseAllowed,
-			Timed = timed,
-			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
-			TimeColour = Color.Style.Text.Muted,
-			LivesLeft = LivesOf(ctx, 0),
-			FreeSkips = freeSkips,
-			AllFreeSkips = ctx.Settings.FreeSkips,
-			Minute = MinuteOf(budget),
-			NextSkip = _placeholder,
-			SkipCostColour = Color.Style.Text.Muted,
-			Attempts = ctx.LevelRules.AttemptsText(0),
-			LevelDuration = _placeholder,
-			LevelName = _placeholder,
-			Author = _placeholder,
-			TargetTime = _placeholder,
-			TargetName = ctx.Settings.GoalName,
-			SkipTime = _placeholder,
-			SkipName = ctx.Settings.SkipName,
-			Goal = ctx.Settings.Goal,
-			SkipMedal = ctx.Settings.SkipMedal
-		};
-	}
-
-	/// <summary>
-	///     What the level being driven did to the clock, which the HUD holds back until the Level Summary has counted
-	///     it in. Once the run is over, nothing is held back.
-	/// </summary>
-	private static double Unsettled(AthCtx ctx, Level level)
-	{
-		return ctx.IsOver ? 0d : ctx.GetTimeChange(level);
-	}
-
-	/// <summary>
-	///     1 when the level being driven counts as <paramref name="status" />, which the HUD holds back until the Level
-	///     Summary has counted it in.
-	/// </summary>
-	private static int UnsettledCount(AthCtx ctx, Level level, LevelStatus status)
-	{
-		return !ctx.IsOver && level.Status == status ? 1 : 0;
+		Add(segments, budget, ctx.PenaltyOf(level), Color.Style.Skip.Penalty);
 	}
 
 	/// <summary>
@@ -677,168 +525,6 @@ public class RunHudView
 		}
 
 		return segments;
-	}
-
-	/// <summary>
-	///     A penalty sits where it was taken, so the levels after it never slide over it. The level being driven keeps
-	///     its time and shows no penalty until the Level Summary has counted it in.
-	/// </summary>
-	private static void AddLevel(List<TimelineSegment> segments, AthCtx ctx, double budget, Level level,
-		Color32 liveColour)
-	{
-		bool current = ReferenceEquals(level, ctx.CurrentLevel) && !ctx.IsOver;
-		double played = level.LevelBroken && !current ? 0d : level.GetPlayDuration().TotalMilliseconds;
-
-		Add(segments, budget, played, SegmentColour(level, ctx.CurrentLevel, liveColour, ctx.Settings.SkipMedal));
-
-		if (level.Status != LevelStatus.Failed || current)
-		{
-			return;
-		}
-
-		Add(segments, budget, ctx.PenaltyOf(level), Color.Style.Skip.Penalty);
-	}
-
-	private static float MinuteOf(double budget)
-	{
-		return budget <= 0d ? 0f : (float)(60000d / budget);
-	}
-
-	private static void Add(List<TimelineSegment> segments, double budget, double milliseconds, Color32 colour)
-	{
-		if (milliseconds <= 0d)
-		{
-			return;
-		}
-
-		segments.Add(new TimelineSegment(Mathf.Clamp01((float)(milliseconds / budget)), colour));
-	}
-
-	/// <summary>
-	///     What a level was worth, except for the one being driven - that one is still worth
-	///     whatever the clock says, so it carries the clock's own colour and reddens with it.
-	/// </summary>
-	private static Color32 SegmentColour(Level level, Level current, Color32 liveColour, HuntMedal skipMedal)
-	{
-		if (ReferenceEquals(level, current))
-		{
-			return liveColour;
-		}
-
-		return level.Status switch
-		{
-			LevelStatus.Target => MedalColours.Filled(level.Goal),
-			LevelStatus.Second => MedalColours.Filled(skipMedal),
-			LevelStatus.Free => Color.Style.Skip.Free,
-			LevelStatus.Failed => Color.Style.Skip.Penalty,
-			_ => Color.Style.Text.Muted
-		};
-	}
-
-	private static Color32 TimeLeftColour(AthCtx ctx, bool running)
-	{
-		if (ctx.IsOver)
-		{
-			return Color.Style.Clock.Critical;
-		}
-
-		if (ctx.OnFinalLevel)
-		{
-			return Color.Style.Clock.Overtime;
-		}
-
-		if (!running)
-		{
-			return Color.Style.Text.Muted;
-		}
-
-		if (ctx.IsTimeRunningLow || (ctx.CountsLevelDown && ctx.LevelClock.RunsLow))
-		{
-			return Color.Style.Clock.Critical;
-		}
-
-		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Clock.Low : Color.Style.Clock.Running;
-	}
-
-	/// <summary>How close the run is to its end, the first reason that holds. A run that is over warns of nothing.</summary>
-	private static RunWarning WarningOf(AthCtx ctx)
-	{
-		if (ctx.IsOver)
-		{
-			return RunWarning.None;
-		}
-
-		if (ctx.OnFinalLevel)
-		{
-			return RunWarning.Overtime;
-		}
-
-		if (ctx.IsInFinalSeconds)
-		{
-			return RunWarning.FinalSeconds;
-		}
-
-		if (ctx.IsTimeRunningLow)
-		{
-			return RunWarning.EndsRun;
-		}
-
-		return ctx.IsTimeAfterSkipRunningLow ? RunWarning.ShortTime : RunWarning.None;
-	}
-
-	/// <summary>Why skipping this level right now would cost what it does, the first reason that holds.</summary>
-	private static SkipKind NextSkipKindOf(AthCtx ctx)
-	{
-		if (ctx.OnFinalLevel || ctx.IsOver)
-		{
-			return SkipKind.EndsRun;
-		}
-
-		if (ctx.CurrentLevel.LeftBy != null)
-		{
-			return ctx.CurrentLevel.LeftBy.Value;
-		}
-
-		if (ctx.CurrentLevel.TargetAcquired)
-		{
-			return SkipKind.Author;
-		}
-
-		if (ctx.CurrentLevel.SecondAcquired)
-		{
-			return SkipKind.Gold;
-		}
-
-		if (ctx.NextSkipIsFree)
-		{
-			return SkipKind.FreeSkip;
-		}
-
-		if (ctx.IsTimeRunningLow || ctx.OnLastLife)
-		{
-			return SkipKind.EndsRun;
-		}
-
-		return ctx.Settings.SkipsCost ? SkipKind.Penalty : SkipKind.Life;
-	}
-
-	/// <summary>What the penalty took once the level was left by one, else what it would take now.</summary>
-	private static int PenaltyMsOf(Level level, int nextMs)
-	{
-		return level.LeftBy == SkipKind.Penalty && level.PenaltyMs >= 0 ? level.PenaltyMs : nextMs;
-	}
-
-	/// <summary>What skipping this level right now would do. Why it is free, the button shows as a picture.</summary>
-	private static string NextSkipLabel(SkipKind skip, int penaltyMs, bool over)
-	{
-		return skip switch
-		{
-			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(penaltyMs),
-			SkipKind.EndsRun => over ? "Hunt over" : "Ends hunt",
-			SkipKind.Life => "-1 Life",
-			SkipKind.Broken => "Broken",
-			_ => "Free"
-		};
 	}
 
 	/// <summary>The host's price for a skip, which ends the hunt once the penalty would empty the clock.</summary>
@@ -904,6 +590,122 @@ public class RunHudView
 		return final ? RunWarning.FinalSeconds : RunWarning.None;
 	}
 
+	/// <summary>The free skips the lobby has left, or null in a hunt that never had any.</summary>
+	private static int? FreeSkipsOf(AthCtx ctx, CommunityMessage message)
+	{
+		return ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
+	}
+
+	/// <summary>The time spent on the level, and how much there is if it is limited: "02:10 of 05:00".</summary>
+	private static string LevelTimeOf(AthCtx ctx, Level level)
+	{
+		string spent = TimeFormatter.FormatDuration((int)level.GetPlayDuration().TotalMilliseconds);
+		int minutes = ctx.LevelRules.LevelLimitMinutes;
+
+		return minutes == 0 ? spent : $"{spent} of {TimeFormatter.FormatDuration(minutes * _minuteMs)}";
+	}
+
+	/// <summary>The lives left, with <paramref name="unsettled" /> lost ones held back, or null in a hunt without lives.</summary>
+	private static int? LivesOf(AthCtx ctx, int unsettled)
+	{
+		return ctx.Settings.LifeCount == 0 ? null : ctx.LivesLeft + unsettled;
+	}
+
+	private static float MinuteOf(double budget)
+	{
+		return budget <= 0d ? 0f : (float)(60000d / budget);
+	}
+
+	/// <summary>Why skipping this level right now would cost what it does, the first reason that holds.</summary>
+	private static SkipKind NextSkipKindOf(AthCtx ctx)
+	{
+		if (ctx.OnFinalLevel || ctx.IsOver)
+		{
+			return SkipKind.EndsRun;
+		}
+
+		if (ctx.CurrentLevel.LeftBy != null)
+		{
+			return ctx.CurrentLevel.LeftBy.Value;
+		}
+
+		if (ctx.CurrentLevel.TargetAcquired)
+		{
+			return SkipKind.Author;
+		}
+
+		if (ctx.CurrentLevel.SecondAcquired)
+		{
+			return SkipKind.Gold;
+		}
+
+		if (ctx.NextSkipIsFree)
+		{
+			return SkipKind.FreeSkip;
+		}
+
+		if (ctx.IsTimeRunningLow || ctx.OnLastLife)
+		{
+			return SkipKind.EndsRun;
+		}
+
+		return ctx.Settings.SkipsCost ? SkipKind.Penalty : SkipKind.Life;
+	}
+
+	/// <summary>What skipping this level right now would do. Why it is free, the button shows as a picture.</summary>
+	private static string NextSkipLabel(SkipKind skip, int penaltyMs, bool over)
+	{
+		return skip switch
+		{
+			SkipKind.Penalty => "-" + TimeFormatter.FormatDuration(penaltyMs),
+			SkipKind.EndsRun => over ? "Hunt over" : "Ends hunt",
+			SkipKind.Life => "-1 Life",
+			SkipKind.Broken => "Broken",
+			_ => "Free",
+		};
+	}
+
+	/// <summary>What the penalty took once the level was left by one, else what it would take now.</summary>
+	private static int PenaltyMsOf(Level level, int nextMs)
+	{
+		return level.LeftBy == SkipKind.Penalty && level.PenaltyMs >= 0 ? level.PenaltyMs : nextMs;
+	}
+
+	private static string ReleasedAgoOf(AthController run, Level level)
+	{
+		DateTime? created = run.Drawn(level.LevelUid)?.CreatedAt;
+
+		return created == null ? null : TimeFormatter.Ago(created.Value);
+	}
+
+	private static string ReleasedOf(AthController run, Level level)
+	{
+		DateTime? created = run.Drawn(level.LevelUid)?.CreatedAt;
+
+		return created?.ToString("yyyy-MM-dd");
+	}
+
+	/// <summary>
+	///     What a level was worth, except for the one being driven - that one is still worth
+	///     whatever the clock says, so it carries the clock's own colour and reddens with it.
+	/// </summary>
+	private static Color32 SegmentColour(Level level, Level current, Color32 liveColour, HuntMedal skipMedal)
+	{
+		if (ReferenceEquals(level, current))
+		{
+			return liveColour;
+		}
+
+		return level.Status switch
+		{
+			LevelStatus.Target => MedalColours.Filled(level.Goal),
+			LevelStatus.Second => MedalColours.Filled(skipMedal),
+			LevelStatus.Free => Color.Style.Skip.Free,
+			LevelStatus.Failed => Color.Style.Skip.Penalty,
+			_ => Color.Style.Text.Muted,
+		};
+	}
+
 	private static Color32 SkipTypeColour(SkipKind skip, HuntMedal goal, HuntMedal skipMedal)
 	{
 		return skip switch
@@ -913,7 +715,216 @@ public class RunHudView
 			SkipKind.FreeSkip => Color.Style.Skip.Free,
 			SkipKind.EndsRun => Color.Style.Skip.EndsHunt,
 			SkipKind.Broken => Color.Style.Skip.Broken,
-			_ => Color.Style.Skip.Penalty
+			_ => Color.Style.Skip.Penalty,
 		};
+	}
+
+	private static Color32 TimeLeftColour(AthCtx ctx, bool running)
+	{
+		if (ctx.IsOver)
+		{
+			return Color.Style.Clock.Critical;
+		}
+
+		if (ctx.OnFinalLevel)
+		{
+			return Color.Style.Clock.Overtime;
+		}
+
+		if (!running)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		if (ctx.IsTimeRunningLow || (ctx.CountsLevelDown && ctx.LevelClock.RunsLow))
+		{
+			return Color.Style.Clock.Critical;
+		}
+
+		return ctx.IsTimeAfterSkipRunningLow ? Color.Style.Clock.Low : Color.Style.Clock.Running;
+	}
+
+	/// <summary>
+	///     What the level being driven did to the clock, which the HUD holds back until the Level Summary has counted
+	///     it in. Once the run is over, nothing is held back.
+	/// </summary>
+	private static double Unsettled(AthCtx ctx, Level level)
+	{
+		return ctx.IsOver ? 0d : ctx.GetTimeChange(level);
+	}
+
+	/// <summary>
+	///     1 when the level being driven counts as <paramref name="status" />, which the HUD holds back until the Level
+	///     Summary has counted it in.
+	/// </summary>
+	private static int UnsettledCount(AthCtx ctx, Level level, LevelStatus status)
+	{
+		return !ctx.IsOver && level.Status == status ? 1 : 0;
+	}
+
+	/// <summary>The hunt before its first level: the whole clock left, nothing won, nothing to skip.</summary>
+	private static RunHudView Waiting(
+		AthCtx ctx,
+		string ruleCode,
+		TimeSpan clock,
+		double budget,
+		bool timed,
+		bool controls,
+		int? freeSkips
+	)
+	{
+		return new RunHudView
+		{
+			RuleCode = ruleCode,
+			Controls = controls,
+			PauseAllowed = ctx.LevelRules.PauseAllowed,
+			Timed = timed,
+			TimeLeft = TimeFormatter.FormatDuration((int)Math.Max(0d, clock.TotalMilliseconds)),
+			TimeColour = Color.Style.Text.Muted,
+			LivesLeft = LivesOf(ctx, 0),
+			FreeSkips = freeSkips,
+			AllFreeSkips = ctx.Settings.FreeSkips,
+			Minute = MinuteOf(budget),
+			NextSkip = _placeholder,
+			SkipCostColour = Color.Style.Text.Muted,
+			Attempts = ctx.LevelRules.AttemptsText(0),
+			LevelDuration = _placeholder,
+			LevelName = _placeholder,
+			Author = _placeholder,
+			TargetTime = _placeholder,
+			TargetName = ctx.Settings.GoalName,
+			SkipTime = _placeholder,
+			SkipName = ctx.Settings.SkipName,
+			Goal = ctx.Settings.Goal,
+			SkipMedal = ctx.Settings.SkipMedal,
+		};
+	}
+
+	/// <summary>How close the run is to its end, the first reason that holds. A run that is over warns of nothing.</summary>
+	private static RunWarning WarningOf(AthCtx ctx)
+	{
+		if (ctx.IsOver)
+		{
+			return RunWarning.None;
+		}
+
+		if (ctx.OnFinalLevel)
+		{
+			return RunWarning.Overtime;
+		}
+
+		if (ctx.IsInFinalSeconds)
+		{
+			return RunWarning.FinalSeconds;
+		}
+
+		if (ctx.IsTimeRunningLow)
+		{
+			return RunWarning.EndsRun;
+		}
+
+		return ctx.IsTimeAfterSkipRunningLow ? RunWarning.ShortTime : RunWarning.None;
+	}
+
+	/// <summary>A hunt that is over shows when its recap comes, and then when it closes by itself in place of its clock.</summary>
+	private void CountClosing(AthCtx ctx)
+	{
+		AwaitsRecap = ctx.AwaitsRecap;
+		RecapIn = ctx.RecapIn;
+
+		if (ctx.ClosesIn == null)
+		{
+			return;
+		}
+
+		int left = Math.Max(0, (int)Math.Ceiling(ctx.ClosesIn.Value.TotalSeconds));
+
+		Closes = true;
+		Timed = true;
+		TimeLeft = $"{left / 60:00}:{left % 60:00}";
+	}
+
+	private void EndRunOnSkip()
+	{
+		NextSkipKind = SkipKind.EndsRun;
+		NextSkip = NextSkipLabel(SkipKind.EndsRun, 0, false);
+		SkipCostColour = Color.Style.Skip.EndsHunt;
+	}
+
+	/// <summary>The level's time gain in place of "Free", once it is earned and the clock's cap left at least a second of it.</summary>
+	private void GainOnSkip(AthCtx ctx, Level level)
+	{
+		bool costs = NextSkipKind is SkipKind.Penalty or SkipKind.EndsRun or SkipKind.Life;
+
+		if (costs || !ctx.Settings.Timed || level.TimeBonusMs < _secondMs)
+		{
+			return;
+		}
+
+		TimeSpan gain = TimeSpan.FromMilliseconds(level.TimeBonusMs);
+
+		GainsTime = true;
+		NextSkip = $"+{(int)gain.TotalMinutes:D2}:{gain.Seconds:D2}";
+		SkipCostColour = Color.Style.Status.Positive;
+	}
+
+	/// <summary>A break stops the clock and a medal taken is owned.</summary>
+	private void Simulate(HudSimulation simulated)
+	{
+		Paused = simulated.HasFlag(HudSimulation.Break);
+		Running = Running && !Paused;
+		TargetOwned = simulated.HasFlag(HudSimulation.AuthorTaken);
+		SkipOwned = TargetOwned || simulated.HasFlag(HudSimulation.GoldTaken);
+	}
+
+	/// <summary>
+	///     The clock warns the way a hunt's does at the time it shows: yellow once a skip would leave too little,
+	///     red once the next skip ends the run, then the last ten seconds. Overtime counts down its own time. A
+	///     break dims it. An open snipe window has a clock of its own beside the hunt's.
+	/// </summary>
+	private void SimulateClock(HudSimulation simulated, int clockMs, int penaltyMs)
+	{
+		if (simulated.HasFlag(HudSimulation.Snipe))
+		{
+			Warning = clockMs <= _finalSeconds * 1000d ? RunWarning.FinalSeconds : RunWarning.Snipe;
+			SnipeLeft = CommunityMessage.Short(TimeSpan.FromMilliseconds(clockMs));
+			return;
+		}
+
+		if (simulated.HasFlag(HudSimulation.Overtime))
+		{
+			Overtime = true;
+			CountsOvertime = true;
+			Warn(RunWarning.Overtime, clockMs, Color.Style.Clock.Overtime);
+			EndRunOnSkip();
+			return;
+		}
+
+		Color32 dimmed = Paused ? Color.Style.Text.Muted : Color.Style.Clock.Running;
+
+		Warn(RunWarning.None, clockMs, dimmed);
+
+		if (clockMs <= penaltyMs)
+		{
+			RunWarning warning = clockMs <= _finalSeconds * 1000d ? RunWarning.FinalSeconds : RunWarning.EndsRun;
+
+			Warn(warning, clockMs, Paused ? dimmed : Color.Style.Clock.Critical);
+			EndRunOnSkip();
+			return;
+		}
+
+		if (clockMs > 2 * penaltyMs)
+		{
+			return;
+		}
+
+		Warn(RunWarning.ShortTime, clockMs, Paused ? dimmed : Color.Style.Clock.Low);
+	}
+
+	private void Warn(RunWarning warning, int timeLeftMs, Color32 colour)
+	{
+		Warning = warning;
+		TimeLeft = TimeFormatter.FormatDuration(timeLeftMs);
+		TimeColour = colour;
 	}
 }

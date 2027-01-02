@@ -14,5 +14,5 @@ public enum HistorySort
 	/// <summary>The rarest trophy first: one legendary beats any number of epic ones.</summary>
 	TrophyRarity,
 	Levels,
-	TimeDriven
+	TimeDriven,
 }

@@ -59,6 +59,40 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 		Connect(port);
 	}
 
+	/// <summary>Ends the line for good. What was sent before still arrives.</summary>
+	public void HangUp(DuelEnd reason)
+	{
+		_line?.HangUp(true, (int)reason, reason.ToString());
+		_line = null;
+		_opening = null;
+		IsReached = false;
+	}
+
+	/// <summary>Says it now, or as soon as they are reached, and again on every new connection.</summary>
+	public void Say(int port, DuelMessage message)
+	{
+		Call(port, message);
+		Send(message);
+	}
+
+	public void Send(DuelMessage message)
+	{
+		if (!IsReached)
+		{
+			return;
+		}
+
+		string text = message.Write();
+		Result result = _line.Connection.SendMessage(text);
+
+		LinkTraffic.Sent(_line.Connection, text);
+
+		if (result != Result.OK)
+		{
+			Logger.LogDebug($"DuelRival: A {message.Kind} to {SteamId} did not go out: {result}.");
+		}
+	}
+
 	/// <summary>
 	///     Keeps the line up, and connects anew after a while when it is lost. Gives the reason they hung up for, or null
 	///     when they did not.
@@ -90,38 +124,20 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 		return null;
 	}
 
-	/// <summary>Says it now, or as soon as they are reached, and again on every new connection.</summary>
-	public void Say(int port, DuelMessage message)
+	private void Connect(int port)
 	{
-		Call(port, message);
-		Send(message);
-	}
+		_retryAt = Time.unscaledTime + _retrySeconds;
 
-	public void Send(DuelMessage message)
-	{
-		if (!IsReached)
+		try
 		{
-			return;
+			_line = SteamNetworkingSockets.ConnectRelay<LinkConnection>(SteamId, port);
+			_line.Channel = "Duel";
+			Logger.LogInfo($"DuelRival: Connecting to {SteamId}.");
 		}
-
-		string text = message.Write();
-		Result result = _line.Connection.SendMessage(text);
-
-		LinkTraffic.Sent(_line.Connection, text);
-
-		if (result != Result.OK)
+		catch (Exception e)
 		{
-			Logger.LogDebug($"DuelRival: A {message.Kind} to {SteamId} did not go out: {result}.");
+			Logger.LogWarning($"DuelRival: Steam made no connection to {SteamId}: {e.Message}");
 		}
-	}
-
-	/// <summary>Ends the line for good. What was sent before still arrives.</summary>
-	public void HangUp(DuelEnd reason)
-	{
-		_line?.HangUp(true, (int)reason, reason.ToString());
-		_line = null;
-		_opening = null;
-		IsReached = false;
 	}
 
 	private DuelEnd Drop()
@@ -143,21 +159,5 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 		}
 
 		Connect(port);
-	}
-
-	private void Connect(int port)
-	{
-		_retryAt = Time.unscaledTime + _retrySeconds;
-
-		try
-		{
-			_line = SteamNetworkingSockets.ConnectRelay<LinkConnection>(SteamId, port);
-			_line.Channel = "Duel";
-			Logger.LogInfo($"DuelRival: Connecting to {SteamId}.");
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"DuelRival: Steam made no connection to {SteamId}: {e.Message}");
-		}
 	}
 }

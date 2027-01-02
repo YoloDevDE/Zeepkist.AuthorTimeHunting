@@ -37,8 +37,7 @@ public static class PickRow
 		{
 			float side = mark.W;
 
-			UiIcons.Draw(gui, new ImRect(mark.X, mark.Center.y - side * 0.5f, side, side), UiIcon.Check,
-				Color.Style.Status.Good);
+			UiIcons.Draw(gui, new ImRect(mark.X, mark.Center.y - side * 0.5f, side, side), UiIcon.Check, Color.Style.Status.Good);
 		}
 
 		return clicked;

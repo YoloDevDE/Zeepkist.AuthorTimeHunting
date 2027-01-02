@@ -12,5 +12,5 @@ public enum HudTarget
 	Stopwatch,
 	StartBanner,
 	GameLevelName,
-	LiveRanking
+	LiveRanking,
 }

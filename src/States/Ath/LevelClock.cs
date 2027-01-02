@@ -26,6 +26,21 @@ public class LevelClock(Level level, int minutes)
 
 	public bool RunsLow => minutes > 0 && Left.TotalSeconds <= _lowSeconds;
 
+	/// <summary>Whether the clock has just passed one of its last ten whole seconds.</summary>
+	public bool CheckCountdown()
+	{
+		int second = (int)Math.Ceiling(Left.TotalSeconds);
+
+		if (minutes == 0 || second <= 0 || second > _countdownSeconds || second >= _lastSecond)
+		{
+			return false;
+		}
+
+		_lastSecond = second;
+
+		return true;
+	}
+
 	/// <summary>Whether the last minute has just begun.</summary>
 	public bool CheckLow()
 	{
@@ -48,21 +63,6 @@ public class LevelClock(Level level, int minutes)
 		}
 
 		_announcedUp = true;
-
-		return true;
-	}
-
-	/// <summary>Whether the clock has just passed one of its last ten whole seconds.</summary>
-	public bool CheckCountdown()
-	{
-		int second = (int)Math.Ceiling(Left.TotalSeconds);
-
-		if (minutes == 0 || second <= 0 || second > _countdownSeconds || second >= _lastSecond)
-		{
-			return false;
-		}
-
-		_lastSecond = second;
 
 		return true;
 	}

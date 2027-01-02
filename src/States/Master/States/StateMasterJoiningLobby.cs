@@ -29,19 +29,21 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 
 	private bool _refused;
 
-	private string Title => purpose switch
-	{
-		LobbyPurpose.DuelSpectate => "Joining your opponent",
-		LobbyPurpose.Reconnect => "Going back to your hunt",
-		_ => "Going back to the lobby"
-	};
+	private string Title =>
+		purpose switch
+		{
+			LobbyPurpose.DuelSpectate => "Joining your opponent",
+			LobbyPurpose.Reconnect => "Going back to your hunt",
+			_ => "Going back to the lobby",
+		};
 
-	private string Problem => purpose switch
-	{
-		LobbyPurpose.DuelSpectate => "Could not join your opponent",
-		LobbyPurpose.Reconnect => "Could not join the lobby of your hunt. Try again, or end the hunt if the lobby is gone",
-		_ => "The lobby the duel began in is gone"
-	};
+	private string Problem =>
+		purpose switch
+		{
+			LobbyPurpose.DuelSpectate => "Could not join your opponent",
+			LobbyPurpose.Reconnect => "Could not join the lobby of your hunt. Try again, or end the hunt if the lobby is gone",
+			_ => "The lobby the duel began in is gone",
+		};
 
 	public override async void Enter()
 	{
@@ -70,14 +72,24 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 		_cts.Dispose();
 	}
 
+	public override void OnAdjustUiRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnDuelLobbyRequested()
+	{
+		OnStartRequested();
+	}
+
 	/// <summary>Getting into the lobby is this state's own doing.</summary>
 	public override void OnLocationChanged()
 	{
-	}
-
-	public override void OnStartRequested()
-	{
-		FrogNotification.Warn("ATH is still joining the lobby");
 	}
 
 	public override void OnReconnectRequested()
@@ -90,19 +102,9 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 		OnStartRequested();
 	}
 
-	public override void OnCommunityStartRequested()
+	public override void OnStartRequested()
 	{
-		OnStartRequested();
-	}
-
-	public override void OnAdjustUiRequested()
-	{
-		OnStartRequested();
-	}
-
-	public override void OnDuelLobbyRequested()
-	{
-		OnStartRequested();
+		FrogNotification.Warn("ATH is still joining the lobby");
 	}
 
 	public override void OnStopRequested()
@@ -110,25 +112,11 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 		Close();
 	}
 
-	private void OnJoinFailed(JoinLobbyResult reason)
+	private void Close()
 	{
-		Logger.LogWarning($"StateMasterJoiningLobby: The server did not let the player in: {reason}.");
-		_refused = true;
-	}
-
-	private async Task<bool> Join()
-	{
-		ZeepkistNetwork.JoinLobby(lobbyId);
-
-		if (!await Wait.UntilAsync(() => _refused || GameStateObserver.LobbyId == lobbyId, _timeout, _cts.Token) || _refused)
-		{
-			return false;
-		}
-
-		StateMasterCreatingLobby.EnterTheGameScene();
-		await Wait.UntilAsync(() => GameStateObserver.IsLevelReady, _levelTimeout, _cts.Token);
-
-		return true;
+		AthMaster.Services.LoadingBackdrop.Uncover();
+		AthMaster.Services.Loading.Hide();
+		AthMaster.FollowGame();
 	}
 
 	private void Finish(bool joined)
@@ -146,10 +134,24 @@ public class StateMasterJoiningLobby(AthMasterController controller, string lobb
 		Close();
 	}
 
-	private void Close()
+	private async Task<bool> Join()
 	{
-		AthMaster.Services.LoadingBackdrop.Uncover();
-		AthMaster.Services.Loading.Hide();
-		AthMaster.FollowGame();
+		ZeepkistNetwork.JoinLobby(lobbyId);
+
+		if (!await Wait.UntilAsync(() => _refused || GameStateObserver.LobbyId == lobbyId, _timeout, _cts.Token) || _refused)
+		{
+			return false;
+		}
+
+		StateMasterCreatingLobby.EnterTheGameScene();
+		await Wait.UntilAsync(() => GameStateObserver.IsLevelReady, _levelTimeout, _cts.Token);
+
+		return true;
+	}
+
+	private void OnJoinFailed(JoinLobbyResult reason)
+	{
+		Logger.LogWarning($"StateMasterJoiningLobby: The server did not let the player in: {reason}.");
+		_refused = true;
 	}
 }

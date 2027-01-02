@@ -39,16 +39,6 @@ public class RankingMove
 	/// <summary>Whether the row is gone with its game, or has slid in.</summary>
 	public bool Done => _row == null || Time.unscaledTime - _startedAt >= _slideSeconds;
 
-	public void Step()
-	{
-		float left = 1f - UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _startedAt) / _slideSeconds));
-
-		for (int i = 0; i < _texts.Length; i++)
-		{
-			Offset(i, left);
-		}
-	}
-
 	/// <summary>Puts the text back in its place, as if it had never moved.</summary>
 	public void Restore()
 	{
@@ -60,6 +50,16 @@ public class RankingMove
 		for (int i = 0; i < _texts.Length; i++)
 		{
 			_texts[i].margin = _margins[i];
+		}
+	}
+
+	public void Step()
+	{
+		float left = 1f - UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _startedAt) / _slideSeconds));
+
+		for (int i = 0; i < _texts.Length; i++)
+		{
+			Offset(i, left);
 		}
 	}
 

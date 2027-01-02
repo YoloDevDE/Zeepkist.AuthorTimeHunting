@@ -9,5 +9,5 @@ public enum SetupTab
 	Target,
 	Clock,
 	Skips,
-	Save
+	Save,
 }

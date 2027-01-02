@@ -14,45 +14,6 @@ public class BorrowedLabel
 	/// <summary>The last thing written here, so giving back can tell ATH's text from the game's.</summary>
 	private string _written;
 
-	/// <summary>
-	///     Takes the label over, noting down what it had. Called before anything else changes it, or the change is
-	///     what would be handed back.
-	/// </summary>
-	public void Take(TMP_Text label)
-	{
-		if (label == null || _label == label)
-		{
-			return;
-		}
-
-		GiveBack();
-
-		_label = label;
-		_replaced = label.text;
-		_replacedSprites = label.spriteAsset;
-	}
-
-	/// <summary>What the game would have written by now, for when the label is given back.</summary>
-	public void Hold(string text)
-	{
-		_replaced = text;
-	}
-
-	/// <summary>
-	///     Every part of the text carries its own color, so the label's color is left to the game - its alpha is what
-	///     makes the prompt blink. The text is only set when it changes, so the mesh is not rebuilt every frame.
-	/// </summary>
-	public void Write(string text)
-	{
-		if (_label == null || _label.text == text)
-		{
-			return;
-		}
-
-		_written = text;
-		_label.text = text;
-	}
-
 	/// <summary>Puts the old text back only while ATH's is still the one on it - the game may have written since.</summary>
 	public void GiveBack()
 	{
@@ -72,5 +33,44 @@ public class BorrowedLabel
 		_replaced = null;
 		_replacedSprites = null;
 		_written = null;
+	}
+
+	/// <summary>What the game would have written by now, for when the label is given back.</summary>
+	public void Hold(string text)
+	{
+		_replaced = text;
+	}
+
+	/// <summary>
+	///     Takes the label over, noting down what it had. Called before anything else changes it, or the change is
+	///     what would be handed back.
+	/// </summary>
+	public void Take(TMP_Text label)
+	{
+		if (label == null || _label == label)
+		{
+			return;
+		}
+
+		GiveBack();
+
+		_label = label;
+		_replaced = label.text;
+		_replacedSprites = label.spriteAsset;
+	}
+
+	/// <summary>
+	///     Every part of the text carries its own color, so the label's color is left to the game - its alpha is what
+	///     makes the prompt blink. The text is only set when it changes, so the mesh is not rebuilt every frame.
+	/// </summary>
+	public void Write(string text)
+	{
+		if (_label == null || _label.text == text)
+		{
+			return;
+		}
+
+		_written = text;
+		_label.text = text;
 	}
 }

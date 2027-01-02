@@ -16,6 +16,12 @@ public class PlaylistLock
 
 	private bool _locked;
 
+	public static bool IsLocked()
+	{
+		return !DevTools.On && (IsRandomHunt(Plugin.Instance.Services?.SoloRun?.Ctx) ||
+		                        IsRandomHunt(Plugin.Instance.Services?.CommunityRun.Ctx));
+	}
+
 	/// <summary>Every frame the menu is open: the game switches some of its buttons back on by itself.</summary>
 	public void Update(PlaylistMenu menu)
 	{
@@ -38,15 +44,23 @@ public class PlaylistLock
 		LockRows(menu);
 	}
 
-	public static bool IsLocked()
-	{
-		return !DevTools.On && (IsRandomHunt(Plugin.Instance.Services?.SoloRun?.Ctx)
-		                        || IsRandomHunt(Plugin.Instance.Services?.CommunityRun.Ctx));
-	}
-
 	private static bool IsRandomHunt(AthCtx ctx)
 	{
 		return ctx != null && !ctx.IsOver && ctx.DrawsLevels;
+	}
+
+	private static void LockRows(PlaylistMenu menu)
+	{
+		menu.resetShuffleButton.disabled = true;
+
+		foreach (PlaylistListItem row in menu.theVisualRepresentationOfThePlaylist)
+		{
+			row.button_trash.disabled = true;
+			row.button_up.disabled = true;
+			row.button_down.disabled = true;
+			row.button_play.disabled = true;
+			row.button_playnext.disabled = true;
+		}
 	}
 
 	private static void SetListButtons(PlaylistMenu menu, bool disabled)
@@ -67,19 +81,5 @@ public class PlaylistLock
 		}
 
 		button.gameObject.SetActive(shown);
-	}
-
-	private static void LockRows(PlaylistMenu menu)
-	{
-		menu.resetShuffleButton.disabled = true;
-
-		foreach (PlaylistListItem row in menu.theVisualRepresentationOfThePlaylist)
-		{
-			row.button_trash.disabled = true;
-			row.button_up.disabled = true;
-			row.button_down.disabled = true;
-			row.button_play.disabled = true;
-			row.button_playnext.disabled = true;
-		}
 	}
 }

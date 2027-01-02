@@ -26,22 +26,33 @@ public static class SettingsRows
 	private static readonly TrophyAnimation[] _trophyAnimations =
 	[
 		TrophyAnimation.Always, TrophyAnimation.WhenOneIsNew, TrophyAnimation.OnlyNew, TrophyAnimation.NewOrEpic,
-		TrophyAnimation.OnlyEpic, TrophyAnimation.Never
+		TrophyAnimation.OnlyEpic, TrophyAnimation.Never,
 	];
 
-	private static readonly AutoskipMode[] _autoskips =
-		[AutoskipMode.OnRespawn, AutoskipMode.OnSuccess, AutoskipMode.Disabled];
+	private static readonly AutoskipMode[] _autoskips = [AutoskipMode.OnRespawn, AutoskipMode.OnSuccess, AutoskipMode.Disabled];
 
 	private static readonly bool[] _introStarts = [true, false];
 
 	private static readonly AthLogLevel[] _logLevels =
-		[AthLogLevel.Debug, AthLogLevel.Info, AthLogLevel.Warning, AthLogLevel.Error, AthLogLevel.Fatal];
+	[
+		AthLogLevel.Debug, AthLogLevel.Info, AthLogLevel.Warning, AthLogLevel.Error, AthLogLevel.Fatal,
+	];
 
 	private static readonly PauseMenuButtonMode[] _pauseMenuButtons =
 	[
 		PauseMenuButtonMode.Always, PauseMenuButtonMode.OnlyOnHunt, PauseMenuButtonMode.OnlyAsHost,
-		PauseMenuButtonMode.OnlyInOnline, PauseMenuButtonMode.Disabled
+		PauseMenuButtonMode.OnlyInOnline, PauseMenuButtonMode.Disabled,
 	];
+
+	public static string AutoskipName(AutoskipMode mode)
+	{
+		return mode switch
+		{
+			AutoskipMode.OnRespawn => "On Respawn",
+			AutoskipMode.OnSuccess => "On Success",
+			_ => "Disabled",
+		};
+	}
 
 	public static void Draw(ImGui gui, SettingsTab tab)
 	{
@@ -64,26 +75,175 @@ public static class SettingsRows
 		}
 	}
 
-	private static string TrophyAnimationName(TrophyAnimation animation)
+	/// <summary>How much of the lobby has to vote, by how big it is.</summary>
+	public static void DrawVotesNeeded(ImGui gui, PluginConfig config)
 	{
-		return animation switch
-		{
-			TrophyAnimation.WhenOneIsNew => "When One Is New",
-			TrophyAnimation.OnlyNew => "Only New Ones",
-			TrophyAnimation.NewOrEpic => "New or Epic+",
-			TrophyAnimation.OnlyEpic => "Only Epic+",
-			_ => animation.ToString()
-		};
+		UiFields.Resettable(
+			gui,
+			[config.SmallLobbyVotes],
+			() => UiFields.Slider(
+				gui,
+				"Votes, Small Lobby",
+				config.SmallLobbyVotes,
+				_voteStep,
+				PluginConfig.MinVotePercent,
+				PluginConfig.MaxVotePercent,
+				"%"
+			)
+		);
+		UiFields.Resettable(
+			gui,
+			[config.BigLobbyVotes],
+			() => UiFields.Slider(
+				gui,
+				"Votes, Big Lobby",
+				config.BigLobbyVotes,
+				_voteStep,
+				PluginConfig.MinVotePercent,
+				PluginConfig.MaxVotePercent,
+				"%"
+			)
+		);
+		UiFields.Resettable(
+			gui,
+			[config.BigLobbyPlayers],
+			() => UiFields.Slider(
+				gui,
+				"Big Lobby From",
+				config.BigLobbyPlayers,
+				1,
+				PluginConfig.MinBigLobby,
+				PluginConfig.MaxBigLobby,
+				" players"
+			)
+		);
 	}
 
-	public static string AutoskipName(AutoskipMode mode)
+	public static string PauseMenuButtonName(PauseMenuButtonMode mode)
 	{
 		return mode switch
 		{
-			AutoskipMode.OnRespawn => "On Respawn",
-			AutoskipMode.OnSuccess => "On Success",
-			_ => "Disabled"
+			PauseMenuButtonMode.Always => "Show Always",
+			PauseMenuButtonMode.OnlyOnHunt => "Only on a Hunt",
+			PauseMenuButtonMode.OnlyAsHost => "Only as Host",
+			PauseMenuButtonMode.OnlyInOnline => "Only Online",
+			_ => "Disabled",
 		};
+	}
+
+	private static void DrawDeveloper(ImGui gui, PluginConfig config)
+	{
+		UiFields.Group(gui, "LOGGING");
+		UiFields.Resettable(
+			gui,
+			[config.LogLevel],
+			() => config.LogLevel.Value = UiFields.Dropdown(
+				gui,
+				"Log Level",
+				config.LogLevel.Value,
+				_logLevels,
+				level => level.ToString(),
+				config.LogLevel.Description.Description
+			)
+		);
+		Switch(gui, "Debug Whispers", config.DebugWhispers);
+		DevModeSettings.DrawTesting(gui);
+		DevModeSettings.Draw(gui);
+		UiFields.Group(gui, "BACKEND   do not touch unless you know what you are doing");
+		UiFields.Resettable(gui, [config.GraphQlUrl], () => UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl));
+		UiFields.Resettable(gui, [config.GtrUrl], () => UiFields.Text(gui, "GTR URL", config.GtrUrl));
+	}
+
+	private static void DrawGeneral(ImGui gui, PluginConfig config)
+	{
+		UiFields.Group(gui, "THEME");
+		HudWindowEditor.DrawThemeOverride(gui);
+		DrawHudEditorButton(gui);
+
+		UiFields.Group(gui, "START PROCEDURE");
+		UiFields.Resettable(
+			gui,
+			[config.Autostart],
+			() => config.Autostart.Value = UiFields.Choice(
+				gui,
+				"ATH Intro Screen",
+				config.Autostart.Value,
+				_introStarts,
+				auto => auto ? "Auto Start" : "Manual Start",
+				config.Autostart.Description.Description
+			)
+		);
+		UiFields.Resettable(
+			gui,
+			[config.AutostartSeconds],
+			() => UiFields.Slider(
+				gui,
+				"Intro Screen Countdown",
+				config.AutostartSeconds,
+				5,
+				PluginConfig.MinAutostartSeconds,
+				PluginConfig.MaxAutostartSeconds,
+				" s"
+			)
+		);
+		Switch(gui, "Show Tutorial", config.ShowTutorial);
+
+		UiFields.Group(gui, "GAMEPLAY");
+		UiFields.Resettable(
+			gui,
+			[config.Autoskip],
+			() => config.Autoskip.Value = UiFields.Dropdown(
+				gui,
+				"Autoskip",
+				config.Autoskip.Value,
+				_autoskips,
+				AutoskipName,
+				config.Autoskip.Description.Description
+			)
+		);
+		Switch(gui, "Autorespawn on Medal Miss", config.Autorespawn);
+
+		UiFields.Group(gui, "PAUSE MENU");
+		UiFields.Resettable(
+			gui,
+			[config.PauseMenuButton],
+			() => config.PauseMenuButton.Value = UiFields.Dropdown(
+				gui,
+				"Show \"ATH Menu\" Button",
+				config.PauseMenuButton.Value,
+				_pauseMenuButtons,
+				PauseMenuButtonName,
+				config.PauseMenuButton.Description.Description
+			)
+		);
+		Switch(gui, "Show Hunt Buttons", config.PauseMenuHuntButtons);
+
+		UiFields.Group(gui, "MAIN MENU");
+		Switch(gui, "ATH Button on Play Game", config.ShowPlayMenuButton);
+
+		UiFields.Group(gui, "RECAP");
+		UiFields.Resettable(
+			gui,
+			[config.TrophyAnimation],
+			() => config.TrophyAnimation.Value = UiFields.Dropdown(
+				gui,
+				"Trophy Animation",
+				config.TrophyAnimation.Value,
+				_trophyAnimations,
+				TrophyAnimationName,
+				config.TrophyAnimation.Description.Description
+			)
+		);
+		Switch(gui, "Skip to Recap Button", config.RecapSkip);
+		Switch(gui, "Next Tier Button", config.RecapNextTier);
+
+		UiFields.Group(gui, "TROPHIES");
+		Switch(gui, "Reveal Mythics", config.RevealMythics);
+
+		UiFields.Group(gui, "SHARE");
+		Switch(gui, "Save Shared Pictures", config.SaveSharedPictures);
+
+		DrawVoteSkip(gui, config);
 	}
 
 	private static void DrawHotkeys(ImGui gui, PluginConfig config)
@@ -103,50 +263,24 @@ public static class SettingsRows
 		Key(gui, "Autorespawn on Medal Miss", config.AutorespawnKey);
 	}
 
-	private static void DrawGeneral(ImGui gui, PluginConfig config)
+	/// <summary>Everything else about the HUD is set up in the HUD Editor. The game's mod settings make room for it.</summary>
+	private static void DrawHudEditorButton(ImGui gui)
 	{
-		UiFields.Group(gui, "THEME");
-		HudWindowEditor.DrawThemeOverride(gui);
-		DrawHudEditorButton(gui);
+		ImRect row = UiMetrics.ButtonRow(gui);
 
-		UiFields.Group(gui, "START PROCEDURE");
-		UiFields.Resettable(gui, [config.Autostart],
-			() => config.Autostart.Value = UiFields.Choice(gui, "ATH Intro Screen", config.Autostart.Value, _introStarts,
-				auto => auto ? "Auto Start" : "Manual Start", config.Autostart.Description.Description));
-		UiFields.Resettable(gui, [config.AutostartSeconds],
-			() => UiFields.Slider(gui, "Intro Screen Countdown", config.AutostartSeconds, 5,
-				PluginConfig.MinAutostartSeconds, PluginConfig.MaxAutostartSeconds, " s"));
-		Switch(gui, "Show Tutorial", config.ShowTutorial);
+		if (!UiHold.Button(
+			    gui,
+			    row,
+			    "Hold Open HUD Editor to open it",
+			    UiHold.StartSeconds,
+			    () => UiWidgets.IconButton(gui, row, UiIcon.Sliders, "Open HUD Editor", Color.Style.Action.Resume)
+		    ))
+		{
+			return;
+		}
 
-		UiFields.Group(gui, "GAMEPLAY");
-		UiFields.Resettable(gui, [config.Autoskip],
-			() => config.Autoskip.Value = UiFields.Dropdown(gui, "Autoskip", config.Autoskip.Value, _autoskips,
-				AutoskipName, config.Autoskip.Description.Description));
-		Switch(gui, "Autorespawn on Medal Miss", config.Autorespawn);
-
-		UiFields.Group(gui, "PAUSE MENU");
-		UiFields.Resettable(gui, [config.PauseMenuButton],
-			() => config.PauseMenuButton.Value = UiFields.Dropdown(gui, "Show \"ATH Menu\" Button", config.PauseMenuButton.Value,
-				_pauseMenuButtons, PauseMenuButtonName, config.PauseMenuButton.Description.Description));
-		Switch(gui, "Show Hunt Buttons", config.PauseMenuHuntButtons);
-
-		UiFields.Group(gui, "MAIN MENU");
-		Switch(gui, "ATH Button on Play Game", config.ShowPlayMenuButton);
-
-		UiFields.Group(gui, "RECAP");
-		UiFields.Resettable(gui, [config.TrophyAnimation],
-			() => config.TrophyAnimation.Value = UiFields.Dropdown(gui, "Trophy Animation", config.TrophyAnimation.Value,
-				_trophyAnimations, TrophyAnimationName, config.TrophyAnimation.Description.Description));
-		Switch(gui, "Skip to Recap Button", config.RecapSkip);
-		Switch(gui, "Next Tier Button", config.RecapNextTier);
-
-		UiFields.Group(gui, "TROPHIES");
-		Switch(gui, "Reveal Mythics", config.RevealMythics);
-
-		UiFields.Group(gui, "SHARE");
-		Switch(gui, "Save Shared Pictures", config.SaveSharedPictures);
-
-		DrawVoteSkip(gui, config);
+		SettingsApi.CloseModSettings();
+		AthRequests.AdjustUi();
 	}
 
 	/// <summary>Whether ATH runs the vote skip in the hunts the player hosts. Without it there is nothing to set.</summary>
@@ -163,69 +297,29 @@ public static class SettingsRows
 		DrawVotesNeeded(gui, config);
 	}
 
-	/// <summary>How much of the lobby has to vote, by how big it is.</summary>
-	public static void DrawVotesNeeded(ImGui gui, PluginConfig config)
+	private static void Key(ImGui gui, string label, ConfigEntry<KeyCode> entry)
 	{
-		UiFields.Resettable(gui, [config.SmallLobbyVotes],
-			() => UiFields.Slider(gui, "Votes, Small Lobby", config.SmallLobbyVotes, _voteStep, PluginConfig.MinVotePercent,
-				PluginConfig.MaxVotePercent, "%"));
-		UiFields.Resettable(gui, [config.BigLobbyVotes],
-			() => UiFields.Slider(gui, "Votes, Big Lobby", config.BigLobbyVotes, _voteStep, PluginConfig.MinVotePercent,
-				PluginConfig.MaxVotePercent, "%"));
-		UiFields.Resettable(gui, [config.BigLobbyPlayers],
-			() => UiFields.Slider(gui, "Big Lobby From", config.BigLobbyPlayers, 1, PluginConfig.MinBigLobby,
-				PluginConfig.MaxBigLobby, " players"));
-	}
-
-	private static void DrawDeveloper(ImGui gui, PluginConfig config)
-	{
-		UiFields.Group(gui, "LOGGING");
-		UiFields.Resettable(gui, [config.LogLevel],
-			() => config.LogLevel.Value = UiFields.Dropdown(gui, "Log Level", config.LogLevel.Value, _logLevels,
-				level => level.ToString(), config.LogLevel.Description.Description));
-		Switch(gui, "Debug Whispers", config.DebugWhispers);
-		DevModeSettings.DrawTesting(gui);
-		DevModeSettings.Draw(gui);
-		UiFields.Group(gui, "BACKEND   do not touch unless you know what you are doing");
-		UiFields.Resettable(gui, [config.GraphQlUrl], () => UiFields.Text(gui, "GraphQL URL", config.GraphQlUrl));
-		UiFields.Resettable(gui, [config.GtrUrl], () => UiFields.Text(gui, "GTR URL", config.GtrUrl));
-	}
-
-	/// <summary>Everything else about the HUD is set up in the HUD Editor. The game's mod settings make room for it.</summary>
-	private static void DrawHudEditorButton(ImGui gui)
-	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		if (!UiHold.Button(gui, row, "Hold Open HUD Editor to open it", UiHold.StartSeconds,
-			    () => UiWidgets.IconButton(gui, row, UiIcon.Sliders, "Open HUD Editor", Color.Style.Action.Resume)))
-		{
-			return;
-		}
-
-		SettingsApi.CloseModSettings();
-		AthRequests.AdjustUi();
-	}
-
-	public static string PauseMenuButtonName(PauseMenuButtonMode mode)
-	{
-		return mode switch
-		{
-			PauseMenuButtonMode.Always => "Show Always",
-			PauseMenuButtonMode.OnlyOnHunt => "Only on a Hunt",
-			PauseMenuButtonMode.OnlyAsHost => "Only as Host",
-			PauseMenuButtonMode.OnlyInOnline => "Only Online",
-			_ => "Disabled"
-		};
+		UiFields.Resettable(gui, [entry], () => UiFields.Key(gui, label, entry));
 	}
 
 	private static void Switch(ImGui gui, string label, ConfigEntry<bool> entry)
 	{
-		UiFields.Resettable(gui, [entry],
-			() => entry.Value = UiFields.Switch(gui, label, entry.Value, entry.Description.Description));
+		UiFields.Resettable(
+			gui,
+			[entry],
+			() => entry.Value = UiFields.Switch(gui, label, entry.Value, entry.Description.Description)
+		);
 	}
 
-	private static void Key(ImGui gui, string label, ConfigEntry<KeyCode> entry)
+	private static string TrophyAnimationName(TrophyAnimation animation)
 	{
-		UiFields.Resettable(gui, [entry], () => UiFields.Key(gui, label, entry));
+		return animation switch
+		{
+			TrophyAnimation.WhenOneIsNew => "When One Is New",
+			TrophyAnimation.OnlyNew => "Only New Ones",
+			TrophyAnimation.NewOrEpic => "New or Epic+",
+			TrophyAnimation.OnlyEpic => "Only Epic+",
+			_ => animation.ToString(),
+		};
 	}
 }

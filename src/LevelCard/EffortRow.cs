@@ -40,6 +40,14 @@ public static class EffortRow
 		DrawTime(gui, Parts(view.LevelDuration), row);
 	}
 
+	/// <summary>Red on the level's last attempt, "3 of 3", as on the Start Banner.</summary>
+	private static Color32 AttemptColor(string[] numbers)
+	{
+		bool last = numbers.Length == 2 && numbers[0] == numbers[1];
+
+		return last ? Color.Style.Attempt.Last : Color.Style.Attempt.Number;
+	}
+
 	/// <summary>"02:10", or "02:10 of 05:00" on a level with a time limit.</summary>
 	private static void DrawTime(ImGui gui, string[] times, ImRect row)
 	{
@@ -49,14 +57,6 @@ public static class EffortRow
 
 		UiText.Right(gui, limit, Color.Style.Text.Muted, row, text);
 		UiText.Digits(gui, times[0], Color.Style.Text.Yours, time, text * _numberSize, true);
-	}
-
-	/// <summary>Red on the level's last attempt, "3 of 3", as on the Start Banner.</summary>
-	private static Color32 AttemptColor(string[] numbers)
-	{
-		bool last = numbers.Length == 2 && numbers[0] == numbers[1];
-
-		return last ? Color.Style.Attempt.Last : Color.Style.Attempt.Number;
 	}
 
 	private static string[] Parts(string value)

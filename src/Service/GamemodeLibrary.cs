@@ -27,6 +27,14 @@ public class GamemodeLibrary
 	/// <summary>The saved setups, in the order they were first saved.</summary>
 	public IReadOnlyList<SavedGamemode> All => _saved;
 
+	/// <summary>Takes it off the list. It goes to the deleted files.</summary>
+	public void Delete(SavedGamemode gamemode)
+	{
+		ProgressVault.KeepDeleted($"gamemode {gamemode.Name}", gamemode);
+		_saved.Remove(gamemode);
+		_storage.SaveToJson(_name, _saved);
+	}
+
 	/// <summary>The name these rules are saved under, or null when they are not.</summary>
 	public string NameOf(string code)
 	{
@@ -52,14 +60,6 @@ public class GamemodeLibrary
 		}
 
 		_saved[index] = gamemode;
-		_storage.SaveToJson(_name, _saved);
-	}
-
-	/// <summary>Takes it off the list. It goes to the deleted files.</summary>
-	public void Delete(SavedGamemode gamemode)
-	{
-		ProgressVault.KeepDeleted($"gamemode {gamemode.Name}", gamemode);
-		_saved.Remove(gamemode);
 		_storage.SaveToJson(_name, _saved);
 	}
 

@@ -50,7 +50,7 @@ public class LevelItem
 			HuntMedal.Silver => ValidationTimeSilver,
 			HuntMedal.Bronze => ValidationTimeBronze,
 			HuntMedal.AnyTime => (float)TimeFormatter.NoLimit,
-			_ => ValidationTimeGold
+			_ => ValidationTimeGold,
 		};
 	}
 
@@ -62,7 +62,7 @@ public class LevelItem
 			WorkshopID = WorkshopId,
 			Name = Name,
 			Author = FileAuthor,
-			played = false
+			played = false,
 		};
 	}
 }

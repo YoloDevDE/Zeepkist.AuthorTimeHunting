@@ -25,16 +25,6 @@ public static class EligibleTrophies
 
 	private const string _note = "The mythics you have not found yet are not listed.";
 
-	/// <summary>The trophies a hunt with these rules can earn, the rarest first, without the mythics not found yet.</summary>
-	public static List<TrophyKind> Of(RunSettings rules)
-	{
-		TrophyCabinet cabinet = Plugin.Instance.Services.Trophies;
-
-		return TrophyCatalog.Collectible.Where(kind => kind.IsEligible(rules))
-			.Where(kind => kind.Tier != TrophyTier.Mythic || cabinet.Of(kind.Title) != null)
-			.OrderByDescending(kind => kind.Tier).ToList();
-	}
-
 	public static void Draw(ImGui gui, RunSettings rules, int columns)
 	{
 		TrophyCabinet cabinet = Plugin.Instance.Services.Trophies;
@@ -63,27 +53,15 @@ public static class EligibleTrophies
 		}
 	}
 
-	private static void DrawTitle(ImGui gui, ImRect area, List<TrophyKind> kinds, int collected)
+	/// <summary>The trophies a hunt with these rules can earn, the rarest first, without the mythics not found yet.</summary>
+	public static List<TrophyKind> Of(RunSettings rules)
 	{
-		UiColumn rows = new(area, gui.GetRowHeight());
-		ImRect title = rows.Row(_titleRows);
-		float text = gui.Style.Layout.TextSize;
+		TrophyCabinet cabinet = Plugin.Instance.Services.Trophies;
 
-		UiWidgets.Heading(gui, title, "ELIGIBLE TROPHIES");
-		UiText.Draw(gui, $"{UiNumbers.Text(collected)} of {UiNumbers.Text(kinds.Count)} collected", Color.Style.Text.Default,
-			title,
-			text, 1f);
-
-		ImRect note = rows.Row(1f).TakeLeft(area.W * _noteShare, out ImRect reveal);
-
-		UiText.Draw(gui, _note, Color.Style.Text.Muted, note, UiText.Fit(gui, _note, text * 0.85f, note.W), 0f);
-
-		if (kinds.All(kind => kind.Tier != TrophyTier.Mythic))
-		{
-			return;
-		}
-
-		MythicSwitch.Draw(gui, reveal);
+		return TrophyCatalog.Collectible.Where(kind => kind.IsEligible(rules))
+			.Where(kind => kind.Tier != TrophyTier.Mythic || cabinet.Of(kind.Title) != null)
+			.OrderByDescending(kind => kind.Tier)
+			.ToList();
 	}
 
 	/// <summary>The symbol and the name in the tier's color. How to earn it stands on the card beside the page.</summary>
@@ -97,13 +75,23 @@ public static class EligibleTrophies
 		ImRect name = new(symbol.Right + pad, chip.Y, (collected ? check.X : chip.Right) - symbol.Right - pad * 2f, chip.H);
 
 		UiFocus.Register(gui.GetNextControlId(), chip);
-		UiFields.Describe(gui, chip, kind.ShownTitle,
-			$"{kind.ShownHowTo}. {kind.Tier}, {(collected ? "collected" : "not collected yet")}.");
+		UiFields.Describe(
+			gui,
+			chip,
+			kind.ShownTitle,
+			$"{kind.ShownHowTo}. {kind.Tier}, {(collected ? "collected" : "not collected yet")}."
+		);
 		gui.Canvas.Rect(chip, Color.Style.Surface.Track, chip.H * _chipPad);
 		gui.Canvas.RectOutline(chip, tier, Mathf.Max(1f, chip.H * 0.03f), chip.H * _chipPad);
 		AwardChips.DrawSymbol(gui, symbol, kind, tier, kind.Hidden);
-		UiText.Draw(gui, kind.ShownTitle, tier, name, UiText.Fit(gui, kind.ShownTitle, gui.Style.Layout.TextSize * 0.85f, name.W),
-			0f);
+		UiText.Draw(
+			gui,
+			kind.ShownTitle,
+			tier,
+			name,
+			UiText.Fit(gui, kind.ShownTitle, gui.Style.Layout.TextSize * 0.85f, name.W),
+			0f
+		);
 
 		if (!collected)
 		{
@@ -111,5 +99,33 @@ public static class EligibleTrophies
 		}
 
 		UiIcons.Draw(gui, check, UiIcon.Check, Color.Style.Status.Good);
+	}
+
+	private static void DrawTitle(ImGui gui, ImRect area, List<TrophyKind> kinds, int collected)
+	{
+		UiColumn rows = new(area, gui.GetRowHeight());
+		ImRect title = rows.Row(_titleRows);
+		float text = gui.Style.Layout.TextSize;
+
+		UiWidgets.Heading(gui, title, "ELIGIBLE TROPHIES");
+		UiText.Draw(
+			gui,
+			$"{UiNumbers.Text(collected)} of {UiNumbers.Text(kinds.Count)} collected",
+			Color.Style.Text.Default,
+			title,
+			text,
+			1f
+		);
+
+		ImRect note = rows.Row(1f).TakeLeft(area.W * _noteShare, out ImRect reveal);
+
+		UiText.Draw(gui, _note, Color.Style.Text.Muted, note, UiText.Fit(gui, _note, text * 0.85f, note.W), 0f);
+
+		if (kinds.All(kind => kind.Tier != TrophyTier.Mythic))
+		{
+			return;
+		}
+
+		MythicSwitch.Draw(gui, reveal);
 	}
 }

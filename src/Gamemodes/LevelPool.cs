@@ -12,5 +12,5 @@ public enum LevelPool
 	Unbeaten,
 
 	/// <summary>Levels somebody has <see cref="RunSettings.BeatenMedal" /> on.</summary>
-	Beaten
+	Beaten,
 }

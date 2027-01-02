@@ -9,5 +9,5 @@ public enum TrophySort
 
 	/// <summary>The one earned last comes first.</summary>
 	Newest,
-	MostEarned
+	MostEarned,
 }

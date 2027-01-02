@@ -47,6 +47,11 @@ public class RecoveryOverlay : IZeepGUIDrawer
 
 	public bool Visible { get; private set; }
 
+	public void Hide()
+	{
+		Visible = false;
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -88,9 +93,35 @@ public class RecoveryOverlay : IZeepGUIDrawer
 		Visible = true;
 	}
 
-	public void Hide()
+	/// <summary>One to three dots, a new one every half second, so the screen is seen to be busy.</summary>
+	private static string Dots()
 	{
-		Visible = false;
+		return new string('.', (int)(Time.unscaledTime * 2f) % 3 + 1);
+	}
+
+	/// <summary>An orange pill with the warning sign and the words, in the middle of the row.</summary>
+	private static void DrawBadge(ImGui gui, ImRect row, float size)
+	{
+		float height = row.H;
+		float icon = height * 0.6f;
+		float width = icon + UiText.Width(gui, _wrongLevel, size) + height * 1.2f;
+		ImRect pill = new(row.X + (row.W - width) * 0.5f, row.Y, width, height);
+
+		gui.Canvas.Rect(pill, Color.Style.Action.Broken, height * 0.5f);
+		UiIcons.Draw(
+			gui,
+			new ImRect(pill.X + height * 0.4f, pill.Y + (height - icon) * 0.5f, icon, icon),
+			UiIcon.Warning,
+			Color.Style.Surface.White
+		);
+		UiText.Draw(
+			gui,
+			_wrongLevel,
+			Color.Style.Surface.White,
+			new ImRect(pill.X + height * 0.4f + icon, pill.Y, width - height * 0.4f - icon, height),
+			size,
+			0.5f
+		);
 	}
 
 	private void Draw(ImGui gui)
@@ -128,26 +159,5 @@ public class RecoveryOverlay : IZeepGUIDrawer
 		column.Space(0.6f);
 		UiText.Centre(gui, _detail, Color.Style.Text.Strong, column.Row(1f), text);
 		UiText.Centre(gui, _replacing + Dots(), UiText.Muted(gui), column.Row(1f), text);
-	}
-
-	/// <summary>An orange pill with the warning sign and the words, in the middle of the row.</summary>
-	private static void DrawBadge(ImGui gui, ImRect row, float size)
-	{
-		float height = row.H;
-		float icon = height * 0.6f;
-		float width = icon + UiText.Width(gui, _wrongLevel, size) + height * 1.2f;
-		ImRect pill = new(row.X + (row.W - width) * 0.5f, row.Y, width, height);
-
-		gui.Canvas.Rect(pill, Color.Style.Action.Broken, height * 0.5f);
-		UiIcons.Draw(gui, new ImRect(pill.X + height * 0.4f, pill.Y + (height - icon) * 0.5f, icon, icon),
-			UiIcon.Warning, Color.Style.Surface.White);
-		UiText.Draw(gui, _wrongLevel, Color.Style.Surface.White,
-			new ImRect(pill.X + height * 0.4f + icon, pill.Y, width - height * 0.4f - icon, height), size, 0.5f);
-	}
-
-	/// <summary>One to three dots, a new one every half second, so the screen is seen to be busy.</summary>
-	private static string Dots()
-	{
-		return new string('.', (int)(Time.unscaledTime * 2f) % 3 + 1);
 	}
 }

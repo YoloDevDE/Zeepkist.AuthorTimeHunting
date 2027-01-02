@@ -86,6 +86,25 @@ public class StateMasterHunting : MasterState
 		ChatCommandApi.UnregisterLocalChatCommand(_stopCommand);
 	}
 
+	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>
+	public override void OnAdjustUiRequested()
+	{
+		AthMaster.Services.AdjustUi.Open(true);
+	}
+
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
+	/// <summary>The hunt is over and saved, so it ends without a word.</summary>
+	public override void OnDuelSpectateRequested()
+	{
+		_shuttingDown = true;
+		AthController.Restarted = true;
+		base.OnDuelSpectateRequested();
+	}
+
 	public override void OnLocationChanged()
 	{
 		if (GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
@@ -96,21 +115,6 @@ public class StateMasterHunting : MasterState
 		Logger.LogInfo("StateMasterHunting: The player left the hunt's lobby, keeping the run for a resume.");
 		AthController.Abandoned = true;
 		Stop();
-	}
-
-	public override void OnStartRequested()
-	{
-		FrogNotification.Warn("ATH is already running");
-	}
-
-	public override void OnResumeRequested()
-	{
-		OnStartRequested();
-	}
-
-	public override void OnCommunityStartRequested()
-	{
-		OnStartRequested();
 	}
 
 	/// <summary>
@@ -146,29 +150,9 @@ public class StateMasterHunting : MasterState
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, Gamemode, null));
 	}
 
-	/// <summary>A duel ends for both at once if the opponent agrees.</summary>
-	public override void OnStopRequested()
+	public override void OnResumeRequested()
 	{
-		if (AthMaster.Services.Duel.Controls.MustAsk(DuelAsk.End))
-		{
-			return;
-		}
-
-		Stop();
-	}
-
-	/// <summary>The hunt is over and saved, so it ends without a word.</summary>
-	public override void OnDuelSpectateRequested()
-	{
-		_shuttingDown = true;
-		AthController.Restarted = true;
-		base.OnDuelSpectateRequested();
-	}
-
-	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>
-	public override void OnAdjustUiRequested()
-	{
-		AthMaster.Services.AdjustUi.Open(true);
+		OnStartRequested();
 	}
 
 	/// <summary>The game closing ends the hunt the way leaving its lobby does: the run is kept for a resume.</summary>
@@ -188,31 +172,20 @@ public class StateMasterHunting : MasterState
 		ChatApi.SendMessage("/fs");
 	}
 
-	/// <summary>
-	///     /ath broken exists only while a level is being raced, which is the same condition the
-	///     Broken button is drawn enabled under. Between levels there is nothing to write off, so
-	///     the command is gone rather than inert.
-	/// </summary>
-	private void RegisterBrokenCommand()
+	public override void OnStartRequested()
 	{
-		if (_brokenCommand != null)
-		{
-			return;
-		}
-
-		_brokenCommand = new CommandAthBroken();
-		ChatCommandApi.RegisterLocalChatCommand(_brokenCommand);
+		FrogNotification.Warn("ATH is already running");
 	}
 
-	private void UnregisterBrokenCommand()
+	/// <summary>A duel ends for both at once if the opponent agrees.</summary>
+	public override void OnStopRequested()
 	{
-		if (_brokenCommand == null)
+		if (AthMaster.Services.Duel.Controls.MustAsk(DuelAsk.End))
 		{
 			return;
 		}
 
-		ChatCommandApi.UnregisterLocalChatCommand(_brokenCommand);
-		_brokenCommand = null;
+		Stop();
 	}
 
 	/// <summary>A restart says for itself what became of the hunt.</summary>
@@ -232,6 +205,22 @@ public class StateMasterHunting : MasterState
 		return AthController.Abandoned && !AthMaster.Services.Snapshots.TimeIsUp;
 	}
 
+	/// <summary>
+	///     /ath broken exists only while a level is being raced, which is the same condition the
+	///     Broken button is drawn enabled under. Between levels there is nothing to write off, so
+	///     the command is gone rather than inert.
+	/// </summary>
+	private void RegisterBrokenCommand()
+	{
+		if (_brokenCommand != null)
+		{
+			return;
+		}
+
+		_brokenCommand = new CommandAthBroken();
+		ChatCommandApi.RegisterLocalChatCommand(_brokenCommand);
+	}
+
 	private void Stop()
 	{
 		if (_shuttingDown)
@@ -242,5 +231,16 @@ public class StateMasterHunting : MasterState
 		_shuttingDown = true;
 		AthMaster.Services.Loading.Hide();
 		AthMaster.FollowGame();
+	}
+
+	private void UnregisterBrokenCommand()
+	{
+		if (_brokenCommand == null)
+		{
+			return;
+		}
+
+		ChatCommandApi.UnregisterLocalChatCommand(_brokenCommand);
+		_brokenCommand = null;
 	}
 }

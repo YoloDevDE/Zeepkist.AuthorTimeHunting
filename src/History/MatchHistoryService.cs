@@ -50,9 +50,11 @@ public class MatchHistoryService
 
 		MakeRoom(records);
 		_storage.SaveToJson(_name, records);
-		Logger.LogInfo($"MatchHistoryService: Saved a {record.Gamemode} run ({record.RuleCode}): {record.LevelsPlayed} levels, "
-		               + $"{record.AuthorMedals} targets, {record.GoldMedals} consolation, {record.Penalties} penalties, "
-		               + $"{record.TotalAttempts} attempts, {record.Awards.Count} awards{(record.Aborted ? ", aborted" : "")}.");
+		Logger.LogInfo(
+			$"MatchHistoryService: Saved a {record.Gamemode} run ({record.RuleCode}): {record.LevelsPlayed} levels, " +
+			$"{record.AuthorMedals} targets, {record.GoldMedals} consolation, {record.Penalties} penalties, " +
+			$"{record.TotalAttempts} attempts, {record.Awards.Count} awards{(record.Aborted ? ", aborted" : "")}."
+		);
 	}
 
 	/// <summary>Forgets every run. The file moves to the deleted ones. False when it could not, and everything stays.</summary>
@@ -80,6 +82,22 @@ public class MatchHistoryService
 
 		ProgressVault.KeepDeleted("old hunts", records.GetRange(_maxRecords, over));
 		records.RemoveRange(_maxRecords, over);
+	}
+
+	/// <summary>The old file only goes to the deleted ones once the copy is on disk.</summary>
+	private void CopyLegacyFile()
+	{
+		List<RunRecord> records = JsonConvert.DeserializeObject<List<RunRecord>>(File.ReadAllText(LegacyPath));
+
+		_storage.SaveToJson(_name, records ?? []);
+
+		if (!_storage.JsonFileExists(_name))
+		{
+			return;
+		}
+
+		ProgressVault.MoveToDeletedFrom(LegacyPath);
+		Logger.LogInfo($"MatchHistoryService: Moved the history from {LegacyPath} into the mod's storage.");
 	}
 
 	private List<RunRecord> Load()
@@ -117,21 +135,5 @@ public class MatchHistoryService
 		{
 			Logger.LogError($"MatchHistoryService: Could not move {LegacyPath}: {e.Message}");
 		}
-	}
-
-	/// <summary>The old file only goes to the deleted ones once the copy is on disk.</summary>
-	private void CopyLegacyFile()
-	{
-		List<RunRecord> records = JsonConvert.DeserializeObject<List<RunRecord>>(File.ReadAllText(LegacyPath));
-
-		_storage.SaveToJson(_name, records ?? []);
-
-		if (!_storage.JsonFileExists(_name))
-		{
-			return;
-		}
-
-		ProgressVault.MoveToDeletedFrom(LegacyPath);
-		Logger.LogInfo($"MatchHistoryService: Moved the history from {LegacyPath} into the mod's storage.");
 	}
 }

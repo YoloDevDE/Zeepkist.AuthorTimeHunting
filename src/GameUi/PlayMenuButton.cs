@@ -31,6 +31,14 @@ public class PlayMenuButton
 	/// <summary>What stays empty between the two halves of the row, in the panel's own units.</summary>
 	private const float _gap = 16f;
 
+	/// <summary>Takes the button off the menu on screen and keeps it off the next ones.</summary>
+	public void Dispose()
+	{
+		SceneManager.sceneLoaded -= OnSceneLoaded;
+		Plugin.Instance.MyConfig.ShowPlayMenuButton.SettingChanged -= OnSettingChanged;
+		Hide();
+	}
+
 	/// <summary>Puts the button on every main menu from now on, the one on screen included.</summary>
 	public void Listen()
 	{
@@ -43,92 +51,6 @@ public class PlayMenuButton
 	public void Refresh()
 	{
 		OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
-	}
-
-	/// <summary>Takes the button off the menu on screen and keeps it off the next ones.</summary>
-	public void Dispose()
-	{
-		SceneManager.sceneLoaded -= OnSceneLoaded;
-		Plugin.Instance.MyConfig.ShowPlayMenuButton.SettingChanged -= OnSettingChanged;
-		Hide();
-	}
-
-	private static void Hide()
-	{
-		GameObject existing = Existing();
-
-		if (existing == null)
-		{
-			return;
-		}
-
-		existing.SetActive(false);
-	}
-
-	private void OnSettingChanged(object sender, EventArgs e)
-	{
-		Refresh();
-	}
-
-	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-	{
-		if (scene.name != _menuScene)
-		{
-			return;
-		}
-
-		if (UiSwitch.Hidden || !Plugin.Instance.MyConfig.ShowPlayMenuButton.Value)
-		{
-			Hide();
-			return;
-		}
-
-		try
-		{
-			Show();
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"PlayMenuButton: Could not add the button: {e.Message}\n{e.StackTrace}");
-		}
-	}
-
-	/// <summary>A button switched off by an earlier <see cref="Dispose" /> comes back; otherwise a new one is made.</summary>
-	private static void Show()
-	{
-		GameObject existing = Existing();
-
-		if (existing != null)
-		{
-			existing.SetActive(true);
-
-			return;
-		}
-
-		Add();
-	}
-
-	/// <summary>The button this menu already has, switched on or off, or null.</summary>
-	private static GameObject Existing()
-	{
-		StartGameUI screen = Object.FindObjectOfType<StartGameUI>(true);
-
-		if (screen == null)
-		{
-			return null;
-		}
-
-		foreach (Transform child in screen.GetComponentsInChildren<Transform>(true))
-		{
-			if (child.name != _copyName)
-			{
-				continue;
-			}
-
-			return child.gameObject;
-		}
-
-		return null;
 	}
 
 	/// <summary>
@@ -165,49 +87,30 @@ public class PlayMenuButton
 		Clone(screen, online, slot);
 	}
 
-	/// <summary>The button that takes you online, found by what it does rather than by what it is called.</summary>
-	private static GenericButton Online(StartGameUI screen)
-	{
-		foreach (GenericButton button in screen.buttonsToDisableWhenGoingIntoAthing)
-		{
-			if (button == null || !StartsOnline(button))
-			{
-				continue;
-			}
-
-			return button;
-		}
-
-		return null;
-	}
-
-	private static bool StartsOnline(GenericButton button)
-	{
-		for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
-		{
-			if (button.onClick.GetPersistentMethodName(i) == _onlineMethod)
-			{
-				return true;
-			}
-		}
-
-		return false;
-	}
-
 	/// <summary>
-	///     The game does not hang its play menu buttons in the panel directly: each one sits by itself in a
-	///     numbered holder, and the panel arranges the holders.
+	///     Two halves, side by side, each as tall as the row and each given the same share of its width once the
+	///     gap between them is taken out.
 	/// </summary>
-	private static Transform Slot(Transform button)
+	private static void Arrange(HorizontalLayoutGroup layout)
 	{
-		Transform slot = button;
+		layout.spacing = _gap;
+		layout.childControlWidth = true;
+		layout.childControlHeight = true;
+		layout.childForceExpandWidth = true;
+		layout.childForceExpandHeight = true;
+	}
 
-		while (slot.parent != null && slot.parent.childCount == 1)
+	/// <summary>In front of the button's own back and behind everything else on it.</summary>
+	private static void Behind(Image icon, Image background)
+	{
+		if (background == null || background.transform.parent != icon.transform.parent)
 		{
-			slot = slot.parent;
+			icon.transform.SetSiblingIndex(0);
+
+			return;
 		}
 
-		return slot;
+		icon.transform.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
 	}
 
 	private static void Clone(StartGameUI screen, GenericButton online, Transform slot)
@@ -236,24 +139,39 @@ public class PlayMenuButton
 		Report(row, copy);
 	}
 
-	/// <summary>Where the two halves of the row live.</summary>
-	private static RectTransform Row(RectTransform slot)
+	private static LayoutElement Element(GameObject target)
 	{
-		GameObject row = new(_rowName, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+		LayoutElement element = target.GetComponent<LayoutElement>();
 
-		RectTransform rect = row.GetComponent<RectTransform>();
+		if (element == null)
+		{
+			return target.AddComponent<LayoutElement>();
+		}
 
-		rect.SetParent(slot.parent, false);
-		rect.SetSiblingIndex(slot.GetSiblingIndex());
+		return element;
+	}
 
-		Fit(rect, slot);
-		Arrange(row.GetComponent<HorizontalLayoutGroup>());
+	/// <summary>The button this menu already has, switched on or off, or null.</summary>
+	private static GameObject Existing()
+	{
+		StartGameUI screen = Object.FindObjectOfType<StartGameUI>(true);
 
-		slot.SetParent(rect, false);
+		if (screen == null)
+		{
+			return null;
+		}
 
-		Share(slot.gameObject);
+		foreach (Transform child in screen.GetComponentsInChildren<Transform>(true))
+		{
+			if (child.name != _copyName)
+			{
+				continue;
+			}
 
-		return rect;
+			return child.gameObject;
+		}
+
+		return null;
 	}
 
 	/// <summary>
@@ -284,55 +202,48 @@ public class PlayMenuButton
 		mine.flexibleWidth = theirs.flexibleWidth;
 	}
 
-	/// <summary>
-	///     Two halves, side by side, each as tall as the row and each given the same share of its width once the
-	///     gap between them is taken out.
-	/// </summary>
-	private static void Arrange(HorizontalLayoutGroup layout)
+	private static void Hide()
 	{
-		layout.spacing = _gap;
-		layout.childControlWidth = true;
-		layout.childControlHeight = true;
-		layout.childForceExpandWidth = true;
-		layout.childForceExpandHeight = true;
-	}
+		GameObject existing = Existing();
 
-	/// <summary>One half of the row.</summary>
-	private static void Share(GameObject half)
-	{
-		LayoutElement element = Element(half);
-
-		element.minWidth = 0f;
-		element.preferredWidth = 0f;
-		element.flexibleWidth = 1f;
-	}
-
-	private static LayoutElement Element(GameObject target)
-	{
-		LayoutElement element = target.GetComponent<LayoutElement>();
-
-		if (element == null)
+		if (existing == null)
 		{
-			return target.AddComponent<LayoutElement>();
+			return;
 		}
 
-		return element;
+		existing.SetActive(false);
 	}
 
-	/// <summary>Which of the panel's own arrangers ends up placing the new row.</summary>
-	private static void Report(RectTransform row, GameObject copy)
+	/// <summary>A button nobody points at can be reached with the mouse and by no other means.</summary>
+	private static void Navigate(GenericButton online, GenericButton hunt)
 	{
-		Transform panel = row.parent;
+		hunt.up = online.up;
+		hunt.down = online.down;
+		hunt.left = online;
 
-		LayoutGroup layout = panel.GetComponent<LayoutGroup>();
+		online.right = hunt;
+	}
 
-		Logger.LogDebug($"PlayMenuButton: '{copy.name}' is half {copy.transform.GetSiblingIndex()} "
-		                + $"of {row.childCount} in '{row.name}', which is row {row.GetSiblingIndex()} "
-		                + $"of {panel.childCount} in '{panel.name}', "
-		                + $"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, "
-		                + $"anchored {row.anchorMin.x} to {row.anchorMax.x} at {row.anchoredPosition}.");
+	/// <summary>The button that takes you online, found by what it does rather than by what it is called.</summary>
+	private static GenericButton Online(StartGameUI screen)
+	{
+		foreach (GenericButton button in screen.buttonsToDisableWhenGoingIntoAthing)
+		{
+			if (button == null || !StartsOnline(button))
+			{
+				continue;
+			}
 
-		Parts(copy);
+			return button;
+		}
+
+		return null;
+	}
+
+	/// <summary>The mod's own menu, over the main menu.</summary>
+	private static void OpenMenu()
+	{
+		Plugin.Instance.Services.Menu.Visible = true;
 	}
 
 	/// <summary>What the copy is made of, by name.</summary>
@@ -340,9 +251,10 @@ public class PlayMenuButton
 	{
 		foreach (Transform part in copy.GetComponentsInChildren<Transform>(true))
 		{
-			Logger.LogDebug($"PlayMenuButton: part '{part.name}'"
-			                + $"{(part.GetComponent<Image>() == null ? "" : ", picture")}"
-			                + $"{(part.GetComponent<TMP_Text>() == null ? "" : ", label")}");
+			Logger.LogDebug(
+				$"PlayMenuButton: part '{part.name}'" + $"{(part.GetComponent<Image>() == null ? "" : ", picture")}" +
+				$"{(part.GetComponent<TMP_Text>() == null ? "" : ", label")}"
+			);
 		}
 	}
 
@@ -405,6 +317,85 @@ public class PlayMenuButton
 		image.preserveAspect = true;
 	}
 
+	/// <summary>Which of the panel's own arrangers ends up placing the new row.</summary>
+	private static void Report(RectTransform row, GameObject copy)
+	{
+		Transform panel = row.parent;
+
+		LayoutGroup layout = panel.GetComponent<LayoutGroup>();
+
+		Logger.LogDebug(
+			$"PlayMenuButton: '{copy.name}' is half {copy.transform.GetSiblingIndex()} " +
+			$"of {row.childCount} in '{row.name}', which is row {row.GetSiblingIndex()} " +
+			$"of {panel.childCount} in '{panel.name}', " +
+			$"arranged by {(layout == null ? "nothing but its anchors" : layout.GetType().Name)}, " +
+			$"anchored {row.anchorMin.x} to {row.anchorMax.x} at {row.anchoredPosition}."
+		);
+
+		Parts(copy);
+	}
+
+	/// <summary>Where the two halves of the row live.</summary>
+	private static RectTransform Row(RectTransform slot)
+	{
+		GameObject row = new(_rowName, typeof(RectTransform), typeof(HorizontalLayoutGroup));
+
+		RectTransform rect = row.GetComponent<RectTransform>();
+
+		rect.SetParent(slot.parent, false);
+		rect.SetSiblingIndex(slot.GetSiblingIndex());
+
+		Fit(rect, slot);
+		Arrange(row.GetComponent<HorizontalLayoutGroup>());
+
+		slot.SetParent(rect, false);
+
+		Share(slot.gameObject);
+
+		return rect;
+	}
+
+	/// <summary>One half of the row.</summary>
+	private static void Share(GameObject half)
+	{
+		LayoutElement element = Element(half);
+
+		element.minWidth = 0f;
+		element.preferredWidth = 0f;
+		element.flexibleWidth = 1f;
+	}
+
+	/// <summary>A button switched off by an earlier <see cref="Dispose" /> comes back; otherwise a new one is made.</summary>
+	private static void Show()
+	{
+		GameObject existing = Existing();
+
+		if (existing != null)
+		{
+			existing.SetActive(true);
+
+			return;
+		}
+
+		Add();
+	}
+
+	/// <summary>
+	///     The game does not hang its play menu buttons in the panel directly: each one sits by itself in a
+	///     numbered holder, and the panel arranges the holders.
+	/// </summary>
+	private static Transform Slot(Transform button)
+	{
+		Transform slot = button;
+
+		while (slot.parent != null && slot.parent.childCount == 1)
+		{
+			slot = slot.parent;
+		}
+
+		return slot;
+	}
+
 	private static void Spread(RectTransform rect)
 	{
 		rect.anchorMin = new Vector2(0f, _labelBand);
@@ -414,32 +405,44 @@ public class PlayMenuButton
 		rect.offsetMax = Vector2.zero;
 	}
 
-	/// <summary>In front of the button's own back and behind everything else on it.</summary>
-	private static void Behind(Image icon, Image background)
+	private static bool StartsOnline(GenericButton button)
 	{
-		if (background == null || background.transform.parent != icon.transform.parent)
+		for (int i = 0; i < button.onClick.GetPersistentEventCount(); i++)
 		{
-			icon.transform.SetSiblingIndex(0);
+			if (button.onClick.GetPersistentMethodName(i) == _onlineMethod)
+			{
+				return true;
+			}
+		}
 
+		return false;
+	}
+
+	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+	{
+		if (scene.name != _menuScene)
+		{
 			return;
 		}
 
-		icon.transform.SetSiblingIndex(background.transform.GetSiblingIndex() + 1);
+		if (UiSwitch.Hidden || !Plugin.Instance.MyConfig.ShowPlayMenuButton.Value)
+		{
+			Hide();
+			return;
+		}
+
+		try
+		{
+			Show();
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"PlayMenuButton: Could not add the button: {e.Message}\n{e.StackTrace}");
+		}
 	}
 
-	/// <summary>A button nobody points at can be reached with the mouse and by no other means.</summary>
-	private static void Navigate(GenericButton online, GenericButton hunt)
+	private void OnSettingChanged(object sender, EventArgs e)
 	{
-		hunt.up = online.up;
-		hunt.down = online.down;
-		hunt.left = online;
-
-		online.right = hunt;
-	}
-
-	/// <summary>The mod's own menu, over the main menu.</summary>
-	private static void OpenMenu()
-	{
-		Plugin.Instance.Services.Menu.Visible = true;
+		Refresh();
 	}
 }

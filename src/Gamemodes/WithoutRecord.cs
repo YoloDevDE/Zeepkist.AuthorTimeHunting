@@ -10,5 +10,5 @@ public enum WithoutRecord
 	SkipLevel,
 
 	/// <summary>Any finish takes it, as the first one is the world record. Only for a hunt for world records.</summary>
-	AnyTime
+	AnyTime,
 }

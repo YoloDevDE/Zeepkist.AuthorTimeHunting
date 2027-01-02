@@ -66,30 +66,12 @@ public class LobbyRecapPage(MedalArt medals)
 		DrawLevels(gui, levels, line);
 	}
 
-	private void DrawHeader(ImGui gui, UiColumn header)
+	/// <summary>The panel, and the room in it.</summary>
+	private static ImRect Card(ImGui gui, ImRect card, float line)
 	{
-		float text = gui.Style.Layout.TextSize;
+		gui.Canvas.Rect(card, Color.Style.Surface.Panel, line * 0.3f);
 
-		UiText.Centre(gui, _view.Headline, Color.Style.Text.Strong, header.Row(_headlineSize), text * _headlineSize);
-		UiText.Centre(gui, _view.Ending, Color.Style.Text.Muted, header.Row(0.9f), text * 0.9f);
-	}
-
-	private void DrawPlayers(ImGui gui, ImRect card, float line)
-	{
-		ImRect inner = Card(gui, card, line);
-		ImRect head = new(inner.X, inner.Top - line * _headLines, inner.W, line * _headLines);
-		float size = gui.Style.Layout.TextSize * _headText;
-		ImRect[] columns = Columns(head, _view.Counts.Count);
-
-		UiText.Draw(gui, "LOBBY", Color.Style.Text.Section, columns[1], size, 0f);
-
-		for (int i = 0; i < _view.Counts.Count; i++)
-		{
-			UiText.Centre(gui, _view.Counts[i].ToString().ToUpperInvariant(), Color.Style.Text.Muted, columns[i + 2], size);
-		}
-
-		_players.Draw(gui, new ImRect(inner.X, inner.Y, inner.W, head.Y - inner.Y), _view.Players.Count, line * _leastLines,
-			line * _playerLines, (row, index) => DrawPlayer(gui, row, _view.Players[index]));
+		return card.WithPadding(line * _padLines);
 	}
 
 	/// <summary>The place, the name, and the counts at the right.</summary>
@@ -111,32 +93,25 @@ public class LobbyRecapPage(MedalArt medals)
 		return columns;
 	}
 
-	private void DrawPlayer(ImGui gui, ImRect row, LobbyStanding player)
+	private static Color32 CountColour(LobbyCount kind)
 	{
-		ImRect tile = new(row.X, row.Y + row.H * 0.05f, row.W, row.H * 0.9f);
-		ImRect[] columns = Columns(tile, _view.Counts.Count);
-		float size = Mathf.Min(gui.Style.Layout.TextSize, row.H * _rowText);
-
-		gui.Canvas.Rect(tile, player.IsLocal ? Color.Style.Surface.TileHovered : Color.Style.Surface.Tile, tile.H * 0.15f);
-		DrawTeam(gui, tile, player.Team);
-		UiText.Centre(gui, UiNumbers.Text(player.Place), MedalColours.OfPlace(player.Place), columns[0], size);
-		DrawName(gui, columns[1], player, size);
-
-		for (int i = 0; i < _view.Counts.Count; i++)
-		{
-			DrawCount(gui, columns[i + 2], _view.Counts[i], player.CountOf(_view.Counts[i]), size);
-		}
+		return kind == LobbyCount.Points ? Color.Zeepkist.Medal.Gold : Color.Style.Text.Default;
 	}
 
-	/// <summary>A stripe in the team's color along the row's left edge.</summary>
-	private static void DrawTeam(ImGui gui, ImRect tile, int team)
+	/// <summary>The level's picture and name, and at the right who took it first, or how the lobby left it.</summary>
+	private static void DrawLevel(ImGui gui, ImRect row, LobbyRecapLevel level)
 	{
-		if (team == 0)
-		{
-			return;
-		}
+		float size = Mathf.Min(gui.Style.Layout.TextSize, row.H * _rowText);
+		float height = row.H * 0.84f;
+		ImRect picture = new(row.X, row.Center.y - height * 0.5f, height * _pictureAspect, height);
+		ImRect words = new(picture.Right + height * 0.3f, row.Y, row.Right - picture.Right - height * 0.3f, row.H);
+		ImRect name = words.TakeLeft(words.W * 0.6f, height * 0.3f, out ImRect first);
+		string taken = level.First?.Name ?? (level.Level.IsBroken ? level.Level.Status : "Nobody");
+		Color32 colour = level.First == null ? Color.Style.Text.Muted : UiTheme.Readable(level.First.NameColour);
 
-		gui.Canvas.Rect(new ImRect(tile.X, tile.Y, tile.H * 0.12f, tile.H), TeamColors.Of(team), tile.H * 0.06f);
+		UiThumbnail.Draw(gui, picture, level.Level.Uid, height * 0.12f);
+		UiText.Draw(gui, level.Level.Name, Color.Style.Text.LevelName, name, size, 0f);
+		UiText.Right(gui, taken, colour, first, size);
 	}
 
 	/// <summary>The name in the player's chat color, and behind it a symbol for every title.</summary>
@@ -158,6 +133,17 @@ public class LobbyRecapPage(MedalArt medals)
 		}
 	}
 
+	/// <summary>A stripe in the team's color along the row's left edge.</summary>
+	private static void DrawTeam(ImGui gui, ImRect tile, int team)
+	{
+		if (team == 0)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(new ImRect(tile.X, tile.Y, tile.H * 0.12f, tile.H), TeamColors.Of(team), tile.H * 0.06f);
+	}
+
 	/// <summary>A count in the color of the title it can earn, muted at 0. The medals stand beside the hunt's medal.</summary>
 	private void DrawCount(ImGui gui, ImRect cell, LobbyCount kind, int count, float size)
 	{
@@ -173,15 +159,28 @@ public class LobbyRecapPage(MedalArt medals)
 		float width = icon * 1.2f + UiText.Width(gui, UiNumbers.Text(count), size);
 		float x = cell.Center.x - width * 0.5f;
 
-		UiWidgets.Medal(gui, new ImRect(x, cell.Center.y - icon * 0.5f, icon, icon), medals.Of(_view.Goal),
-			MedalColours.Of(_view.Goal));
-		UiText.Draw(gui, UiNumbers.Text(count), colour, new ImRect(x + icon * 1.2f, cell.Y, cell.Right - x - icon * 1.2f,
-			cell.H), size, 0f);
+		UiWidgets.Medal(
+			gui,
+			new ImRect(x, cell.Center.y - icon * 0.5f, icon, icon),
+			medals.Of(_view.Goal),
+			MedalColours.Of(_view.Goal)
+		);
+		UiText.Draw(
+			gui,
+			UiNumbers.Text(count),
+			colour,
+			new ImRect(x + icon * 1.2f, cell.Y, cell.Right - x - icon * 1.2f, cell.H),
+			size,
+			0f
+		);
 	}
 
-	private static Color32 CountColour(LobbyCount kind)
+	private void DrawHeader(ImGui gui, UiColumn header)
 	{
-		return kind == LobbyCount.Points ? Color.Zeepkist.Medal.Gold : Color.Style.Text.Default;
+		float text = gui.Style.Layout.TextSize;
+
+		UiText.Centre(gui, _view.Headline, Color.Style.Text.Strong, header.Row(_headlineSize), text * _headlineSize);
+		UiText.Centre(gui, _view.Ending, Color.Style.Text.Muted, header.Row(0.9f), text * 0.9f);
 	}
 
 	private void DrawLevels(ImGui gui, ImRect card, float line)
@@ -192,31 +191,54 @@ public class LobbyRecapPage(MedalArt medals)
 
 		UiText.Draw(gui, "LEVELS", Color.Style.Text.Section, head, size, 0f);
 		UiText.Right(gui, "TAKEN FIRST BY", Color.Style.Text.Muted, head, size);
-		_levels.Draw(gui, new ImRect(inner.X, inner.Y, inner.W, head.Y - inner.Y), _view.Levels.Count, line * _leastLines,
-			line * _levelLines, (row, index) => DrawLevel(gui, row, _view.Levels[index]));
+		_levels.Draw(
+			gui,
+			new ImRect(inner.X, inner.Y, inner.W, head.Y - inner.Y),
+			_view.Levels.Count,
+			line * _leastLines,
+			line * _levelLines,
+			(row, index) => DrawLevel(gui, row, _view.Levels[index])
+		);
 	}
 
-	/// <summary>The level's picture and name, and at the right who took it first, or how the lobby left it.</summary>
-	private static void DrawLevel(ImGui gui, ImRect row, LobbyRecapLevel level)
+	private void DrawPlayer(ImGui gui, ImRect row, LobbyStanding player)
 	{
+		ImRect tile = new(row.X, row.Y + row.H * 0.05f, row.W, row.H * 0.9f);
+		ImRect[] columns = Columns(tile, _view.Counts.Count);
 		float size = Mathf.Min(gui.Style.Layout.TextSize, row.H * _rowText);
-		float height = row.H * 0.84f;
-		ImRect picture = new(row.X, row.Center.y - height * 0.5f, height * _pictureAspect, height);
-		ImRect words = new(picture.Right + height * 0.3f, row.Y, row.Right - picture.Right - height * 0.3f, row.H);
-		ImRect name = words.TakeLeft(words.W * 0.6f, height * 0.3f, out ImRect first);
-		string taken = level.First?.Name ?? (level.Level.IsBroken ? level.Level.Status : "Nobody");
-		Color32 colour = level.First == null ? Color.Style.Text.Muted : UiTheme.Readable(level.First.NameColour);
 
-		UiThumbnail.Draw(gui, picture, level.Level.Uid, height * 0.12f);
-		UiText.Draw(gui, level.Level.Name, Color.Style.Text.LevelName, name, size, 0f);
-		UiText.Right(gui, taken, colour, first, size);
+		gui.Canvas.Rect(tile, player.IsLocal ? Color.Style.Surface.TileHovered : Color.Style.Surface.Tile, tile.H * 0.15f);
+		DrawTeam(gui, tile, player.Team);
+		UiText.Centre(gui, UiNumbers.Text(player.Place), MedalColours.OfPlace(player.Place), columns[0], size);
+		DrawName(gui, columns[1], player, size);
+
+		for (int i = 0; i < _view.Counts.Count; i++)
+		{
+			DrawCount(gui, columns[i + 2], _view.Counts[i], player.CountOf(_view.Counts[i]), size);
+		}
 	}
 
-	/// <summary>The panel, and the room in it.</summary>
-	private static ImRect Card(ImGui gui, ImRect card, float line)
+	private void DrawPlayers(ImGui gui, ImRect card, float line)
 	{
-		gui.Canvas.Rect(card, Color.Style.Surface.Panel, line * 0.3f);
+		ImRect inner = Card(gui, card, line);
+		ImRect head = new(inner.X, inner.Top - line * _headLines, inner.W, line * _headLines);
+		float size = gui.Style.Layout.TextSize * _headText;
+		ImRect[] columns = Columns(head, _view.Counts.Count);
 
-		return card.WithPadding(line * _padLines);
+		UiText.Draw(gui, "LOBBY", Color.Style.Text.Section, columns[1], size, 0f);
+
+		for (int i = 0; i < _view.Counts.Count; i++)
+		{
+			UiText.Centre(gui, _view.Counts[i].ToString().ToUpperInvariant(), Color.Style.Text.Muted, columns[i + 2], size);
+		}
+
+		_players.Draw(
+			gui,
+			new ImRect(inner.X, inner.Y, inner.W, head.Y - inner.Y),
+			_view.Players.Count,
+			line * _leastLines,
+			line * _playerLines,
+			(row, index) => DrawPlayer(gui, row, _view.Players[index])
+		);
 	}
 }

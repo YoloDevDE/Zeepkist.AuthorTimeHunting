@@ -72,14 +72,6 @@ public class ResultsScreen
 	/// <summary>A level's detail, a trophy's levels or all the levels are open in place of the page.</summary>
 	public bool Drilled => _level != null || _picked != null;
 
-	public void Show(RunReportView report)
-	{
-		_report = report;
-		_level = null;
-		_picked = null;
-		_returnTo = null;
-	}
-
 	public void Close()
 	{
 		_report = null;
@@ -90,68 +82,6 @@ public class ResultsScreen
 	{
 		_returnTo = _level;
 		_level = null;
-	}
-
-	/// <summary>
-	///     B one step back: from a level to the list it came from, from a trophy's levels to the trophies. False when
-	///     nothing was open.
-	/// </summary>
-	public bool StepBack()
-	{
-		if (_level != null)
-		{
-			CloseLevel();
-			return true;
-		}
-
-		if (_picked == null)
-		{
-			return false;
-		}
-
-		_picked = null;
-
-		return true;
-	}
-
-	/// <summary>A trophy earned on one level opens its detail, one earned on several lists them first.</summary>
-	public void OpenAward(RunAward award)
-	{
-		_award = award;
-
-		List<LevelRow> levels = award.LevelUids
-			.Select(uid => _report.Levels.FirstOrDefault(level => level.Uid == uid)).Where(level => level != null)
-			.ToList();
-
-		if (levels.Count == 1)
-		{
-			_level = levels[0];
-			return;
-		}
-
-		OpenLevels(levels);
-	}
-
-	/// <summary>Lists these levels in place of the trophies, each opening its detail.</summary>
-	public void OpenLevels(IReadOnlyList<LevelRow> levels)
-	{
-		_picked = levels;
-		_level = null;
-	}
-
-	/// <summary>
-	///     The level open, or else the levels of the trophy open, with Back for the pointer on top - for the recap
-	///     over the race, which has no column beside it to keep Back in.
-	/// </summary>
-	public void DrawPicked(ImGui gui)
-	{
-		if (Drilled && UiWidgets.Back(gui))
-		{
-			StepBack();
-			return;
-		}
-
-		DrawDrilled(gui, float.PositiveInfinity);
 	}
 
 	/// <summary>
@@ -177,6 +107,87 @@ public class ResultsScreen
 		DrawAwardRow(gui, "STATS", _report.Stats, _award);
 		DrawAwardRow(gui, "TROPHIES", _report.Trophies, _award);
 		_award = null;
+	}
+
+	/// <summary>
+	///     The level open, or else the levels of the trophy open, with Back for the pointer on top - for the recap
+	///     over the race, which has no column beside it to keep Back in.
+	/// </summary>
+	public void DrawPicked(ImGui gui)
+	{
+		if (Drilled && UiWidgets.Back(gui))
+		{
+			StepBack();
+			return;
+		}
+
+		DrawDrilled(gui, float.PositiveInfinity);
+	}
+
+	/// <summary>A trophy earned on one level opens its detail, one earned on several lists them first.</summary>
+	public void OpenAward(RunAward award)
+	{
+		_award = award;
+
+		List<LevelRow> levels = award.LevelUids.Select(uid => _report.Levels.FirstOrDefault(level => level.Uid == uid))
+			.Where(level => level != null)
+			.ToList();
+
+		if (levels.Count == 1)
+		{
+			_level = levels[0];
+			return;
+		}
+
+		OpenLevels(levels);
+	}
+
+	/// <summary>Lists these levels in place of the trophies, each opening its detail.</summary>
+	public void OpenLevels(IReadOnlyList<LevelRow> levels)
+	{
+		_picked = levels;
+		_level = null;
+	}
+
+	public void Show(RunReportView report)
+	{
+		_report = report;
+		_level = null;
+		_picked = null;
+		_returnTo = null;
+	}
+
+	/// <summary>
+	///     B one step back: from a level to the list it came from, from a trophy's levels to the trophies. False when
+	///     nothing was open.
+	/// </summary>
+	public bool StepBack()
+	{
+		if (_level != null)
+		{
+			CloseLevel();
+			return true;
+		}
+
+		if (_picked == null)
+		{
+			return false;
+		}
+
+		_picked = null;
+
+		return true;
+	}
+
+	private static void DrawLevelHeader(ImGui gui, ImRect rect)
+	{
+		ImRect row = Inner(gui, rect);
+		float size = gui.Style.Layout.TextSize * _headerSize;
+
+		for (int column = 0; column < _levelHeader.Length; column++)
+		{
+			UiText.Draw(gui, _levelHeader[column], Color.Style.Text.Muted, LevelCell(row, column), size, LevelAlign(column));
+		}
 	}
 
 	/// <summary>The cards in two columns, each card going into whichever column is shorter so far.</summary>
@@ -207,6 +218,44 @@ public class ResultsScreen
 		}
 	}
 
+	/// <summary>The header again at the top of what shows, on a panel over the rows, once the page scrolled past it.</summary>
+	private static void DrawStickyHeader(ImGui gui, ImRect header, float viewTop)
+	{
+		if (header.Top <= viewTop)
+		{
+			return;
+		}
+
+		ImRect sticky = new(header.X, viewTop - header.H, header.W, header.H);
+
+		gui.Canvas.Rect(sticky, Color.Style.Surface.Backdrop, sticky.H * 0.2f);
+		DrawLevelHeader(gui, sticky);
+	}
+
+	private static List<RunAward> EarnedOn(IReadOnlyList<RunAward> awards, LevelRow level)
+	{
+		return awards.Where(award => award.LevelUids.Contains(level.Uid)).ToList();
+	}
+
+	/// <summary>The tile with room left and right, so the text does not touch its edges.</summary>
+	private static ImRect Inner(ImGui gui, ImRect tile)
+	{
+		float pad = gui.Style.Layout.Spacing * 1.5f;
+
+		return new ImRect(tile.X + pad, tile.Y, tile.W - pad * 2f, tile.H);
+	}
+
+	/// <summary>The words read from the left, the counts from the right.</summary>
+	private static float LevelAlign(int column)
+	{
+		return column >= 5 ? 1f : 0f;
+	}
+
+	private static ImRect LevelCell(ImRect row, int column)
+	{
+		return UiWidgets.Cell(row, _levelWeights, column);
+	}
+
 	/// <summary>Where each card goes, measured from the top left corner of the area: x to the right, y down as negative.</summary>
 	private static List<ImRect> Place(ImGui gui, IReadOnlyList<ReportSection> sections, float width, float gap)
 	{
@@ -230,100 +279,6 @@ public class ResultsScreen
 		}
 
 		return placed;
-	}
-
-	/// <summary>The level open, or else the levels of the trophy open, their header staying at <paramref name="viewTop" />.</summary>
-	private void DrawDrilled(ImGui gui, float viewTop)
-	{
-		if (_level != null)
-		{
-			DrawLevelDetail(gui, _level, viewTop);
-			return;
-		}
-
-		if (_picked == null)
-		{
-			return;
-		}
-
-		DrawLevelList(gui, _picked, viewTop);
-	}
-
-	/// <summary>
-	///     The level as a small recap: its card the way the Level Summary shows it, stamp and all, and beside it the
-	///     stats and trophies of the run earned on it. Only they scroll: the card stays at <paramref name="viewTop" />.
-	/// </summary>
-	private void DrawLevelDetail(ImGui gui, LevelRow level, float viewTop)
-	{
-		if (_card == null || _card.Uid != level.Uid)
-		{
-			_card = LevelSummaryView.FromRow(level, _report);
-		}
-
-		float text = gui.Style.Layout.TextSize * _cardText;
-		float width = gui.GetLayoutWidth() * _cardShare;
-		float gap = UiMetrics.Gap(gui) * 2f;
-		float cardHeight = LevelSummaryOverlay.CardHeight(gui, text, width);
-		ImRect area = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), Mathf.Max(cardHeight, _awardsHeight));
-
-		float cardTop = Mathf.Min(area.Top, viewTop);
-
-		Plugin.Instance.Services.LevelSummary.DrawCard(gui, new ImRect(area.X, cardTop - cardHeight, width, cardHeight),
-			_card, text, 1f);
-		DrawEarned(gui, new ImRect(area.X + width + gap, area.Y, area.W - width - gap, area.H), level);
-		DrawPlay(gui, level);
-	}
-
-	/// <summary>
-	///     The stats and trophies of the run earned on the level, beside its card. None takes the focus by itself:
-	///     the card the level was opened from would hold it there.
-	/// </summary>
-	private void DrawEarned(ImGui gui, ImRect side, LevelRow level)
-	{
-		gui.Layout.Push(ImAxis.Vertical, side);
-
-		try
-		{
-			DrawAwardRow(gui, "STATS", EarnedOn(_report.Stats, level), null);
-			DrawAwardRow(gui, "TROPHIES", EarnedOn(_report.Trophies, level), null);
-			_awardsHeight = gui.Layout.GetContentRect().H;
-		}
-		finally
-		{
-			gui.Layout.Pop();
-		}
-	}
-
-	private static List<RunAward> EarnedOn(IReadOnlyList<RunAward> awards, LevelRow level)
-	{
-		return awards.Where(award => award.LevelUids.Contains(level.Uid)).ToList();
-	}
-
-	/// <summary>
-	///     Plays the level again, once the run is over and while the lobby's playlist still has it. Only on the recap
-	///     over the race, not in the history.
-	/// </summary>
-	private void DrawPlay(ImGui gui, LevelRow level)
-	{
-		if (!PlaysLevels)
-		{
-			return;
-		}
-
-		int index = Plugin.Instance.Services.Playlist.IndexOf(level.Uid);
-		bool enabled = index >= 0 && (ActiveRun == null || ActiveRun.Ctx.IsOver);
-
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		if (!UiHold.Button(gui, row, "Hold Play Level to play it", UiHold.StartSeconds,
-			    () => UiWidgets.ActionButton(gui, row, UiIcon.Play, "Play Level", Color.Style.Action.Resume, enabled))
-		    || !enabled)
-		{
-			return;
-		}
-
-		Close();
-		PlayLevel(index);
 	}
 
 	private static async void PlayLevel(int index)
@@ -354,6 +309,73 @@ public class ResultsScreen
 		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, refocus, OpenAward);
 	}
 
+	/// <summary>The level open, or else the levels of the trophy open, their header staying at <paramref name="viewTop" />.</summary>
+	private void DrawDrilled(ImGui gui, float viewTop)
+	{
+		if (_level != null)
+		{
+			DrawLevelDetail(gui, _level, viewTop);
+			return;
+		}
+
+		if (_picked == null)
+		{
+			return;
+		}
+
+		DrawLevelList(gui, _picked, viewTop);
+	}
+
+	/// <summary>
+	///     The stats and trophies of the run earned on the level, beside its card. None takes the focus by itself:
+	///     the card the level was opened from would hold it there.
+	/// </summary>
+	private void DrawEarned(ImGui gui, ImRect side, LevelRow level)
+	{
+		gui.Layout.Push(ImAxis.Vertical, side);
+
+		try
+		{
+			DrawAwardRow(gui, "STATS", EarnedOn(_report.Stats, level), null);
+			DrawAwardRow(gui, "TROPHIES", EarnedOn(_report.Trophies, level), null);
+			_awardsHeight = gui.Layout.GetContentRect().H;
+		}
+		finally
+		{
+			gui.Layout.Pop();
+		}
+	}
+
+	/// <summary>
+	///     The level as a small recap: its card the way the Level Summary shows it, stamp and all, and beside it the
+	///     stats and trophies of the run earned on it. Only they scroll: the card stays at <paramref name="viewTop" />.
+	/// </summary>
+	private void DrawLevelDetail(ImGui gui, LevelRow level, float viewTop)
+	{
+		if (_card == null || _card.Uid != level.Uid)
+		{
+			_card = LevelSummaryView.FromRow(level, _report);
+		}
+
+		float text = gui.Style.Layout.TextSize * _cardText;
+		float width = gui.GetLayoutWidth() * _cardShare;
+		float gap = UiMetrics.Gap(gui) * 2f;
+		float cardHeight = LevelSummaryOverlay.CardHeight(gui, text, width);
+		ImRect area = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), Mathf.Max(cardHeight, _awardsHeight));
+
+		float cardTop = Mathf.Min(area.Top, viewTop);
+
+		Plugin.Instance.Services.LevelSummary.DrawCard(
+			gui,
+			new ImRect(area.X, cardTop - cardHeight, width, cardHeight),
+			_card,
+			text,
+			1f
+		);
+		DrawEarned(gui, new ImRect(area.X + width + gap, area.Y, area.W - width - gap, area.H), level);
+		DrawPlay(gui, level);
+	}
+
 	/// <summary>The levels under their header. Scrolled past it, the header stays at <paramref name="viewTop" />.</summary>
 	private void DrawLevelList(ImGui gui, IReadOnlyList<LevelRow> levels, float viewTop)
 	{
@@ -377,43 +399,6 @@ public class ResultsScreen
 
 		_returnTo = null;
 		DrawStickyHeader(gui, header, viewTop);
-	}
-
-	/// <summary>The header again at the top of what shows, on a panel over the rows, once the page scrolled past it.</summary>
-	private static void DrawStickyHeader(ImGui gui, ImRect header, float viewTop)
-	{
-		if (header.Top <= viewTop)
-		{
-			return;
-		}
-
-		ImRect sticky = new(header.X, viewTop - header.H, header.W, header.H);
-
-		gui.Canvas.Rect(sticky, Color.Style.Surface.Backdrop, sticky.H * 0.2f);
-		DrawLevelHeader(gui, sticky);
-	}
-
-	/// <summary>Puts the focus on the level row just drawn when it is the one whose detail was just closed.</summary>
-	private void ReturnFocus(LevelRow level)
-	{
-		if (_returnTo == null || !ReferenceEquals(level, _returnTo))
-		{
-			return;
-		}
-
-		UiFocus.FocusLast();
-	}
-
-	private static void DrawLevelHeader(ImGui gui, ImRect rect)
-	{
-		ImRect row = Inner(gui, rect);
-		float size = gui.Style.Layout.TextSize * _headerSize;
-
-		for (int column = 0; column < _levelHeader.Length; column++)
-		{
-			UiText.Draw(gui, _levelHeader[column], Color.Style.Text.Muted, LevelCell(row, column), size,
-				LevelAlign(column));
-		}
 	}
 
 	/// <summary>One level of the run on a tile of its own; the whole tile opens it.</summary>
@@ -455,22 +440,45 @@ public class ResultsScreen
 		UiText.Draw(gui, RunSettings.NameOf(medal.Value), MedalColours.Of(medal.Value), name, size, 0f);
 	}
 
-	/// <summary>The words read from the left, the counts from the right.</summary>
-	private static float LevelAlign(int column)
+	/// <summary>
+	///     Plays the level again, once the run is over and while the lobby's playlist still has it. Only on the recap
+	///     over the race, not in the history.
+	/// </summary>
+	private void DrawPlay(ImGui gui, LevelRow level)
 	{
-		return column >= 5 ? 1f : 0f;
+		if (!PlaysLevels)
+		{
+			return;
+		}
+
+		int index = Plugin.Instance.Services.Playlist.IndexOf(level.Uid);
+		bool enabled = index >= 0 && (ActiveRun == null || ActiveRun.Ctx.IsOver);
+
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (!UiHold.Button(
+			    gui,
+			    row,
+			    "Hold Play Level to play it",
+			    UiHold.StartSeconds,
+			    () => UiWidgets.ActionButton(gui, row, UiIcon.Play, "Play Level", Color.Style.Action.Resume, enabled)
+		    ) || !enabled)
+		{
+			return;
+		}
+
+		Close();
+		PlayLevel(index);
 	}
 
-	private static ImRect LevelCell(ImRect row, int column)
+	/// <summary>Puts the focus on the level row just drawn when it is the one whose detail was just closed.</summary>
+	private void ReturnFocus(LevelRow level)
 	{
-		return UiWidgets.Cell(row, _levelWeights, column);
-	}
+		if (_returnTo == null || !ReferenceEquals(level, _returnTo))
+		{
+			return;
+		}
 
-	/// <summary>The tile with room left and right, so the text does not touch its edges.</summary>
-	private static ImRect Inner(ImGui gui, ImRect tile)
-	{
-		float pad = gui.Style.Layout.Spacing * 1.5f;
-
-		return new ImRect(tile.X + pad, tile.Y, tile.W - pad * 2f, tile.H);
+		UiFocus.FocusLast();
 	}
 }

@@ -9,5 +9,5 @@ public enum HudSpot
 	Score,
 	Timer,
 	Skip,
-	Broken
+	Broken,
 }

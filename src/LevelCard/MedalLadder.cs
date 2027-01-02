@@ -10,6 +10,12 @@ namespace AuthorTimeHunting.LevelCard;
 /// <summary>The medals a level has a time for, as the Level Card's Medals button picks them, fastest first.</summary>
 public static class MedalLadder
 {
+	/// <summary>A medal is beaten when your best run is as fast as its time.</summary>
+	public static bool Beaten(Level level, double time)
+	{
+		return level != null && level.BestReaches(time);
+	}
+
 	/// <summary>The medals the mode lists, out of all the level has.</summary>
 	public static List<(HuntMedal Medal, double Time)> Listed(Level level, RunHudView view, MedalListMode mode)
 	{
@@ -26,14 +32,8 @@ public static class MedalLadder
 			MedalListMode.Next => next,
 			MedalListMode.Adjacent => next.Concat(beaten.Take(1)).ToList(),
 			MedalListMode.None => [],
-			_ => medals.Where(medal => RunSettings.LadderIndex(medal.Medal) <= minimum).ToList()
+			_ => medals.Where(medal => RunSettings.LadderIndex(medal.Medal) <= minimum).ToList(),
 		};
-	}
-
-	/// <summary>A medal is beaten when your best run is as fast as its time.</summary>
-	public static bool Beaten(Level level, double time)
-	{
-		return level != null && level.BestReaches(time);
 	}
 
 	private static bool Between(HuntMedal medal, int target, int minimum)
@@ -55,7 +55,7 @@ public static class MedalLadder
 		[
 			(HuntMedal.WorldRecord, level.Board?.WorldRecordTime ?? 0d), (HuntMedal.Apex, level.Board?.ApexTime ?? 0d),
 			(HuntMedal.Expert, level.Board?.ExpertTime ?? 0d), (HuntMedal.Author, level.AuthorTime),
-			(HuntMedal.Gold, level.GoldTime), (HuntMedal.Silver, level.SilverTime), (HuntMedal.Bronze, level.BronzeTime)
+			(HuntMedal.Gold, level.GoldTime), (HuntMedal.Silver, level.SilverTime), (HuntMedal.Bronze, level.BronzeTime),
 		];
 
 		return ladder.Where(medal => medal.Time > 0d).OrderBy(medal => medal.Time).ToList();

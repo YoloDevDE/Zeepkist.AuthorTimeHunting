@@ -23,8 +23,7 @@ public class OverhaulWindow : IZeepGUIDrawer
 
 	private const string _headline = "ATH OVERHAUL";
 
-	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoResizing
-	                                                                     | ImWindowFlag.NoMoving;
+	private const ImWindowFlag _windowFlags = ImWindowFlag.NoCloseButton | ImWindowFlag.NoResizing | ImWindowFlag.NoMoving;
 
 	private const float _widthFraction = 0.42f;
 	private const float _minWidth = 620f;
@@ -61,19 +60,19 @@ public class OverhaulWindow : IZeepGUIDrawer
 
 	private const string _intro = "After a long time without an update, here it is: ATH, rebuilt from scratch.";
 
-	private const string _whatsNew = "ATH used to be a few messages in the chat. Now it has its own menu, its own HUD, "
-	                                 + "trophies, a history of every hunt, multiplayer hunts and a lot more. It "
-	                                 + "finally feels like a real gamemode.";
+	private const string _whatsNew = "ATH used to be a few messages in the chat. Now it has its own menu, its own HUD, " +
+	                                 "trophies, a history of every hunt, multiplayer hunts and a lot more. It " +
+	                                 "finally feels like a real gamemode.";
 
 	private const string _freshStart = "Everyone starts from zero with this version, me included.";
 
-	private const string _oldProgress = "Your old History, trophies and settings are not gone: they were moved into "
-	                                    + "the pre-3.0 folder next to ATH's files in Zeepkist's Mods folder.";
+	private const string _oldProgress = "Your old History, trophies and settings are not gone: they were moved into " +
+	                                    "the pre-3.0 folder next to ATH's files in Zeepkist's Mods folder.";
 
 	private const string _tip = "Tip: the HUD Editor, in the ATH menu above Settings, sets the HUD up the way you like it.";
 
-	private const string _thanks = "Thank you to everyone who played ATH, tested the betas and reported bugs. Thank "
-	                               + "you for your patience and your support. Have fun hunting!";
+	private const string _thanks = "Thank you to everyone who played ATH, tested the betas and reported bugs. Thank " +
+	                               "you for your patience and your support. Have fun hunting!";
 
 	/// <summary>Hi Im Yolo's own color, #00f8ad.</summary>
 	private static readonly Color32 _authorColor = new(0, 248, 173, 255);
@@ -107,6 +106,13 @@ public class OverhaulWindow : IZeepGUIDrawer
 
 	/// <summary>How long the window has been up, negative before it comes.</summary>
 	private float Since => Time.unscaledTime - _menuAt - _settleSeconds;
+
+	public void Close()
+	{
+		_previews = false;
+		_pending = false;
+		Plugin.Instance.MyConfig.OverhaulWelcomeShown.Value = true;
+	}
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -147,42 +153,6 @@ public class OverhaulWindow : IZeepGUIDrawer
 		_menuAt = Time.unscaledTime - _settleSeconds;
 	}
 
-	public void Close()
-	{
-		_previews = false;
-		_pending = false;
-		Plugin.Instance.MyConfig.OverhaulWelcomeShown.Value = true;
-	}
-
-	/// <summary>The time in the main menu starts when the game gets there and stops when it leaves.</summary>
-	private void FollowMenu()
-	{
-		if (_previews)
-		{
-			return;
-		}
-
-		if (GameStateObserver.Location != GameLocation.MainMenu)
-		{
-			_menuAt = float.PositiveInfinity;
-			return;
-		}
-
-		_menuAt = Mathf.Min(_menuAt, Time.unscaledTime);
-	}
-
-	/// <summary>Epic's sound as the window comes, once.</summary>
-	private void Announce()
-	{
-		if (_announced)
-		{
-			return;
-		}
-
-		_announced = true;
-		Plugin.Instance.Services.Sounds.EpicReveal();
-	}
-
 	/// <summary>Epic's shimmer on the screen behind the window, fading in as it comes and out a moment later.</summary>
 	private static void DrawShimmer(ImGui gui, float since)
 	{
@@ -197,14 +167,24 @@ public class OverhaulWindow : IZeepGUIDrawer
 		TrophyReveal.DrawShimmer(gui, UiScreen.Full(gui), since, UiMotion.Ease(Mathf.Min(fadeIn, fadeOut)));
 	}
 
+	/// <summary>Epic's sound as the window comes, once.</summary>
+	private void Announce()
+	{
+		if (_announced)
+		{
+			return;
+		}
+
+		_announced = true;
+		Plugin.Instance.Services.Sounds.EpicReveal();
+	}
+
 	private void Draw(ImGui gui)
 	{
 		ImRect screen = gui.Canvas.SafeScreenRect;
 		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
-		float height = Mathf.Min(UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows),
-			screen.H * _maxHeightShare);
-		ImRect rect = new(screen.X + (screen.W - width) * 0.5f, screen.Bottom + (screen.H - height) * 0.5f, width,
-			height);
+		float height = Mathf.Min(UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows), screen.H * _maxHeightShare);
+		ImRect rect = new(screen.X + (screen.W - width) * 0.5f, screen.Bottom + (screen.H - height) * 0.5f, width, height);
 		bool open = true;
 		ImStyleWindow style = UiWindow.Translucent(gui);
 		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
@@ -230,12 +210,37 @@ public class OverhaulWindow : IZeepGUIDrawer
 		}
 	}
 
+	private void DrawButtons(ImGui gui)
+	{
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Play, "Open ATH Menu", Color.Style.Action.Resume))
+		{
+			Close();
+			Plugin.Instance.Services.Menu.ShowPlay();
+			return;
+		}
+
+		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Check, "Let's Go", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		Close();
+	}
+
 	/// <summary>The picture, the headline, what is new, the fresh start, thank you, greetings, the buttons.</summary>
 	private void DrawContent(ImGui gui)
 	{
 		DrawPicture(gui);
-		UiText.Draw(gui, _headline, Color.Zeepkist.Medal.AuthorText, UiMetrics.Row(gui, _headlineRows),
-			gui.Style.Layout.TextSize * _headlineSize, 0.5f);
+		UiText.Draw(
+			gui,
+			_headline,
+			Color.Zeepkist.Medal.AuthorText,
+			UiMetrics.Row(gui, _headlineRows),
+			gui.Style.Layout.TextSize * _headlineSize,
+			0.5f
+		);
 		UiText.Paragraph(gui, _intro, Color.Style.Text.Strong);
 		gui.AddSpacing();
 		UiText.Paragraph(gui, _whatsNew, Color.Style.Text.Default);
@@ -248,8 +253,7 @@ public class OverhaulWindow : IZeepGUIDrawer
 		UiText.Paragraph(gui, _thanks, Color.Style.Text.Strong);
 		gui.AddSpacing();
 		UiText.Paragraph(gui, _greetings, Color.Style.Text.Default);
-		UiText.Draw(gui, _author, _authorColor, UiMetrics.Row(gui, _authorSize), gui.Style.Layout.TextSize * _authorSize,
-			0f);
+		UiText.Draw(gui, _author, _authorColor, UiMetrics.Row(gui, _authorSize), gui.Style.Layout.TextSize * _authorSize, 0f);
 		gui.AddSpacing();
 		DrawButtons(gui);
 	}
@@ -270,24 +274,20 @@ public class OverhaulWindow : IZeepGUIDrawer
 		gui.Image(picture, new ImRect(row.Center.x - width * 0.5f, row.Y, width, row.H), true);
 	}
 
-	private void DrawButtons(ImGui gui)
+	/// <summary>The time in the main menu starts when the game gets there and stops when it leaves.</summary>
+	private void FollowMenu()
 	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Play, "Open ATH Menu",
-			    Color.Style.Action.Resume))
-		{
-			Close();
-			Plugin.Instance.Services.Menu.ShowPlay();
-			return;
-		}
-
-		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Check, "Let's Go",
-			    Color.Style.Action.Skip))
+		if (_previews)
 		{
 			return;
 		}
 
-		Close();
+		if (GameStateObserver.Location != GameLocation.MainMenu)
+		{
+			_menuAt = float.PositiveInfinity;
+			return;
+		}
+
+		_menuAt = Mathf.Min(_menuAt, Time.unscaledTime);
 	}
 }

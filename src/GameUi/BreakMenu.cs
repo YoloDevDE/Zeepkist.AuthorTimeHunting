@@ -18,6 +18,11 @@ public class BreakMenu : IZeepGUIDrawer
 
 	private AthController _run;
 
+	public void Hide()
+	{
+		_run = null;
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		if (_run == null || GameStateObserver.IsGamePaused)
@@ -39,17 +44,6 @@ public class BreakMenu : IZeepGUIDrawer
 		Open();
 	}
 
-	public void Show(AthController run)
-	{
-		_run = run;
-		Open();
-	}
-
-	public void Hide()
-	{
-		_run = null;
-	}
-
 	/// <summary>Ends the break and goes straight back to the race. False when there is none.</summary>
 	public bool Resume()
 	{
@@ -61,6 +55,12 @@ public class BreakMenu : IZeepGUIDrawer
 		_run.ResumeRun();
 
 		return true;
+	}
+
+	public void Show(AthController run)
+	{
+		_run = run;
+		Open();
 	}
 
 	/// <summary>Without the menu nothing on screen could end the break, so then it ends right away.</summary>

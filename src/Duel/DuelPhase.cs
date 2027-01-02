@@ -29,5 +29,5 @@ public enum DuelPhase
 	Decided,
 
 	/// <summary>The duel is over, and the player goes back to the lobby it began in unless they say no.</summary>
-	Returning
+	Returning,
 }

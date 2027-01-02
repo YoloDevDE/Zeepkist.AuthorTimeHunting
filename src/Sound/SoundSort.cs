@@ -8,5 +8,5 @@ public enum SoundSort
 
 	/// <summary>By what they have to say, the most urgent first.</summary>
 	Category,
-	Name
+	Name,
 }

@@ -14,7 +14,8 @@ public class RuleNumber(
 	string unit,
 	Func<RunSettings, bool> counts,
 	Func<RunSettings, int> read,
-	Action<RunSettings, int> write)
+	Action<RunSettings, int> write
+)
 {
 	/// <summary>The one or two letters in front of the number in a rule code, like the T of "-T47".</summary>
 	public string Key { get; } = key;

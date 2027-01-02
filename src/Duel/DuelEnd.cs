@@ -15,5 +15,5 @@ public enum DuelEnd
 	GaveUp = 1004,
 
 	/// <summary>The challenge no longer stands.</summary>
-	TakenBack = 1005
+	TakenBack = 1005,
 }

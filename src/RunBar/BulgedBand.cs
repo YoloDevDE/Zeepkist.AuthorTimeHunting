@@ -39,6 +39,26 @@ public class BulgedBand
 		gui.Canvas.Line(Path(inset), colour, true, thickness, 0f);
 	}
 
+	private static void Corner(List<Vector2> path, Vector2 center, float radius, float from, float sweep)
+	{
+		for (int step = 0; step <= _cornerSteps; step++)
+		{
+			float angle = (from + sweep * step / _cornerSteps) * Mathf.Deg2Rad;
+
+			path.Add(center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
+		}
+	}
+
+	private void Mirror(List<Vector2> path)
+	{
+		for (int i = 0; i < path.Count; i++)
+		{
+			path[i] = new Vector2(_body.Center.x * 2f - path[i].x, path[i].y);
+		}
+
+		path.Reverse();
+	}
+
 	/// <summary>The corners counterclockwise, as Imui draws an outline inward. Laid out bulging left, mirrored for the other side.</summary>
 	private Vector2[] Path(float inset)
 	{
@@ -68,25 +88,5 @@ public class BulgedBand
 		}
 
 		return path.ToArray();
-	}
-
-	private static void Corner(List<Vector2> path, Vector2 center, float radius, float from, float sweep)
-	{
-		for (int step = 0; step <= _cornerSteps; step++)
-		{
-			float angle = (from + sweep * step / _cornerSteps) * Mathf.Deg2Rad;
-
-			path.Add(center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius);
-		}
-	}
-
-	private void Mirror(List<Vector2> path)
-	{
-		for (int i = 0; i < path.Count; i++)
-		{
-			path[i] = new Vector2(_body.Center.x * 2f - path[i].x, path[i].y);
-		}
-
-		path.Reverse();
 	}
 }

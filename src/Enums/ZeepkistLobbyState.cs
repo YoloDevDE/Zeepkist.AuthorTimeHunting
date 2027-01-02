@@ -11,5 +11,5 @@ public enum ZeepkistLobbyState
 
 	Ending = 1,
 
-	Podium = 2
+	Podium = 2,
 }

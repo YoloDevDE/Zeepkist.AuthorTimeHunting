@@ -7,5 +7,5 @@ public enum PauseMenuButtonMode
 	OnlyOnHunt,
 	OnlyAsHost,
 	OnlyInOnline,
-	Disabled
+	Disabled,
 }

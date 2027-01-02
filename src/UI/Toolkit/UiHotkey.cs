@@ -10,5 +10,5 @@ public enum UiHotkey
 	Y,
 
 	/// <summary>Y on the controller or a right click: edits the row.</summary>
-	Edit
+	Edit,
 }

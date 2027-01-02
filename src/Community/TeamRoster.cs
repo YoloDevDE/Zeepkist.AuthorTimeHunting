@@ -24,36 +24,6 @@ public class TeamRoster
 	/// <summary>How many players a team takes, 0 for any number.</summary>
 	private int _size;
 
-	/// <summary>Takes over the rules' teams. Other teams than before start empty.</summary>
-	public void Use(RunSettings rules)
-	{
-		if (rules.Teams == _count && rules.TeamSize == _size)
-		{
-			return;
-		}
-
-		_count = rules.Teams;
-		_size = rules.TeamSize;
-		Clear();
-	}
-
-	/// <summary>No player is on a team, and everyone may join one.</summary>
-	public void Clear()
-	{
-		_teams.Clear();
-		_closed = false;
-	}
-
-	/// <summary>The hunt starts: everyone in the lobby gets a team, and a private lobby takes nobody after that.</summary>
-	public void Start(RunSettings rules)
-	{
-		Use(rules);
-		_closed = false;
-		Fill();
-		_closed = rules.Lobby == LobbyKind.Private;
-		Logger.LogDebug($"TeamRoster: {_teams.Count} players on {_teams.Values.Distinct().Count()} teams, closed: {_closed}.");
-	}
-
 	/// <summary>
 	///     A new host takes the hunt over with everyone on the team they had. In a private lobby with teams, who has
 	///     none came too late and stays without one.
@@ -73,11 +43,36 @@ public class TeamRoster
 		_closed = rules.Lobby == LobbyKind.Private;
 	}
 
+	/// <summary>No player is on a team, and everyone may join one.</summary>
+	public void Clear()
+	{
+		_teams.Clear();
+		_closed = false;
+	}
+
+	/// <summary>Moves the player to the next team, full or not: the host has the last word.</summary>
+	public void MoveOn(ulong steamId)
+	{
+		int teams = _count > 0 ? _count : Highest() + 1;
+
+		_teams[steamId] = TeamOf(steamId) % teams + 1;
+	}
+
 	/// <summary>Spreads the lobby over the teams anew, at random.</summary>
 	public void Shuffle()
 	{
 		Clear();
 		Fill();
+	}
+
+	/// <summary>The hunt starts: everyone in the lobby gets a team, and a private lobby takes nobody after that.</summary>
+	public void Start(RunSettings rules)
+	{
+		Use(rules);
+		_closed = false;
+		Fill();
+		_closed = rules.Lobby == LobbyKind.Private;
+		Logger.LogDebug($"TeamRoster: {_teams.Count} players on {_teams.Values.Distinct().Count()} teams, closed: {_closed}.");
 	}
 
 	/// <summary>The player's team, given to them now if they have none. 0 when there is no room: their times do not count.</summary>
@@ -98,12 +93,17 @@ public class TeamRoster
 		return open;
 	}
 
-	/// <summary>Moves the player to the next team, full or not: the host has the last word.</summary>
-	public void MoveOn(ulong steamId)
+	/// <summary>Takes over the rules' teams. Other teams than before start empty.</summary>
+	public void Use(RunSettings rules)
 	{
-		int teams = _count > 0 ? _count : Highest() + 1;
+		if (rules.Teams == _count && rules.TeamSize == _size)
+		{
+			return;
+		}
 
-		_teams[steamId] = TeamOf(steamId) % teams + 1;
+		_count = rules.Teams;
+		_size = rules.TeamSize;
+		Clear();
 	}
 
 	private void Fill()
@@ -112,6 +112,16 @@ public class TeamRoster
 		{
 			TeamOf(player.SteamID);
 		}
+	}
+
+	private bool HasRoom(int team)
+	{
+		return _size <= 0 || Players(team) < _size;
+	}
+
+	private int Highest()
+	{
+		return _teams.Values.DefaultIfEmpty(0).Max();
 	}
 
 	/// <summary>The smallest team with room, a new one when there may be more, or 0.</summary>
@@ -128,19 +138,9 @@ public class TeamRoster
 		return _count > 0 ? 0 : teams + 1;
 	}
 
-	private bool HasRoom(int team)
-	{
-		return _size <= 0 || Players(team) < _size;
-	}
-
 	/// <summary>The team's players who are in the lobby. One who left keeps the team, but not the place on it.</summary>
 	private int Players(int team)
 	{
 		return ZeepkistNetwork.PlayerList.Count(player => _teams.TryGetValue(player.SteamID, out int own) && own == team);
-	}
-
-	private int Highest()
-	{
-		return _teams.Values.DefaultIfEmpty(0).Max();
 	}
 }

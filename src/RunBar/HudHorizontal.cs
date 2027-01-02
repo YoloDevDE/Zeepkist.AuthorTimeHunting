@@ -5,5 +5,5 @@ public enum HudHorizontal
 {
 	Left,
 	Center,
-	Right
+	Right,
 }

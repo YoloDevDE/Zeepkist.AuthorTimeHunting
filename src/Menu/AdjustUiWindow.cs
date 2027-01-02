@@ -36,8 +36,8 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>How tall the window is taken to be before it has been drawn once, in rows.</summary>
 	private const float _fallbackRows = 12f;
 
-	private const string _intro = "Drive, and see how the HUD answers. The HUD shows a made-up hunt on the level you "
-	                              + "are on; click any part of it, or turn the carousel, to set it up below.";
+	private const string _intro = "Drive, and see how the HUD answers. The HUD shows a made-up hunt on the level you " +
+	                              "are on; click any part of it, or turn the carousel, to set it up below.";
 
 	private const string _toMenuLabel = "Go Back to Main Menu";
 
@@ -77,12 +77,15 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>The made-up hunt on the HUD while the window is open.</summary>
 	private AdjustUiRun _sample;
 
+	/// <summary>Go Back was pressed, after the window closed and before the ATH Menu opens.</summary>
+	public event Action Finished;
+
 	/// <summary>
 	///     Whether the key and the menu bar may open the window: only on a level, driven in a lobby, with no menu of
 	///     the game open. The ATH Menu's row opens it anywhere, a lobby of its own included.
 	/// </summary>
-	public static bool OpensInLevel => GameStateObserver.IsInOnlineLobby && GameStateObserver.IsLevelReady
-	                                                                     && !GameStateObserver.IsGamePaused;
+	public static bool OpensInLevel =>
+		GameStateObserver.IsInOnlineLobby && GameStateObserver.IsLevelReady && !GameStateObserver.IsGamePaused;
 
 	public bool Visible { get; private set; }
 
@@ -107,6 +110,72 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 			return Edits && !services.Recap.Visible && !services.LevelSummary.Visible;
 		}
+	}
+
+	/// <summary>Puts the hunt that was on the HUD back, as it was.</summary>
+	public void Close()
+	{
+		if (!Visible)
+		{
+			return;
+		}
+
+		ModServices services = Plugin.Instance.Services;
+
+		if (Testing)
+		{
+			services.AnimationTest.Deck.Stop();
+		}
+
+		Visible = false;
+		Testing = false;
+		services.HudPanel.Close();
+		services.LevelSummary.Hide();
+		_sample.Dispose();
+		_sample = null;
+		services.ShowHunt(_hunt);
+		services.RunOverlay.Visible = _runBarShown;
+		services.HudElements.Visible = _elementsShown;
+		_hunt = null;
+		Logger.LogDebug("AdjustUiWindow: Closed.");
+	}
+
+	/// <summary>Whether <paramref name="pointer" /> is on the window.</summary>
+	public bool Covers(Vector2 pointer)
+	{
+		return Visible && _rect.Contains(pointer);
+	}
+
+	/// <summary>Brings a minimized window back to its full size.</summary>
+	public void Expand()
+	{
+		_minimized = false;
+		_raise = true;
+	}
+
+	/// <summary>
+	///     Go Back, the close button or the menu bar: the hunt goes back and goes on as it was, with a note that the
+	///     HUD is saved. The close button opens nothing else, so a hunt can be set up in between and driven on.
+	/// </summary>
+	public void Finish()
+	{
+		bool tested = Testing;
+
+		Close();
+		Finished?.Invoke();
+
+		if (tested)
+		{
+			return;
+		}
+
+		FrogNotification.Success(_savedNote, 3f);
+	}
+
+	/// <summary>Folds the window down to its buttons, so the HUD behind it can be dragged around.</summary>
+	public void Fold()
+	{
+		_minimized = true;
 	}
 
 	public void OnZeepGUI(ImGui gui)
@@ -156,35 +225,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Go Back was pressed, after the window closed and before the ATH Menu opens.</summary>
-	public event Action Finished;
-
-
-	/// <summary>Whether <paramref name="pointer" /> is on the window.</summary>
-	public bool Covers(Vector2 pointer)
-	{
-		return Visible && _rect.Contains(pointer);
-	}
-
-	/// <summary>Brings a minimized window back to its full size.</summary>
-	public void Expand()
-	{
-		_minimized = false;
-		_raise = true;
-	}
-
-	/// <summary>Folds the window down to its buttons, so the HUD behind it can be dragged around.</summary>
-	public void Fold()
-	{
-		_minimized = true;
-	}
-
-	/// <summary>Back on top of the other windows, for one that just appeared over it.</summary>
-	public void Raise()
-	{
-		_raise = true;
-	}
-
 	/// <summary>Puts the made-up hunt on the HUD in place of the one there, and the window beside it.</summary>
 	public void Open(bool backToMenu)
 	{
@@ -209,73 +249,46 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		Logger.LogDebug("AdjustUiWindow: Opened.");
 	}
 
-	/// <summary>Puts the hunt that was on the HUD back, as it was.</summary>
-	public void Close()
+	/// <summary>Back on top of the other windows, for one that just appeared over it.</summary>
+	public void Raise()
 	{
-		if (!Visible)
-		{
-			return;
-		}
-
-		ModServices services = Plugin.Instance.Services;
-
-		if (Testing)
-		{
-			services.AnimationTest.Deck.Stop();
-		}
-
-		Visible = false;
-		Testing = false;
-		services.HudPanel.Close();
-		services.LevelSummary.Hide();
-		_sample.Dispose();
-		_sample = null;
-		services.ShowHunt(_hunt);
-		services.RunOverlay.Visible = _runBarShown;
-		services.HudElements.Visible = _elementsShown;
-		_hunt = null;
-		Logger.LogDebug("AdjustUiWindow: Closed.");
+		_raise = true;
 	}
 
-	/// <summary>
-	///     Go Back, the close button or the menu bar: the hunt goes back and goes on as it was, with a note that the
-	///     HUD is saved. The close button opens nothing else, so a hunt can be set up in between and driven on.
-	/// </summary>
-	public void Finish()
+	/// <summary>The Level Summary preview covers the window until a click or Escape.</summary>
+	private static void CloseSummaryOnClick(ImGui gui)
 	{
-		bool tested = Testing;
-
-		Close();
-		Finished?.Invoke();
-
-		if (tested)
+		if (!Input.GetMouseButtonDown(0) && !UiEscape.Pressed(gui))
 		{
 			return;
 		}
 
-		FrogNotification.Success(_savedNote, 3f);
+		Plugin.Instance.Services.LevelSummary.Hide();
 	}
 
-	/// <summary>The HUD Editor Key opens the window on a level, and closes it like its X anywhere.</summary>
-	private void ToggleOnKey(ImGui gui)
+	private static void DrawShowSimulate(ImGui gui)
 	{
-		if (!UiFields.Pressed(gui, Plugin.Instance.MyConfig.HudEditorKey))
+		HudSimulateWindow simulate = Plugin.Instance.Services.HudSimulate;
+
+		if (simulate.Shown)
 		{
 			return;
 		}
 
-		if (Visible)
-		{
-			Finish();
-			return;
-		}
-
-		if (!OpensInLevel)
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Lightning, "Show Simulate", Color.Style.Action.Skip))
 		{
 			return;
 		}
 
-		AthRequests.AdjustUi();
+		simulate.Shown = true;
+	}
+
+	/// <summary>Tall enough for the row of buttons the minimized window shows.</summary>
+	private static float MinimizedHeight(ImGui gui)
+	{
+		float button = UiMetrics.ButtonHeight(gui) + gui.Style.Layout.Spacing;
+
+		return button + UiMetrics.WindowChrome(gui) + UiMetrics.Slack(gui);
 	}
 
 	/// <summary>The game's level name as its switch says, every frame, so the switch shows at once.</summary>
@@ -291,64 +304,11 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		label.enabled = Plugin.Instance.MyConfig.ShowGameLevelName.Value;
 	}
 
-	/// <summary>Escape goes back from a picked element to all of them, and from there closes the window like its X.</summary>
-	private void StepBack()
-	{
-		HudEditorPanel panel = Plugin.Instance.Services.HudPanel;
-
-		if (panel.Editing)
-		{
-			panel.Close();
-			return;
-		}
-
-		Finish();
-	}
-
-	/// <summary>The Level Summary preview covers the window until a click or Escape.</summary>
-	private static void CloseSummaryOnClick(ImGui gui)
-	{
-		if (!Input.GetMouseButtonDown(0) && !UiEscape.Pressed(gui))
-		{
-			return;
-		}
-
-		Plugin.Instance.Services.LevelSummary.Hide();
-	}
-
-	/// <summary>A hunt came onto the HUD or left it while the window was open: that one stays.</summary>
-	private void StepAside()
-	{
-		_hunt = Plugin.Instance.Services.RunOverlay.ActiveRun;
-		Close();
-	}
-
-	/// <summary>
-	///     The window without a scroll bar: one coming and going would change the width the content is laid out in,
-	///     and with it the height, every frame. The mouse wheel still scrolls a window the screen is too small for.
-	/// </summary>
-	private void DrawWithoutBar(ImGui gui)
-	{
-		float bar = gui.Style.Scroll.Size;
-
-		gui.Style.Scroll.Size = 0f;
-
-		try
-		{
-			Draw(gui);
-		}
-		finally
-		{
-			gui.Style.Scroll.Size = bar;
-		}
-	}
-
 	private void Draw(ImGui gui)
 	{
 		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
 		float height = _minimized ? MinimizedHeight(gui) : FullHeight(gui);
-		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height,
-			ImWindowAnchor.MiddleLeft);
+		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height, ImWindowAnchor.MiddleLeft);
 		bool open = true;
 
 		if (_raise)
@@ -372,8 +332,11 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		{
 			_minimized ^= UiTitleDash.Clicked(gui, rect);
 			_contentHeight = DrawBody(gui);
-			ButtonHints.DrawMouse(gui, (Plugin.Instance.Services.Prompts.Click, "Drag a HUD Element"),
-				(Plugin.Instance.Services.Prompts.Wheel, "Scroll"));
+			ButtonHints.DrawMouse(
+				gui,
+				(Plugin.Instance.Services.Prompts.Click, "Drag a HUD Element"),
+				(Plugin.Instance.Services.Prompts.Wheel, "Scroll")
+			);
 		}
 		finally
 		{
@@ -386,21 +349,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		}
 
 		Finish();
-	}
-
-	/// <summary>As tall as what it held last frame, never more than most of the screen.</summary>
-	private float FullHeight(ImGui gui)
-	{
-		return Mathf.Min(UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows),
-			gui.Canvas.SafeScreenRect.H * _heightShare);
-	}
-
-	/// <summary>Tall enough for the row of buttons the minimized window shows.</summary>
-	private static float MinimizedHeight(ImGui gui)
-	{
-		float button = UiMetrics.ButtonHeight(gui) + gui.Style.Layout.Spacing;
-
-		return button + UiMetrics.WindowChrome(gui) + UiMetrics.Slack(gui);
 	}
 
 	/// <summary>
@@ -416,8 +364,17 @@ public class AdjustUiWindow : IZeepGUIDrawer
 			return UiBlock.Draw(gui, width, () => DrawExpand(gui));
 		}
 
-		return Plugin.Instance.Services.HudPanel.DrawAboveBack(gui,
-			() => UiBlock.Draw(gui, width, () => DrawContent(gui)));
+		return Plugin.Instance.Services.HudPanel.DrawAboveBack(gui, () => UiBlock.Draw(gui, width, () => DrawContent(gui)));
+	}
+
+	private void DrawClose(ImGui gui)
+	{
+		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Exit, _closeLabel, Color.Style.Action.Resume))
+		{
+			return;
+		}
+
+		Finish();
 	}
 
 	/// <summary>
@@ -433,65 +390,23 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		DrawGoBack(gui);
 	}
 
-	/// <summary>Keeps each change for Undo, a drag or a typed number once it is let go. Ctrl+Z and Ctrl+Y work too.</summary>
-	private void FollowChanges(ImGui gui)
-	{
-		if (Testing || Input.GetMouseButton(0) || UiFocus.Typing(gui))
-		{
-			return;
-		}
-
-		_history.Follow();
-
-		if (!Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
-		{
-			return;
-		}
-
-		if (Input.GetKeyDown(KeyCode.Z))
-		{
-			_history.Undo();
-		}
-
-		if (Input.GetKeyDown(KeyCode.Y))
-		{
-			_history.Redo();
-		}
-	}
-
-	private void DrawUndo(ImGui gui)
+	/// <summary>All settings, and Done, which closes the window like its X.</summary>
+	private void DrawExpand(ImGui gui)
 	{
 		ImRect row = UiMetrics.ButtonRow(gui);
 
-		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Undo, "Undo", Color.Style.Action.Skip,
-			    _history.CanUndo))
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Sliders, "All Settings", Color.Style.Action.Skip))
 		{
-			_history.Undo();
+			_minimized = false;
+			return;
 		}
 
-		if (UiWidgets.ActionButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Redo, "Redo", Color.Style.Action.Skip,
-			    _history.CanRedo))
-		{
-			_history.Redo();
-		}
-	}
-
-	private static void DrawShowSimulate(ImGui gui)
-	{
-		HudSimulateWindow simulate = Plugin.Instance.Services.HudSimulate;
-
-		if (simulate.Shown)
+		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Check, "Done", Color.Style.Action.Resume))
 		{
 			return;
 		}
 
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Lightning, "Show Simulate",
-			    Color.Style.Action.Skip))
-		{
-			return;
-		}
-
-		simulate.Shown = true;
+		Finish();
 	}
 
 	/// <summary>
@@ -528,33 +443,127 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		Plugin.Instance.Services.Menu.Visible = true;
 	}
 
-	private void DrawClose(ImGui gui)
+	private void DrawUndo(ImGui gui)
 	{
-		if (!UiWidgets.IconButton(gui, UiMetrics.ButtonRow(gui), UiIcon.Exit, _closeLabel, Color.Style.Action.Resume))
+		ImRect row = UiMetrics.ButtonRow(gui);
+
+		if (UiWidgets.ActionButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 0, 2),
+			    UiIcon.Undo,
+			    "Undo",
+			    Color.Style.Action.Skip,
+			    _history.CanUndo
+		    ))
 		{
+			_history.Undo();
+		}
+
+		if (UiWidgets.ActionButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 1, 2),
+			    UiIcon.Redo,
+			    "Redo",
+			    Color.Style.Action.Skip,
+			    _history.CanRedo
+		    ))
+		{
+			_history.Redo();
+		}
+	}
+
+	/// <summary>
+	///     The window without a scroll bar: one coming and going would change the width the content is laid out in,
+	///     and with it the height, every frame. The mouse wheel still scrolls a window the screen is too small for.
+	/// </summary>
+	private void DrawWithoutBar(ImGui gui)
+	{
+		float bar = gui.Style.Scroll.Size;
+
+		gui.Style.Scroll.Size = 0f;
+
+		try
+		{
+			Draw(gui);
+		}
+		finally
+		{
+			gui.Style.Scroll.Size = bar;
+		}
+	}
+
+	/// <summary>Keeps each change for Undo, a drag or a typed number once it is let go. Ctrl+Z and Ctrl+Y work too.</summary>
+	private void FollowChanges(ImGui gui)
+	{
+		if (Testing || Input.GetMouseButton(0) || UiFocus.Typing(gui))
+		{
+			return;
+		}
+
+		_history.Follow();
+
+		if (!Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+		{
+			return;
+		}
+
+		if (Input.GetKeyDown(KeyCode.Z))
+		{
+			_history.Undo();
+		}
+
+		if (Input.GetKeyDown(KeyCode.Y))
+		{
+			_history.Redo();
+		}
+	}
+
+	/// <summary>As tall as what it held last frame, never more than most of the screen.</summary>
+	private float FullHeight(ImGui gui)
+	{
+		return Mathf.Min(UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows), gui.Canvas.SafeScreenRect.H * _heightShare);
+	}
+
+	/// <summary>A hunt came onto the HUD or left it while the window was open: that one stays.</summary>
+	private void StepAside()
+	{
+		_hunt = Plugin.Instance.Services.RunOverlay.ActiveRun;
+		Close();
+	}
+
+	/// <summary>Escape goes back from a picked element to all of them, and from there closes the window like its X.</summary>
+	private void StepBack()
+	{
+		HudEditorPanel panel = Plugin.Instance.Services.HudPanel;
+
+		if (panel.Editing)
+		{
+			panel.Close();
 			return;
 		}
 
 		Finish();
 	}
 
-	/// <summary>All settings, and Done, which closes the window like its X.</summary>
-	private void DrawExpand(ImGui gui)
+	/// <summary>The HUD Editor Key opens the window on a level, and closes it like its X anywhere.</summary>
+	private void ToggleOnKey(ImGui gui)
 	{
-		ImRect row = UiMetrics.ButtonRow(gui);
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Sliders, "All Settings",
-			    Color.Style.Action.Skip))
-		{
-			_minimized = false;
-			return;
-		}
-
-		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Check, "Done", Color.Style.Action.Resume))
+		if (!UiFields.Pressed(gui, Plugin.Instance.MyConfig.HudEditorKey))
 		{
 			return;
 		}
 
-		Finish();
+		if (Visible)
+		{
+			Finish();
+			return;
+		}
+
+		if (!OpensInLevel)
+		{
+			return;
+		}
+
+		AthRequests.AdjustUi();
 	}
 }

@@ -46,17 +46,33 @@ public class PlaylistPicks
 	private static List<string> Names =>
 		Plugin.Instance.MyConfig.CasualPlaylist.Value.Split(_separator).Where(name => name.Length > 0).ToList();
 
-	/// <summary>Reads the folder again, so a playlist saved since the last look shows up.</summary>
-	public void Reload()
+	public bool Has(string levelUid)
 	{
-		_saved = null;
-		_merged = null;
+		return _levels.Any(level => level.UID == levelUid);
+	}
+
+	/// <summary>
+	///     Everything picked as one playlist, the same one until a pick changes, or null while nothing is picked. A level
+	///     an earlier playlist has is left out of the later ones.
+	/// </summary>
+	public PlaylistSaveJSON Picked()
+	{
+		_merged ??= Merged(Sources());
+
+		return _merged.levels.Count == 0 ? null : _merged;
 	}
 
 	/// <summary>The place of a picked playlist, counted from 1, or 0 for one that is not picked.</summary>
 	public int PlaceOf(PlaylistSaveJSON playlist)
 	{
 		return Names.IndexOf(playlist.name) + 1;
+	}
+
+	/// <summary>Reads the folder again, so a playlist saved since the last look shows up.</summary>
+	public void Reload()
+	{
+		_saved = null;
+		_merged = null;
 	}
 
 	/// <summary>Picks a playlist behind the others, or takes it out again.</summary>
@@ -73,11 +89,6 @@ public class PlaylistPicks
 		_merged = null;
 	}
 
-	public bool Has(string levelUid)
-	{
-		return _levels.Any(level => level.UID == levelUid);
-	}
-
 	/// <summary>Adds a single level, or takes it out again.</summary>
 	public void Toggle(ZeeplistLevel level)
 	{
@@ -88,32 +99,6 @@ public class PlaylistPicks
 
 		_storage.SaveToJson(_file, _levels);
 		_merged = null;
-	}
-
-	/// <summary>
-	///     Everything picked as one playlist, the same one until a pick changes, or null while nothing is picked. A level
-	///     an earlier playlist has is left out of the later ones.
-	/// </summary>
-	public PlaylistSaveJSON Picked()
-	{
-		_merged ??= Merged(Sources());
-
-		return _merged.levels.Count == 0 ? null : _merged;
-	}
-
-	/// <summary>The picked playlists whose files are still there, and the single levels as one more.</summary>
-	private List<PlaylistSaveJSON> Sources()
-	{
-		List<PlaylistSaveJSON> sources = Names.Select(name => Saved.FirstOrDefault(playlist => playlist.name == name))
-			.Where(playlist => playlist != null).ToList();
-		List<OnlineZeeplevel> levels = _levels.Select(PlaylistLibrary.Level).Where(PlaylistLibrary.IsPlayable).ToList();
-
-		if (levels.Count > 0)
-		{
-			sources.Add(new PlaylistSaveJSON { name = _levelsName, levels = levels });
-		}
-
-		return sources;
 	}
 
 	private static PlaylistSaveJSON Merged(List<PlaylistSaveJSON> sources)
@@ -149,5 +134,21 @@ public class PlaylistPicks
 
 			return [];
 		}
+	}
+
+	/// <summary>The picked playlists whose files are still there, and the single levels as one more.</summary>
+	private List<PlaylistSaveJSON> Sources()
+	{
+		List<PlaylistSaveJSON> sources = Names.Select(name => Saved.FirstOrDefault(playlist => playlist.name == name))
+			.Where(playlist => playlist != null)
+			.ToList();
+		List<OnlineZeeplevel> levels = _levels.Select(PlaylistLibrary.Level).Where(PlaylistLibrary.IsPlayable).ToList();
+
+		if (levels.Count > 0)
+		{
+			sources.Add(new PlaylistSaveJSON { name = _levelsName, levels = levels });
+		}
+
+		return sources;
 	}
 }

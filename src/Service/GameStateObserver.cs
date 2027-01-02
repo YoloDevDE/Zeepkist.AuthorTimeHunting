@@ -47,19 +47,31 @@ public class GameStateObserver
 		_behaviour = TickBehaviour.Create(nameof(GameStateObserver), Tick);
 	}
 
+	/// <summary>The scene or the lobby changed - read <see cref="Location" /> and <see cref="LobbyId" /> for the new one.</summary>
+	public event Action LocationChanged;
+
+	/// <summary>The lobby went to another state, like Racing or Podium. Null once there is no lobby.</summary>
+	public event Action<ZeepkistLobbyState?> LobbyStateChanged;
+
+	/// <summary><see cref="IsRacing" /> turned true: the lobby races, and the level is loaded.</summary>
+	public event Action BecameRacing;
+
+	/// <summary><see cref="IsRacing" /> turned false: the podium, a level loading, or the lobby is left.</summary>
+	public event Action StoppedRacing;
+
 	/// <summary>
 	///     Whether the player is in a game lobby. The game never clears its last lobby after leaving it, so the
 	///     connection is asked as well.
 	/// </summary>
-	public static bool IsInOnlineLobby => ZeepkistNetwork.IsConnected && ZeepkistNetwork.LobbyType == LobbyType.Game
-	                                                                  && ZeepkistNetwork.CurrentLobby != null;
+	public static bool IsInOnlineLobby =>
+		ZeepkistNetwork.IsConnected && ZeepkistNetwork.LobbyType == LobbyType.Game && ZeepkistNetwork.CurrentLobby != null;
 
 	/// <summary>
 	///     Connected to the lobby server and told who the player is - the only state a lobby can be created from.
 	///     Before the player is known, creating one throws inside the game.
 	/// </summary>
-	public static bool IsOnLobbyServer => ZeepkistNetwork.IsConnected && ZeepkistNetwork.LobbyType == LobbyType.Master
-	                                                                  && ZeepkistNetwork.LocalPlayer != null;
+	public static bool IsOnLobbyServer =>
+		ZeepkistNetwork.IsConnected && ZeepkistNetwork.LobbyType == LobbyType.Master && ZeepkistNetwork.LocalPlayer != null;
 
 	/// <summary>Whether the lobby is ours to run - everything a hunt does to a lobby is a host power.</summary>
 	public static bool IsLobbyHost => IsInOnlineLobby && ZeepkistNetwork.IsMasterClient;
@@ -82,7 +94,7 @@ public class GameStateObserver
 				_onlineMenuScene => GameLocation.OnlineMenu,
 				_editorScene => GameLocation.Editor,
 				_workshopEditorScene => GameLocation.Editor,
-				_ => GameLocation.Offline
+				_ => GameLocation.Offline,
 			};
 		}
 	}
@@ -260,22 +272,9 @@ public class GameStateObserver
 		}
 	}
 
-	private static GameMaster Master => PlayerManager.Instance == null ? null : PlayerManager.Instance.currentMaster;
-
 	/// <summary>Whether one of the game's own menus, like the pause menu or the settings, is open.</summary>
 	public static bool IsGamePaused =>
 		AreSettingsOpen || (Master != null && Master.pauseMenuHandler != null && Master.pauseMenuHandler.IsPaused);
-
-	/// <summary>Asked for on their own: the game counts its open menus, and a count another mod lowers would hide them.</summary>
-	private static bool AreSettingsOpen
-	{
-		get
-		{
-			GameObject settings = PlayerManager.Instance == null ? null : PlayerManager.Instance.currentOpenSettingsMenu;
-
-			return settings != null && settings.activeInHierarchy;
-		}
-	}
 
 	/// <summary>How many wheels the player's zeepkist still has, or -1 while there is none.</summary>
 	public static int WheelsLeft
@@ -326,8 +325,29 @@ public class GameStateObserver
 			int steerDirection = steered ? Math.Sign(car.lerpedSteering) : 0;
 			double catMeters = GameCats.NearestMeters(car.GetRB().position);
 
-			return new DrivingSample(speedKmh, armsUp, grounded, spin, GameSurfaces.UnderWheels(car), touched, steerDirection,
-				catMeters);
+			return new DrivingSample(
+				speedKmh,
+				armsUp,
+				grounded,
+				spin,
+				GameSurfaces.UnderWheels(car),
+				touched,
+				steerDirection,
+				catMeters
+			);
+		}
+	}
+
+	private static GameMaster Master => PlayerManager.Instance == null ? null : PlayerManager.Instance.currentMaster;
+
+	/// <summary>Asked for on their own: the game counts its open menus, and a count another mod lowers would hide them.</summary>
+	private static bool AreSettingsOpen
+	{
+		get
+		{
+			GameObject settings = PlayerManager.Instance == null ? null : PlayerManager.Instance.currentOpenSettingsMenu;
+
+			return settings != null && settings.activeInHierarchy;
 		}
 	}
 
@@ -345,31 +365,6 @@ public class GameStateObserver
 
 			return master.playerResults[0].split_times;
 		}
-	}
-
-	/// <summary>The scene or the lobby changed - read <see cref="Location" /> and <see cref="LobbyId" /> for the new one.</summary>
-	public event Action LocationChanged;
-
-	/// <summary>The lobby went to another state, like Racing or Podium. Null once there is no lobby.</summary>
-	public event Action<ZeepkistLobbyState?> LobbyStateChanged;
-
-	/// <summary><see cref="IsRacing" /> turned true: the lobby races, and the level is loaded.</summary>
-	public event Action BecameRacing;
-
-	/// <summary><see cref="IsRacing" /> turned false: the podium, a level loading, or the lobby is left.</summary>
-	public event Action StoppedRacing;
-
-	/// <summary>The player's best time on a level, from the game's <c>Replays.json</c>, or -1 without one.</summary>
-	public static float ReplayTime(string levelUid)
-	{
-		if (string.IsNullOrEmpty(levelUid) || ReplayManager.Instance == null)
-		{
-			return -1f;
-		}
-
-		ReplayManager.ReplayInfo replay = ReplayManager.Instance.GetReplay(levelUid);
-
-		return replay == null || replay.Time <= 0f ? -1f : replay.Time;
 	}
 
 	/// <summary>
@@ -402,6 +397,30 @@ public class GameStateObserver
 		return new SplitSet(times, speeds);
 	}
 
+	/// <summary>The player's best time on a level, from the game's <c>Replays.json</c>, or -1 without one.</summary>
+	public static float ReplayTime(string levelUid)
+	{
+		if (string.IsNullOrEmpty(levelUid) || ReplayManager.Instance == null)
+		{
+			return -1f;
+		}
+
+		ReplayManager.ReplayInfo replay = ReplayManager.Instance.GetReplay(levelUid);
+
+		return replay == null || replay.Time <= 0f ? -1f : replay.Time;
+	}
+
+	public void Dispose()
+	{
+		if (_behaviour == null)
+		{
+			return;
+		}
+
+		Object.Destroy(_behaviour.gameObject);
+		_behaviour = null;
+	}
+
 	public void Tick()
 	{
 		TickLocation();
@@ -412,8 +431,7 @@ public class GameStateObserver
 		{
 			_lastKnownStateValid = true;
 			_lastLobbyState = state;
-			Logger.LogDebug(
-				$"GameStateObserver: Lobby state is now {(state.HasValue ? state.Value.ToString() : "no lobby")}.");
+			Logger.LogDebug($"GameStateObserver: Lobby state is now {(state.HasValue ? state.Value.ToString() : "no lobby")}.");
 			Raise(() => LobbyStateChanged?.Invoke(state), nameof(LobbyStateChanged));
 		}
 
@@ -429,15 +447,39 @@ public class GameStateObserver
 		Raise(racing ? BecameRacing : StoppedRacing, racing ? nameof(BecameRacing) : nameof(StoppedRacing));
 	}
 
-	public void Dispose()
+	private static void Raise(Action raise, string eventName)
 	{
-		if (_behaviour == null)
+		try
 		{
-			return;
+			raise?.Invoke();
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"GameStateObserver: A subscriber of {eventName} threw: {e.Message}\n{e.StackTrace}");
+		}
+	}
+
+	/// <summary>
+	///     How far the player turns the wheels, in degrees: the car's smoothed steering times the angle its steering
+	///     allows at this speed. The slip catch the game turns them by on its own is left out.
+	/// </summary>
+	private static float SteerDegrees(New_ControlCar car, float speedKmh)
+	{
+		return car.steeringModules.Where(module => module != null)
+			.Select(module => Mathf.Abs(car.lerpedSteering * module.LerpSteerAngle(speedKmh)))
+			.DefaultIfEmpty(0f)
+			.Max();
+	}
+
+	/// <summary>Older replays were written without the speeds, so a missing one is an ordinary answer.</summary>
+	private static double Velocity(ReplayManager.ReplayInfo replay, int index)
+	{
+		if (replay.velocities == null || index >= replay.velocities.Count)
+		{
+			return -1d;
 		}
 
-		Object.Destroy(_behaviour.gameObject);
-		_behaviour = null;
+		return replay.velocities[index];
 	}
 
 	private void TickLocation()
@@ -454,38 +496,5 @@ public class GameStateObserver
 		_lastLobbyId = lobbyId;
 		Logger.LogInfo($"GameStateObserver: Location is now {location}{(lobbyId == null ? "" : $" ({lobbyId})")}.");
 		Raise(LocationChanged, nameof(LocationChanged));
-	}
-
-	/// <summary>Older replays were written without the speeds, so a missing one is an ordinary answer.</summary>
-	private static double Velocity(ReplayManager.ReplayInfo replay, int index)
-	{
-		if (replay.velocities == null || index >= replay.velocities.Count)
-		{
-			return -1d;
-		}
-
-		return replay.velocities[index];
-	}
-
-	/// <summary>
-	///     How far the player turns the wheels, in degrees: the car's smoothed steering times the angle its steering
-	///     allows at this speed. The slip catch the game turns them by on its own is left out.
-	/// </summary>
-	private static float SteerDegrees(New_ControlCar car, float speedKmh)
-	{
-		return car.steeringModules.Where(module => module != null)
-			.Select(module => Mathf.Abs(car.lerpedSteering * module.LerpSteerAngle(speedKmh))).DefaultIfEmpty(0f).Max();
-	}
-
-	private static void Raise(Action raise, string eventName)
-	{
-		try
-		{
-			raise?.Invoke();
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"GameStateObserver: A subscriber of {eventName} threw: {e.Message}\n{e.StackTrace}");
-		}
 	}
 }

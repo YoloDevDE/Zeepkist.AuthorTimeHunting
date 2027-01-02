@@ -28,13 +28,6 @@ public class SetupHistory
 
 	public bool CanRedo => _current < _steps.Count - 1;
 
-	/// <summary>Another tab opens: what it changes by itself on the way in is no step.</summary>
-	public void Settle()
-	{
-		Follow();
-		_settling = true;
-	}
-
 	/// <summary>Takes a changed setup as the newest step, which ends what could be redone.</summary>
 	public void Follow()
 	{
@@ -65,16 +58,6 @@ public class SetupHistory
 		_current = _steps.Count - 1;
 	}
 
-	public void Undo()
-	{
-		if (!CanUndo)
-		{
-			return;
-		}
-
-		GoTo(_current - 1);
-	}
-
 	public void Redo()
 	{
 		if (!CanRedo)
@@ -83,6 +66,23 @@ public class SetupHistory
 		}
 
 		GoTo(_current + 1);
+	}
+
+	/// <summary>Another tab opens: what it changes by itself on the way in is no step.</summary>
+	public void Settle()
+	{
+		Follow();
+		_settling = true;
+	}
+
+	public void Undo()
+	{
+		if (!CanUndo)
+		{
+			return;
+		}
+
+		GoTo(_current - 1);
 	}
 
 	private void GoTo(int step)

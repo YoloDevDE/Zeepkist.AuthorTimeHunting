@@ -8,7 +8,8 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 /// </summary>
 public abstract class StateAthPhase : AthState
 {
-	protected StateAthPhase(AthController controller, AthPhaseController phase) : base(controller)
+	protected StateAthPhase(AthController controller, AthPhaseController phase)
+		: base(controller)
 	{
 		Phase = phase;
 	}

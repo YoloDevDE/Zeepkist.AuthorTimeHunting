@@ -48,16 +48,6 @@ public class HudHistory
 		_current = _steps.Count - 1;
 	}
 
-	public void Undo()
-	{
-		if (!CanUndo)
-		{
-			return;
-		}
-
-		GoTo(_current - 1);
-	}
-
 	public void Redo()
 	{
 		if (!CanRedo)
@@ -66,6 +56,16 @@ public class HudHistory
 		}
 
 		GoTo(_current + 1);
+	}
+
+	public void Undo()
+	{
+		if (!CanUndo)
+		{
+			return;
+		}
+
+		GoTo(_current - 1);
 	}
 
 	private void GoTo(int step)

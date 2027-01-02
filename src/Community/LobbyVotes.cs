@@ -34,6 +34,9 @@ public class LobbyVotes : IDisposable
 		ZeepkistNetwork.LobbyMessageReceived += OnLobbyMessage;
 	}
 
+	/// <summary>Someone voted, and the skip takes more votes.</summary>
+	public event Action Counted;
+
 	public int Cast { get; private set; }
 
 	/// <summary>How many votes the skip takes, or 0 while nobody has voted.</summary>
@@ -49,15 +52,6 @@ public class LobbyVotes : IDisposable
 		ZeepkistNetwork.LobbyMessageReceived -= OnLobbyMessage;
 	}
 
-	/// <summary>Someone voted, and the skip takes more votes.</summary>
-	public event Action Counted;
-
-	/// <summary>The player voted, which can be the one vote it takes.</summary>
-	public void NoteOwnVote()
-	{
-		_votedAt = DateTime.UtcNow;
-	}
-
 	/// <summary>
 	///     The round is over: whether the votes ended it, unless the hunt <paramref name="movedOn" /> by itself. The next
 	///     level starts without votes.
@@ -68,7 +62,8 @@ public class LobbyVotes : IDisposable
 		bool passed = !movedOn && (votedAlone || (Running && Cast >= Needed - 1));
 
 		Logger.LogDebug(
-			$"LobbyVotes: The round ended at {Cast}/{Needed} votes, {(passed ? "the vote passed" : "not by a vote")}.");
+			$"LobbyVotes: The round ended at {Cast}/{Needed} votes, {(passed ? "the vote passed" : "not by a vote")}."
+		);
 		Forget();
 
 		return passed;
@@ -80,6 +75,23 @@ public class LobbyVotes : IDisposable
 		Needed = 0;
 		_clearedAt = DateTime.MaxValue;
 		_votedAt = DateTime.MinValue;
+	}
+
+	/// <summary>The player voted, which can be the one vote it takes.</summary>
+	public void NoteOwnVote()
+	{
+		_votedAt = DateTime.UtcNow;
+	}
+
+	/// <summary>The count stays for a moment, as the server clears it when a vote passes too.</summary>
+	private void MarkCleared()
+	{
+		if (Needed == 0 || _clearedAt != DateTime.MaxValue)
+		{
+			return;
+		}
+
+		_clearedAt = DateTime.UtcNow;
 	}
 
 	private void OnLobbyMessage(byte type, Color colour, string text)
@@ -96,17 +108,6 @@ public class LobbyVotes : IDisposable
 		}
 
 		Read(text);
-	}
-
-	/// <summary>The count stays for a moment, as the server clears it when a vote passes too.</summary>
-	private void MarkCleared()
-	{
-		if (Needed == 0 || _clearedAt != DateTime.MaxValue)
-		{
-			return;
-		}
-
-		_clearedAt = DateTime.UtcNow;
 	}
 
 	private void Read(string text)

@@ -42,8 +42,15 @@ public class RankingRow
 	/// <summary>The row as the game drew it, sorted by <paramref name="sort" />.</summary>
 	public static RankingRow Of(GUI_OnlineLeaderboardPosition row, double sort)
 	{
-		return new RankingRow(row.GetSteamID(), row.GetPlayerName(), row.time.text, row.position.text,
-			row.position.color, row.position.gameObject.activeSelf, sort);
+		return new RankingRow(
+			row.GetSteamID(),
+			row.GetPlayerName(),
+			row.time.text,
+			row.position.text,
+			row.position.color,
+			row.position.gameObject.activeSelf,
+			sort
+		);
 	}
 
 	public void WriteTo(GUI_OnlineLeaderboardPosition row)

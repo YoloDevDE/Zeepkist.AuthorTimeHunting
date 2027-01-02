@@ -32,6 +32,13 @@ public class RecapCountdown
 		_ctx.AwaitsRecap = true;
 	}
 
+	/// <summary>The recap is up, or nobody waits for it any more.</summary>
+	public void End()
+	{
+		_ctx.AwaitsRecap = false;
+		_ctx.RecapIn = null;
+	}
+
 	/// <summary>Called every frame once the hunt is over. Returns whether the recap is due: at once without an attempt on the track.</summary>
 	public bool Tick()
 	{
@@ -58,13 +65,6 @@ public class RecapCountdown
 		_ctx.RecapIn = Mathf.Max(1, Mathf.CeilToInt(left));
 
 		return left <= 0f;
-	}
-
-	/// <summary>The recap is up, or nobody waits for it any more.</summary>
-	public void End()
-	{
-		_ctx.AwaitsRecap = false;
-		_ctx.RecapIn = null;
 	}
 
 	private bool IsAtRest()

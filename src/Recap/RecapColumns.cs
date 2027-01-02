@@ -41,24 +41,9 @@ public class RecapColumns
 
 	public bool Visible => _results.Visible;
 
-	public void Open(RunReportView report, AthController activeRun)
-	{
-		_report = report;
-		_contentHeight = 0f;
-		_focusContent = true;
-		_results.ActiveRun = activeRun;
-		_results.Show(report);
-	}
-
 	public void Close()
 	{
 		_results.Close();
-	}
-
-	/// <summary>B inside the recap: from a level back to the list, from the list back to the page. False on the page.</summary>
-	public bool StepBack()
-	{
-		return _results.StepBack();
 	}
 
 	public void Draw(ImGui gui)
@@ -72,22 +57,74 @@ public class RecapColumns
 		DrawContent(gui, new ImRect(side.Right + gap, area.Y, area.Right - side.Right - gap, area.H), view.Top);
 	}
 
-	/// <summary>
-	///     When and what the run was and what it came to, Show Recap, Share and Copy Code: they stay here while the page scrolls.
-	/// </summary>
-	private void DrawSide(ImGui gui, ImRect side)
+	public void Open(RunReportView report, AthController activeRun)
 	{
-		UiColumn rows = new(side, gui.GetRowHeight());
-		float text = gui.Style.Layout.TextSize;
+		_report = report;
+		_contentHeight = 0f;
+		_focusContent = true;
+		_results.ActiveRun = activeRun;
+		_results.Show(report);
+	}
 
-		UiText.Draw(gui, (_report.Mode ?? "Hunt").ToUpperInvariant(), Color.Style.Text.Strong, rows.Row(1.4f),
-			text * 1.4f, 0f);
-		UiText.Draw(gui, _report.Kicker, Color.Style.Text.Muted, rows.Row(1f), text, 0f);
-		UiText.Draw(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, rows.Row(1.2f), text * 1.2f, 0f);
-		rows.Space(1f);
-		DrawShowRecap(gui, rows.Row(_buttonRows));
-		rows.Space(0.4f);
-		DrawActions(gui, rows.Row(_buttonRows));
+	/// <summary>B inside the recap: from a level back to the list, from the list back to the page. False on the page.</summary>
+	public bool StepBack()
+	{
+		return _results.StepBack();
+	}
+
+	private void DrawActions(ImGui gui, ImRect row)
+	{
+		DrawShare(gui, UiWidgets.Column(gui, row, 0, 2));
+		DrawCopyCode(gui, UiWidgets.Column(gui, row, 1, 2));
+	}
+
+	/// <summary>
+	///     The page in its own column, which scrolls with the menu while the left column stays. The d-pad does not
+	///     leave it; B does.
+	/// </summary>
+	private void DrawContent(ImGui gui, ImRect content, float viewTop)
+	{
+		UiFocus.Fence(content);
+		gui.Layout.Push(ImAxis.Vertical, content);
+
+		try
+		{
+			FocusContent();
+			_results.DrawPage(gui, viewTop);
+			_contentHeight = gui.Layout.GetContentRect().H;
+		}
+		finally
+		{
+			gui.Layout.Pop();
+		}
+	}
+
+	/// <summary>Copies the run's rule code. A run from before there were codes has none, and no button.</summary>
+	private void DrawCopyCode(ImGui gui, ImRect rect)
+	{
+		if (string.IsNullOrEmpty(_report.RuleCode) || !UiWidgets.IconButton(
+			    gui,
+			    rect,
+			    UiIcon.Copy,
+			    "Copy Code",
+			    Color.Zeepkist.Medal.Author
+		    ))
+		{
+			return;
+		}
+
+		RuleCodeClipboard.Copy(_report.RuleCode);
+	}
+
+	/// <summary>Shares the run as a picture and a Discord text, the way Share on the recap after a run does.</summary>
+	private void DrawShare(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.IconButton(gui, rect, UiIcon.Share, "Share", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.Recap.SharePast(_report);
 	}
 
 	/// <summary>Plays the run's recap again, trophies first, as it came up after the run.</summary>
@@ -110,54 +147,21 @@ public class RecapColumns
 		Plugin.Instance.Services.Recap.ShowPast(_report);
 	}
 
-	private void DrawActions(ImGui gui, ImRect row)
-	{
-		DrawShare(gui, UiWidgets.Column(gui, row, 0, 2));
-		DrawCopyCode(gui, UiWidgets.Column(gui, row, 1, 2));
-	}
-
-	/// <summary>Copies the run's rule code. A run from before there were codes has none, and no button.</summary>
-	private void DrawCopyCode(ImGui gui, ImRect rect)
-	{
-		if (string.IsNullOrEmpty(_report.RuleCode)
-		    || !UiWidgets.IconButton(gui, rect, UiIcon.Copy, "Copy Code", Color.Zeepkist.Medal.Author))
-		{
-			return;
-		}
-
-		RuleCodeClipboard.Copy(_report.RuleCode);
-	}
-
-	/// <summary>Shares the run as a picture and a Discord text, the way Share on the recap after a run does.</summary>
-	private void DrawShare(ImGui gui, ImRect rect)
-	{
-		if (!UiWidgets.IconButton(gui, rect, UiIcon.Share, "Share", Color.Style.Action.Skip))
-		{
-			return;
-		}
-
-		Plugin.Instance.Services.Recap.SharePast(_report);
-	}
-
 	/// <summary>
-	///     The page in its own column, which scrolls with the menu while the left column stays. The d-pad does not
-	///     leave it; B does.
+	///     When and what the run was and what it came to, Show Recap, Share and Copy Code: they stay here while the page scrolls.
 	/// </summary>
-	private void DrawContent(ImGui gui, ImRect content, float viewTop)
+	private void DrawSide(ImGui gui, ImRect side)
 	{
-		UiFocus.Fence(content);
-		gui.Layout.Push(ImAxis.Vertical, content);
+		UiColumn rows = new(side, gui.GetRowHeight());
+		float text = gui.Style.Layout.TextSize;
 
-		try
-		{
-			FocusContent();
-			_results.DrawPage(gui, viewTop);
-			_contentHeight = gui.Layout.GetContentRect().H;
-		}
-		finally
-		{
-			gui.Layout.Pop();
-		}
+		UiText.Draw(gui, (_report.Mode ?? "Hunt").ToUpperInvariant(), Color.Style.Text.Strong, rows.Row(1.4f), text * 1.4f, 0f);
+		UiText.Draw(gui, _report.Kicker, Color.Style.Text.Muted, rows.Row(1f), text, 0f);
+		UiText.Draw(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, rows.Row(1.2f), text * 1.2f, 0f);
+		rows.Space(1f);
+		DrawShowRecap(gui, rows.Row(_buttonRows));
+		rows.Space(0.4f);
+		DrawActions(gui, rows.Row(_buttonRows));
 	}
 
 	private void FocusContent()

@@ -8,19 +8,20 @@ namespace AuthorTimeHunting.Community;
 /// </summary>
 public abstract class CommunityState : StateBase
 {
-	protected CommunityState(CommunityController controller) : base(controller)
+	protected CommunityState(CommunityController controller)
+		: base(controller)
 	{
 		Community = controller;
 	}
 
 	public CommunityController Community { get; }
 
-	/// <summary>The lobby loaded <paramref name="loaded" />, at <paramref name="index" /> of its playlist.</summary>
-	public virtual void OnLevelLoaded(LevelScriptableObject loaded, int index)
+	public virtual void OnLeaderboardUpdated()
 	{
 	}
 
-	public virtual void OnLeaderboardUpdated()
+	/// <summary>The lobby loaded <paramref name="loaded" />, at <paramref name="index" /> of its playlist.</summary>
+	public virtual void OnLevelLoaded(LevelScriptableObject loaded, int index)
 	{
 	}
 }

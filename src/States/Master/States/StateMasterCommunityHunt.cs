@@ -61,6 +61,17 @@ public class StateMasterCommunityHunt : MasterState
 		FrogNotification.Info("Community Medal Hunt stopped");
 	}
 
+	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>
+	public override void OnAdjustUiRequested()
+	{
+		AthMaster.Services.AdjustUi.Open(true);
+	}
+
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
 	public override void OnLocationChanged()
 	{
 		if (GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
@@ -72,9 +83,11 @@ public class StateMasterCommunityHunt : MasterState
 		Stop();
 	}
 
-	public override void OnStartRequested()
+	/// <summary>A restart is a new hunt in the same lobby, with the rules on the Play page.</summary>
+	public override void OnRestartRequested()
 	{
-		FrogNotification.Warn("A Community Medal Hunt is already running");
+		_shuttingDown = true;
+		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup, null));
 	}
 
 	public override void OnResumeRequested()
@@ -82,15 +95,14 @@ public class StateMasterCommunityHunt : MasterState
 		OnStartRequested();
 	}
 
-	public override void OnCommunityStartRequested()
+	public override void OnSkipBrokenRequested()
 	{
-		OnStartRequested();
+		Community.SkipBroken();
 	}
 
-	/// <summary>Adjust UI opens over the hunt, in its lobby.</summary>
-	public override void OnAdjustUiRequested()
+	public override void OnStartRequested()
 	{
-		AthMaster.Services.AdjustUi.Open(true);
+		FrogNotification.Warn("A Community Medal Hunt is already running");
 	}
 
 	/// <summary>Stopping early still ends the hunt for everyone, and the host gets their recap at once.</summary>
@@ -99,18 +111,6 @@ public class StateMasterCommunityHunt : MasterState
 		Community.Conclude();
 		AthMaster.Services.CommunityRun.Conclude();
 		Stop();
-	}
-
-	/// <summary>A restart is a new hunt in the same lobby, with the rules on the Play page.</summary>
-	public override void OnRestartRequested()
-	{
-		_shuttingDown = true;
-		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup, null));
-	}
-
-	public override void OnSkipBrokenRequested()
-	{
-		Community.SkipBroken();
 	}
 
 	private void Stop()

@@ -18,5 +18,5 @@ public enum MedalListMode
 	/// <summary>Every medal the level has.</summary>
 	All,
 
-	None
+	None,
 }

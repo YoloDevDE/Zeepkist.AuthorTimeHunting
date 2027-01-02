@@ -15,5 +15,5 @@ public enum SplitRowMode
 	/// <summary>Only the checkpoint driven last, big.</summary>
 	Last,
 
-	None
+	None,
 }

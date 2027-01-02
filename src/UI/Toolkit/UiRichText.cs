@@ -65,8 +65,16 @@ public class UiRichText
 	private float _x;
 	private float _y;
 
-	private UiRichText(ImGui gui, ImRect rect, float size, Color32 colour, IReadOnlyDictionary<string, UiKeyword> palette,
-		UiAlign align, bool slanted, bool drawing)
+	private UiRichText(
+		ImGui gui,
+		ImRect rect,
+		float size,
+		Color32 colour,
+		IReadOnlyDictionary<string, UiKeyword> palette,
+		UiAlign align,
+		bool slanted,
+		bool drawing
+	)
 	{
 		_gui = gui;
 		_align = align;
@@ -84,8 +92,16 @@ public class UiRichText
 	}
 
 	/// <summary>The text from the rect's top down, its plain words in <paramref name="colour" />.</summary>
-	public static void Draw(ImGui gui, string text, Color32 colour, ImRect rect, float size,
-		IReadOnlyDictionary<string, UiKeyword> palette, UiAlign align, bool slanted)
+	public static void Draw(
+		ImGui gui,
+		string text,
+		Color32 colour,
+		ImRect rect,
+		float size,
+		IReadOnlyDictionary<string, UiKeyword> palette,
+		UiAlign align,
+		bool slanted
+	)
 	{
 		if (string.IsNullOrEmpty(text))
 		{
@@ -96,8 +112,7 @@ public class UiRichText
 	}
 
 	/// <summary>How tall <see cref="Draw" /> comes out when the lines break at <paramref name="width" />.</summary>
-	public static float Height(ImGui gui, string text, float width, float size,
-		IReadOnlyDictionary<string, UiKeyword> palette)
+	public static float Height(ImGui gui, string text, float width, float size, IReadOnlyDictionary<string, UiKeyword> palette)
 	{
 		if (string.IsNullOrEmpty(text))
 		{
@@ -111,6 +126,112 @@ public class UiRichText
 		return -writer._y;
 	}
 
+	/// <summary>Moves the finished line, written from the left, to where it belongs, and starts the next one.</summary>
+	private void EndLine(bool last)
+	{
+		if (_slanted)
+		{
+			Slant(_lineVertex);
+		}
+
+		MoveLine(_rect.Right - _x, last);
+		_gaps.Clear();
+		_lineVertex = _gui.MeshBuffer.VerticesCount;
+	}
+
+	/// <summary>Moves everything drawn since <paramref name="firstVertex" /> to the right.</summary>
+	private void MoveFrom(int firstVertex, float shift)
+	{
+		ImMeshBuffer buffer = _gui.MeshBuffer;
+
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Position.x += shift;
+		}
+	}
+
+	/// <summary>Spreads the <paramref name="free" /> room of a line over its gaps, or half of it before the line.</summary>
+	private void MoveLine(float free, bool last)
+	{
+		if (_align == UiAlign.Left)
+		{
+			return;
+		}
+
+		if (_align == UiAlign.Centered || last || free > _gaps.Count * _size * _widestStretch)
+		{
+			MoveFrom(_lineVertex, free * 0.5f);
+			return;
+		}
+
+		foreach (int gap in _gaps)
+		{
+			MoveFrom(gap, free / _gaps.Count);
+		}
+	}
+
+	/// <summary>Moves to where something this wide goes: after a space, or onto the next line when it does not fit.</summary>
+	private void Place(float width)
+	{
+		float gap = _spaced && _x > _rect.X ? _space : 0f;
+
+		_spaced = false;
+
+		if (_x > _rect.X && _x + gap + width > _rect.Right)
+		{
+			EndLine(false);
+			_x = _rect.X;
+			_y -= _line;
+			return;
+		}
+
+		if (gap > 0f)
+		{
+			_gaps.Add(_gui.MeshBuffer.VerticesCount);
+		}
+
+		_x += gap;
+	}
+
+	/// <summary>Leans everything drawn since <paramref name="firstVertex" /> to the right: the font has no italics.</summary>
+	private void Slant(int firstVertex)
+	{
+		ImMeshBuffer buffer = _gui.MeshBuffer;
+
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Position.x += (buffer.Vertices[i].Position.y - _y - _line * _slant) * _slant;
+		}
+	}
+
+	/// <summary>A word in its color: a bold one twice, a hair apart.</summary>
+	private void Stroke(string word, float width, Color32 colour, bool bold)
+	{
+		ImTextSettings settings = new(_size, 0f, 0.5f);
+		ImRect rect = new(_x, _y, width + _size, _line);
+
+		_gui.Text(word.AsSpan(), in settings, colour, rect);
+
+		if (!bold)
+		{
+			return;
+		}
+
+		_gui.Text(word.AsSpan(), in settings, colour, new ImRect(rect.X + _size * _boldShift, rect.Y, rect.W, rect.H));
+	}
+
+	/// <summary>One stretch between two markers, word by word. A space in the text stays a space on screen.</summary>
+	private void Write(string part, Color32 colour, bool bold)
+	{
+		string[] words = part.Split(' ');
+
+		for (int word = 0; word < words.Length; word++)
+		{
+			_spaced |= word > 0;
+			WriteWord(words[word], colour, bold);
+		}
+	}
+
 	private void WriteAll(string text)
 	{
 		string[] parts = text.Split([_marker], StringSplitOptions.None);
@@ -121,6 +242,27 @@ public class UiRichText
 		}
 
 		EndLine(true);
+	}
+
+	/// <summary>A keyword's medal, placed like a word of its own so the keyword follows it on the same line.</summary>
+	private void WriteMedal(UiKeyword keyword)
+	{
+		if (keyword.Medal == null)
+		{
+			return;
+		}
+
+		float size = _line * _medalShare;
+
+		Place(size);
+
+		if (_drawing)
+		{
+			UiWidgets.Medal(_gui, new ImRect(_x, _y + (_line - size) * 0.5f, size, size), keyword.Medal, keyword.Colour);
+		}
+
+		_x += size;
+		_spaced = true;
 	}
 
 	/// <summary>A plain stretch in the text's color, or a keyword in its own look, its medal first.</summary>
@@ -152,18 +294,6 @@ public class UiRichText
 		Write(words, keyword.Colour, true);
 	}
 
-	/// <summary>One stretch between two markers, word by word. A space in the text stays a space on screen.</summary>
-	private void Write(string part, Color32 colour, bool bold)
-	{
-		string[] words = part.Split(' ');
-
-		for (int word = 0; word < words.Length; word++)
-		{
-			_spaced |= word > 0;
-			WriteWord(words[word], colour, bold);
-		}
-	}
-
 	/// <summary>A value in one piece, bold and slanted.</summary>
 	private void WriteValue(string value, Color32 colour)
 	{
@@ -175,38 +305,6 @@ public class UiRichText
 		{
 			Slant(firstVertex);
 		}
-	}
-
-	/// <summary>Leans everything drawn since <paramref name="firstVertex" /> to the right: the font has no italics.</summary>
-	private void Slant(int firstVertex)
-	{
-		ImMeshBuffer buffer = _gui.MeshBuffer;
-
-		for (int i = firstVertex; i < buffer.VerticesCount; i++)
-		{
-			buffer.Vertices[i].Position.x += (buffer.Vertices[i].Position.y - _y - _line * _slant) * _slant;
-		}
-	}
-
-	/// <summary>A keyword's medal, placed like a word of its own so the keyword follows it on the same line.</summary>
-	private void WriteMedal(UiKeyword keyword)
-	{
-		if (keyword.Medal == null)
-		{
-			return;
-		}
-
-		float size = _line * _medalShare;
-
-		Place(size);
-
-		if (_drawing)
-		{
-			UiWidgets.Medal(_gui, new ImRect(_x, _y + (_line - size) * 0.5f, size, size), keyword.Medal, keyword.Colour);
-		}
-
-		_x += size;
-		_spaced = true;
 	}
 
 	/// <summary>A word that does not fit the rest of the line starts the next one.</summary>
@@ -227,88 +325,5 @@ public class UiRichText
 		}
 
 		_x += width;
-	}
-
-	/// <summary>Moves to where something this wide goes: after a space, or onto the next line when it does not fit.</summary>
-	private void Place(float width)
-	{
-		float gap = _spaced && _x > _rect.X ? _space : 0f;
-
-		_spaced = false;
-
-		if (_x > _rect.X && _x + gap + width > _rect.Right)
-		{
-			EndLine(false);
-			_x = _rect.X;
-			_y -= _line;
-			return;
-		}
-
-		if (gap > 0f)
-		{
-			_gaps.Add(_gui.MeshBuffer.VerticesCount);
-		}
-
-		_x += gap;
-	}
-
-	/// <summary>Moves the finished line, written from the left, to where it belongs, and starts the next one.</summary>
-	private void EndLine(bool last)
-	{
-		if (_slanted)
-		{
-			Slant(_lineVertex);
-		}
-
-		MoveLine(_rect.Right - _x, last);
-		_gaps.Clear();
-		_lineVertex = _gui.MeshBuffer.VerticesCount;
-	}
-
-	/// <summary>Spreads the <paramref name="free" /> room of a line over its gaps, or half of it before the line.</summary>
-	private void MoveLine(float free, bool last)
-	{
-		if (_align == UiAlign.Left)
-		{
-			return;
-		}
-
-		if (_align == UiAlign.Centered || last || free > _gaps.Count * _size * _widestStretch)
-		{
-			MoveFrom(_lineVertex, free * 0.5f);
-			return;
-		}
-
-		foreach (int gap in _gaps)
-		{
-			MoveFrom(gap, free / _gaps.Count);
-		}
-	}
-
-	/// <summary>Moves everything drawn since <paramref name="firstVertex" /> to the right.</summary>
-	private void MoveFrom(int firstVertex, float shift)
-	{
-		ImMeshBuffer buffer = _gui.MeshBuffer;
-
-		for (int i = firstVertex; i < buffer.VerticesCount; i++)
-		{
-			buffer.Vertices[i].Position.x += shift;
-		}
-	}
-
-	/// <summary>A word in its color: a bold one twice, a hair apart.</summary>
-	private void Stroke(string word, float width, Color32 colour, bool bold)
-	{
-		ImTextSettings settings = new(_size, 0f, 0.5f);
-		ImRect rect = new(_x, _y, width + _size, _line);
-
-		_gui.Text(word.AsSpan(), in settings, colour, rect);
-
-		if (!bold)
-		{
-			return;
-		}
-
-		_gui.Text(word.AsSpan(), in settings, colour, new ImRect(rect.X + _size * _boldShift, rect.Y, rect.W, rect.H));
 	}
 }

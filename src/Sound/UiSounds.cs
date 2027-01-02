@@ -45,9 +45,14 @@ public static class UiSounds
 		_controls.Clear();
 	}
 
-	private static uint Sounding(uint id)
+	private static void Click()
 	{
-		return _controls.Contains(id) ? id : 0;
+		if (Muted())
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.Sounds.MenuClick();
 	}
 
 	private static void Hover()
@@ -60,16 +65,6 @@ public static class UiSounds
 		Plugin.Instance.Services.Sounds.MenuHover();
 	}
 
-	private static void Click()
-	{
-		if (Muted())
-		{
-			return;
-		}
-
-		Plugin.Instance.Services.Sounds.MenuClick();
-	}
-
 	private static bool Muted()
 	{
 		if (PlayerManager.Instance == null || PlayerManager.Instance.instellingen == null)
@@ -78,5 +73,10 @@ public static class UiSounds
 		}
 
 		return PlayerManager.Instance.instellingen.Settings.audio_disable_menu_buttons;
+	}
+
+	private static uint Sounding(uint id)
+	{
+		return _controls.Contains(id) ? id : 0;
 	}
 }

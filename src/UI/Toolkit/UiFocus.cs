@@ -141,12 +141,39 @@ public static class UiFocus
 	public static bool PadInUse =>
 		ReInput.isReady && ReInput.controllers.GetLastActiveControllerType() == ControllerType.Joystick;
 
-	/// <summary>The menu just opened: start from its first widget and wait for A to be let go.</summary>
-	public static void Reset()
+	/// <summary>Whether A pressed this widget this frame.</summary>
+	public static bool Accepted(uint id)
 	{
-		_focused = 0;
-		_gripped = 0;
-		_armed = false;
+		if (!_drawing || !Active || !_accept || _acceptTaken || id != _focused)
+		{
+			return false;
+		}
+
+		_acceptTaken = true;
+
+		return true;
+	}
+
+	/// <summary>
+	///     Right on a row that leads on: the controller's way into the column next to it, like A. True takes the
+	///     push, so the focus does not move as well and the widget it lands on does not see it.
+	/// </summary>
+	public static bool Advanced(uint id)
+	{
+		if (!_drawing || !Active || id != _focused || _push.x <= 0)
+		{
+			return false;
+		}
+
+		_push = Vector2Int.zero;
+
+		return true;
+	}
+
+	/// <summary>Whether right was pressed on the widget registered last, which takes the push.</summary>
+	public static bool AdvancedLast()
+	{
+		return Advanced(_last);
 	}
 
 	/// <summary>
@@ -183,13 +210,28 @@ public static class UiFocus
 
 		Player player = ReInput.players.GetPlayer(RewiredConsts.Player.Singleplayer);
 
-		_lean = new Vector2(player.GetAxis(Action.Menu_MenuHorizontal),
-			player.GetAxis(Action.Menu_MenuVertical)) + GameLean();
+		_lean = new Vector2(player.GetAxis(Action.Menu_MenuHorizontal), player.GetAxis(Action.Menu_MenuVertical)) + GameLean();
 
 		ReadButtons(player);
 		ReadY();
 		ReadDirection();
 		Tab = Shoulders() + TabKeys();
+	}
+
+	/// <summary>Lets go of the text field being typed in, or of the held slider. False when nothing was held.</summary>
+	public static bool Drop(ImGui gui)
+	{
+		if (Typing(gui))
+		{
+			gui.ResetActiveControl();
+			return true;
+		}
+
+		bool held = Holding;
+
+		_gripped = 0;
+
+		return held;
 	}
 
 	/// <summary>Moves the focus by this frame's push and draws the frame around the focused widget.</summary>
@@ -213,39 +255,13 @@ public static class UiFocus
 		DrawFrame(gui);
 	}
 
-	/// <summary>Puts a widget in this frame's focus order. Returns whether it is the focused one.</summary>
-	public static bool Register(uint id, ImRect rect)
+	/// <summary>
+	///     Makes the widget just registered the one the focus lands on when a move comes into
+	///     <paramref name="area" /> from outside, not whichever widget of it is level with the focus.
+	/// </summary>
+	public static void Entry(ImRect area)
 	{
-		if (!_drawing)
-		{
-			return false;
-		}
-
-		UiSounds.Add(id);
-
-		if (_muted)
-		{
-			_last = 0;
-			return false;
-		}
-
-		_rects[id] = rect;
-		_last = id;
-		TakeFocus(id);
-
-		return Active && id == _focused;
-	}
-
-	/// <summary>Keeps the controller off the widgets drawn from here on, or lets it back on. The mouse still has them all.</summary>
-	public static void Mute(bool muted)
-	{
-		_muted = muted;
-	}
-
-	/// <summary>The focus is on widgets beside the scrolled page this frame, so the page stays where it is.</summary>
-	public static void HoldScroll()
-	{
-		_fixed = true;
+		_entries.Add((area, _last));
 	}
 
 	/// <summary>
@@ -257,18 +273,84 @@ public static class UiFocus
 		_fences.Add(area);
 	}
 
-	/// <summary>
-	///     Scrolls a page's own scroll area under a fixed header to the focused widget. Call it inside the area, after
-	///     its rows. The focus moves at the end of a frame, so this follows one frame later.
-	/// </summary>
-	public static void ScrollArea(ImGui gui)
+	/// <summary>Puts the focus on the widget just registered, for a screen that does not start at its top left.</summary>
+	public static void FocusLast()
 	{
-		ImRect rect = FocusedRect();
-		ImRect view = gui.Layout.GetBoundsRect();
-		bool inside = rect.X >= view.X && rect.Right <= view.Right && rect.Y < view.Top;
+		_focused = _last;
+	}
 
-		ScrollToFocus(gui, inside && _focused != _scrolledAreaTo, gui.GetRowHeight() * _headerRows);
-		_scrolledAreaTo = _focused;
+	/// <summary>Puts the focus on the next widget registered this frame: the first one of a page or column drawn next.</summary>
+	public static void FocusNext()
+	{
+		_takeNext = true;
+	}
+
+	/// <summary>Whether the controller's focus sat inside this area when the last frame ended: where B steps back from.</summary>
+	public static bool FocusedIn(ImRect area)
+	{
+		return Active && area.Contains(_focusedRect.Center);
+	}
+
+	/// <summary>A takes hold of this widget until <see cref="Release" />, B, the mouse or another focus lets it go.</summary>
+	public static void Grip(uint id)
+	{
+		_gripped = id;
+	}
+
+	/// <summary>
+	///     The same for a slider beside other widgets, which the focus has to get past: only once A took hold of it.
+	///     A or B lets go of it again.
+	/// </summary>
+	public static int HeldNudge(uint id)
+	{
+		if (Accepted(id))
+		{
+			_gripped = _gripped == id ? 0 : id;
+		}
+
+		return _gripped == id ? Nudge(id) : 0;
+	}
+
+	/// <summary>
+	///     Up or down on a held list: -1 for the row above, 1 for the one below, else 0. The list takes every push, so the
+	///     focus stays on its dropdown.
+	/// </summary>
+	public static int HeldStep(uint id)
+	{
+		if (!_drawing || !Active || !Holds(id))
+		{
+			return 0;
+		}
+
+		int step = -_push.y;
+
+		_push = Vector2Int.zero;
+
+		return step;
+	}
+
+	/// <summary>Whether Y is down this frame with the focus inside <paramref name="area" />.</summary>
+	public static bool HeldY(ImRect area)
+	{
+		return _drawing && _yHeld && FocusedIn(area);
+	}
+
+	/// <summary>The focus is on widgets beside the scrolled page this frame, so the page stays where it is.</summary>
+	public static void HoldScroll()
+	{
+		_fixed = true;
+	}
+
+	/// <summary>Whether A is held down this frame on the widget registered last, the one just drawn.</summary>
+	public static bool HoldingLast()
+	{
+		return _acceptHeld && OnLast();
+	}
+
+	/// <summary>Whether A holds this widget.</summary>
+	public static bool Holds(uint id)
+	{
+		return _gripped == id;
 	}
 
 	/// <summary>A widget listens to the hotkey this frame: the hint bar shows it with the word, once.</summary>
@@ -282,49 +364,6 @@ public static class UiFocus
 		_hotkeys.Add((key, word));
 	}
 
-	/// <summary>Puts the focus on the next widget registered this frame: the first one of a page or column drawn next.</summary>
-	public static void FocusNext()
-	{
-		_takeNext = true;
-	}
-
-	/// <summary>Puts the focus on the widget just registered, for a screen that does not start at its top left.</summary>
-	public static void FocusLast()
-	{
-		_focused = _last;
-	}
-
-	/// <summary>
-	///     Makes the widget just registered the one the focus lands on when a move comes into
-	///     <paramref name="area" /> from outside, not whichever widget of it is level with the focus.
-	/// </summary>
-	public static void Entry(ImRect area)
-	{
-		_entries.Add((area, _last));
-	}
-
-	/// <summary>
-	///     Right on a row that leads on: the controller's way into the column next to it, like A. True takes the
-	///     push, so the focus does not move as well and the widget it lands on does not see it.
-	/// </summary>
-	public static bool Advanced(uint id)
-	{
-		if (!_drawing || !Active || id != _focused || _push.x <= 0)
-		{
-			return false;
-		}
-
-		_push = Vector2Int.zero;
-
-		return true;
-	}
-
-	/// <summary>Whether the controller's focus sat inside this area when the last frame ended: where B steps back from.</summary>
-	public static bool FocusedIn(ImRect area)
-	{
-		return Active && area.Contains(_focusedRect.Center);
-	}
-
 	/// <summary>
 	///     Whether the last frame's push moved the focus into this area from outside it. A focus that only fell
 	///     back there, because its widget went away, does not count.
@@ -334,35 +373,10 @@ public static class UiFocus
 		return FocusedIn(area) && !area.Contains(_movedFrom.Center);
 	}
 
-	/// <summary>Whether A pressed this widget this frame.</summary>
-	public static bool Accepted(uint id)
+	/// <summary>Keeps the controller off the widgets drawn from here on, or lets it back on. The mouse still has them all.</summary>
+	public static void Mute(bool muted)
 	{
-		if (!_drawing || !Active || !_accept || _acceptTaken || id != _focused)
-		{
-			return false;
-		}
-
-		_acceptTaken = true;
-
-		return true;
-	}
-
-	/// <summary>Whether right was pressed on the widget registered last, which takes the push.</summary>
-	public static bool AdvancedLast()
-	{
-		return Advanced(_last);
-	}
-
-	/// <summary>Whether A is held down this frame on the widget registered last, the one just drawn.</summary>
-	public static bool HoldingLast()
-	{
-		return _acceptHeld && OnLast();
-	}
-
-	/// <summary>Whether the focus is on the widget registered last.</summary>
-	public static bool OnLast()
-	{
-		return _drawing && Active && _last != 0 && _last == _focused;
+		_muted = muted;
 	}
 
 	/// <summary>
@@ -388,53 +402,10 @@ public static class UiFocus
 		return _push.x;
 	}
 
-	/// <summary>
-	///     The same for a slider beside other widgets, which the focus has to get past: only once A took hold of it.
-	///     A or B lets go of it again.
-	/// </summary>
-	public static int HeldNudge(uint id)
+	/// <summary>Whether the focus is on the widget registered last.</summary>
+	public static bool OnLast()
 	{
-		if (Accepted(id))
-		{
-			_gripped = _gripped == id ? 0 : id;
-		}
-
-		return _gripped == id ? Nudge(id) : 0;
-	}
-
-	/// <summary>Whether A holds this widget.</summary>
-	public static bool Holds(uint id)
-	{
-		return _gripped == id;
-	}
-
-	/// <summary>A takes hold of this widget until <see cref="Release" />, B, the mouse or another focus lets it go.</summary>
-	public static void Grip(uint id)
-	{
-		_gripped = id;
-	}
-
-	public static void Release(uint id)
-	{
-		_gripped = Holds(id) ? 0 : _gripped;
-	}
-
-	/// <summary>
-	///     Up or down on a held list: -1 for the row above, 1 for the one below, else 0. The list takes every push, so the
-	///     focus stays on its dropdown.
-	/// </summary>
-	public static int HeldStep(uint id)
-	{
-		if (!_drawing || !Active || !Holds(id))
-		{
-			return 0;
-		}
-
-		int step = -_push.y;
-
-		_push = Vector2Int.zero;
-
-		return step;
+		return _drawing && Active && _last != 0 && _last == _focused;
 	}
 
 	/// <summary>Whether Y was pressed this frame with the focus inside <paramref name="area" />.</summary>
@@ -443,43 +414,160 @@ public static class UiFocus
 		return _drawing && _yPressed && FocusedIn(area);
 	}
 
-	/// <summary>Whether Y is down this frame with the focus inside <paramref name="area" />.</summary>
-	public static bool HeldY(ImRect area)
+	/// <summary>Puts a widget in this frame's focus order. Returns whether it is the focused one.</summary>
+	public static bool Register(uint id, ImRect rect)
 	{
-		return _drawing && _yHeld && FocusedIn(area);
-	}
-
-	/// <summary>Lets go of the text field being typed in, or of the held slider. False when nothing was held.</summary>
-	public static bool Drop(ImGui gui)
-	{
-		if (Typing(gui))
+		if (!_drawing)
 		{
-			gui.ResetActiveControl();
-			return true;
+			return false;
 		}
 
-		bool held = Holding;
+		UiSounds.Add(id);
 
+		if (_muted)
+		{
+			_last = 0;
+			return false;
+		}
+
+		_rects[id] = rect;
+		_last = id;
+		TakeFocus(id);
+
+		return Active && id == _focused;
+	}
+
+	public static void Release(uint id)
+	{
+		_gripped = Holds(id) ? 0 : _gripped;
+	}
+
+	/// <summary>The menu just opened: start from its first widget and wait for A to be let go.</summary>
+	public static void Reset()
+	{
+		_focused = 0;
 		_gripped = 0;
-
-		return held;
+		_armed = false;
 	}
 
-	private static void TakeFocus(uint id)
+	/// <summary>
+	///     Scrolls a page's own scroll area under a fixed header to the focused widget. Call it inside the area, after
+	///     its rows. The focus moves at the end of a frame, so this follows one frame later.
+	/// </summary>
+	public static void ScrollArea(ImGui gui)
 	{
-		if (!_takeNext)
-		{
-			return;
-		}
+		ImRect rect = FocusedRect();
+		ImRect view = gui.Layout.GetBoundsRect();
+		bool inside = rect.X >= view.X && rect.Right <= view.Right && rect.Y < view.Top;
 
-		_takeNext = false;
-		_focused = id;
+		ScrollToFocus(gui, inside && _focused != _scrolledAreaTo, gui.GetRowHeight() * _headerRows);
+		_scrolledAreaTo = _focused;
 	}
 
 	/// <summary>A text field holds the keyboard while it is being typed in.</summary>
 	public static bool Typing(ImGui gui)
 	{
 		return gui.GetActiveControl() != 0 && gui.ActiveControlIs(ImControlFlag.Draggable);
+	}
+
+	private static bool Before(ImRect a, ImRect b)
+	{
+		if (!Mathf.Approximately(a.Top, b.Top))
+		{
+			return a.Top > b.Top;
+		}
+
+		return a.X < b.X;
+	}
+
+	/// <summary>B while A holds a slider or a list only lets go of it.</summary>
+	private static void CancelHold()
+	{
+		if (!Cancelled || _gripped == 0)
+		{
+			return;
+		}
+
+		_gripped = 0;
+		Cancelled = false;
+	}
+
+	/// <summary>The widget nearest to where the focus was: where it goes when its own widget is no longer drawn.</summary>
+	private static uint Closest(Vector2 point)
+	{
+		uint closest = 0;
+		float best = float.MaxValue;
+
+		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
+		{
+			float distance = (candidate.Value.Center - point).sqrMagnitude;
+
+			if (distance >= best)
+			{
+				continue;
+			}
+
+			closest = candidate.Key;
+			best = distance;
+		}
+
+		return closest;
+	}
+
+	/// <summary>The stick or d-pad as one of four directions, the axis it leans on most.</summary>
+	private static Vector2Int Direction()
+	{
+		float x = _lean.x;
+		float y = _lean.y;
+
+		if (Mathf.Abs(x) < _deadZone && Mathf.Abs(y) < _deadZone)
+		{
+			return Vector2Int.zero;
+		}
+
+		if (Mathf.Abs(x) >= Mathf.Abs(y))
+		{
+			return new Vector2Int((int)Mathf.Sign(x), 0);
+		}
+
+		return new Vector2Int(0, (int)Mathf.Sign(y));
+	}
+
+	private static void DrawFrame(ImGui gui)
+	{
+		if (!Active || !_rects.TryGetValue(_focused, out ImRect rect))
+		{
+			return;
+		}
+
+		Color32 colour = Holding ? Color.Style.Action.Resume : Color.Style.Surface.White;
+
+		UiFocusFrame.Draw(gui, _focused, rect, colour, _acceptHeld);
+	}
+
+	/// <summary>The widget at the top left, where a page starts.</summary>
+	private static uint First()
+	{
+		uint first = 0;
+		ImRect best = default;
+
+		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
+		{
+			if (first != 0 && !Before(candidate.Value, best))
+			{
+				continue;
+			}
+
+			first = candidate.Key;
+			best = candidate.Value;
+		}
+
+		return first;
+	}
+
+	private static ImRect FocusedRect()
+	{
+		return _rects.TryGetValue(_focused, out ImRect rect) ? rect : default;
 	}
 
 	/// <summary>Where the game's menu directions lean: the stick counts here even where the menu axes leave it out.</summary>
@@ -492,8 +580,63 @@ public static class UiFocus
 			return Vector2.zero;
 		}
 
-		return new Vector2(Held(input.GoRightInputAction) - Held(input.GoLeftInputAction),
-			Held(input.GoUpInputAction) - Held(input.GoDownInputAction));
+		return new Vector2(
+			Held(input.GoRightInputAction) - Held(input.GoLeftInputAction),
+			Held(input.GoUpInputAction) - Held(input.GoDownInputAction)
+		);
+	}
+
+	/// <summary>The gamepad layout of the controller used last, or null while that is none.</summary>
+	private static IGamepadTemplate Gamepad()
+	{
+		Controller controller = ReInput.controllers.GetLastActiveController();
+
+		if (controller == null || controller.type != ControllerType.Joystick)
+		{
+			return null;
+		}
+
+		return controller.GetTemplate<IGamepadTemplate>();
+	}
+
+	/// <summary>The empty room between two spans, 0 when they overlap.</summary>
+	private static float Gap(Vector2 first, Vector2 second)
+	{
+		return Mathf.Max(0f, Mathf.Max(second.x - first.y, first.x - second.y));
+	}
+
+	private static float Held(InputActionGroupScriptableObject group)
+	{
+		return group != null && group.IsAny() ? 1f : 0f;
+	}
+
+	/// <summary>Where a move onto <paramref name="next" /> lands: the entry of a column it comes into from outside.</summary>
+	private static uint Landing(ImRect from, uint next)
+	{
+		Vector2 to = _rects[next].Center;
+
+		foreach ((ImRect area, uint id) in _entries)
+		{
+			if (!area.Contains(to) || area.Contains(from.Center))
+			{
+				continue;
+			}
+
+			return id;
+		}
+
+		return next;
+	}
+
+	/// <summary>A held slider or list is let go once the focus leaves it or the mouse takes over.</summary>
+	private static void LetGo()
+	{
+		if (Active && _focused == _gripped)
+		{
+			return;
+		}
+
+		_gripped = 0;
 	}
 
 	private static GetMenuInput MenuInput()
@@ -510,22 +653,50 @@ public static class UiFocus
 		return _menuInput;
 	}
 
-	private static float Held(InputActionGroupScriptableObject group)
+	private static void Move()
 	{
-		return group != null && group.IsAny() ? 1f : 0f;
-	}
+		Vector2Int push = _nudged ? new Vector2Int(0, _push.y) : _push;
 
-	private static void ReadMouse(ImGui gui)
-	{
-		Vector2 mouse = gui.Input.MousePosition;
-
-		if (mouse == _lastMouse)
+		if (push == Vector2Int.zero || !_rects.TryGetValue(_focused, out ImRect from))
 		{
 			return;
 		}
 
-		_lastMouse = mouse;
-		Active = false;
+		uint next = Nearest(from, push, _fences.Find(fence => fence.Contains(from.Center)));
+
+		if (next == 0)
+		{
+			return;
+		}
+
+		_focused = Landing(from, next);
+	}
+
+	/// <summary>The widget the push reaches first. Inside a fence, only one inside it; a fence of zero size is none.</summary>
+	private static uint Nearest(ImRect from, Vector2 push, ImRect fence)
+	{
+		uint nearest = 0;
+		float best = float.MaxValue;
+
+		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
+		{
+			if (fence.W > 0f && !fence.Contains(candidate.Value.Center))
+			{
+				continue;
+			}
+
+			float score = Score(from, candidate.Value, push);
+
+			if (score >= best)
+			{
+				continue;
+			}
+
+			nearest = candidate.Key;
+			best = score;
+		}
+
+		return nearest;
 	}
 
 	private static void ReadButtons(Player player)
@@ -546,75 +717,6 @@ public static class UiFocus
 
 		Active = true;
 		CancelHold();
-	}
-
-	/// <summary>B while A holds a slider or a list only lets go of it.</summary>
-	private static void CancelHold()
-	{
-		if (!Cancelled || _gripped == 0)
-		{
-			return;
-		}
-
-		_gripped = 0;
-		Cancelled = false;
-	}
-
-	/// <summary>A held slider or list is let go once the focus leaves it or the mouse takes over.</summary>
-	private static void LetGo()
-	{
-		if (Active && _focused == _gripped)
-		{
-			return;
-		}
-
-		_gripped = 0;
-	}
-
-	private static void ReadY()
-	{
-		IGamepadTemplate gamepad = Gamepad();
-
-		_yPressed = gamepad != null && gamepad.actionTopRow2.justPressed;
-		_yHeld = gamepad != null && gamepad.actionTopRow2.value;
-		Active = Active || _yPressed;
-	}
-
-	/// <summary>The gamepad layout of the controller used last, or null while that is none.</summary>
-	private static IGamepadTemplate Gamepad()
-	{
-		Controller controller = ReInput.controllers.GetLastActiveController();
-
-		if (controller == null || controller.type != ControllerType.Joystick)
-		{
-			return null;
-		}
-
-		return controller.GetTemplate<IGamepadTemplate>();
-	}
-
-	/// <summary>
-	///     LB and RB of the controller used last. The game's menus have no action for them, so they are read off the
-	///     controller's gamepad layout.
-	/// </summary>
-	private static int Shoulders()
-	{
-		IGamepadTemplate gamepad = Gamepad();
-
-		if (gamepad == null)
-		{
-			return 0;
-		}
-
-		Active = Active || gamepad.leftShoulder1.justPressed || gamepad.rightShoulder1.justPressed;
-
-		return (gamepad.rightShoulder1.justPressed ? 1 : 0) - (gamepad.leftShoulder1.justPressed ? 1 : 0);
-	}
-
-	/// <summary>Q and E: the keyboard's LB and RB.</summary>
-	private static int TabKeys()
-	{
-		return (Input.GetKeyDown(KeyCode.E) ? 1 : 0) - (Input.GetKeyDown(KeyCode.Q) ? 1 : 0);
 	}
 
 	/// <summary>A fresh push moves at once; held, it waits a moment and then repeats.</summary>
@@ -649,87 +751,26 @@ public static class UiFocus
 		_nextRepeat = Time.unscaledTime + _repeatRate;
 	}
 
-	/// <summary>The stick or d-pad as one of four directions, the axis it leans on most.</summary>
-	private static Vector2Int Direction()
+	private static void ReadMouse(ImGui gui)
 	{
-		float x = _lean.x;
-		float y = _lean.y;
+		Vector2 mouse = gui.Input.MousePosition;
 
-		if (Mathf.Abs(x) < _deadZone && Mathf.Abs(y) < _deadZone)
-		{
-			return Vector2Int.zero;
-		}
-
-		if (Mathf.Abs(x) >= Mathf.Abs(y))
-		{
-			return new Vector2Int((int)Mathf.Sign(x), 0);
-		}
-
-		return new Vector2Int(0, (int)Mathf.Sign(y));
-	}
-
-	private static void Move()
-	{
-		Vector2Int push = _nudged ? new Vector2Int(0, _push.y) : _push;
-
-		if (push == Vector2Int.zero || !_rects.TryGetValue(_focused, out ImRect from))
+		if (mouse == _lastMouse)
 		{
 			return;
 		}
 
-		uint next = Nearest(from, push, _fences.Find(fence => fence.Contains(from.Center)));
-
-		if (next == 0)
-		{
-			return;
-		}
-
-		_focused = Landing(from, next);
+		_lastMouse = mouse;
+		Active = false;
 	}
 
-	/// <summary>Where a move onto <paramref name="next" /> lands: the entry of a column it comes into from outside.</summary>
-	private static uint Landing(ImRect from, uint next)
+	private static void ReadY()
 	{
-		Vector2 to = _rects[next].Center;
+		IGamepadTemplate gamepad = Gamepad();
 
-		foreach ((ImRect area, uint id) in _entries)
-		{
-			if (!area.Contains(to) || area.Contains(from.Center))
-			{
-				continue;
-			}
-
-			return id;
-		}
-
-		return next;
-	}
-
-	/// <summary>The widget the push reaches first. Inside a fence, only one inside it; a fence of zero size is none.</summary>
-	private static uint Nearest(ImRect from, Vector2 push, ImRect fence)
-	{
-		uint nearest = 0;
-		float best = float.MaxValue;
-
-		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
-		{
-			if (fence.W > 0f && !fence.Contains(candidate.Value.Center))
-			{
-				continue;
-			}
-
-			float score = Score(from, candidate.Value, push);
-
-			if (score >= best)
-			{
-				continue;
-			}
-
-			nearest = candidate.Key;
-			best = score;
-		}
-
-		return nearest;
+		_yPressed = gamepad != null && gamepad.actionTopRow2.justPressed;
+		_yHeld = gamepad != null && gamepad.actionTopRow2.value;
+		Active = Active || _yPressed;
 	}
 
 	/// <summary>
@@ -752,75 +793,6 @@ public static class UiFocus
 		float line = sideways > 0f ? _outOfLine : 0f;
 
 		return line + along + sideways * _sidewaysWeight + offCenter * _centerWeight;
-	}
-
-	/// <summary>Where the rect starts and ends on one axis, as x and y of the vector.</summary>
-	private static Vector2 Span(ImRect rect, bool horizontal)
-	{
-		return horizontal ? new Vector2(rect.X, rect.X + rect.W) : new Vector2(rect.Y, rect.Y + rect.H);
-	}
-
-	/// <summary>The empty room between two spans, 0 when they overlap.</summary>
-	private static float Gap(Vector2 first, Vector2 second)
-	{
-		return Mathf.Max(0f, Mathf.Max(second.x - first.y, first.x - second.y));
-	}
-
-	/// <summary>The widget at the top left, where a page starts.</summary>
-	private static uint First()
-	{
-		uint first = 0;
-		ImRect best = default;
-
-		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
-		{
-			if (first != 0 && !Before(candidate.Value, best))
-			{
-				continue;
-			}
-
-			first = candidate.Key;
-			best = candidate.Value;
-		}
-
-		return first;
-	}
-
-	/// <summary>The widget nearest to where the focus was: where it goes when its own widget is no longer drawn.</summary>
-	private static uint Closest(Vector2 point)
-	{
-		uint closest = 0;
-		float best = float.MaxValue;
-
-		foreach (KeyValuePair<uint, ImRect> candidate in _rects)
-		{
-			float distance = (candidate.Value.Center - point).sqrMagnitude;
-
-			if (distance >= best)
-			{
-				continue;
-			}
-
-			closest = candidate.Key;
-			best = distance;
-		}
-
-		return closest;
-	}
-
-	private static ImRect FocusedRect()
-	{
-		return _rects.TryGetValue(_focused, out ImRect rect) ? rect : default;
-	}
-
-	private static bool Before(ImRect a, ImRect b)
-	{
-		if (!Mathf.Approximately(a.Top, b.Top))
-		{
-			return a.Top > b.Top;
-		}
-
-		return a.X < b.X;
 	}
 
 	/// <summary>
@@ -863,15 +835,44 @@ public static class UiFocus
 		gui.SetScrollOffset(new Vector2(offset.x, offset.y - over));
 	}
 
-	private static void DrawFrame(ImGui gui)
+	/// <summary>
+	///     LB and RB of the controller used last. The game's menus have no action for them, so they are read off the
+	///     controller's gamepad layout.
+	/// </summary>
+	private static int Shoulders()
 	{
-		if (!Active || !_rects.TryGetValue(_focused, out ImRect rect))
+		IGamepadTemplate gamepad = Gamepad();
+
+		if (gamepad == null)
+		{
+			return 0;
+		}
+
+		Active = Active || gamepad.leftShoulder1.justPressed || gamepad.rightShoulder1.justPressed;
+
+		return (gamepad.rightShoulder1.justPressed ? 1 : 0) - (gamepad.leftShoulder1.justPressed ? 1 : 0);
+	}
+
+	/// <summary>Where the rect starts and ends on one axis, as x and y of the vector.</summary>
+	private static Vector2 Span(ImRect rect, bool horizontal)
+	{
+		return horizontal ? new Vector2(rect.X, rect.X + rect.W) : new Vector2(rect.Y, rect.Y + rect.H);
+	}
+
+	/// <summary>Q and E: the keyboard's LB and RB.</summary>
+	private static int TabKeys()
+	{
+		return (Input.GetKeyDown(KeyCode.E) ? 1 : 0) - (Input.GetKeyDown(KeyCode.Q) ? 1 : 0);
+	}
+
+	private static void TakeFocus(uint id)
+	{
+		if (!_takeNext)
 		{
 			return;
 		}
 
-		Color32 colour = Holding ? Color.Style.Action.Resume : Color.Style.Surface.White;
-
-		UiFocusFrame.Draw(gui, _focused, rect, colour, _acceptHeld);
+		_takeNext = false;
+		_focused = id;
 	}
 }

@@ -32,16 +32,9 @@ public static class MessageDrawer
 	/// <summary>How small a message gets in a narrow drawer before it breaks in two.</summary>
 	private const float _smallestLine = 0.7f;
 
-	/// <summary>How tall it is with <paramref name="slid" /> of it out, 0 while it is in.</summary>
-	public static float Height(ImGui gui, float slid)
+	public static void Draw(ImGui gui, ImRect shown, string text, Color32 colour, bool up)
 	{
-		return gui.GetRowHeight() * _heightRows * slid;
-	}
-
-	/// <summary>How tall a narrow drawer is, with one line or two.</summary>
-	public static float NarrowHeight(ImGui gui, string text, float width, float slid)
-	{
-		return slid <= 0f ? 0f : Height(gui, slid) * Lines(gui, text, width).Count;
+		Draw(gui, shown, text, colour, up, "", colour);
 	}
 
 	/// <summary>
@@ -67,8 +60,14 @@ public static class MessageDrawer
 			{
 				int named = Mathf.Clamp(name.Length - written, 0, lines[line].Length);
 
-				DrawLine(gui, new ImRect(shown.X, shown.Y + height * (lines.Count - 1 - line), shown.W, height), lines[line],
-					UiTheme.Readable(colour), lines[line].Substring(0, named), UiTheme.Readable(nameColour));
+				DrawLine(
+					gui,
+					new ImRect(shown.X, shown.Y + height * (lines.Count - 1 - line), shown.W, height),
+					lines[line],
+					UiTheme.Readable(colour),
+					lines[line].Substring(0, named),
+					UiTheme.Readable(nameColour)
+				);
 				written += lines[line].Length + 1;
 			}
 		}
@@ -78,19 +77,22 @@ public static class MessageDrawer
 		}
 	}
 
-	/// <summary>The text in one line, or broken at the space nearest to its middle where one would get too small.</summary>
-	private static List<string> Lines(ImGui gui, string text, float width)
+	/// <summary>The <see cref="RunMessage" />, with the player's name in it bold and in their chat color.</summary>
+	public static void DrawRunMessage(ImGui gui, ImRect shown, bool up)
 	{
-		if (UiSegmentLetters.Width(text, Digits(gui)) * _smallestLine <= width || !text.Contains(" "))
-		{
-			return [text];
-		}
+		Draw(gui, shown, RunMessage.Line, RunMessage.LineColour, up, RunMessage.LineName, RunMessage.LineNameColour);
+	}
 
-		int middle = text.Length / 2;
-		int space = Enumerable.Range(0, text.Length).Where(index => text[index] == ' ')
-			.OrderBy(index => Math.Abs(index - middle)).First();
+	/// <summary>How tall it is with <paramref name="slid" /> of it out, 0 while it is in.</summary>
+	public static float Height(ImGui gui, float slid)
+	{
+		return gui.GetRowHeight() * _heightRows * slid;
+	}
 
-		return [text.Substring(0, space), text.Substring(space + 1)];
+	/// <summary>How tall a narrow drawer is, with one line or two.</summary>
+	public static float NarrowHeight(ImGui gui, string text, float width, float slid)
+	{
+		return slid <= 0f ? 0f : Height(gui, slid) * Lines(gui, text, width).Count;
 	}
 
 	/// <summary>As wide as its <paramref name="text" /> and the room around it, never wider than <paramref name="most" />.</summary>
@@ -101,15 +103,9 @@ public static class MessageDrawer
 		return Mathf.Min(most, letters + gui.GetRowHeight() * _padRows * 2f);
 	}
 
-	/// <summary>The <see cref="RunMessage" />, with the player's name in it bold and in their chat color.</summary>
-	public static void DrawRunMessage(ImGui gui, ImRect shown, bool up)
+	private static float Digits(ImGui gui)
 	{
-		Draw(gui, shown, RunMessage.Line, RunMessage.LineColour, up, RunMessage.LineName, RunMessage.LineNameColour);
-	}
-
-	public static void Draw(ImGui gui, ImRect shown, string text, Color32 colour, bool up)
-	{
-		Draw(gui, shown, text, colour, up, "", colour);
+		return gui.GetRowHeight() * RunBarBand.DigitRows;
 	}
 
 	/// <summary>
@@ -130,13 +126,29 @@ public static class MessageDrawer
 
 		try
 		{
-			DrawLine(gui, new ImRect(shown.X + pad, up ? shown.Top - height : shown.Y, shown.W - pad * 2f, height), text,
-				UiTheme.Readable(colour), name, UiTheme.Readable(nameColour));
+			DrawLine(
+				gui,
+				new ImRect(shown.X + pad, up ? shown.Top - height : shown.Y, shown.W - pad * 2f, height),
+				text,
+				UiTheme.Readable(colour),
+				name,
+				UiTheme.Readable(nameColour)
+			);
 		}
 		finally
 		{
 			gui.Canvas.PopClipRect();
 		}
+	}
+
+	private static void DrawInFont(ImGui gui, ImRect rect, string text, Color32 colour, string name, Color32 nameColour)
+	{
+		float size = UiText.Fit(gui, text, Digits(gui) * _fontSize, rect.W);
+		float x = rect.Center.x - UiText.Width(gui, text, size) * 0.5f;
+
+		UiText.Run(gui, name, nameColour, rect, x - size * _boldShift, size);
+		x = UiText.Run(gui, name, nameColour, rect, x, size);
+		UiText.Run(gui, text.Substring(name.Length), colour, rect, x, size);
 	}
 
 	/// <summary>
@@ -157,18 +169,20 @@ public static class MessageDrawer
 		UiSegmentLetters.Draw(gui, rect, text, colour, digits * fit, name.Length, nameColour);
 	}
 
-	private static void DrawInFont(ImGui gui, ImRect rect, string text, Color32 colour, string name, Color32 nameColour)
+	/// <summary>The text in one line, or broken at the space nearest to its middle where one would get too small.</summary>
+	private static List<string> Lines(ImGui gui, string text, float width)
 	{
-		float size = UiText.Fit(gui, text, Digits(gui) * _fontSize, rect.W);
-		float x = rect.Center.x - UiText.Width(gui, text, size) * 0.5f;
+		if (UiSegmentLetters.Width(text, Digits(gui)) * _smallestLine <= width || !text.Contains(" "))
+		{
+			return [text];
+		}
 
-		UiText.Run(gui, name, nameColour, rect, x - size * _boldShift, size);
-		x = UiText.Run(gui, name, nameColour, rect, x, size);
-		UiText.Run(gui, text.Substring(name.Length), colour, rect, x, size);
-	}
+		int middle = text.Length / 2;
+		int space = Enumerable.Range(0, text.Length)
+			.Where(index => text[index] == ' ')
+			.OrderBy(index => Math.Abs(index - middle))
+			.First();
 
-	private static float Digits(ImGui gui)
-	{
-		return gui.GetRowHeight() * RunBarBand.DigitRows;
+		return [text.Substring(0, space), text.Substring(space + 1)];
 	}
 }

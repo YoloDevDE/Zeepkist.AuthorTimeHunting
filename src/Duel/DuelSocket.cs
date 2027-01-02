@@ -23,6 +23,26 @@ public class DuelSocket : SocketManager
 	/// <summary>The players of the duel, who share no lobby any more once it is on.</summary>
 	public HashSet<ulong> Rivals { get; } = [];
 
+	/// <summary>Ends the player's connections and tells them why.</summary>
+	public void HangUp(ulong steamId, DuelEnd reason)
+	{
+		foreach (Connection connection in _callers.Where(caller => caller.Value == steamId).Select(caller => caller.Key).ToList())
+		{
+			_callers.Remove(connection);
+			Connected.Remove(connection);
+			LinkTraffic.Shut(connection);
+			connection.Close(true, (int)reason, reason.ToString());
+		}
+	}
+
+	public override void OnConnected(Connection connection, ConnectionInfo info)
+	{
+		base.OnConnected(connection, info);
+		_callers[connection] = info.Identity.SteamId;
+		LinkTraffic.Open(connection, info.Identity.SteamId, "Duel");
+		Logger.LogInfo($"DuelSocket: {info.Identity.SteamId} is connected.");
+	}
+
 	public override void OnConnecting(Connection connection, ConnectionInfo info)
 	{
 		ulong steamId = info.Identity.SteamId;
@@ -38,14 +58,6 @@ public class DuelSocket : SocketManager
 		connection.Accept();
 	}
 
-	public override void OnConnected(Connection connection, ConnectionInfo info)
-	{
-		base.OnConnected(connection, info);
-		_callers[connection] = info.Identity.SteamId;
-		LinkTraffic.Open(connection, info.Identity.SteamId, "Duel");
-		Logger.LogInfo($"DuelSocket: {info.Identity.SteamId} is connected.");
-	}
-
 	public override void OnDisconnected(Connection connection, ConnectionInfo info)
 	{
 		base.OnDisconnected(connection, info);
@@ -55,8 +67,15 @@ public class DuelSocket : SocketManager
 		Logger.LogInfo($"DuelSocket: {info.Identity.SteamId} is disconnected ({(int)info.EndReason}).");
 	}
 
-	public override void OnMessage(Connection connection, NetIdentity identity, IntPtr data, int size, long messageNum,
-		long recvTime, int channel)
+	public override void OnMessage(
+		Connection connection,
+		NetIdentity identity,
+		IntPtr data,
+		int size,
+		long messageNum,
+		long recvTime,
+		int channel
+	)
 	{
 		if (!_callers.TryGetValue(connection, out ulong from))
 		{
@@ -72,14 +91,16 @@ public class DuelSocket : SocketManager
 		_letters.Add(new DuelLetter(from, text));
 	}
 
-	/// <summary>Every message since the last call, oldest first.</summary>
-	public List<DuelLetter> TakeLetters()
+	/// <summary>Ends every connection and stops listening.</summary>
+	public void Shut()
 	{
-		Receive();
-		List<DuelLetter> letters = [.. _letters];
-		_letters.Clear();
+		foreach (Connection connection in Connected.Concat(Connecting).ToList())
+		{
+			LinkTraffic.Shut(connection);
+			connection.Close();
+		}
 
-		return letters;
+		Close();
 	}
 
 	/// <summary>Every connection that ended since the last call, oldest first.</summary>
@@ -91,28 +112,14 @@ public class DuelSocket : SocketManager
 		return hangUps;
 	}
 
-	/// <summary>Ends the player's connections and tells them why.</summary>
-	public void HangUp(ulong steamId, DuelEnd reason)
+	/// <summary>Every message since the last call, oldest first.</summary>
+	public List<DuelLetter> TakeLetters()
 	{
-		foreach (Connection connection in _callers.Where(caller => caller.Value == steamId).Select(caller => caller.Key).ToList())
-		{
-			_callers.Remove(connection);
-			Connected.Remove(connection);
-			LinkTraffic.Shut(connection);
-			connection.Close(true, (int)reason, reason.ToString());
-		}
-	}
+		Receive();
+		List<DuelLetter> letters = [.. _letters];
+		_letters.Clear();
 
-	/// <summary>Ends every connection and stops listening.</summary>
-	public void Shut()
-	{
-		foreach (Connection connection in Connected.Concat(Connecting).ToList())
-		{
-			LinkTraffic.Shut(connection);
-			connection.Close();
-		}
-
-		Close();
+		return letters;
 	}
 
 	private static bool IsInLobby(ulong steamId)

@@ -12,18 +12,6 @@ public static class AdventureLevels
 	/// <summary>Whether the game has its adventure levels ready.</summary>
 	public static bool AreLoaded => PlayerManager.Instance != null && PlayerManager.Instance.allAdventureLevelsSO != null;
 
-	/// <summary>The UID of every adventure level, none while the game does not have them ready.</summary>
-	public static List<string> Uids()
-	{
-		if (!AreLoaded)
-		{
-			return [];
-		}
-
-		return PlayerManager.Instance.allAdventureLevelsSO.Levels.Where(level => level != null).Select(level => level.UID)
-			.ToList();
-	}
-
 	/// <summary>The adventure level with this UID, or null when there is none.</summary>
 	public static LevelScriptableObject Find(string levelUid)
 	{
@@ -47,6 +35,19 @@ public static class AdventureLevels
 	public static bool IsPlayable(string levelUid, ulong workshopId)
 	{
 		return workshopId != 0 || Find(levelUid) != null;
+	}
+
+	/// <summary>The UID of every adventure level, none while the game does not have them ready.</summary>
+	public static List<string> Uids()
+	{
+		if (!AreLoaded)
+		{
+			return [];
+		}
+
+		return PlayerManager.Instance.allAdventureLevelsSO.Levels.Where(level => level != null)
+			.Select(level => level.UID)
+			.ToList();
 	}
 
 	/// <summary>The workshop id the server needs for the level.</summary>

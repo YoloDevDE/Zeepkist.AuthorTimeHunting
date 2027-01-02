@@ -67,6 +67,28 @@ public static class UiFocusFrame
 		DrawCorners(gui, frame, arm, colour, stroke, 0f);
 	}
 
+	/// <summary>One corner: an arm along and one up, both leading <paramref name="inward" />, grown by the edge on every side.</summary>
+	private static void DrawCorner(ImGui gui, Vector2 corner, Vector2 inward, float arm, Color32 colour, float stroke, float edge)
+	{
+		float thick = stroke + edge * 2f;
+		float length = arm + edge * 2f;
+		Vector2 start = corner - inward * (stroke * 0.5f + edge);
+
+		gui.Canvas.Rect(Span(start, new Vector2(inward.x * length, inward.y * thick)), colour);
+		gui.Canvas.Rect(
+			Span(start + new Vector2(0f, inward.y * thick), new Vector2(inward.x * thick, inward.y * (length - thick))),
+			colour
+		);
+	}
+
+	private static void DrawCorners(ImGui gui, ImRect frame, float arm, Color32 colour, float stroke, float edge)
+	{
+		DrawCorner(gui, new Vector2(frame.X, frame.Y), new Vector2(1f, 1f), arm, colour, stroke, edge);
+		DrawCorner(gui, new Vector2(frame.Right, frame.Y), new Vector2(-1f, 1f), arm, colour, stroke, edge);
+		DrawCorner(gui, new Vector2(frame.X, frame.Top), new Vector2(1f, -1f), arm, colour, stroke, edge);
+		DrawCorner(gui, new Vector2(frame.Right, frame.Top), new Vector2(-1f, -1f), arm, colour, stroke, edge);
+	}
+
 	/// <summary>Moves the frame toward the widget. After a pause, such as a menu just opened, it is there at once.</summary>
 	private static void Follow(uint id, ImRect rect)
 	{
@@ -81,37 +103,23 @@ public static class UiFocusFrame
 
 		float progress = UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _since) / _glideSeconds));
 
-		_shown = new ImRect(Mathf.Lerp(_from.X, rect.X, progress), Mathf.Lerp(_from.Y, rect.Y, progress),
-			Mathf.Lerp(_from.W, rect.W, progress), Mathf.Lerp(_from.H, rect.H, progress));
+		_shown = new ImRect(
+			Mathf.Lerp(_from.X, rect.X, progress),
+			Mathf.Lerp(_from.Y, rect.Y, progress),
+			Mathf.Lerp(_from.W, rect.W, progress),
+			Mathf.Lerp(_from.H, rect.H, progress)
+		);
 		_shownFrame = Time.frameCount;
-	}
-
-	private static void DrawCorners(ImGui gui, ImRect frame, float arm, Color32 colour, float stroke, float edge)
-	{
-		DrawCorner(gui, new Vector2(frame.X, frame.Y), new Vector2(1f, 1f), arm, colour, stroke, edge);
-		DrawCorner(gui, new Vector2(frame.Right, frame.Y), new Vector2(-1f, 1f), arm, colour, stroke, edge);
-		DrawCorner(gui, new Vector2(frame.X, frame.Top), new Vector2(1f, -1f), arm, colour, stroke, edge);
-		DrawCorner(gui, new Vector2(frame.Right, frame.Top), new Vector2(-1f, -1f), arm, colour, stroke, edge);
-	}
-
-	/// <summary>One corner: an arm along and one up, both leading <paramref name="inward" />, grown by the edge on every side.</summary>
-	private static void DrawCorner(ImGui gui, Vector2 corner, Vector2 inward, float arm, Color32 colour, float stroke,
-		float edge)
-	{
-		float thick = stroke + edge * 2f;
-		float length = arm + edge * 2f;
-		Vector2 start = corner - inward * (stroke * 0.5f + edge);
-
-		gui.Canvas.Rect(Span(start, new Vector2(inward.x * length, inward.y * thick)), colour);
-		gui.Canvas.Rect(
-			Span(start + new Vector2(0f, inward.y * thick), new Vector2(inward.x * thick, inward.y * (length - thick))),
-			colour);
 	}
 
 	/// <summary>The rect from one point to another, whichever way the size leads.</summary>
 	private static ImRect Span(Vector2 start, Vector2 size)
 	{
-		return new ImRect(Mathf.Min(start.x, start.x + size.x), Mathf.Min(start.y, start.y + size.y),
-			Mathf.Abs(size.x), Mathf.Abs(size.y));
+		return new ImRect(
+			Mathf.Min(start.x, start.x + size.x),
+			Mathf.Min(start.y, start.y + size.y),
+			Mathf.Abs(size.x),
+			Mathf.Abs(size.y)
+		);
 	}
 }

@@ -28,6 +28,12 @@ public class DuelSpectator(ModServices services)
 	/// <summary>The player did not get in, or is out of the lobby again.</summary>
 	public bool IsLost => IsOn && _settled && GameStateObserver.LobbyId != LobbyId;
 
+	/// <summary>ATH is done moving the player around.</summary>
+	public void Settle()
+	{
+		_settled = true;
+	}
+
 	public void Start(DuelRival rival)
 	{
 		if (!IsOn)
@@ -43,10 +49,16 @@ public class DuelSpectator(ModServices services)
 		AthRequests.SpectateDuel();
 	}
 
-	/// <summary>ATH is done moving the player around.</summary>
-	public void Settle()
+	public void Stop()
 	{
-		_settled = true;
+		if (!IsOn)
+		{
+			return;
+		}
+
+		LobbyId = null;
+		PlayerManager.Instance.instellingen.Settings.online_spectate_invisible = _invisibleBefore;
+		services.PhotoLock.Release();
 	}
 
 	/// <summary>Every level starts outside photo mode, so it is taken up again on each of them.</summary>
@@ -64,17 +76,5 @@ public class DuelSpectator(ModServices services)
 		}
 
 		services.PhotoLock.Watch(_watched);
-	}
-
-	public void Stop()
-	{
-		if (!IsOn)
-		{
-			return;
-		}
-
-		LobbyId = null;
-		PlayerManager.Instance.instellingen.Settings.online_spectate_invisible = _invisibleBefore;
-		services.PhotoLock.Release();
 	}
 }

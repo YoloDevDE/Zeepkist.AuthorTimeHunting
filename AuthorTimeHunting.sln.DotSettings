@@ -54,7 +54,57 @@
 	ones, and a layout pattern that owns regions would fight them.
 	-->
 
-	<s:String x:Key="/Default/CodeStyle/Members/CSharpFileLayoutPatterns/Pattern/@EntryValue">&lt;?xml version="1.0" encoding="utf-8"?&gt;&lt;Patterns xmlns="urn:schemas-jetbrains-com:member-reordering-patterns"&gt;&lt;TypePattern DisplayName="StyleCop, then alphabetical"&gt;&lt;Entry DisplayName="Constants"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Constant" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Static Readonly Fields"&gt;&lt;Entry.Match&gt;&lt;And&gt;&lt;Kind Is="Field" /&gt;&lt;Static /&gt;&lt;Readonly /&gt;&lt;/And&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Static Fields"&gt;&lt;Entry.Match&gt;&lt;And&gt;&lt;Kind Is="Field" /&gt;&lt;Static /&gt;&lt;/And&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Readonly Fields"&gt;&lt;Entry.Match&gt;&lt;And&gt;&lt;Kind Is="Field" /&gt;&lt;Readonly /&gt;&lt;/And&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Fields"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Field" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Constructors"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Constructor" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Static /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Destructor"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Destructor" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Delegates"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Delegate" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Events"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Event" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Static /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Enums"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Enum" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Nested Interfaces"&gt;&lt;Entry.Match&gt;&lt;Kind Is="Interface" /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Properties"&gt;&lt;Entry.Match&gt;&lt;And&gt;&lt;Kind Is="Property" /&gt;&lt;Not&gt;&lt;ImplementsInterface /&gt;&lt;/Not&gt;&lt;/And&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Static /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Indexers"&gt;&lt;Entry.Match&gt;&lt;And&gt;&lt;Kind Is="Indexer" /&gt;&lt;Not&gt;&lt;ImplementsInterface /&gt;&lt;/Not&gt;&lt;/And&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Interface Implementations"&gt;&lt;Entry.Match&gt;&lt;ImplementsInterface /&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="Methods"&gt;&lt;Entry.Match&gt;&lt;And&gt;&lt;Kind Is="Method" /&gt;&lt;Not&gt;&lt;ImplementsInterface /&gt;&lt;/Not&gt;&lt;/And&gt;&lt;/Entry.Match&gt;&lt;Entry.SortBy&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Static /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;Entry DisplayName="All other members"&gt;&lt;Entry.SortBy&gt;&lt;Kind /&gt;&lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;&lt;Name /&gt;&lt;/Entry.SortBy&gt;&lt;/Entry&gt;&lt;/TypePattern&gt;&lt;/Patterns&gt;</s:String>
+	<s:String x:Key="/Default/CodeStyle/CSharpFileLayoutPatterns/Pattern/@EntryValue">&lt;Patterns xmlns="urn:schemas-jetbrains-com:member-reordering-patterns"&gt;
+  &lt;TypePattern DisplayName="Left as they are"&gt;
+    &lt;TypePattern.Match&gt;
+      &lt;Or&gt;
+        &lt;Kind Is="Struct" /&gt;
+        &lt;HasAttribute Name="System.Runtime.InteropServices.StructLayoutAttribute" /&gt;
+        &lt;HasAttribute Name="JetBrains.Annotations.NoReorderAttribute" /&gt;
+      &lt;/Or&gt;
+    &lt;/TypePattern.Match&gt;
+  &lt;/TypePattern&gt;
+
+  &lt;TypePattern DisplayName="Strict"&gt;
+    &lt;Entry DisplayName="Constants"&gt;
+      &lt;Entry.Match&gt;&lt;Kind Is="Constant" /&gt;&lt;/Entry.Match&gt;
+    &lt;/Entry&gt;
+    &lt;Entry DisplayName="Fields"&gt;
+      &lt;Entry.Match&gt;&lt;Kind Is="Field" /&gt;&lt;/Entry.Match&gt;
+      &lt;Entry.SortBy&gt;
+        &lt;Static /&gt;
+      &lt;/Entry.SortBy&gt;
+    &lt;/Entry&gt;
+    &lt;Entry DisplayName="Constructors"&gt;
+      &lt;Entry.Match&gt;&lt;Kind Is="Constructor" /&gt;&lt;/Entry.Match&gt;
+      &lt;Entry.SortBy&gt;
+        &lt;Static /&gt;
+        &lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;
+      &lt;/Entry.SortBy&gt;
+    &lt;/Entry&gt;
+    &lt;Entry DisplayName="Events"&gt;
+      &lt;Entry.Match&gt;&lt;Kind Is="Event" /&gt;&lt;/Entry.Match&gt;
+      &lt;Entry.SortBy&gt;
+        &lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;
+      &lt;/Entry.SortBy&gt;
+    &lt;/Entry&gt;
+    &lt;Entry DisplayName="Properties"&gt;
+      &lt;Entry.Match&gt;&lt;Kind Is="Property" /&gt;&lt;/Entry.Match&gt;
+      &lt;Entry.SortBy&gt;
+        &lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;
+      &lt;/Entry.SortBy&gt;
+    &lt;/Entry&gt;
+    &lt;Entry DisplayName="Methods"&gt;
+      &lt;Entry.Match&gt;&lt;Kind Is="Method" /&gt;&lt;/Entry.Match&gt;
+      &lt;Entry.SortBy&gt;
+        &lt;Access Order="Public Internal ProtectedInternal Protected Private" /&gt;
+        &lt;Static /&gt;
+        &lt;Name /&gt;
+      &lt;/Entry.SortBy&gt;
+    &lt;/Entry&gt;
+    &lt;Entry DisplayName="Everything else" /&gt;
+  &lt;/TypePattern&gt;
+&lt;/Patterns&gt;</s:String>
 
 	<!-- .editorconfig is the single source of formatting truth; Rider must not fall back to its own defaults. -->
 	<s:Boolean x:Key="/Default/CodeInspection/Highlighting/EditorConfigStyleSupport/@EntryValue">True</s:Boolean>

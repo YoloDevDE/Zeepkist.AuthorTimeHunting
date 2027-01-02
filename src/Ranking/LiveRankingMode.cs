@@ -17,5 +17,5 @@ public enum LiveRankingMode
 
 	Adjacent,
 
-	All
+	All,
 }

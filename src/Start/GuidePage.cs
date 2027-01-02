@@ -6,8 +6,7 @@ namespace AuthorTimeHunting.Start;
 /// <summary>One page of the Start Window's tutorial: a title with its symbol and color, and the blocks under it.</summary>
 public class GuidePage
 {
-	public GuidePage(string title, UiIcon icon, Color32 colour, GuideBlock[] blocks,
-		HudSpot spot = HudSpot.None)
+	public GuidePage(string title, UiIcon icon, Color32 colour, GuideBlock[] blocks, HudSpot spot = HudSpot.None)
 	{
 		Title = title;
 		Icon = icon;

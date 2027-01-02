@@ -43,6 +43,12 @@ public class DuelReadyCheck
 	/// <summary>The seconds until the hunt starts, or null before the countdown.</summary>
 	public int? Countdown => _startsAt == null ? null : SecondsTo(_startsAt.Value);
 
+	/// <summary>The first level is downloaded, so nothing keeps the player's hunt from starting.</summary>
+	public void LevelIsHere()
+	{
+		_levelIsHere = true;
+	}
+
 	public void Reset()
 	{
 		_lapsesAt = null;
@@ -51,10 +57,18 @@ public class DuelReadyCheck
 		IsThrough = false;
 	}
 
-	/// <summary>The first level is downloaded, so nothing keeps the player's hunt from starting.</summary>
-	public void LevelIsHere()
+	/// <summary>Who is waited for: "Akane still loads the level. The duel starts in 1:42 at the latest".</summary>
+	public string Status(IReadOnlyList<DuelRival> rivals)
 	{
-		_levelIsHere = true;
+		if (_startsAt != null)
+		{
+			return $"Here we go! Starting in {Countdown}";
+		}
+
+		string players = string.Join(", ", rivals.Where(rival => !rival.Gone).Select(StatusOf));
+		int left = _lapsesAt == null ? (int)_mostSeconds : SecondsTo(_lapsesAt.Value);
+
+		return $"{players}. The duel starts in {TimeFormatter.FormatDuration(left * 1000)} at the latest";
 	}
 
 	/// <summary>True once, when the countdown is over.</summary>
@@ -77,18 +91,9 @@ public class DuelReadyCheck
 		return IsThrough;
 	}
 
-	/// <summary>Who is waited for: "Akane still loads the level. The duel starts in 1:42 at the latest".</summary>
-	public string Status(IReadOnlyList<DuelRival> rivals)
+	private static int SecondsTo(float moment)
 	{
-		if (_startsAt != null)
-		{
-			return $"Here we go! Starting in {Countdown}";
-		}
-
-		string players = string.Join(", ", rivals.Where(rival => !rival.Gone).Select(StatusOf));
-		int left = _lapsesAt == null ? (int)_mostSeconds : SecondsTo(_lapsesAt.Value);
-
-		return $"{players}. The duel starts in {TimeFormatter.FormatDuration(left * 1000)} at the latest";
+		return Mathf.Max(0, Mathf.CeilToInt(moment - Time.unscaledTime));
 	}
 
 	private static string StatusOf(DuelRival rival)
@@ -103,17 +108,12 @@ public class DuelReadyCheck
 			return false;
 		}
 
-		if (rivals.Any(rival => rival.Score.Readiness == DuelReadiness.Starting)
-		    || rivals.All(rival => rival.Gone || rival.Score.Readiness == DuelReadiness.Ready))
+		if (rivals.Any(rival => rival.Score.Readiness == DuelReadiness.Starting) ||
+		    rivals.All(rival => rival.Gone || rival.Score.Readiness == DuelReadiness.Ready))
 		{
 			return true;
 		}
 
 		return Time.unscaledTime >= _lapsesAt;
-	}
-
-	private static int SecondsTo(float moment)
-	{
-		return Mathf.Max(0, Mathf.CeilToInt(moment - Time.unscaledTime));
 	}
 }

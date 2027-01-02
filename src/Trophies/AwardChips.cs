@@ -58,6 +58,26 @@ public static class AwardChips
 		}
 	}
 
+	/// <summary>The trophy's own small picture, or its symbol in the tier's color; a <paramref name="secret" /> one is a "?".</summary>
+	public static void DrawSymbol(ImGui gui, ImRect rect, TrophyKind kind, Color32 tier, bool secret)
+	{
+		if (secret)
+		{
+			UiText.Centre(gui, "?", tier, rect, rect.H);
+			return;
+		}
+
+		Texture2D picture = kind.SmallArt?.Texture;
+
+		if (picture == null)
+		{
+			UiIcons.Draw(gui, rect, kind.Icon, tier);
+			return;
+		}
+
+		gui.Image(picture, rect);
+	}
+
 	/// <summary>The symbol on the left and the words on the right, framed in the tier's color.</summary>
 	private static void DrawChip(ImGui gui, ImRect chip, RunAward award)
 	{
@@ -90,8 +110,14 @@ public static class AwardChips
 
 		UiText.Draw(gui, award.Kind.SharedTitle, tier, name, size, 0f);
 		UiText.Draw(gui, award.Value, award.Colour, value, size, 1f);
-		UiText.Draw(gui, award.Caption, Color.Style.Text.Default, new ImRect(words.X, words.Y, words.W, words.H * 0.5f),
-			height * _wideCaption, 0f);
+		UiText.Draw(
+			gui,
+			award.Caption,
+			Color.Style.Text.Default,
+			new ImRect(words.X, words.Y, words.W, words.H * 0.5f),
+			height * _wideCaption,
+			0f
+		);
 	}
 
 	/// <summary>The name, the value and the caption, one under the other.</summary>
@@ -104,27 +130,13 @@ public static class AwardChips
 
 		UiText.Draw(gui, name, tier, title, UiText.Fit(gui, name, text * _titleSize, title.W), 0f);
 		UiText.Draw(gui, award.Value, award.Colour, value, UiText.Fit(gui, award.Value, text * _valueSize, value.W), 0f);
-		UiText.Draw(gui, award.Caption, Color.Style.Text.Muted, caption,
-			UiText.Fit(gui, award.Caption, text * _captionSize, caption.W), 0f);
-	}
-
-	/// <summary>The trophy's own small picture, or its symbol in the tier's color; a <paramref name="secret" /> one is a "?".</summary>
-	public static void DrawSymbol(ImGui gui, ImRect rect, TrophyKind kind, Color32 tier, bool secret)
-	{
-		if (secret)
-		{
-			UiText.Centre(gui, "?", tier, rect, rect.H);
-			return;
-		}
-
-		Texture2D picture = kind.SmallArt?.Texture;
-
-		if (picture == null)
-		{
-			UiIcons.Draw(gui, rect, kind.Icon, tier);
-			return;
-		}
-
-		gui.Image(picture, rect);
+		UiText.Draw(
+			gui,
+			award.Caption,
+			Color.Style.Text.Muted,
+			caption,
+			UiText.Fit(gui, award.Caption, text * _captionSize, caption.W),
+			0f
+		);
 	}
 }

@@ -64,8 +64,11 @@ public static class DuelColumns
 		size *= _lineSize;
 		DrawLine(gui, entries, _lineRows, size, entry => entry.LevelName, _ => Color.Style.Text.LevelName);
 		DrawCells(gui, entries, (cell, entry) => DrawAttempt(gui, cell, entry, size));
-		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawValue(gui, cell, UiIcon.Trophy, entry.BestTime,
-			Color.Style.Text.Default, size));
+		DrawCells(
+			gui,
+			entries,
+			(cell, entry) => DuelBadges.DrawValue(gui, cell, UiIcon.Trophy, entry.BestTime, Color.Style.Text.Default, size)
+		);
 
 		if (entries.All(entry => entry.Cards.Count == 0))
 		{
@@ -73,6 +76,71 @@ public static class DuelColumns
 		}
 
 		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawCards(gui, cell, entry, size));
+	}
+
+	/// <summary>What they do right now, and the number of their attempt.</summary>
+	private static void DrawAttempt(ImGui gui, ImRect cell, DuelEntry entry, float size)
+	{
+		ImRect activity = cell.TakeLeft(cell.H, gui.Style.Layout.InnerSpacing, out ImRect attempt);
+
+		UiIcons.Draw(gui, activity.WithPadding(cell.H * 0.1f), entry.ActivityIcon, entry.ActivityColor);
+		DuelBadges.DrawValue(gui, attempt, UiIcon.Repeat, entry.Score.Attempt.ToString(), Color.Style.Attempt.Number, size);
+	}
+
+	private static void DrawBars(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int budgetMs)
+	{
+		ImRect row = UiMetrics.Row(gui, _barRows);
+		float width = gui.GetRowHeight() * _barWidth;
+
+		for (int i = 0; i < entries.Count; i++)
+		{
+			ImRect cell = UiWidgets.CardColumn(gui, row, i, entries.Count);
+			ImRect bar = new(cell.Center.x - width * 0.5f, cell.Y, width, cell.H);
+
+			UiWidgets.TimelineDown(gui, bar, entries[i].TimelineOf(rules, budgetMs), _minuteMs / budgetMs);
+		}
+	}
+
+	/// <summary>One row with a cell for every player.</summary>
+	private static void DrawCells(ImGui gui, IReadOnlyList<DuelEntry> entries, Action<ImRect, DuelEntry> draw)
+	{
+		ImRect row = UiMetrics.Row(gui, _lineRows);
+
+		for (int i = 0; i < entries.Count; i++)
+		{
+			draw(UiWidgets.CardColumn(gui, row, i, entries.Count), entries[i]);
+		}
+	}
+
+	/// <summary>The same line for every player, each in the middle of their column.</summary>
+	private static void DrawLine(
+		ImGui gui,
+		IReadOnlyList<DuelEntry> entries,
+		float rows,
+		float size,
+		Func<DuelEntry, string> text,
+		Func<DuelEntry, Color32> color
+	)
+	{
+		ImRect row = UiMetrics.Row(gui, rows);
+
+		for (int i = 0; i < entries.Count; i++)
+		{
+			ImRect cell = UiWidgets.CardColumn(gui, row, i, entries.Count);
+			string line = text(entries[i]);
+
+			UiText.Centre(gui, line, color(entries[i]), cell, UiText.Fit(gui, line, size, cell.W));
+		}
+	}
+
+	private static void DrawLives(ImGui gui, IReadOnlyList<DuelEntry> entries, int lives)
+	{
+		if (lives == 0)
+		{
+			return;
+		}
+
+		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawLives(gui, Middle(cell, lives), entry, lives));
 	}
 
 	/// <summary>"Timo vs Akane", both in their chat color and the host with a star.</summary>
@@ -96,49 +164,14 @@ public static class DuelColumns
 
 			float middle = cell.X - UiMetrics.Gap(gui) * 0.5f;
 
-			UiText.Centre(gui, _versus, Color.Style.Text.Muted, new ImRect(middle - versus * 0.5f, row.Y, versus, row.H),
-				size * _lineSize);
+			UiText.Centre(
+				gui,
+				_versus,
+				Color.Style.Text.Muted,
+				new ImRect(middle - versus * 0.5f, row.Y, versus, row.H),
+				size * _lineSize
+			);
 		}
-	}
-
-	/// <summary>What they do right now, and the number of their attempt.</summary>
-	private static void DrawAttempt(ImGui gui, ImRect cell, DuelEntry entry, float size)
-	{
-		ImRect activity = cell.TakeLeft(cell.H, gui.Style.Layout.InnerSpacing, out ImRect attempt);
-
-		UiIcons.Draw(gui, activity.WithPadding(cell.H * 0.1f), entry.ActivityIcon, entry.ActivityColor);
-		DuelBadges.DrawValue(gui, attempt, UiIcon.Repeat, entry.Score.Attempt.ToString(), Color.Style.Attempt.Number, size);
-	}
-
-	/// <summary>One row with a cell for every player.</summary>
-	private static void DrawCells(ImGui gui, IReadOnlyList<DuelEntry> entries, Action<ImRect, DuelEntry> draw)
-	{
-		ImRect row = UiMetrics.Row(gui, _lineRows);
-
-		for (int i = 0; i < entries.Count; i++)
-		{
-			draw(UiWidgets.CardColumn(gui, row, i, entries.Count), entries[i]);
-		}
-	}
-
-	private static void DrawTargets(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules)
-	{
-		DrawCells(gui, entries, (cell, entry) =>
-		{
-			int symbols = DuelBadges.FitsTargets(cell, rules) ? rules.EndTargets : _symbolsForCount;
-
-			DuelBadges.DrawTargets(gui, Middle(cell, symbols), entry, rules);
-		});
-	}
-
-	private static void DrawLives(ImGui gui, IReadOnlyList<DuelEntry> entries, int lives)
-	{
-		if (lives == 0)
-		{
-			return;
-		}
-
-		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawLives(gui, Middle(cell, lives), entry, lives));
 	}
 
 	/// <summary>Only there once somebody has such a skip.</summary>
@@ -149,8 +182,25 @@ public static class DuelColumns
 			return;
 		}
 
-		DrawCells(gui, entries,
-			(cell, entry) => DuelBadges.DrawSkips(gui, Middle(cell, DuelBadges.SkipsOf(entry).Count), entry, rules));
+		DrawCells(
+			gui,
+			entries,
+			(cell, entry) => DuelBadges.DrawSkips(gui, Middle(cell, DuelBadges.SkipsOf(entry).Count), entry, rules)
+		);
+	}
+
+	private static void DrawTargets(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules)
+	{
+		DrawCells(
+			gui,
+			entries,
+			(cell, entry) =>
+			{
+				int symbols = DuelBadges.FitsTargets(cell, rules) ? rules.EndTargets : _symbolsForCount;
+
+				DuelBadges.DrawTargets(gui, Middle(cell, symbols), entry, rules);
+			}
+		);
 	}
 
 	/// <summary>The middle of a cell, just wide enough for that many symbols.</summary>
@@ -159,34 +209,5 @@ public static class DuelColumns
 		float width = Mathf.Min(cell.W, DuelBadges.Width(cell, symbols));
 
 		return new ImRect(cell.Center.x - width * 0.5f, cell.Y, width, cell.H);
-	}
-
-	/// <summary>The same line for every player, each in the middle of their column.</summary>
-	private static void DrawLine(ImGui gui, IReadOnlyList<DuelEntry> entries, float rows, float size,
-		Func<DuelEntry, string> text, Func<DuelEntry, Color32> color)
-	{
-		ImRect row = UiMetrics.Row(gui, rows);
-
-		for (int i = 0; i < entries.Count; i++)
-		{
-			ImRect cell = UiWidgets.CardColumn(gui, row, i, entries.Count);
-			string line = text(entries[i]);
-
-			UiText.Centre(gui, line, color(entries[i]), cell, UiText.Fit(gui, line, size, cell.W));
-		}
-	}
-
-	private static void DrawBars(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int budgetMs)
-	{
-		ImRect row = UiMetrics.Row(gui, _barRows);
-		float width = gui.GetRowHeight() * _barWidth;
-
-		for (int i = 0; i < entries.Count; i++)
-		{
-			ImRect cell = UiWidgets.CardColumn(gui, row, i, entries.Count);
-			ImRect bar = new(cell.Center.x - width * 0.5f, cell.Y, width, cell.H);
-
-			UiWidgets.TimelineDown(gui, bar, entries[i].TimelineOf(rules, budgetMs), _minuteMs / budgetMs);
-		}
 	}
 }

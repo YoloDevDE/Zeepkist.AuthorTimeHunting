@@ -14,5 +14,5 @@ public enum TrophyAnimation
 
 	OnlyEpic,
 
-	Never
+	Never,
 }

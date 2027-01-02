@@ -24,8 +24,8 @@ public static class SoundControls
 	/// <summary>The sound the master volume plays while it moves.</summary>
 	private const AthSound _masterSample = AthSound.AuthorCollected;
 
-	private const string _sortDescription = "When It Plays follows a hunt from the start lights to the recap. Category puts "
-	                                        + "the alarms first, each from A to Z. Press A-Z again to turn it around.";
+	private const string _sortDescription = "When It Plays follows a hunt from the start lights to the recap. Category puts " +
+	                                        "the alarms first, each from A to Z. Press A-Z again to turn it around.";
 
 	private static readonly SoundSort[] _sorts = [SoundSort.Moment, SoundSort.Category, SoundSort.Name];
 
@@ -78,15 +78,17 @@ public static class SoundControls
 		}
 	}
 
-	private static void DrawSounds(ImGui gui, PluginConfig config)
+	/// <summary>A small heading where a new group of sounds starts. Returns the group drawn now.</summary>
+	private static string DrawHeading(ImGui gui, string heading, string previous)
 	{
-		string heading = null;
-
-		foreach (SoundSetting setting in Sorted(config.SoundSettings).ToList())
+		if (heading == previous)
 		{
-			heading = DrawHeading(gui, Heading(setting), heading);
-			DrawSound(gui, setting);
+			return heading;
 		}
+
+		UiFields.Group(gui, heading);
+
+		return heading;
 	}
 
 	/// <summary>The three orders side by side. A press on A-Z while it is picked turns it into Z-A.</summary>
@@ -103,53 +105,6 @@ public static class SoundControls
 		_sort = _sorts[pressed];
 	}
 
-	private static string SortName(SoundSort sort)
-	{
-		return sort switch
-		{
-			SoundSort.Moment => "When It Plays",
-			SoundSort.Category => "Category",
-			_ => _backward ? "Z-A" : "A-Z"
-		};
-	}
-
-	/// <summary>The sounds in the picked order. Inside a category they run from A to Z.</summary>
-	private static IEnumerable<SoundSetting> Sorted(IEnumerable<SoundSetting> settings)
-	{
-		return _sort switch
-		{
-			SoundSort.Category => settings.OrderBy(setting => Array.IndexOf(_categories, setting.Category))
-				.ThenBy(setting => setting.Name),
-			SoundSort.Name when _backward => settings.OrderByDescending(setting => setting.Name),
-			SoundSort.Name => settings.OrderBy(setting => setting.Name),
-			_ => settings
-		};
-	}
-
-	/// <summary>The group the sound stands in, or null sorted by name, which has none.</summary>
-	private static string Heading(SoundSetting setting)
-	{
-		return _sort switch
-		{
-			SoundSort.Moment => setting.Moment,
-			SoundSort.Category => setting.Category,
-			_ => null
-		};
-	}
-
-	/// <summary>A small heading where a new group of sounds starts. Returns the group drawn now.</summary>
-	private static string DrawHeading(ImGui gui, string heading, string previous)
-	{
-		if (heading == previous)
-		{
-			return heading;
-		}
-
-		UiFields.Group(gui, heading);
-
-		return heading;
-	}
-
 	/// <summary>The sound's name, switch and volume, and Play at the right end, which is Y with the controller.</summary>
 	private static void DrawSound(ImGui gui, SoundSetting setting)
 	{
@@ -158,8 +113,11 @@ public static class SoundControls
 		ImRect cursor = gui.AddLayoutRect(width, 0f);
 		bool moved = false;
 
-		UiBlock.Draw(gui, width - button - gui.Style.Layout.InnerSpacing,
-			() => moved = UiFields.SwitchedSlider(gui, setting.Name, setting.Enabled, setting.Volume, 5, 0, 100, "%"));
+		UiBlock.Draw(
+			gui,
+			width - button - gui.Style.Layout.InnerSpacing,
+			() => moved = UiFields.SwitchedSlider(gui, setting.Name, setting.Enabled, setting.Volume, 5, 0, 100, "%")
+		);
 
 		if (PlayPressed(gui, new ImRect(cursor.X, cursor.Top - button, width, button)))
 		{
@@ -174,6 +132,28 @@ public static class SoundControls
 		Preview(setting.Sound, true);
 	}
 
+	private static void DrawSounds(ImGui gui, PluginConfig config)
+	{
+		string heading = null;
+
+		foreach (SoundSetting setting in Sorted(config.SoundSettings).ToList())
+		{
+			heading = DrawHeading(gui, Heading(setting), heading);
+			DrawSound(gui, setting);
+		}
+	}
+
+	/// <summary>The group the sound stands in, or null sorted by name, which has none.</summary>
+	private static string Heading(SoundSetting setting)
+	{
+		return _sort switch
+		{
+			SoundSort.Moment => setting.Moment,
+			SoundSort.Category => setting.Category,
+			_ => null,
+		};
+	}
+
 	/// <summary>
 	///     Y with the focus on the row while a controller is used, over and over while it is held, else the button at its right
 	///     end.
@@ -182,8 +162,13 @@ public static class SoundControls
 	{
 		if (!UiFocus.PadInUse)
 		{
-			return UiWidgets.GlyphButton(gui, new ImRect(row.Right - row.H, row.Y, row.H, row.H), UiIcon.Play,
-				Color.Style.Action.Resume, !UiFields.Disabled);
+			return UiWidgets.GlyphButton(
+				gui,
+				new ImRect(row.Right - row.H, row.Y, row.H, row.H),
+				UiIcon.Play,
+				Color.Style.Action.Resume,
+				!UiFields.Disabled
+			);
 		}
 
 		if (UiFields.Disabled)
@@ -204,19 +189,6 @@ public static class SoundControls
 		return UiFocus.PressedY(row) || (UiFocus.HeldY(row) && StartsOver());
 	}
 
-	/// <summary>Whether the sound played last is over, and the gap after it too.</summary>
-	private static bool StartsOver()
-	{
-		if (!Plugin.Instance.Services.Sounds.Previewing)
-		{
-			return Time.unscaledTime >= _nextLoop;
-		}
-
-		_nextLoop = Time.unscaledTime + _loopGapSeconds;
-
-		return false;
-	}
-
 	/// <summary>Plays the sound, held back while a slider is dragged and the last one has only just played.</summary>
 	private static void Preview(AthSound sound, bool dragged)
 	{
@@ -228,5 +200,41 @@ public static class SoundControls
 		_nextPreview = Time.unscaledTime + _previewGapSeconds;
 		_nextLoop = Time.unscaledTime + _loopGapSeconds;
 		Plugin.Instance.Services.Sounds.Preview(sound);
+	}
+
+	private static string SortName(SoundSort sort)
+	{
+		return sort switch
+		{
+			SoundSort.Moment => "When It Plays",
+			SoundSort.Category => "Category",
+			_ => _backward ? "Z-A" : "A-Z",
+		};
+	}
+
+	/// <summary>The sounds in the picked order. Inside a category they run from A to Z.</summary>
+	private static IEnumerable<SoundSetting> Sorted(IEnumerable<SoundSetting> settings)
+	{
+		return _sort switch
+		{
+			SoundSort.Category => settings.OrderBy(setting => Array.IndexOf(_categories, setting.Category))
+				.ThenBy(setting => setting.Name),
+			SoundSort.Name when _backward => settings.OrderByDescending(setting => setting.Name),
+			SoundSort.Name => settings.OrderBy(setting => setting.Name),
+			_ => settings,
+		};
+	}
+
+	/// <summary>Whether the sound played last is over, and the gap after it too.</summary>
+	private static bool StartsOver()
+	{
+		if (!Plugin.Instance.Services.Sounds.Previewing)
+		{
+			return Time.unscaledTime >= _nextLoop;
+		}
+
+		_nextLoop = Time.unscaledTime + _loopGapSeconds;
+
+		return false;
 	}
 }

@@ -34,18 +34,18 @@ public class ServerReplyFilter
 	/// <summary>The answers ATH waits for, by how they start, with when each stops being expected.</summary>
 	private readonly Dictionary<string, DateTime> _expected = new();
 
-	public void Expect(string start)
-	{
-		_expected[start] = DateTime.UtcNow + _window;
-	}
-
 	/// <summary>Whether the server tells the lobby that the host opened or closed the votes.</summary>
 	public static bool IsVoteNotice(string message)
 	{
 		string text = RichText.Plain(message);
 
-		return text.StartsWith(VotesOpenNotice, StringComparison.Ordinal)
-		       || text.StartsWith(VotesClosedNotice, StringComparison.Ordinal);
+		return text.StartsWith(VotesOpenNotice, StringComparison.Ordinal) ||
+		       text.StartsWith(VotesClosedNotice, StringComparison.Ordinal);
+	}
+
+	public void Expect(string start)
+	{
+		_expected[start] = DateTime.UtcNow + _window;
 	}
 
 	/// <summary>Whether <paramref name="message" /> is an answer ATH waits for. It is then no longer expected.</summary>

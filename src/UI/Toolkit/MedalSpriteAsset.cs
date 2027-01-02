@@ -39,6 +39,26 @@ public class MedalSpriteAsset : IDisposable
 		_worldRecord = worldRecord;
 	}
 
+	/// <summary>The index of the picture for a medal a hunt can be after.</summary>
+	public static int Of(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => WorldRecord,
+			HuntMedal.Apex => Apex,
+			HuntMedal.Expert => Expert,
+			HuntMedal.Author => Author,
+			HuntMedal.AnyTime => Check,
+			_ => Gold,
+		};
+	}
+
+	/// <summary>The tag for one medal, tinted.</summary>
+	public static string Tag(int medal, string hex)
+	{
+		return $"<sprite index={medal} tint=1 color={hex}>";
+	}
+
 	public void Dispose()
 	{
 		if (_asset == null)
@@ -51,6 +71,12 @@ public class MedalSpriteAsset : IDisposable
 		Object.Destroy(_asset);
 
 		_asset = null;
+	}
+
+	/// <summary>Whether <paramref name="medal" /> is a picture this asset actually has.</summary>
+	public bool Has(int medal)
+	{
+		return Asset() != null && medal < _asset.spriteCharacterTable.Count;
 	}
 
 	/// <summary>Hands <paramref name="label" /> the sprites and says whether it got them.</summary>
@@ -76,102 +102,6 @@ public class MedalSpriteAsset : IDisposable
 		label.spriteAsset = asset;
 
 		return true;
-	}
-
-	/// <summary>The index of the picture for a medal a hunt can be after.</summary>
-	public static int Of(HuntMedal medal)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => WorldRecord,
-			HuntMedal.Apex => Apex,
-			HuntMedal.Expert => Expert,
-			HuntMedal.Author => Author,
-			HuntMedal.AnyTime => Check,
-			_ => Gold
-		};
-	}
-
-	/// <summary>The tag for one medal, tinted.</summary>
-	public static string Tag(int medal, string hex)
-	{
-		return $"<sprite index={medal} tint=1 color={hex}>";
-	}
-
-	/// <summary>Whether <paramref name="medal" /> is a picture this asset actually has.</summary>
-	public bool Has(int medal)
-	{
-		return Asset() != null && medal < _asset.spriteCharacterTable.Count;
-	}
-
-	private TMP_SpriteAsset Asset()
-	{
-		if (_built)
-		{
-			return _asset;
-		}
-
-		Sprite author = GameSprites.AuthorMedal;
-		Sprite gold = GameSprites.GoldMedal;
-
-		if (author == null || gold == null)
-		{
-			return null;
-		}
-
-		_built = true;
-		_asset = Build(Sprites(author, gold, _worldRecord.Sprite));
-
-		return _asset;
-	}
-
-	/// <summary>
-	///     The sprites in the order their indices name them, cut short at the first one the game has not got.
-	/// </summary>
-	private static Sprite[] Sprites(Sprite author, Sprite gold, Sprite worldRecord)
-	{
-		Sprite[] all =
-		[
-			author, gold, IconSprite(UiIcon.Check), EmojiSprites.ExpertMedal,
-			EmojiSprites.ApexMedal, worldRecord
-		];
-		int missing = Array.FindIndex(all, sprite => sprite == null);
-
-		return missing < 0 ? all : all.Take(missing).ToArray();
-	}
-
-	/// <summary>One cell of ATH's icon strip, as a sprite the strip can be painted from.</summary>
-	private static Sprite IconSprite(UiIcon icon)
-	{
-		Texture2D atlas = UiIconAtlas.Texture;
-
-		if (atlas == null)
-		{
-			return null;
-		}
-
-		Vector4 cell = UiIconAtlas.Cell(icon);
-		Rect rect = new(cell.z * atlas.width, 0f, cell.x * atlas.width, atlas.height);
-
-		Sprite sprite = Sprite.Create(atlas, rect, new Vector2(0.5f, 0.5f));
-
-		sprite.hideFlags = HideFlags.HideAndDontSave;
-
-		return sprite;
-	}
-
-	private static TMP_SpriteAsset Build(Sprite[] sprites)
-	{
-		try
-		{
-			return Assemble(sprites);
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"MedalSpriteAsset: The medals stay letters: {e.Message}");
-
-			return null;
-		}
 	}
 
 	/// <summary>The material goes on last, and that ordering is the whole feature.</summary>
@@ -200,6 +130,70 @@ public class MedalSpriteAsset : IDisposable
 		return asset;
 	}
 
+	private static TMP_SpriteAsset Build(Sprite[] sprites)
+	{
+		try
+		{
+			return Assemble(sprites);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"MedalSpriteAsset: The medals stay letters: {e.Message}");
+
+			return null;
+		}
+	}
+
+	/// <summary>
+	///     0xFFFE is TMP's "this sprite has no character of its own": it is written by index or by name, never by
+	///     typing something.
+	/// </summary>
+	private static TMP_SpriteCharacter Character(TMP_SpriteGlyph glyph, string name)
+	{
+		return new TMP_SpriteCharacter(0xFFFE, glyph) { name = name, scale = 1f };
+	}
+
+	/// <summary>
+	///     A square glyph that steps the cursor on by its own width, so a medal takes the room a wide letter would
+	///     and the row after it starts where it started before.
+	/// </summary>
+	private static TMP_SpriteGlyph Glyph(int medal)
+	{
+		GlyphMetrics metrics = new(_cell, _cell, 0f, _cell, _cell);
+		GlyphRect rect = new(medal * _cell, 0, _cell, _cell);
+
+		return new TMP_SpriteGlyph((uint)medal, metrics, rect, 1f, 0);
+	}
+
+	/// <summary>One cell of ATH's icon strip, as a sprite the strip can be painted from.</summary>
+	private static Sprite IconSprite(UiIcon icon)
+	{
+		Texture2D atlas = UiIconAtlas.Texture;
+
+		if (atlas == null)
+		{
+			return null;
+		}
+
+		Vector4 cell = UiIconAtlas.Cell(icon);
+		Rect rect = new(cell.z * atlas.width, 0f, cell.x * atlas.width, atlas.height);
+
+		Sprite sprite = Sprite.Create(atlas, rect, new Vector2(0.5f, 0.5f));
+
+		sprite.hideFlags = HideFlags.HideAndDontSave;
+
+		return sprite;
+	}
+
+	private static Material Material(Texture2D strip)
+	{
+		Material material = new(SpriteShader()) { hideFlags = HideFlags.HideAndDontSave };
+
+		material.SetTexture(ShaderUtilities.ID_MainTex, strip);
+
+		return material;
+	}
+
 	private static string Name(int medal)
 	{
 		return medal switch
@@ -209,26 +203,8 @@ public class MedalSpriteAsset : IDisposable
 			Check => "check",
 			Expert => "expert",
 			Apex => "apex",
-			_ => "worldrecord"
+			_ => "worldrecord",
 		};
-	}
-
-	/// <summary>One row of cells, the sprites left to right in the order their indices name them.</summary>
-	private static Texture2D Strip(Sprite[] sprites)
-	{
-		Texture2D strip = new(_cell * sprites.Length, _cell, TextureFormat.RGBA32, false)
-		{
-			hideFlags = HideFlags.HideAndDontSave
-		};
-
-		for (int index = 0; index < sprites.Length; index++)
-		{
-			Paint(strip, sprites[index], index);
-		}
-
-		strip.Apply();
-
-		return strip;
 	}
 
 	/// <summary>One medal into its cell.</summary>
@@ -256,15 +232,6 @@ public class MedalSpriteAsset : IDisposable
 		}
 	}
 
-	private static Material Material(Texture2D strip)
-	{
-		Material material = new(SpriteShader()) { hideFlags = HideFlags.HideAndDontSave };
-
-		material.SetTexture(ShaderUtilities.ID_MainTex, strip);
-
-		return material;
-	}
-
 	/// <summary>Taken off TMP's own sprite asset where there is one.</summary>
 	private static Shader SpriteShader()
 	{
@@ -279,23 +246,52 @@ public class MedalSpriteAsset : IDisposable
 	}
 
 	/// <summary>
-	///     A square glyph that steps the cursor on by its own width, so a medal takes the room a wide letter would
-	///     and the row after it starts where it started before.
+	///     The sprites in the order their indices name them, cut short at the first one the game has not got.
 	/// </summary>
-	private static TMP_SpriteGlyph Glyph(int medal)
+	private static Sprite[] Sprites(Sprite author, Sprite gold, Sprite worldRecord)
 	{
-		GlyphMetrics metrics = new(_cell, _cell, 0f, _cell, _cell);
-		GlyphRect rect = new(medal * _cell, 0, _cell, _cell);
+		Sprite[] all = [author, gold, IconSprite(UiIcon.Check), EmojiSprites.ExpertMedal, EmojiSprites.ApexMedal, worldRecord];
+		int missing = Array.FindIndex(all, sprite => sprite == null);
 
-		return new TMP_SpriteGlyph((uint)medal, metrics, rect, 1f, 0);
+		return missing < 0 ? all : all.Take(missing).ToArray();
 	}
 
-	/// <summary>
-	///     0xFFFE is TMP's "this sprite has no character of its own": it is written by index or by name, never by
-	///     typing something.
-	/// </summary>
-	private static TMP_SpriteCharacter Character(TMP_SpriteGlyph glyph, string name)
+	/// <summary>One row of cells, the sprites left to right in the order their indices name them.</summary>
+	private static Texture2D Strip(Sprite[] sprites)
 	{
-		return new TMP_SpriteCharacter(0xFFFE, glyph) { name = name, scale = 1f };
+		Texture2D strip = new(_cell * sprites.Length, _cell, TextureFormat.RGBA32, false)
+		{
+			hideFlags = HideFlags.HideAndDontSave,
+		};
+
+		for (int index = 0; index < sprites.Length; index++)
+		{
+			Paint(strip, sprites[index], index);
+		}
+
+		strip.Apply();
+
+		return strip;
+	}
+
+	private TMP_SpriteAsset Asset()
+	{
+		if (_built)
+		{
+			return _asset;
+		}
+
+		Sprite author = GameSprites.AuthorMedal;
+		Sprite gold = GameSprites.GoldMedal;
+
+		if (author == null || gold == null)
+		{
+			return null;
+		}
+
+		_built = true;
+		_asset = Build(Sprites(author, gold, _worldRecord.Sprite));
+
+		return _asset;
 	}
 }

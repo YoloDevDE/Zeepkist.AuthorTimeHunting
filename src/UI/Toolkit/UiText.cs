@@ -19,92 +19,15 @@ public static class UiText
 	/// <summary>Faded share of the theme's text color for asides.</summary>
 	private const byte _mutedAlpha = 180;
 
-	/// <summary>The active theme's text color, readable on a light window as on a dark one.</summary>
-	public static Color32 Default(ImGui gui)
-	{
-		return gui.Style.Text.Color;
-	}
-
-	/// <summary>The active theme's text color, faded for asides.</summary>
-	public static Color32 Muted(ImGui gui)
-	{
-		Color32 text = gui.Style.Text.Color;
-
-		return new Color32(text.r, text.g, text.b, _mutedAlpha);
-	}
-
-	public static void Left(ImGui gui, string text, Color32 colour, ImRect rect)
-	{
-		Draw(gui, text, colour, rect, gui.Style.Layout.TextSize, 0f);
-	}
-
 	public static void Centre(ImGui gui, string text, Color32 colour, ImRect rect, float size)
 	{
 		Draw(gui, text, colour, rect, size, 0.5f);
 	}
 
-	public static void Right(ImGui gui, string text, Color32 colour, ImRect rect, float size)
+	/// <summary>The active theme's text color, readable on a light window as on a dark one.</summary>
+	public static Color32 Default(ImGui gui)
 	{
-		Draw(gui, text, colour, rect, size, 1f);
-	}
-
-	public static void Paragraph(ImGui gui, string text, Color32 colour)
-	{
-		if (string.IsNullOrEmpty(text))
-		{
-			return;
-		}
-
-		gui.Text(text.AsSpan(), colour, true);
-	}
-
-	/// <summary>A line of text that breaks into the rect rather than being cut off at its edge.</summary>
-	public static void Wrapped(ImGui gui, string text, Color32 colour, ImRect rect, float size)
-	{
-		if (string.IsNullOrEmpty(text))
-		{
-			return;
-		}
-
-		ImTextSettings settings = new(size, 0f, 0f, true, ImTextOverflow.Ellipsis);
-		gui.Text(text.AsSpan(), in settings, colour, Fits(gui, rect, size));
-	}
-
-	/// <summary>How tall <see cref="Wrapped" /> comes out when the text breaks at <paramref name="width" />.</summary>
-	public static float WrappedHeight(ImGui gui, string text, float size, float width)
-	{
-		if (string.IsNullOrEmpty(text) || width <= 0f)
-		{
-			return 0f;
-		}
-
-		ImTextSettings settings = new(size, 0f, 0f, true);
-
-		return gui.MeasureTextSize(text.AsSpan(), in settings, new Vector2(width, 0f)).y;
-	}
-
-	public static void Draw(ImGui gui, string text, Color32 colour, ImRect rect, float size, float alignX)
-	{
-		if (string.IsNullOrEmpty(text))
-		{
-			return;
-		}
-
-		float fitted = Fit(gui, text, size, rect.W);
-
-		ImTextSettings settings = new(fitted, alignX, 0.5f, false, ImTextOverflow.Ellipsis);
-		gui.Text(text.AsSpan(), in settings, colour, Fits(gui, rect, fitted));
-	}
-
-	/// <summary>One piece of a line in several colors, from <paramref name="x" /> on. Returns where the next one starts.</summary>
-	public static float Run(ImGui gui, string text, Color32 colour, ImRect row, float x, float size)
-	{
-		float width = Width(gui, text, size);
-
-		// Room to spare, or rounding makes the text shrink.
-		Draw(gui, text, colour, new ImRect(x, row.Y, width + size, row.H), size, 0f);
-
-		return x + width;
+		return gui.Style.Text.Color;
 	}
 
 	/// <summary>
@@ -128,6 +51,19 @@ public static class UiText
 	public static float DigitsWidth(ImGui gui, string text, float size)
 	{
 		return DigitWidths(gui, text, size).Sum();
+	}
+
+	public static void Draw(ImGui gui, string text, Color32 colour, ImRect rect, float size, float alignX)
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			return;
+		}
+
+		float fitted = Fit(gui, text, size, rect.W);
+
+		ImTextSettings settings = new(fitted, alignX, 0.5f, false, ImTextOverflow.Ellipsis);
+		gui.Text(text.AsSpan(), in settings, colour, Fits(gui, rect, fitted));
 	}
 
 	/// <summary>
@@ -155,10 +91,49 @@ public static class UiText
 		return Width(gui, text, scaled) <= width ? scaled : Mathf.Max(_smallestSize, scaled * _nudge);
 	}
 
+	public static void Left(ImGui gui, string text, Color32 colour, ImRect rect)
+	{
+		Draw(gui, text, colour, rect, gui.Style.Layout.TextSize, 0f);
+	}
+
 	/// <summary>How tall a rect has to be before Imui will put a line of this size in it at all.</summary>
 	public static float LineHeight(ImGui gui, float size)
 	{
 		return gui.TextDrawer.GetLineHeightFromFontSize(size);
+	}
+
+	/// <summary>The active theme's text color, faded for asides.</summary>
+	public static Color32 Muted(ImGui gui)
+	{
+		Color32 text = gui.Style.Text.Color;
+
+		return new Color32(text.r, text.g, text.b, _mutedAlpha);
+	}
+
+	public static void Paragraph(ImGui gui, string text, Color32 colour)
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			return;
+		}
+
+		gui.Text(text.AsSpan(), colour, true);
+	}
+
+	public static void Right(ImGui gui, string text, Color32 colour, ImRect rect, float size)
+	{
+		Draw(gui, text, colour, rect, size, 1f);
+	}
+
+	/// <summary>One piece of a line in several colors, from <paramref name="x" /> on. Returns where the next one starts.</summary>
+	public static float Run(ImGui gui, string text, Color32 colour, ImRect row, float x, float size)
+	{
+		float width = Width(gui, text, size);
+
+		// Room to spare, or rounding makes the text shrink.
+		Draw(gui, text, colour, new ImRect(x, row.Y, width + size, row.H), size, 0f);
+
+		return x + width;
 	}
 
 	/// <summary>How wide a line of text comes out.</summary>
@@ -172,6 +147,31 @@ public static class UiText
 		ImTextSettings settings = new(size, 0f, 0.5f);
 
 		return gui.MeasureTextSize(text.AsSpan(), in settings).x;
+	}
+
+	/// <summary>A line of text that breaks into the rect rather than being cut off at its edge.</summary>
+	public static void Wrapped(ImGui gui, string text, Color32 colour, ImRect rect, float size)
+	{
+		if (string.IsNullOrEmpty(text))
+		{
+			return;
+		}
+
+		ImTextSettings settings = new(size, 0f, 0f, true, ImTextOverflow.Ellipsis);
+		gui.Text(text.AsSpan(), in settings, colour, Fits(gui, rect, size));
+	}
+
+	/// <summary>How tall <see cref="Wrapped" /> comes out when the text breaks at <paramref name="width" />.</summary>
+	public static float WrappedHeight(ImGui gui, string text, float size, float width)
+	{
+		if (string.IsNullOrEmpty(text) || width <= 0f)
+		{
+			return 0f;
+		}
+
+		ImTextSettings settings = new(size, 0f, 0f, true);
+
+		return gui.MeasureTextSize(text.AsSpan(), in settings, new Vector2(width, 0f)).y;
 	}
 
 	private static float[] DigitWidths(ImGui gui, string text, float size)

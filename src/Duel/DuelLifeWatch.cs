@@ -11,20 +11,20 @@ public class DuelLifeWatch
 
 	private readonly Dictionary<string, DuelLifeLoss> _losses = new();
 
+	public void DrawWaves(ImGui gui, ImRect window)
+	{
+		foreach (DuelLifeLoss loss in _losses.Values)
+		{
+			loss.DrawWave(gui, window);
+		}
+	}
+
 	/// <summary>Called every frame. Hands every player the loss that plays for them, or null.</summary>
 	public void Follow(IReadOnlyList<DuelEntry> entries)
 	{
 		foreach (DuelEntry entry in entries)
 		{
 			entry.Loss = LossOf(entry);
-		}
-	}
-
-	public void DrawWaves(ImGui gui, ImRect window)
-	{
-		foreach (DuelLifeLoss loss in _losses.Values)
-		{
-			loss.DrawWave(gui, window);
 		}
 	}
 

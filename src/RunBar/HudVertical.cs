@@ -5,5 +5,5 @@ public enum HudVertical
 {
 	Top,
 	Middle,
-	Bottom
+	Bottom,
 }

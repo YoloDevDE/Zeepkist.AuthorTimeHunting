@@ -31,6 +31,15 @@ public class UiPagePush
 		}
 	}
 
+	/// <summary>Draws both pages, each <paramref name="width" /> wide, where they are right now.</summary>
+	public void Draw(ImGui gui, float width, Action left, Action right)
+	{
+		float moved = Moved;
+
+		DrawShifted(gui, left, -moved * width);
+		DrawShifted(gui, right, (1f - moved) * width);
+	}
+
 	public void Start(bool toRight)
 	{
 		_toRight = toRight;
@@ -40,15 +49,6 @@ public class UiPagePush
 	public void Stop()
 	{
 		_since = float.NegativeInfinity;
-	}
-
-	/// <summary>Draws both pages, each <paramref name="width" /> wide, where they are right now.</summary>
-	public void Draw(ImGui gui, float width, Action left, Action right)
-	{
-		float moved = Moved;
-
-		DrawShifted(gui, left, -moved * width);
-		DrawShifted(gui, right, (1f - moved) * width);
 	}
 
 	private static void DrawShifted(ImGui gui, Action page, float offset)

@@ -8,5 +8,5 @@ public enum QuickAction
 	/// <summary>Opens every rule of the gamemode.</summary>
 	EditAll,
 
-	Play
+	Play,
 }

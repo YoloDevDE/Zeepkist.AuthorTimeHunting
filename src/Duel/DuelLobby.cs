@@ -19,26 +19,25 @@ public class DuelLobby(DuelMessage invitation)
 
 	public string RuleCode => invitation.RuleCode;
 
-	/// <summary>Invites who came and forgets who left.</summary>
-	public void Tick(int port)
+	/// <summary>Tells everyone left that the invitation is over: the duel is on without them, or it was called off.</summary>
+	public void Close(bool started)
 	{
-		List<ZeepkistNetworkPlayer> players = (ZeepkistNetwork.PlayerList ?? [])
-			.Where(player => !player.IsLocal && player.SteamID != _picked).ToList();
-
-		foreach (DuelLobbyGuest gone in _guests.Where(guest => players.All(player => player.SteamID != guest.Line.SteamId))
-			         .ToList())
-		{
-			gone.Line.HangUp(DuelEnd.Finished);
-			_guests.Remove(gone);
-		}
-
-		_guests.AddRange(players.Where(player => _guests.All(guest => guest.Line.SteamId != player.SteamID)).Select(player =>
-			new DuelLobbyGuest(new DuelRival(player.SteamID, player.GetTaggedUsername(), player.chatColor))).ToList());
-
 		foreach (DuelLobbyGuest guest in _guests)
 		{
-			guest.Tick(port, invitation);
+			guest.Line.Send(new DuelMessage { Kind = DuelMessageKind.InviteOver, Agrees = started });
+			guest.Line.HangUp(DuelEnd.Finished);
 		}
+
+		_guests.Clear();
+	}
+
+	/// <summary>The host starts with this player, whose line is the duel's now.</summary>
+	public DuelRival Pick(DuelLobbyGuest guest)
+	{
+		_picked = guest.Line.SteamId;
+		_guests.Remove(guest);
+
+		return guest.Line;
 	}
 
 	/// <summary>Whether the answer makes the player ready who was not.</summary>
@@ -58,30 +57,35 @@ public class DuelLobby(DuelMessage invitation)
 		return news;
 	}
 
-	/// <summary>The host starts with this player, whose line is the duel's now.</summary>
-	public DuelRival Pick(DuelLobbyGuest guest)
-	{
-		_picked = guest.Line.SteamId;
-		_guests.Remove(guest);
-
-		return guest.Line;
-	}
-
 	/// <summary>Nothing came of the duel with the picked player, who is invited again like everyone.</summary>
 	public void TakeBack()
 	{
 		_picked = 0UL;
 	}
 
-	/// <summary>Tells everyone left that the invitation is over: the duel is on without them, or it was called off.</summary>
-	public void Close(bool started)
+	/// <summary>Invites who came and forgets who left.</summary>
+	public void Tick(int port)
 	{
-		foreach (DuelLobbyGuest guest in _guests)
+		List<ZeepkistNetworkPlayer> players = (ZeepkistNetwork.PlayerList ?? [])
+			.Where(player => !player.IsLocal && player.SteamID != _picked)
+			.ToList();
+
+		foreach (DuelLobbyGuest gone in _guests.Where(guest => players.All(player => player.SteamID != guest.Line.SteamId))
+			         .ToList())
 		{
-			guest.Line.Send(new DuelMessage { Kind = DuelMessageKind.InviteOver, Agrees = started });
-			guest.Line.HangUp(DuelEnd.Finished);
+			gone.Line.HangUp(DuelEnd.Finished);
+			_guests.Remove(gone);
 		}
 
-		_guests.Clear();
+		_guests.AddRange(
+			players.Where(player => _guests.All(guest => guest.Line.SteamId != player.SteamID))
+				.Select(player => new DuelLobbyGuest(new DuelRival(player.SteamID, player.GetTaggedUsername(), player.chatColor)))
+				.ToList()
+		);
+
+		foreach (DuelLobbyGuest guest in _guests)
+		{
+			guest.Tick(port, invitation);
+		}
 	}
 }

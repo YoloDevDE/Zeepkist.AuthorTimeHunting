@@ -37,26 +37,6 @@ public class RankingBoxes
 		_hidden.Clear();
 	}
 
-	private void Hide(Transform box)
-	{
-		if (box == null)
-		{
-			Logger.LogWarning("RankingBoxes: Found no box behind a row of the live ranking.");
-			return;
-		}
-
-		CanvasGroup group = box.GetComponent<CanvasGroup>();
-
-		if (group == null)
-		{
-			group = box.gameObject.AddComponent<CanvasGroup>();
-		}
-
-		group.alpha = 0f;
-		_hidden.Add(group);
-		Logger.LogDebug($"RankingBoxes: Hid '{box.name}' in '{box.parent.name}'.");
-	}
-
 	/// <summary>The closest parent of a row with a picture of its own or right inside it, or null before the whole UI is reached.</summary>
 	private static Transform BoxOf(OnlineGameplayUI ui, Transform row)
 	{
@@ -85,5 +65,25 @@ public class RankingBoxes
 	private static bool IsBackground(Transform child)
 	{
 		return child.GetComponent<Image>() != null && child.GetComponent<GUI_OnlineLeaderboardPosition>() == null;
+	}
+
+	private void Hide(Transform box)
+	{
+		if (box == null)
+		{
+			Logger.LogWarning("RankingBoxes: Found no box behind a row of the live ranking.");
+			return;
+		}
+
+		CanvasGroup group = box.GetComponent<CanvasGroup>();
+
+		if (group == null)
+		{
+			group = box.gameObject.AddComponent<CanvasGroup>();
+		}
+
+		group.alpha = 0f;
+		_hidden.Add(group);
+		Logger.LogDebug($"RankingBoxes: Hid '{box.name}' in '{box.parent.name}'.");
 	}
 }

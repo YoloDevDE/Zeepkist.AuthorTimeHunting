@@ -38,16 +38,6 @@ public class TrophyTag
 	/// <summary>Only the trophies with the tag, only the ones without it, or null for both.</summary>
 	public bool? Wanted { get; private set; }
 
-	public bool IsOn(TrophyKind kind)
-	{
-		return _has(kind);
-	}
-
-	public void Reset()
-	{
-		Wanted = null;
-	}
-
 	/// <summary>The button. Says whether a click changed the filter.</summary>
 	public bool Draw(ImGui gui, ImRect rect)
 	{
@@ -65,24 +55,14 @@ public class TrophyTag
 		return true;
 	}
 
-	private bool? Next()
+	public bool IsOn(TrophyKind kind)
 	{
-		return Wanted switch
-		{
-			null => true,
-			true => false,
-			_ => null
-		};
+		return _has(kind);
 	}
 
-	private UiIcon Symbol()
+	public void Reset()
 	{
-		return Wanted switch
-		{
-			true => UiIcon.Check,
-			false => UiIcon.Cross,
-			_ => UiIcon.None
-		};
+		Wanted = null;
 	}
 
 	private Color32 Accent()
@@ -91,7 +71,7 @@ public class TrophyTag
 		{
 			true => Color.Style.Action.Resume,
 			false => Color.Style.Action.Stop,
-			_ => Color.Style.Action.Off
+			_ => Color.Style.Action.Off,
 		};
 	}
 
@@ -108,7 +88,32 @@ public class TrophyTag
 		ImRect words = new(medal.Right, rect.Y, rect.Right - medal.Right, rect.H);
 
 		UiWidgets.Medal(gui, medal, Plugin.Instance.Services.Medals.Of(_medal.Value), Color.Style.Surface.White);
-		UiText.Centre(gui, _name, Color.Style.Surface.White, words,
-			UiText.Fit(gui, _name, gui.Style.Layout.TextSize, words.W * 0.85f));
+		UiText.Centre(
+			gui,
+			_name,
+			Color.Style.Surface.White,
+			words,
+			UiText.Fit(gui, _name, gui.Style.Layout.TextSize, words.W * 0.85f)
+		);
+	}
+
+	private bool? Next()
+	{
+		return Wanted switch
+		{
+			null => true,
+			true => false,
+			_ => null,
+		};
+	}
+
+	private UiIcon Symbol()
+	{
+		return Wanted switch
+		{
+			true => UiIcon.Check,
+			false => UiIcon.Cross,
+			_ => UiIcon.None,
+		};
 	}
 }

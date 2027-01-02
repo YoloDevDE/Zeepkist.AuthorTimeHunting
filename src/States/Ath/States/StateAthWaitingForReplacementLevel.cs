@@ -20,8 +20,7 @@ public class StateAthWaitingForReplacementLevel(AthPreparingController phase) : 
 		}
 		catch (Exception ex)
 		{
-			Logger.LogFatal(
-				$"StateAthWaitingForReplacementLevel: Could not read the broken playlist entry: {ex.Message}");
+			Logger.LogFatal($"StateAthWaitingForReplacementLevel: Could not read the broken playlist entry: {ex.Message}");
 			phase.Fail();
 			return;
 		}

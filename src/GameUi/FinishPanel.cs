@@ -122,13 +122,180 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The game's own menus and photo mode hide its texts at the finish, so they hide the panel too.</summary>
-	private bool IsCovered()
+	/// <summary>The attempt and the limit, red after the level's last one, as on the Start Banner.</summary>
+	private static Color32 AttemptColor(FinishView view)
 	{
-		PlayerManager manager = PlayerManager.Instance;
+		bool last = view.AttemptLimit > 0 && view.Attempt >= view.AttemptLimit;
 
-		return !GameStateObserver.IsRacing || GameStateObserver.IsGamePaused || services.Stay.ShowsResults
-		       || manager == null || manager.currentMaster == null || manager.currentMaster.isPhotoMode;
+		return last ? Color.HudStyle.Attempt.Last : Color.HudStyle.Attempt.Number;
+	}
+
+	/// <summary>The check of a medal reached, behind what ends at <paramref name="left" />.</summary>
+	private static void DrawCheck(ImGui gui, ImRect words, float left, FinishRow time)
+	{
+		if (!time.Reached)
+		{
+			return;
+		}
+
+		float size = gui.GetRowHeight() * _iconRows;
+		ImRect check = new(left + gui.GetRowHeight() * (_checkRows - _iconRows), words.Center.y - size * 0.5f, size, size);
+
+		UiIcons.Draw(gui, Shadow(gui, check), UiIcon.Check, _shadow);
+		UiIcons.Draw(gui, check, UiIcon.Check, Color.HudStyle.Split.Good);
+	}
+
+	/// <summary>Only the gap, its last digit at <paramref name="right" /> over your time's, and the signs under each other.</summary>
+	private static void DrawGap(ImGui gui, ImRect words, float right, FinishRow time, string gap)
+	{
+		float size = gui.GetRowHeight() * _timeSize;
+		string sign = time.Gap > 0d ? "+" : "-";
+		float digits = Mathf.Max(UiText.DigitsWidth(gui, gap, size), UiText.DigitsWidth(gui, _gapTemplate, size));
+		Color32 color = GapColor(time);
+
+		WriteDigits(gui, gap, color, new ImRect(words.X, words.Y, right - words.X, words.H), size, true);
+		Write(gui, sign, color, new ImRect(right - digits - size, words.Y, size, words.H), size, 1f);
+		DrawCheck(gui, words, right, time);
+	}
+
+	/// <summary>A line between the title and the times.</summary>
+	private static void DrawSeparator(ImGui gui, ImRect rect)
+	{
+		float thickness = gui.GetRowHeight() * _separatorRows;
+		ImRect line = new(rect.X, rect.Center.y - thickness * 0.5f, rect.W, thickness);
+
+		gui.Canvas.Rect(Shadow(gui, line), _shadow);
+		gui.Canvas.Rect(line, Color.HudStyle.Text.Default);
+	}
+
+	/// <summary>The time over yours, and the gap in brackets in a column of its own behind it.</summary>
+	private static void DrawTimeAndGap(ImGui gui, ImRect words, float right, float gaps, FinishRow time)
+	{
+		float size = gui.GetRowHeight() * _timeSize;
+		float end = right + gui.GetRowHeight() * _columnGapRows + gaps;
+
+		WriteDigits(
+			gui,
+			TimeFormatter.FormatTime(time.Time),
+			Color.HudStyle.Text.Default,
+			new ImRect(words.X, words.Y, right - words.X, words.H),
+			size,
+			true
+		);
+		WriteDigits(gui, InBrackets(time), GapColor(time), new ImRect(right, words.Y, end - right, words.H), size, true);
+		DrawCheck(gui, words, end, time);
+	}
+
+	private static Color32 GapColor(FinishRow time)
+	{
+		return time.Ahead ? Color.HudStyle.Split.Good : Color.HudStyle.Split.Bad;
+	}
+
+	private static float GapsWidth(ImGui gui, List<FinishRow> rows)
+	{
+		return rows.Max(time => UiText.DigitsWidth(gui, InBrackets(time), gui.GetRowHeight() * _timeSize));
+	}
+
+	private static float HeadlineWidth(ImGui gui, FinishView view)
+	{
+		float title = gui.GetRowHeight() * _iconRows + Space(gui) + RunWidth(gui, view.Title);
+
+		float limit = view.AttemptLimit > 0 ? RunWidth(gui, _of) + RunWidth(gui, view.AttemptLimit.ToString()) : 0f;
+
+		return RunWidth(gui, _attempt) + RunWidth(gui, view.Attempt.ToString()) + limit + RunWidth(gui, _result) + title;
+	}
+
+	private static string InBrackets(FinishRow time)
+	{
+		return $"({TimeFormatter.FormatDelta(time.Gap)})";
+	}
+
+	/// <summary>How much room the line under the headline takes, with some to spare, or rounding makes it shrink.</summary>
+	private static float LineWidth(ImGui gui, FinishView view)
+	{
+		float size = gui.GetRowHeight() * _lineSize;
+
+		return view.Line == null ? 0f : UiText.Width(gui, view.Line, size) + size;
+	}
+
+	/// <summary>How wide the widest time is. All of them end where it does.</summary>
+	private static float NumbersWidth(ImGui gui, List<FinishRow> rows)
+	{
+		return rows.Max(time => UiText.DigitsWidth(gui, TimeFormatter.FormatTime(time.Time), gui.GetRowHeight() * _timeSize));
+	}
+
+	/// <summary>One word of the headline. Returns where the next one starts.</summary>
+	private static float Run(ImGui gui, string text, Color32 color, ImRect rect, float x)
+	{
+		float size = gui.GetRowHeight() * _headlineSize;
+		float width = RunWidth(gui, text);
+
+		// Room to spare, or rounding makes the text shrink.
+		Write(gui, text, color, new ImRect(x, rect.Y, width + size, rect.H), size, 0f);
+
+		return x + width;
+	}
+
+	/// <summary>How much room a word of the headline takes, the space behind it included.</summary>
+	private static float RunWidth(ImGui gui, string text)
+	{
+		return UiText.Width(gui, text, gui.GetRowHeight() * _headlineSize) + Space(gui);
+	}
+
+	private static ImRect Shadow(ImGui gui, ImRect rect)
+	{
+		float offset = gui.GetRowHeight() * _shadowRows;
+
+		return new ImRect(rect.X + offset, rect.Y - offset, rect.W, rect.H);
+	}
+
+	/// <summary>Your best time only where its setting wants it.</summary>
+	private static List<FinishRow> Shown(FinishView view)
+	{
+		bool best = Plugin.Instance.MyConfig.ShowFinishBest.Value;
+
+		return view.Rows.Where(row => best || row.Kind != FinishRowKind.Best).ToList();
+	}
+
+	private static float Space(ImGui gui)
+	{
+		return gui.GetRowHeight() * _headlineSize * _spaceShare;
+	}
+
+	/// <summary>How much room the times take, with a check behind them.</summary>
+	private static float TimesWidth(ImGui gui, List<FinishRow> rows)
+	{
+		float row = gui.GetRowHeight();
+		float times = row * (_labelRows + _gapRows + _checkRows) + NumbersWidth(gui, rows);
+
+		if (rows.Count == 1 || Plugin.Instance.MyConfig.FinishFormat.Value != FinishFormat.TimesAndGaps)
+		{
+			return times;
+		}
+
+		return times + row * _columnGapRows + GapsWidth(gui, rows);
+	}
+
+	/// <summary>The part of a row right of the pictures, where every title, time and note starts.</summary>
+	private static ImRect Words(ImGui gui, ImRect rect)
+	{
+		float left = gui.GetRowHeight() * (_labelRows + _gapRows);
+
+		return new ImRect(rect.X + left, rect.Y, rect.W - left, rect.H);
+	}
+
+	/// <summary>A text over its shadow.</summary>
+	private static void Write(ImGui gui, string text, Color32 color, ImRect rect, float size, float alignX)
+	{
+		UiText.Draw(gui, text, _shadow, Shadow(gui, rect), size, alignX);
+		UiText.Draw(gui, text, color, rect, size, alignX);
+	}
+
+	/// <summary>A time or a gap over its shadow.</summary>
+	private static void WriteDigits(ImGui gui, string text, Color32 color, ImRect rect, float size, bool right)
+	{
+		UiText.Digits(gui, text, _shadow, Shadow(gui, rect), size, right);
+		UiText.Digits(gui, text, color, rect, size, right);
 	}
 
 	private void Draw(ImGui gui, FinishView view)
@@ -160,25 +327,6 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Your best time only where its setting wants it.</summary>
-	private static List<FinishRow> Shown(FinishView view)
-	{
-		bool best = Plugin.Instance.MyConfig.ShowFinishBest.Value;
-
-		return view.Rows.Where(row => best || row.Kind != FinishRowKind.Best).ToList();
-	}
-
-	/// <summary>Under the Hunt Bar with its controls out, where that hangs in the middle of the top, so neither covers the other.</summary>
-	private float TopGap(ImGui gui, ImRect screen)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		bool hangs = config.ShowRunBar.Value && config.RunBarLayout.Value == HudLayout.Horizontal
-		                                     && config.RunBarVertical.Value == HudVertical.Top;
-		float least = screen.H * _topShare;
-
-		return hangs ? Mathf.Max(least, services.RunOverlay.Footprint.y + UiMetrics.Margin(gui)) : least;
-	}
-
 	/// <summary>In one line: "Attempt 7 Result:" or "Attempt 3 of 5 Result:", the medal and what the attempt brought.</summary>
 	private void DrawHeadline(ImGui gui, ImRect rect, FinishView view)
 	{
@@ -196,57 +344,37 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 
 		x = Run(gui, _result, Color.HudStyle.Text.Strong, rect, x);
 
-		UiWidgets.Medal(gui, new ImRect(x, rect.Center.y - icon * 0.5f, icon, icon), services.Medals.Of(view.Picture),
-			Color.HudStyle.Surface.White);
+		UiWidgets.Medal(
+			gui,
+			new ImRect(x, rect.Center.y - icon * 0.5f, icon, icon),
+			services.Medals.Of(view.Picture),
+			Color.HudStyle.Surface.White
+		);
 		Run(gui, view.Title, view.TitleColor, rect, x + icon + Space(gui));
 	}
 
-	private static float HeadlineWidth(ImGui gui, FinishView view)
+	/// <summary>The medal, PB, or YOU in your chat color.</summary>
+	private void DrawLabel(ImGui gui, ImRect label, FinishRow time)
 	{
-		float title = gui.GetRowHeight() * _iconRows + Space(gui) + RunWidth(gui, view.Title);
+		float row = gui.GetRowHeight();
 
-		float limit = view.AttemptLimit > 0 ? RunWidth(gui, _of) + RunWidth(gui, view.AttemptLimit.ToString()) : 0f;
-
-		return RunWidth(gui, _attempt) + RunWidth(gui, view.Attempt.ToString()) + limit + RunWidth(gui, _result) + title;
-	}
-
-	/// <summary>The attempt and the limit, red after the level's last one, as on the Start Banner.</summary>
-	private static Color32 AttemptColor(FinishView view)
-	{
-		bool last = view.AttemptLimit > 0 && view.Attempt >= view.AttemptLimit;
-
-		return last ? Color.HudStyle.Attempt.Last : Color.HudStyle.Attempt.Number;
-	}
-
-	/// <summary>How much room the line under the headline takes, with some to spare, or rounding makes it shrink.</summary>
-	private static float LineWidth(ImGui gui, FinishView view)
-	{
-		float size = gui.GetRowHeight() * _lineSize;
-
-		return view.Line == null ? 0f : UiText.Width(gui, view.Line, size) + size;
-	}
-
-	/// <summary>One word of the headline. Returns where the next one starts.</summary>
-	private static float Run(ImGui gui, string text, Color32 color, ImRect rect, float x)
-	{
-		float size = gui.GetRowHeight() * _headlineSize;
-		float width = RunWidth(gui, text);
-
-		// Room to spare, or rounding makes the text shrink.
-		Write(gui, text, color, new ImRect(x, rect.Y, width + size, rect.H), size, 0f);
-
-		return x + width;
-	}
-
-	/// <summary>How much room a word of the headline takes, the space behind it included.</summary>
-	private static float RunWidth(ImGui gui, string text)
-	{
-		return UiText.Width(gui, text, gui.GetRowHeight() * _headlineSize) + Space(gui);
-	}
-
-	private static float Space(ImGui gui)
-	{
-		return gui.GetRowHeight() * _headlineSize * _spaceShare;
+		switch (time.Kind)
+		{
+			case FinishRowKind.Yours:
+				Write(gui, _you, PlayerManager.Instance.GetChatColor(), label, row * _headlineSize, 0.5f);
+				break;
+			case FinishRowKind.Best:
+				Write(gui, _best, Color.HudStyle.Text.Default, label, row * _headlineSize, 0.5f);
+				break;
+			default:
+				UiWidgets.Medal(
+					gui,
+					RunBarBand.Centered(label, row * _iconRows, row * _iconRows),
+					services.Medals.Of(time.Medal),
+					Color.HudStyle.Surface.White
+				);
+				break;
+		}
 	}
 
 	private void DrawTime(ImGui gui, ImRect rect, List<FinishRow> rows, FinishRow time)
@@ -257,8 +385,14 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 
 		if (time.Kind == FinishRowKind.Yours)
 		{
-			WriteDigits(gui, TimeFormatter.FormatTime(time.Time), Color.HudStyle.Text.Yours, words,
-				gui.GetRowHeight() * _timeSize, false);
+			WriteDigits(
+				gui,
+				TimeFormatter.FormatTime(time.Time),
+				Color.HudStyle.Text.Yours,
+				words,
+				gui.GetRowHeight() * _timeSize,
+				false
+			);
 			return;
 		}
 
@@ -278,137 +412,23 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>The medal, PB, or YOU in your chat color.</summary>
-	private void DrawLabel(ImGui gui, ImRect label, FinishRow time)
+	/// <summary>The game's own menus and photo mode hide its texts at the finish, so they hide the panel too.</summary>
+	private bool IsCovered()
 	{
-		float row = gui.GetRowHeight();
+		PlayerManager manager = PlayerManager.Instance;
 
-		switch (time.Kind)
-		{
-			case FinishRowKind.Yours:
-				Write(gui, _you, PlayerManager.Instance.GetChatColor(), label, row * _headlineSize, 0.5f);
-				break;
-			case FinishRowKind.Best:
-				Write(gui, _best, Color.HudStyle.Text.Default, label, row * _headlineSize, 0.5f);
-				break;
-			default:
-				UiWidgets.Medal(gui, RunBarBand.Centered(label, row * _iconRows, row * _iconRows),
-					services.Medals.Of(time.Medal), Color.HudStyle.Surface.White);
-				break;
-		}
+		return !GameStateObserver.IsRacing || GameStateObserver.IsGamePaused || services.Stay.ShowsResults || manager == null ||
+		       manager.currentMaster == null || manager.currentMaster.isPhotoMode;
 	}
 
-	/// <summary>How much room the times take, with a check behind them.</summary>
-	private static float TimesWidth(ImGui gui, List<FinishRow> rows)
+	/// <summary>Under the Hunt Bar with its controls out, where that hangs in the middle of the top, so neither covers the other.</summary>
+	private float TopGap(ImGui gui, ImRect screen)
 	{
-		float row = gui.GetRowHeight();
-		float times = row * (_labelRows + _gapRows + _checkRows) + NumbersWidth(gui, rows);
+		PluginConfig config = Plugin.Instance.MyConfig;
+		bool hangs = config.ShowRunBar.Value && config.RunBarLayout.Value == HudLayout.Horizontal &&
+		             config.RunBarVertical.Value == HudVertical.Top;
+		float least = screen.H * _topShare;
 
-		if (rows.Count == 1 || Plugin.Instance.MyConfig.FinishFormat.Value != FinishFormat.TimesAndGaps)
-		{
-			return times;
-		}
-
-		return times + row * _columnGapRows + GapsWidth(gui, rows);
-	}
-
-	/// <summary>How wide the widest time is. All of them end where it does.</summary>
-	private static float NumbersWidth(ImGui gui, List<FinishRow> rows)
-	{
-		return rows.Max(time => UiText.DigitsWidth(gui, TimeFormatter.FormatTime(time.Time), gui.GetRowHeight() * _timeSize));
-	}
-
-	private static float GapsWidth(ImGui gui, List<FinishRow> rows)
-	{
-		return rows.Max(time => UiText.DigitsWidth(gui, InBrackets(time), gui.GetRowHeight() * _timeSize));
-	}
-
-	private static string InBrackets(FinishRow time)
-	{
-		return $"({TimeFormatter.FormatDelta(time.Gap)})";
-	}
-
-	/// <summary>Only the gap, its last digit at <paramref name="right" /> over your time's, and the signs under each other.</summary>
-	private static void DrawGap(ImGui gui, ImRect words, float right, FinishRow time, string gap)
-	{
-		float size = gui.GetRowHeight() * _timeSize;
-		string sign = time.Gap > 0d ? "+" : "-";
-		float digits = Mathf.Max(UiText.DigitsWidth(gui, gap, size), UiText.DigitsWidth(gui, _gapTemplate, size));
-		Color32 color = GapColor(time);
-
-		WriteDigits(gui, gap, color, new ImRect(words.X, words.Y, right - words.X, words.H), size, true);
-		Write(gui, sign, color, new ImRect(right - digits - size, words.Y, size, words.H), size, 1f);
-		DrawCheck(gui, words, right, time);
-	}
-
-	/// <summary>The time over yours, and the gap in brackets in a column of its own behind it.</summary>
-	private static void DrawTimeAndGap(ImGui gui, ImRect words, float right, float gaps, FinishRow time)
-	{
-		float size = gui.GetRowHeight() * _timeSize;
-		float end = right + gui.GetRowHeight() * _columnGapRows + gaps;
-
-		WriteDigits(gui, TimeFormatter.FormatTime(time.Time), Color.HudStyle.Text.Default,
-			new ImRect(words.X, words.Y, right - words.X, words.H), size, true);
-		WriteDigits(gui, InBrackets(time), GapColor(time), new ImRect(right, words.Y, end - right, words.H), size, true);
-		DrawCheck(gui, words, end, time);
-	}
-
-	private static Color32 GapColor(FinishRow time)
-	{
-		return time.Ahead ? Color.HudStyle.Split.Good : Color.HudStyle.Split.Bad;
-	}
-
-	/// <summary>The check of a medal reached, behind what ends at <paramref name="left" />.</summary>
-	private static void DrawCheck(ImGui gui, ImRect words, float left, FinishRow time)
-	{
-		if (!time.Reached)
-		{
-			return;
-		}
-
-		float size = gui.GetRowHeight() * _iconRows;
-		ImRect check = new(left + gui.GetRowHeight() * (_checkRows - _iconRows), words.Center.y - size * 0.5f, size, size);
-
-		UiIcons.Draw(gui, Shadow(gui, check), UiIcon.Check, _shadow);
-		UiIcons.Draw(gui, check, UiIcon.Check, Color.HudStyle.Split.Good);
-	}
-
-	/// <summary>A line between the title and the times.</summary>
-	private static void DrawSeparator(ImGui gui, ImRect rect)
-	{
-		float thickness = gui.GetRowHeight() * _separatorRows;
-		ImRect line = new(rect.X, rect.Center.y - thickness * 0.5f, rect.W, thickness);
-
-		gui.Canvas.Rect(Shadow(gui, line), _shadow);
-		gui.Canvas.Rect(line, Color.HudStyle.Text.Default);
-	}
-
-	/// <summary>A text over its shadow.</summary>
-	private static void Write(ImGui gui, string text, Color32 color, ImRect rect, float size, float alignX)
-	{
-		UiText.Draw(gui, text, _shadow, Shadow(gui, rect), size, alignX);
-		UiText.Draw(gui, text, color, rect, size, alignX);
-	}
-
-	/// <summary>A time or a gap over its shadow.</summary>
-	private static void WriteDigits(ImGui gui, string text, Color32 color, ImRect rect, float size, bool right)
-	{
-		UiText.Digits(gui, text, _shadow, Shadow(gui, rect), size, right);
-		UiText.Digits(gui, text, color, rect, size, right);
-	}
-
-	private static ImRect Shadow(ImGui gui, ImRect rect)
-	{
-		float offset = gui.GetRowHeight() * _shadowRows;
-
-		return new ImRect(rect.X + offset, rect.Y - offset, rect.W, rect.H);
-	}
-
-	/// <summary>The part of a row right of the pictures, where every title, time and note starts.</summary>
-	private static ImRect Words(ImGui gui, ImRect rect)
-	{
-		float left = gui.GetRowHeight() * (_labelRows + _gapRows);
-
-		return new ImRect(rect.X + left, rect.Y, rect.W - left, rect.H);
+		return hangs ? Mathf.Max(least, services.RunOverlay.Footprint.y + UiMetrics.Margin(gui)) : least;
 	}
 }

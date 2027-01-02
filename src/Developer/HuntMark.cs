@@ -8,5 +8,5 @@ public enum HuntMark
 	FinalSkip,
 	LastMinute,
 	LastTenSeconds,
-	Overtime
+	Overtime,
 }

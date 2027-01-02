@@ -44,5 +44,5 @@ public enum AthSound
 	Question,
 	MenuHover,
 	MenuClick,
-	InvalidCode
+	InvalidCode,
 }

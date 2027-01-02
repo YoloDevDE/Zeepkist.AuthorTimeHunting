@@ -30,8 +30,12 @@ public static class SampleLobby
 		you.IsFirst = you.HasTarget;
 		sniper.SnipeLeft = sniper.HasTarget ? TimeSpan.FromSeconds(3) : null;
 
-		return new LobbyLevelView([you, sniper, close, late, Row(level, "Newcomer", Color.Style.Text.Default, 0f, 0)], target,
-			rules, broken);
+		return new LobbyLevelView(
+			[you, sniper, close, late, Row(level, "Newcomer", Color.Style.Text.Default, 0f, 0)],
+			target,
+			rules,
+			broken
+		);
 	}
 
 	/// <summary>The same players after a whole hunt by <paramref name="rules" /> on the levels of <paramref name="own" />.</summary>
@@ -41,19 +45,21 @@ public static class SampleLobby
 		Color32[] colors =
 		[
 			PlayerManager.Instance.GetChatColor(), SampleDuel.OpponentColor, Color.Style.Status.Positive,
-			Color.Style.Status.Close, Color.Style.Text.Default
+			Color.Style.Status.Close, Color.Style.Text.Default,
 		];
 		int[] medals = [6, 7, 3, 1, 0];
 		int[] firsts = [5, 2, 2, 0, 0];
 		int[] points = rules.HasTeams ? [93, 41, 93, 41, 93] : [58, 61, 29, 6, 0];
 		List<LobbyRow> lobby = names.Select((name, i) => new LobbyRow
-		{
-			SteamId = (ulong)i + 1,
-			Name = name,
-			NameColour = colors[i],
-			IsLocal = i == 0,
-			Finishes = 11 - i * 2
-		}).ToList();
+				{
+					SteamId = (ulong)i + 1,
+					Name = name,
+					NameColour = colors[i],
+					IsLocal = i == 0,
+					Finishes = 11 - i * 2,
+				}
+			)
+			.ToList();
 		LobbyTally tally = new();
 		CommunityMessage message = new()
 		{
@@ -65,14 +71,18 @@ public static class SampleLobby
 			Medals = ById(medals),
 			Firsts = ById(firsts),
 			Points = rules.ScoresPoints ? ById(points) : [],
-			Teams = rules.HasTeams ? ById([1, 2, 1, 2, 1]) : []
+			Teams = rules.HasTeams ? ById([1, 2, 1, 2, 1]) : [],
 		};
 
 		tally.Note(new Level(LevelApi.CurrentLevel), lobby);
 
-		return new LobbyRecapView(message, tally, new Dictionary<ulong, string>(),
+		return new LobbyRecapView(
+			message,
+			tally,
+			new Dictionary<ulong, string>(),
 			own.Levels.Select((level, i) => new LobbyRecapLevel(level, i % 4 == 3 ? null : lobby[i % 3])).ToList(),
-			rules.HasSnipe);
+			rules.HasSnipe
+		);
 	}
 
 	private static Dictionary<ulong, int> ById(int[] counts)
@@ -89,7 +99,7 @@ public static class SampleLobby
 			Best = best,
 			Medal = best > 0f ? level.FastestMedal(best) : null,
 			HasTarget = best > 0f && level.MedalFor(best) == LevelStatus.Target,
-			Finishes = best > 0f ? finishes : 0
+			Finishes = best > 0f ? finishes : 0,
 		};
 	}
 }

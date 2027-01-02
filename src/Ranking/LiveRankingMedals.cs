@@ -60,12 +60,12 @@ public static class LiveRankingMedals
 	private static bool Previewing => Time.unscaledTime < _previewUntil;
 
 	/// <summary>Whether Live Ranking is on Turn Off while a hunt is on the HUD.</summary>
-	private static bool TurnedOff => !UiSwitch.Hidden && Plugin.Instance.Services?.RunOverlay.ActiveRun != null
-	                                                  && Plugin.Instance.MyConfig.LiveRanking.Value == LiveRankingMode.TurnOff;
+	private static bool TurnedOff =>
+		!UiSwitch.Hidden && Plugin.Instance.Services?.RunOverlay.ActiveRun != null &&
+		Plugin.Instance.MyConfig.LiveRanking.Value == LiveRankingMode.TurnOff;
 
 	/// <summary>Rewrites the rows the game has just filled, the medals merged in. A player pushed past the last row goes.</summary>
-	public static void Merge(OnlineGameplayUI ui, List<GUI_OnlineLeaderboardPosition> rows,
-		GUI_OnlineLeaderboardPosition yours)
+	public static void Merge(OnlineGameplayUI ui, List<GUI_OnlineLeaderboardPosition> rows, GUI_OnlineLeaderboardPosition yours)
 	{
 		RunHudView view = View();
 		List<(HuntMedal Medal, double Time)> medals = Medals(view);
@@ -91,7 +91,8 @@ public static class LiveRankingMedals
 		bool checks = rows.All(row => Plugin.Instance.Services.RaceTime.Medals.Install(row.position));
 		List<RankingRow> merged = Players(rows, Best(view, level))
 			.Concat(medals.Select(medal => MedalRow(medal, view.Goal, checks && MedalLadder.Beaten(level, medal.Time))))
-			.OrderBy(row => row.Sort).ToList();
+			.OrderBy(row => row.Sort)
+			.ToList();
 		List<RankingRow> shown = rows.Select((_, i) => i < merged.Count ? merged[i] : RankingRow.Empty).ToList();
 
 		for (int i = 0; i < rows.Count; i++)
@@ -100,6 +101,12 @@ public static class LiveRankingMedals
 		}
 
 		RankingMotion.Moved(rows, shown);
+	}
+
+	/// <summary>Has your medal sparkle like a new one in multiplayer, to look at.</summary>
+	public static void PreviewNewMedal()
+	{
+		_previewUntil = Time.unscaledTime + _previewSeconds;
 	}
 
 	/// <summary>
@@ -136,12 +143,6 @@ public static class LiveRankingMedals
 		_ui.DrawSmallLeaderboard(_rows, _yours);
 	}
 
-	/// <summary>Has your medal sparkle like a new one in multiplayer, to look at.</summary>
-	public static void PreviewNewMedal()
-	{
-		_previewUntil = Time.unscaledTime + _previewSeconds;
-	}
-
 	/// <summary>The ranking's rows while it shows, for the HUD Editor's frame; none while it is off or not drawn.</summary>
 	public static IEnumerable<RectTransform> ShownRows()
 	{
@@ -150,8 +151,17 @@ public static class LiveRankingMedals
 			return [];
 		}
 
-		return _rows.Where(row => row != null && row.gameObject.activeInHierarchy)
-			.Select(row => (RectTransform)row.transform);
+		return _rows.Where(row => row != null && row.gameObject.activeInHierarchy).Select(row => (RectTransform)row.transform);
+	}
+
+	/// <summary>The best medal your best run has, out of all the level has; null for none.</summary>
+	private static HuntMedal? Best(RunHudView view, Level level)
+	{
+		List<(HuntMedal Medal, double Time)> beaten = MedalLadder.Listed(level, view, MedalListMode.All)
+			.Where(medal => MedalLadder.Beaten(level, medal.Time))
+			.ToList();
+
+		return beaten.Count == 0 ? null : beaten[0].Medal;
 	}
 
 	/// <summary>Takes every row away, yours too, which the game brings back each time it draws.</summary>
@@ -174,6 +184,110 @@ public static class LiveRankingMedals
 
 		_boxes.Hide(_ui, [.. _rows, _yours]);
 		_hidden = true;
+	}
+
+	/// <summary>
+	///     The medals, which of them your best beats, and how their names are written, so a change to any of it
+	///     draws the ranking again.
+	/// </summary>
+	private static string Key(List<(HuntMedal Medal, double Time)> medals)
+	{
+		bool shortNames = Plugin.Instance.MyConfig.ShortRankingMedalNames.Value;
+		Level level = medals.Count == 0 ? null : Level();
+
+		return shortNames + ";" + Previewing + ";" + string.Join(
+			";",
+			medals.Select(medal => $"{medal.Medal}={medal.Time}={MedalLadder.Beaten(level, medal.Time)}")
+		);
+	}
+
+	private static Level Level()
+	{
+		return Plugin.Instance.Services.RunOverlay.ActiveRun.Ctx.CurrentLevel;
+	}
+
+	private static MedalListMode ListMode(LiveRankingMode mode)
+	{
+		return mode switch
+		{
+			LiveRankingMode.FromMinimum => MedalListMode.FromMinimum,
+			LiveRankingMode.Relevant => MedalListMode.Relevant,
+			LiveRankingMode.Next => MedalListMode.Next,
+			LiveRankingMode.Adjacent => MedalListMode.Adjacent,
+			LiveRankingMode.All => MedalListMode.All,
+			_ => MedalListMode.None,
+		};
+	}
+
+	/// <summary>
+	///     A medal in its color, or gray and see-through when it is faster than the hunt needs. Once your best beats
+	///     it, a check stands in for its picture, so the medal you have shows only on your own row.
+	/// </summary>
+	private static RankingRow MedalRow((HuntMedal Medal, double Time) medal, HuntMedal goal, bool beaten)
+	{
+		bool needed = RunSettings.LadderIndex(medal.Medal) >= RunSettings.LadderIndex(goal);
+		string gray = Color.ToHex(Color.HudStyle.Text.Muted) + _unneededAlpha;
+		string nameColour = needed ? Color.ToHex(MedalColours.Of(medal.Medal)) : gray;
+		string timeColour = needed ? Color.ToHex(Color.white) : gray;
+		string name = $"<nobr><color={nameColour}>{Name(medal.Medal)}</color></nobr>";
+		string time = $"<color={timeColour}>{((float)medal.Time).GetFormattedTime()}</color>";
+
+		return new RankingRow(0UL, name, time, Picture(medal.Medal, beaten), Color.white, true, medal.Time);
+	}
+
+	/// <summary>The medals Live Ranking picks, or none without a view or while it leaves the ranking alone.</summary>
+	private static List<(HuntMedal Medal, double Time)> Medals(RunHudView view)
+	{
+		MedalListMode mode = ListMode(Plugin.Instance.MyConfig.LiveRanking.Value);
+
+		if (view == null || mode == MedalListMode.None)
+		{
+			return [];
+		}
+
+		return MedalLadder.Listed(Level(), view, mode);
+	}
+
+	private static string Name(HuntMedal medal)
+	{
+		return Plugin.Instance.MyConfig.ShortRankingMedalNames.Value ? ShortName(medal) : RunSettings.NameOf(medal);
+	}
+
+	private static string Picture(HuntMedal medal, bool beaten)
+	{
+		if (beaten)
+		{
+			return MedalSpriteAsset.Tag(MedalSpriteAsset.Check, _checkColour);
+		}
+
+		return CommunityMessage.MedalSprite(medal);
+	}
+
+	/// <summary>The players as the game drew them, each with its time to sort by; an empty row is left out.</summary>
+	private static List<RankingRow> Players(List<GUI_OnlineLeaderboardPosition> rows, HuntMedal? best)
+	{
+		List<LeaderboardItem> board = ZeepkistNetwork.Leaderboard ?? [];
+
+		return rows.Select((row, index) => RankingRow.Of(row, index < board.Count ? board[index].Time : double.MaxValue))
+			.Where(row => !row.IsEmpty)
+			.Select(row => Yours(row, best))
+			.ToList();
+	}
+
+	/// <summary>Two letters for each medal; a one-letter name gets a hidden second one.</summary>
+	private static string ShortName(HuntMedal medal)
+	{
+		return medal switch
+		{
+			HuntMedal.WorldRecord => "WR",
+			HuntMedal.Apex => "AP",
+			HuntMedal.Expert => "EX",
+			HuntMedal.Author => "AT",
+			HuntMedal.Gold => "G" + _hiddenLetter,
+			HuntMedal.Silver => "S" + _hiddenLetter,
+			HuntMedal.Bronze => "B" + _hiddenLetter,
+			_ => "--",
+		};
 	}
 
 	/// <summary>Brings the rows Turn Off took away back, and has the game draw them anew.</summary>
@@ -213,68 +327,6 @@ public static class LiveRankingMedals
 		return RunHudView.ForFrame(run);
 	}
 
-	/// <summary>The medals Live Ranking picks, or none without a view or while it leaves the ranking alone.</summary>
-	private static List<(HuntMedal Medal, double Time)> Medals(RunHudView view)
-	{
-		MedalListMode mode = ListMode(Plugin.Instance.MyConfig.LiveRanking.Value);
-
-		if (view == null || mode == MedalListMode.None)
-		{
-			return [];
-		}
-
-		return MedalLadder.Listed(Level(), view, mode);
-	}
-
-	private static MedalListMode ListMode(LiveRankingMode mode)
-	{
-		return mode switch
-		{
-			LiveRankingMode.FromMinimum => MedalListMode.FromMinimum,
-			LiveRankingMode.Relevant => MedalListMode.Relevant,
-			LiveRankingMode.Next => MedalListMode.Next,
-			LiveRankingMode.Adjacent => MedalListMode.Adjacent,
-			LiveRankingMode.All => MedalListMode.All,
-			_ => MedalListMode.None
-		};
-	}
-
-	private static Level Level()
-	{
-		return Plugin.Instance.Services.RunOverlay.ActiveRun.Ctx.CurrentLevel;
-	}
-
-	/// <summary>The best medal your best run has, out of all the level has; null for none.</summary>
-	private static HuntMedal? Best(RunHudView view, Level level)
-	{
-		List<(HuntMedal Medal, double Time)> beaten = MedalLadder.Listed(level, view, MedalListMode.All)
-			.Where(medal => MedalLadder.Beaten(level, medal.Time)).ToList();
-
-		return beaten.Count == 0 ? null : beaten[0].Medal;
-	}
-
-	/// <summary>
-	///     The medals, which of them your best beats, and how their names are written, so a change to any of it
-	///     draws the ranking again.
-	/// </summary>
-	private static string Key(List<(HuntMedal Medal, double Time)> medals)
-	{
-		bool shortNames = Plugin.Instance.MyConfig.ShortRankingMedalNames.Value;
-		Level level = medals.Count == 0 ? null : Level();
-
-		return shortNames + ";" + Previewing + ";" + string.Join(";",
-			medals.Select(medal => $"{medal.Medal}={medal.Time}={MedalLadder.Beaten(level, medal.Time)}"));
-	}
-
-	/// <summary>The players as the game drew them, each with its time to sort by; an empty row is left out.</summary>
-	private static List<RankingRow> Players(List<GUI_OnlineLeaderboardPosition> rows, HuntMedal? best)
-	{
-		List<LeaderboardItem> board = ZeepkistNetwork.Leaderboard ?? [];
-
-		return rows.Select((row, index) => RankingRow.Of(row, index < board.Count ? board[index].Time : double.MaxValue))
-			.Where(row => !row.IsEmpty).Select(row => Yours(row, best)).ToList();
-	}
-
 	/// <summary>
 	///     Your row with your best medal where your place would be, sparkling while the host says it is new, your name in
 	///     your chat color and your time blank until you have one; anyone else's as it is.
@@ -298,52 +350,5 @@ public static class LiveRankingMedals
 		}
 
 		return new RankingRow(row.SteamId, name, time, medal, Color.white, best != null, row.Sort);
-	}
-
-	/// <summary>
-	///     A medal in its color, or gray and see-through when it is faster than the hunt needs. Once your best beats
-	///     it, a check stands in for its picture, so the medal you have shows only on your own row.
-	/// </summary>
-	private static RankingRow MedalRow((HuntMedal Medal, double Time) medal, HuntMedal goal, bool beaten)
-	{
-		bool needed = RunSettings.LadderIndex(medal.Medal) >= RunSettings.LadderIndex(goal);
-		string gray = Color.ToHex(Color.HudStyle.Text.Muted) + _unneededAlpha;
-		string nameColour = needed ? Color.ToHex(MedalColours.Of(medal.Medal)) : gray;
-		string timeColour = needed ? Color.ToHex(Color.white) : gray;
-		string name = $"<nobr><color={nameColour}>{Name(medal.Medal)}</color></nobr>";
-		string time = $"<color={timeColour}>{((float)medal.Time).GetFormattedTime()}</color>";
-
-		return new RankingRow(0UL, name, time, Picture(medal.Medal, beaten), Color.white, true, medal.Time);
-	}
-
-	private static string Picture(HuntMedal medal, bool beaten)
-	{
-		if (beaten)
-		{
-			return MedalSpriteAsset.Tag(MedalSpriteAsset.Check, _checkColour);
-		}
-
-		return CommunityMessage.MedalSprite(medal);
-	}
-
-	private static string Name(HuntMedal medal)
-	{
-		return Plugin.Instance.MyConfig.ShortRankingMedalNames.Value ? ShortName(medal) : RunSettings.NameOf(medal);
-	}
-
-	/// <summary>Two letters for each medal; a one-letter name gets a hidden second one.</summary>
-	private static string ShortName(HuntMedal medal)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => "WR",
-			HuntMedal.Apex => "AP",
-			HuntMedal.Expert => "EX",
-			HuntMedal.Author => "AT",
-			HuntMedal.Gold => "G" + _hiddenLetter,
-			HuntMedal.Silver => "S" + _hiddenLetter,
-			HuntMedal.Bronze => "B" + _hiddenLetter,
-			_ => "--"
-		};
 	}
 }

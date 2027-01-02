@@ -32,6 +32,19 @@ public class GuideBlock
 	/// <summary>The screenshot. Null for anything else.</summary>
 	public Texture2D Picture { get; }
 
+	/// <summary>Cards that fill their rows: three side by side, any other number in pairs.</summary>
+	public static GuideBlock Cards(GuideEntry[] entries)
+	{
+		int columns = entries.Length == 3 ? 3 : Math.Min(entries.Length, _pair);
+
+		return new GuideBlock(GuideBlockKind.Cards, null, entries, columns);
+	}
+
+	public static GuideBlock Example(string text)
+	{
+		return new GuideBlock(GuideBlockKind.Example, text, [], 1);
+	}
+
 	/// <summary>The sentence a page is about, bigger than the rest.</summary>
 	public static GuideBlock Lead(string text)
 	{
@@ -41,19 +54,6 @@ public class GuideBlock
 	public static GuideBlock Paragraph(string text)
 	{
 		return new GuideBlock(GuideBlockKind.Paragraph, text, [], 1);
-	}
-
-	public static GuideBlock Example(string text)
-	{
-		return new GuideBlock(GuideBlockKind.Example, text, [], 1);
-	}
-
-	/// <summary>Cards that fill their rows: three side by side, any other number in pairs.</summary>
-	public static GuideBlock Cards(GuideEntry[] entries)
-	{
-		int columns = entries.Length == 3 ? 3 : Math.Min(entries.Length, _pair);
-
-		return new GuideBlock(GuideBlockKind.Cards, null, entries, columns);
 	}
 
 	public static GuideBlock Screenshot(Texture2D picture)

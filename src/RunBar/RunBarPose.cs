@@ -6,5 +6,5 @@ public enum RunBarPose
 	Live,
 	Rest,
 	Controls,
-	Compact
+	Compact,
 }

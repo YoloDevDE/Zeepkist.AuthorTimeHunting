@@ -6,8 +6,18 @@ namespace AuthorTimeHunting.LevelCard;
 /// </summary>
 public readonly struct SplitRow
 {
-	public SplitRow(string label, string time, string referenceTime, string delta, SplitPace pace, string speed,
-		string referenceSpeed, string speedDelta, SplitPace speedPace, bool live)
+	public SplitRow(
+		string label,
+		string time,
+		string referenceTime,
+		string delta,
+		SplitPace pace,
+		string speed,
+		string referenceSpeed,
+		string speedDelta,
+		SplitPace speedPace,
+		bool live
+	)
 	{
 		Label = label;
 		Time = time;

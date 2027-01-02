@@ -18,6 +18,16 @@ public class BreakBackdrop
 
 	private GameObject _backdrop;
 
+	public void Hide()
+	{
+		if (_backdrop != null)
+		{
+			Object.Destroy(_backdrop);
+		}
+
+		_backdrop = null;
+	}
+
 	/// <summary>
 	///     On a canvas of its own, one step below the one the menu is drawn on, so it covers the race but never the
 	///     menu. Without a picture, the menu shows over black.
@@ -40,25 +50,11 @@ public class BreakBackdrop
 		int order = SortingOrder(canvas) - 1;
 
 		_backdrop = Build(order, picture);
-		Logger.LogDebug($"BreakBackdrop: At sorting order {order}, under '{canvas.name}' "
-		                + $"(override {canvas.overrideSorting}, root '{canvas.rootCanvas.name}' at "
-		                + $"{canvas.rootCanvas.sortingOrder}), with {(picture == null ? "no picture" : "a picture")}.");
-	}
-
-	public void Hide()
-	{
-		if (_backdrop != null)
-		{
-			Object.Destroy(_backdrop);
-		}
-
-		_backdrop = null;
-	}
-
-	/// <summary>The order the canvas is drawn in: its own if it overrides the sorting, its root's otherwise.</summary>
-	private static int SortingOrder(Canvas canvas)
-	{
-		return canvas.overrideSorting ? canvas.sortingOrder : canvas.rootCanvas.sortingOrder;
+		Logger.LogDebug(
+			$"BreakBackdrop: At sorting order {order}, under '{canvas.name}' " +
+			$"(override {canvas.overrideSorting}, root '{canvas.rootCanvas.name}' at " +
+			$"{canvas.rootCanvas.sortingOrder}), with {(picture == null ? "no picture" : "a picture")}."
+		);
 	}
 
 	private static GameObject Build(int order, Texture2D picture)
@@ -83,5 +79,11 @@ public class BreakBackdrop
 		fitter.aspectRatio = picture == null ? 16f / 9f : (float)picture.width / picture.height;
 
 		return backdrop;
+	}
+
+	/// <summary>The order the canvas is drawn in: its own if it overrides the sorting, its root's otherwise.</summary>
+	private static int SortingOrder(Canvas canvas)
+	{
+		return canvas.overrideSorting ? canvas.sortingOrder : canvas.rootCanvas.sortingOrder;
 	}
 }

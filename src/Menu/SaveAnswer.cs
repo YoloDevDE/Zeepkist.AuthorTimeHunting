@@ -6,5 +6,5 @@ public enum SaveAnswer
 	None,
 	Save,
 	Discard,
-	KeepEditing
+	KeepEditing,
 }

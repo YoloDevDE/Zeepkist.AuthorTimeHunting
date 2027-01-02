@@ -16,8 +16,8 @@ namespace AuthorTimeHunting.Menu;
 /// </summary>
 public static class QuickSetup
 {
-	private const string _poolNote = "Which random levels come up: all of them, only ones nobody has a record on, or only ones "
-	                                 + "where a medal is still open or taken already.";
+	private const string _poolNote = "Which random levels come up: all of them, only ones nobody has a record on, or only ones " +
+	                                 "where a medal is still open or taken already.";
 
 	private const float _headingRows = 0.9f;
 
@@ -26,16 +26,7 @@ public static class QuickSetup
 
 	private static readonly LobbyKind[] _lobbies = [LobbyKind.Public, LobbyKind.Private];
 
-	private static readonly LevelPool[] _pools =
-		[LevelPool.Any, LevelPool.NoRecords, LevelPool.Unbeaten, LevelPool.Beaten];
-
-	public static float Height(ImGui gui, RunSettings rules)
-	{
-		float row = UiMetrics.ButtonHeight(gui) + gui.Style.Layout.Spacing;
-		float heading = gui.GetRowHeight() * _headingRows + gui.Style.Layout.Spacing;
-
-		return heading + row * Rows(rules) + ButtonHeight(gui) + UiMetrics.Gap(gui) * 3f;
-	}
+	private static readonly LevelPool[] _pools = [LevelPool.Any, LevelPool.NoRecords, LevelPool.Unbeaten, LevelPool.Beaten];
 
 	/// <summary>
 	///     Draws the panel into <paramref name="area" /> and changes the rules of <paramref name="mode" />. While no hunt can
@@ -61,6 +52,14 @@ public static class QuickSetup
 		}
 
 		return DrawButtons(gui, new ImRect(inner.X, inner.Y, inner.W, buttons), canStart, focusPlay);
+	}
+
+	public static float Height(ImGui gui, RunSettings rules)
+	{
+		float row = UiMetrics.ButtonHeight(gui) + gui.Style.Layout.Spacing;
+		float heading = gui.GetRowHeight() * _headingRows + gui.Style.Layout.Spacing;
+
+		return heading + row * Rows(rules) + ButtonHeight(gui) + UiMetrics.Gap(gui) * 3f;
 	}
 
 	/// <summary>
@@ -99,36 +98,72 @@ public static class QuickSetup
 		rules.DurationMs = durationMs;
 	}
 
-	private static int Rows(RunSettings rules)
+	private static float ButtonHeight(ImGui gui)
 	{
-		return new[]
+		return UiMetrics.ButtonHeight(gui) * _buttonSize;
+	}
+
+	/// <summary>
+	///     Advanced Edits, and Play, which is held like everything that starts a hunt. Play is where right on a gamemode leads with
+	///     the controller.
+	/// </summary>
+	private static QuickAction DrawButtons(ImGui gui, ImRect row, bool canStart, bool focusPlay)
+	{
+		bool edits = UiWidgets.IconButton(
+			gui,
+			UiWidgets.Column(gui, row, 0, 2),
+			UiIcon.Sliders,
+			"Advanced Edits",
+			Color.Style.Action.Skip
+		);
+		ImRect play = UiWidgets.Column(gui, row, 1, 2);
+		bool plays = UiHold.Button(
+			gui,
+			play,
+			"Hold Play to start the hunt",
+			UiHold.StartSeconds,
+			() => UiWidgets.IconButton(gui, play, UiIcon.Play, "Play", Color.Style.Action.Resume, canStart)
+		) && canStart;
+
+		if (focusPlay)
 		{
-			ShowsTarget(rules), rules.Timed, rules.Timed, ShowsPenalty(rules), rules.SkipsCost, ShowsConsolation(rules),
-			rules.RandomPlaylist, rules.Multiplayer
-		}.Count(shown => shown);
+			UiFocus.FocusLast();
+		}
+
+		if (edits)
+		{
+			return QuickAction.EditAll;
+		}
+
+		return plays ? QuickAction.Play : QuickAction.None;
 	}
 
-	private static bool ShowsTarget(RunSettings rules)
+	/// <summary>The medal under the target that skips for free. A step past the last medal stays set, for a faster target.</summary>
+	private static void DrawConsolation(ImGui gui, RunSettings rules, RunSettings standard)
 	{
-		return !rules.HuntsRandomTargets;
-	}
+		int goal = RunSettings.LadderIndex(rules.Goal);
+		int shown = RunSettings.LadderIndex(rules.SkipMedal) - goal;
+		int picked = Row(
+			gui,
+			shown,
+			Math.Min(standard.SkipStep, Steps(rules) - 1),
+			() => UiFields.Choice(
+				gui,
+				"Consolation Skip",
+				shown,
+				Enumerable.Range(0, Steps(rules)).ToList(),
+				step => step == 0 ? "None" : PlayPage.MedalChoiceName(RunSettings.Ladder[goal + step]),
+				step => step == 0 ? null : PlayPage.MedalPicture(RunSettings.Ladder[goal + step]),
+				PlayPage.ConsolationNote
+			)
+		);
 
-	/// <summary>In a duel a skip never costs time.</summary>
-	private static bool ShowsPenalty(RunSettings rules)
-	{
-		return rules.Timed && !rules.Duel;
-	}
+		if (picked == shown)
+		{
+			return;
+		}
 
-	/// <summary>Only while a skip costs something, and with a medal under the target.</summary>
-	private static bool ShowsConsolation(RunSettings rules)
-	{
-		return rules.SkipsCost && Steps(rules) > 1;
-	}
-
-	/// <summary>How many choices the Consolation Skip has: none, and every medal under the target.</summary>
-	private static int Steps(RunSettings rules)
-	{
-		return RunSettings.Ladder.Length - RunSettings.LadderIndex(rules.Goal);
+		rules.SkipStep = picked;
 	}
 
 	private static void DrawRows(ImGui gui, RunSettings rules, RunSettings standard)
@@ -141,22 +176,48 @@ public static class QuickSetup
 		if (rules.Timed)
 		{
 			DrawTimeLimit(gui, rules, standard);
-			rules.Overtime = Row(gui, rules.Overtime, standard.Overtime,
-				() => UiFields.Switch(gui, "Overtime", rules.Overtime, PlayPage.OvertimeNote));
+			rules.Overtime = Row(
+				gui,
+				rules.Overtime,
+				standard.Overtime,
+				() => UiFields.Switch(gui, "Overtime", rules.Overtime, PlayPage.OvertimeNote)
+			);
 		}
 
 		if (ShowsPenalty(rules))
 		{
-			rules.PenaltyTimeMs = Row(gui, rules.PenaltyTimeMs, standard.PenaltyTimeMs, () => UiFields.Steps(gui, "Skip Penalty",
-				rules.PenaltyTimeMs / 1000, RuleCode.PenaltySeconds, RuleNumbers.Penalty.Most,
-				seconds => seconds == 0 ? "None" : PlayPage.SecondsName(seconds), PlayPage.PenaltyNote) * 1000);
+			rules.PenaltyTimeMs = Row(
+				gui,
+				rules.PenaltyTimeMs,
+				standard.PenaltyTimeMs,
+				() => UiFields.Steps(
+					gui,
+					"Skip Penalty",
+					rules.PenaltyTimeMs / 1000,
+					RuleCode.PenaltySeconds,
+					RuleNumbers.Penalty.Most,
+					seconds => seconds == 0 ? "None" : PlayPage.SecondsName(seconds),
+					PlayPage.PenaltyNote
+				) * 1000
+			);
 		}
 
 		if (rules.SkipsCost)
 		{
-			rules.FreeSkips = Row(gui, rules.FreeSkips, standard.FreeSkips, () => UiFields.Steps(gui, "Free Skips",
-				rules.FreeSkips, RuleCode.FreeSkipCounts, RuleNumbers.FreeSkips.Most, count => count.ToString(),
-				PlayPage.FreeSkipsNote));
+			rules.FreeSkips = Row(
+				gui,
+				rules.FreeSkips,
+				standard.FreeSkips,
+				() => UiFields.Steps(
+					gui,
+					"Free Skips",
+					rules.FreeSkips,
+					RuleCode.FreeSkipCounts,
+					RuleNumbers.FreeSkips.Most,
+					count => count.ToString(),
+					PlayPage.FreeSkipsNote
+				)
+			);
 		}
 
 		if (ShowsConsolation(rules))
@@ -166,8 +227,12 @@ public static class QuickSetup
 
 		if (rules.RandomPlaylist)
 		{
-			rules.Pool = Row(gui, rules.Pool, standard.Pool,
-				() => UiFields.Choice(gui, "Level Pool", rules.Pool, _pools, PlayPage.PoolName, _poolNote));
+			rules.Pool = Row(
+				gui,
+				rules.Pool,
+				standard.Pool,
+				() => UiFields.Choice(gui, "Level Pool", rules.Pool, _pools, PlayPage.PoolName, _poolNote)
+			);
 		}
 
 		if (!rules.Multiplayer)
@@ -175,15 +240,30 @@ public static class QuickSetup
 			return;
 		}
 
-		rules.Lobby = Row(gui, rules.Lobby, rules.Lobby,
-			() => UiFields.Choice(gui, "Lobby", rules.Lobby, _lobbies, kind => kind.ToString(),
-				PlayPage.AccessNote(rules.Lobby)));
+		rules.Lobby = Row(
+			gui,
+			rules.Lobby,
+			rules.Lobby,
+			() => UiFields.Choice(gui, "Lobby", rules.Lobby, _lobbies, kind => kind.ToString(), PlayPage.AccessNote(rules.Lobby))
+		);
 	}
 
 	private static void DrawTarget(ImGui gui, RunSettings rules, RunSettings standard)
 	{
-		HuntMedal picked = Row(gui, rules.Goal, standard.Goal, () => UiFields.Choice(gui, "Target", rules.Goal,
-			RunSettings.Ladder, PlayPage.MedalChoiceName, PlayPage.MedalPicture, GamemodeRules.Goal(rules)));
+		HuntMedal picked = Row(
+			gui,
+			rules.Goal,
+			standard.Goal,
+			() => UiFields.Choice(
+				gui,
+				"Target",
+				rules.Goal,
+				RunSettings.Ladder,
+				PlayPage.MedalChoiceName,
+				PlayPage.MedalPicture,
+				GamemodeRules.Goal(rules)
+			)
+		);
 
 		if (picked == rules.Goal)
 		{
@@ -193,29 +273,22 @@ public static class QuickSetup
 		SetTarget(rules, picked);
 	}
 
-	/// <summary>The medal under the target that skips for free. A step past the last medal stays set, for a faster target.</summary>
-	private static void DrawConsolation(ImGui gui, RunSettings rules, RunSettings standard)
-	{
-		int goal = RunSettings.LadderIndex(rules.Goal);
-		int shown = RunSettings.LadderIndex(rules.SkipMedal) - goal;
-		int picked = Row(gui, shown, Math.Min(standard.SkipStep, Steps(rules) - 1), () => UiFields.Choice(gui,
-			"Consolation Skip", shown, Enumerable.Range(0, Steps(rules)).ToList(),
-			step => step == 0 ? "None" : PlayPage.MedalChoiceName(RunSettings.Ladder[goal + step]),
-			step => step == 0 ? null : PlayPage.MedalPicture(RunSettings.Ladder[goal + step]), PlayPage.ConsolationNote));
-
-		if (picked == shown)
-		{
-			return;
-		}
-
-		rules.SkipStep = picked;
-	}
-
 	private static void DrawTimeLimit(ImGui gui, RunSettings rules, RunSettings standard)
 	{
-		int picked = Row(gui, rules.DurationMs, standard.DurationMs, () => UiFields.Steps(gui, "Time Limit",
-			rules.DurationMs / 60000, RuleCode.ClockMinutes, RuleNumbers.TimeLimit.Most, PlayPage.MinutesName,
-			PlayPage.TimeLimitNote) * 60000);
+		int picked = Row(
+			gui,
+			rules.DurationMs,
+			standard.DurationMs,
+			() => UiFields.Steps(
+				gui,
+				"Time Limit",
+				rules.DurationMs / 60000,
+				RuleCode.ClockMinutes,
+				RuleNumbers.TimeLimit.Most,
+				PlayPage.MinutesName,
+				PlayPage.TimeLimitNote
+			) * 60000
+		);
 
 		if (picked == rules.DurationMs)
 		{
@@ -234,33 +307,35 @@ public static class QuickSetup
 		return reset ? standard : drawn;
 	}
 
-	/// <summary>
-	///     Advanced Edits, and Play, which is held like everything that starts a hunt. Play is where right on a gamemode leads with
-	///     the controller.
-	/// </summary>
-	private static QuickAction DrawButtons(ImGui gui, ImRect row, bool canStart, bool focusPlay)
+	private static int Rows(RunSettings rules)
 	{
-		bool edits = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Sliders, "Advanced Edits",
-			Color.Style.Action.Skip);
-		ImRect play = UiWidgets.Column(gui, row, 1, 2);
-		bool plays = UiHold.Button(gui, play, "Hold Play to start the hunt", UiHold.StartSeconds,
-			() => UiWidgets.IconButton(gui, play, UiIcon.Play, "Play", Color.Style.Action.Resume, canStart)) && canStart;
-
-		if (focusPlay)
+		return new[]
 		{
-			UiFocus.FocusLast();
-		}
-
-		if (edits)
-		{
-			return QuickAction.EditAll;
-		}
-
-		return plays ? QuickAction.Play : QuickAction.None;
+			ShowsTarget(rules), rules.Timed, rules.Timed, ShowsPenalty(rules), rules.SkipsCost, ShowsConsolation(rules),
+			rules.RandomPlaylist, rules.Multiplayer,
+		}.Count(shown => shown);
 	}
 
-	private static float ButtonHeight(ImGui gui)
+	/// <summary>Only while a skip costs something, and with a medal under the target.</summary>
+	private static bool ShowsConsolation(RunSettings rules)
 	{
-		return UiMetrics.ButtonHeight(gui) * _buttonSize;
+		return rules.SkipsCost && Steps(rules) > 1;
+	}
+
+	/// <summary>In a duel a skip never costs time.</summary>
+	private static bool ShowsPenalty(RunSettings rules)
+	{
+		return rules.Timed && !rules.Duel;
+	}
+
+	private static bool ShowsTarget(RunSettings rules)
+	{
+		return !rules.HuntsRandomTargets;
+	}
+
+	/// <summary>How many choices the Consolation Skip has: none, and every medal under the target.</summary>
+	private static int Steps(RunSettings rules)
+	{
+		return RunSettings.Ladder.Length - RunSettings.LadderIndex(rules.Goal);
 	}
 }

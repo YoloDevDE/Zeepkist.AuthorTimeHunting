@@ -24,16 +24,18 @@ public class BrokenLevels
 
 	public void Add(Level level)
 	{
-		_levels.Add(new BrokenLevel
-		{
-			Uid = level.LevelUid,
-			WorkshopId = level.WorkshopId,
-			Name = level.Name,
-			Author = level.Author,
-			Auto = level.AutoBroken,
-			Reason = level.BrokenReason,
-			At = DateTime.UtcNow
-		});
+		_levels.Add(
+			new BrokenLevel
+			{
+				Uid = level.LevelUid,
+				WorkshopId = level.WorkshopId,
+				Name = level.Name,
+				Author = level.Author,
+				Auto = level.AutoBroken,
+				Reason = level.BrokenReason,
+				At = DateTime.UtcNow,
+			}
+		);
 		_storage.SaveToJson(_name, _levels);
 		Logger.LogInfo($"BrokenLevels: Saved '{level.Name}' (UID {level.LevelUid}): {level.BrokenReason}.");
 	}

@@ -31,23 +31,6 @@ public class CommunityScore
 	/// <summary>When the player reached their points, as a count of awards in the hunt - the tie-break.</summary>
 	public int PointsReachedAt { get; private set; }
 
-	/// <summary>Goes on from what the last host counted. <paramref name="place" /> keeps the order of who is level.</summary>
-	public void CarryOn(int medals, int firsts, int points, int place)
-	{
-		Medals = medals;
-		Firsts = firsts;
-		Points = points;
-		LastMedalAt = DateTime.MinValue.AddSeconds(place);
-		PointsReachedAt = place;
-	}
-
-	/// <summary><paramref name="award" /> counts the awards in the hunt, this one included.</summary>
-	public void AddPoints(int points, int award)
-	{
-		Points += points;
-		PointsReachedAt = award;
-	}
-
 	public void AddMedal(bool first)
 	{
 		Medals++;
@@ -57,5 +40,22 @@ public class CommunityScore
 		{
 			Firsts++;
 		}
+	}
+
+	/// <summary><paramref name="award" /> counts the awards in the hunt, this one included.</summary>
+	public void AddPoints(int points, int award)
+	{
+		Points += points;
+		PointsReachedAt = award;
+	}
+
+	/// <summary>Goes on from what the last host counted. <paramref name="place" /> keeps the order of who is level.</summary>
+	public void CarryOn(int medals, int firsts, int points, int place)
+	{
+		Medals = medals;
+		Firsts = firsts;
+		Points = points;
+		LastMedalAt = DateTime.MinValue.AddSeconds(place);
+		PointsReachedAt = place;
 	}
 }

@@ -19,14 +19,19 @@ public static class GameButtons
 	private const float _iconInset = 16f;
 
 	/// <summary>
-	///     A cloned button carries the original's label and, with it, whatever localizer was keeping that label up
-	///     to date.
+	///     Keeps the label off the icon: it is centered in what is left right of the icon, and stays on one line so a
+	///     narrow button never breaks it letter by letter. Needs the button laid out, because the icon's width
+	///     follows the button's height.
 	/// </summary>
-	public static void Label(GenericButton button, string text)
+	public static void ClearLabel(GenericButton button)
 	{
+		float height = ((RectTransform)button.transform).rect.height;
+		float room = _iconInset * 2f + height * _iconHeight;
+
 		foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
 		{
-			Write(label, text);
+			label.margin = new Vector4(room, label.margin.y, _iconInset, label.margin.w);
+			label.enableWordWrapping = false;
 		}
 	}
 
@@ -59,38 +64,15 @@ public static class GameButtons
 	}
 
 	/// <summary>
-	///     Keeps the label off the icon: it is centered in what is left right of the icon, and stays on one line so a
-	///     narrow button never breaks it letter by letter. Needs the button laid out, because the icon's width
-	///     follows the button's height.
+	///     A cloned button carries the original's label and, with it, whatever localizer was keeping that label up
+	///     to date.
 	/// </summary>
-	public static void ClearLabel(GenericButton button)
+	public static void Label(GenericButton button, string text)
 	{
-		float height = ((RectTransform)button.transform).rect.height;
-		float room = _iconInset * 2f + height * _iconHeight;
-
 		foreach (TMP_Text label in button.GetComponentsInChildren<TMP_Text>(true))
 		{
-			label.margin = new Vector4(room, label.margin.y, _iconInset, label.margin.w);
-			label.enableWordWrapping = false;
+			Write(label, text);
 		}
-	}
-
-	/// <summary>Writes over a copied label for good: its localizer, which would write its own word back, goes.</summary>
-	public static void Write(TMP_Text label, string text)
-	{
-		if (label == null)
-		{
-			return;
-		}
-
-		Localize localize = label.GetComponent<Localize>();
-
-		if (localize != null)
-		{
-			Object.Destroy(localize);
-		}
-
-		label.text = text;
 	}
 
 	/// <summary>The button's own color, in every state the game paints a button in. Selected it is brighter, never darker.</summary>
@@ -115,39 +97,22 @@ public static class GameButtons
 		button.buttonImage.color = hunt;
 	}
 
-	/// <summary>The game's skull emote for the skull once the game has it loaded, ATH's own strip for the rest.</summary>
-	private static Sprite IconSprite(UiIcon icon)
+	/// <summary>Writes over a copied label for good: its localizer, which would write its own word back, goes.</summary>
+	public static void Write(TMP_Text label, string text)
 	{
-		Sprite skull = icon == UiIcon.Skull ? EmojiSprites.Skull : null;
-
-		if (skull == null)
+		if (label == null)
 		{
-			return UiIconAtlas.Sprite(icon);
+			return;
 		}
 
-		return skull;
-	}
+		Localize localize = label.GetComponent<Localize>();
 
-	private static Image IconImage(GenericButton button)
-	{
-		Transform existing = button.transform.Find(_iconName);
-
-		if (existing != null)
+		if (localize != null)
 		{
-			return existing.GetComponent<Image>();
+			Object.Destroy(localize);
 		}
 
-		foreach (Image picture in button.GetComponentsInChildren<Image>(true))
-		{
-			if (picture == button.buttonImage)
-			{
-				continue;
-			}
-
-			picture.enabled = false;
-		}
-
-		return AddIcon(button);
+		label.text = text;
 	}
 
 	/// <summary>A square as tall as most of the button, its width following its height.</summary>
@@ -184,5 +149,40 @@ public static class GameButtons
 	private static Color Faded(Color color)
 	{
 		return new Color(color.r, color.g, color.b, 0.5f);
+	}
+
+	private static Image IconImage(GenericButton button)
+	{
+		Transform existing = button.transform.Find(_iconName);
+
+		if (existing != null)
+		{
+			return existing.GetComponent<Image>();
+		}
+
+		foreach (Image picture in button.GetComponentsInChildren<Image>(true))
+		{
+			if (picture == button.buttonImage)
+			{
+				continue;
+			}
+
+			picture.enabled = false;
+		}
+
+		return AddIcon(button);
+	}
+
+	/// <summary>The game's skull emote for the skull once the game has it loaded, ATH's own strip for the rest.</summary>
+	private static Sprite IconSprite(UiIcon icon)
+	{
+		Sprite skull = icon == UiIcon.Skull ? EmojiSprites.Skull : null;
+
+		if (skull == null)
+		{
+			return UiIconAtlas.Sprite(icon);
+		}
+
+		return skull;
 	}
 }

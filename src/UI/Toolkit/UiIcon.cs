@@ -88,5 +88,5 @@ public enum UiIcon
 	Undo,
 	Redo,
 	Cat,
-	Paws
+	Paws,
 }

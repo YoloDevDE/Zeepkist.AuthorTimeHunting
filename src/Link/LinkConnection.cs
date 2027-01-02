@@ -20,6 +20,13 @@ public class LinkConnection : ConnectionManager
 	/// <summary>The connection failed or ended. It never comes back, a new one has to be made.</summary>
 	public bool Lost { get; private set; }
 
+	/// <summary>Ends the connection, with a reason the other one gets. What was sent before still arrives while it lingers.</summary>
+	public void HangUp(bool linger = false, int reason = 0, string words = "")
+	{
+		LinkTraffic.Shut(Connection);
+		Close(linger, reason, words);
+	}
+
 	public override void OnConnected(ConnectionInfo info)
 	{
 		base.OnConnected(info);
@@ -44,13 +51,6 @@ public class LinkConnection : ConnectionManager
 
 		LinkTraffic.Received(Connection, text);
 		_received.Add(text);
-	}
-
-	/// <summary>Ends the connection, with a reason the other one gets. What was sent before still arrives while it lingers.</summary>
-	public void HangUp(bool linger = false, int reason = 0, string words = "")
-	{
-		LinkTraffic.Shut(Connection);
-		Close(linger, reason, words);
 	}
 
 	/// <summary>Everything the other one sent since the last call, oldest first.</summary>

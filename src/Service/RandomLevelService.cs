@@ -56,8 +56,9 @@ public class RandomLevelService
 	public LevelItem First => PlayedLevels.Count > 0 ? PlayedLevels[0] : CachedLevels.FirstOrDefault();
 
 	/// <summary>Whether only GTR knows which levels fit, so local playlists are no stand-in.</summary>
-	private bool NeedsGtr => _rules.DrawPool != LevelPool.Any || _rules.LeavesOutUnrecorded || _rules.FiltersByRecords
-	                         || _rules.LeastAuthorSeconds > 0 || _rules.MostAuthorSeconds > 0;
+	private bool NeedsGtr =>
+		_rules.DrawPool != LevelPool.Any || _rules.LeavesOutUnrecorded || _rules.FiltersByRecords ||
+		_rules.LeastAuthorSeconds > 0 || _rules.MostAuthorSeconds > 0;
 
 	private HashSet<string> FetchedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
 
@@ -71,6 +72,52 @@ public class RandomLevelService
 
 	/// <summary>Levels rerolled away, which not even a pool with repeats hands out again.</summary>
 	private HashSet<string> RejectedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+	public async Task<OnlineZeeplevel> DrawRandomLevelAsync()
+	{
+		if (CachedLevels.Count == 0)
+		{
+			List<LevelItem> fetched = await GetRandomLevelsAsync();
+			CachedLevels.AddRange(fetched);
+		}
+
+		if (CachedLevels.Count == 0)
+		{
+			throw new InvalidOperationException("RandomLevelService: No cached levels available after fetching.");
+		}
+
+		LevelItem level = CachedLevels[0];
+		CachedLevels.RemoveAt(0);
+		PlayedLevels.Add(level);
+		LastDrawn = level.Name;
+		DrawnFrom[level.FileUid] = LastSource;
+
+		Logger.LogInfo(
+			$"RandomLevelService: Drew '{level.Name}' by {level.FileAuthor} (UID {level.FileUid}, workshop {level.WorkshopId}) from {LastSource}. Cached remaining: {CachedLevels.Count}, played: {PlayedLevels.Count}."
+		);
+		return level.ToOnlineZeepLevel();
+	}
+
+	/// <summary>
+	///     What this pool knows about the level with this uid, or null if it never handed it out.
+	///     The only source of medal times for a level that has not loaded yet.
+	/// </summary>
+	public LevelItem Drawn(string levelUid)
+	{
+		if (string.IsNullOrEmpty(levelUid))
+		{
+			return null;
+		}
+
+		return PlayedLevels.Concat(PlaylistLevels)
+			.FirstOrDefault(level => string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
+	}
+
+	/// <summary>Levels this pool must never hand out, such as the ones a resumed run has already had.</summary>
+	public void Exclude(IEnumerable<string> levelUids)
+	{
+		FetchedLevelUids.UnionWith(levelUids);
+	}
 
 	/// <summary>
 	///     Draws by other rules from now on. Levels fetched for another pool and not handed out yet are dropped, and can come
@@ -91,6 +138,35 @@ public class RandomLevelService
 		CachedLevels.Clear();
 	}
 
+	public async Task<List<LevelItem>> GetRandomLevelsAsync()
+	{
+		List<LevelItem> newLevels = await FetchPoolAsync();
+		LastSource = "GraphQL";
+
+		if (newLevels.Count == 0 && NeedsGtr)
+		{
+			throw new InvalidOperationException(
+				$"RandomLevelService: GraphQL gave no levels for the pool {_rules.DrawPool}, and local playlists cannot tell which fit."
+			);
+		}
+
+		if (newLevels.Count == 0)
+		{
+			Logger.LogWarning("RandomLevelService: GraphQL unavailable or empty. Falling back to local playlists.");
+			newLevels = FetchFromLocalPlaylists();
+			LastSource = "local playlists";
+		}
+
+		if (newLevels.Count == 0)
+		{
+			throw new InvalidOperationException("RandomLevelService: No levels available from GraphQL or local playlists.");
+		}
+
+		newLevels = Distinct(newLevels);
+		Track(newLevels);
+		return newLevels;
+	}
+
 	/// <summary>Hands out these levels before any other, in this order, like the ones the players of a duel share.</summary>
 	public void HandOutFirst(List<LevelItem> levels)
 	{
@@ -99,44 +175,15 @@ public class RandomLevelService
 		LastSource = "the duel";
 	}
 
-	/// <summary>Levels this pool must never hand out, such as the ones a resumed run has already had.</summary>
-	public void Exclude(IEnumerable<string> levelUids)
+	/// <summary>The level the next <see cref="DrawRandomLevelAsync" /> will hand out, fetched if need be.</summary>
+	public async Task<LevelItem> PeekNextLevelAsync()
 	{
-		FetchedLevelUids.UnionWith(levelUids);
-	}
-
-	/// <summary>The levels the next draws will hand out, as far as they are fetched already.</summary>
-	public IReadOnlyList<LevelItem> Upcoming(int count)
-	{
-		return CachedLevels.Take(count).ToList();
-	}
-
-	/// <summary>Takes back a drawn level nobody played, like a first level rerolled away. It is never drawn again.</summary>
-	public void Reject(string levelUid)
-	{
-		RejectedLevelUids.Add(levelUid);
-		PlayedLevels.RemoveAll(level => string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
-	}
-
-	/// <summary>Where the level with this uid came from, or null if this pool never handed it out.</summary>
-	public string SourceOf(string levelUid)
-	{
-		return string.IsNullOrEmpty(levelUid) ? null : DrawnFrom.GetValueOrDefault(levelUid);
-	}
-
-	/// <summary>
-	///     What this pool knows about the level with this uid, or null if it never handed it out.
-	///     The only source of medal times for a level that has not loaded yet.
-	/// </summary>
-	public LevelItem Drawn(string levelUid)
-	{
-		if (string.IsNullOrEmpty(levelUid))
+		if (CachedLevels.Count == 0)
 		{
-			return null;
+			CachedLevels.AddRange(await GetRandomLevelsAsync());
 		}
 
-		return PlayedLevels.Concat(PlaylistLevels).FirstOrDefault(level =>
-			string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
+		return CachedLevels.Count == 0 ? null : CachedLevels[0];
 	}
 
 	/// <summary>
@@ -168,68 +215,75 @@ public class RandomLevelService
 		return recorded;
 	}
 
-	/// <summary>The level the next <see cref="DrawRandomLevelAsync" /> will hand out, fetched if need be.</summary>
-	public async Task<LevelItem> PeekNextLevelAsync()
+	/// <summary>Takes back a drawn level nobody played, like a first level rerolled away. It is never drawn again.</summary>
+	public void Reject(string levelUid)
 	{
-		if (CachedLevels.Count == 0)
-		{
-			CachedLevels.AddRange(await GetRandomLevelsAsync());
-		}
-
-		return CachedLevels.Count == 0 ? null : CachedLevels[0];
+		RejectedLevelUids.Add(levelUid);
+		PlayedLevels.RemoveAll(level => string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
 	}
 
-	public async Task<OnlineZeeplevel> DrawRandomLevelAsync()
+	/// <summary>Where the level with this uid came from, or null if this pool never handed it out.</summary>
+	public string SourceOf(string levelUid)
 	{
-		if (CachedLevels.Count == 0)
-		{
-			List<LevelItem> fetched = await GetRandomLevelsAsync();
-			CachedLevels.AddRange(fetched);
-		}
-
-		if (CachedLevels.Count == 0)
-		{
-			throw new InvalidOperationException("RandomLevelService: No cached levels available after fetching.");
-		}
-
-		LevelItem level = CachedLevels[0];
-		CachedLevels.RemoveAt(0);
-		PlayedLevels.Add(level);
-		LastDrawn = level.Name;
-		DrawnFrom[level.FileUid] = LastSource;
-
-		Logger.LogInfo(
-			$"RandomLevelService: Drew '{level.Name}' by {level.FileAuthor} (UID {level.FileUid}, workshop {level.WorkshopId}) from {LastSource}. Cached remaining: {CachedLevels.Count}, played: {PlayedLevels.Count}.");
-		return level.ToOnlineZeepLevel();
+		return string.IsNullOrEmpty(levelUid) ? null : DrawnFrom.GetValueOrDefault(levelUid);
 	}
 
-	public async Task<List<LevelItem>> GetRandomLevelsAsync()
+	/// <summary>The levels the next draws will hand out, as far as they are fetched already.</summary>
+	public IReadOnlyList<LevelItem> Upcoming(int count)
 	{
-		List<LevelItem> newLevels = await FetchPoolAsync();
-		LastSource = "GraphQL";
+		return CachedLevels.Take(count).ToList();
+	}
 
-		if (newLevels.Count == 0 && NeedsGtr)
+	/// <summary>Each level once, in the order they came, so no two draws can hand out the same level.</summary>
+	private static List<LevelItem> Distinct(List<LevelItem> levels)
+	{
+		return levels.GroupBy(level => level.FileUid, StringComparer.OrdinalIgnoreCase).Select(group => group.First()).ToList();
+	}
+
+	private int Attempts()
+	{
+		if (!NeedsGtr)
 		{
-			throw new InvalidOperationException(
-				$"RandomLevelService: GraphQL gave no levels for the pool {_rules.DrawPool}, and local playlists cannot tell which fit.");
+			return 1;
 		}
 
-		if (newLevels.Count == 0)
+		bool rare = _rules.DrawPool == LevelPool.Unbeaten && _rules.UnbeatenMedal != HuntMedal.Author;
+
+		return rare ? _rarePoolAttempts : _narrowPoolAttempts;
+	}
+
+	/// <summary>The adventure levels the hunt can still draw, in random order.</summary>
+	private async Task<List<LevelItem>> FetchAdventureAsync()
+	{
+		HashSet<string> heldBack = HeldBack();
+		List<LevelItem> levels = (await _graphQL.GetAdventureLevelsAsync(_rules))
+			.Where(level => !heldBack.Contains(level.FileUid))
+			.OrderBy(_ => _random.Next())
+			.ToList();
+
+		Logger.LogInfo($"RandomLevelService: {levels.Count} adventure levels fit the hunt.");
+
+		return levels;
+	}
+
+	private async Task<List<LevelItem>> FetchFromGraphQlAsync()
+	{
+		int attempts = Attempts();
+		List<LevelItem> levels = [];
+
+		for (int attempt = 0; attempt < attempts && levels.Count == 0; attempt++)
 		{
-			Logger.LogWarning("RandomLevelService: GraphQL unavailable or empty. Falling back to local playlists.");
-			newLevels = FetchFromLocalPlaylists();
-			LastSource = "local playlists";
+			levels = await TryFetchFromGraphQlAsync();
 		}
 
-		if (newLevels.Count == 0)
-		{
-			throw new InvalidOperationException(
-				"RandomLevelService: No levels available from GraphQL or local playlists.");
-		}
+		return levels;
+	}
 
-		newLevels = Distinct(newLevels);
-		Track(newLevels);
-		return newLevels;
+	private List<LevelItem> FetchFromLocalPlaylists()
+	{
+		List<LevelItem> localLevels = _localLevelCache.GetRandomLevelItems(_levelBatchSize, HeldBack());
+		Logger.LogDebug($"RandomLevelService: Fetched {localLevels.Count} new levels from local playlists.");
+		return localLevels;
 	}
 
 	/// <summary>
@@ -255,71 +309,6 @@ public class RandomLevelService
 		return random.Concat(adventure.Take(_adventureBatchSize)).OrderBy(_ => _random.Next()).ToList();
 	}
 
-	/// <summary>The adventure levels the hunt can still draw, in random order.</summary>
-	private async Task<List<LevelItem>> FetchAdventureAsync()
-	{
-		HashSet<string> heldBack = HeldBack();
-		List<LevelItem> levels = (await _graphQL.GetAdventureLevelsAsync(_rules))
-			.Where(level => !heldBack.Contains(level.FileUid)).OrderBy(_ => _random.Next()).ToList();
-
-		Logger.LogInfo($"RandomLevelService: {levels.Count} adventure levels fit the hunt.");
-
-		return levels;
-	}
-
-	private async Task<List<LevelItem>> FetchFromGraphQlAsync()
-	{
-		int attempts = Attempts();
-		List<LevelItem> levels = [];
-
-		for (int attempt = 0; attempt < attempts && levels.Count == 0; attempt++)
-		{
-			levels = await TryFetchFromGraphQlAsync();
-		}
-
-		return levels;
-	}
-
-	private int Attempts()
-	{
-		if (!NeedsGtr)
-		{
-			return 1;
-		}
-
-		bool rare = _rules.DrawPool == LevelPool.Unbeaten && _rules.UnbeatenMedal != HuntMedal.Author;
-
-		return rare ? _rarePoolAttempts : _narrowPoolAttempts;
-	}
-
-	private async Task<List<LevelItem>> TryFetchFromGraphQlAsync()
-	{
-		try
-		{
-			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_rules);
-
-			if (levels == null || levels.Count == 0)
-			{
-				Logger.LogWarning("RandomLevelService: GraphQL returned no levels.");
-				return new List<LevelItem>();
-			}
-
-			HashSet<string> heldBack = HeldBack();
-			List<LevelItem> newLevels = levels.Where(level => !string.IsNullOrEmpty(level?.FileUid)
-			                                                  && !heldBack.Contains(level.FileUid)
-			                                                  && AdventureLevels.Find(level.FileUid) == null)
-				.ToList();
-
-			Logger.LogDebug($"RandomLevelService: Fetched {newLevels.Count} new levels from GraphQL.");
-			return newLevels;
-		}
-		catch (Exception ex)
-		{
-			Logger.LogError($"RandomLevelService: GraphQL fetch failed: {ex.Message}");
-			return new List<LevelItem>();
-		}
-	}
-
 	/// <summary>
 	///     The levels a batch leaves out: every one the hunt had, or with repeats only the ones rerolled away and the
 	///     last one, so no level comes twice in a row.
@@ -337,26 +326,40 @@ public class RandomLevelService
 		return held;
 	}
 
-	private List<LevelItem> FetchFromLocalPlaylists()
-	{
-		List<LevelItem> localLevels =
-			_localLevelCache.GetRandomLevelItems(_levelBatchSize, HeldBack());
-		Logger.LogDebug($"RandomLevelService: Fetched {localLevels.Count} new levels from local playlists.");
-		return localLevels;
-	}
-
-	/// <summary>Each level once, in the order they came, so no two draws can hand out the same level.</summary>
-	private static List<LevelItem> Distinct(List<LevelItem> levels)
-	{
-		return levels.GroupBy(level => level.FileUid, StringComparer.OrdinalIgnoreCase).Select(group => group.First())
-			.ToList();
-	}
-
 	private void Track(IEnumerable<LevelItem> levels)
 	{
 		foreach (LevelItem level in levels)
 		{
 			FetchedLevelUids.Add(level.FileUid);
+		}
+	}
+
+	private async Task<List<LevelItem>> TryFetchFromGraphQlAsync()
+	{
+		try
+		{
+			List<LevelItem> levels = await _graphQL.GetRandomLevelsAsync(_rules);
+
+			if (levels == null || levels.Count == 0)
+			{
+				Logger.LogWarning("RandomLevelService: GraphQL returned no levels.");
+				return new List<LevelItem>();
+			}
+
+			HashSet<string> heldBack = HeldBack();
+			List<LevelItem> newLevels = levels.Where(level =>
+					!string.IsNullOrEmpty(level?.FileUid) && !heldBack.Contains(level.FileUid) &&
+					AdventureLevels.Find(level.FileUid) == null
+				)
+				.ToList();
+
+			Logger.LogDebug($"RandomLevelService: Fetched {newLevels.Count} new levels from GraphQL.");
+			return newLevels;
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError($"RandomLevelService: GraphQL fetch failed: {ex.Message}");
+			return new List<LevelItem>();
 		}
 	}
 }

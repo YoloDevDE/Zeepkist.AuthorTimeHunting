@@ -7,5 +7,5 @@ public enum PointTable
 	Fixed,
 
 	/// <summary>As many points for the first as the level has medals, one less for each place after.</summary>
-	ByCount
+	ByCount,
 }

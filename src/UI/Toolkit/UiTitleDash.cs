@@ -30,8 +30,10 @@ public static class UiTitleDash
 		}
 
 		float spacing = gui.Style.Layout.InnerSpacing;
-		ImRect close = ImWindow.GetTitleBarRect(gui, window).WithPadding(spacing)
-			.TakeRight(gui.GetRowHeight() - spacing).WithAspect(1f);
+		ImRect close = ImWindow.GetTitleBarRect(gui, window)
+			.WithPadding(spacing)
+			.TakeRight(gui.GetRowHeight() - spacing)
+			.WithAspect(1f);
 		ImRect button = new(close.X - close.W - spacing, close.Y, close.W, close.H);
 
 		gui.Canvas.PushOrder((gui.WindowManager.GetWindowState(id).Order + 1) * _ordersPerWindow + _overTitleBar);

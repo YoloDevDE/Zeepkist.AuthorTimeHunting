@@ -22,5 +22,5 @@ public enum LobbyPurpose
 	DuelSpectate,
 
 	/// <summary>No lobby of its own: the one of the multiplayer hunt the player is out of.</summary>
-	Reconnect
+	Reconnect,
 }

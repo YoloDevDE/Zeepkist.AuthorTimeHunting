@@ -10,8 +10,11 @@ namespace AuthorTimeHunting.Patches;
 [HarmonyPatch(typeof(OnlineGameplayUI), nameof(OnlineGameplayUI.DrawSmallLeaderboard))]
 public class OnlineGameplayUiLeaderboardPatch
 {
-	private static void Postfix(OnlineGameplayUI __instance, List<GUI_OnlineLeaderboardPosition> leaderboardPositions,
-		GUI_OnlineLeaderboardPosition optionalYourPosition)
+	private static void Postfix(
+		OnlineGameplayUI __instance,
+		List<GUI_OnlineLeaderboardPosition> leaderboardPositions,
+		GUI_OnlineLeaderboardPosition optionalYourPosition
+	)
 	{
 		try
 		{

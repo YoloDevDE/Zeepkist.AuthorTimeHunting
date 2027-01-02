@@ -14,5 +14,5 @@ public enum SkipKind
 	Life,
 
 	/// <summary>Nothing: the level was written off.</summary>
-	Broken
+	Broken,
 }

@@ -150,6 +150,19 @@ public static class LevelThumbnails
 		return copy;
 	}
 
+	private static void Keep(string levelUid, Texture2D thumbnail)
+	{
+		if (thumbnail == null)
+		{
+			_retryAt[levelUid] = Time.unscaledTime + _retrySeconds;
+
+			return;
+		}
+
+		_loaded[levelUid] = thumbnail;
+		_retryAt.Remove(levelUid);
+	}
+
 	private static async Task LoadAsync(string levelUid)
 	{
 		try
@@ -167,19 +180,6 @@ public static class LevelThumbnails
 		{
 			_pending.Remove(levelUid);
 		}
-	}
-
-	private static void Keep(string levelUid, Texture2D thumbnail)
-	{
-		if (thumbnail == null)
-		{
-			_retryAt[levelUid] = Time.unscaledTime + _retrySeconds;
-
-			return;
-		}
-
-		_loaded[levelUid] = thumbnail;
-		_retryAt.Remove(levelUid);
 	}
 
 	/// <summary>Decodes the file and keeps it for the level. No file, nothing kept: the game is asked as before.</summary>

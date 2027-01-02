@@ -42,31 +42,6 @@ public class HudStretch
 		DrawGrip(gui, place.Center.x, place.Top);
 	}
 
-	/// <summary>Takes hold of the edge of <paramref name="place" /> at the pointer, or of two at a corner. False away from all of them.</summary>
-	public bool Take(ImGui gui, ImRect place, Vector2 pointer)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		TMP_Text label = Plugin.Instance.Services.RaceTime.Label;
-
-		if (label == null)
-		{
-			return false;
-		}
-
-		ImRect anchor = GameRects.OnScreen(gui, label.transform, Vector3.zero, Vector3.zero);
-
-		_anchor = new Vector2(anchor.X, anchor.Y);
-		_pressedAt = pointer;
-		_fixed = new Vector2(pointer.x > place.Center.x ? place.X : place.Right,
-			pointer.y > place.Center.y ? place.Y : place.Top);
-		_wide = pointer.x - place.X <= _reach || place.Right - pointer.x <= _reach;
-		_tall = pointer.y - place.Y <= _reach || place.Top - pointer.y <= _reach;
-		_size = new Vector2Int(config.StopwatchWidth.Value, config.StopwatchHeight.Value);
-		_offset = new Vector2Int(config.StopwatchOffsetX.Value, config.StopwatchOffsetY.Value);
-
-		return Active;
-	}
-
 	/// <summary>
 	///     The held edge goes where the pointer is. The game scales around a point of its own, so the offsets bring the opposite
 	///     edge back to its place.
@@ -106,6 +81,38 @@ public class HudStretch
 		_tall = false;
 	}
 
+	/// <summary>Takes hold of the edge of <paramref name="place" /> at the pointer, or of two at a corner. False away from all of them.</summary>
+	public bool Take(ImGui gui, ImRect place, Vector2 pointer)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+		TMP_Text label = Plugin.Instance.Services.RaceTime.Label;
+
+		if (label == null)
+		{
+			return false;
+		}
+
+		ImRect anchor = GameRects.OnScreen(gui, label.transform, Vector3.zero, Vector3.zero);
+
+		_anchor = new Vector2(anchor.X, anchor.Y);
+		_pressedAt = pointer;
+		_fixed = new Vector2(
+			pointer.x > place.Center.x ? place.X : place.Right,
+			pointer.y > place.Center.y ? place.Y : place.Top
+		);
+		_wide = pointer.x - place.X <= _reach || place.Right - pointer.x <= _reach;
+		_tall = pointer.y - place.Y <= _reach || place.Top - pointer.y <= _reach;
+		_size = new Vector2Int(config.StopwatchWidth.Value, config.StopwatchHeight.Value);
+		_offset = new Vector2Int(config.StopwatchOffsetX.Value, config.StopwatchOffsetY.Value);
+
+		return Active;
+	}
+
+	private static void DrawGrip(ImGui gui, float x, float y)
+	{
+		gui.Canvas.Rect(new ImRect(x - _gripSize * 0.5f, y - _gripSize * 0.5f, _gripSize, _gripSize), Color.Style.Surface.White);
+	}
+
 	/// <summary>
 	///     The size in percent once an edge that was <paramref name="before" /> away from the fixed one is <paramref name="now" />
 	///     away.
@@ -113,10 +120,5 @@ public class HudStretch
 	private static int Stretched(int percent, float before, float now)
 	{
 		return Mathf.RoundToInt(percent * Mathf.Max(0f, now / before));
-	}
-
-	private static void DrawGrip(ImGui gui, float x, float y)
-	{
-		gui.Canvas.Rect(new ImRect(x - _gripSize * 0.5f, y - _gripSize * 0.5f, _gripSize, _gripSize), Color.Style.Surface.White);
 	}
 }

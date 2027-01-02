@@ -58,7 +58,8 @@ public class AthCtx
 	}
 
 	/// <summary>A run picked back up from its snapshot. The level it was left on waits in <see cref="ResumedLevel" />.</summary>
-	public AthCtx(RunSnapshot saved) : this(saved.Settings)
+	public AthCtx(RunSnapshot saved)
+		: this(saved.Settings)
 	{
 		AvaiableFreeSkips = saved.FreeSkips;
 		Invalid = saved.Invalid;
@@ -147,8 +148,8 @@ public class AthCtx
 	{
 		get
 		{
-			if (!Overtime || IsOver || CurrentLevel == null || !CurrentLevel.IsTiming || CurrentLevel.HasNoTarget
-			    || CurrentLevel.TargetTime >= TimeFormatter.NoLimit)
+			if (!Overtime || IsOver || CurrentLevel == null || !CurrentLevel.IsTiming || CurrentLevel.HasNoTarget ||
+			    CurrentLevel.TargetTime >= TimeFormatter.NoLimit)
 			{
 				return null;
 			}
@@ -238,21 +239,19 @@ public class AthCtx
 	///     set to end after are in. The level being played counts.
 	/// </summary>
 	public bool HasReachedEnd =>
-		EndedEarly || DuelLost
-		           || (Settings.LifeCount > 0 && LivesLeft == 0)
-		           || (Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets)
-		           || (Settings.EndLevels > 0 && Levels.Count(CountsForEnd) >= Settings.EndLevels);
+		EndedEarly || DuelLost || (Settings.LifeCount > 0 && LivesLeft == 0) ||
+		(Settings.EndTargets > 0 && AuthorMedals >= Settings.EndTargets) ||
+		(Settings.EndLevels > 0 && Levels.Count(CountsForEnd) >= Settings.EndLevels);
 
 	/// <summary>
 	///     Whether the level's last attempt has begun, by number or by time: the next respawn loses the level. A lost duel has
 	///     no limits any more.
 	/// </summary>
 	public bool OnLastAttempt =>
-		!DuelLost && (LevelClock?.IsUp == true
-		              || (LevelRules.AttemptLimit > 0 && CurrentLevel.Attempt >= LevelRules.AttemptLimit));
+		!DuelLost &&
+		(LevelClock?.IsUp == true || (LevelRules.AttemptLimit > 0 && CurrentLevel.Attempt >= LevelRules.AttemptLimit));
 
-	public bool IsTimeRunningLow =>
-		Settings.Timed && GetRemainingTime().TotalMilliseconds <= PenaltyTimeInMilliseconds;
+	public bool IsTimeRunningLow => Settings.Timed && GetRemainingTime().TotalMilliseconds <= PenaltyTimeInMilliseconds;
 
 	public bool IsTimeAfterSkipRunningLow
 	{
@@ -268,102 +267,6 @@ public class AthCtx
 	/// <summary>The last seconds of the hour, the ones the clock beeps through.</summary>
 	public bool IsInFinalSeconds => Settings.Timed && GetRemainingTime().TotalSeconds <= _countdownSeconds;
 
-	public int GetAccumulatedPenaltyTime()
-	{
-		return Levels.Where(level => level.Status == LevelStatus.Failed).Sum(PenaltyOf);
-	}
-
-	/// <summary>
-	///     What the level's penalty skip took off the clock. A run resumed from an older version only knows the fixed
-	///     part.
-	/// </summary>
-	public int PenaltyOf(Level level)
-	{
-		return level.PenaltyMs < 0 ? Settings.PenaltyTimeMs : level.PenaltyMs;
-	}
-
-	public TimeSpan GetTotalLevelPlayDuration()
-	{
-		return TimeSpan.FromMilliseconds(Levels.Where(level => !level.LevelBroken)
-			.Sum(level => level.GetPlayDuration().TotalMilliseconds));
-	}
-
-	public int GetAccumulatedTimeBonus()
-	{
-		return Levels.Sum(level => level.TimeBonusMs);
-	}
-
-	public TimeSpan GetRemainingTime()
-	{
-		return TimeSpan.FromMilliseconds(GetBudget() -
-		                                 (GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime()));
-	}
-
-	/// <summary>What the run's clock shows: the time left, or on a run without a clock the time played.</summary>
-	public TimeSpan GetClockTime()
-	{
-		return Settings.Timed ? GetRemainingTime() : GetTotalLevelPlayDuration();
-	}
-
-	/// <summary>What the Hunt Bar's clock shows: the level's time left where that is what counts, else the hunt's clock.</summary>
-	public TimeSpan GetHudTime()
-	{
-		if (!CountsLevelDown)
-		{
-			return GetClockTime();
-		}
-
-		return LevelClock == null ? TimeSpan.FromMinutes(LevelRules.LevelLimitMinutes) : LevelClock.Left;
-	}
-
-	public TimeSpan GetRemainingTimeWithoutPunishments()
-	{
-		return TimeSpan.FromMilliseconds(GetBudget() -
-		                                 GetTotalLevelPlayDuration().TotalMilliseconds);
-	}
-
-	/// <summary>The clock's whole budget: the start time plus every time bonus. Spent and left add up to it.</summary>
-	public int GetBudget()
-	{
-		return Duration + GetAccumulatedTimeBonus() + ClockShiftMs;
-	}
-
-	/// <summary>
-	///     Sets the clock on the Hunt Bar for Devmode, and the hunt goes on from there by itself: what lies ahead of the clock
-	///     now comes, also a second time, and what it was moved past does not.
-	/// </summary>
-	public void SetClock(TimeSpan left)
-	{
-		if (CountsLevelDown)
-		{
-			CurrentLevel.Refund(left - LevelClock.Left);
-			LevelClock = new LevelClock(CurrentLevel, LevelRules.LevelLimitMinutes);
-			return;
-		}
-
-		ClockShiftMs += (int)(left - GetRemainingTime()).TotalMilliseconds;
-		_halfTimeAnnounced = left.TotalMilliseconds <= Duration / 2d;
-		_previousTimeRunningLowState = IsTimeRunningLow;
-		_previousTimeAfterSkipRunningLowState = IsTimeAfterSkipRunningLow;
-		_lastCountdownSecond = int.MaxValue;
-	}
-
-	/// <summary>What a level did to the clock: a broken level's time back, a bonus, a penalty skip's cost.</summary>
-	public double GetTimeChange(Level level)
-	{
-		if (!Settings.Timed)
-		{
-			return 0d;
-		}
-
-		if (level.LevelBroken)
-		{
-			return level.GetPlayDuration().TotalMilliseconds;
-		}
-
-		return level.PenaltySkipped ? -PenaltyOf(level) : level.TimeBonusMs;
-	}
-
 	/// <summary>Puts the time gain back on the clock, as far as its cap allows.</summary>
 	public void AddTimeBonus(Level level)
 	{
@@ -377,43 +280,19 @@ public class AthCtx
 		level.TimeBonusMs = Math.Max(0, Math.Min(Settings.TargetBonusMs, room));
 	}
 
-	/// <summary>Whether the level's target was taken on any visit in the run.</summary>
-	public bool HasTaken(string levelUid)
+	/// <summary>Whether the clock has just passed one of its last ten whole seconds.</summary>
+	public bool CheckAndNotifyCountdownTick()
 	{
-		return Levels.Any(level => level.TargetAcquired && level.LevelUid == levelUid);
-	}
+		int second = (int)Math.Ceiling(GetRemainingTime().TotalSeconds);
 
-	/// <summary>The hunt is over: from now on it closes by itself. A duel does not.</summary>
-	public void StartClosing()
-	{
-		if (Settings.Duel)
+		if (second <= 0 || second > _countdownSeconds || second >= _lastCountdownSecond)
 		{
-			return;
+			return false;
 		}
 
-		_closesAt = DateTime.UtcNow.AddSeconds(_closingSeconds);
-	}
+		_lastCountdownSecond = second;
 
-	public bool IsTimeOver()
-	{
-		return Settings.Timed && GetRemainingTime() <= TimeSpan.Zero;
-	}
-
-	public bool CheckAndNotifyTimeRunningLow()
-	{
-		bool currentState = IsTimeRunningLow;
-		bool shouldNotify = currentState && !_previousTimeRunningLowState;
-		_previousTimeRunningLowState = currentState;
-		return shouldNotify;
-	}
-
-	/// <summary>Whether the clock has just turned yellow: one more penalty and the next one ends the run.</summary>
-	public bool CheckAndNotifyTimeAfterSkipRunningLow()
-	{
-		bool currentState = IsTimeAfterSkipRunningLow;
-		bool shouldNotify = currentState && !_previousTimeAfterSkipRunningLowState;
-		_previousTimeAfterSkipRunningLowState = currentState;
-		return shouldNotify;
+		return true;
 	}
 
 	/// <summary>Whether the clock has just dropped to half its start time, for the first time this run.</summary>
@@ -427,6 +306,23 @@ public class AthCtx
 		_halfTimeAnnounced = true;
 
 		return true;
+	}
+
+	/// <summary>Whether the clock has just turned yellow: one more penalty and the next one ends the run.</summary>
+	public bool CheckAndNotifyTimeAfterSkipRunningLow()
+	{
+		bool currentState = IsTimeAfterSkipRunningLow;
+		bool shouldNotify = currentState && !_previousTimeAfterSkipRunningLowState;
+		_previousTimeAfterSkipRunningLowState = currentState;
+		return shouldNotify;
+	}
+
+	public bool CheckAndNotifyTimeRunningLow()
+	{
+		bool currentState = IsTimeRunningLow;
+		bool shouldNotify = currentState && !_previousTimeRunningLowState;
+		_previousTimeRunningLowState = currentState;
+		return shouldNotify;
 	}
 
 	/// <summary>
@@ -447,19 +343,103 @@ public class AthCtx
 		return quarter;
 	}
 
-	/// <summary>Whether the clock has just passed one of its last ten whole seconds.</summary>
-	public bool CheckAndNotifyCountdownTick()
+	public void EndBreak()
 	{
-		int second = (int)Math.Ceiling(GetRemainingTime().TotalSeconds);
+		IsPaused = false;
+		NoteBreak((DateTime.UtcNow - _pausedAt).TotalSeconds);
+	}
 
-		if (second <= 0 || second > _countdownSeconds || second >= _lastCountdownSecond)
+	/// <summary>Photo mode came on. A break holds the game in it too; that time is the break's.</summary>
+	public void EnterPhotoMode()
+	{
+		_photoSince = IsPaused ? null : DateTime.UtcNow;
+	}
+
+	public void ExitPhotoMode()
+	{
+		PhotoSeconds += _photoSince.HasValue ? (DateTime.UtcNow - _photoSince.Value).TotalSeconds : 0d;
+		_photoSince = null;
+	}
+
+	/// <summary>A new attempt has no finish yet.</summary>
+	public void ForgetFinish()
+	{
+		LastRunTime = -1;
+		InvalidRunTime = -1;
+	}
+
+	public int GetAccumulatedPenaltyTime()
+	{
+		return Levels.Where(level => level.Status == LevelStatus.Failed).Sum(PenaltyOf);
+	}
+
+	public int GetAccumulatedTimeBonus()
+	{
+		return Levels.Sum(level => level.TimeBonusMs);
+	}
+
+	/// <summary>The clock's whole budget: the start time plus every time bonus. Spent and left add up to it.</summary>
+	public int GetBudget()
+	{
+		return Duration + GetAccumulatedTimeBonus() + ClockShiftMs;
+	}
+
+	/// <summary>What the run's clock shows: the time left, or on a run without a clock the time played.</summary>
+	public TimeSpan GetClockTime()
+	{
+		return Settings.Timed ? GetRemainingTime() : GetTotalLevelPlayDuration();
+	}
+
+	/// <summary>What the Hunt Bar's clock shows: the level's time left where that is what counts, else the hunt's clock.</summary>
+	public TimeSpan GetHudTime()
+	{
+		if (!CountsLevelDown)
 		{
-			return false;
+			return GetClockTime();
 		}
 
-		_lastCountdownSecond = second;
+		return LevelClock == null ? TimeSpan.FromMinutes(LevelRules.LevelLimitMinutes) : LevelClock.Left;
+	}
 
-		return true;
+	public TimeSpan GetRemainingTime()
+	{
+		return TimeSpan.FromMilliseconds(
+			GetBudget() - (GetTotalLevelPlayDuration().TotalMilliseconds + GetAccumulatedPenaltyTime())
+		);
+	}
+
+	public TimeSpan GetRemainingTimeWithoutPunishments()
+	{
+		return TimeSpan.FromMilliseconds(GetBudget() - GetTotalLevelPlayDuration().TotalMilliseconds);
+	}
+
+	/// <summary>What a level did to the clock: a broken level's time back, a bonus, a penalty skip's cost.</summary>
+	public double GetTimeChange(Level level)
+	{
+		if (!Settings.Timed)
+		{
+			return 0d;
+		}
+
+		if (level.LevelBroken)
+		{
+			return level.GetPlayDuration().TotalMilliseconds;
+		}
+
+		return level.PenaltySkipped ? -PenaltyOf(level) : level.TimeBonusMs;
+	}
+
+	public TimeSpan GetTotalLevelPlayDuration()
+	{
+		return TimeSpan.FromMilliseconds(
+			Levels.Where(level => !level.LevelBroken).Sum(level => level.GetPlayDuration().TotalMilliseconds)
+		);
+	}
+
+	/// <summary>Whether the level's target was taken on any visit in the run.</summary>
+	public bool HasTaken(string levelUid)
+	{
+		return Levels.Any(level => level.TargetAcquired && level.LevelUid == levelUid);
 	}
 
 	/// <summary><paramref name="drawn" /> is what the level pool knew of it, or null.</summary>
@@ -482,26 +462,33 @@ public class AthCtx
 		SeedSplits(level);
 	}
 
-	/// <summary>
-	///     A level of a Community Medal Hunt, hunted for the times the host decided. 0 for <paramref name="skip" /> is
-	///     no free skip medal.
-	/// </summary>
-	public void StartSharedLevel(LevelScriptableObject levelScriptableObject, double target, double skip)
+	public bool IsTimeOver()
 	{
-		Level level =
-			new(levelScriptableObject, target, skip, 0d, levelScriptableObject.WorkshopID, Settings.TiesCount)
-			{
-				Shared = true, Goal = Settings.Goal
-			};
+		return Settings.Timed && GetRemainingTime() <= TimeSpan.Zero;
+	}
 
-		level.Start();
-		level.BestBeforeHunt = GameStateObserver.ReplayTime(level.LevelUid);
-		CurrentLevel = level;
-		Levels.Add(level);
-		ForgetFinish();
-		LastRunMedalStatus = LevelStatus.Unknown;
-		LastRunMedalWasNew = false;
-		LogLevel();
+	public void NoteBreak(double seconds)
+	{
+		LongestBreakSeconds = Math.Max(LongestBreakSeconds, seconds);
+	}
+
+	/// <summary>A finish with checkpoints missed. Nothing is booked, it is only shown.</summary>
+	public void NoteInvalidFinish(float time, int missed)
+	{
+		InvalidRunTime = time;
+		MissedCheckpoints = missed;
+		Logger.LogInfo(
+			$"AthCtx: Finished '{CurrentLevel.Name}' in {TimeFormatter.FormatTime(time)} without {missed} checkpoints."
+		);
+	}
+
+	/// <summary>
+	///     What the level's penalty skip took off the clock. A run resumed from an older version only knows the fixed
+	///     part.
+	/// </summary>
+	public int PenaltyOf(Level level)
+	{
+		return level.PenaltyMs < 0 ? Settings.PenaltyTimeMs : level.PenaltyMs;
 	}
 
 	/// <summary>
@@ -527,8 +514,10 @@ public class AthCtx
 		LastRunMedalStatus = runMedalStatus;
 		LastRunMedalWasNew = MedalRank(runMedalStatus) > MedalRank(ownStatus);
 		NoteClockAtTarget(previousStatus);
-		Logger.LogInfo($"AthCtx: Finished '{CurrentLevel.Name}' in {TimeFormatter.FormatTime(time)} on attempt "
-		               + $"{CurrentLevel.Attempt}: {runMedalStatus}{(LastRunMedalWasNew ? " (new)" : "")}. {ClockText()}.");
+		Logger.LogInfo(
+			$"AthCtx: Finished '{CurrentLevel.Name}' in {TimeFormatter.FormatTime(time)} on attempt " +
+			$"{CurrentLevel.Attempt}: {runMedalStatus}{(LastRunMedalWasNew ? " (new)" : "")}. {ClockText()}."
+		);
 
 		if (hadBonus || !CurrentLevel.HasBonus)
 		{
@@ -539,20 +528,178 @@ public class AthCtx
 		Logger.LogInfo($"AthCtx: {CurrentLevel.TimeBonusMs / 1000} s back on the clock. {ClockText()}.");
 	}
 
-	/// <summary>A finish with checkpoints missed. Nothing is booked, it is only shown.</summary>
-	public void NoteInvalidFinish(float time, int missed)
+	public void ResetRetries()
 	{
-		InvalidRunTime = time;
-		MissedCheckpoints = missed;
-		Logger.LogInfo(
-			$"AthCtx: Finished '{CurrentLevel.Name}' in {TimeFormatter.FormatTime(time)} without {missed} checkpoints.");
+		Retries = _retries;
 	}
 
-	/// <summary>A new attempt has no finish yet.</summary>
-	public void ForgetFinish()
+	/// <summary>
+	///     Sets the clock on the Hunt Bar for Devmode, and the hunt goes on from there by itself: what lies ahead of the clock
+	///     now comes, also a second time, and what it was moved past does not.
+	/// </summary>
+	public void SetClock(TimeSpan left)
 	{
-		LastRunTime = -1;
-		InvalidRunTime = -1;
+		if (CountsLevelDown)
+		{
+			CurrentLevel.Refund(left - LevelClock.Left);
+			LevelClock = new LevelClock(CurrentLevel, LevelRules.LevelLimitMinutes);
+			return;
+		}
+
+		ClockShiftMs += (int)(left - GetRemainingTime()).TotalMilliseconds;
+		_halfTimeAnnounced = left.TotalMilliseconds <= Duration / 2d;
+		_previousTimeRunningLowState = IsTimeRunningLow;
+		_previousTimeAfterSkipRunningLowState = IsTimeAfterSkipRunningLow;
+		_lastCountdownSecond = int.MaxValue;
+	}
+
+	public void StartBreak()
+	{
+		IsPaused = true;
+		_pausedAt = DateTime.UtcNow;
+	}
+
+	/// <summary>The hunt is over: from now on it closes by itself. A duel does not.</summary>
+	public void StartClosing()
+	{
+		if (Settings.Duel)
+		{
+			return;
+		}
+
+		_closesAt = DateTime.UtcNow.AddSeconds(_closingSeconds);
+	}
+
+	/// <summary>
+	///     A level of a Community Medal Hunt, hunted for the times the host decided. 0 for <paramref name="skip" /> is
+	///     no free skip medal.
+	/// </summary>
+	public void StartSharedLevel(LevelScriptableObject levelScriptableObject, double target, double skip)
+	{
+		Level level =
+			new(levelScriptableObject, target, skip, 0d, levelScriptableObject.WorkshopID, Settings.TiesCount)
+			{
+				Shared = true, Goal = Settings.Goal,
+			};
+
+		level.Start();
+		level.BestBeforeHunt = GameStateObserver.ReplayTime(level.LevelUid);
+		CurrentLevel = level;
+		Levels.Add(level);
+		ForgetFinish();
+		LastRunMedalStatus = LevelStatus.Unknown;
+		LastRunMedalWasNew = false;
+		LogLevel();
+	}
+
+	/// <summary>
+	///     The game leaves the workshop id of a level loaded in a lobby at 0, and a resume cannot bring such a level
+	///     back. The level pool knows it for a level it drew, the lobby's playlist, which served the level, for any.
+	/// </summary>
+	private static int MedalRank(LevelStatus status)
+	{
+		return status switch
+		{
+			LevelStatus.Target => 2,
+			LevelStatus.Second => 1,
+			_ => 0,
+		};
+	}
+
+	/// <summary>
+	///     Seeds splits from the game's replay file - the only reference a hunt has on the first attempt.
+	/// </summary>
+	private static void SeedSplits(Level level)
+	{
+		level.BestBeforeHunt = GameStateObserver.ReplayTime(level.LevelUid);
+		level.TrackSplits(GameStateObserver.ReplaySplits(level.LevelUid));
+		level.SealAttempt();
+	}
+
+	private static ulong WorkshopIdOf(LevelScriptableObject level, LevelItem drawn)
+	{
+		if (level.WorkshopID != 0)
+		{
+			return level.WorkshopID;
+		}
+
+		if (drawn != null && drawn.WorkshopId != 0)
+		{
+			return drawn.WorkshopId;
+		}
+
+		OnlineZeeplevel entry = ZeepkistNetwork.CurrentLobby?.Playlist?.FirstOrDefault(listed => listed.UID == level.UID);
+
+		if (entry == null)
+		{
+			Logger.LogWarning($"AthCtx: '{level.Name}' has no workshop id, a resume cannot bring it back.");
+			return 0;
+		}
+
+		return entry.WorkshopID;
+	}
+
+	private string ClockText()
+	{
+		return $"{TimeFormatter.FormatDuration((int)GetClockTime().TotalMilliseconds)} {(Settings.Timed ? "left" : "played")}";
+	}
+
+	/// <summary>Whether the level counts for a hunt that ends after a number of levels.</summary>
+	private bool CountsForEnd(Level level)
+	{
+		return !level.LevelBroken || (Settings.EndCountsBroken && !level.AutoBroken);
+	}
+
+	private void LogLevel()
+	{
+		Logger.LogInfo(
+			$"AthCtx: Level {Levels.Count} is '{CurrentLevel.Name}' (UID {CurrentLevel.LevelUid}), target " +
+			$"{TimeFormatter.FormatTime(CurrentLevel.TargetTime)}, consolation " +
+			$"{TimeFormatter.FormatTime(CurrentLevel.SkipTime)}. {ClockText()}."
+		);
+	}
+
+	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>
+	private Level NewLevel(LevelScriptableObject level, LevelItem drawn, RunSettings rules)
+	{
+		double target = rules.HuntTimeOf(rules.Goal, level, drawn);
+		double skip = rules.SkipTimeOf(level, drawn);
+		double bonus = rules.HuntTimeOf(rules.BonusMedal, level, drawn);
+		ulong workshopId = WorkshopIdOf(level, drawn);
+
+		if (target > 0d && skip > 0d)
+		{
+			return new Level(level, target, skip, bonus, workshopId, Settings.TiesCount) { Goal = rules.Goal };
+		}
+
+		Logger.LogWarning($"AthCtx: No {rules.GoalName} known for '{level.Name}', hunting its author time.");
+
+		return new Level(level, level.TimeAuthor, level.TimeGold, bonus, workshopId, Settings.TiesCount);
+	}
+
+	/// <summary>The target just taken for the first time: what the clock had left, for a comeback.</summary>
+	private void NoteClockAtTarget(LevelStatus previousStatus)
+	{
+		if (previousStatus == LevelStatus.Target || !CurrentLevel.TargetAcquired || !Settings.Timed || Overtime)
+		{
+			return;
+		}
+
+		CurrentLevel.ClockAtTargetMs = (int)GetRemainingTime().TotalMilliseconds;
+	}
+
+	/// <summary>The medal the player's own runs took on this level. Its status also counts what a teammate took.</summary>
+	private LevelStatus OwnStatus()
+	{
+		float best = CurrentLevel.PersonalBestTime;
+
+		return best >= 0f ? CurrentLevel.MedalFor(best) : LevelStatus.Unknown;
+	}
+
+	/// <summary>What a skip would cost with <paramref name="leftMs" /> on the clock.</summary>
+	private int PenaltyAt(double leftMs)
+	{
+		return Settings.PenaltyAt(CurrentLevel?.PenaltyTime ?? 0d, leftMs, GetTotalLevelPlayDuration().TotalMilliseconds);
 	}
 
 	/// <summary>
@@ -582,58 +729,13 @@ public class AthCtx
 		return taken.OrderBy(RunSettings.LadderIndex).Select(medal => (HuntMedal?)medal).FirstOrDefault();
 	}
 
-	/// <summary>The medal the player's own runs took on this level. Its status also counts what a teammate took.</summary>
-	private LevelStatus OwnStatus()
+	private Level StartNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn, RunSettings rules)
 	{
-		float best = CurrentLevel.PersonalBestTime;
+		Level level = NewLevel(levelScriptableObject, drawn, rules.On(levelScriptableObject.UID, drawn));
+		level.PenaltyTime = Settings.PenaltyMedalTime(levelScriptableObject);
+		level.Start();
 
-		return best >= 0f ? CurrentLevel.MedalFor(best) : LevelStatus.Unknown;
-	}
-
-	public void StartBreak()
-	{
-		IsPaused = true;
-		_pausedAt = DateTime.UtcNow;
-	}
-
-	public void EndBreak()
-	{
-		IsPaused = false;
-		NoteBreak((DateTime.UtcNow - _pausedAt).TotalSeconds);
-	}
-
-	public void NoteBreak(double seconds)
-	{
-		LongestBreakSeconds = Math.Max(LongestBreakSeconds, seconds);
-	}
-
-	/// <summary>Photo mode came on. A break holds the game in it too; that time is the break's.</summary>
-	public void EnterPhotoMode()
-	{
-		_photoSince = IsPaused ? null : DateTime.UtcNow;
-	}
-
-	public void ExitPhotoMode()
-	{
-		PhotoSeconds += _photoSince.HasValue ? (DateTime.UtcNow - _photoSince.Value).TotalSeconds : 0d;
-		_photoSince = null;
-	}
-
-	public void ResetRetries()
-	{
-		Retries = _retries;
-	}
-
-	private void LogLevel()
-	{
-		Logger.LogInfo($"AthCtx: Level {Levels.Count} is '{CurrentLevel.Name}' (UID {CurrentLevel.LevelUid}), target "
-		               + $"{TimeFormatter.FormatTime(CurrentLevel.TargetTime)}, consolation "
-		               + $"{TimeFormatter.FormatTime(CurrentLevel.SkipTime)}. {ClockText()}.");
-	}
-
-	private string ClockText()
-	{
-		return $"{TimeFormatter.FormatDuration((int)GetClockTime().TotalMilliseconds)} {(Settings.Timed ? "left" : "played")}";
+		return level;
 	}
 
 	/// <summary>
@@ -652,8 +754,10 @@ public class AthCtx
 
 		if (resumed.LevelUid != levelUid)
 		{
-			Logger.LogWarning($"AthCtx: The run was left on '{resumed.Name}' (UID {resumed.LevelUid}, workshop "
-			                  + $"{resumed.WorkshopId}), but UID {levelUid} loaded. It stays in the run as broken.");
+			Logger.LogWarning(
+				$"AthCtx: The run was left on '{resumed.Name}' (UID {resumed.LevelUid}, workshop " +
+				$"{resumed.WorkshopId}), but UID {levelUid} loaded. It stays in the run as broken."
+			);
 			resumed.WriteOff("The level did not load again");
 			Levels.Add(resumed);
 
@@ -661,102 +765,5 @@ public class AthCtx
 		}
 
 		return resumed;
-	}
-
-	private Level StartNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn, RunSettings rules)
-	{
-		Level level = NewLevel(levelScriptableObject, drawn, rules.On(levelScriptableObject.UID, drawn));
-		level.PenaltyTime = Settings.PenaltyMedalTime(levelScriptableObject);
-		level.Start();
-
-		return level;
-	}
-
-	/// <summary>What a skip would cost with <paramref name="leftMs" /> on the clock.</summary>
-	private int PenaltyAt(double leftMs)
-	{
-		return Settings.PenaltyAt(CurrentLevel?.PenaltyTime ?? 0d, leftMs, GetTotalLevelPlayDuration().TotalMilliseconds);
-	}
-
-	/// <summary>Whether the level counts for a hunt that ends after a number of levels.</summary>
-	private bool CountsForEnd(Level level)
-	{
-		return !level.LevelBroken || (Settings.EndCountsBroken && !level.AutoBroken);
-	}
-
-	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>
-	private Level NewLevel(LevelScriptableObject level, LevelItem drawn, RunSettings rules)
-	{
-		double target = rules.HuntTimeOf(rules.Goal, level, drawn);
-		double skip = rules.SkipTimeOf(level, drawn);
-		double bonus = rules.HuntTimeOf(rules.BonusMedal, level, drawn);
-		ulong workshopId = WorkshopIdOf(level, drawn);
-
-		if (target > 0d && skip > 0d)
-		{
-			return new Level(level, target, skip, bonus, workshopId, Settings.TiesCount) { Goal = rules.Goal };
-		}
-
-		Logger.LogWarning($"AthCtx: No {rules.GoalName} known for '{level.Name}', hunting its author time.");
-
-		return new Level(level, level.TimeAuthor, level.TimeGold, bonus, workshopId, Settings.TiesCount);
-	}
-
-	/// <summary>
-	///     The game leaves the workshop id of a level loaded in a lobby at 0, and a resume cannot bring such a level
-	///     back. The level pool knows it for a level it drew, the lobby's playlist, which served the level, for any.
-	/// </summary>
-	private static int MedalRank(LevelStatus status)
-	{
-		return status switch
-		{
-			LevelStatus.Target => 2,
-			LevelStatus.Second => 1,
-			_ => 0
-		};
-	}
-
-	private static ulong WorkshopIdOf(LevelScriptableObject level, LevelItem drawn)
-	{
-		if (level.WorkshopID != 0)
-		{
-			return level.WorkshopID;
-		}
-
-		if (drawn != null && drawn.WorkshopId != 0)
-		{
-			return drawn.WorkshopId;
-		}
-
-		OnlineZeeplevel entry = ZeepkistNetwork.CurrentLobby?.Playlist?.FirstOrDefault(listed => listed.UID == level.UID);
-
-		if (entry == null)
-		{
-			Logger.LogWarning($"AthCtx: '{level.Name}' has no workshop id, a resume cannot bring it back.");
-			return 0;
-		}
-
-		return entry.WorkshopID;
-	}
-
-	/// <summary>
-	///     Seeds splits from the game's replay file - the only reference a hunt has on the first attempt.
-	/// </summary>
-	private static void SeedSplits(Level level)
-	{
-		level.BestBeforeHunt = GameStateObserver.ReplayTime(level.LevelUid);
-		level.TrackSplits(GameStateObserver.ReplaySplits(level.LevelUid));
-		level.SealAttempt();
-	}
-
-	/// <summary>The target just taken for the first time: what the clock had left, for a comeback.</summary>
-	private void NoteClockAtTarget(LevelStatus previousStatus)
-	{
-		if (previousStatus == LevelStatus.Target || !CurrentLevel.TargetAcquired || !Settings.Timed || Overtime)
-		{
-			return;
-		}
-
-		CurrentLevel.ClockAtTargetMs = (int)GetRemainingTime().TotalMilliseconds;
 	}
 }

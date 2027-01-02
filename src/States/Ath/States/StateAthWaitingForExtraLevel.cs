@@ -17,8 +17,7 @@ public class StateAthWaitingForExtraLevel(AthPreparingController phase) : AthSta
 		if (AthController.Ctx.ConsecutiveDuplicateCount >= _maxConsecutiveDuplicates)
 		{
 			int retries = AthController.Ctx.ConsecutiveDuplicateCount;
-			Logger.LogWarning(
-				$"StateAthWaitingForExtraLevel: Duplicate limit reached after {retries} retries. Ending run.");
+			Logger.LogWarning($"StateAthWaitingForExtraLevel: Duplicate limit reached after {retries} retries. Ending run.");
 			phase.Fail();
 			return;
 		}

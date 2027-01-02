@@ -17,5 +17,5 @@ public enum DuelGuestState
 
 	OtherVersion,
 
-	NoAth
+	NoAth,
 }

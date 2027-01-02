@@ -55,16 +55,40 @@ public class HuntHotkeys : IZeepGUIDrawer
 		CheckHold(gui, Config.RestartKey, "Hold the Restart Hunt key to restart the hunt", AthRequests.Restart);
 	}
 
-	/// <summary>
-	///     An ATH screen or the HUD Editor is open, or the game's pause menu - but for a break, which has that menu open
-	///     and is what the Pause key ends.
-	/// </summary>
-	private static bool IsBlocked(RunHudView view)
+	/// <summary>Closes the pause menu of a break first, as the menu's own buttons do.</summary>
+	private static void Act(Action action)
 	{
-		ModServices services = Plugin.Instance.Services;
+		Plugin.Instance.Services.PauseMenu.Close();
+		action();
+	}
 
-		return services.KeepsPauseMenuShut || services.AdjustUi.Visible
-		                                   || (GameStateObserver.IsGamePaused && !view.Paused);
+	private static void CheckAutorespawn(ImGui gui)
+	{
+		if (!UiFields.Pressed(gui, Config.AutorespawnKey))
+		{
+			return;
+		}
+
+		Config.Autorespawn.Value = !Config.Autorespawn.Value;
+		Say(Config.Autorespawn.Value ? "Autorespawn On" : "Autorespawn Off");
+	}
+
+	/// <summary>A duel always skips by itself, so the key only says so there.</summary>
+	private static void CheckAutoskip(ImGui gui, IHuntRun run)
+	{
+		if (!UiFields.Pressed(gui, Config.AutoskipKey))
+		{
+			return;
+		}
+
+		if (run.Ctx.Settings.Duel)
+		{
+			Say("Autoskip is always on in a duel");
+			return;
+		}
+
+		Config.NextAutoskip();
+		Say($"Autoskip {SettingsRows.AutoskipName(Config.Autoskip.Value)}");
 	}
 
 	private static void CheckLevel(ImGui gui, IHuntRun run, RunHudView view)
@@ -89,33 +113,20 @@ public class HuntHotkeys : IZeepGUIDrawer
 		Act(AthRequests.SkipBroken);
 	}
 
-	/// <summary>A duel always skips by itself, so the key only says so there.</summary>
-	private static void CheckAutoskip(ImGui gui, IHuntRun run)
+	/// <summary>
+	///     An ATH screen or the HUD Editor is open, or the game's pause menu - but for a break, which has that menu open
+	///     and is what the Pause key ends.
+	/// </summary>
+	private static bool IsBlocked(RunHudView view)
 	{
-		if (!UiFields.Pressed(gui, Config.AutoskipKey))
-		{
-			return;
-		}
+		ModServices services = Plugin.Instance.Services;
 
-		if (run.Ctx.Settings.Duel)
-		{
-			Say("Autoskip is always on in a duel");
-			return;
-		}
-
-		Config.NextAutoskip();
-		Say($"Autoskip {SettingsRows.AutoskipName(Config.Autoskip.Value)}");
+		return services.KeepsPauseMenuShut || services.AdjustUi.Visible || (GameStateObserver.IsGamePaused && !view.Paused);
 	}
 
-	private static void CheckAutorespawn(ImGui gui)
+	private static void Say(string message)
 	{
-		if (!UiFields.Pressed(gui, Config.AutorespawnKey))
-		{
-			return;
-		}
-
-		Config.Autorespawn.Value = !Config.Autorespawn.Value;
-		Say(Config.Autorespawn.Value ? "Autorespawn On" : "Autorespawn Off");
+		RunMessage.Show(message, Color.Style.Status.Positive);
 	}
 
 	/// <summary>A key let go too soon says to hold it, like the button does.</summary>
@@ -147,17 +158,5 @@ public class HuntHotkeys : IZeepGUIDrawer
 
 		_held = null;
 		Act(action);
-	}
-
-	/// <summary>Closes the pause menu of a break first, as the menu's own buttons do.</summary>
-	private static void Act(Action action)
-	{
-		Plugin.Instance.Services.PauseMenu.Close();
-		action();
-	}
-
-	private static void Say(string message)
-	{
-		RunMessage.Show(message, Color.Style.Status.Positive);
 	}
 }

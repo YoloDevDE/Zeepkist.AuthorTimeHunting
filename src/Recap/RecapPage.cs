@@ -4,5 +4,5 @@ namespace AuthorTimeHunting.Recap;
 public enum RecapPage
 {
 	Lobby,
-	Own
+	Own,
 }

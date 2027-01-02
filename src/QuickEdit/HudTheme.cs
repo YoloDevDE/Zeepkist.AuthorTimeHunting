@@ -21,6 +21,23 @@ public static class HudTheme
 
 	private static readonly Dictionary<ZeepStyle, ImStyleSheet> _sheets = new();
 
+	/// <summary>"Light Touch" for ZeepSDK's LightTough, every other theme by its own name.</summary>
+	public static string Name(ZeepStyle style)
+	{
+		return style switch
+		{
+			ZeepStyle.LightTough => "Light Touch",
+			ZeepStyle.DarkTouch => "Dark Touch",
+			_ => style.ToString(),
+		};
+	}
+
+	public static void Pop(ImGui gui, ImStyleSheet previous)
+	{
+		gui.Style = previous;
+		UiTheme.Read(gui);
+	}
+
 	/// <summary>Puts ATH's theme on and hands back the style it replaced, for <see cref="Pop" />.</summary>
 	public static ImStyleSheet Push(ImGui gui)
 	{
@@ -36,33 +53,6 @@ public static class HudTheme
 		UiTheme.Read(gui);
 
 		return previous;
-	}
-
-	public static void Pop(ImGui gui, ImStyleSheet previous)
-	{
-		gui.Style = previous;
-		UiTheme.Read(gui);
-	}
-
-	/// <summary>"Light Touch" for ZeepSDK's LightTough, every other theme by its own name.</summary>
-	public static string Name(ZeepStyle style)
-	{
-		return style switch
-		{
-			ZeepStyle.LightTough => "Light Touch",
-			ZeepStyle.DarkTouch => "Dark Touch",
-			_ => style.ToString()
-		};
-	}
-
-	/// <summary>Never less room than the theme itself leaves.</summary>
-	private static void Widen(ImGui gui)
-	{
-		float text = gui.Style.Layout.TextSize;
-
-		gui.Style.Layout.Spacing = Mathf.Max(gui.Style.Layout.Spacing, text * _spacing);
-		gui.Style.Layout.InnerSpacing = Mathf.Max(gui.Style.Layout.InnerSpacing, text * _innerSpacing);
-		gui.Style.Window.ContentPadding = text * _padding;
 	}
 
 	/// <summary>The theme's style, built the first time it is asked for.</summary>
@@ -94,7 +84,17 @@ public static class HudTheme
 			ZeepStyle.Orange => ImThemeBuiltin.Orange(),
 			ZeepStyle.Terminal => ImThemeBuiltin.Terminal(),
 			ZeepStyle.Wire => ImThemeBuiltin.Wire(),
-			_ => ImThemeBuiltin.Light()
+			_ => ImThemeBuiltin.Light(),
 		};
+	}
+
+	/// <summary>Never less room than the theme itself leaves.</summary>
+	private static void Widen(ImGui gui)
+	{
+		float text = gui.Style.Layout.TextSize;
+
+		gui.Style.Layout.Spacing = Mathf.Max(gui.Style.Layout.Spacing, text * _spacing);
+		gui.Style.Layout.InnerSpacing = Mathf.Max(gui.Style.Layout.InnerSpacing, text * _innerSpacing);
+		gui.Style.Window.ContentPadding = text * _padding;
 	}
 }

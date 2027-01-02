@@ -59,21 +59,6 @@ public class DuelScore
 	/// <summary>Whether the reports of everyone else are here, so nobody has to send one again.</summary>
 	public bool HasReports { get; set; }
 
-	public DuelScore Copy()
-	{
-		return (DuelScore)MemberwiseClone();
-	}
-
-	/// <summary>Whether this says more than <paramref name="before" /> and a clock running on.</summary>
-	public bool IsNewsAfter(DuelScore before)
-	{
-		return Targets != before.Targets || Level != before.Level || LevelName != before.LevelName
-		       || Attempt != before.Attempt || Activity != before.Activity || HasTarget != before.HasTarget
-		       || !Mathf.Approximately(BestSeconds, before.BestSeconds) || Over != before.Over
-		       || Lives != before.Lives || Cards != before.Cards
-		       || Readiness != before.Readiness;
-	}
-
 	/// <summary>More targets, or as many of them sooner.</summary>
 	public bool Beats(DuelScore other)
 	{
@@ -83,5 +68,19 @@ public class DuelScore
 		}
 
 		return LastTargetMs < other.LastTargetMs;
+	}
+
+	public DuelScore Copy()
+	{
+		return (DuelScore)MemberwiseClone();
+	}
+
+	/// <summary>Whether this says more than <paramref name="before" /> and a clock running on.</summary>
+	public bool IsNewsAfter(DuelScore before)
+	{
+		return Targets != before.Targets || Level != before.Level || LevelName != before.LevelName || Attempt != before.Attempt ||
+		       Activity != before.Activity || HasTarget != before.HasTarget ||
+		       !Mathf.Approximately(BestSeconds, before.BestSeconds) || Over != before.Over || Lives != before.Lives ||
+		       Cards != before.Cards || Readiness != before.Readiness;
 	}
 }

@@ -7,8 +7,7 @@ namespace AuthorTimeHunting.States.Ath.States;
 ///     attempt after it, the pause between two attempts, the respawn that ends a level once
 ///     the author time is beaten - happens in <see cref="AthPlayingController" /> underneath.
 /// </summary>
-public class StateAthPlayingLevel(AthController controller)
-	: StateAthPhase(controller, new AthPlayingController(controller))
+public class StateAthPlayingLevel(AthController controller) : StateAthPhase(controller, new AthPlayingController(controller))
 {
 	private AthPlayingController Playing => (AthPlayingController)Phase;
 

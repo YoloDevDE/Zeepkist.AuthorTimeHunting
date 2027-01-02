@@ -50,21 +50,21 @@ public static class TrophyGrid
 		DrawTitle(gui, title, trophies, pointed);
 	}
 
-	/// <summary>The biggest square of which <paramref name="count" /> fit into the room.</summary>
-	private static float Fitted(ImRect room, int count, float gap, float biggest)
+	private static void DrawTile(ImGui gui, ImRect tile, TrophyKind trophy, bool pointed)
 	{
-		for (int columns = 1; columns <= count; columns++)
-		{
-			float size = Mathf.Min(biggest, (room.W - gap * (columns - 1)) / columns);
-			int rows = (count + columns - 1) / columns;
+		Color32 tier = TrophyCatalog.ColorOf(trophy.Tier);
 
-			if (rows * (size + gap) - gap <= room.H)
-			{
-				return size;
-			}
+		gui.Canvas.Rect(tile, new Color32(tier.r, tier.g, tier.b, pointed ? _pointedTint : _tint), tile.H * 0.2f);
+		AwardChips.DrawSymbol(gui, tile.WithPadding(tile.H * _pad), trophy, tier, trophy.Hidden);
+
+		if (!IsCollected(trophy))
+		{
+			return;
 		}
 
-		return Mathf.Min(biggest, room.H);
+		float side = tile.H * _checkShare;
+
+		UiIcons.Draw(gui, new ImRect(tile.Right - side, tile.Y, side, side), UiIcon.Check, Color.Style.Status.Good);
 	}
 
 	/// <summary>The heading, and beside it the trophy under the pointer, or how many are collected.</summary>
@@ -87,25 +87,31 @@ public static class TrophyGrid
 
 		int collected = trophies.Count(IsCollected);
 
-		UiText.Draw(gui, $"{UiNumbers.Text(collected)} of {UiNumbers.Text(trophies.Count)} collected",
-			Color.Style.Text.Default, words, text, 1f);
+		UiText.Draw(
+			gui,
+			$"{UiNumbers.Text(collected)} of {UiNumbers.Text(trophies.Count)} collected",
+			Color.Style.Text.Default,
+			words,
+			text,
+			1f
+		);
 	}
 
-	private static void DrawTile(ImGui gui, ImRect tile, TrophyKind trophy, bool pointed)
+	/// <summary>The biggest square of which <paramref name="count" /> fit into the room.</summary>
+	private static float Fitted(ImRect room, int count, float gap, float biggest)
 	{
-		Color32 tier = TrophyCatalog.ColorOf(trophy.Tier);
-
-		gui.Canvas.Rect(tile, new Color32(tier.r, tier.g, tier.b, pointed ? _pointedTint : _tint), tile.H * 0.2f);
-		AwardChips.DrawSymbol(gui, tile.WithPadding(tile.H * _pad), trophy, tier, trophy.Hidden);
-
-		if (!IsCollected(trophy))
+		for (int columns = 1; columns <= count; columns++)
 		{
-			return;
+			float size = Mathf.Min(biggest, (room.W - gap * (columns - 1)) / columns);
+			int rows = (count + columns - 1) / columns;
+
+			if (rows * (size + gap) - gap <= room.H)
+			{
+				return size;
+			}
 		}
 
-		float side = tile.H * _checkShare;
-
-		UiIcons.Draw(gui, new ImRect(tile.Right - side, tile.Y, side, side), UiIcon.Check, Color.Style.Status.Good);
+		return Mathf.Min(biggest, room.H);
 	}
 
 	private static bool IsCollected(TrophyKind trophy)

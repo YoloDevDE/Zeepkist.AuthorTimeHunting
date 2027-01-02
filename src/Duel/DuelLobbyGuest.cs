@@ -22,6 +22,17 @@ public class DuelLobbyGuest(DuelRival line)
 
 	public DuelGuestState State => StateOf(Answer, Line.IsReached, Time.unscaledTime - _since);
 
+	/// <summary>Who can be reached but never answers has an ATH that knows no duel lobbies yet.</summary>
+	public static DuelGuestState StateOf(DuelGuestState answer, bool reached, float waited)
+	{
+		if (answer != DuelGuestState.Connecting || waited < _patienceSeconds)
+		{
+			return answer;
+		}
+
+		return reached ? DuelGuestState.OtherVersion : DuelGuestState.NoAth;
+	}
+
 	/// <summary>Keeps the line up. An ATH that was still loading the lobby may have missed the first invitation.</summary>
 	public void Tick(int port, DuelMessage invitation)
 	{
@@ -34,16 +45,5 @@ public class DuelLobbyGuest(DuelRival line)
 
 		_sentAt = Time.unscaledTime;
 		Line.Say(port, invitation);
-	}
-
-	/// <summary>Who can be reached but never answers has an ATH that knows no duel lobbies yet.</summary>
-	public static DuelGuestState StateOf(DuelGuestState answer, bool reached, float waited)
-	{
-		if (answer != DuelGuestState.Connecting || waited < _patienceSeconds)
-		{
-			return answer;
-		}
-
-		return reached ? DuelGuestState.OtherVersion : DuelGuestState.NoAth;
 	}
 }

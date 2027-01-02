@@ -6,5 +6,5 @@ public enum SplitPace
 	/// <summary>Nothing to compare against - either this run has not got there, or no run ever has.</summary>
 	Unknown = 0,
 	Ahead = 1,
-	Behind = 2
+	Behind = 2,
 }

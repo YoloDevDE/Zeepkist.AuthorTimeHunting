@@ -40,8 +40,7 @@ public class TrophyDebugWindow : IZeepGUIDrawer
 	private bool _mouseOver;
 
 	/// <summary>Every trophy there is to earn, by name.</summary>
-	public static IReadOnlyList<TrophyKind> Choices { get; } =
-		TrophyCatalog.Collectible.OrderBy(kind => kind.Title).ToList();
+	public static IReadOnlyList<TrophyKind> Choices { get; } = TrophyCatalog.Collectible.OrderBy(kind => kind.Title).ToList();
 
 	public void OnZeepGUI(ImGui gui)
 	{
@@ -62,17 +61,30 @@ public class TrophyDebugWindow : IZeepGUIDrawer
 		}
 	}
 
-	private void Measure()
+	private static void DrawCheck(ImGui gui, TrophyCheck check)
 	{
-		if (Time.unscaledTime - _measuredAt < _measureSeconds)
-		{
-			return;
-		}
+		ImRect row = UiMetrics.Row(gui, 1f);
+		Color32 color = check.Met ? Color.Style.Status.Positive : Color.Style.Status.Bad;
 
-		AthCtx ctx = Plugin.Instance.Services.RunOverlay.ActiveRun?.Ctx;
+		UiIcons.Draw(gui, UiWidgets.Cell(row, _columns, 0), check.Met ? UiIcon.Check : UiIcon.Cross, color);
+		DrawFitted(gui, check.Label, Color.Style.Text.Default, UiWidgets.Cell(row, _columns, 1));
+		DrawFitted(gui, check.Value, color, UiWidgets.Cell(row, _columns, 2));
+		DrawFitted(gui, check.Needed, Color.Style.Text.Muted, UiWidgets.Cell(row, _columns, 3));
+	}
 
-		_measuredAt = Time.unscaledTime;
-		_checks = ctx?.CurrentLevel == null ? [] : TrophyChecks.Of(Developer.DebuggedTrophy, ctx);
+	private static void DrawFitted(ImGui gui, string text, Color32 color, ImRect rect)
+	{
+		UiText.Draw(gui, text, color, rect, UiText.Fit(gui, text, gui.Style.Layout.TextSize, rect.W), 0f);
+	}
+
+	/// <summary>Where the window opens, in the middle of the right edge. Imui keeps it where it is moved and sized after.</summary>
+	private static ImRect FirstRect(ImGui gui)
+	{
+		ImRect screen = gui.Canvas.SafeScreenRect;
+		float width = gui.GetRowHeight() * _widthRows;
+		float height = Mathf.Min(gui.GetRowHeight() * _heightRows, screen.H);
+
+		return new ImRect(screen.Right - width - UiMetrics.Margin(gui), screen.Center.y - height * 0.5f, width, height);
 	}
 
 	private void Draw(ImGui gui)
@@ -101,16 +113,6 @@ public class TrophyDebugWindow : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Where the window opens, in the middle of the right edge. Imui keeps it where it is moved and sized after.</summary>
-	private static ImRect FirstRect(ImGui gui)
-	{
-		ImRect screen = gui.Canvas.SafeScreenRect;
-		float width = gui.GetRowHeight() * _widthRows;
-		float height = Mathf.Min(gui.GetRowHeight() * _heightRows, screen.H);
-
-		return new ImRect(screen.Right - width - UiMetrics.Margin(gui), screen.Center.y - height * 0.5f, width, height);
-	}
-
 	private void DrawContent(ImGui gui)
 	{
 		Developer.DebuggedTrophy = UiFields.Dropdown(gui, "Trophy", Developer.DebuggedTrophy, Choices, kind => kind.Title, "");
@@ -128,19 +130,16 @@ public class TrophyDebugWindow : IZeepGUIDrawer
 		}
 	}
 
-	private static void DrawCheck(ImGui gui, TrophyCheck check)
+	private void Measure()
 	{
-		ImRect row = UiMetrics.Row(gui, 1f);
-		Color32 color = check.Met ? Color.Style.Status.Positive : Color.Style.Status.Bad;
+		if (Time.unscaledTime - _measuredAt < _measureSeconds)
+		{
+			return;
+		}
 
-		UiIcons.Draw(gui, UiWidgets.Cell(row, _columns, 0), check.Met ? UiIcon.Check : UiIcon.Cross, color);
-		DrawFitted(gui, check.Label, Color.Style.Text.Default, UiWidgets.Cell(row, _columns, 1));
-		DrawFitted(gui, check.Value, color, UiWidgets.Cell(row, _columns, 2));
-		DrawFitted(gui, check.Needed, Color.Style.Text.Muted, UiWidgets.Cell(row, _columns, 3));
-	}
+		AthCtx ctx = Plugin.Instance.Services.RunOverlay.ActiveRun?.Ctx;
 
-	private static void DrawFitted(ImGui gui, string text, Color32 color, ImRect rect)
-	{
-		UiText.Draw(gui, text, color, rect, UiText.Fit(gui, text, gui.Style.Layout.TextSize, rect.W), 0f);
+		_measuredAt = Time.unscaledTime;
+		_checks = ctx?.CurrentLevel == null ? [] : TrophyChecks.Of(Developer.DebuggedTrophy, ctx);
 	}
 }

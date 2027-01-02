@@ -6,8 +6,7 @@ namespace AuthorTimeHunting.Trophies;
 /// <summary>One trophy of a finished run, already written out: a title, the number, what it means, and where.</summary>
 public class RunAward
 {
-	public RunAward(TrophyKind kind, string value, string caption, string detail, IReadOnlyList<string> levelUids,
-		Color32 colour)
+	public RunAward(TrophyKind kind, string value, string caption, string detail, IReadOnlyList<string> levelUids, Color32 colour)
 	{
 		Kind = kind;
 		Value = value;

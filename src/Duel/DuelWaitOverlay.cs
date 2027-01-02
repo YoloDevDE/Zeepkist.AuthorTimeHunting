@@ -104,96 +104,9 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		}
 	}
 
-	private void Unfold(bool clicked)
+	private static void DrawLine(ImGui gui, ImRect row, string text, Color32 color)
 	{
-		if (!clicked)
-		{
-			return;
-		}
-
-		_folded = false;
-		Plugin.Instance.Services.PauseMenu.Close();
-	}
-
-	/// <summary>Escape stays here instead of going back to the host, and puts the wait away without leaving the duel.</summary>
-	private void StepBack(DuelWaitView view)
-	{
-		if (view.GoesBack)
-		{
-			Act(duel.StayAway);
-			return;
-		}
-
-		Act(() => _folded = true);
-	}
-
-	/// <summary>The way back to the host leaves the last finish in sight.</summary>
-	private void Draw(ImGui gui, DuelWaitView view)
-	{
-		if (view.GoesBack)
-		{
-			_screen.Draw(gui, Color.clear, screen => DrawReturn(gui, screen, view.Rival));
-			return;
-		}
-
-		_screen.Draw(gui, Color.Style.Surface.Shade, screen => DrawPanel(gui, screen, view));
-	}
-
-	/// <summary>"Going back to Akane's Lobby" in the middle of the screen, with the name in its chat color.</summary>
-	private void DrawReturn(ImGui gui, ImRect screen, DuelEntry host)
-	{
-		float row = gui.GetRowHeight();
-		float margin = UiMetrics.Margin(gui);
-		float size = gui.Style.Layout.TextSize * _titleRows;
-		float space = size * _wordSpace;
-		float text = UiText.Width(gui, _goingBack, size) + space + UiText.Width(gui, host.Name, size)
-		             + UiText.Width(gui, _lobbyOf, size);
-		float pad = margin * _padding;
-		float height = row * (_titleRows + _gapRows + _buttonRows) + pad * 2f;
-		ImRect panel = new(screen.Center.x - text * 0.5f - pad, screen.Center.y - height * 0.5f, text + pad * 2f, height);
-		UiColumn column = new(panel.WithPadding(pad), row);
-		ImRect line = column.Row(_titleRows);
-
-		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, margin * 0.5f);
-
-		float x = UiText.Run(gui, _goingBack, Color.Style.Text.Strong, line, line.X, size) + space;
-
-		x = UiText.Run(gui, host.Name, host.NameColor, line, x, size);
-		UiText.Run(gui, _lobbyOf, Color.Style.Text.Strong, line, x, size);
-		column.Space(_gapRows);
-
-		if (!UiWidgets.IconButton(gui, column.Row(_buttonRows), UiIcon.Cross, "Stay Here", Color.Style.Action.Skip))
-		{
-			return;
-		}
-
-		Act(duel.StayAway);
-	}
-
-	private void DrawPanel(ImGui gui, ImRect screen, DuelWaitView view)
-	{
-		float margin = UiMetrics.Margin(gui);
-		float row = gui.GetRowHeight();
-		float text = gui.Style.Layout.TextSize;
-		float pad = margin * _padding;
-		float width = UiScreen.Width(screen) * _panelWidth;
-		float rows = _titleRows + _ruleRows + _nameRows + _barRows + _lineRows * _lines + _buttonRows + _gapRows * _gaps;
-		float height = row * rows + pad * 2f;
-		ImRect panel = new(screen.Center.x - width * 0.5f, screen.Center.y - height * 0.5f, width, height);
-		UiColumn column = new(panel.WithPadding(pad), row);
-
-		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, margin * 0.5f);
-		gui.Canvas.RectOutline(panel, Color.Style.Surface.Outline, 1f, margin * 0.5f);
-
-		UiText.Centre(gui, _title, Color.Zeepkist.Medal.AuthorText, column.Row(_titleRows), text * _titleRows);
-		UiScreen.Rule(gui, column.Row(_ruleRows), Color.Zeepkist.Medal.Author);
-		column.Space(_gapRows);
-		DrawRival(gui, column, view);
-		column.Space(_gapRows);
-		DrawLine(gui, column.Row(_lineRows), view.Status, Color.Style.Status.Warning);
-		column.Space(_gapRows);
-		DrawButtons(gui, column.Row(_buttonRows), view);
-		ButtonHints.Draw(gui, screen, null, UiFocus.PadInUse ? null : "Hide");
+		UiText.Centre(gui, text, color, row, UiText.Fit(gui, text, gui.Style.Layout.TextSize, row.W));
 	}
 
 	/// <summary>The opponent's name and medals over a bar, and what they do right now.</summary>
@@ -225,17 +138,40 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		gui.Canvas.Rect(new ImRect(bar.X, bar.Y, Mathf.Max(bar.H, bar.W * share), bar.H), color, bar.H * 0.5f);
 	}
 
-	private static void DrawLine(ImGui gui, ImRect row, string text, Color32 color)
+	private void Act(Action action)
 	{
-		UiText.Centre(gui, text, color, row, UiText.Fit(gui, text, gui.Style.Layout.TextSize, row.W));
+		if (Preview != null)
+		{
+			Preview = null;
+			return;
+		}
+
+		action();
+	}
+
+	/// <summary>The way back to the host leaves the last finish in sight.</summary>
+	private void Draw(ImGui gui, DuelWaitView view)
+	{
+		if (view.GoesBack)
+		{
+			_screen.Draw(gui, Color.clear, screen => DrawReturn(gui, screen, view.Rival));
+			return;
+		}
+
+		_screen.Draw(gui, Color.Style.Surface.Shade, screen => DrawPanel(gui, screen, view));
 	}
 
 	private void DrawButtons(ImGui gui, ImRect row, DuelWaitView view)
 	{
 		ImRect leave = view.CanSpectate ? UiWidgets.Column(gui, row, 0, 2) : row;
 
-		if (view.CanSpectate && UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Eye, "Spectate",
-			    Color.Style.Action.Resume))
+		if (view.CanSpectate && UiWidgets.IconButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 1, 2),
+			    UiIcon.Eye,
+			    "Spectate",
+			    Color.Style.Action.Resume
+		    ))
 		{
 			Act(duel.Spectate);
 			return;
@@ -247,13 +183,74 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 			return;
 		}
 
-		if (!UiHold.Button(gui, leave, "Hold Leave Duel to go without the recap of you both",
-			    () => UiWidgets.IconButton(gui, leave, UiIcon.Exit, "Leave Duel", Color.Style.Action.Stop)))
+		if (!UiHold.Button(
+			    gui,
+			    leave,
+			    "Hold Leave Duel to go without the recap of you both",
+			    () => UiWidgets.IconButton(gui, leave, UiIcon.Exit, "Leave Duel", Color.Style.Action.Stop)
+		    ))
 		{
 			return;
 		}
 
 		Act(duel.LeaveWait);
+	}
+
+	private void DrawPanel(ImGui gui, ImRect screen, DuelWaitView view)
+	{
+		float margin = UiMetrics.Margin(gui);
+		float row = gui.GetRowHeight();
+		float text = gui.Style.Layout.TextSize;
+		float pad = margin * _padding;
+		float width = UiScreen.Width(screen) * _panelWidth;
+		float rows = _titleRows + _ruleRows + _nameRows + _barRows + _lineRows * _lines + _buttonRows + _gapRows * _gaps;
+		float height = row * rows + pad * 2f;
+		ImRect panel = new(screen.Center.x - width * 0.5f, screen.Center.y - height * 0.5f, width, height);
+		UiColumn column = new(panel.WithPadding(pad), row);
+
+		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, margin * 0.5f);
+		gui.Canvas.RectOutline(panel, Color.Style.Surface.Outline, 1f, margin * 0.5f);
+
+		UiText.Centre(gui, _title, Color.Zeepkist.Medal.AuthorText, column.Row(_titleRows), text * _titleRows);
+		UiScreen.Rule(gui, column.Row(_ruleRows), Color.Zeepkist.Medal.Author);
+		column.Space(_gapRows);
+		DrawRival(gui, column, view);
+		column.Space(_gapRows);
+		DrawLine(gui, column.Row(_lineRows), view.Status, Color.Style.Status.Warning);
+		column.Space(_gapRows);
+		DrawButtons(gui, column.Row(_buttonRows), view);
+		ButtonHints.Draw(gui, screen, null, UiFocus.PadInUse ? null : "Hide");
+	}
+
+	/// <summary>"Going back to Akane's Lobby" in the middle of the screen, with the name in its chat color.</summary>
+	private void DrawReturn(ImGui gui, ImRect screen, DuelEntry host)
+	{
+		float row = gui.GetRowHeight();
+		float margin = UiMetrics.Margin(gui);
+		float size = gui.Style.Layout.TextSize * _titleRows;
+		float space = size * _wordSpace;
+		float text = UiText.Width(gui, _goingBack, size) + space + UiText.Width(gui, host.Name, size) +
+		             UiText.Width(gui, _lobbyOf, size);
+		float pad = margin * _padding;
+		float height = row * (_titleRows + _gapRows + _buttonRows) + pad * 2f;
+		ImRect panel = new(screen.Center.x - text * 0.5f - pad, screen.Center.y - height * 0.5f, text + pad * 2f, height);
+		UiColumn column = new(panel.WithPadding(pad), row);
+		ImRect line = column.Row(_titleRows);
+
+		gui.Canvas.Rect(panel, Color.Style.Surface.Panel, margin * 0.5f);
+
+		float x = UiText.Run(gui, _goingBack, Color.Style.Text.Strong, line, line.X, size) + space;
+
+		x = UiText.Run(gui, host.Name, host.NameColor, line, x, size);
+		UiText.Run(gui, _lobbyOf, Color.Style.Text.Strong, line, x, size);
+		column.Space(_gapRows);
+
+		if (!UiWidgets.IconButton(gui, column.Row(_buttonRows), UiIcon.Cross, "Stay Here", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		Act(duel.StayAway);
 	}
 
 	private void DrawSkip(ImGui gui, ImRect rect)
@@ -266,14 +263,26 @@ public class DuelWaitOverlay(DuelService duel) : IZeepGUIDrawer
 		Act(duel.SkipWait);
 	}
 
-	private void Act(Action action)
+	/// <summary>Escape stays here instead of going back to the host, and puts the wait away without leaving the duel.</summary>
+	private void StepBack(DuelWaitView view)
 	{
-		if (Preview != null)
+		if (view.GoesBack)
 		{
-			Preview = null;
+			Act(duel.StayAway);
 			return;
 		}
 
-		action();
+		Act(() => _folded = true);
+	}
+
+	private void Unfold(bool clicked)
+	{
+		if (!clicked)
+		{
+			return;
+		}
+
+		_folded = false;
+		Plugin.Instance.Services.PauseMenu.Close();
 	}
 }

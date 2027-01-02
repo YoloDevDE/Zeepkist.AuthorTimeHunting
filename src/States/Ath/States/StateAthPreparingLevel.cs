@@ -7,8 +7,7 @@ namespace AuthorTimeHunting.States.Ath.States;
 ///     and - if it turns out to be broken or one the run has already played - swapping it for
 ///     another and waiting again. The phase ends when a level the run accepts is on screen.
 /// </summary>
-public class StateAthPreparingLevel(AthController controller)
-	: StateAthPhase(controller, new AthPreparingController(controller))
+public class StateAthPreparingLevel(AthController controller) : StateAthPhase(controller, new AthPreparingController(controller))
 {
 	protected override StateBase NextState()
 	{

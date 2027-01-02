@@ -7,5 +7,5 @@ public enum MedalLabelMode
 	IconAndAbbreviation,
 	Icon,
 	Abbreviation,
-	Name
+	Name,
 }

@@ -42,15 +42,9 @@ public class DuelProgress(DuelService duel) : HudBlock("ATH Duel Progress", HudT
 		{
 			ModServices services = Plugin.Instance.Services;
 
-			return !duel.ShowsScores && services.AdjustUi.Visible
-			                         && (services.HudPanel.Edits(HudTarget.DuelProgress)
-			                             || services.AnimationTest.Deck.ShowsDuelProgress);
+			return !duel.ShowsScores && services.AdjustUi.Visible && (services.HudPanel.Edits(HudTarget.DuelProgress) ||
+			                                                          services.AnimationTest.Deck.ShowsDuelProgress);
 		}
-	}
-
-	public override bool Shows(RunHudView view)
-	{
-		return Plugin.Instance.MyConfig.ShowDuelProgress.Value && (duel.ShowsScores || Samples);
 	}
 
 	public override void Rest()
@@ -58,9 +52,9 @@ public class DuelProgress(DuelService duel) : HudBlock("ATH Duel Progress", HudT
 		_lives.Forget();
 	}
 
-	protected override float RowsWidth(ImGui gui)
+	public override bool Shows(RunHudView view)
 	{
-		return ScreenShare(gui, Window, _widthFraction, _minWidth, _maxWidth) - Pad(gui) * 2f;
+		return Plugin.Instance.MyConfig.ShowDuelProgress.Value && (duel.ShowsScores || Samples);
 	}
 
 	/// <summary>A lost life floods all of it, under the rows.</summary>
@@ -85,6 +79,16 @@ public class DuelProgress(DuelService duel) : HudBlock("ATH Duel Progress", HudT
 		}
 
 		DuelRows.Draw(gui, _entries, rules, budget);
+	}
+
+	protected override float RowsWidth(ImGui gui)
+	{
+		return ScreenShare(gui, Window, _widthFraction, _minWidth, _maxWidth) - Pad(gui) * 2f;
+	}
+
+	private static string PlayerName()
+	{
+		return ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You";
 	}
 
 	private static void Rank(List<DuelEntry> entries)
@@ -119,12 +123,7 @@ public class DuelProgress(DuelService duel) : HudBlock("ATH Duel Progress", HudT
 	{
 		return new DuelEntry(rival.Name, rival.Color, rival.Score, false, rival.Gone)
 		{
-			IsHost = !duel.IsOpener && rival == duel.Opponent
+			IsHost = !duel.IsOpener && rival == duel.Opponent,
 		};
-	}
-
-	private static string PlayerName()
-	{
-		return ZeepkistNetwork.LocalPlayer?.GetTaggedUsername() ?? "You";
 	}
 }

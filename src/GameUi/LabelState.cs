@@ -6,8 +6,16 @@ namespace AuthorTimeHunting.GameUi;
 /// <summary>What a label looked like before ATH took it over.</summary>
 public readonly struct LabelState
 {
-	public LabelState(TextOverflowModes overflow, bool autoSizing, float fontSize, bool wordWrapping,
-		TMP_SpriteAsset spriteAsset, TextAlignmentOptions alignment, Vector3 scale, Vector3 position)
+	public LabelState(
+		TextOverflowModes overflow,
+		bool autoSizing,
+		float fontSize,
+		bool wordWrapping,
+		TMP_SpriteAsset spriteAsset,
+		TextAlignmentOptions alignment,
+		Vector3 scale,
+		Vector3 position
+	)
 	{
 		Overflow = overflow;
 		AutoSizing = autoSizing;

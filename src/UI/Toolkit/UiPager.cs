@@ -23,12 +23,6 @@ public class UiPager
 	/// <summary>How many rows of the list come before the page.</summary>
 	public int First => _page * _perPage;
 
-	/// <summary>Turns to the page the row stands on.</summary>
-	public void Show(int row)
-	{
-		_page = Math.Max(0, row) / _perPage;
-	}
-
 	/// <summary>Previous and Next with the page between them, only when <paramref name="count" /> rows need more than one page.</summary>
 	public void Draw(ImGui gui, int count)
 	{
@@ -45,19 +39,42 @@ public class UiPager
 
 		ImRect row = UiMetrics.ButtonRow(gui);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, _columns), UiIcon.Back, "Previous",
-			    Color.Style.Action.Restart, _page > 0))
+		if (UiWidgets.IconButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 0, _columns),
+			    UiIcon.Back,
+			    "Previous",
+			    Color.Style.Action.Restart,
+			    _page > 0
+		    ))
 		{
 			_page--;
 		}
 
-		UiText.Centre(gui, $"Page {_page + 1} of {pages}", Color.Style.Text.Muted,
-			UiWidgets.Column(gui, row, 1, _columns), gui.Style.Layout.TextSize);
+		UiText.Centre(
+			gui,
+			$"Page {_page + 1} of {pages}",
+			Color.Style.Text.Muted,
+			UiWidgets.Column(gui, row, 1, _columns),
+			gui.Style.Layout.TextSize
+		);
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 2, _columns), UiIcon.Skip, "Next",
-			    Color.Style.Action.Restart, _page < pages - 1))
+		if (UiWidgets.IconButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 2, _columns),
+			    UiIcon.Skip,
+			    "Next",
+			    Color.Style.Action.Restart,
+			    _page < pages - 1
+		    ))
 		{
 			_page++;
 		}
+	}
+
+	/// <summary>Turns to the page the row stands on.</summary>
+	public void Show(int row)
+	{
+		_page = Math.Max(0, row) / _perPage;
 	}
 }

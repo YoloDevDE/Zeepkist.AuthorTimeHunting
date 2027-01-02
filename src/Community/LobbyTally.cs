@@ -21,6 +21,17 @@ public class LobbyTally
 
 	public IReadOnlyCollection<LobbyRow> Players => _players.Values;
 
+	public int FinishesOf(ulong steamId)
+	{
+		return _finishes.TryGetValue(steamId, out int finishes) ? finishes : 0;
+	}
+
+	/// <summary>Who took the level first, or null when nobody did.</summary>
+	public LobbyRow FirstOn(Level level)
+	{
+		return _firsts.Find(counted => ReferenceEquals(counted.Level, level)).First;
+	}
+
 	/// <summary>Takes in the lobby at the end of a level. A level counted already only brings who has joined since.</summary>
 	public void Note(Level level, IReadOnlyList<LobbyRow> lobby)
 	{
@@ -40,16 +51,5 @@ public class LobbyTally
 		{
 			_finishes[player.SteamId] = FinishesOf(player.SteamId) + player.Finishes;
 		}
-	}
-
-	/// <summary>Who took the level first, or null when nobody did.</summary>
-	public LobbyRow FirstOn(Level level)
-	{
-		return _firsts.Find(counted => ReferenceEquals(counted.Level, level)).First;
-	}
-
-	public int FinishesOf(ulong steamId)
-	{
-		return _finishes.TryGetValue(steamId, out int finishes) ? finishes : 0;
 	}
 }

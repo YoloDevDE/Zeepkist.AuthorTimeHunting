@@ -9,5 +9,5 @@ public enum DuelResult
 
 	Lost,
 
-	Draw
+	Draw,
 }

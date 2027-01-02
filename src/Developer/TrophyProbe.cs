@@ -36,6 +36,12 @@ public class TrophyProbe
 
 	public int MostPlayers => Ctx.Levels.Select(level => level.LobbySize).DefaultIfEmpty(0).Max();
 
+	/// <summary>One level or more has it.</summary>
+	public static TrophyCheck Any(string label, IReadOnlyCollection<Level> levels)
+	{
+		return AtLeast(label, levels.Count, 1, "");
+	}
+
 	public static TrophyCheck AtLeast(string label, double value, double needed, string unit)
 	{
 		return new TrophyCheck(label, Number(value) + unit, $">= {Number(needed)}{unit}", value >= needed);
@@ -46,21 +52,15 @@ public class TrophyProbe
 		return new TrophyCheck(label, Number(value) + unit, $"<= {Number(needed)}{unit}", value <= needed);
 	}
 
-	/// <summary>One level or more has it.</summary>
-	public static TrophyCheck Any(string label, IReadOnlyCollection<Level> levels)
+	/// <summary>The size of the biggest group the levels make by <paramref name="key" />, like their author.</summary>
+	public static int Biggest(IEnumerable<Level> levels, Func<Level, string> key)
 	{
-		return AtLeast(label, levels.Count, 1, "");
+		return levels.GroupBy(key).Select(group => group.Count()).DefaultIfEmpty(0).Max();
 	}
 
 	public static TrophyCheck Is(string label, bool met)
 	{
 		return new TrophyCheck(label, met ? "yes" : "no", "yes", met);
-	}
-
-	/// <summary>The size of the biggest group the levels make by <paramref name="key" />, like their author.</summary>
-	public static int Biggest(IEnumerable<Level> levels, Func<Level, string> key)
-	{
-		return levels.GroupBy(key).Select(group => group.Count()).DefaultIfEmpty(0).Max();
 	}
 
 	private static string Number(double value)

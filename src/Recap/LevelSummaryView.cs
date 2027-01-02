@@ -116,49 +116,6 @@ public class LevelSummaryView
 
 	public double GainedHereMs => Status == LevelStatus.Broken ? 0d : Math.Max(0d, TimeChangeMs);
 
-	/// <summary>
-	///     A player's level in a Community Medal Hunt: their own level, under the team's medals, golds and penalties
-	///     and the hunt's clock as its server message has them, and the counts from before the level:
-	///     <paramref name="gainedBefore" /> is null where the host does not say what time gains gave. Without a message, the player's
-	///     own run.
-	/// </summary>
-	public static LevelSummaryView FromCommunity(AthCtx ctx, CommunityMessage message, TimeSpan clock,
-		int penaltiesBefore, int freeSkipsBefore, double? gainedBefore)
-	{
-		LevelSummaryView view = From(ctx, message?.RuleCode);
-
-		if (view == null || message == null)
-		{
-			return view;
-		}
-
-		bool penalized = ctx.CurrentLevel.LobbySkip == LevelStatus.Failed;
-
-		view.AuthorMedals = message.TeamScore;
-		view.AuthorMedalsBefore = message.TeamScore - (ctx.CurrentLevel.TakenByTeam ? 1 : 0);
-		view.GoldMedals = message.Golds;
-		view.GoldMedalsBefore = message.Golds;
-		view.Penalties = penaltiesBefore + (penalized ? 1 : 0);
-		view.PenaltiesBefore = penaltiesBefore;
-		view.FreeSkips = ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
-		view.FreeSkipsBefore = freeSkipsBefore;
-		view.AllFreeSkips = ctx.Settings.FreeSkips;
-		view.TimeLeftMs = clock.TotalMilliseconds;
-		view.TimeChangeMs = penalized ? -ctx.PenaltyOf(ctx.CurrentLevel) : 0d;
-		view.CountTeamTime(message, penalized && message.Penalties == penaltiesBefore);
-		view.TimeChangeMs += view.Status == LevelStatus.Broken ? 0d : view.TimeGainedMs - gainedBefore ?? 0d;
-
-		return view;
-	}
-
-	/// <summary>The same summary with the lobby in front, unless the player is alone in it.</summary>
-	public LevelSummaryView WithLobby(LobbyLevelView lobby)
-	{
-		Lobby = lobby.Rows.Count > 1 ? lobby : null;
-
-		return this;
-	}
-
 	public static LevelSummaryView From(AthCtx ctx, string ruleCode)
 	{
 		Level level = ctx?.CurrentLevel;
@@ -201,7 +158,7 @@ public class LevelSummaryView
 			TimeLeftMs = ctx.GetClockTime().TotalMilliseconds,
 			TimeChangeMs = ctx.GetTimeChange(level),
 			TimeLostMs = ctx.Settings.SkipsCost ? ctx.GetAccumulatedPenaltyTime() : null,
-			TimeGainedMs = ctx.Settings.Timed && ctx.Settings.TargetBonusMs > 0 ? ctx.GetAccumulatedTimeBonus() : null
+			TimeGainedMs = ctx.Settings.Timed && ctx.Settings.TargetBonusMs > 0 ? ctx.GetAccumulatedTimeBonus() : null,
 		};
 
 		if (level.PersonalBestTime < 0)
@@ -222,6 +179,47 @@ public class LevelSummaryView
 		view.TargetDeltaLabel = ctx.LevelRules.GoalName + (beaten ? " beaten by" : " missed by");
 		view.TargetDelta = TimeFormatter.FormatDelta(delta);
 		view.TargetDeltaColour = beaten ? Color.Style.Split.Good : Color.Style.Split.Bad;
+
+		return view;
+	}
+
+	/// <summary>
+	///     A player's level in a Community Medal Hunt: their own level, under the team's medals, golds and penalties
+	///     and the hunt's clock as its server message has them, and the counts from before the level:
+	///     <paramref name="gainedBefore" /> is null where the host does not say what time gains gave. Without a message, the player's
+	///     own run.
+	/// </summary>
+	public static LevelSummaryView FromCommunity(
+		AthCtx ctx,
+		CommunityMessage message,
+		TimeSpan clock,
+		int penaltiesBefore,
+		int freeSkipsBefore,
+		double? gainedBefore
+	)
+	{
+		LevelSummaryView view = From(ctx, message?.RuleCode);
+
+		if (view == null || message == null)
+		{
+			return view;
+		}
+
+		bool penalized = ctx.CurrentLevel.LobbySkip == LevelStatus.Failed;
+
+		view.AuthorMedals = message.TeamScore;
+		view.AuthorMedalsBefore = message.TeamScore - (ctx.CurrentLevel.TakenByTeam ? 1 : 0);
+		view.GoldMedals = message.Golds;
+		view.GoldMedalsBefore = message.Golds;
+		view.Penalties = penaltiesBefore + (penalized ? 1 : 0);
+		view.PenaltiesBefore = penaltiesBefore;
+		view.FreeSkips = ctx.Settings.FreeSkips > 0 ? message.FreeSkips : null;
+		view.FreeSkipsBefore = freeSkipsBefore;
+		view.AllFreeSkips = ctx.Settings.FreeSkips;
+		view.TimeLeftMs = clock.TotalMilliseconds;
+		view.TimeChangeMs = penalized ? -ctx.PenaltyOf(ctx.CurrentLevel) : 0d;
+		view.CountTeamTime(message, penalized && message.Penalties == penaltiesBefore);
+		view.TimeChangeMs += view.Status == LevelStatus.Broken ? 0d : view.TimeGainedMs - gainedBefore ?? 0d;
 
 		return view;
 	}
@@ -248,7 +246,7 @@ public class LevelSummaryView
 			SkipMedal = report.SkipMedal,
 			Attempts = row.Attempts,
 			Crashes = row.Crashes,
-			TimeHere = row.Duration
+			TimeHere = row.Duration,
 		};
 
 		if (row.PersonalBest == null)
@@ -272,43 +270,12 @@ public class LevelSummaryView
 		return message.Progress?.ClockChangeMs + message.LostMs;
 	}
 
-	/// <summary>
-	///     The team's time lost and gained in place of the player's own. While the message is <paramref name="behind" />,
-	///     this level's penalty is not in it yet. A host whose ATH does not send them leaves both out.
-	/// </summary>
-	private void CountTeamTime(CommunityMessage message, bool behind)
+	/// <summary>The same summary with the lobby in front, unless the player is alone in it.</summary>
+	public LevelSummaryView WithLobby(LobbyLevelView lobby)
 	{
-		double? lost = message.LostMs;
+		Lobby = lobby.Rows.Count > 1 ? lobby : null;
 
-		TimeGainedMs = TimeGainedMs == null ? null : GainedBy(message);
-		TimeLostMs = TimeLostMs == null ? null : lost + (behind ? LostHereMs : 0d);
-	}
-
-	/// <summary>How a stored level ended, from the word the history keeps for it.</summary>
-	private static LevelStatus StatusOf(string status)
-	{
-		return status switch
-		{
-			"Completed" => LevelStatus.Target,
-			"Gold-Skipped" or "Incomplete" => LevelStatus.Second,
-			"Free-Skipped" => LevelStatus.Free,
-			"Broken" or "Autobroken" => LevelStatus.Broken,
-			"Failed" => LevelStatus.Failed,
-			_ => LevelStatus.Unknown
-		};
-	}
-
-	private static string VerdictOf(string status)
-	{
-		return StatusOf(status) switch
-		{
-			LevelStatus.Target => "SUCCESS",
-			LevelStatus.Second => "CONSOLATION SKIP",
-			LevelStatus.Free => "FREE SKIP",
-			LevelStatus.Failed => "FAILED",
-			LevelStatus.Broken => status.ToUpperInvariant(),
-			_ => null
-		};
+		return this;
 	}
 
 	private static LevelRow[] NewestFirst(IReadOnlyList<Level> levels, HuntMedal skipMedal)
@@ -327,5 +294,44 @@ public class LevelSummaryView
 		}
 
 		return rows;
+	}
+
+	/// <summary>How a stored level ended, from the word the history keeps for it.</summary>
+	private static LevelStatus StatusOf(string status)
+	{
+		return status switch
+		{
+			"Completed" => LevelStatus.Target,
+			"Gold-Skipped" or "Incomplete" => LevelStatus.Second,
+			"Free-Skipped" => LevelStatus.Free,
+			"Broken" or "Autobroken" => LevelStatus.Broken,
+			"Failed" => LevelStatus.Failed,
+			_ => LevelStatus.Unknown,
+		};
+	}
+
+	private static string VerdictOf(string status)
+	{
+		return StatusOf(status) switch
+		{
+			LevelStatus.Target => "SUCCESS",
+			LevelStatus.Second => "CONSOLATION SKIP",
+			LevelStatus.Free => "FREE SKIP",
+			LevelStatus.Failed => "FAILED",
+			LevelStatus.Broken => status.ToUpperInvariant(),
+			_ => null,
+		};
+	}
+
+	/// <summary>
+	///     The team's time lost and gained in place of the player's own. While the message is <paramref name="behind" />,
+	///     this level's penalty is not in it yet. A host whose ATH does not send them leaves both out.
+	/// </summary>
+	private void CountTeamTime(CommunityMessage message, bool behind)
+	{
+		double? lost = message.LostMs;
+
+		TimeGainedMs = TimeGainedMs == null ? null : GainedBy(message);
+		TimeLostMs = TimeLostMs == null ? null : lost + (behind ? LostHereMs : 0d);
 	}
 }

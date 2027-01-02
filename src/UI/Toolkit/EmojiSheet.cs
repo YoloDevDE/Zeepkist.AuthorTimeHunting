@@ -55,35 +55,6 @@ public class EmojiSheet
 		return sprite;
 	}
 
-	private Sprite Cut(string glyphName)
-	{
-		TMP_SpriteAsset asset = Asset();
-
-		if (asset == null || asset.spriteSheet == null)
-		{
-			return null;
-		}
-
-		TMP_SpriteCharacter character =
-			asset.spriteCharacterTable.FirstOrDefault(candidate => candidate.name == glyphName);
-
-		if (character?.glyph == null)
-		{
-			Logger.LogWarning($"EmojiSheet: '{_name}' has no glyph called '{glyphName}'.");
-
-			return null;
-		}
-
-		GlyphRect area = character.glyph.glyphRect;
-		Rect rect = new(area.x, area.y, area.width, area.height);
-
-		Sprite sprite = Sprite.Create((Texture2D)asset.spriteSheet, rect, new Vector2(0.5f, 0.5f));
-
-		sprite.hideFlags = HideFlags.HideAndDontSave;
-
-		return sprite;
-	}
-
 	/// <summary>The sheet, looked for at most every <see cref="_searchSeconds" /> while it is not loaded.</summary>
 	private TMP_SpriteAsset Asset()
 	{
@@ -103,6 +74,34 @@ public class EmojiSheet
 		Report();
 
 		return _asset;
+	}
+
+	private Sprite Cut(string glyphName)
+	{
+		TMP_SpriteAsset asset = Asset();
+
+		if (asset == null || asset.spriteSheet == null)
+		{
+			return null;
+		}
+
+		TMP_SpriteCharacter character = asset.spriteCharacterTable.FirstOrDefault(candidate => candidate.name == glyphName);
+
+		if (character?.glyph == null)
+		{
+			Logger.LogWarning($"EmojiSheet: '{_name}' has no glyph called '{glyphName}'.");
+
+			return null;
+		}
+
+		GlyphRect area = character.glyph.glyphRect;
+		Rect rect = new(area.x, area.y, area.width, area.height);
+
+		Sprite sprite = Sprite.Create((Texture2D)asset.spriteSheet, rect, new Vector2(0.5f, 0.5f));
+
+		sprite.hideFlags = HideFlags.HideAndDontSave;
+
+		return sprite;
 	}
 
 	/// <summary>

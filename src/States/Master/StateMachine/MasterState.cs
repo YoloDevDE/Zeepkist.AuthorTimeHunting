@@ -15,38 +15,34 @@ public abstract class MasterState : StateBase
 {
 	private const float _timedOutSeconds = 6f;
 
-	protected MasterState(AthMasterController controller) : base(controller)
+	protected MasterState(AthMasterController controller)
+		: base(controller)
 	{
 		AthMaster = controller;
 	}
 
 	public AthMasterController AthMaster { get; }
 
-	public virtual void OnLocationChanged()
+	/// <summary>Without a hunt, Adjust UI opens a private lobby of its own, the way a start does.</summary>
+	public virtual void OnAdjustUiRequested()
 	{
-		AthMaster.FollowGame();
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.AdjustUi));
 	}
 
-	/// <summary>
-	///     Every start builds the hunt its own lobby, even for a player already hosting one - a lobby ATH opened
-	///     itself is the only one it knows the state of. A run left behind is resumed or stopped first.
-	/// </summary>
-	public virtual void OnStartRequested()
+	/// <summary>The player chose a new lobby over the one they are in but do not host. Only that lobby asks.</summary>
+	public virtual void OnCommunityLobbyRequested()
 	{
-		if (HeldByUnfinishedRun())
-		{
-			return;
-		}
-
-		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
-
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
 	}
 
-	/// <summary>A duel starts from the lobby its players met in. Anywhere else its hunt cannot start.</summary>
-	public virtual void OnDuelStartRequested()
+	/// <summary>Outside a lobby, a Community Medal Hunt opens a public lobby of its own.</summary>
+	public virtual void OnCommunityStartRequested()
 	{
-		AthMaster.Services.Duel.DropStart();
+		OpenCommunityLobby();
+	}
+
+	/// <summary>The player became the host of a lobby with a hunt in it. Only the state of such a lobby runs it on.</summary>
+	public virtual void OnCommunityTakeOverRequested()
+	{
 	}
 
 	/// <summary>Opens a private lobby without a hunt, for a duel's players to meet in.</summary>
@@ -60,16 +56,32 @@ public abstract class MasterState : StateBase
 	{
 	}
 
+	/// <summary>The player's part in the duel is over, so they can leave wherever they are to watch the opponent.</summary>
+	public virtual void OnDuelSpectateRequested()
+	{
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.DuelSpectate));
+	}
+
+	/// <summary>A duel starts from the lobby its players met in. Anywhere else its hunt cannot start.</summary>
+	public virtual void OnDuelStartRequested()
+	{
+		AthMaster.Services.Duel.DropStart();
+	}
+
+	public virtual void OnLocationChanged()
+	{
+		AthMaster.FollowGame();
+	}
+
 	/// <summary>Only asked for outside a lobby, where nothing keeps the player.</summary>
 	public virtual void OnReconnectRequested()
 	{
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.Reconnect));
 	}
 
-	/// <summary>The player's part in the duel is over, so they can leave wherever they are to watch the opponent.</summary>
-	public virtual void OnDuelSpectateRequested()
+	public virtual void OnRestartRequested()
 	{
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.DuelSpectate));
+		OnStartRequested();
 	}
 
 	/// <summary>A resume opens a lobby of its own the same way a start does, for the run left behind.</summary>
@@ -98,45 +110,34 @@ public abstract class MasterState : StateBase
 		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, saved, LobbyPurpose.Hunt));
 	}
 
-	/// <summary>Outside a lobby, a Community Medal Hunt opens a public lobby of its own.</summary>
-	public virtual void OnCommunityStartRequested()
+	/// <summary>ATH is turned off or the game closes, with whatever runs still running.</summary>
+	public virtual void OnShutdown()
 	{
-		OpenCommunityLobby();
-	}
-
-	/// <summary>The player chose a new lobby over the one they are in but do not host. Only that lobby asks.</summary>
-	public virtual void OnCommunityLobbyRequested()
-	{
-	}
-
-	/// <summary>The player became the host of a lobby with a hunt in it. Only the state of such a lobby runs it on.</summary>
-	public virtual void OnCommunityTakeOverRequested()
-	{
-	}
-
-	public virtual void OnRestartRequested()
-	{
-		OnStartRequested();
-	}
-
-	public virtual void OnStopRequested()
-	{
-		FrogNotification.Warn("ATH is not running");
 	}
 
 	public virtual void OnSkipBrokenRequested()
 	{
 	}
 
-	/// <summary>Without a hunt, Adjust UI opens a private lobby of its own, the way a start does.</summary>
-	public virtual void OnAdjustUiRequested()
+	/// <summary>
+	///     Every start builds the hunt its own lobby, even for a player already hosting one - a lobby ATH opened
+	///     itself is the only one it knows the state of. A run left behind is resumed or stopped first.
+	/// </summary>
+	public virtual void OnStartRequested()
 	{
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.AdjustUi));
+		if (HeldByUnfinishedRun())
+		{
+			return;
+		}
+
+		Gamemode gamemode = AthMaster.Services.Gamemodes.ForRun();
+
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
 	}
 
-	/// <summary>ATH is turned off or the game closes, with whatever runs still running.</summary>
-	public virtual void OnShutdown()
+	public virtual void OnStopRequested()
 	{
+		FrogNotification.Warn("ATH is not running");
 	}
 
 	/// <summary>A run left behind in overtime is over: it goes into the history. False when there is none.</summary>

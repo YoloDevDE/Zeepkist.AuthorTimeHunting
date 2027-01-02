@@ -43,33 +43,6 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 		_cts = null;
 	}
 
-	private async Task WaitForLevel(CancellationToken stopped)
-	{
-		// The Start Window is still up and its watchdog only counts silence. Downloading a
-		// level off the workshop is the longest wait in the whole setup and the only one that
-		// arrives without a step of its own, so it says so before it starts.
-		AthController.Services.Loading.Step("Downloading the level");
-		DownloadRerolls();
-
-		await AthController.Services.WorkshopDownloads.WaitUntilReadyAsync(level);
-		stopped.ThrowIfCancellationRequested();
-		AthController.Services.Duel.ReadyCheck.LevelIsHere();
-
-		bool start = await AthController.Services.Loading.WaitForStartAsync();
-		stopped.ThrowIfCancellationRequested();
-
-		if (!start)
-		{
-			Reroll();
-			return;
-		}
-
-		await SkipToFirstLevel();
-		stopped.ThrowIfCancellationRequested();
-
-		Controller.InvokeFinish();
-	}
-
 	/// <summary>The levels the rerolls left would draw, downloaded with their pictures while the window is read.</summary>
 	private void DownloadRerolls()
 	{
@@ -100,5 +73,32 @@ public class StateAthWaitingForFirstLevel(AthStartingController phase, OnlineZee
 			Logger.LogError($"Failed to skip level: {ex.Message}");
 			FrogNotification.Error("Error while skipping to the first level");
 		}
+	}
+
+	private async Task WaitForLevel(CancellationToken stopped)
+	{
+		// The Start Window is still up and its watchdog only counts silence. Downloading a
+		// level off the workshop is the longest wait in the whole setup and the only one that
+		// arrives without a step of its own, so it says so before it starts.
+		AthController.Services.Loading.Step("Downloading the level");
+		DownloadRerolls();
+
+		await AthController.Services.WorkshopDownloads.WaitUntilReadyAsync(level);
+		stopped.ThrowIfCancellationRequested();
+		AthController.Services.Duel.ReadyCheck.LevelIsHere();
+
+		bool start = await AthController.Services.Loading.WaitForStartAsync();
+		stopped.ThrowIfCancellationRequested();
+
+		if (!start)
+		{
+			Reroll();
+			return;
+		}
+
+		await SkipToFirstLevel();
+		stopped.ThrowIfCancellationRequested();
+
+		Controller.InvokeFinish();
 	}
 }

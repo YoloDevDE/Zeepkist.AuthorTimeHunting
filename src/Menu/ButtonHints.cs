@@ -23,12 +23,6 @@ public static class ButtonHints
 	/// <summary>What stands between two pictures that do the same thing.</summary>
 	private const string _or = "/";
 
-	/// <summary>The room the bar takes at the bottom of the screen, with the margin under it.</summary>
-	public static float Height(ImGui gui)
-	{
-		return gui.GetRowHeight() * _rows + UiMetrics.Margin(gui) * 2f;
-	}
-
 	/// <summary>
 	///     The hints for the screen as it stands: Navigate once there is more than one button, Scroll while the page
 	///     holds more than it shows, every hotkey a widget listens to (see <see cref="UiFocus.Listen" />), Select once
@@ -51,23 +45,6 @@ public static class ButtonHints
 		}
 
 		DrawOverScreen(gui, screen, hints);
-	}
-
-	/// <summary>The bar at the bottom of the screen, also from inside a small window.</summary>
-	private static void DrawOverScreen(ImGui gui, ImRect screen, List<(Texture2D[] Icons, string Word)> hints)
-	{
-		gui.Canvas.PushNoClipRect();
-		gui.Canvas.PushNoRectMask();
-
-		try
-		{
-			DrawBar(gui, screen, hints);
-		}
-		finally
-		{
-			gui.Canvas.PopRectMask();
-			gui.Canvas.PopClipRect();
-		}
 	}
 
 	/// <summary>
@@ -94,65 +71,19 @@ public static class ButtonHints
 		DrawBar(gui, screen, [([icon], "Scroll")]);
 	}
 
-	private static void DrawBar(ImGui gui, ImRect screen, List<(Texture2D[] Icons, string Word)> hints)
+	/// <summary>The room the bar takes at the bottom of the screen, with the margin under it.</summary>
+	public static float Height(ImGui gui)
 	{
-		float size = gui.Style.Layout.TextSize * 0.9f;
-		float margin = UiMetrics.Margin(gui);
-		float height = gui.GetRowHeight() * _rows;
-		float gap = height;
-		float width = hints.Sum(hint => HintWidth(gui, height, hint.Icons.Length, hint.Word, size)) +
-		              gap * (hints.Count - 1);
-		ImRect bar = new(screen.X + (screen.W - width) * 0.5f, screen.Y + margin, width, height);
-		float x = bar.X;
-
-		gui.Canvas.Rect(bar.WithPadding(-margin * 0.5f), Color.Style.Surface.Panel, height * 0.3f);
-
-		foreach ((Texture2D[] icons, string word) in hints)
-		{
-			x = Hint(gui, bar, x, icons, word, size) + gap;
-		}
+		return gui.GetRowHeight() * _rows + UiMetrics.Margin(gui) * 2f;
 	}
 
-	private static List<(Texture2D[] Icons, string Word)> Pad(PromptArt art, bool scrolls, string back, string close)
+	/// <summary>The hotkeys the screen's widgets listen to, each with its buttons or keys.</summary>
+	private static void AddHotkeys(List<(Texture2D[] Icons, string Word)> hints, Func<UiHotkey, Texture2D[]> keys)
 	{
-		List<(Texture2D[] Icons, string Word)> hints = [];
-
-		if (UiFocus.Choices > 1)
+		foreach ((UiHotkey key, string word) in UiFocus.Hotkeys)
 		{
-			hints.Add(([art.LeftStick, art.DpadAll], "Navigate"));
+			hints.Add((keys(key), word));
 		}
-
-		if (scrolls)
-		{
-			hints.Add(([art.RightStick], "Scroll"));
-		}
-
-		AddHotkeys(hints, key => PadKeys(art, key));
-
-		if (UiFocus.Choices > 0)
-		{
-			hints.Add(([art.A], Press()));
-		}
-
-		if (UiFocus.OnValue)
-		{
-			hints.Add(([art.Dpad], "Change"));
-		}
-
-		string cancel = Cancel(back, close);
-
-		if (cancel != null)
-		{
-			hints.Add(([art.B], cancel));
-		}
-
-		return hints;
-	}
-
-	/// <summary>What a press does on the widget under the pointer or the focus.</summary>
-	private static string Press()
-	{
-		return UiHold.Pointed ?? "Select";
 	}
 
 	/// <summary>What B does: it lets go of what A holds before it goes back.</summary>
@@ -166,8 +97,95 @@ public static class ButtonHints
 		return UiFocus.Holding ? "Done" : back ?? close;
 	}
 
-	private static List<(Texture2D[] Icons, string Word)> Keyboard(PromptArt art, bool scrolls, string back,
-		string close)
+	private static void DrawBar(ImGui gui, ImRect screen, List<(Texture2D[] Icons, string Word)> hints)
+	{
+		float size = gui.Style.Layout.TextSize * 0.9f;
+		float margin = UiMetrics.Margin(gui);
+		float height = gui.GetRowHeight() * _rows;
+		float gap = height;
+		float width = hints.Sum(hint => HintWidth(gui, height, hint.Icons.Length, hint.Word, size)) + gap * (hints.Count - 1);
+		ImRect bar = new(screen.X + (screen.W - width) * 0.5f, screen.Y + margin, width, height);
+		float x = bar.X;
+
+		gui.Canvas.Rect(bar.WithPadding(-margin * 0.5f), Color.Style.Surface.Panel, height * 0.3f);
+
+		foreach ((Texture2D[] icons, string word) in hints)
+		{
+			x = Hint(gui, bar, x, icons, word, size) + gap;
+		}
+	}
+
+	/// <summary>Nothing while the picture has not loaded; the word still says it.</summary>
+	private static void DrawIcon(ImGui gui, ImRect rect, Texture2D icon)
+	{
+		if (icon == null)
+		{
+			return;
+		}
+
+		gui.Image(icon, rect);
+	}
+
+	/// <summary>The slash before every picture but the first. Returns where the next picture starts.</summary>
+	private static float DrawOr(ImGui gui, ImRect bar, float x, int index, float width, float size)
+	{
+		if (index == 0)
+		{
+			return x;
+		}
+
+		UiText.Draw(gui, _or, Color.Style.Text.Muted, new ImRect(x, bar.Y, width, bar.H), size, 0.5f);
+
+		return x + width;
+	}
+
+	/// <summary>The bar at the bottom of the screen, also from inside a small window.</summary>
+	private static void DrawOverScreen(ImGui gui, ImRect screen, List<(Texture2D[] Icons, string Word)> hints)
+	{
+		gui.Canvas.PushNoClipRect();
+		gui.Canvas.PushNoRectMask();
+
+		try
+		{
+			DrawBar(gui, screen, hints);
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+			gui.Canvas.PopClipRect();
+		}
+	}
+
+	/// <returns>Where the hint ends on the right.</returns>
+	private static float Hint(ImGui gui, ImRect bar, float x, Texture2D[] icons, string word, float size)
+	{
+		float side = bar.H * _iconScale;
+		float slash = UiText.Width(gui, _or, size);
+		float left = x;
+
+		for (int i = 0; i < icons.Length; i++)
+		{
+			left = DrawOr(gui, bar, left, i, slash, size);
+			DrawIcon(gui, new ImRect(left, bar.Y + (bar.H - side) * 0.5f, side, side), icons[i]);
+			left += side;
+		}
+
+		float wordLeft = left + gui.Style.Layout.InnerSpacing;
+		float wordWidth = UiText.Width(gui, word, size);
+
+		UiText.Draw(gui, word, Color.Style.Text.Default, new ImRect(wordLeft, bar.Y, wordWidth, bar.H), size, 0f);
+
+		return wordLeft + wordWidth;
+	}
+
+	private static float HintWidth(ImGui gui, float height, int icons, string word, float size)
+	{
+		float pictures = height * _iconScale * icons + UiText.Width(gui, _or, size) * (icons - 1);
+
+		return pictures + gui.Style.Layout.InnerSpacing + UiText.Width(gui, word, size);
+	}
+
+	private static List<(Texture2D[] Icons, string Word)> Keyboard(PromptArt art, bool scrolls, string back, string close)
 	{
 		List<(Texture2D[] Icons, string Word)> hints = [];
 
@@ -207,13 +225,50 @@ public static class ButtonHints
 		return hints;
 	}
 
-	/// <summary>The hotkeys the screen's widgets listen to, each with its buttons or keys.</summary>
-	private static void AddHotkeys(List<(Texture2D[] Icons, string Word)> hints, Func<UiHotkey, Texture2D[]> keys)
+	private static Texture2D[] KeyboardKeys(PromptArt art, UiHotkey key)
 	{
-		foreach ((UiHotkey key, string word) in UiFocus.Hotkeys)
+		return key switch
 		{
-			hints.Add((keys(key), word));
+			UiHotkey.Shoulders => [art.KeyQ, art.KeyE],
+			UiHotkey.Edit => [art.RightClick],
+			_ => [],
+		};
+	}
+
+	private static List<(Texture2D[] Icons, string Word)> Pad(PromptArt art, bool scrolls, string back, string close)
+	{
+		List<(Texture2D[] Icons, string Word)> hints = [];
+
+		if (UiFocus.Choices > 1)
+		{
+			hints.Add(([art.LeftStick, art.DpadAll], "Navigate"));
 		}
+
+		if (scrolls)
+		{
+			hints.Add(([art.RightStick], "Scroll"));
+		}
+
+		AddHotkeys(hints, key => PadKeys(art, key));
+
+		if (UiFocus.Choices > 0)
+		{
+			hints.Add(([art.A], Press()));
+		}
+
+		if (UiFocus.OnValue)
+		{
+			hints.Add(([art.Dpad], "Change"));
+		}
+
+		string cancel = Cancel(back, close);
+
+		if (cancel != null)
+		{
+			hints.Add(([art.B], cancel));
+		}
+
+		return hints;
 	}
 
 	private static Texture2D[] PadKeys(PromptArt art, UiHotkey key)
@@ -222,70 +277,13 @@ public static class ButtonHints
 		{
 			UiHotkey.Shoulders => [art.LeftBumper, art.RightBumper],
 			UiHotkey.Y or UiHotkey.Edit => [art.Y],
-			_ => []
+			_ => [],
 		};
 	}
 
-	private static Texture2D[] KeyboardKeys(PromptArt art, UiHotkey key)
+	/// <summary>What a press does on the widget under the pointer or the focus.</summary>
+	private static string Press()
 	{
-		return key switch
-		{
-			UiHotkey.Shoulders => [art.KeyQ, art.KeyE],
-			UiHotkey.Edit => [art.RightClick],
-			_ => []
-		};
-	}
-
-	/// <returns>Where the hint ends on the right.</returns>
-	private static float Hint(ImGui gui, ImRect bar, float x, Texture2D[] icons, string word, float size)
-	{
-		float side = bar.H * _iconScale;
-		float slash = UiText.Width(gui, _or, size);
-		float left = x;
-
-		for (int i = 0; i < icons.Length; i++)
-		{
-			left = DrawOr(gui, bar, left, i, slash, size);
-			DrawIcon(gui, new ImRect(left, bar.Y + (bar.H - side) * 0.5f, side, side), icons[i]);
-			left += side;
-		}
-
-		float wordLeft = left + gui.Style.Layout.InnerSpacing;
-		float wordWidth = UiText.Width(gui, word, size);
-
-		UiText.Draw(gui, word, Color.Style.Text.Default, new ImRect(wordLeft, bar.Y, wordWidth, bar.H), size, 0f);
-
-		return wordLeft + wordWidth;
-	}
-
-	/// <summary>The slash before every picture but the first. Returns where the next picture starts.</summary>
-	private static float DrawOr(ImGui gui, ImRect bar, float x, int index, float width, float size)
-	{
-		if (index == 0)
-		{
-			return x;
-		}
-
-		UiText.Draw(gui, _or, Color.Style.Text.Muted, new ImRect(x, bar.Y, width, bar.H), size, 0.5f);
-
-		return x + width;
-	}
-
-	/// <summary>Nothing while the picture has not loaded; the word still says it.</summary>
-	private static void DrawIcon(ImGui gui, ImRect rect, Texture2D icon)
-	{
-		if (icon == null)
-		{
-			return;
-		}
-
-		gui.Image(icon, rect);
-	}
-
-	private static float HintWidth(ImGui gui, float height, int icons, string word, float size)
-	{
-		float pictures = height * _iconScale * icons + UiText.Width(gui, _or, size) * (icons - 1);
-
-		return pictures + gui.Style.Layout.InnerSpacing + UiText.Width(gui, word, size);
+		return UiHold.Pointed ?? "Select";
 	}
 }

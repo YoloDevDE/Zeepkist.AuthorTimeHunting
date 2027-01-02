@@ -88,9 +88,7 @@ public class AthImage : IDisposable
 			return null;
 		}
 
-		Sprite sprite = Sprite.Create(texture,
-			new Rect(0f, 0f, texture.width, texture.height),
-			new Vector2(0.5f, 0.5f));
+		Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f));
 
 		sprite.hideFlags = HideFlags.HideAndDontSave;
 

@@ -14,9 +14,23 @@ namespace AuthorTimeHunting.Menu;
 /// </summary>
 public static class RuleTiles
 {
+	/// <summary>A rule: its symbol in its own color at the left, its name small over what it is set to.</summary>
+	public static void Draw(ImGui gui, ImRect tile, ReportRow rule, RunSettings setup, float hop)
+	{
+		Color32 accent = Accent(rule.Label);
+
+		UiTile.Draw(gui, tile, rule.Label, rule.Value, accent, square => DrawSymbol(gui, square, rule.Label, accent, setup), hop);
+	}
+
 	/// <summary>Every rule in <paramref name="area" />. A hop runs along them from <paramref name="since" /> on.</summary>
-	public static void DrawAll(ImGui gui, ImRect area, IReadOnlyList<ReportRow> rules, RunSettings setup, int columns,
-		float since)
+	public static void DrawAll(
+		ImGui gui,
+		ImRect area,
+		IReadOnlyList<ReportRow> rules,
+		RunSettings setup,
+		int columns,
+		float since
+	)
 	{
 		float gap = UiMetrics.Gap(gui) * 0.5f;
 
@@ -24,21 +38,6 @@ public static class RuleTiles
 		{
 			Draw(gui, Place(area, index, rules.Count, columns, gap), rules[index], setup, UiMotion.Wave(since, index));
 		}
-	}
-
-	/// <summary>A rule: its symbol in its own color at the left, its name small over what it is set to.</summary>
-	public static void Draw(ImGui gui, ImRect tile, ReportRow rule, RunSettings setup, float hop)
-	{
-		Color32 accent = Accent(rule.Label);
-
-		UiTile.Draw(gui, tile, rule.Label, rule.Value, accent, square => DrawSymbol(gui, square, rule.Label, accent, setup),
-			hop);
-	}
-
-	/// <summary>How many rows of up to <paramref name="columns" /> tiles <paramref name="count" /> rules take.</summary>
-	public static int Rows(int count, int columns)
-	{
-		return (count + columns - 1) / columns;
 	}
 
 	/// <summary>Where a tile goes in the area. The last row spreads over the whole width, however few are in it.</summary>
@@ -51,6 +50,28 @@ public static class RuleTiles
 		float height = (area.H - gap * (rows - 1)) / rows;
 
 		return new ImRect(area.X + index % columns * (width + gap), area.Top - row * (height + gap) - height, width, height);
+	}
+
+	/// <summary>How many rows of up to <paramref name="columns" /> tiles <paramref name="count" /> rules take.</summary>
+	public static int Rows(int count, int columns)
+	{
+		return (count + columns - 1) / columns;
+	}
+
+	private static Color32 Accent(string label)
+	{
+		return label switch
+		{
+			RuleRows.PlayersLabel => Color.Style.Status.Info,
+			RuleRows.ClockLabel => Color.Style.Clock.Overtime,
+			RuleRows.TimeGainLabel => Color.Style.Status.Positive,
+			RuleRows.EndsAfterLabel or RuleRows.CardsLabel => Color.Style.Tier.Mythic,
+			RuleRows.LevelsLabel => Color.Style.Text.LevelName,
+			RuleRows.PerSkipLabel or RuleRows.LivesLabel => Color.Style.Status.Bad,
+			RuleRows.LevelTimeLabel => Color.Style.Clock.Overtime,
+			RuleRows.FreeSkipsLabel => Color.Style.Skip.Free,
+			_ => Color.Style.Tier.Epic,
+		};
 	}
 
 	/// <summary>The game's own art where it has some for the rule, else a symbol in the rule's color.</summary>
@@ -93,23 +114,7 @@ public static class RuleTiles
 			RuleRows.LivesLabel => UiIcon.Heart,
 			RuleRows.CardsLabel => UiIcon.LayersFull,
 			RuleRows.LevelTimeLabel => UiIcon.Stopwatch,
-			_ => UiIcon.Repeat
-		};
-	}
-
-	private static Color32 Accent(string label)
-	{
-		return label switch
-		{
-			RuleRows.PlayersLabel => Color.Style.Status.Info,
-			RuleRows.ClockLabel => Color.Style.Clock.Overtime,
-			RuleRows.TimeGainLabel => Color.Style.Status.Positive,
-			RuleRows.EndsAfterLabel or RuleRows.CardsLabel => Color.Style.Tier.Mythic,
-			RuleRows.LevelsLabel => Color.Style.Text.LevelName,
-			RuleRows.PerSkipLabel or RuleRows.LivesLabel => Color.Style.Status.Bad,
-			RuleRows.LevelTimeLabel => Color.Style.Clock.Overtime,
-			RuleRows.FreeSkipsLabel => Color.Style.Skip.Free,
-			_ => Color.Style.Tier.Epic
+			_ => UiIcon.Repeat,
 		};
 	}
 }

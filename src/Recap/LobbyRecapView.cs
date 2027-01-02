@@ -21,8 +21,13 @@ public class LobbyRecapView
 	///     Reads the standings out of the hunt's last <paramref name="message" />. <paramref name="names" /> has the name of
 	///     everyone seen in the hunt, for who left before a level ended.
 	/// </summary>
-	public LobbyRecapView(CommunityMessage message, LobbyTally tally, IReadOnlyDictionary<ulong, string> names,
-		IReadOnlyList<LobbyRecapLevel> levels, bool hasSnipe)
+	public LobbyRecapView(
+		CommunityMessage message,
+		LobbyTally tally,
+		IReadOnlyDictionary<ulong, string> names,
+		IReadOnlyList<LobbyRecapLevel> levels,
+		bool hasSnipe
+	)
 	{
 		Levels = levels;
 		Goal = message.Goal;
@@ -32,16 +37,24 @@ public class LobbyRecapView
 		ShowsSnipes = hasSnipe && KnowsFirsts;
 		Counts = ShownCounts();
 
-		List<LobbyStanding> players = tally.Players.Select(player => player.SteamId).Concat(message.Medals.Keys)
-			.Concat(message.Points.Keys).Distinct().Select(steamId => Standing(steamId, message, tally, names)).ToList();
+		List<LobbyStanding> players = tally.Players.Select(player => player.SteamId)
+			.Concat(message.Medals.Keys)
+			.Concat(message.Points.Keys)
+			.Distinct()
+			.Select(steamId => Standing(steamId, message, tally, names))
+			.ToList();
 
 		foreach (LobbyStanding player in players)
 		{
 			player.Place = 1 + Ahead(player, players);
 		}
 
-		Players = players.OrderBy(player => player.Place).ThenBy(player => player.Team).ThenByDescending(player => player.Medals)
-			.ThenByDescending(player => player.Firsts).ThenBy(player => player.Name).ToList();
+		Players = players.OrderBy(player => player.Place)
+			.ThenBy(player => player.Team)
+			.ThenByDescending(player => player.Medals)
+			.ThenByDescending(player => player.Firsts)
+			.ThenBy(player => player.Name)
+			.ToList();
 		AddTitles();
 		Headline = HeadlineOf(message);
 		Ending = message.RanOutOfTime ? $"{message.Result}, time is up" : message.Result;
@@ -73,8 +86,17 @@ public class LobbyRecapView
 	/// <summary>"12 levels played, time is up".</summary>
 	public string Ending { get; }
 
-	private static LobbyStanding Standing(ulong steamId, CommunityMessage message, LobbyTally tally,
-		IReadOnlyDictionary<ulong, string> names)
+	private static int CountOf(IReadOnlyDictionary<ulong, int> counts, ulong steamId)
+	{
+		return counts.TryGetValue(steamId, out int count) ? count : 0;
+	}
+
+	private static LobbyStanding Standing(
+		ulong steamId,
+		CommunityMessage message,
+		LobbyTally tally,
+		IReadOnlyDictionary<ulong, string> names
+	)
 	{
 		LobbyRow seen = tally.Players.FirstOrDefault(player => player.SteamId == steamId);
 
@@ -87,55 +109,22 @@ public class LobbyRecapView
 			Medals = CountOf(message.Medals, steamId),
 			Firsts = CountOf(message.Firsts, steamId),
 			Finishes = tally.FinishesOf(steamId),
-			Points = CountOf(message.Points, steamId)
+			Points = CountOf(message.Points, steamId),
 		};
 	}
 
-	private static int CountOf(IReadOnlyDictionary<ulong, int> counts, ulong steamId)
+	/// <summary>Whoever has the most gets the title, also two who are level. Nobody when nobody has any, or all have the same.</summary>
+	private void AddTitle(Func<LobbyStanding, int> count, LobbyTitle title)
 	{
-		return counts.TryGetValue(steamId, out int count) ? count : 0;
-	}
+		int most = Players.Select(count).DefaultIfEmpty(0).Max();
+		List<LobbyStanding> holders = Players.Where(player => count(player) == most).ToList();
 
-	private List<LobbyCount> ShownCounts()
-	{
-		List<LobbyCount> counts = [];
-
-		if (ScoresPoints)
+		if (most == 0 || holders.Count == Players.Count)
 		{
-			counts.Add(LobbyCount.Points);
+			return;
 		}
 
-		counts.Add(LobbyCount.Medals);
-
-		if (KnowsFirsts)
-		{
-			counts.Add(LobbyCount.Firsts);
-		}
-
-		if (ShowsSnipes)
-		{
-			counts.Add(LobbyCount.Snipes);
-		}
-
-		counts.Add(LobbyCount.Finishes);
-
-		return counts;
-	}
-
-	/// <summary>How many places are ahead of the player: other teams with more points, or players who did better.</summary>
-	private int Ahead(LobbyStanding player, List<LobbyStanding> players)
-	{
-		if (HasTeams)
-		{
-			return players.Where(other => other.Points > player.Points).Select(other => other.Team).Distinct().Count();
-		}
-
-		return players.Count(other => Score(other).CompareTo(Score(player)) > 0);
-	}
-
-	private (int, int, int) Score(LobbyStanding player)
-	{
-		return (ScoresPoints ? player.Points : 0, player.Medals, player.Firsts);
+		holders.ForEach(holder => holder.Titles.Add(title));
 	}
 
 	private void AddTitles()
@@ -156,18 +145,15 @@ public class LobbyRecapView
 		AddTitle(player => player.Snipes, new LobbyTitle(UiIcon.Thief, "Most snipes", Color.Style.Status.Bad));
 	}
 
-	/// <summary>Whoever has the most gets the title, also two who are level. Nobody when nobody has any, or all have the same.</summary>
-	private void AddTitle(Func<LobbyStanding, int> count, LobbyTitle title)
+	/// <summary>How many places are ahead of the player: other teams with more points, or players who did better.</summary>
+	private int Ahead(LobbyStanding player, List<LobbyStanding> players)
 	{
-		int most = Players.Select(count).DefaultIfEmpty(0).Max();
-		List<LobbyStanding> holders = Players.Where(player => count(player) == most).ToList();
-
-		if (most == 0 || holders.Count == Players.Count)
+		if (HasTeams)
 		{
-			return;
+			return players.Where(other => other.Points > player.Points).Select(other => other.Team).Distinct().Count();
 		}
 
-		holders.ForEach(holder => holder.Titles.Add(title));
+		return players.Count(other => Score(other).CompareTo(Score(player)) > 0);
 	}
 
 	private string HeadlineOf(CommunityMessage message)
@@ -195,5 +181,36 @@ public class LobbyRecapView
 		string shared = winners.Count > _namedWinners ? $"{winners.Count} winners" : string.Join(" and ", winners);
 
 		return $"{shared} share the win with {best[0].Points} {points}";
+	}
+
+	private (int, int, int) Score(LobbyStanding player)
+	{
+		return (ScoresPoints ? player.Points : 0, player.Medals, player.Firsts);
+	}
+
+	private List<LobbyCount> ShownCounts()
+	{
+		List<LobbyCount> counts = [];
+
+		if (ScoresPoints)
+		{
+			counts.Add(LobbyCount.Points);
+		}
+
+		counts.Add(LobbyCount.Medals);
+
+		if (KnowsFirsts)
+		{
+			counts.Add(LobbyCount.Firsts);
+		}
+
+		if (ShowsSnipes)
+		{
+			counts.Add(LobbyCount.Snipes);
+		}
+
+		counts.Add(LobbyCount.Finishes);
+
+		return counts;
 	}
 }

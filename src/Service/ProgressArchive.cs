@@ -24,16 +24,20 @@ public static class ProgressArchive
 	private static readonly string[] _storedFiles = ["history.json", "trophies.json", "resume.json", "gamemodes.json"];
 
 	/// <summary>The folder ZeepSDK keeps the mod's storage in.</summary>
-	public static string StorageFolder => Path.Combine(
-		Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Zeepkist", "Mods",
-		MyPluginInfo.PLUGIN_GUID);
+	public static string StorageFolder =>
+		Path.Combine(
+			Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+			"Zeepkist",
+			"Mods",
+			MyPluginInfo.PLUGIN_GUID
+		);
+
+	/// <summary>Whether there was anything from before 3.0 to move.</summary>
+	public static bool HasOldProgress => Directory.Exists(Folder);
 
 	private static string Folder => Path.Combine(StorageFolder, _folderName);
 
 	private static string Marker => Path.Combine(StorageFolder, _markerName);
-
-	/// <summary>Whether there was anything from before 3.0 to move.</summary>
-	public static bool HasOldProgress => Directory.Exists(Folder);
 
 	/// <summary>Moves it all once, before anything of ATH has read its files or bound its settings.</summary>
 	public static void MoveOnce(ConfigFile config)

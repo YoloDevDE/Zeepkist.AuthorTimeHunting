@@ -23,21 +23,6 @@ public class PhotoModeLock
 
 	public bool IsHeld { get; private set; }
 
-	/// <summary>Whether a call to leave photo mode has to be refused. The end of a round always gets through.</summary>
-	public bool Refuses(EnableFlyingCamera2 photoMode, bool endOfRound)
-	{
-		return IsHeld && photoMode.isPhotoMode && !endOfRound;
-	}
-
-	/// <summary>
-	///     Whether a restart has to be refused, as it would put a soapbox back into the level. A level that just loaded is not
-	///     in photo mode, and its first soapbox comes with a restart too.
-	/// </summary>
-	public bool RefusesRestart(GameMaster master)
-	{
-		return IsHeld && master.flyingCamera != null && master.flyingCamera.isPhotoMode;
-	}
-
 	public void Hold()
 	{
 		EnableFlyingCamera2 photoMode = PhotoMode();
@@ -63,6 +48,46 @@ public class PhotoModeLock
 		_camera = Object.FindObjectOfType<FlyingCameraScript>();
 		SetCameraControls(false);
 		Logger.LogDebug("PhotoModeLock: Holding photo mode.");
+	}
+
+	/// <summary>Whether a call to leave photo mode has to be refused. The end of a round always gets through.</summary>
+	public bool Refuses(EnableFlyingCamera2 photoMode, bool endOfRound)
+	{
+		return IsHeld && photoMode.isPhotoMode && !endOfRound;
+	}
+
+	/// <summary>
+	///     Whether a restart has to be refused, as it would put a soapbox back into the level. A level that just loaded is not
+	///     in photo mode, and its first soapbox comes with a restart too.
+	/// </summary>
+	public bool RefusesRestart(GameMaster master)
+	{
+		return IsHeld && master.flyingCamera != null && master.flyingCamera.isPhotoMode;
+	}
+
+	/// <summary>Lets go and leaves photo mode, which online restarts the level. A round that ended has already left it.</summary>
+	public void Release()
+	{
+		if (!IsHeld)
+		{
+			return;
+		}
+
+		IsHeld = false;
+		_follows = false;
+		SetCameraControls(true);
+		_camera = null;
+
+		EnableFlyingCamera2 photoMode = PhotoMode();
+
+		if (photoMode == null || !photoMode.isPhotoMode)
+		{
+			Logger.LogDebug("PhotoModeLock: Released, photo mode was already over.");
+			return;
+		}
+
+		photoMode.ToggleFlyingCamera();
+		Logger.LogDebug("PhotoModeLock: Released, leaving photo mode.");
 	}
 
 	/// <summary>
@@ -101,31 +126,6 @@ public class PhotoModeLock
 		_follows = Follow(steamId);
 	}
 
-	/// <summary>Lets go and leaves photo mode, which online restarts the level. A round that ended has already left it.</summary>
-	public void Release()
-	{
-		if (!IsHeld)
-		{
-			return;
-		}
-
-		IsHeld = false;
-		_follows = false;
-		SetCameraControls(true);
-		_camera = null;
-
-		EnableFlyingCamera2 photoMode = PhotoMode();
-
-		if (photoMode == null || !photoMode.isPhotoMode)
-		{
-			Logger.LogDebug("PhotoModeLock: Released, photo mode was already over.");
-			return;
-		}
-
-		photoMode.ToggleFlyingCamera();
-		Logger.LogDebug("PhotoModeLock: Released, leaving photo mode.");
-	}
-
 	/// <summary>Puts the camera behind the player. False while they are not in the level.</summary>
 	private static bool Follow(ulong steamId)
 	{
@@ -162,6 +162,13 @@ public class PhotoModeLock
 		return master.carSetups.Count > 0 && !master.restartDebouce;
 	}
 
+	private static EnableFlyingCamera2 PhotoMode()
+	{
+		GameMaster master = PlayerManager.Instance == null ? null : PlayerManager.Instance.currentMaster;
+
+		return master == null ? null : master.flyingCamera;
+	}
+
 	private void SetCameraControls(bool on)
 	{
 		if (_camera == null)
@@ -170,12 +177,5 @@ public class PhotoModeLock
 		}
 
 		_camera.enabled = on;
-	}
-
-	private static EnableFlyingCamera2 PhotoMode()
-	{
-		GameMaster master = PlayerManager.Instance == null ? null : PlayerManager.Instance.currentMaster;
-
-		return master == null ? null : master.flyingCamera;
 	}
 }

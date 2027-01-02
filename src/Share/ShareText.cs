@@ -16,21 +16,16 @@ public static class ShareText
 	{
 		List<string> lines =
 		[
-			$"**Author Time Hunting** - {report.PlayerName}",
-			ModeLine(report),
+			$"**Author Time Hunting** - {report.PlayerName}", ModeLine(report),
 			$"**{report.AuthorMedals}x** {report.TargetName}{SkipMedals(report)} - **{report.Penalties}x** penalty",
 			$"Driven {Row(report, "Driven")} - {Row(report, "Levels Played")} levels - {Row(report, "Attempts")} attempts",
 			TierLine(report),
-			.. report.Awards.Take(_maxAwards).Select(award => award.ForSharing())
-				.Select(award => $"> **{award.Kind.SharedTitle}:** {award.Value} - {award.Caption}")
+			.. report.Awards.Take(_maxAwards)
+				.Select(award => award.ForSharing())
+				.Select(award => $"> **{award.Kind.SharedTitle}:** {award.Value} - {award.Caption}"),
 		];
 
 		return string.Join("\n", lines.Where(line => line != null));
-	}
-
-	private static string SkipMedals(RunReportView report)
-	{
-		return report.HasSkipMedal ? $" - **{report.GoldMedals}x** {RunSettings.NameOf(report.SkipMedal)}" : "";
 	}
 
 	/// <summary>
@@ -39,25 +34,11 @@ public static class ShareText
 	/// </summary>
 	public static string OfCollection(string playerName, IReadOnlyList<TrophyKind> earned, string collection)
 	{
-		IEnumerable<string> tiers = earned.GroupBy(kind => kind.Tier).OrderByDescending(tier => tier.Key)
+		IEnumerable<string> tiers = earned.GroupBy(kind => kind.Tier)
+			.OrderByDescending(tier => tier.Key)
 			.Select(tier => $"**{tier.Count()}** {tier.Key}");
 
-		return string.Join("\n", $"**Author Time Hunting** - {playerName}", collection,
-			"Trophies: " + string.Join(" - ", tiers));
-	}
-
-	/// <summary>How many trophies of each tier the run earned, the rarest first; nothing without any.</summary>
-	private static string TierLine(RunReportView report)
-	{
-		if (report.Trophies.Count == 0)
-		{
-			return null;
-		}
-
-		IEnumerable<string> tiers = report.Trophies.GroupBy(award => award.Kind.Tier)
-			.OrderByDescending(tier => tier.Key).Select(tier => $"**{tier.Count()}** {tier.Key}");
-
-		return "Trophies: " + string.Join(" - ", tiers);
+		return string.Join("\n", $"**Author Time Hunting** - {playerName}", collection, "Trophies: " + string.Join(" - ", tiers));
 	}
 
 	/// <summary>The mode and its code, or nothing for a report without a mode.</summary>
@@ -74,7 +55,30 @@ public static class ShareText
 	/// <summary>The value of the report row called <paramref name="label" />, "-" when it has none.</summary>
 	private static string Row(RunReportView report, string label)
 	{
-		return report.Sections.SelectMany(section => section.Rows).Where(row => row.Label == label)
-			.Select(row => row.Value).DefaultIfEmpty("-").First();
+		return report.Sections.SelectMany(section => section.Rows)
+			.Where(row => row.Label == label)
+			.Select(row => row.Value)
+			.DefaultIfEmpty("-")
+			.First();
+	}
+
+	private static string SkipMedals(RunReportView report)
+	{
+		return report.HasSkipMedal ? $" - **{report.GoldMedals}x** {RunSettings.NameOf(report.SkipMedal)}" : "";
+	}
+
+	/// <summary>How many trophies of each tier the run earned, the rarest first; nothing without any.</summary>
+	private static string TierLine(RunReportView report)
+	{
+		if (report.Trophies.Count == 0)
+		{
+			return null;
+		}
+
+		IEnumerable<string> tiers = report.Trophies.GroupBy(award => award.Kind.Tier)
+			.OrderByDescending(tier => tier.Key)
+			.Select(tier => $"**{tier.Count()}** {tier.Key}");
+
+		return "Trophies: " + string.Join(" - ", tiers);
 	}
 }

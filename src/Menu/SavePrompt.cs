@@ -33,26 +33,9 @@ public class SavePrompt
 
 	public bool Visible => _leave != null;
 
-	/// <summary>Asks before <paramref name="leave" />, with <paramref name="name" /> already filled in.</summary>
-	public void Open(Action leave, string name)
-	{
-		_leave = leave;
-		_name = name;
-		_focus = true;
-	}
-
 	public void Close()
 	{
 		_leave = null;
-	}
-
-	/// <summary>Closes the question and does what waited for it.</summary>
-	public void Leave()
-	{
-		Action leave = _leave;
-
-		Close();
-		leave();
 	}
 
 	public SaveAnswer Draw(ImGui gui)
@@ -80,24 +63,42 @@ public class SavePrompt
 		return DrawButtons(gui, rows.Row(button));
 	}
 
-	private void DrawName(ImGui gui, ImRect row)
+	/// <summary>Closes the question and does what waited for it.</summary>
+	public void Leave()
 	{
-		ImRect label = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect field);
+		Action leave = _leave;
 
-		UiText.Left(gui, "Save as", Color.Style.Text.Muted, label);
-		gui.TextEdit(ref _name, field, false);
+		Close();
+		leave();
+	}
+
+	/// <summary>Asks before <paramref name="leave" />, with <paramref name="name" /> already filled in.</summary>
+	public void Open(Action leave, string name)
+	{
+		_leave = leave;
+		_name = name;
+		_focus = true;
 	}
 
 	private SaveAnswer DrawButtons(ImGui gui, ImRect row)
 	{
 		Focus();
 
-		bool save = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Check, "Save",
-			Color.Style.Action.Resume);
-		bool discard = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 3), UiIcon.Exit, "Don't Save",
-			Color.Style.Action.Stop);
-		bool stay = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 2, 3), UiIcon.Back, "Keep Editing",
-			Color.Style.Action.Restart);
+		bool save = UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 3), UiIcon.Check, "Save", Color.Style.Action.Resume);
+		bool discard = UiWidgets.IconButton(
+			gui,
+			UiWidgets.Column(gui, row, 1, 3),
+			UiIcon.Exit,
+			"Don't Save",
+			Color.Style.Action.Stop
+		);
+		bool stay = UiWidgets.IconButton(
+			gui,
+			UiWidgets.Column(gui, row, 2, 3),
+			UiIcon.Back,
+			"Keep Editing",
+			Color.Style.Action.Restart
+		);
 
 		if (save)
 		{
@@ -110,6 +111,14 @@ public class SavePrompt
 		}
 
 		return stay ? SaveAnswer.KeepEditing : SaveAnswer.None;
+	}
+
+	private void DrawName(ImGui gui, ImRect row)
+	{
+		ImRect label = row.TakeLeft(UiMetrics.LabelWidth(row.W), out ImRect field);
+
+		UiText.Left(gui, "Save as", Color.Style.Text.Muted, label);
+		gui.TextEdit(ref _name, field, false);
 	}
 
 	/// <summary>Puts the focus on Save once the question opens.</summary>

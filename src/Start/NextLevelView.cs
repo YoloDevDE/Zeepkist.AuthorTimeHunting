@@ -40,66 +40,6 @@ public class NextLevelView
 	/// <summary>Whether a medal under the target skips for free. Without one, only the target is shown.</summary>
 	public bool HasSkipMedal => SkipMedal != Goal;
 
-	/// <summary>What comes after the last level.</summary>
-	public static NextLevelView Recap()
-	{
-		return new NextLevelView { IsRecap = true };
-	}
-
-	public static NextLevelView From(IHuntRun run)
-	{
-		OnlineZeeplevel queued = Queued();
-
-		if (queued == null || string.IsNullOrEmpty(queued.UID))
-		{
-			return null;
-		}
-
-		return Of(queued, run?.Drawn(queued.UID), SettingsOf(run));
-	}
-
-	/// <summary><paramref name="known" /> is what the level pool knows of the level, or null.</summary>
-	public static NextLevelView Of(OnlineZeeplevel level, LevelItem known, RunSettings hunt)
-	{
-		RunSettings settings = hunt.On(level.UID, known);
-
-		return new NextLevelView
-		{
-			LevelUid = level.UID,
-			WorkshopId = level.WorkshopID,
-			Name = level.Name,
-			Author = level.Author,
-			TargetTime = Formatted(settings.HuntTimeOf(settings.Goal, known)),
-			SkipTime = Formatted(known?.TimeOf(settings.SkipMedal)),
-			Goal = settings.Goal,
-			SkipMedal = settings.SkipMedal
-		};
-	}
-
-	/// <summary>The next level of a multiplayer hunt as its server message carries it, the times already written out.</summary>
-	public static NextLevelView FromMessage(string uid, string name, string author, string targetTime, string skipTime,
-		ulong workshopId)
-	{
-		return new NextLevelView
-		{
-			LevelUid = uid,
-			WorkshopId = workshopId,
-			Name = name,
-			Author = author,
-			TargetTime = targetTime,
-			SkipTime = skipTime
-		};
-	}
-
-	/// <summary>Puts the medals the times stand for on it, which the server message leaves out.</summary>
-	public NextLevelView WithRules(RunSettings settings)
-	{
-		Goal = settings.Goal;
-		SkipMedal = settings.SkipMedal;
-
-		return this;
-	}
-
 	/// <summary>
 	///     The hunt's first level, known before the lobby has queued anything: the next one on a fixed playlist, or
 	///     the first one of its own pool.
@@ -130,8 +70,84 @@ public class NextLevelView
 			TargetTime = Formatted(settings.HuntTimeOf(settings.Goal, first)),
 			SkipTime = Formatted(first.TimeOf(settings.SkipMedal)),
 			Goal = settings.Goal,
-			SkipMedal = settings.SkipMedal
+			SkipMedal = settings.SkipMedal,
 		};
+	}
+
+	public static NextLevelView From(IHuntRun run)
+	{
+		OnlineZeeplevel queued = Queued();
+
+		if (queued == null || string.IsNullOrEmpty(queued.UID))
+		{
+			return null;
+		}
+
+		return Of(queued, run?.Drawn(queued.UID), SettingsOf(run));
+	}
+
+	/// <summary>The next level of a multiplayer hunt as its server message carries it, the times already written out.</summary>
+	public static NextLevelView FromMessage(
+		string uid,
+		string name,
+		string author,
+		string targetTime,
+		string skipTime,
+		ulong workshopId
+	)
+	{
+		return new NextLevelView
+		{
+			LevelUid = uid,
+			WorkshopId = workshopId,
+			Name = name,
+			Author = author,
+			TargetTime = targetTime,
+			SkipTime = skipTime,
+		};
+	}
+
+	/// <summary><paramref name="known" /> is what the level pool knows of the level, or null.</summary>
+	public static NextLevelView Of(OnlineZeeplevel level, LevelItem known, RunSettings hunt)
+	{
+		RunSettings settings = hunt.On(level.UID, known);
+
+		return new NextLevelView
+		{
+			LevelUid = level.UID,
+			WorkshopId = level.WorkshopID,
+			Name = level.Name,
+			Author = level.Author,
+			TargetTime = Formatted(settings.HuntTimeOf(settings.Goal, known)),
+			SkipTime = Formatted(known?.TimeOf(settings.SkipMedal)),
+			Goal = settings.Goal,
+			SkipMedal = settings.SkipMedal,
+		};
+	}
+
+	/// <summary>What comes after the last level.</summary>
+	public static NextLevelView Recap()
+	{
+		return new NextLevelView { IsRecap = true };
+	}
+
+	/// <summary>Puts the medals the times stand for on it, which the server message leaves out.</summary>
+	public NextLevelView WithRules(RunSettings settings)
+	{
+		Goal = settings.Goal;
+		SkipMedal = settings.SkipMedal;
+
+		return this;
+	}
+
+	private static string Formatted(float? seconds)
+	{
+		if (seconds == null || seconds <= 0f)
+		{
+			return _unknown;
+		}
+
+		return TimeFormatter.FormatTime(seconds.Value);
 	}
 
 	/// <summary>A level of a fixed playlist. Its times are only known once it loads.</summary>
@@ -155,14 +171,8 @@ public class NextLevelView
 			TargetTime = _unknown,
 			SkipTime = _unknown,
 			Goal = rules.Goal,
-			SkipMedal = rules.SkipMedal
+			SkipMedal = rules.SkipMedal,
 		};
-	}
-
-	/// <summary>The rules on the next level. Without a run, the view names the author and gold medals.</summary>
-	private static RunSettings SettingsOf(IHuntRun run)
-	{
-		return run?.Ctx.NextRules ?? new RunSettings();
 	}
 
 	private static OnlineZeeplevel Queued()
@@ -184,13 +194,9 @@ public class NextLevelView
 		return lobby.Playlist[index];
 	}
 
-	private static string Formatted(float? seconds)
+	/// <summary>The rules on the next level. Without a run, the view names the author and gold medals.</summary>
+	private static RunSettings SettingsOf(IHuntRun run)
 	{
-		if (seconds == null || seconds <= 0f)
-		{
-			return _unknown;
-		}
-
-		return TimeFormatter.FormatTime(seconds.Value);
+		return run?.Ctx.NextRules ?? new RunSettings();
 	}
 }

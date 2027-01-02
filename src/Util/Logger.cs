@@ -22,16 +22,6 @@ public static class Logger
 		Write(AthLogLevel.Debug, LogLevel.Debug, message);
 	}
 
-	public static void LogInfo(string message)
-	{
-		Write(AthLogLevel.Info, LogLevel.Info, message);
-	}
-
-	public static void LogWarning(string message)
-	{
-		Write(AthLogLevel.Warning, LogLevel.Warning, message);
-	}
-
 	public static void LogError(string message)
 	{
 		Write(AthLogLevel.Error, LogLevel.Error, message);
@@ -53,6 +43,16 @@ public static class Logger
 	public static void LogFatal(string message)
 	{
 		Write(AthLogLevel.Fatal, LogLevel.Fatal, message);
+	}
+
+	public static void LogInfo(string message)
+	{
+		Write(AthLogLevel.Info, LogLevel.Info, message);
+	}
+
+	public static void LogWarning(string message)
+	{
+		Write(AthLogLevel.Warning, LogLevel.Warning, message);
 	}
 
 	private static void Write(AthLogLevel level, LogLevel written, string message)

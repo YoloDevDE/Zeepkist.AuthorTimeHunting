@@ -14,5 +14,5 @@ public enum CardOrientation
 	Vertical,
 
 	/// <summary>One line as wide as the Hunt Bar. Horizontal while that bar is hidden or has another shape.</summary>
-	UnderHuntBar
+	UnderHuntBar,
 }

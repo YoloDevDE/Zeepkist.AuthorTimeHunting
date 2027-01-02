@@ -13,5 +13,5 @@ public enum LevelCardLayout
 	Full,
 
 	/// <summary>The Level Card's picture tucked away, the Medals without their differences.</summary>
-	Compact
+	Compact,
 }

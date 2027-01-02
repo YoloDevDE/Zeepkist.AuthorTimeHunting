@@ -15,5 +15,5 @@ public enum HuntMedal
 	Bronze,
 
 	/// <summary>Any finish at all, for a hunt that only has to drive its levels, like an uncharted one.</summary>
-	AnyTime
+	AnyTime,
 }

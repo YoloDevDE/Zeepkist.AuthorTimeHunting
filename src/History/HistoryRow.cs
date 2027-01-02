@@ -7,8 +7,19 @@ namespace AuthorTimeHunting.History;
 /// <summary>One past run, as the History lists it.</summary>
 public readonly struct HistoryRow
 {
-	public HistoryRow(RunRecord record, string when, string gamemode, HuntMedal goal, int authorMedals, int goldMedals,
-		int penalties, string levels, string driven, bool isCurrent, IReadOnlyList<TrophyKind> trophies)
+	public HistoryRow(
+		RunRecord record,
+		string when,
+		string gamemode,
+		HuntMedal goal,
+		int authorMedals,
+		int goldMedals,
+		int penalties,
+		string levels,
+		string driven,
+		bool isCurrent,
+		IReadOnlyList<TrophyKind> trophies
+	)
 	{
 		Record = record;
 		Goal = goal;

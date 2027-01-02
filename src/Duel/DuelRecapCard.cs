@@ -40,8 +40,14 @@ public class DuelRecapCard(MedalArt medals, bool mirrored)
 
 		ImRect name = column.Row(_nameSize);
 
-		UiText.Draw(gui, player.PlayerName, color, name, UiText.Fit(gui, player.PlayerName, text * _nameSize, name.W * 0.85f),
-			AlignOut);
+		UiText.Draw(
+			gui,
+			player.PlayerName,
+			color,
+			name,
+			UiText.Fit(gui, player.PlayerName, text * _nameSize, name.W * 0.85f),
+			AlignOut
+		);
 		DrawWinner(gui, name, won);
 		column.Space(0.2f);
 		DrawCounts(gui, column.Row(1.4f), player);
@@ -56,35 +62,6 @@ public class DuelRecapCard(MedalArt medals, bool mirrored)
 		return UiWidgets.Column(gui, row, mirrored ? count - 1 - index : index, count);
 	}
 
-	/// <summary>The cup stands at the middle of the screen.</summary>
-	private void DrawWinner(ImGui gui, ImRect name, bool won)
-	{
-		if (!won)
-		{
-			return;
-		}
-
-		UiIcons.Draw(gui, UiWidgets.Piece(name, name.W - name.H, name.H, mirrored), UiIcon.Trophy, Color.Zeepkist.Medal.Gold);
-	}
-
-	private void DrawCounts(ImGui gui, ImRect row, RunReportView player)
-	{
-		int columns = player.HasSkipMedal ? 3 : 2;
-
-		DrawCount(gui, Column(gui, row, 0, columns), player.AuthorMedals, MedalColours.Of(player.Goal),
-			(icon, tint) => UiWidgets.Medal(gui, icon, medals.Of(player.Goal), tint));
-		DrawCount(gui, Column(gui, row, columns - 1, columns), player.Penalties, Color.Style.Skip.Penalty,
-			(icon, tint) => UiIcons.Draw(gui, icon, UiIcon.Heartbreak, tint));
-
-		if (!player.HasSkipMedal)
-		{
-			return;
-		}
-
-		DrawCount(gui, Column(gui, row, 1, columns), player.GoldMedals, MedalColours.Of(player.SkipMedal),
-			(icon, tint) => UiWidgets.Medal(gui, icon, medals.Of(player.SkipMedal), tint));
-	}
-
 	/// <summary>A symbol at the cell's outer edge and its number beside it, dim at 0.</summary>
 	private void DrawCount(ImGui gui, ImRect cell, int count, Color32 color, Action<ImRect, Color32> drawSymbol)
 	{
@@ -92,23 +69,69 @@ public class DuelRecapCard(MedalArt medals, bool mirrored)
 		Color32 tint = count == 0 ? Color.Style.Text.Muted : color;
 
 		drawSymbol(UiWidgets.Piece(cell, 0f, cell.H, mirrored), tint);
-		UiText.Draw(gui, UiNumbers.Text(count), tint, UiWidgets.Piece(cell, taken, cell.W - taken, mirrored),
-			gui.Style.Layout.TextSize * _countSize, AlignOut);
+		UiText.Draw(
+			gui,
+			UiNumbers.Text(count),
+			tint,
+			UiWidgets.Piece(cell, taken, cell.W - taken, mirrored),
+			gui.Style.Layout.TextSize * _countSize,
+			AlignOut
+		);
+	}
+
+	private void DrawCounts(ImGui gui, ImRect row, RunReportView player)
+	{
+		int columns = player.HasSkipMedal ? 3 : 2;
+
+		DrawCount(
+			gui,
+			Column(gui, row, 0, columns),
+			player.AuthorMedals,
+			MedalColours.Of(player.Goal),
+			(icon, tint) => UiWidgets.Medal(gui, icon, medals.Of(player.Goal), tint)
+		);
+		DrawCount(
+			gui,
+			Column(gui, row, columns - 1, columns),
+			player.Penalties,
+			Color.Style.Skip.Penalty,
+			(icon, tint) => UiIcons.Draw(gui, icon, UiIcon.Heartbreak, tint)
+		);
+
+		if (!player.HasSkipMedal)
+		{
+			return;
+		}
+
+		DrawCount(
+			gui,
+			Column(gui, row, 1, columns),
+			player.GoldMedals,
+			MedalColours.Of(player.SkipMedal),
+			(icon, tint) => UiWidgets.Medal(gui, icon, medals.Of(player.SkipMedal), tint)
+		);
 	}
 
 	/// <summary>"Driven 12:31    Levels Played 7    Attempts 43", each in a column of its own.</summary>
 	private void DrawEffort(ImGui gui, ImRect row, RunReportView player)
 	{
 		List<ReportRow> stats = player.Sections.SelectMany(section => section.Rows)
-			.Where(stat => stat.Label is "Driven" or "Levels Played" or "Attempts").ToList();
+			.Where(stat => stat.Label is "Driven" or "Levels Played" or "Attempts")
+			.ToList();
 
 		for (int i = 0; i < stats.Count; i++)
 		{
 			ImRect cell = Column(gui, row, i, stats.Count);
 			string words = $"{stats[i].Label}  {stats[i].Value}";
 
-			UiText.Draw(gui, words, Color.Style.Text.Default, cell,
-				UiText.Fit(gui, words, gui.Style.Layout.TextSize, cell.W), AlignOut);
+			UiText.Draw(
+				gui,
+				words,
+				Color.Style.Text.Default,
+				cell,
+				UiText.Fit(gui, words, gui.Style.Layout.TextSize, cell.W),
+				AlignOut
+			);
 		}
 	}
 
@@ -128,8 +151,24 @@ public class DuelRecapCard(MedalArt medals, bool mirrored)
 		{
 			TrophyKind kind = trophies[i].Kind;
 
-			AwardChips.DrawSymbol(gui, UiWidgets.Piece(row, step * i, row.H, mirrored), kind, TrophyCatalog.ColorOf(kind.Tier),
-				kind.Tier == TrophyTier.Mythic);
+			AwardChips.DrawSymbol(
+				gui,
+				UiWidgets.Piece(row, step * i, row.H, mirrored),
+				kind,
+				TrophyCatalog.ColorOf(kind.Tier),
+				kind.Tier == TrophyTier.Mythic
+			);
 		}
+	}
+
+	/// <summary>The cup stands at the middle of the screen.</summary>
+	private void DrawWinner(ImGui gui, ImRect name, bool won)
+	{
+		if (!won)
+		{
+			return;
+		}
+
+		UiIcons.Draw(gui, UiWidgets.Piece(name, name.W - name.H, name.H, mirrored), UiIcon.Trophy, Color.Zeepkist.Medal.Gold);
 	}
 }

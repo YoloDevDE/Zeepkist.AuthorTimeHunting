@@ -19,5 +19,5 @@ public enum LevelAdvance
 	Manual,
 
 	/// <summary>The first medal starts the countdown, and enough medals end the level before it runs out.</summary>
-	SnipeOrQuota
+	SnipeOrQuota,
 }

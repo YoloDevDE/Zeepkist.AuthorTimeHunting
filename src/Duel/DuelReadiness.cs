@@ -9,5 +9,5 @@ public enum DuelReadiness
 	Ready,
 
 	/// <summary>The countdown is on or over, which starts it for everyone else too.</summary>
-	Starting
+	Starting,
 }

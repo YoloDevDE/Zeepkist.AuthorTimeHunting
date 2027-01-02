@@ -15,10 +15,10 @@ public static class CreditsPage
 	private const float _headingRows = 1.4f;
 
 	private const string _madeWithAi =
-		"Author Time Hunting is developed with the help of Claude, an AI by Anthropic. In software development it has "
-		+ "become normal for a developer to orchestrate AI rather than type every line by hand: the ideas, the "
-		+ "decisions, the design and the testing stay with the developer. The difference between someone who codes "
-		+ "and someone who does not still shows.";
+		"Author Time Hunting is developed with the help of Claude, an AI by Anthropic. In software development it has " +
+		"become normal for a developer to orchestrate AI rather than type every line by hand: the ideas, the " +
+		"decisions, the design and the testing stay with the developer. The difference between someone who codes " +
+		"and someone who does not still shows.";
 
 	private const string _noAiArt =
 		"Not a single picture, icon or graphic in this mod is AI-generated. All of it was made by people.";

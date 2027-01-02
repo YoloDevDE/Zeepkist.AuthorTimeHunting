@@ -74,6 +74,18 @@ public class RunReportView
 	/// <summary>The run's stats, the bests nearly every run has, in the order <see cref="Sorted" /> gives.</summary>
 	public IReadOnlyList<RunAward> Stats => Sorted(Awards.Where(award => award.Kind.Tier == TrophyTier.Stats));
 
+	public static LevelRow[] BuildLevels(IReadOnlyList<Level> levels, HuntMedal skipMedal)
+	{
+		LevelRow[] rows = new LevelRow[levels.Count];
+
+		for (int i = 0; i < levels.Count; i++)
+		{
+			rows[i] = ToRow(levels[i], i + 1, skipMedal);
+		}
+
+		return rows;
+	}
+
 	public static RunReportView From(AthCtx ctx)
 	{
 		return From(ctx, null);
@@ -104,33 +116,17 @@ public class RunReportView
 			Sections =
 			[
 				new ReportSection("TIME", TimeRows(ctx, spent)),
-				new ReportSection("EFFORT",
-				[
-					new ReportRow("Levels Played", ctx.Levels.Count.ToString()),
-					new ReportRow("Attempts", stats.TotalAttempts.ToString())
-				])
+				new ReportSection(
+					"EFFORT",
+					[
+						new ReportRow("Levels Played", ctx.Levels.Count.ToString()),
+						new ReportRow("Attempts", stats.TotalAttempts.ToString()),
+					]
+				),
 			],
 			Levels = BuildLevels(ctx.Levels, ctx.Settings.SkipMedal),
 			Awards = RunAwards.Build(ctx),
-			Cards = HuntCards.Known(ctx.Cards.Picked)
-		};
-	}
-
-	public static RunReportView HistoryOnly(string playerName, IReadOnlyList<RunRecord> history)
-	{
-		IReadOnlyList<RunRecord> records = history ?? [];
-
-		return new RunReportView
-		{
-			Kicker = "MATCH HISTORY",
-			Headline = HistoryHeadline(records.Count),
-			PlayerName = Name(playerName),
-			History = BuildHistory(records),
-			AuthorMedals = records.Sum(record => record.AuthorMedals),
-			GoldMedals = records.Sum(record => record.GoldMedals),
-			Penalties = records.Sum(record => record.Penalties),
-			Sections = [],
-			Levels = []
+			Cards = HuntCards.Known(ctx.Cards.Picked),
 		};
 	}
 
@@ -157,24 +153,93 @@ public class RunReportView
 			Penalties = record.Penalties,
 			Sections =
 			[
-				new ReportSection("TIME",
-				[
-					new ReportRow("Budget", Budget(record.DurationMs)),
-					new ReportRow("Driven", TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString()),
-					new ReportRow("Ended", record.RanOutOfTime ? "clock ran out" : "stopped early",
-						record.RanOutOfTime ? Color.Style.Skip.Penalty : Color.Style.Text.Muted)
-				]),
-				new ReportSection("EFFORT",
-				[
-					new ReportRow("Levels Played", record.LevelsPlayed.ToString()),
-					new ReportRow("Attempts", record.TotalAttempts.ToString()),
-					new ReportRow("Gamemode", ModeText(record))
-				])
+				new ReportSection(
+					"TIME",
+					[
+						new ReportRow("Budget", Budget(record.DurationMs)),
+						new ReportRow("Driven", TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString()),
+						new ReportRow(
+							"Ended",
+							record.RanOutOfTime ? "clock ran out" : "stopped early",
+							record.RanOutOfTime ? Color.Style.Skip.Penalty : Color.Style.Text.Muted
+						),
+					]
+				),
+				new ReportSection(
+					"EFFORT",
+					[
+						new ReportRow("Levels Played", record.LevelsPlayed.ToString()),
+						new ReportRow("Attempts", record.TotalAttempts.ToString()),
+						new ReportRow("Gamemode", ModeText(record)),
+					]
+				),
 			],
 			Levels = BuildLevels(levels, Medal(record.Goal, HuntMedal.Author), Medal(record.SkipMedal, HuntMedal.Gold)),
 			Awards = (record.Awards ?? []).Select(ToAward).ToList(),
-			Cards = HuntCards.Known(record.Cards)
+			Cards = HuntCards.Known(record.Cards),
 		};
+	}
+
+	public static RunReportView HistoryOnly(string playerName, IReadOnlyList<RunRecord> history)
+	{
+		IReadOnlyList<RunRecord> records = history ?? [];
+
+		return new RunReportView
+		{
+			Kicker = "MATCH HISTORY",
+			Headline = HistoryHeadline(records.Count),
+			PlayerName = Name(playerName),
+			History = BuildHistory(records),
+			AuthorMedals = records.Sum(record => record.AuthorMedals),
+			GoldMedals = records.Sum(record => record.GoldMedals),
+			Penalties = records.Sum(record => record.Penalties),
+			Sections = [],
+			Levels = [],
+		};
+	}
+
+	public static Color32 StatusColour(Level level, HuntMedal skipMedal)
+	{
+		return level.Status switch
+		{
+			LevelStatus.Target => MedalColours.Of(level.Goal),
+			LevelStatus.Second => MedalColours.Of(skipMedal),
+			LevelStatus.Free => Color.Style.Skip.Free,
+			LevelStatus.Broken => Color.Style.Skip.Broken,
+			LevelStatus.Failed => Color.Style.Skip.Penalty,
+			_ => Color.Style.Text.Muted,
+		};
+	}
+
+	/// <summary>Puts other trophies on the report, such as made-up ones to test the recap with.</summary>
+	public RunReportView WithAwards(IReadOnlyList<RunAward> awards)
+	{
+		Awards = awards;
+
+		return this;
+	}
+
+	/// <summary>Puts other cards on the report, such as made-up ones to test the recap with.</summary>
+	public RunReportView WithCards(IReadOnlyList<PickedCard> cards)
+	{
+		Cards = cards;
+
+		return this;
+	}
+
+	/// <summary>Says on the level the hunt ended on, when nothing else came of it, how the hunt ended.</summary>
+	public RunReportView WithEnding(bool ranOutOfTime)
+	{
+		LevelRow last = Levels.LastOrDefault();
+
+		if (last == null || last.Status != Level.UnknownStatus)
+		{
+			return this;
+		}
+
+		last.ChangeStatus(ranOutOfTime ? "Timeout" : "Ended Early", Color.Style.Status.Missed);
+
+		return this;
 	}
 
 	/// <summary>
@@ -198,99 +263,40 @@ public class RunReportView
 		return this;
 	}
 
-	/// <summary>Says on the level the hunt ended on, when nothing else came of it, how the hunt ended.</summary>
-	public RunReportView WithEnding(bool ranOutOfTime)
+	private static string Budget(double durationMs)
 	{
-		LevelRow last = Levels.LastOrDefault();
+		return durationMs > 0d ? TimeSpan.FromMilliseconds(durationMs).ToFormattedString() : "No clock";
+	}
 
-		if (last == null || last.Status != Level.UnknownStatus)
+	private static HistoryRow[] BuildHistory(IReadOnlyList<RunRecord> history)
+	{
+		if (history == null || history.Count == 0)
 		{
-			return this;
+			return [];
 		}
 
-		last.ChangeStatus(ranOutOfTime ? "Timeout" : "Ended Early", Color.Style.Status.Missed);
+		HistoryRow[] rows = new HistoryRow[history.Count];
 
-		return this;
-	}
-
-	/// <summary>Puts other trophies on the report, such as made-up ones to test the recap with.</summary>
-	public RunReportView WithAwards(IReadOnlyList<RunAward> awards)
-	{
-		Awards = awards;
-
-		return this;
-	}
-
-	/// <summary>Puts other cards on the report, such as made-up ones to test the recap with.</summary>
-	public RunReportView WithCards(IReadOnlyList<PickedCard> cards)
-	{
-		Cards = cards;
-
-		return this;
-	}
-
-	/// <summary>The rarest tier first, then the ones earned on the most levels, then by name.</summary>
-	private static List<RunAward> Sorted(IEnumerable<RunAward> awards)
-	{
-		return awards.OrderByDescending(award => award.Kind.Tier).ThenByDescending(award => award.LevelUids.Count)
-			.ThenBy(award => award.Title).ToList();
-	}
-
-	private static RunAward ToAward(RunAwardRecord award)
-	{
-		return new RunAward(TrophyCatalog.Named(award.Title, award.Fun), award.Value, award.Caption, award.Detail,
-			LevelUidsOf(award), RecordColours.FromHex(award.Colour, Color.Style.Text.Default));
-	}
-
-	/// <summary>A trophy saved before a trophy could have several levels kept its one level on its own.</summary>
-	private static List<string> LevelUidsOf(RunAwardRecord award)
-	{
-		if (award.LevelUids != null)
+		for (int i = 0; i < history.Count; i++)
 		{
-			return award.LevelUids;
-		}
+			RunRecord record = history[i];
 
-		return string.IsNullOrEmpty(award.LevelUid) ? [] : [award.LevelUid];
-	}
-
-	private static HuntMedal Medal(string name, HuntMedal fallback)
-	{
-		return Enum.TryParse(name, out HuntMedal medal) ? medal : fallback;
-	}
-
-	public static LevelRow[] BuildLevels(IReadOnlyList<Level> levels, HuntMedal skipMedal)
-	{
-		LevelRow[] rows = new LevelRow[levels.Count];
-
-		for (int i = 0; i < levels.Count; i++)
-		{
-			rows[i] = ToRow(levels[i], i + 1, skipMedal);
+			rows[i] = new HistoryRow(
+				record,
+				record.EndedAt.ToString("yyyy-MM-dd HH:mm"),
+				ModeText(record),
+				Medal(record.Goal, HuntMedal.Author),
+				record.AuthorMedals,
+				record.GoldMedals,
+				record.Penalties,
+				record.LevelsPlayed.ToString(),
+				TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString(),
+				i == 0,
+				TrophiesOf(record)
+			);
 		}
 
 		return rows;
-	}
-
-	public static Color32 StatusColour(Level level, HuntMedal skipMedal)
-	{
-		return level.Status switch
-		{
-			LevelStatus.Target => MedalColours.Of(level.Goal),
-			LevelStatus.Second => MedalColours.Of(skipMedal),
-			LevelStatus.Free => Color.Style.Skip.Free,
-			LevelStatus.Broken => Color.Style.Skip.Broken,
-			LevelStatus.Failed => Color.Style.Skip.Penalty,
-			_ => Color.Style.Text.Muted
-		};
-	}
-
-	private static string HistoryHeadline(int count)
-	{
-		if (count == 0)
-		{
-			return "No hunts recorded yet";
-		}
-
-		return count == 1 ? "1 hunt on record" : $"{count} hunts on record";
 	}
 
 	private static LevelRow[] BuildLevels(IReadOnlyList<RunLevelRecord> levels, HuntMedal goal, HuntMedal skipMedal)
@@ -304,7 +310,8 @@ public class RunReportView
 			double target = level.TargetTime > 0 ? level.TargetTime : level.AuthorTime;
 			double skip = level.SkipTime > 0 ? level.SkipTime : level.GoldTime;
 
-			rows[i] = new LevelRow(i + 1,
+			rows[i] = new LevelRow(
+				i + 1,
 				level.Uid,
 				level.Name,
 				level.Author,
@@ -318,36 +325,11 @@ public class RunReportView
 				finished ? TimeFormatter.FormatDelta(level.PersonalBest - target) : null,
 				level.Crashes.ToString(),
 				level.WheelsLost.ToString(),
-				MedalOf(level.Medal)) { BrokenReason = level.BrokenReason };
+				MedalOf(level.Medal)
+			) { BrokenReason = level.BrokenReason };
 		}
 
 		return rows;
-	}
-
-	private static string Name(string playerName)
-	{
-		return string.IsNullOrWhiteSpace(playerName) ? "Unknown driver" : playerName;
-	}
-
-	/// <summary>A run without a clock has no budget and nothing left of it, only the time driven.</summary>
-	private static ReportRow[] TimeRows(AthCtx ctx, TimeSpan spent)
-	{
-		if (!ctx.Settings.Timed)
-		{
-			return [new ReportRow("Budget", Budget(ctx.Duration)), new ReportRow("Driven", spent.ToFormattedString())];
-		}
-
-		return
-		[
-			new ReportRow("Budget", Budget(ctx.Duration)),
-			new ReportRow("Driven", spent.ToFormattedString()),
-			new ReportRow("Left", TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds))
-		];
-	}
-
-	private static string Budget(double durationMs)
-	{
-		return durationMs > 0d ? TimeSpan.FromMilliseconds(durationMs).ToFormattedString() : "No clock";
 	}
 
 	/// <summary>How many of its goal medal a stored run took: author times as before, any other medal by its name.</summary>
@@ -371,75 +353,30 @@ public class RunReportView
 		return ctx.AuthorMedals == 1 ? "1 author time" : $"{ctx.AuthorMedals} author times";
 	}
 
-	/// <summary>The run's gamemode, marked when the run is invalid, or was left behind and stopped instead of resumed.</summary>
-	private static string ModeText(RunRecord record)
+	private static string HistoryHeadline(int count)
 	{
-		string gamemode = string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode;
-
-		if (record.Invalid)
+		if (count == 0)
 		{
-			return $"{gamemode} (invalid)";
+			return "No hunts recorded yet";
 		}
 
-		return record.Aborted ? $"{gamemode} (aborted)" : gamemode;
+		return count == 1 ? "1 hunt on record" : $"{count} hunts on record";
 	}
 
-	private static HistoryRow[] BuildHistory(IReadOnlyList<RunRecord> history)
+	/// <summary>A trophy saved before a trophy could have several levels kept its one level on its own.</summary>
+	private static List<string> LevelUidsOf(RunAwardRecord award)
 	{
-		if (history == null || history.Count == 0)
+		if (award.LevelUids != null)
 		{
-			return [];
+			return award.LevelUids;
 		}
 
-		HistoryRow[] rows = new HistoryRow[history.Count];
-
-		for (int i = 0; i < history.Count; i++)
-		{
-			RunRecord record = history[i];
-
-			rows[i] = new HistoryRow(record,
-				record.EndedAt.ToString("yyyy-MM-dd HH:mm"),
-				ModeText(record),
-				Medal(record.Goal, HuntMedal.Author),
-				record.AuthorMedals,
-				record.GoldMedals,
-				record.Penalties,
-				record.LevelsPlayed.ToString(),
-				TimeSpan.FromMilliseconds(record.DrivenMs).ToFormattedString(),
-				i == 0,
-				TrophiesOf(record));
-		}
-
-		return rows;
+		return string.IsNullOrEmpty(award.LevelUid) ? [] : [award.LevelUid];
 	}
 
-	private static List<TrophyKind> TrophiesOf(RunRecord record)
+	private static HuntMedal Medal(string name, HuntMedal fallback)
 	{
-		return (record.Awards ?? []).Select(award => TrophyCatalog.Named(award.Title, award.Fun))
-			.Where(kind => kind.Tier != TrophyTier.Stats).OrderByDescending(kind => kind.Tier).ThenBy(kind => kind.Title)
-			.ToList();
-	}
-
-	private static LevelRow ToRow(Level level, int index, HuntMedal skipMedal)
-	{
-		bool finished = level.PersonalBestTime >= 0;
-		double delta = level.PersonalBestTime - level.TargetTime;
-
-		return new LevelRow(index,
-			level.LevelUid,
-			level.Name,
-			level.Author,
-			level.StatusString,
-			StatusColour(level, skipMedal),
-			UiNumbers.Text(level.Attempt),
-			level.GetPlayDuration().ToFormattedString(),
-			TimeFormatter.FormatTime(level.TargetTime),
-			TimeFormatter.FormatTime(level.SkipTime),
-			finished ? TimeFormatter.FormatTime(level.PersonalBestTime) : null,
-			finished ? TimeFormatter.FormatDelta(delta) : null,
-			UiNumbers.Text(level.Crashes),
-			UiNumbers.Text(level.WheelsLost),
-			level.BestMedal()) { BrokenReason = level.BrokenReason };
+		return Enum.TryParse(name, out HuntMedal medal) ? medal : fallback;
 	}
 
 	/// <summary>A saved medal by its name, or null for none or for a run saved before medals were kept.</summary>
@@ -453,6 +390,33 @@ public class RunReportView
 		return medal;
 	}
 
+	/// <summary>The run's gamemode, marked when the run is invalid, or was left behind and stopped instead of resumed.</summary>
+	private static string ModeText(RunRecord record)
+	{
+		string gamemode = string.IsNullOrWhiteSpace(record.Gamemode) ? "-" : record.Gamemode;
+
+		if (record.Invalid)
+		{
+			return $"{gamemode} (invalid)";
+		}
+
+		return record.Aborted ? $"{gamemode} (aborted)" : gamemode;
+	}
+
+	private static string Name(string playerName)
+	{
+		return string.IsNullOrWhiteSpace(playerName) ? "Unknown driver" : playerName;
+	}
+
+	/// <summary>The rarest tier first, then the ones earned on the most levels, then by name.</summary>
+	private static List<RunAward> Sorted(IEnumerable<RunAward> awards)
+	{
+		return awards.OrderByDescending(award => award.Kind.Tier)
+			.ThenByDescending(award => award.LevelUids.Count)
+			.ThenBy(award => award.Title)
+			.ToList();
+	}
+
 	private static Color32 StatusColour(string status, HuntMedal goal, HuntMedal skipMedal)
 	{
 		return status switch
@@ -462,7 +426,67 @@ public class RunReportView
 			"Free-Skipped" => Color.Style.Skip.Free,
 			"Broken" or "Autobroken" => Color.Style.Skip.Broken,
 			"Failed" => Color.Style.Skip.Penalty,
-			_ => Color.Style.Text.Muted
+			_ => Color.Style.Text.Muted,
 		};
+	}
+
+	/// <summary>A run without a clock has no budget and nothing left of it, only the time driven.</summary>
+	private static ReportRow[] TimeRows(AthCtx ctx, TimeSpan spent)
+	{
+		if (!ctx.Settings.Timed)
+		{
+			return [new ReportRow("Budget", Budget(ctx.Duration)), new ReportRow("Driven", spent.ToFormattedString())];
+		}
+
+		return
+		[
+			new ReportRow("Budget", Budget(ctx.Duration)), new ReportRow("Driven", spent.ToFormattedString()),
+			new ReportRow("Left", TimeFormatter.FormatDuration((int)ctx.GetRemainingTime().TotalMilliseconds)),
+		];
+	}
+
+	private static RunAward ToAward(RunAwardRecord award)
+	{
+		return new RunAward(
+			TrophyCatalog.Named(award.Title, award.Fun),
+			award.Value,
+			award.Caption,
+			award.Detail,
+			LevelUidsOf(award),
+			RecordColours.FromHex(award.Colour, Color.Style.Text.Default)
+		);
+	}
+
+	private static LevelRow ToRow(Level level, int index, HuntMedal skipMedal)
+	{
+		bool finished = level.PersonalBestTime >= 0;
+		double delta = level.PersonalBestTime - level.TargetTime;
+
+		return new LevelRow(
+			index,
+			level.LevelUid,
+			level.Name,
+			level.Author,
+			level.StatusString,
+			StatusColour(level, skipMedal),
+			UiNumbers.Text(level.Attempt),
+			level.GetPlayDuration().ToFormattedString(),
+			TimeFormatter.FormatTime(level.TargetTime),
+			TimeFormatter.FormatTime(level.SkipTime),
+			finished ? TimeFormatter.FormatTime(level.PersonalBestTime) : null,
+			finished ? TimeFormatter.FormatDelta(delta) : null,
+			UiNumbers.Text(level.Crashes),
+			UiNumbers.Text(level.WheelsLost),
+			level.BestMedal()
+		) { BrokenReason = level.BrokenReason };
+	}
+
+	private static List<TrophyKind> TrophiesOf(RunRecord record)
+	{
+		return (record.Awards ?? []).Select(award => TrophyCatalog.Named(award.Title, award.Fun))
+			.Where(kind => kind.Tier != TrophyTier.Stats)
+			.OrderByDescending(kind => kind.Tier)
+			.ThenBy(kind => kind.Title)
+			.ToList();
 	}
 }

@@ -16,5 +16,5 @@ public enum HudSimulation
 	GoldTaken = 64,
 	AuthorTaken = 128,
 	HalfTime = 256,
-	Snipe = 512
+	Snipe = 512,
 }

@@ -50,8 +50,14 @@ public class Level
 	}
 
 	/// <summary><paramref name="workshopId" /> separately, because a level loaded in a lobby can come without one.</summary>
-	public Level(LevelScriptableObject level, double targetTime, double skipTime, double bonusTime, ulong workshopId,
-		bool tiesCount)
+	public Level(
+		LevelScriptableObject level,
+		double targetTime,
+		double skipTime,
+		double bonusTime,
+		ulong workshopId,
+		bool tiesCount
+	)
 	{
 		TiesCount = tiesCount;
 		LevelUid = level.UID;
@@ -387,6 +393,39 @@ public class Level
 	/// <summary>Whether <see cref="ReferenceSplits" /> comes from a finished run.</summary>
 	public bool HasFinishedReference => PersonalBestSplits.Count > 0;
 
+	/// <summary>The time spent on a level that was penalty skipped in the end. Every other level was worth its time.</summary>
+	public TimeSpan TimeWasted => PenaltySkipped ? GetPlayDuration() : TimeSpan.Zero;
+
+	public string StatusString =>
+		Status switch
+		{
+			LevelStatus.Target => "Completed",
+			LevelStatus.Second => Skipped ? "Gold-Skipped" : "Incomplete",
+			LevelStatus.Free => "Free-Skipped",
+			LevelStatus.Broken => AutoBroken ? "Autobroken" : "Broken",
+			LevelStatus.Failed => "Failed",
+			_ => UnknownStatus,
+		};
+
+	public DateTime StartTime { get; set; }
+
+	public DateTime EndTime
+	{
+		get => field == default ? DateTime.Now : field;
+		set;
+	}
+
+	/// <summary>The level is done with: it is still drivable after an author time, but nothing counts any more.</summary>
+	public bool IsStopped { get; private set; }
+
+	public bool IsTiming => TimeStamps.Count % 2 == 1;
+
+	/// <summary>
+	///     A level of a hunt the whole lobby plays: its time is how long the lobby was on it, finishes and respawns
+	///     included, not only the time spent driving.
+	/// </summary>
+	public bool Shared { get; set; }
+
 	/// <summary>
 	///     The best each checkpoint has been driven, finished or not. Kept per checkpoint so it survives every
 	///     respawn; <see cref="SplitSet.Best" /> says what "better" means.
@@ -406,36 +445,6 @@ public class Level
 	/// <summary>The attempt being driven, or null before the first one and after its finish.</summary>
 	private LevelAttempt Driven => _attempts.Count > 0 && _attempts.Last().Time < 0f ? _attempts.Last() : null;
 
-	/// <summary>The time spent on a level that was penalty skipped in the end. Every other level was worth its time.</summary>
-	public TimeSpan TimeWasted => PenaltySkipped ? GetPlayDuration() : TimeSpan.Zero;
-
-	public string StatusString
-	{
-		get
-		{
-			return Status switch
-			{
-				LevelStatus.Target => "Completed",
-				LevelStatus.Second => Skipped ? "Gold-Skipped" : "Incomplete",
-				LevelStatus.Free => "Free-Skipped",
-				LevelStatus.Broken => AutoBroken ? "Autobroken" : "Broken",
-				LevelStatus.Failed => "Failed",
-				_ => UnknownStatus
-			};
-		}
-	}
-
-	public DateTime StartTime { get; set; }
-
-	public DateTime EndTime
-	{
-		get => field == default ? DateTime.Now : field;
-		set;
-	}
-
-	/// <summary>The level is done with: it is still drivable after an author time, but nothing counts any more.</summary>
-	public bool IsStopped { get; private set; }
-
 	private List<DateTime> TimeStamps { get; } = [];
 
 	/// <summary>Time handed back after it was on the clock, such as the moments spent in the pause menu before a skip.</summary>
@@ -444,18 +453,121 @@ public class Level
 	/// <summary>The time the level had taken before the run was left and resumed.</summary>
 	private TimeSpan Carried { get; }
 
-	public bool IsTiming => TimeStamps.Count % 2 == 1;
+	/// <summary>Whether the best run so far is faster than <paramref name="time" />, a time the hunt is not after.</summary>
+	public bool BestBeats(double time)
+	{
+		return PersonalBestTime >= 0 && time > 0d && Milliseconds(PersonalBestTime) < Milliseconds(time);
+	}
 
 	/// <summary>
-	///     A level of a hunt the whole lobby plays: its time is how long the lobby was on it, finishes and respawns
-	///     included, not only the time spent driving.
+	///     The best medal the best run so far earned on this level, the world record counted as one, or null for
+	///     none. A medal GTR has no time for, while it is down, is not earned.
 	/// </summary>
-	public bool Shared { get; set; }
-
-	/// <summary>The lobby is still on the level, so its time runs on.</summary>
-	public void ReopenShared()
+	public HuntMedal? BestMedal()
 	{
-		EndTime = default;
+		return PersonalBestTime < 0 ? null : FastestMedal(PersonalBestTime);
+	}
+
+	/// <summary>Whether the best run so far earns a medal of <paramref name="time" />, ties as the hunt counts them.</summary>
+	public bool BestReaches(double time)
+	{
+		return PersonalBestTime >= 0 && Reaches(PersonalBestTime, time);
+	}
+
+	/// <summary>Takes over the attempts of the same level, which was set up anew.</summary>
+	public void CarryAttempts(IReadOnlyList<LevelAttempt> attempts)
+	{
+		_attempts.Clear();
+		_attempts.AddRange(attempts);
+		Attempt = attempts.Count == 0 ? 0 : attempts.Last().Number;
+	}
+
+	/// <summary>
+	///     Holds a finish with every checkpoint against the fastest one so far. The same time to the thousandth is a deja
+	///     vu if both were driven by hand, on a level that does not drive itself.
+	/// </summary>
+	public void CompareToFastest(float time)
+	{
+		bool byHand = IsByHand(time);
+
+		Logger.LogDebug($"Level: Finish with input for {AttemptHandsOnSeconds:F1} s of {time:F1} s and {AttemptSteers} steers.");
+
+		if (FastestFinish < 0f)
+		{
+			FastestFinish = time;
+			FastestFinishByHand = byHand;
+			return;
+		}
+
+		LastFinishGapMs = Milliseconds(time) - Milliseconds(FastestFinish);
+		DejaVuFinish |= LastFinishGapMs == 0 && byHand && FastestFinishByHand && !DrivesItself;
+		Logger.LogDebug($"Level: The finish was {LastFinishGapMs} ms off the fastest so far.");
+
+		if (time >= FastestFinish)
+		{
+			return;
+		}
+
+		FastestFinish = time;
+		FastestFinishByHand = byHand;
+	}
+
+	/// <summary>The next attempt at the target begins.</summary>
+	public void CountAttempt()
+	{
+		Attempt++;
+		_attempts.Add(new LevelAttempt { Number = Attempt });
+	}
+
+	public override bool Equals(object obj)
+	{
+		Level other = obj as Level;
+
+		if (other == null)
+		{
+			return false;
+		}
+
+		return LevelUid == other.LevelUid;
+	}
+
+	/// <summary>The best medal a run of <paramref name="time" /> earns out of all the level has, or null for none.</summary>
+	public HuntMedal? FastestMedal(double time)
+	{
+		(HuntMedal Medal, double Time)[] ladder =
+		[
+			(HuntMedal.WorldRecord, Board?.WorldRecordTime ?? 0d), (HuntMedal.Apex, Board?.ApexTime ?? 0d),
+			(HuntMedal.Expert, Board?.ExpertTime ?? 0d), (HuntMedal.Author, AuthorTime), (HuntMedal.Gold, GoldTime),
+			(HuntMedal.Silver, SilverTime), (HuntMedal.Bronze, BronzeTime),
+		];
+
+		return ladder.Where(step => step.Time > 0d && Reaches(time, step.Time))
+			.Select(step => (HuntMedal?)step.Medal)
+			.FirstOrDefault();
+	}
+
+	public override int GetHashCode()
+	{
+		return LevelUid.GetHashCode();
+	}
+
+	public TimeSpan GetPlayDuration()
+	{
+		if (Shared)
+		{
+			return EndTime - StartTime;
+		}
+
+		TimeSpan played = Carried + TimedDuration() - Refunded;
+
+		return played > TimeSpan.Zero ? played : TimeSpan.Zero;
+	}
+
+	/// <summary>Someone wrote the level off, with the <paramref name="reason" /> its stamp gives.</summary>
+	public void MarkBroken(string reason)
+	{
+		LevelBroken = true;
+		BrokenReason = reason;
 	}
 
 	/// <summary>The medal a run of <paramref name="time" /> earns on this level.</summary>
@@ -469,39 +581,36 @@ public class Level
 		return Reaches(time, SkipTime) ? LevelStatus.Second : LevelStatus.Unknown;
 	}
 
+	/// <summary>The level's checkpoints as the game counts them while it is driven.</summary>
+	public void NoteCheckpoints(int count)
+	{
+		Checkpoints = Math.Max(Checkpoints, count);
+	}
+
 	/// <summary>
-	///     The best medal the best run so far earned on this level, the world record counted as one, or null for
-	///     none. A medal GTR has no time for, while it is down, is not earned.
+	///     A finish with every checkpoint, before its time is recorded: how many wheels were left, whether it was a
+	///     Riolu, hands-free, or on the first attempt.
 	/// </summary>
-	public HuntMedal? BestMedal()
+	public void NoteFinish(float time, int wheelsLeft)
 	{
-		return PersonalBestTime < 0 ? null : FastestMedal(PersonalBestTime);
+		HandsFreeFinish |= !AttemptTouched;
+		FirstAttemptFinish |= Attempt == 1 && PersonalBestTime < 0 && AttemptTouched;
+		FinishedWithoutWheels |= wheelsLeft == 0;
+		RioluFinish |= Board != null && Board.WorldRecordTime > 0f && time < Board.WorldRecordTime && time > _rioluMinSeconds &&
+		               AttemptTopSpeedKmh <= RioluTopKmh;
+		CompareToFastest(time);
 	}
 
-	/// <summary>The best medal a run of <paramref name="time" /> earns out of all the level has, or null for none.</summary>
-	public HuntMedal? FastestMedal(double time)
+	/// <summary>The finish crossed with a checkpoint missed. A level without checkpoints cannot miss one.</summary>
+	public void NoteInvalidFinish(int checkpoints)
 	{
-		(HuntMedal Medal, double Time)[] ladder =
-		[
-			(HuntMedal.WorldRecord, Board?.WorldRecordTime ?? 0d), (HuntMedal.Apex, Board?.ApexTime ?? 0d),
-			(HuntMedal.Expert, Board?.ExpertTime ?? 0d), (HuntMedal.Author, AuthorTime), (HuntMedal.Gold, GoldTime),
-			(HuntMedal.Silver, SilverTime), (HuntMedal.Bronze, BronzeTime)
-		];
-
-		return ladder.Where(step => step.Time > 0d && Reaches(time, step.Time))
-			.Select(step => (HuntMedal?)step.Medal).FirstOrDefault();
+		InvalidFinish |= checkpoints > 0;
 	}
 
-	/// <summary>Whether the best run so far earns a medal of <paramref name="time" />, ties as the hunt counts them.</summary>
-	public bool BestReaches(double time)
+	/// <summary>A finish on the level after its target was taken: the player grinds it.</summary>
+	public void NoteLaterFinish()
 	{
-		return PersonalBestTime >= 0 && Reaches(PersonalBestTime, time);
-	}
-
-	/// <summary>Whether the best run so far is faster than <paramref name="time" />, a time the hunt is not after.</summary>
-	public bool BestBeats(double time)
-	{
-		return PersonalBestTime >= 0 && time > 0d && Milliseconds(PersonalBestTime) < Milliseconds(time);
+		LaterFinishes++;
 	}
 
 	public void PauseTiming()
@@ -512,22 +621,6 @@ public class Level
 		}
 
 		TimeStamps.Add(DateTime.Now);
-	}
-
-	public void ResumeTiming()
-	{
-		if (TimeStamps.Count % 2 == 1)
-		{
-			return;
-		}
-
-		TimeStamps.Add(DateTime.Now);
-	}
-
-	/// <summary>A finish on the level after its target was taken: the player grinds it.</summary>
-	public void NoteLaterFinish()
-	{
-		LaterFinishes++;
 	}
 
 	/// <summary>
@@ -550,56 +643,22 @@ public class Level
 		PersonalBestSplits = AttemptSplits;
 	}
 
-	/// <summary>
-	///     Where the attempt being driven has got to, as the game last reported it. The game empties its list on a
-	///     respawn, sometimes before the round start reaches the hunt, so a shorter list seals the old attempt first.
-	/// </summary>
-	public void TrackSplits(SplitSet splits)
+	public void Refund(TimeSpan time)
 	{
-		if (splits.Count < AttemptSplits.Count)
-		{
-			SealAttempt();
-		}
+		Refunded += time;
+	}
 
-		AttemptSplits = splits;
-
-		if (Driven == null)
+	/// <summary>Driving into a cat is meeting it too, however fast it went by.</summary>
+	public void RegisterCatHit()
+	{
+		if (IsStopped || CatHit)
 		{
 			return;
 		}
 
-		Driven.Checkpoints = Math.Max(Driven.Checkpoints, splits.Count);
-	}
-
-	/// <summary>The next attempt at the target begins.</summary>
-	public void CountAttempt()
-	{
-		Attempt++;
-		_attempts.Add(new LevelAttempt { Number = Attempt });
-	}
-
-	/// <summary>Takes over the attempts of the same level, which was set up anew.</summary>
-	public void CarryAttempts(IReadOnlyList<LevelAttempt> attempts)
-	{
-		_attempts.Clear();
-		_attempts.AddRange(attempts);
-		Attempt = attempts.Count == 0 ? 0 : attempts.Last().Number;
-	}
-
-	/// <summary>
-	///     The attempt is over, however it ended: what it drove becomes part of what the next one
-	///     is measured against. A run the player reset out of has still been past three checkpoints,
-	///     and those three are the only reference there is until somebody finishes.
-	/// </summary>
-	public void SealAttempt()
-	{
-		AttemptTopSpeedKmh = 0d;
-		AttemptTouched = false;
-		AttemptHandsOnSeconds = 0d;
-		AttemptSteers = 0;
-		_steering = 0;
-		BestSplits = BestSplits.Best(AttemptSplits);
-		AttemptSplits = SplitSet.Empty;
+		CatMet = true;
+		CatHit = true;
+		Logger.LogInfo($"Level: Drove into a cat on '{Name}'.");
 	}
 
 	public void RegisterCrash()
@@ -619,17 +678,76 @@ public class Level
 		Driven.Crashed = true;
 	}
 
-	/// <summary>Driving into a cat is meeting it too, however fast it went by.</summary>
-	public void RegisterCatHit()
+	public void RegisterWheelLost()
 	{
-		if (IsStopped || CatHit)
+		if (IsStopped)
 		{
 			return;
 		}
 
-		CatMet = true;
-		CatHit = true;
-		Logger.LogInfo($"Level: Drove into a cat on '{Name}'.");
+		WheelsLost++;
+	}
+
+	/// <summary>The lobby is still on the level, so its time runs on.</summary>
+	public void ReopenShared()
+	{
+		EndTime = default;
+	}
+
+	public void ResumeTiming()
+	{
+		if (TimeStamps.Count % 2 == 1)
+		{
+			return;
+		}
+
+		TimeStamps.Add(DateTime.Now);
+	}
+
+	/// <summary>
+	///     The attempt is over, however it ended: what it drove becomes part of what the next one
+	///     is measured against. A run the player reset out of has still been past three checkpoints,
+	///     and those three are the only reference there is until somebody finishes.
+	/// </summary>
+	public void SealAttempt()
+	{
+		AttemptTopSpeedKmh = 0d;
+		AttemptTouched = false;
+		AttemptHandsOnSeconds = 0d;
+		AttemptSteers = 0;
+		_steering = 0;
+		BestSplits = BestSplits.Best(AttemptSplits);
+		AttemptSplits = SplitSet.Empty;
+	}
+
+	/// <summary>
+	///     A fresh level has no attempts on it. They are counted when the zeepkists are actually
+	///     released, so that during a countdown the attempt about to start is always
+	///     <c>Attempt + 1</c>.
+	/// </summary>
+	public void Start()
+	{
+		StartTime = DateTime.Now;
+		TimeStamps.Clear();
+		_attempts.Clear();
+		Attempt = 0;
+		IsStopped = false;
+	}
+
+	public void Stop()
+	{
+		EndTime = DateTime.Now;
+		IsStopped = true;
+
+		if (TimeStamps.Count % 2 == 1)
+		{
+			TimeStamps.Add(EndTime);
+		}
+	}
+
+	public OnlineZeeplevel ToOnlineZeepLevel()
+	{
+		return new OnlineZeeplevel { UID = LevelUid, WorkshopID = WorkshopId, Name = Name, Author = Author };
 	}
 
 	/// <summary>
@@ -670,57 +788,43 @@ public class Level
 	}
 
 	/// <summary>
-	///     A finish with every checkpoint, before its time is recorded: how many wheels were left, whether it was a
-	///     Riolu, hands-free, or on the first attempt.
+	///     Where the attempt being driven has got to, as the game last reported it. The game empties its list on a
+	///     respawn, sometimes before the round start reaches the hunt, so a shorter list seals the old attempt first.
 	/// </summary>
-	public void NoteFinish(float time, int wheelsLeft)
+	public void TrackSplits(SplitSet splits)
 	{
-		HandsFreeFinish |= !AttemptTouched;
-		FirstAttemptFinish |= Attempt == 1 && PersonalBestTime < 0 && AttemptTouched;
-		FinishedWithoutWheels |= wheelsLeft == 0;
-		RioluFinish |= Board != null && Board.WorldRecordTime > 0f && time < Board.WorldRecordTime &&
-		               time > _rioluMinSeconds && AttemptTopSpeedKmh <= RioluTopKmh;
-		CompareToFastest(time);
-	}
-
-	/// <summary>
-	///     Holds a finish with every checkpoint against the fastest one so far. The same time to the thousandth is a deja
-	///     vu if both were driven by hand, on a level that does not drive itself.
-	/// </summary>
-	public void CompareToFastest(float time)
-	{
-		bool byHand = IsByHand(time);
-
-		Logger.LogDebug($"Level: Finish with input for {AttemptHandsOnSeconds:F1} s of {time:F1} s and {AttemptSteers} steers.");
-
-		if (FastestFinish < 0f)
+		if (splits.Count < AttemptSplits.Count)
 		{
-			FastestFinish = time;
-			FastestFinishByHand = byHand;
-			return;
+			SealAttempt();
 		}
 
-		LastFinishGapMs = Milliseconds(time) - Milliseconds(FastestFinish);
-		DejaVuFinish |= LastFinishGapMs == 0 && byHand && FastestFinishByHand && !DrivesItself;
-		Logger.LogDebug($"Level: The finish was {LastFinishGapMs} ms off the fastest so far.");
+		AttemptSplits = splits;
 
-		if (time >= FastestFinish)
-		{
-			return;
-		}
-
-		FastestFinish = time;
-		FastestFinishByHand = byHand;
-	}
-
-	private void NoteTime(float time)
-	{
 		if (Driven == null)
 		{
 			return;
 		}
 
-		Driven.Time = time;
+		Driven.Checkpoints = Math.Max(Driven.Checkpoints, splits.Count);
+	}
+
+	/// <summary>ATH writes the level off by itself, with the <paramref name="reason" /> its stamp gives.</summary>
+	public void WriteOff(string reason)
+	{
+		MarkBroken(reason);
+		AutoBroken = true;
+	}
+
+	private static long Milliseconds(double seconds)
+	{
+		return (long)Math.Round(seconds * 1000d, MidpointRounding.AwayFromZero);
+	}
+
+	/// <summary>Whether this attempt, finished in <paramref name="time" />, is long enough and had enough input for a deja vu.</summary>
+	private bool IsByHand(float time)
+	{
+		return AuthorTime >= DejaVuSeconds && time >= DejaVuSeconds && AttemptSteers >= time * DejaVuSteersPerSecond &&
+		       AttemptHandsOnSeconds >= time * DejaVuInputShare;
 	}
 
 	private void NoteSeconds(float seconds)
@@ -733,104 +837,14 @@ public class Level
 		Driven.Seconds += seconds;
 	}
 
-	/// <summary>The finish crossed with a checkpoint missed. A level without checkpoints cannot miss one.</summary>
-	public void NoteInvalidFinish(int checkpoints)
+	private void NoteTime(float time)
 	{
-		InvalidFinish |= checkpoints > 0;
-	}
-
-	/// <summary>The level's checkpoints as the game counts them while it is driven.</summary>
-	public void NoteCheckpoints(int count)
-	{
-		Checkpoints = Math.Max(Checkpoints, count);
-	}
-
-	public void RegisterWheelLost()
-	{
-		if (IsStopped)
+		if (Driven == null)
 		{
 			return;
 		}
 
-		WheelsLost++;
-	}
-
-	/// <summary>
-	///     A fresh level has no attempts on it. They are counted when the zeepkists are actually
-	///     released, so that during a countdown the attempt about to start is always
-	///     <c>Attempt + 1</c>.
-	/// </summary>
-	public void Start()
-	{
-		StartTime = DateTime.Now;
-		TimeStamps.Clear();
-		_attempts.Clear();
-		Attempt = 0;
-		IsStopped = false;
-	}
-
-	public void Stop()
-	{
-		EndTime = DateTime.Now;
-		IsStopped = true;
-
-		if (TimeStamps.Count % 2 == 1)
-		{
-			TimeStamps.Add(EndTime);
-		}
-	}
-
-	public TimeSpan GetPlayDuration()
-	{
-		if (Shared)
-		{
-			return EndTime - StartTime;
-		}
-
-		TimeSpan played = Carried + TimedDuration() - Refunded;
-
-		return played > TimeSpan.Zero ? played : TimeSpan.Zero;
-	}
-
-	public void Refund(TimeSpan time)
-	{
-		Refunded += time;
-	}
-
-	/// <summary>Someone wrote the level off, with the <paramref name="reason" /> its stamp gives.</summary>
-	public void MarkBroken(string reason)
-	{
-		LevelBroken = true;
-		BrokenReason = reason;
-	}
-
-	/// <summary>ATH writes the level off by itself, with the <paramref name="reason" /> its stamp gives.</summary>
-	public void WriteOff(string reason)
-	{
-		MarkBroken(reason);
-		AutoBroken = true;
-	}
-
-	public OnlineZeeplevel ToOnlineZeepLevel()
-	{
-		return new OnlineZeeplevel { UID = LevelUid, WorkshopID = WorkshopId, Name = Name, Author = Author };
-	}
-
-	public override bool Equals(object obj)
-	{
-		Level other = obj as Level;
-
-		if (other == null)
-		{
-			return false;
-		}
-
-		return LevelUid == other.LevelUid;
-	}
-
-	public override int GetHashCode()
-	{
-		return LevelUid.GetHashCode();
+		Driven.Time = time;
 	}
 
 	/// <summary>
@@ -843,29 +857,6 @@ public class Level
 		long needed = Milliseconds(medal);
 
 		return TiesCount ? run <= needed : run < needed;
-	}
-
-	/// <summary>Whether this attempt, finished in <paramref name="time" />, is long enough and had enough input for a deja vu.</summary>
-	private bool IsByHand(float time)
-	{
-		return AuthorTime >= DejaVuSeconds && time >= DejaVuSeconds && AttemptSteers >= time * DejaVuSteersPerSecond
-		       && AttemptHandsOnSeconds >= time * DejaVuInputShare;
-	}
-
-	private void TrackSteering(int direction)
-	{
-		if (direction == _steering)
-		{
-			return;
-		}
-
-		_steering = direction;
-		AttemptSteers += Math.Abs(direction);
-	}
-
-	private static long Milliseconds(double seconds)
-	{
-		return (long)Math.Round(seconds * 1000d, MidpointRounding.AwayFromZero);
 	}
 
 	private TimeSpan TimedDuration()
@@ -921,6 +912,17 @@ public class Level
 
 		CatMet = true;
 		Logger.LogInfo($"Level: Met a cat on '{Name}'.");
+	}
+
+	private void TrackSteering(int direction)
+	{
+		if (direction == _steering)
+		{
+			return;
+		}
+
+		_steering = direction;
+		AttemptSteers += Math.Abs(direction);
 	}
 
 	private void TrackSurfaces(IReadOnlyList<string> surfaces, float seconds)

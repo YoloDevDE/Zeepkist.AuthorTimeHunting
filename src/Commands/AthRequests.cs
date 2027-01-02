@@ -52,14 +52,22 @@ public static class AthRequests
 	/// <summary>Open Adjust UI: over the hunt there is, or in a lobby of its own.</summary>
 	public static event Action AdjustUiRequested;
 
-	public static void Start()
+	public static void AdjustUi()
 	{
-		Ask(StartRequested, nameof(StartRequested));
+		Plugin.Instance.Services.AdjustUi.Testing = false;
+		Ask(AdjustUiRequested, nameof(AdjustUiRequested));
 	}
 
-	public static void StartDuel()
+	/// <summary>The HUD Editor folded down to its buttons, to drag the HUD around at once.</summary>
+	public static void MoveHud()
 	{
-		Ask(DuelStartRequested, nameof(DuelStartRequested));
+		AdjustUi();
+		Plugin.Instance.Services.AdjustUi.Fold();
+	}
+
+	public static void OpenCommunityLobby()
+	{
+		Ask(CommunityLobbyRequested, nameof(CommunityLobbyRequested));
 	}
 
 	public static void OpenDuelLobby()
@@ -72,29 +80,9 @@ public static class AthRequests
 		Ask(ReconnectRequested, nameof(ReconnectRequested));
 	}
 
-	public static void ReturnToDuelLobby()
+	public static void Restart()
 	{
-		Ask(DuelReturnRequested, nameof(DuelReturnRequested));
-	}
-
-	public static void SpectateDuel()
-	{
-		Ask(DuelSpectateRequested, nameof(DuelSpectateRequested));
-	}
-
-	public static void StartCommunity()
-	{
-		Ask(CommunityStartRequested, nameof(CommunityStartRequested));
-	}
-
-	public static void OpenCommunityLobby()
-	{
-		Ask(CommunityLobbyRequested, nameof(CommunityLobbyRequested));
-	}
-
-	public static void TakeOverCommunity()
-	{
-		Ask(CommunityTakeOverRequested, nameof(CommunityTakeOverRequested));
+		Ask(RestartRequested, nameof(RestartRequested));
 	}
 
 	public static void Resume()
@@ -102,14 +90,9 @@ public static class AthRequests
 		Ask(ResumeRequested, nameof(ResumeRequested));
 	}
 
-	public static void Stop()
+	public static void ReturnToDuelLobby()
 	{
-		Ask(StopRequested, nameof(StopRequested));
-	}
-
-	public static void Restart()
-	{
-		Ask(RestartRequested, nameof(RestartRequested));
+		Ask(DuelReturnRequested, nameof(DuelReturnRequested));
 	}
 
 	public static void SkipBroken()
@@ -117,17 +100,34 @@ public static class AthRequests
 		Ask(SkipBrokenRequested, nameof(SkipBrokenRequested));
 	}
 
-	public static void AdjustUi()
+	public static void SpectateDuel()
 	{
-		Plugin.Instance.Services.AdjustUi.Testing = false;
-		Ask(AdjustUiRequested, nameof(AdjustUiRequested));
+		Ask(DuelSpectateRequested, nameof(DuelSpectateRequested));
 	}
 
-	/// <summary>The HUD Editor folded down to its buttons, to drag the HUD around at once.</summary>
-	public static void MoveHud()
+	public static void Start()
 	{
-		AdjustUi();
-		Plugin.Instance.Services.AdjustUi.Fold();
+		Ask(StartRequested, nameof(StartRequested));
+	}
+
+	public static void StartCommunity()
+	{
+		Ask(CommunityStartRequested, nameof(CommunityStartRequested));
+	}
+
+	public static void StartDuel()
+	{
+		Ask(DuelStartRequested, nameof(DuelStartRequested));
+	}
+
+	public static void Stop()
+	{
+		Ask(StopRequested, nameof(StopRequested));
+	}
+
+	public static void TakeOverCommunity()
+	{
+		Ask(CommunityTakeOverRequested, nameof(CommunityTakeOverRequested));
 	}
 
 	/// <summary>Opens Devmode's Animation Test, which takes the HUD Editor's way to a level and its made-up hunt.</summary>

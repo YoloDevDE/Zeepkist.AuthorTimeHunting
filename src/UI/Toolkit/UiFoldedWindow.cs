@@ -9,8 +9,7 @@ namespace AuthorTimeHunting.UI.Toolkit;
 /// <summary>The small button a window folds into: it can be dragged anywhere, and a click opens the window again.</summary>
 public class UiFoldedWindow(string title, UiIcon icon, float rows)
 {
-	private const ImWindowFlag _flags =
-		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
+	private const ImWindowFlag _flags = ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
 
 	/// <summary>How far the button has to be pulled before it is dragged and not clicked, in pixels.</summary>
 	private const float _dragStart = 6f;
@@ -29,17 +28,6 @@ public class UiFoldedWindow(string title, UiIcon icon, float rows)
 
 	/// <summary>Whether the button was dragged to a place of its own, which folding then keeps.</summary>
 	private bool _settled;
-
-	/// <summary>The button takes the window's upper left corner, unless it was dragged somewhere before.</summary>
-	public void TakeCorner(ImRect window)
-	{
-		if (_settled)
-		{
-			return;
-		}
-
-		_corner = new Vector2(window.X, window.Top);
-	}
 
 	/// <summary>Draws the button and says whether it was clicked to open the window.</summary>
 	public bool Clicked(ImGui gui, string label)
@@ -75,6 +63,17 @@ public class UiFoldedWindow(string title, UiIcon icon, float rows)
 		{
 			gui.EndWindow();
 		}
+	}
+
+	/// <summary>The button takes the window's upper left corner, unless it was dragged somewhere before.</summary>
+	public void TakeCorner(ImRect window)
+	{
+		if (_settled)
+		{
+			return;
+		}
+
+		_corner = new Vector2(window.X, window.Top);
 	}
 
 	/// <summary>The button follows the pointer that holds it. A press let go without pulling stays a click.</summary>

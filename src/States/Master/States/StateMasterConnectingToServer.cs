@@ -48,8 +48,13 @@ public class StateMasterConnectingToServer : MasterState
 	///     <paramref name="resume" /> is the run left behind to carry on, or null for a fresh run.
 	///     <paramref name="gamemode" /> is null when the lobby is for no hunt.
 	/// </summary>
-	public StateMasterConnectingToServer(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
-		LobbyPurpose purpose) : base(controller)
+	public StateMasterConnectingToServer(
+		AthMasterController controller,
+		Gamemode gamemode,
+		RunSnapshot resume,
+		LobbyPurpose purpose
+	)
+		: base(controller)
 	{
 		_gamemode = gamemode;
 		_resume = resume;
@@ -83,14 +88,19 @@ public class StateMasterConnectingToServer : MasterState
 		_cts.Dispose();
 	}
 
+	public override void OnAdjustUiRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
 	/// <summary>Leaving the old lobby is this state's own doing, so a move of the player is expected here.</summary>
 	public override void OnLocationChanged()
 	{
-	}
-
-	public override void OnStartRequested()
-	{
-		FrogNotification.Warn("ATH is already starting");
 	}
 
 	public override void OnReconnectRequested()
@@ -103,14 +113,9 @@ public class StateMasterConnectingToServer : MasterState
 		OnStartRequested();
 	}
 
-	public override void OnCommunityStartRequested()
+	public override void OnStartRequested()
 	{
-		OnStartRequested();
-	}
-
-	public override void OnAdjustUiRequested()
-	{
-		OnStartRequested();
+		FrogNotification.Warn("ATH is already starting");
 	}
 
 	public override void OnStopRequested()
@@ -119,6 +124,15 @@ public class StateMasterConnectingToServer : MasterState
 		AthMaster.Services.Loading.Hide();
 		FrogNotification.Info("Start canceled");
 		AthMaster.FollowGame();
+	}
+
+	/// <summary>
+	///     After a lobby the game may be back on the lobby server before anyone sees it disconnected, so being out of the
+	///     lobby is enough there.
+	/// </summary>
+	private static bool IsDisconnected(bool leftLobby)
+	{
+		return !ZeepkistNetwork.IsConnected || (leftLobby && !GameStateObserver.IsInOnlineLobby);
 	}
 
 	/// <summary>
@@ -135,15 +149,6 @@ public class StateMasterConnectingToServer : MasterState
 
 		Logger.LogWarning("StateMasterConnectingToServer: No network manager, going through the online menu.");
 		SceneManager.LoadScene(_onlineLobbyScene);
-	}
-
-	/// <summary>
-	///     After a lobby the game may be back on the lobby server before anyone sees it disconnected, so being out of the
-	///     lobby is enough there.
-	/// </summary>
-	private static bool IsDisconnected(bool leftLobby)
-	{
-		return !ZeepkistNetwork.IsConnected || (leftLobby && !GameStateObserver.IsInOnlineLobby);
 	}
 
 	private async Task<bool> Connect()
@@ -195,8 +200,9 @@ public class StateMasterConnectingToServer : MasterState
 
 		if (_purpose == LobbyPurpose.Reconnect)
 		{
-			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.CommunityRun.LeftLobbyId,
-				_purpose));
+			Controller.TransitionTo(
+				new StateMasterJoiningLobby(AthMaster, AthMaster.Services.CommunityRun.LeftLobbyId, _purpose)
+			);
 			return;
 		}
 

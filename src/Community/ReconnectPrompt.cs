@@ -109,24 +109,15 @@ public class ReconnectPrompt(CommunityRun run) : IZeepGUIDrawer
 		}
 	}
 
-	private void FollowCancel(ImGui gui, ImRect rect)
-	{
-		if (!UiFocus.Cancelled && !UiEscape.Pressed(gui))
-		{
-			return;
-		}
-
-		_folded = true;
-		_shown = false;
-		_small.TakeCorner(rect);
-	}
-
 	private void DrawContent(ImGui gui)
 	{
 		gui.Separator("YOU ARE OUT OF THE HUNT".AsSpan());
 		UiText.Paragraph(gui, run.LeftText, Color.Style.Text.Strong);
-		UiText.Paragraph(gui, "Your medals, attempts and trophies are saved. Go back and play on, as long as the lobby is there.",
-			Color.Style.Text.Muted);
+		UiText.Paragraph(
+			gui,
+			"Your medals, attempts and trophies are saved. Go back and play on, as long as the lobby is there.",
+			Color.Style.Text.Muted
+		);
 		gui.AddSpacing(UiMetrics.Gap(gui));
 
 		ImRect row = UiMetrics.ButtonRow(gui);
@@ -138,12 +129,28 @@ public class ReconnectPrompt(CommunityRun run) : IZeepGUIDrawer
 			return;
 		}
 
-		if (!UiHold.Button(gui, end, "Hold End Hunt to save it in your History",
-			    () => UiWidgets.IconButton(gui, end, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop)))
+		if (!UiHold.Button(
+			    gui,
+			    end,
+			    "Hold End Hunt to save it in your History",
+			    () => UiWidgets.IconButton(gui, end, UiIcon.Stop, "End Hunt", Color.Style.Action.Stop)
+		    ))
 		{
 			return;
 		}
 
 		run.EndLeft();
+	}
+
+	private void FollowCancel(ImGui gui, ImRect rect)
+	{
+		if (!UiFocus.Cancelled && !UiEscape.Pressed(gui))
+		{
+			return;
+		}
+
+		_folded = true;
+		_shown = false;
+		_small.TakeCorner(rect);
 	}
 }

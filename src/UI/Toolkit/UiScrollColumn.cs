@@ -23,12 +23,6 @@ public class UiScrollColumn
 		return UiMetrics.Gap(gui) * 2f + UiScroll.BarWidth(gui);
 	}
 
-	/// <summary>Scrolls back to the top, for other rows than before.</summary>
-	public void ToTop()
-	{
-		_toTop = true;
-	}
-
 	/// <summary>Draws the header and under it the rows. The wheel scrolls them anywhere in <paramref name="wheelArea" />.</summary>
 	/// <returns>What the rows returned.</returns>
 	public T Draw<T>(ImGui gui, ImRect column, ImRect wheelArea, Action header, Func<T> rows)
@@ -49,6 +43,12 @@ public class UiScrollColumn
 			gui.Layout.Pop();
 			gui.Canvas.PopClipRect();
 		}
+	}
+
+	/// <summary>Scrolls back to the top, for other rows than before.</summary>
+	public void ToTop()
+	{
+		_toTop = true;
 	}
 
 	/// <returns>How tall the header is.</returns>
@@ -88,17 +88,6 @@ public class UiScrollColumn
 		}
 	}
 
-	private void ScrollToTop(ImGui gui)
-	{
-		if (!_toTop)
-		{
-			return;
-		}
-
-		_toTop = false;
-		gui.SetScrollOffset(Vector2.zero);
-	}
-
 	private T DrawRows<T>(ImGui gui, ImRect column, Func<T> rows)
 	{
 		gui.Layout.Push(ImAxis.Vertical, column);
@@ -115,5 +104,16 @@ public class UiScrollColumn
 		{
 			gui.Layout.Pop();
 		}
+	}
+
+	private void ScrollToTop(ImGui gui)
+	{
+		if (!_toTop)
+		{
+			return;
+		}
+
+		_toTop = false;
+		gui.SetScrollOffset(Vector2.zero);
 	}
 }

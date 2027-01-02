@@ -32,19 +32,13 @@ public class ScreenshotSettings
 		HudWindow[] windows =
 		[
 			Config.RunBarWindow, Config.LevelCardWindow, Config.MedalsWindow, Config.SplitsWindow, Config.TeamPanelWindow,
-			Config.DuelProgressWindow
+			Config.DuelProgressWindow,
 		];
 
 		foreach (HudWindow window in windows)
 		{
 			window.Opacity.Value = 100;
 		}
-	}
-
-	public void PutThemeBack()
-	{
-		PutBack(Config.ThemeOverride);
-		PutBack(Config.Theme);
 	}
 
 	public void PutAllBack()
@@ -55,6 +49,12 @@ public class ScreenshotSettings
 		}
 
 		File.SaveOnConfigSet = _saves;
+	}
+
+	public void PutThemeBack()
+	{
+		PutBack(Config.ThemeOverride);
+		PutBack(Config.Theme);
 	}
 
 	private void PutBack(ConfigEntryBase setting)

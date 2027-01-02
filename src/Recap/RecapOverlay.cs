@@ -233,170 +233,16 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	public bool Visible => _report != null;
 
-	private bool ControllerOnPage => _stage != RecapStage.Overview || _area == RecapArea.Page;
-
-	private bool ControllerOnButtons =>
-		_stage == RecapStage.Trophies || (_stage == RecapStage.Overview && _area != RecapArea.Page);
-
 	/// <summary>Whether it shows a past run from the history rather than the one just over.</summary>
 	public bool ShowsPast { get; private set; }
 
 	/// <summary>Whether it stands in place of the open ATH Menu: for a past run, or while a picture is drawn and saved.</summary>
 	public bool CoversMenu => _sharing || ShowsPast || Time.frameCount == _pastClosed;
 
-	public void OnZeepGUI(ImGui gui)
-	{
-		UiTheme.Read(gui);
-		PlayPostponed();
+	private bool ControllerOnPage => _stage != RecapStage.Overview || _area == RecapArea.Page;
 
-		if (_report == null || (Plugin.Instance.Services.Menu.Visible && !CoversMenu))
-		{
-			return;
-		}
-
-		try
-		{
-			Draw(gui);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"RecapOverlay: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
-			Hide();
-		}
-	}
-
-	/// <summary>
-	///     With <paramref name="animate" /> the trophies the settings want come one by one first; without, the overview is there
-	///     at once, everything counted up, without a sound. After a hunt with others the <paramref name="lobby" /> is its first
-	///     page.
-	/// </summary>
-	public void Show(IHuntRun run, RunReportView report, bool animate, LobbyRecapView lobby = null)
-	{
-		_lobby = lobby;
-		Begin(run, report, animate, false, run == null ? report.Awards : Animated(report.Awards));
-	}
-
-	/// <summary>Takes down the recap of a hunt with others, once the lobby goes on without it.</summary>
-	public void HideLobby()
-	{
-		if (_lobby == null)
-		{
-			return;
-		}
-
-		Hide();
-	}
-
-	/// <summary>
-	///     A past run's recap from the history, played like after the run. It takes the ATH Menu's place until it closes,
-	///     and the recap that was up before is put back.
-	/// </summary>
-	public void ShowPast(RunReportView report)
-	{
-		Hold();
-		_lobby = null;
-		Begin(null, report, true, true, report.Awards);
-	}
-
-	/// <summary>Takes the recap down and plays it once the ATH Menu opens.</summary>
-	public void Postpone()
-	{
-		RunReportView report = _report;
-
-		Hide();
-		Postpone(report);
-	}
-
-	/// <summary>Plays the recap of a run that is over already once the ATH Menu opens.</summary>
-	public void Postpone(RunReportView report)
-	{
-		_postponed = report;
-	}
-
-	private void PlayPostponed()
-	{
-		if (_postponed == null || !Plugin.Instance.Services.Menu.Visible)
-		{
-			return;
-		}
-
-		RunReportView report = _postponed;
-
-		_postponed = null;
-		ShowPast(report);
-	}
-
-	/// <summary>The trophies the settings want to come one by one, out of a hunt's that was just collected.</summary>
-	private static IReadOnlyList<RunAward> Animated(IReadOnlyList<RunAward> awards)
-	{
-		return Plugin.Instance.MyConfig.TrophyAnimation.Value switch
-		{
-			TrophyAnimation.Never => [],
-			TrophyAnimation.WhenOneIsNew => awards.Any(IsFirst) ? awards : [],
-			TrophyAnimation.OnlyNew => awards.Where(IsFirst).ToList(),
-			TrophyAnimation.OnlyEpic => awards.Where(IsEpic).ToList(),
-			TrophyAnimation.NewOrEpic => awards.Where(award => IsFirst(award) || IsEpic(award)).ToList(),
-			_ => awards
-		};
-	}
-
-	/// <summary>Whether the hunt just collected is the first that earned the trophy.</summary>
-	private static bool IsFirst(RunAward award)
-	{
-		return Plugin.Instance.Services.Trophies.Of(award.Title)?.Count == 1;
-	}
-
-	private static bool IsEpic(RunAward award)
-	{
-		return award.Kind.Tier >= TrophyTier.Epic;
-	}
-
-	private void Begin(IHuntRun run, RunReportView report, bool animate, bool past, IReadOnlyList<RunAward> animated)
-	{
-		ShowsPast = past;
-		_results.PlaysLevels = !past;
-		_hosted = Hosts(run) || (_hosted && run == _run);
-		_run = run;
-		_report = report;
-		_newBest = Plugin.Instance.Services.AdjustUi.Visible
-		           || report.Awards.Any(award => award.Title == TrophyCatalog.NewBest.Title);
-		_bestStamped = false;
-		_results.Show(report);
-		_stage = animate && animated.Any(award => award.Kind.Tier != TrophyTier.Stats) ?
-			RecapStage.Trophies :
-			RecapStage.Overview;
-		_page = _lobby == null ? RecapPage.Own : RecapPage.Lobby;
-		_ownSeen = false;
-		_push.Stop();
-		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
-		_openedAt = _shownAt;
-		Fade(animate);
-		_reveal.Start(animated);
-		_award = null;
-		_refocusLevels = false;
-		_area = RecapArea.Choice;
-		_focusPage = true;
-		UiFocus.Reset();
-	}
-
-	/// <summary>
-	///     Shares a past run from the history: the recap comes up just long enough to save its picture, over the ATH
-	///     Menu, and the recap that was up before is put back.
-	/// </summary>
-	public void SharePast(RunReportView report)
-	{
-		Hold();
-		_sharingPast = true;
-		Show(null, report, false);
-		Share();
-	}
-
-	private void Hold()
-	{
-		_heldLobby = _lobby;
-		_heldReport = _report;
-		_heldRun = _run;
-	}
+	private bool ControllerOnButtons =>
+		_stage == RecapStage.Trophies || (_stage == RecapStage.Overview && _area != RecapArea.Page);
 
 	/// <summary>Closes the recap for the player. A past run's leads back to the menu it was opened from.</summary>
 	public void Close()
@@ -424,206 +270,333 @@ public class RecapOverlay : IZeepGUIDrawer
 		_results.Close();
 	}
 
-	/// <summary>
-	///     A window over the whole screen, its own back see-through. The page between the header and the buttons
-	///     scrolls when it has to, without a bar.
-	/// </summary>
-	private void Draw(ImGui gui)
+	/// <summary>Takes down the recap of a hunt with others, once the lobby goes on without it.</summary>
+	public void HideLobby()
 	{
-		float bar = gui.Style.Scroll.Size;
+		if (_lobby == null)
+		{
+			return;
+		}
 
-		gui.Style.Scroll.Size = 0f;
+		Hide();
+	}
+
+	public void OnZeepGUI(ImGui gui)
+	{
+		UiTheme.Read(gui);
+		PlayPostponed();
+
+		if (_report == null || (Plugin.Instance.Services.Menu.Visible && !CoversMenu))
+		{
+			return;
+		}
 
 		try
 		{
-			DrawWindow(gui, UiScreen.Full(gui));
+			Draw(gui);
 		}
-		finally
+		catch (Exception e)
 		{
-			gui.Style.Scroll.Size = bar;
+			Logger.LogError($"RecapOverlay: Draw failed, closing it: {e.Message}\n{e.StackTrace}");
+			Hide();
 		}
 	}
 
-	private void DrawWindow(ImGui gui, ImRect screen)
+	/// <summary>Takes the recap down and plays it once the ATH Menu opens.</summary>
+	public void Postpone()
 	{
-		ImRect page = Page(gui, screen);
-		bool open = true;
+		RunReportView report = _report;
 
-		ImStyleWindow style = UiWindow.Translucent(gui, 0f);
-
-		gui.Style.Window.ContentPadding.Left = page.X - screen.X;
-		gui.Style.Window.ContentPadding.Right = screen.Right - page.Right;
-		gui.Style.Window.ContentPadding.Top = screen.Top - page.Top;
-		gui.Style.Window.ContentPadding.Bottom = page.Y - screen.Y;
-
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, screen, _windowFlags);
-
-		gui.Style.Window = style;
-
-		if (!began)
-		{
-			return;
-		}
-
-		UiFocus.Begin(gui);
-
-		try
-		{
-			Paint(gui, screen, page);
-		}
-		finally
-		{
-			UiFocus.End(gui);
-			gui.EndWindow();
-		}
+		Hide();
+		Postpone(report);
 	}
 
-	/// <summary>The header on top and the buttons at the bottom stay put; the page between them is the stage.</summary>
-	private void Paint(ImGui gui, ImRect screen, ImRect page)
+	/// <summary>Plays the recap of a run that is over already once the ATH Menu opens.</summary>
+	public void Postpone(RunReportView report)
 	{
-		if (Cancel())
-		{
-			return;
-		}
-
-		if (_sharing)
-		{
-			PaintShared(gui, screen, page);
-			return;
-		}
-
-		DrawBackdrop(gui, screen);
-		DrawHeader(gui, screen);
-
-		ImRect buttons = Buttons(gui, screen, page);
-
-		UiFocus.Mute(!ControllerOnPage || _push.Running);
-		DrawPageClipped(gui, page);
-		UiFocus.Mute(false);
-
-		if (_report == null)
-		{
-			return;
-		}
-
-		DrawTabs(gui, page);
-		DrawChoice(gui, page);
-		UiFocus.Mute(!ControllerOnButtons);
-		DrawButtons(gui, buttons);
-		UiFocus.Mute(false);
-		Dim(gui, page, buttons);
-		ButtonHints.Draw(gui, screen, CancelWord(), "Close");
-		UiScroll.Wheel(gui, page);
-		UiScroll.Stick(gui);
+		_postponed = report;
 	}
 
 	/// <summary>
-	///     The whole overview as one big button for the controller, on a layer with the buttons under it: A goes into its
-	///     details. The mouse never sees it, it has everything at once.
+	///     Shares a past run from the history: the recap comes up just long enough to save its picture, over the ATH
+	///     Menu, and the recap that was up before is put back.
 	/// </summary>
-	private void DrawChoice(ImGui gui, ImRect page)
+	public void SharePast(RunReportView report)
 	{
-		if (!ControllerOnPage)
-		{
-			UiFocus.HoldScroll();
-		}
-
-		if (_stage != RecapStage.Overview || _area != RecapArea.Choice || _page == RecapPage.Lobby)
-		{
-			return;
-		}
-
-		uint id = gui.GetNextControlId();
-
-		UiFocus.Register(id, page);
-
-		if (!UiFocus.Accepted(id))
-		{
-			return;
-		}
-
-		Enter(RecapArea.Page);
+		Hold();
+		_sharingPast = true;
+		Show(null, report, false);
+		Share();
 	}
 
-	/// <summary>Moves the controller to another area. The A or B that did it is spent, so it presses nothing there.</summary>
-	private void Enter(RecapArea area)
+	/// <summary>
+	///     With <paramref name="animate" /> the trophies the settings want come one by one first; without, the overview is there
+	///     at once, everything counted up, without a sound. After a hunt with others the <paramref name="lobby" /> is its first
+	///     page.
+	/// </summary>
+	public void Show(IHuntRun run, RunReportView report, bool animate, LobbyRecapView lobby = null)
 	{
-		_area = area;
+		_lobby = lobby;
+		Begin(run, report, animate, false, run == null ? report.Awards : Animated(report.Awards));
+	}
+
+	/// <summary>
+	///     A past run's recap from the history, played like after the run. It takes the ATH Menu's place until it closes,
+	///     and the recap that was up before is put back.
+	/// </summary>
+	public void ShowPast(RunReportView report)
+	{
+		Hold();
+		_lobby = null;
+		Begin(null, report, true, true, report.Awards);
+	}
+
+	private static float ActionHeight(ImGui gui)
+	{
+		return gui.GetRowHeight() * _buttonRows;
+	}
+
+	/// <summary>The trophies the settings want to come one by one, out of a hunt's that was just collected.</summary>
+	private static IReadOnlyList<RunAward> Animated(IReadOnlyList<RunAward> awards)
+	{
+		return Plugin.Instance.MyConfig.TrophyAnimation.Value switch
+		{
+			TrophyAnimation.Never => [],
+			TrophyAnimation.WhenOneIsNew => awards.Any(IsFirst) ? awards : [],
+			TrophyAnimation.OnlyNew => awards.Where(IsFirst).ToList(),
+			TrophyAnimation.OnlyEpic => awards.Where(IsEpic).ToList(),
+			TrophyAnimation.NewOrEpic => awards.Where(award => IsFirst(award) || IsEpic(award)).ToList(),
+			_ => awards,
+		};
+	}
+
+	private static float ButtonGap(ImGui gui)
+	{
+		return gui.Style.Layout.Spacing * 2f;
+	}
+
+	/// <summary>A card: the panel, an accent line along its top, its title, and the column for its lines.</summary>
+	private static UiColumn Card(ImGui gui, ImRect rect, string title, Color32 accent, float text)
+	{
+		float padding = gui.Style.Layout.Spacing * 2f;
+		float radius = rect.H * _cardRadius;
+
+		gui.Canvas.Rect(rect, Color.Style.Surface.Panel, radius);
+		gui.Canvas.Rect(new ImRect(rect.X, rect.Top - padding * 0.4f, rect.W, padding * 0.4f), accent);
+
+		UiColumn column = new(rect.WithPadding(padding), text * _cardLine * _cardText);
+
+		UiText.Draw(gui, title, accent, column.Row(1f), text * 0.8f, 0f);
+		column.Space(0.2f);
+
+		return column;
+	}
+
+	/// <summary>How tall a card of <paramref name="lines" /> card lines is, its title and padding included.</summary>
+	private static float CardHeight(ImGui gui, float lines, float text)
+	{
+		return (lines + _titleLines) * text * _cardLine * _cardText + gui.Style.Layout.Spacing * 4f;
+	}
+
+	private static void DrawRows(ImGui gui, UiColumn card, IEnumerable<ReportRow> rows, float text)
+	{
+		float size = text * _cardText;
+
+		foreach (ReportRow row in rows)
+		{
+			Stat(gui, card.Row(1f), row.Label, row.Value, row.ValueColour, size);
+		}
+	}
+
+	/// <summary>Ends the hunt and leaves the online lobby for the main menu, the way the game's own Quit does.</summary>
+	private static void ExitLobby(bool runs)
+	{
+		StopHunt(runs);
+		ZeepkistNetwork.Disconnect("Exit Lobby");
+	}
+
+	private static Color32 Faded(Color32 colour, float opacity)
+	{
+		colour.a = (byte)(colour.a * opacity);
+
+		return colour;
+	}
+
+	/// <summary>Ends the hunt and leaves the lobby for the game's own main menu, without ATH's.</summary>
+	private static void GoToMainMenu(bool runs)
+	{
+		StopHunt(runs);
+		MainMenuReturn.Go();
+	}
+
+	private static bool Hosts(IHuntRun run)
+	{
+		return run is CommunityRun community && community.Hunt != null;
+	}
+
+	private static bool IsEpic(RunAward award)
+	{
+		return award.Kind.Tier >= TrophyTier.Epic;
+	}
+
+	/// <summary>Whether the hunt just collected is the first that earned the trophy.</summary>
+	private static bool IsFirst(RunAward award)
+	{
+		return Plugin.Instance.Services.Trophies.Of(award.Title)?.Count == 1;
+	}
+
+	private static void Left(ImGui gui, string value, Color32 colour, ImRect row, float size)
+	{
+		if (string.IsNullOrEmpty(value))
+		{
+			return;
+		}
+
+		gui.Canvas.Text(value.AsSpan(), colour, row, UiText.Fit(gui, value, size, row.W), 0f);
+	}
+
+	/// <summary>What is in the clipboard now: the picture with its text, or the text alone.</summary>
+	private static void NoteShared(bool copied)
+	{
+		if (!copied)
+		{
+			FrogNotification.Success("Discord text copied", 4f);
+			return;
+		}
+
+		FrogNotification.Success("Picture copied - paste it in Discord", 4f);
+	}
+
+	/// <summary>A hunt that closed by itself meanwhile starts anew, the way Play does.</summary>
+	private static void Restart(bool runs)
+	{
+		if (runs)
+		{
+			AthRequests.Restart();
+			return;
+		}
+
+		PlayPage.Start();
+	}
+
+	/// <summary>The button at <paramref name="index" /> of a row of <paramref name="count" />, the whole row centered.</summary>
+	private static ImRect Slot(ImGui gui, ImRect row, int index, int count)
+	{
+		float width = row.W * _buttonWidth;
+		float gap = ButtonGap(gui);
+		float left = row.Center.x - (count * width + (count - 1) * gap) * 0.5f;
+
+		return new ImRect(left + index * (width + gap), row.Y, width, row.H);
+	}
+
+	private static void Stat(ImGui gui, ImRect row, string label, string value, Color32 colour, float size)
+	{
+		gui.Canvas.Text(label.AsSpan(), Color.Style.Text.Muted, row, size, 0f);
+		string shown = value ?? "";
+
+		gui.Canvas.Text(shown.AsSpan(), colour, row, UiText.Fit(gui, shown, size, row.W * _valueShare), 1f);
+	}
+
+	private static void StopHunt(bool runs)
+	{
+		if (!runs)
+		{
+			return;
+		}
+
+		AthRequests.Stop();
+	}
+
+	private static string TierCount(IGrouping<TrophyTier, RunAward> tier)
+	{
+		return $"{tier.Count()} {tier.Key.ToString().ToUpperInvariant()}";
+	}
+
+	/// <summary>
+	///     Turns everything drawn since <paramref name="first" /> around <paramref name="centre" />,
+	///     counterclockwise.
+	/// </summary>
+	private static void Tilt(ImGui gui, int first, Vector2 centre, float degrees)
+	{
+		ImMeshBuffer buffer = gui.MeshBuffer;
+		float cos = Mathf.Cos(degrees * Mathf.Deg2Rad);
+		float sin = Mathf.Sin(degrees * Mathf.Deg2Rad);
+
+		for (int i = first; i < buffer.VerticesCount; i++)
+		{
+			float x = buffer.Vertices[i].Position.x - centre.x;
+			float y = buffer.Vertices[i].Position.y - centre.y;
+
+			buffer.Vertices[i].Position.x = centre.x + x * cos - y * sin;
+			buffer.Vertices[i].Position.y = centre.y + x * sin + y * cos;
+		}
+	}
+
+	/// <summary>The TIME and EFFORT rows of the report, one after the other.</summary>
+	private static IEnumerable<ReportRow> TimeRows(RunReportView report)
+	{
+		return report.Sections.Where(section => section.Title is "TIME" or "EFFORT").SelectMany(section => section.Rows);
+	}
+
+	/// <summary>The card lines of the fullest card in the upper row: the result, the time or the rules.</summary>
+	private static float UpperLines(RunReportView report)
+	{
+		return Mathf.Max(_resultLines, TimeRows(report).Count(), _modeLines + report.Rules.Count);
+	}
+
+	private void Begin(IHuntRun run, RunReportView report, bool animate, bool past, IReadOnlyList<RunAward> animated)
+	{
+		ShowsPast = past;
+		_results.PlaysLevels = !past;
+		_hosted = Hosts(run) || (_hosted && run == _run);
+		_run = run;
+		_report = report;
+		_newBest = Plugin.Instance.Services.AdjustUi.Visible ||
+		           report.Awards.Any(award => award.Title == TrophyCatalog.NewBest.Title);
+		_bestStamped = false;
+		_results.Show(report);
+		_stage = animate && animated.Any(award => award.Kind.Tier != TrophyTier.Stats) ?
+			RecapStage.Trophies :
+			RecapStage.Overview;
+		_page = _lobby == null ? RecapPage.Own : RecapPage.Lobby;
+		_ownSeen = false;
+		_push.Stop();
+		_shownAt = animate ? Time.unscaledTime : float.NegativeInfinity;
+		_openedAt = _shownAt;
+		Fade(animate);
+		_reveal.Start(animated);
+		_award = null;
+		_refocusLevels = false;
+		_area = RecapArea.Choice;
 		_focusPage = true;
 		UiFocus.Reset();
 	}
 
-	/// <summary>
-	///     Darkens the buttons while the controller is in the page, and the page behind the question for the mouse too.
-	/// </summary>
-	private void Dim(ImGui gui, ImRect page, ImRect buttons)
+	/// <summary>The room for the buttons over the button hints, across the page.</summary>
+	private ImRect Buttons(ImGui gui, ImRect screen, ImRect page)
 	{
-		bool asking = _stage == RecapStage.Overview && _area == RecapArea.Question;
-		bool inside = UiFocus.Active && _stage != RecapStage.Trophies && ControllerOnPage;
+		float margin = UiMetrics.Margin(gui);
 
-		if (!asking && !inside)
-		{
-			return;
-		}
-
-		gui.Canvas.Rect(asking ? page : buttons, new Color32(0, 0, 0, _dimAlpha));
-	}
-
-	/// <summary>The race darkened. In the main menu a past run has the ATH Menu's backdrop, as there is no race.</summary>
-	private void DrawBackdrop(ImGui gui, ImRect screen)
-	{
-		if (!ShowsPast || GameStateObserver.IsInOnlineLobby)
-		{
-			gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
-			return;
-		}
-
-		ModServices services = Plugin.Instance.Services;
-
-		UiScreen.MenuBackdrop(gui, screen, services.MenuBackground.Texture, services.MenuPattern.Texture);
+		return new ImRect(page.X, screen.Y + ButtonHints.Height(gui) + margin, page.W, ButtonsHeight(gui));
 	}
 
 	/// <summary>
-	///     The picture a run is shared as, from the page up to the top of the screen: over the ATH Menu's backdrop,
-	///     its credit in the corner.
+	///     The room the buttons take: two rows once the trophies are through, one before and for a past run. The shared
+	///     picture has no buttons and keeps its size.
 	/// </summary>
-	private void PaintShared(ImGui gui, ImRect screen, ImRect page)
+	private float ButtonsHeight(ImGui gui)
 	{
-		ModServices services = Plugin.Instance.Services;
-		ImRect picture = new(page.X, page.Y, page.W, screen.Top - page.Y);
-
-		UiScreen.MenuBackdrop(gui, screen, services.MenuBackground.Texture, services.MenuPattern.Texture);
-		DrawHeader(gui, screen);
-		DrawPageClipped(gui, page);
-		UiScreen.Credit(gui, picture);
-		_shareCard = ShareCapture.Pixels(gui, picture);
-	}
-
-	/// <summary>What B does here, for the button hints: nothing of its own on the overview's choice, where it closes.</summary>
-	private string CancelWord()
-	{
-		if (_stage == RecapStage.Overview && _area != RecapArea.Choice)
+		if (_sharing)
 		{
-			return _area == RecapArea.Question ? "Keep Open" : "Back";
+			return UiMetrics.ButtonHeight(gui);
 		}
 
-		return _stage switch
+		if (_stage == RecapStage.Trophies || ShowsPast)
 		{
-			RecapStage.Trophies => SkipAllowed() ? "Skip" : null,
-			RecapStage.Levels => "Back",
-			_ => null
-		};
-	}
-
-	private void DrawAwardRow(ImGui gui, string heading, IReadOnlyList<RunAward> awards)
-	{
-		if (awards.Count == 0)
-		{
-			return;
+			return ActionHeight(gui);
 		}
 
-		AwardsPanel.DrawHeading(gui, heading, awards);
-		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, _award, OpenAward);
+		return ActionHeight(gui) * 2f + ButtonGap(gui);
 	}
 
 	/// <summary>
@@ -670,291 +643,20 @@ public class RecapOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>
-	///     B on the overview: out of its details or the question to the choice, and from there to the question. A past run's
-	///     recap is a press away in the history, so it closes without one. True when B is spent.
-	/// </summary>
-	private bool StepOut()
+	/// <summary>What B does here, for the button hints: nothing of its own on the overview's choice, where it closes.</summary>
+	private string CancelWord()
 	{
-		if (_stage != RecapStage.Overview)
+		if (_stage == RecapStage.Overview && _area != RecapArea.Choice)
 		{
-			return false;
+			return _area == RecapArea.Question ? "Keep Open" : "Back";
 		}
 
-		if (_area != RecapArea.Choice)
+		return _stage switch
 		{
-			Enter(RecapArea.Choice);
-			return true;
-		}
-
-		if (ShowsPast || Locked())
-		{
-			return false;
-		}
-
-		Enter(RecapArea.Question);
-		_sounds.Question();
-		return true;
-	}
-
-	/// <summary>The space between the header and the buttons, as wide as a menu in columns.</summary>
-	private ImRect Page(ImGui gui, ImRect screen)
-	{
-		float line = gui.Style.Layout.TextSize * _lineHeight;
-		float margin = UiMetrics.Margin(gui);
-		float width = UiScreen.Wide(screen);
-		float top = screen.Top - line * (_topSpace + _headerLines) - TabsHeight(gui);
-		float bottom = screen.Y + ButtonHints.Height(gui) + ButtonsHeight(gui) + margin * 2f;
-
-		return new ImRect(screen.X + (screen.W - width) * 0.5f, bottom, width, top - bottom);
-	}
-
-	/// <summary>The room for the buttons over the button hints, across the page.</summary>
-	private ImRect Buttons(ImGui gui, ImRect screen, ImRect page)
-	{
-		float margin = UiMetrics.Margin(gui);
-
-		return new ImRect(page.X, screen.Y + ButtonHints.Height(gui) + margin, page.W, ButtonsHeight(gui));
-	}
-
-	private void DrawHeader(ImGui gui, ImRect screen)
-	{
-		float text = gui.Style.Layout.TextSize;
-		UiColumn header = new(screen, text * _lineHeight);
-		string kicker = _stage == RecapStage.Trophies ? "TROPHIES" : _kicker;
-
-		header.Space(_topSpace);
-		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText, header.Row(_titleSize), text * _titleSize);
-		UiText.Centre(gui, kicker, Color.Style.Text.Muted, header.Row(0.9f), text * 0.9f);
-	}
-
-	/// <summary>The tabs of the two pages after a hunt with others, over the page. LB and RB turn it too.</summary>
-	private void DrawTabs(ImGui gui, ImRect page)
-	{
-		float height = TabsHeight(gui);
-
-		if (height <= 0f || _area == RecapArea.Question)
-		{
-			return;
-		}
-
-		RecapPage picked = _page;
-
-		gui.Layout.Push(ImAxis.Vertical, new ImRect(page.X + page.W * 0.25f, page.Top, page.W * 0.5f, height));
-
-		try
-		{
-			picked = _tabs.Bar(gui, _pages, _page, page => page == RecapPage.Lobby ? "Lobby" : "You", _ => false);
-		}
-		finally
-		{
-			gui.Layout.Pop();
-		}
-
-		Turn(picked);
-	}
-
-	private float TabsHeight(ImGui gui)
-	{
-		if (_lobby == null || _sharing || _stage != RecapStage.Overview)
-		{
-			return 0f;
-		}
-
-		return UiMetrics.ButtonHeight(gui) + UiMetrics.Gap(gui);
-	}
-
-	/// <summary>The player's own page lies right of the lobby's: one pushes the other out. Both are fully there as they move.</summary>
-	private void Turn(RecapPage page)
-	{
-		if (page == _page || _push.Running)
-		{
-			return;
-		}
-
-		_page = page;
-		_area = RecapArea.Choice;
-		_push.Start(page == RecapPage.Own);
-		UiFocus.Reset();
-
-		if (!_ownSeen)
-		{
-			_ownSeen = true;
-			_shownAt = Time.unscaledTime;
-		}
-
-		Fade(false);
-	}
-
-	/// <summary>The overview's parts fade in one after the other, or are all there at once.</summary>
-	private void Fade(bool animate)
-	{
-		foreach (UiFadeIn fade in (UiFadeIn[])[_resultFade, _timeFade, _rulesFade, _levelsFade, _trophiesFade])
-		{
-			if (!animate)
-			{
-				fade.Settle();
-				continue;
-			}
-
-			fade.Restart();
-		}
-	}
-
-	private void DrawPageClipped(ImGui gui, ImRect page)
-	{
-		gui.Canvas.PushClipRect(page);
-
-		try
-		{
-			FocusPage();
-			DrawStage(gui, page);
-		}
-		finally
-		{
-			gui.Canvas.PopClipRect();
-		}
-	}
-
-	private void FocusPage()
-	{
-		if (!_focusPage)
-		{
-			return;
-		}
-
-		_focusPage = false;
-		UiFocus.FocusNext();
-	}
-
-	private void DrawStage(ImGui gui, ImRect page)
-	{
-		if (_sharing)
-		{
-			DrawShareCard(gui, page);
-			return;
-		}
-
-		switch (_stage)
-		{
-			case RecapStage.Trophies:
-				DrawReveal(gui, page);
-				return;
-			case RecapStage.Levels:
-				DrawLevels(gui);
-				return;
-			default:
-				DrawPages(gui, page);
-				return;
-		}
-	}
-
-	/// <summary>The open page, and while one pushes the other out both.</summary>
-	private void DrawPages(ImGui gui, ImRect page)
-	{
-		if (_push.Running)
-		{
-			_push.Draw(gui, page.W, () => _lobbyPage.Draw(gui, page, _lobby), () => DrawOverview(gui));
-			return;
-		}
-
-		if (_page == RecapPage.Own)
-		{
-			DrawOverview(gui);
-			return;
-		}
-
-		_lobbyPage.Draw(gui, page, _lobby);
-	}
-
-	/// <summary>The trophies tier by tier, then the overview.</summary>
-	private void DrawReveal(ImGui gui, ImRect page)
-	{
-		_reveal.Draw(gui, page);
-
-		if (!_reveal.Done)
-		{
-			return;
-		}
-
-		ShowOverview();
-	}
-
-	/// <summary>The trophies are through: the overview comes in, its counts counting up from here.</summary>
-	private void ShowOverview()
-	{
-		_stage = RecapStage.Overview;
-		_area = RecapArea.Choice;
-		_shownAt = Time.unscaledTime;
-		_focusPage = true;
-	}
-
-	/// <summary>
-	///     Everything on one page: the result, the time and the rules side by side, the levels under them, then the
-	///     trophies. Every card that leads somewhere can be pressed.
-	/// </summary>
-	private void DrawOverview(ImGui gui)
-	{
-		float text = gui.Style.Layout.TextSize;
-		ImRect upper = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), CardHeight(gui, UpperLines(_report), text));
-
-		DrawUpper(gui, upper, text);
-		DrawLevelsCard(gui);
-		DrawCards(gui);
-		DrawTrophies(gui);
-	}
-
-	/// <summary>The cards picked in the hunt, coming in with the levels. Nothing for a hunt without any.</summary>
-	private void DrawCards(ImGui gui)
-	{
-		if (_report.Cards.Count == 0)
-		{
-			return;
-		}
-
-		_levelsFade.Begin(gui);
-
-		try
-		{
-			CardsBar.Draw(gui, gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), CardsBar.Height(gui, _report.Cards)),
-				_report.Cards);
-		}
-		finally
-		{
-			_levelsFade.End(gui);
-		}
-	}
-
-	/// <summary>
-	///     The picture a run is shared as, drawn for it and never scrolled: the result, the time and the rules, the
-	///     levels, and every trophy and stat as a small calling card under them, all on one page. The player bar on
-	///     top says who drove it, so the result keeps only its counts. Nothing fades in: the picture is taken a
-	///     couple of frames after it is first drawn.
-	/// </summary>
-	private void DrawShareCard(ImGui gui, ImRect page)
-	{
-		float text = gui.Style.Layout.TextSize;
-		float gap = UiMetrics.Gap(gui) * 2f;
-		float barHeight = PlayerBar.Height(gui);
-		float upperHeight = CardHeight(gui, UpperLines(_report), text);
-		float levelsHeight = gui.GetRowHeight() * LevelsBar.Rows;
-		ImRect bar = new(page.X, page.Top - barHeight, page.W, barHeight);
-		ImRect upper = new(page.X, bar.Y - gap - upperHeight, page.W, upperHeight);
-		ImRect levels = new(page.X, upper.Y - gap - levelsHeight, page.W, levelsHeight);
-		ImRect cards = CardsUnder(gui, levels, gap);
-
-		ImRect result = UiWidgets.CardColumn(gui, upper, 0, 3);
-
-		PlayerBar.Draw(gui, bar, false);
-		DrawCounts(gui, Card(gui, result, "RESULT", Color.Zeepkist.Medal.AuthorText, text), text * _cardText);
-		DrawBestStamp(gui, result);
-		DrawRows(gui, Card(gui, UiWidgets.CardColumn(gui, upper, 1, 3), "TIME & EFFORT", Color.Style.Text.Section, text),
-			TimeRows(_report), text);
-		DrawRules(gui, UiWidgets.CardColumn(gui, upper, 2, 3), text);
-		LevelsBar.Draw(gui, levels, _report.Levels);
-		CardsBar.Draw(gui, cards, _report.Cards);
-		AwardChips.Draw(gui, new ImRect(page.X, page.Y, page.W, cards.Y - gap - page.Y),
-			[.. _report.Trophies.Select(award => award.ForSharing()), .. _report.Stats]);
+			RecapStage.Trophies => SkipAllowed() ? "Skip" : null,
+			RecapStage.Levels => "Back",
+			_ => null,
+		};
 	}
 
 	/// <summary>The room of the picked cards under the levels, or the bottom of the levels without any.</summary>
@@ -970,35 +672,73 @@ public class RecapOverlay : IZeepGUIDrawer
 		return new ImRect(levels.X, levels.Y - gap - height, levels.W, height);
 	}
 
-	/// <summary>The result, the time and the rules, coming in left to right.</summary>
-	private void DrawUpper(ImGui gui, ImRect row, float text)
+	/// <summary>The count as far as it has counted up since the overview came in.</summary>
+	private int Counted(int count)
 	{
-		_resultFade.Begin(gui);
-		DrawResult(gui, UiWidgets.CardColumn(gui, row, 0, 3), text);
-		_resultFade.End(gui);
+		float progress = Mathf.Clamp01((Time.unscaledTime - _shownAt) / _countSeconds);
 
-		_timeFade.Begin(gui);
-		DrawRows(gui, Card(gui, UiWidgets.CardColumn(gui, row, 1, 3), "TIME & EFFORT", Color.Style.Text.Section, text),
-			TimeRows(_report), text);
-		_timeFade.End(gui);
-
-		_rulesFade.Begin(gui);
-		DrawRules(gui, UiWidgets.CardColumn(gui, row, 2, 3), text);
-		_rulesFade.End(gui);
+		return Mathf.RoundToInt(count * UiMotion.Ease(progress));
 	}
 
-	/// <summary>Who drove, what it came to, and the three counts counting up.</summary>
-	private void DrawResult(ImGui gui, ImRect rect, float text)
+	/// <summary>
+	///     Darkens the buttons while the controller is in the page, and the page behind the question for the mouse too.
+	/// </summary>
+	private void Dim(ImGui gui, ImRect page, ImRect buttons)
 	{
-		UiColumn card = Card(gui, rect, "RESULT", Color.Zeepkist.Medal.AuthorText, text);
-		float size = text * _cardText;
+		bool asking = _stage == RecapStage.Overview && _area == RecapArea.Question;
+		bool inside = UiFocus.Active && _stage != RecapStage.Trophies && ControllerOnPage;
 
-		DrawBestStamp(gui, rect);
+		if (!asking && !inside)
+		{
+			return;
+		}
 
-		Left(gui, _report.PlayerName, Color.Style.Text.Strong, card.Row(1.4f), size * 1.4f);
-		Left(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, card.Row(1.2f), size * 1.2f);
-		card.Space(0.6f);
-		DrawCounts(gui, card, size);
+		gui.Canvas.Rect(asking ? page : buttons, new Color32(0, 0, 0, _dimAlpha));
+	}
+
+	/// <summary>
+	///     A window over the whole screen, its own back see-through. The page between the header and the buttons
+	///     scrolls when it has to, without a bar.
+	/// </summary>
+	private void Draw(ImGui gui)
+	{
+		float bar = gui.Style.Scroll.Size;
+
+		gui.Style.Scroll.Size = 0f;
+
+		try
+		{
+			DrawWindow(gui, UiScreen.Full(gui));
+		}
+		finally
+		{
+			gui.Style.Scroll.Size = bar;
+		}
+	}
+
+	private void DrawAwardRow(ImGui gui, string heading, IReadOnlyList<RunAward> awards)
+	{
+		if (awards.Count == 0)
+		{
+			return;
+		}
+
+		AwardsPanel.DrawHeading(gui, heading, awards);
+		AwardsPanel.Draw(gui, awards, float.PositiveInfinity, _award, OpenAward);
+	}
+
+	/// <summary>The race darkened. In the main menu a past run has the ATH Menu's backdrop, as there is no race.</summary>
+	private void DrawBackdrop(ImGui gui, ImRect screen)
+	{
+		if (!ShowsPast || GameStateObserver.IsInOnlineLobby)
+		{
+			gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
+			return;
+		}
+
+		ModServices services = Plugin.Instance.Services;
+
+		UiScreen.MenuBackdrop(gui, screen, services.MenuBackground.Texture, services.MenuPattern.Texture);
 	}
 
 	/// <summary>
@@ -1030,231 +770,6 @@ public class RecapOverlay : IZeepGUIDrawer
 		UiText.Centre(gui, "PB", ink, new ImRect(stamp.X, centre.y - side * 0.24f, side, side * 0.34f), side * 0.32f);
 		Tilt(gui, first, centre, _stampTilt);
 		ThudBest(press);
-	}
-
-	/// <summary>The stamp's thud, once, as it lands - not while the picture of the run is taken.</summary>
-	private void ThudBest(float press)
-	{
-		if (_bestStamped || _sharing || press < 1f)
-		{
-			return;
-		}
-
-		_bestStamped = true;
-		_sounds.PersonalBest();
-	}
-
-	/// <summary>
-	///     Turns everything drawn since <paramref name="first" /> around <paramref name="centre" />,
-	///     counterclockwise.
-	/// </summary>
-	private static void Tilt(ImGui gui, int first, Vector2 centre, float degrees)
-	{
-		ImMeshBuffer buffer = gui.MeshBuffer;
-		float cos = Mathf.Cos(degrees * Mathf.Deg2Rad);
-		float sin = Mathf.Sin(degrees * Mathf.Deg2Rad);
-
-		for (int i = first; i < buffer.VerticesCount; i++)
-		{
-			float x = buffer.Vertices[i].Position.x - centre.x;
-			float y = buffer.Vertices[i].Position.y - centre.y;
-
-			buffer.Vertices[i].Position.x = centre.x + x * cos - y * sin;
-			buffer.Vertices[i].Position.y = centre.y + x * sin + y * cos;
-		}
-	}
-
-	/// <summary>The counts counting up, and the trophies by tier under them.</summary>
-	private void DrawCounts(ImGui gui, UiColumn card, float size)
-	{
-		ImRect counts = card.Row(2.2f);
-		int columns = _report.HasSkipMedal ? 3 : 2;
-
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 0, columns), _medals.Of(_report.Goal),
-			Counted(_report.AuthorMedals), MedalColours.Of(_report.Goal));
-		UiWidgets.IconCount(gui, UiWidgets.Column(gui, counts, columns - 1, columns), UiIcon.Skull, Counted(_report.Penalties),
-			Color.Style.Skip.Penalty);
-		DrawTierCounts(gui, card.Row(1.2f), size);
-
-		if (!_report.HasSkipMedal)
-		{
-			return;
-		}
-
-		UiWidgets.MedalCount(gui, UiWidgets.Column(gui, counts, 1, columns), _medals.Of(_report.SkipMedal),
-			Counted(_report.GoldMedals), MedalColours.Of(_report.SkipMedal));
-	}
-
-	/// <summary>How many trophies the run earned of each tier, the rarest first, each in its tier's color.</summary>
-	private void DrawTierCounts(ImGui gui, ImRect row, float most)
-	{
-		List<IGrouping<TrophyTier, RunAward>> tiers = _report.Trophies.GroupBy(award => award.Kind.Tier)
-			.OrderByDescending(tier => tier.Key).ToList();
-		float size = UiText.Fit(gui, string.Join("   ", tiers.Select(TierCount)), most, row.W);
-		float x = row.X;
-		float gap = UiText.Width(gui, "   ", size);
-
-		foreach (IGrouping<TrophyTier, RunAward> tier in tiers)
-		{
-			string count = TierCount(tier);
-			float width = UiText.Width(gui, count, size);
-
-			UiText.Draw(gui, count, TrophyCatalog.ColorOf(tier.Key), new ImRect(x, row.Y, width, row.H), size, 0f);
-			x += width + gap;
-		}
-	}
-
-	private static string TierCount(IGrouping<TrophyTier, RunAward> tier)
-	{
-		return $"{tier.Count()} {tier.Key.ToString().ToUpperInvariant()}";
-	}
-
-	/// <summary>The mode in its color and its code, then the rules row by row.</summary>
-	private void DrawRules(ImGui gui, ImRect rect, float text)
-	{
-		Color32 mode = _report.IsPreset ? Color.Zeepkist.Medal.AuthorText : Color.Style.Text.Muted;
-		UiColumn card = Card(gui, rect, "RULES", mode, text);
-		float size = text * _cardText;
-
-		Left(gui, _report.Mode, mode, card.Row(1.2f), size * 1.2f);
-		DrawCode(gui, card.Row(1f), size);
-		card.Space(0.3f);
-		DrawRows(gui, card, _report.Rules, text);
-	}
-
-	/// <summary>
-	///     The rule code with Copy beside it, so the hunt can be played again or shared. A run from before codes
-	///     says it has none.
-	/// </summary>
-	private void DrawCode(ImGui gui, ImRect row, float size)
-	{
-		if (string.IsNullOrEmpty(_report.RuleCode))
-		{
-			Left(gui, "No rule code - this hunt is older than codes", Color.Style.Text.Muted, row, size);
-			return;
-		}
-
-		ImRect code = row.TakeLeft(row.W * 0.72f, gui.Style.Layout.InnerSpacing, out ImRect copy);
-
-		Left(gui, _report.RuleCode, Color.Style.Text.Strong, code, size);
-
-		if (!UiWidgets.IconButton(gui, copy, UiIcon.Copy, "Copy", Color.Style.Action.Skip))
-		{
-			return;
-		}
-
-		RuleCodeClipboard.Copy(_report.RuleCode);
-	}
-
-	/// <summary>
-	///     The run's stats in a row of their own, then every trophy as a card. A card opens the levels it was earned
-	///     on.
-	/// </summary>
-	private void DrawTrophies(ImGui gui)
-	{
-		if (_report.Awards.Count == 0)
-		{
-			return;
-		}
-
-		_trophiesFade.Begin(gui);
-
-		try
-		{
-			DrawAwardRow(gui, "STATS", _report.Stats);
-			DrawAwardRow(gui, "TROPHIES", _report.Trophies);
-		}
-		finally
-		{
-			_trophiesFade.End(gui);
-		}
-
-		if (_stage == RecapStage.Levels)
-		{
-			return;
-		}
-
-		_award = null;
-	}
-
-	/// <summary>The levels as one card across the page. Pressed, it lists them all.</summary>
-	private void DrawLevelsCard(ImGui gui)
-	{
-		_levelsFade.Begin(gui);
-
-		try
-		{
-			bool pressed = LevelsBar.Draw(gui, UiMetrics.Row(gui, LevelsBar.Rows), _report.Levels);
-
-			RefocusLevels();
-
-			if (pressed)
-			{
-				OpenAllLevels();
-			}
-		}
-		finally
-		{
-			_levelsFade.End(gui);
-		}
-	}
-
-	private void RefocusLevels()
-	{
-		if (!_refocusLevels)
-		{
-			return;
-		}
-
-		_refocusLevels = false;
-		UiFocus.FocusLast();
-	}
-
-	private void OpenAward(RunAward award)
-	{
-		_award = award;
-		_results.OpenAward(award);
-		OpenLevelsStage();
-	}
-
-	private void OpenAllLevels()
-	{
-		_award = null;
-		_results.OpenLevels(_report.Levels);
-		OpenLevelsStage();
-	}
-
-	private void OpenLevelsStage()
-	{
-		_stage = RecapStage.Levels;
-		_area = RecapArea.Page;
-		_focusPage = true;
-	}
-
-	/// <summary>
-	///     The levels opened, or a level's detail, until B or Back leads out of them to the overview again. Play
-	///     Level closes the report, and the recap with it.
-	/// </summary>
-	private void DrawLevels(ImGui gui)
-	{
-		if (!_results.Visible)
-		{
-			Hide();
-			return;
-		}
-
-		if (_results.Drilled)
-		{
-			_results.DrawPicked(gui);
-		}
-
-		if (_results.Drilled)
-		{
-			return;
-		}
-
-		_stage = RecapStage.Overview;
-		_refocusLevels = _award == null;
 	}
 
 	/// <summary>
@@ -1306,6 +821,305 @@ public class RecapOverlay : IZeepGUIDrawer
 		DrawExitLobby(gui, lower);
 	}
 
+	/// <summary>The cards picked in the hunt, coming in with the levels. Nothing for a hunt without any.</summary>
+	private void DrawCards(ImGui gui)
+	{
+		if (_report.Cards.Count == 0)
+		{
+			return;
+		}
+
+		_levelsFade.Begin(gui);
+
+		try
+		{
+			CardsBar.Draw(
+				gui,
+				gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), CardsBar.Height(gui, _report.Cards)),
+				_report.Cards
+			);
+		}
+		finally
+		{
+			_levelsFade.End(gui);
+		}
+	}
+
+	/// <summary>
+	///     The whole overview as one big button for the controller, on a layer with the buttons under it: A goes into its
+	///     details. The mouse never sees it, it has everything at once.
+	/// </summary>
+	private void DrawChoice(ImGui gui, ImRect page)
+	{
+		if (!ControllerOnPage)
+		{
+			UiFocus.HoldScroll();
+		}
+
+		if (_stage != RecapStage.Overview || _area != RecapArea.Choice || _page == RecapPage.Lobby)
+		{
+			return;
+		}
+
+		uint id = gui.GetNextControlId();
+
+		UiFocus.Register(id, page);
+
+		if (!UiFocus.Accepted(id))
+		{
+			return;
+		}
+
+		Enter(RecapArea.Page);
+	}
+
+	/// <summary>Closes the recap and ends the hunt, the player stays in the lobby. Without a hunt to end it only closes.</summary>
+	private void DrawClose(ImGui gui, ImRect row, int columns)
+	{
+		bool stops = IsPreview() || IsRunning();
+
+		if (!UiWidgets.ActionButton(
+			    gui,
+			    Slot(gui, row, 1, columns),
+			    stops ? UiIcon.Stop : UiIcon.Exit,
+			    stops ? "Close and Stop ATH" : "Close Recap",
+			    Color.Style.Text.Strong,
+			    true
+		    ))
+		{
+			return;
+		}
+
+		Leave(() => StopHunt(stops));
+	}
+
+	/// <summary>
+	///     The rule code with Copy beside it, so the hunt can be played again or shared. A run from before codes
+	///     says it has none.
+	/// </summary>
+	private void DrawCode(ImGui gui, ImRect row, float size)
+	{
+		if (string.IsNullOrEmpty(_report.RuleCode))
+		{
+			Left(gui, "No rule code - this hunt is older than codes", Color.Style.Text.Muted, row, size);
+			return;
+		}
+
+		ImRect code = row.TakeLeft(row.W * 0.72f, gui.Style.Layout.InnerSpacing, out ImRect copy);
+
+		Left(gui, _report.RuleCode, Color.Style.Text.Strong, code, size);
+
+		if (!UiWidgets.IconButton(gui, copy, UiIcon.Copy, "Copy", Color.Style.Action.Skip))
+		{
+			return;
+		}
+
+		RuleCodeClipboard.Copy(_report.RuleCode);
+	}
+
+	/// <summary>The counts counting up, and the trophies by tier under them.</summary>
+	private void DrawCounts(ImGui gui, UiColumn card, float size)
+	{
+		ImRect counts = card.Row(2.2f);
+		int columns = _report.HasSkipMedal ? 3 : 2;
+
+		UiWidgets.MedalCount(
+			gui,
+			UiWidgets.Column(gui, counts, 0, columns),
+			_medals.Of(_report.Goal),
+			Counted(_report.AuthorMedals),
+			MedalColours.Of(_report.Goal)
+		);
+		UiWidgets.IconCount(
+			gui,
+			UiWidgets.Column(gui, counts, columns - 1, columns),
+			UiIcon.Skull,
+			Counted(_report.Penalties),
+			Color.Style.Skip.Penalty
+		);
+		DrawTierCounts(gui, card.Row(1.2f), size);
+
+		if (!_report.HasSkipMedal)
+		{
+			return;
+		}
+
+		UiWidgets.MedalCount(
+			gui,
+			UiWidgets.Column(gui, counts, 1, columns),
+			_medals.Of(_report.SkipMedal),
+			Counted(_report.GoldMedals),
+			MedalColours.Of(_report.SkipMedal)
+		);
+	}
+
+	private void DrawExitLobby(ImGui gui, ImRect row)
+	{
+		if (!UiWidgets.ActionButton(
+			    gui,
+			    Slot(gui, row, _columns - 1, _columns),
+			    UiIcon.Exit,
+			    "Exit Lobby",
+			    Color.Style.Status.Bad,
+			    true
+		    ))
+		{
+			return;
+		}
+
+		bool stops = IsRunning();
+
+		Leave(() => ExitLobby(stops));
+	}
+
+	private void DrawHeader(ImGui gui, ImRect screen)
+	{
+		float text = gui.Style.Layout.TextSize;
+		UiColumn header = new(screen, text * _lineHeight);
+		string kicker = _stage == RecapStage.Trophies ? "TROPHIES" : _kicker;
+
+		header.Space(_topSpace);
+		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText, header.Row(_titleSize), text * _titleSize);
+		UiText.Centre(gui, kicker, Color.Style.Text.Muted, header.Row(0.9f), text * 0.9f);
+	}
+
+	/// <summary>
+	///     The levels opened, or a level's detail, until B or Back leads out of them to the overview again. Play
+	///     Level closes the report, and the recap with it.
+	/// </summary>
+	private void DrawLevels(ImGui gui)
+	{
+		if (!_results.Visible)
+		{
+			Hide();
+			return;
+		}
+
+		if (_results.Drilled)
+		{
+			_results.DrawPicked(gui);
+		}
+
+		if (_results.Drilled)
+		{
+			return;
+		}
+
+		_stage = RecapStage.Overview;
+		_refocusLevels = _award == null;
+	}
+
+	/// <summary>The levels as one card across the page. Pressed, it lists them all.</summary>
+	private void DrawLevelsCard(ImGui gui)
+	{
+		_levelsFade.Begin(gui);
+
+		try
+		{
+			bool pressed = LevelsBar.Draw(gui, UiMetrics.Row(gui, LevelsBar.Rows), _report.Levels);
+
+			RefocusLevels();
+
+			if (pressed)
+			{
+				OpenAllLevels();
+			}
+		}
+		finally
+		{
+			_levelsFade.End(gui);
+		}
+	}
+
+	private bool DrawNextTier(ImGui gui, ImRect rect)
+	{
+		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Play, "Next tier", Color.Style.Status.Positive, true))
+		{
+			return false;
+		}
+
+		_reveal.Next();
+		return true;
+	}
+
+	private void DrawOpenMenu(ImGui gui, ImRect row, int columns)
+	{
+		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 0, columns), UiIcon.Flag, "Open ATH Menu", Color.Style.Text.Strong, true))
+		{
+			return;
+		}
+
+		Leave(() => Plugin.Instance.Services.Menu.Visible = true);
+	}
+
+	/// <summary>
+	///     Everything on one page: the result, the time and the rules side by side, the levels under them, then the
+	///     trophies. Every card that leads somewhere can be pressed.
+	/// </summary>
+	private void DrawOverview(ImGui gui)
+	{
+		float text = gui.Style.Layout.TextSize;
+		ImRect upper = gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), CardHeight(gui, UpperLines(_report), text));
+
+		DrawUpper(gui, upper, text);
+		DrawLevelsCard(gui);
+		DrawCards(gui);
+		DrawTrophies(gui);
+	}
+
+	private void DrawPageClipped(ImGui gui, ImRect page)
+	{
+		gui.Canvas.PushClipRect(page);
+
+		try
+		{
+			FocusPage();
+			DrawStage(gui, page);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
+	}
+
+	/// <summary>The open page, and while one pushes the other out both.</summary>
+	private void DrawPages(ImGui gui, ImRect page)
+	{
+		if (_push.Running)
+		{
+			_push.Draw(gui, page.W, () => _lobbyPage.Draw(gui, page, _lobby), () => DrawOverview(gui));
+			return;
+		}
+
+		if (_page == RecapPage.Own)
+		{
+			DrawOverview(gui);
+			return;
+		}
+
+		_lobbyPage.Draw(gui, page, _lobby);
+	}
+
+	/// <summary>Replay Recap, Share and Back in one row, for a past run.</summary>
+	private void DrawPastButtons(ImGui gui, ImRect row)
+	{
+		DrawRunButtons(gui, row, 0, _columns);
+
+		if (!UiWidgets.ActionButton(
+			    gui,
+			    Slot(gui, row, _columns - 1, _columns),
+			    UiIcon.Back,
+			    "Back",
+			    Color.Style.Text.Strong,
+			    true
+		    ))
+		{
+			return;
+		}
+
+		Close();
+	}
+
 	/// <summary>Whether to close the recap, in place of the buttons. Keep Open is drawn first, so it has the focus.</summary>
 	private void DrawQuestion(ImGui gui, ImRect upper, ImRect lower)
 	{
@@ -1317,8 +1131,14 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		if (UiWidgets.ActionButton(gui, Slot(gui, lower, 1, 3), UiIcon.Flag, "Main Menu", Color.Style.Text.Strong,
-			    GameStateObserver.IsInOnlineLobby))
+		if (UiWidgets.ActionButton(
+			    gui,
+			    Slot(gui, lower, 1, 3),
+			    UiIcon.Flag,
+			    "Main Menu",
+			    Color.Style.Text.Strong,
+			    GameStateObserver.IsInOnlineLobby
+		    ))
 		{
 			bool stops = IsRunning();
 
@@ -1334,54 +1154,16 @@ public class RecapOverlay : IZeepGUIDrawer
 		Close();
 	}
 
-	/// <summary>Ends the hunt and leaves the lobby for the game's own main menu, without ATH's.</summary>
-	private static void GoToMainMenu(bool runs)
-	{
-		StopHunt(runs);
-		MainMenuReturn.Go();
-	}
-
-	/// <summary>Replay Recap and Share, from the column <paramref name="first" /> on.</summary>
-	private void DrawRunButtons(ImGui gui, ImRect row, int first, int columns)
-	{
-		if (UiWidgets.ActionButton(gui, Slot(gui, row, first, columns), UiIcon.Repeat, "Replay Recap",
-			    Color.Style.Text.Strong, _report.Awards.Count > 0))
-		{
-			Begin(_run, _report, true, ShowsPast, _report.Awards);
-			return;
-		}
-
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, first + 1, columns), UiIcon.Share, "Share",
-			    Color.Style.Status.Info, true))
-		{
-			return;
-		}
-
-		Share();
-	}
-
-	/// <summary>Replay Recap, Share and Back in one row, for a past run.</summary>
-	private void DrawPastButtons(ImGui gui, ImRect row)
-	{
-		DrawRunButtons(gui, row, 0, _columns);
-
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, _columns - 1, _columns), UiIcon.Back, "Back",
-			    Color.Style.Text.Strong, true))
-		{
-			return;
-		}
-
-		Close();
-	}
-
 	private void DrawRestart(ImGui gui, ImRect row)
 	{
 		ImRect restart = Slot(gui, row, 0, _columns);
 
-		if (!UiHold.Button(gui, restart, "Hold Restart Hunt to restart the hunt",
-			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart Hunt", Color.Style.Status.Positive,
-				    !IsDuel()))
-		    || IsDuel())
+		if (!UiHold.Button(
+			    gui,
+			    restart,
+			    "Hold Restart Hunt to restart the hunt",
+			    () => UiWidgets.ActionButton(gui, restart, UiIcon.Restart, "Restart Hunt", Color.Style.Status.Positive, !IsDuel())
+		    ) || IsDuel())
 		{
 			return;
 		}
@@ -1391,159 +1173,213 @@ public class RecapOverlay : IZeepGUIDrawer
 		Leave(() => Restart(runs));
 	}
 
-	/// <summary>A hunt that closed by itself meanwhile starts anew, the way Play does.</summary>
-	private static void Restart(bool runs)
+	/// <summary>Who drove, what it came to, and the three counts counting up.</summary>
+	private void DrawResult(ImGui gui, ImRect rect, float text)
 	{
-		if (runs)
-		{
-			AthRequests.Restart();
-			return;
-		}
+		UiColumn card = Card(gui, rect, "RESULT", Color.Zeepkist.Medal.AuthorText, text);
+		float size = text * _cardText;
 
-		PlayPage.Start();
+		DrawBestStamp(gui, rect);
+
+		Left(gui, _report.PlayerName, Color.Style.Text.Strong, card.Row(1.4f), size * 1.4f);
+		Left(gui, _report.Headline, Color.Zeepkist.Medal.AuthorText, card.Row(1.2f), size * 1.2f);
+		card.Space(0.6f);
+		DrawCounts(gui, card, size);
 	}
 
-	private void DrawOpenMenu(ImGui gui, ImRect row, int columns)
+	/// <summary>The trophies tier by tier, then the overview.</summary>
+	private void DrawReveal(ImGui gui, ImRect page)
 	{
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 0, columns), UiIcon.Flag, "Open ATH Menu",
-			    Color.Style.Text.Strong, true))
-		{
-			return;
-		}
+		_reveal.Draw(gui, page);
 
-		Leave(() => Plugin.Instance.Services.Menu.Visible = true);
-	}
-
-	/// <summary>Closes the recap and ends the hunt, the player stays in the lobby. Without a hunt to end it only closes.</summary>
-	private void DrawClose(ImGui gui, ImRect row, int columns)
-	{
-		bool stops = IsPreview() || IsRunning();
-
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, 1, columns), stops ? UiIcon.Stop : UiIcon.Exit,
-			    stops ? "Close and Stop ATH" : "Close Recap", Color.Style.Text.Strong, true))
+		if (!_reveal.Done)
 		{
 			return;
 		}
 
-		Leave(() => StopHunt(stops));
+		ShowOverview();
 	}
 
-	private void DrawExitLobby(ImGui gui, ImRect row)
+	/// <summary>The mode in its color and its code, then the rules row by row.</summary>
+	private void DrawRules(ImGui gui, ImRect rect, float text)
 	{
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, _columns - 1, _columns), UiIcon.Exit, "Exit Lobby",
-			    Color.Style.Status.Bad, true))
+		Color32 mode = _report.IsPreset ? Color.Zeepkist.Medal.AuthorText : Color.Style.Text.Muted;
+		UiColumn card = Card(gui, rect, "RULES", mode, text);
+		float size = text * _cardText;
+
+		Left(gui, _report.Mode, mode, card.Row(1.2f), size * 1.2f);
+		DrawCode(gui, card.Row(1f), size);
+		card.Space(0.3f);
+		DrawRows(gui, card, _report.Rules, text);
+	}
+
+	/// <summary>Replay Recap and Share, from the column <paramref name="first" /> on.</summary>
+	private void DrawRunButtons(ImGui gui, ImRect row, int first, int columns)
+	{
+		if (UiWidgets.ActionButton(
+			    gui,
+			    Slot(gui, row, first, columns),
+			    UiIcon.Repeat,
+			    "Replay Recap",
+			    Color.Style.Text.Strong,
+			    _report.Awards.Count > 0
+		    ))
+		{
+			Begin(_run, _report, true, ShowsPast, _report.Awards);
+			return;
+		}
+
+		if (!UiWidgets.ActionButton(
+			    gui,
+			    Slot(gui, row, first + 1, columns),
+			    UiIcon.Share,
+			    "Share",
+			    Color.Style.Status.Info,
+			    true
+		    ))
 		{
 			return;
 		}
 
-		bool stops = IsRunning();
-
-		Leave(() => ExitLobby(stops));
-	}
-
-	/// <summary>Closes the recap, then does what the button says. In a preview it only closes.</summary>
-	private void Leave(Action then)
-	{
-		bool preview = IsPreview();
-
-		Hide();
-
-		if (preview)
-		{
-			return;
-		}
-
-		then();
-	}
-
-	/// <summary>Whether it is previewed in Adjust UI: its buttons look like after a run, but the ways out only close it.</summary>
-	private bool IsPreview()
-	{
-		return !ShowsPast && Plugin.Instance.Services.AdjustUi.Visible;
-	}
-
-	/// <summary>Whether the run's hunt still runs here, so there is one to stop.</summary>
-	private bool IsRunning()
-	{
-		if (_run is CommunityRun run)
-		{
-			return run.Hunt != null;
-		}
-
-		return _run != null && _run == Plugin.Instance.Services.SoloRun;
-	}
-
-	/// <summary>Whether the recap is of a duel just played, which cannot be restarted.</summary>
-	private bool IsDuel()
-	{
-		return _run?.Ctx?.Settings.Duel == true;
-	}
-
-	private static bool Hosts(IHuntRun run)
-	{
-		return run is CommunityRun community && community.Hunt != null;
-	}
-
-	/// <summary>Whether the recap is of a multiplayer hunt someone else hosts.</summary>
-	private bool IsGuest()
-	{
-		return _run is CommunityRun && !_hosted;
-	}
-
-	/// <summary>The button at <paramref name="index" /> of a row of <paramref name="count" />, the whole row centered.</summary>
-	private static ImRect Slot(ImGui gui, ImRect row, int index, int count)
-	{
-		float width = row.W * _buttonWidth;
-		float gap = ButtonGap(gui);
-		float left = row.Center.x - (count * width + (count - 1) * gap) * 0.5f;
-
-		return new ImRect(left + index * (width + gap), row.Y, width, row.H);
-	}
-
-	private static float ButtonGap(ImGui gui)
-	{
-		return gui.Style.Layout.Spacing * 2f;
-	}
-
-	private static float ActionHeight(ImGui gui)
-	{
-		return gui.GetRowHeight() * _buttonRows;
+		Share();
 	}
 
 	/// <summary>
-	///     The room the buttons take: two rows once the trophies are through, one before and for a past run. The shared
-	///     picture has no buttons and keeps its size.
+	///     The picture a run is shared as, drawn for it and never scrolled: the result, the time and the rules, the
+	///     levels, and every trophy and stat as a small calling card under them, all on one page. The player bar on
+	///     top says who drove it, so the result keeps only its counts. Nothing fades in: the picture is taken a
+	///     couple of frames after it is first drawn.
 	/// </summary>
-	private float ButtonsHeight(ImGui gui)
+	private void DrawShareCard(ImGui gui, ImRect page)
+	{
+		float text = gui.Style.Layout.TextSize;
+		float gap = UiMetrics.Gap(gui) * 2f;
+		float barHeight = PlayerBar.Height(gui);
+		float upperHeight = CardHeight(gui, UpperLines(_report), text);
+		float levelsHeight = gui.GetRowHeight() * LevelsBar.Rows;
+		ImRect bar = new(page.X, page.Top - barHeight, page.W, barHeight);
+		ImRect upper = new(page.X, bar.Y - gap - upperHeight, page.W, upperHeight);
+		ImRect levels = new(page.X, upper.Y - gap - levelsHeight, page.W, levelsHeight);
+		ImRect cards = CardsUnder(gui, levels, gap);
+
+		ImRect result = UiWidgets.CardColumn(gui, upper, 0, 3);
+
+		PlayerBar.Draw(gui, bar, false);
+		DrawCounts(gui, Card(gui, result, "RESULT", Color.Zeepkist.Medal.AuthorText, text), text * _cardText);
+		DrawBestStamp(gui, result);
+		DrawRows(
+			gui,
+			Card(gui, UiWidgets.CardColumn(gui, upper, 1, 3), "TIME & EFFORT", Color.Style.Text.Section, text),
+			TimeRows(_report),
+			text
+		);
+		DrawRules(gui, UiWidgets.CardColumn(gui, upper, 2, 3), text);
+		LevelsBar.Draw(gui, levels, _report.Levels);
+		CardsBar.Draw(gui, cards, _report.Cards);
+		AwardChips.Draw(
+			gui,
+			new ImRect(page.X, page.Y, page.W, cards.Y - gap - page.Y),
+			[.. _report.Trophies.Select(award => award.ForSharing()), .. _report.Stats]
+		);
+	}
+
+	private void DrawStage(ImGui gui, ImRect page)
 	{
 		if (_sharing)
 		{
-			return UiMetrics.ButtonHeight(gui);
+			DrawShareCard(gui, page);
+			return;
 		}
 
-		if (_stage == RecapStage.Trophies || ShowsPast)
+		switch (_stage)
 		{
-			return ActionHeight(gui);
+			case RecapStage.Trophies:
+				DrawReveal(gui, page);
+				return;
+			case RecapStage.Levels:
+				DrawLevels(gui);
+				return;
+			default:
+				DrawPages(gui, page);
+				return;
 		}
-
-		return ActionHeight(gui) * 2f + ButtonGap(gui);
 	}
 
-	private static void StopHunt(bool runs)
+	/// <summary>The tabs of the two pages after a hunt with others, over the page. LB and RB turn it too.</summary>
+	private void DrawTabs(ImGui gui, ImRect page)
 	{
-		if (!runs)
+		float height = TabsHeight(gui);
+
+		if (height <= 0f || _area == RecapArea.Question)
 		{
 			return;
 		}
 
-		AthRequests.Stop();
+		RecapPage picked = _page;
+
+		gui.Layout.Push(ImAxis.Vertical, new ImRect(page.X + page.W * 0.25f, page.Top, page.W * 0.5f, height));
+
+		try
+		{
+			picked = _tabs.Bar(gui, _pages, _page, page => page == RecapPage.Lobby ? "Lobby" : "You", _ => false);
+		}
+		finally
+		{
+			gui.Layout.Pop();
+		}
+
+		Turn(picked);
 	}
 
-	/// <summary>Ends the hunt and leaves the online lobby for the main menu, the way the game's own Quit does.</summary>
-	private static void ExitLobby(bool runs)
+	/// <summary>How many trophies the run earned of each tier, the rarest first, each in its tier's color.</summary>
+	private void DrawTierCounts(ImGui gui, ImRect row, float most)
 	{
-		StopHunt(runs);
-		ZeepkistNetwork.Disconnect("Exit Lobby");
+		List<IGrouping<TrophyTier, RunAward>> tiers = _report.Trophies.GroupBy(award => award.Kind.Tier)
+			.OrderByDescending(tier => tier.Key)
+			.ToList();
+		float size = UiText.Fit(gui, string.Join("   ", tiers.Select(TierCount)), most, row.W);
+		float x = row.X;
+		float gap = UiText.Width(gui, "   ", size);
+
+		foreach (IGrouping<TrophyTier, RunAward> tier in tiers)
+		{
+			string count = TierCount(tier);
+			float width = UiText.Width(gui, count, size);
+
+			UiText.Draw(gui, count, TrophyCatalog.ColorOf(tier.Key), new ImRect(x, row.Y, width, row.H), size, 0f);
+			x += width + gap;
+		}
+	}
+
+	/// <summary>
+	///     The run's stats in a row of their own, then every trophy as a card. A card opens the levels it was earned
+	///     on.
+	/// </summary>
+	private void DrawTrophies(ImGui gui)
+	{
+		if (_report.Awards.Count == 0)
+		{
+			return;
+		}
+
+		_trophiesFade.Begin(gui);
+
+		try
+		{
+			DrawAwardRow(gui, "STATS", _report.Stats);
+			DrawAwardRow(gui, "TROPHIES", _report.Trophies);
+		}
+		finally
+		{
+			_trophiesFade.End(gui);
+		}
+
+		if (_stage == RecapStage.Levels)
+		{
+			return;
+		}
+
+		_award = null;
 	}
 
 	/// <summary>
@@ -1566,8 +1402,14 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		if (!UiWidgets.ActionButton(gui, Slot(gui, row, count - 1, count), UiIcon.Skip, "Skip to the overview",
-			    Color.Style.Status.Info, true))
+		if (!UiWidgets.ActionButton(
+			    gui,
+			    Slot(gui, row, count - 1, count),
+			    UiIcon.Skip,
+			    "Skip to the overview",
+			    Color.Style.Status.Info,
+			    true
+		    ))
 		{
 			return;
 		}
@@ -1575,21 +1417,144 @@ public class RecapOverlay : IZeepGUIDrawer
 		SkipTrophies();
 	}
 
-	private bool DrawNextTier(ImGui gui, ImRect rect)
+	/// <summary>The result, the time and the rules, coming in left to right.</summary>
+	private void DrawUpper(ImGui gui, ImRect row, float text)
 	{
-		if (!UiWidgets.ActionButton(gui, rect, UiIcon.Play, "Next tier", Color.Style.Status.Positive, true))
-		{
-			return false;
-		}
+		_resultFade.Begin(gui);
+		DrawResult(gui, UiWidgets.CardColumn(gui, row, 0, 3), text);
+		_resultFade.End(gui);
 
-		_reveal.Next();
-		return true;
+		_timeFade.Begin(gui);
+		DrawRows(
+			gui,
+			Card(gui, UiWidgets.CardColumn(gui, row, 1, 3), "TIME & EFFORT", Color.Style.Text.Section, text),
+			TimeRows(_report),
+			text
+		);
+		_timeFade.End(gui);
+
+		_rulesFade.Begin(gui);
+		DrawRules(gui, UiWidgets.CardColumn(gui, row, 2, 3), text);
+		_rulesFade.End(gui);
 	}
 
-	/// <summary>Whether the trophies can be skipped: a past run's always, as they were seen before.</summary>
-	private bool SkipAllowed()
+	private void DrawWindow(ImGui gui, ImRect screen)
 	{
-		return ShowsPast || Plugin.Instance.MyConfig.RecapSkip.Value;
+		ImRect page = Page(gui, screen);
+		bool open = true;
+
+		ImStyleWindow style = UiWindow.Translucent(gui, 0f);
+
+		gui.Style.Window.ContentPadding.Left = page.X - screen.X;
+		gui.Style.Window.ContentPadding.Right = screen.Right - page.Right;
+		gui.Style.Window.ContentPadding.Top = screen.Top - page.Top;
+		gui.Style.Window.ContentPadding.Bottom = page.Y - screen.Y;
+
+		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, screen, _windowFlags);
+
+		gui.Style.Window = style;
+
+		if (!began)
+		{
+			return;
+		}
+
+		UiFocus.Begin(gui);
+
+		try
+		{
+			Paint(gui, screen, page);
+		}
+		finally
+		{
+			UiFocus.End(gui);
+			gui.EndWindow();
+		}
+	}
+
+	/// <summary>Moves the controller to another area. The A or B that did it is spent, so it presses nothing there.</summary>
+	private void Enter(RecapArea area)
+	{
+		_area = area;
+		_focusPage = true;
+		UiFocus.Reset();
+	}
+
+	/// <summary>The overview's parts fade in one after the other, or are all there at once.</summary>
+	private void Fade(bool animate)
+	{
+		foreach (UiFadeIn fade in (UiFadeIn[])[_resultFade, _timeFade, _rulesFade, _levelsFade, _trophiesFade])
+		{
+			if (!animate)
+			{
+				fade.Settle();
+				continue;
+			}
+
+			fade.Restart();
+		}
+	}
+
+	private void FocusPage()
+	{
+		if (!_focusPage)
+		{
+			return;
+		}
+
+		_focusPage = false;
+		UiFocus.FocusNext();
+	}
+
+	private void Hold()
+	{
+		_heldLobby = _lobby;
+		_heldReport = _report;
+		_heldRun = _run;
+	}
+
+	/// <summary>Whether the recap is of a duel just played, which cannot be restarted.</summary>
+	private bool IsDuel()
+	{
+		return _run?.Ctx?.Settings.Duel == true;
+	}
+
+	/// <summary>Whether the recap is of a multiplayer hunt someone else hosts.</summary>
+	private bool IsGuest()
+	{
+		return _run is CommunityRun && !_hosted;
+	}
+
+	/// <summary>Whether it is previewed in Adjust UI: its buttons look like after a run, but the ways out only close it.</summary>
+	private bool IsPreview()
+	{
+		return !ShowsPast && Plugin.Instance.Services.AdjustUi.Visible;
+	}
+
+	/// <summary>Whether the run's hunt still runs here, so there is one to stop.</summary>
+	private bool IsRunning()
+	{
+		if (_run is CommunityRun run)
+		{
+			return run.Hunt != null;
+		}
+
+		return _run != null && _run == Plugin.Instance.Services.SoloRun;
+	}
+
+	/// <summary>Closes the recap, then does what the button says. In a preview it only closes.</summary>
+	private void Leave(Action then)
+	{
+		bool preview = IsPreview();
+
+		Hide();
+
+		if (preview)
+		{
+			return;
+		}
+
+		then();
 	}
 
 	/// <summary>
@@ -1606,11 +1571,129 @@ public class RecapOverlay : IZeepGUIDrawer
 		return _stage == RecapStage.Trophies || Time.unscaledTime - _openedAt < _lockedSeconds;
 	}
 
-	/// <summary>Straight to the overview, and a Mythic reveal's music stops with the trophies.</summary>
-	private void SkipTrophies()
+	private void OpenAllLevels()
 	{
-		_sounds.StopMythic();
-		ShowOverview();
+		_award = null;
+		_results.OpenLevels(_report.Levels);
+		OpenLevelsStage();
+	}
+
+	private void OpenAward(RunAward award)
+	{
+		_award = award;
+		_results.OpenAward(award);
+		OpenLevelsStage();
+	}
+
+	private void OpenLevelsStage()
+	{
+		_stage = RecapStage.Levels;
+		_area = RecapArea.Page;
+		_focusPage = true;
+	}
+
+	/// <summary>The space between the header and the buttons, as wide as a menu in columns.</summary>
+	private ImRect Page(ImGui gui, ImRect screen)
+	{
+		float line = gui.Style.Layout.TextSize * _lineHeight;
+		float margin = UiMetrics.Margin(gui);
+		float width = UiScreen.Wide(screen);
+		float top = screen.Top - line * (_topSpace + _headerLines) - TabsHeight(gui);
+		float bottom = screen.Y + ButtonHints.Height(gui) + ButtonsHeight(gui) + margin * 2f;
+
+		return new ImRect(screen.X + (screen.W - width) * 0.5f, bottom, width, top - bottom);
+	}
+
+	/// <summary>The header on top and the buttons at the bottom stay put; the page between them is the stage.</summary>
+	private void Paint(ImGui gui, ImRect screen, ImRect page)
+	{
+		if (Cancel())
+		{
+			return;
+		}
+
+		if (_sharing)
+		{
+			PaintShared(gui, screen, page);
+			return;
+		}
+
+		DrawBackdrop(gui, screen);
+		DrawHeader(gui, screen);
+
+		ImRect buttons = Buttons(gui, screen, page);
+
+		UiFocus.Mute(!ControllerOnPage || _push.Running);
+		DrawPageClipped(gui, page);
+		UiFocus.Mute(false);
+
+		if (_report == null)
+		{
+			return;
+		}
+
+		DrawTabs(gui, page);
+		DrawChoice(gui, page);
+		UiFocus.Mute(!ControllerOnButtons);
+		DrawButtons(gui, buttons);
+		UiFocus.Mute(false);
+		Dim(gui, page, buttons);
+		ButtonHints.Draw(gui, screen, CancelWord(), "Close");
+		UiScroll.Wheel(gui, page);
+		UiScroll.Stick(gui);
+	}
+
+	/// <summary>
+	///     The picture a run is shared as, from the page up to the top of the screen: over the ATH Menu's backdrop,
+	///     its credit in the corner.
+	/// </summary>
+	private void PaintShared(ImGui gui, ImRect screen, ImRect page)
+	{
+		ModServices services = Plugin.Instance.Services;
+		ImRect picture = new(page.X, page.Y, page.W, screen.Top - page.Y);
+
+		UiScreen.MenuBackdrop(gui, screen, services.MenuBackground.Texture, services.MenuPattern.Texture);
+		DrawHeader(gui, screen);
+		DrawPageClipped(gui, page);
+		UiScreen.Credit(gui, picture);
+		_shareCard = ShareCapture.Pixels(gui, picture);
+	}
+
+	private void PlayPostponed()
+	{
+		if (_postponed == null || !Plugin.Instance.Services.Menu.Visible)
+		{
+			return;
+		}
+
+		RunReportView report = _postponed;
+
+		_postponed = null;
+		ShowPast(report);
+	}
+
+	private void PutBackHeld()
+	{
+		if (_heldReport == null)
+		{
+			return;
+		}
+
+		Show(_heldRun, _heldReport, false, _heldLobby);
+		_heldLobby = null;
+		_heldReport = null;
+		_heldRun = null;
+	}
+
+	private void RefocusLevels()
+	{
+		if (!_refocusLevels)
+		{
+			return;
+		}
+
+		_refocusLevels = false;
+		UiFocus.FocusLast();
 	}
 
 	/// <summary>
@@ -1645,106 +1728,96 @@ public class RecapOverlay : IZeepGUIDrawer
 		PutBackHeld();
 	}
 
-	/// <summary>What is in the clipboard now: the picture with its text, or the text alone.</summary>
-	private static void NoteShared(bool copied)
+	/// <summary>The trophies are through: the overview comes in, its counts counting up from here.</summary>
+	private void ShowOverview()
 	{
-		if (!copied)
+		_stage = RecapStage.Overview;
+		_area = RecapArea.Choice;
+		_shownAt = Time.unscaledTime;
+		_focusPage = true;
+	}
+
+	/// <summary>Whether the trophies can be skipped: a past run's always, as they were seen before.</summary>
+	private bool SkipAllowed()
+	{
+		return ShowsPast || Plugin.Instance.MyConfig.RecapSkip.Value;
+	}
+
+	/// <summary>Straight to the overview, and a Mythic reveal's music stops with the trophies.</summary>
+	private void SkipTrophies()
+	{
+		_sounds.StopMythic();
+		ShowOverview();
+	}
+
+	/// <summary>
+	///     B on the overview: out of its details or the question to the choice, and from there to the question. A past run's
+	///     recap is a press away in the history, so it closes without one. True when B is spent.
+	/// </summary>
+	private bool StepOut()
+	{
+		if (_stage != RecapStage.Overview)
 		{
-			FrogNotification.Success("Discord text copied", 4f);
-			return;
+			return false;
 		}
 
-		FrogNotification.Success("Picture copied - paste it in Discord", 4f);
-	}
-
-	private void PutBackHeld()
-	{
-		if (_heldReport == null)
+		if (_area != RecapArea.Choice)
 		{
-			return;
+			Enter(RecapArea.Choice);
+			return true;
 		}
 
-		Show(_heldRun, _heldReport, false, _heldLobby);
-		_heldLobby = null;
-		_heldReport = null;
-		_heldRun = null;
-	}
-
-	private static void DrawRows(ImGui gui, UiColumn card, IEnumerable<ReportRow> rows, float text)
-	{
-		float size = text * _cardText;
-
-		foreach (ReportRow row in rows)
+		if (ShowsPast || Locked())
 		{
-			Stat(gui, card.Row(1f), row.Label, row.Value, row.ValueColour, size);
+			return false;
 		}
+
+		Enter(RecapArea.Question);
+		_sounds.Question();
+		return true;
 	}
 
-	/// <summary>The TIME and EFFORT rows of the report, one after the other.</summary>
-	private static IEnumerable<ReportRow> TimeRows(RunReportView report)
+	private float TabsHeight(ImGui gui)
 	{
-		return report.Sections.Where(section => section.Title is "TIME" or "EFFORT").SelectMany(section => section.Rows);
+		if (_lobby == null || _sharing || _stage != RecapStage.Overview)
+		{
+			return 0f;
+		}
+
+		return UiMetrics.ButtonHeight(gui) + UiMetrics.Gap(gui);
 	}
 
-	/// <summary>The card lines of the fullest card in the upper row: the result, the time or the rules.</summary>
-	private static float UpperLines(RunReportView report)
+	/// <summary>The stamp's thud, once, as it lands - not while the picture of the run is taken.</summary>
+	private void ThudBest(float press)
 	{
-		return Mathf.Max(_resultLines, TimeRows(report).Count(), _modeLines + report.Rules.Count);
-	}
-
-	/// <summary>How tall a card of <paramref name="lines" /> card lines is, its title and padding included.</summary>
-	private static float CardHeight(ImGui gui, float lines, float text)
-	{
-		return (lines + _titleLines) * text * _cardLine * _cardText + gui.Style.Layout.Spacing * 4f;
-	}
-
-	/// <summary>A card: the panel, an accent line along its top, its title, and the column for its lines.</summary>
-	private static UiColumn Card(ImGui gui, ImRect rect, string title, Color32 accent, float text)
-	{
-		float padding = gui.Style.Layout.Spacing * 2f;
-		float radius = rect.H * _cardRadius;
-
-		gui.Canvas.Rect(rect, Color.Style.Surface.Panel, radius);
-		gui.Canvas.Rect(new ImRect(rect.X, rect.Top - padding * 0.4f, rect.W, padding * 0.4f), accent);
-
-		UiColumn column = new(rect.WithPadding(padding), text * _cardLine * _cardText);
-
-		UiText.Draw(gui, title, accent, column.Row(1f), text * 0.8f, 0f);
-		column.Space(0.2f);
-
-		return column;
-	}
-
-	/// <summary>The count as far as it has counted up since the overview came in.</summary>
-	private int Counted(int count)
-	{
-		float progress = Mathf.Clamp01((Time.unscaledTime - _shownAt) / _countSeconds);
-
-		return Mathf.RoundToInt(count * UiMotion.Ease(progress));
-	}
-
-	private static void Stat(ImGui gui, ImRect row, string label, string value, Color32 colour, float size)
-	{
-		gui.Canvas.Text(label.AsSpan(), Color.Style.Text.Muted, row, size, 0f);
-		string shown = value ?? "";
-
-		gui.Canvas.Text(shown.AsSpan(), colour, row, UiText.Fit(gui, shown, size, row.W * _valueShare), 1f);
-	}
-
-	private static void Left(ImGui gui, string value, Color32 colour, ImRect row, float size)
-	{
-		if (string.IsNullOrEmpty(value))
+		if (_bestStamped || _sharing || press < 1f)
 		{
 			return;
 		}
 
-		gui.Canvas.Text(value.AsSpan(), colour, row, UiText.Fit(gui, value, size, row.W), 0f);
+		_bestStamped = true;
+		_sounds.PersonalBest();
 	}
 
-	private static Color32 Faded(Color32 colour, float opacity)
+	/// <summary>The player's own page lies right of the lobby's: one pushes the other out. Both are fully there as they move.</summary>
+	private void Turn(RecapPage page)
 	{
-		colour.a = (byte)(colour.a * opacity);
+		if (page == _page || _push.Running)
+		{
+			return;
+		}
 
-		return colour;
+		_page = page;
+		_area = RecapArea.Choice;
+		_push.Start(page == RecapPage.Own);
+		UiFocus.Reset();
+
+		if (!_ownSeen)
+		{
+			_ownSeen = true;
+			_shownAt = Time.unscaledTime;
+		}
+
+		Fade(false);
 	}
 }

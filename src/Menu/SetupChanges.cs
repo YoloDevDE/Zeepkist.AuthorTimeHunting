@@ -31,9 +31,11 @@ public static class SetupChanges
 	{
 		Dictionary<string, string> before = Rules(preset).ToDictionary(rule => rule.Label, rule => rule.Value);
 
-		return Rules(setup).Where(rule => rule.Value != null && before[rule.Label] != null)
+		return Rules(setup)
+			.Where(rule => rule.Value != null && before[rule.Label] != null)
 			.Where(rule => rule.Value != before[rule.Label])
-			.Select(rule => new SetupChange(rule.Label, Shown(rule.Value), Shown(before[rule.Label]))).ToList();
+			.Select(rule => new SetupChange(rule.Label, Shown(rule.Value), Shown(before[rule.Label])))
+			.ToList();
 	}
 
 	/// <summary>"Singleplayer", "Duel", or a multiplayer hunt's teams and how it moves on: "2 Teams of 3, Snipe 30 s".</summary>
@@ -56,8 +58,47 @@ public static class SetupChanges
 			RuleRows.TargetLabel or RuleRows.AttemptsLabel or RuleRows.LevelTimeLabel => SetupTab.Target,
 			RuleRows.PerSkipLabel or RuleRows.FreeSkipsLabel or _consolationLabel => SetupTab.Skips,
 			RuleRows.PlayersLabel or _accessLabel or _pointsLabel or _voteSkipLabel or _hostSkipLabel => SetupTab.Lobby,
-			_ => SetupTab.Clock
+			_ => SetupTab.Clock,
 		};
+	}
+
+	private static string Advance(RunSettings setup)
+	{
+		string name = PlayPage.AdvanceName(setup.Advance);
+
+		return setup.Advance switch
+		{
+			LevelAdvance.SnipeWindow when setup.SnipeSeconds > 0 => $"{name} {PlayPage.SecondsName(setup.SnipeSeconds)}",
+			LevelAdvance.FixedTimer => $"{name} {PlayPage.MinutesName(setup.LevelMinutes)}",
+			LevelAdvance.Quota => $"{name} {Quota(setup)}{LevelCap(setup)}",
+			LevelAdvance.SnipeOrQuota => $"Snipe {PlayPage.SecondsName(setup.SnipeSeconds)} or {Quota(setup)}",
+			_ => name,
+		};
+	}
+
+	private static string Consolation(RunSettings setup)
+	{
+		return setup.HasSkipMedal ? setup.SkipName : "none";
+	}
+
+	private static string Count(int count)
+	{
+		return count == 0 ? "none" : count.ToString();
+	}
+
+	private static string LevelCap(RunSettings setup)
+	{
+		return setup.LevelMinutes > 0 ? $", max {PlayPage.MinutesName(setup.LevelMinutes)}" : "";
+	}
+
+	private static string Quota(RunSettings setup)
+	{
+		if (setup.QuotaPlayers > 0)
+		{
+			return $"{setup.QuotaPlayers} players";
+		}
+
+		return setup.QuotaLeast > 0 ? $"{setup.QuotaPercent}%, min {setup.QuotaLeast}" : $"{setup.QuotaPercent}%";
 	}
 
 	/// <summary>Every rule there is, null where the hunt has no use for it.</summary>
@@ -71,57 +112,17 @@ public static class SetupChanges
 			new ReportRow(_accessLabel, alone ? null : setup.Lobby.ToString()),
 			new ReportRow(_pointsLabel, setup.ScoresPoints ? PlayPage.PointTableName(setup.Points) : null),
 			new ReportRow(_voteSkipLabel, alone ? null : VoteSkip(setup)),
-			new ReportRow(_hostSkipLabel, alone ? null : PlayPage.HostSkipName(setup, setup.HostSkip)),
-			.. RuleRows.Of(setup),
+			new ReportRow(_hostSkipLabel, alone ? null : PlayPage.HostSkipName(setup, setup.HostSkip)), .. RuleRows.Of(setup),
 			new ReportRow(_consolationLabel, setup.SkipsCost ? Consolation(setup) : null),
 			new ReportRow(_rerollsLabel, alone && setup.RandomPlaylist ? Count(setup.Rerolls) : null),
 			new ReportRow("Pause at Finish", setup.HasOthers ? null : PlayPage.FinishPauseName(setup.FinishPause)),
-			new ReportRow("ATH Pause", setup.PauseAllowed ? "Allowed" : "Never")
+			new ReportRow("ATH Pause", setup.PauseAllowed ? "Allowed" : "Never"),
 		];
 	}
 
 	private static string Shown(string value)
 	{
 		return value == "-" ? "none" : value;
-	}
-
-	private static string Count(int count)
-	{
-		return count == 0 ? "none" : count.ToString();
-	}
-
-	private static string Consolation(RunSettings setup)
-	{
-		return setup.HasSkipMedal ? setup.SkipName : "none";
-	}
-
-	private static string Advance(RunSettings setup)
-	{
-		string name = PlayPage.AdvanceName(setup.Advance);
-
-		return setup.Advance switch
-		{
-			LevelAdvance.SnipeWindow when setup.SnipeSeconds > 0 => $"{name} {PlayPage.SecondsName(setup.SnipeSeconds)}",
-			LevelAdvance.FixedTimer => $"{name} {PlayPage.MinutesName(setup.LevelMinutes)}",
-			LevelAdvance.Quota => $"{name} {Quota(setup)}{LevelCap(setup)}",
-			LevelAdvance.SnipeOrQuota => $"Snipe {PlayPage.SecondsName(setup.SnipeSeconds)} or {Quota(setup)}",
-			_ => name
-		};
-	}
-
-	private static string Quota(RunSettings setup)
-	{
-		if (setup.QuotaPlayers > 0)
-		{
-			return $"{setup.QuotaPlayers} players";
-		}
-
-		return setup.QuotaLeast > 0 ? $"{setup.QuotaPercent}%, min {setup.QuotaLeast}" : $"{setup.QuotaPercent}%";
-	}
-
-	private static string LevelCap(RunSettings setup)
-	{
-		return setup.LevelMinutes > 0 ? $", max {PlayPage.MinutesName(setup.LevelMinutes)}" : "";
 	}
 
 	/// <summary>"none", "any time", or when the lobby cannot vote: "not in a snipe, after 2 min".</summary>

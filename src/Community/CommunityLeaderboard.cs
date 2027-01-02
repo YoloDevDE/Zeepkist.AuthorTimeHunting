@@ -48,59 +48,6 @@ public class CommunityLeaderboard
 		_ctx = ctx;
 	}
 
-	/// <summary>
-	///     A new level: the board as it stands now belongs to the level before, so it is taken in without a
-	///     sparkle, and every player's row starts anew.
-	/// </summary>
-	public void NewLevel()
-	{
-		_sparklesUntil.Clear();
-		_redUntil.Clear();
-		Remember();
-
-		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
-		{
-			Show(player.SteamID);
-		}
-	}
-
-	public void PlayerJoined(ZeepkistNetworkPlayer player)
-	{
-		if (_closed)
-		{
-			return;
-		}
-
-		Show(player.SteamID);
-	}
-
-	/// <summary>Stops the sparkles and the red names that have been up long enough.</summary>
-	public void Update()
-	{
-		Settle(_sparklesUntil);
-		Settle(_redUntil);
-	}
-
-	/// <summary>The players took the medal in the snipe window. Their rows are drawn with the board that says so.</summary>
-	public void Sniped(IEnumerable<CommunityScore> snipers)
-	{
-		foreach (CommunityScore sniper in snipers)
-		{
-			_redUntil[sniper.SteamId] = DateTime.UtcNow + _redShown;
-		}
-	}
-
-	/// <summary>Compares every row with the board as it last stood and shows the better times.</summary>
-	public void OnLeaderboardUpdated()
-	{
-		foreach (LeaderboardItem entry in ZeepkistNetwork.Leaderboard ?? [])
-		{
-			ShowBetter(entry);
-		}
-
-		Remember();
-	}
-
 	/// <summary>Takes every row's overrides away, so the board is the game's own again.</summary>
 	public void Close()
 	{
@@ -120,16 +67,57 @@ public class CommunityLeaderboard
 		_styled.Clear();
 	}
 
-	/// <summary>Shows the rows whose time is up without what they had for a moment.</summary>
-	private void Settle(Dictionary<ulong, DateTime> until)
+	/// <summary>
+	///     A new level: the board as it stands now belongs to the level before, so it is taken in without a
+	///     sparkle, and every player's row starts anew.
+	/// </summary>
+	public void NewLevel()
 	{
-		List<ulong> settled = until.Where(row => row.Value <= DateTime.UtcNow).Select(row => row.Key).ToList();
+		_sparklesUntil.Clear();
+		_redUntil.Clear();
+		Remember();
 
-		foreach (ulong steamId in settled)
+		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
 		{
-			until.Remove(steamId);
-			Show(steamId);
+			Show(player.SteamID);
 		}
+	}
+
+	/// <summary>Compares every row with the board as it last stood and shows the better times.</summary>
+	public void OnLeaderboardUpdated()
+	{
+		foreach (LeaderboardItem entry in ZeepkistNetwork.Leaderboard ?? [])
+		{
+			ShowBetter(entry);
+		}
+
+		Remember();
+	}
+
+	public void PlayerJoined(ZeepkistNetworkPlayer player)
+	{
+		if (_closed)
+		{
+			return;
+		}
+
+		Show(player.SteamID);
+	}
+
+	/// <summary>The players took the medal in the snipe window. Their rows are drawn with the board that says so.</summary>
+	public void Sniped(IEnumerable<CommunityScore> snipers)
+	{
+		foreach (CommunityScore sniper in snipers)
+		{
+			_redUntil[sniper.SteamId] = DateTime.UtcNow + _redShown;
+		}
+	}
+
+	/// <summary>Stops the sparkles and the red names that have been up long enough.</summary>
+	public void Update()
+	{
+		Settle(_sparklesUntil);
+		Settle(_redUntil);
 	}
 
 	/// <summary>A row on the leaderboard text, in the game's default font so the sprites sit right.</summary>
@@ -141,6 +129,19 @@ public class CommunityLeaderboard
 	private static ZeepkistNetworkPlayer PlayerOf(ulong steamId)
 	{
 		return ZeepkistNetwork.PlayerList.FirstOrDefault(listed => listed.SteamID == steamId);
+	}
+
+	/// <summary>The medal of a time, sparkling while it is new.</summary>
+	private string MedalOf(ulong steamId, float time)
+	{
+		HuntMedal medal = _ctx.MedalOf(time);
+
+		if (medal == HuntMedal.AnyTime)
+		{
+			return _noMedal;
+		}
+
+		return CommunityMessage.MedalSprite(medal) + (_sparklesUntil.ContainsKey(steamId) ? CommunityMessage.Sparkle : "");
 	}
 
 	/// <summary>A player's name in the color they chose for the chat, on one line, as the game shows it.</summary>
@@ -156,6 +157,43 @@ public class CommunityLeaderboard
 		Color colour = _redUntil.ContainsKey(steamId) ? Color.HudStyle.Status.Alert : _ctx.ChatColorOf(steamId);
 
 		return $"<nobr>{_ctx.TeamTag(steamId)}{CommunityMessage.Tinted(colour, player.GetTaggedUsername())}</nobr>";
+	}
+
+	/// <summary>Takes the board as it stands as the one to compare the next with. A cleared board forgets every row.</summary>
+	private void Remember()
+	{
+		_times.Clear();
+
+		foreach (LeaderboardItem entry in ZeepkistNetwork.Leaderboard ?? [])
+		{
+			_times[entry.SteamID] = entry.Time;
+		}
+	}
+
+	/// <summary>Shows the rows whose time is up without what they had for a moment.</summary>
+	private void Settle(Dictionary<ulong, DateTime> until)
+	{
+		List<ulong> settled = until.Where(row => row.Value <= DateTime.UtcNow).Select(row => row.Key).ToList();
+
+		foreach (ulong steamId in settled)
+		{
+			until.Remove(steamId);
+			Show(steamId);
+		}
+	}
+
+	/// <summary>A player's row: the medal, the name and the time, or only the name without a time yet.</summary>
+	private void Show(ulong steamId)
+	{
+		bool hasTime = _times.TryGetValue(steamId, out float time);
+
+		_styled.Add(steamId);
+		ZeepkistNetwork.CustomLeaderBoard_SetPlayerLeaderboardOverrides(
+			steamId,
+			InFont(hasTime ? TimeFormatter.FormatTime(time) : ""),
+			InFont(NameOf(steamId)),
+			InFont(hasTime ? MedalOf(steamId, time) : "")
+		);
 	}
 
 	/// <summary>A first or better time goes on its row, with a sparkle when it earned another medal.</summary>
@@ -178,40 +216,5 @@ public class CommunityLeaderboard
 		}
 
 		Show(entry.SteamID);
-	}
-
-	/// <summary>A player's row: the medal, the name and the time, or only the name without a time yet.</summary>
-	private void Show(ulong steamId)
-	{
-		bool hasTime = _times.TryGetValue(steamId, out float time);
-
-		_styled.Add(steamId);
-		ZeepkistNetwork.CustomLeaderBoard_SetPlayerLeaderboardOverrides(steamId,
-			InFont(hasTime ? TimeFormatter.FormatTime(time) : ""), InFont(NameOf(steamId)),
-			InFont(hasTime ? MedalOf(steamId, time) : ""));
-	}
-
-	/// <summary>The medal of a time, sparkling while it is new.</summary>
-	private string MedalOf(ulong steamId, float time)
-	{
-		HuntMedal medal = _ctx.MedalOf(time);
-
-		if (medal == HuntMedal.AnyTime)
-		{
-			return _noMedal;
-		}
-
-		return CommunityMessage.MedalSprite(medal) + (_sparklesUntil.ContainsKey(steamId) ? CommunityMessage.Sparkle : "");
-	}
-
-	/// <summary>Takes the board as it stands as the one to compare the next with. A cleared board forgets every row.</summary>
-	private void Remember()
-	{
-		_times.Clear();
-
-		foreach (LeaderboardItem entry in ZeepkistNetwork.Leaderboard ?? [])
-		{
-			_times[entry.SteamID] = entry.Time;
-		}
 	}
 }

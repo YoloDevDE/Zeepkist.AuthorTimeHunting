@@ -26,6 +26,12 @@ public static class UiMotion
 
 	private static int _frame = -1;
 
+	/// <summary>Smoothstep: the ends are soft, so nothing starts or stops with a jolt.</summary>
+	public static float Ease(float t)
+	{
+		return t * t * (3f - 2f * t);
+	}
+
 	public static float Hover(uint id, bool hovered)
 	{
 		return Ease(Toward(id * 2, hovered, _hoverSeconds));
@@ -36,48 +42,12 @@ public static class UiMotion
 		return Ease(Toward(id * 2 + 1, held, _pressSeconds));
 	}
 
-	/// <summary>Smoothstep: the ends are soft, so nothing starts or stops with a jolt.</summary>
-	public static float Ease(float t)
-	{
-		return t * t * (3f - 2f * t);
-	}
-
 	/// <summary>A hop that runs along a row of tiles from <paramref name="since" /> on: from 0 up to 1 and back.</summary>
 	public static float Wave(float since, int index)
 	{
 		float progress = Mathf.Clamp01((Time.unscaledTime - since - index * _waveStep) / _waveSeconds);
 
 		return Mathf.Sin(progress * Mathf.PI);
-	}
-
-	private static float Toward(uint key, bool active, float seconds)
-	{
-		Prune();
-
-		_values.TryGetValue(key, out float current);
-
-		float step = Time.unscaledDeltaTime / seconds;
-		float next = Mathf.Clamp01(current + (active ? step : -step));
-
-		_values[key] = next;
-		_seen[key] = Time.frameCount;
-
-		return next;
-	}
-
-	/// <summary>Forgets whatever was not drawn last frame.</summary>
-	private static void Prune()
-	{
-		if (_frame == Time.frameCount)
-		{
-			return;
-		}
-
-		_frame = Time.frameCount;
-		_stale.Clear();
-
-		Collect();
-		Forget();
 	}
 
 	private static void Collect()
@@ -100,5 +70,35 @@ public static class UiMotion
 			_values.Remove(key);
 			_seen.Remove(key);
 		}
+	}
+
+	/// <summary>Forgets whatever was not drawn last frame.</summary>
+	private static void Prune()
+	{
+		if (_frame == Time.frameCount)
+		{
+			return;
+		}
+
+		_frame = Time.frameCount;
+		_stale.Clear();
+
+		Collect();
+		Forget();
+	}
+
+	private static float Toward(uint key, bool active, float seconds)
+	{
+		Prune();
+
+		_values.TryGetValue(key, out float current);
+
+		float step = Time.unscaledDeltaTime / seconds;
+		float next = Mathf.Clamp01(current + (active ? step : -step));
+
+		_values[key] = next;
+		_seen[key] = Time.frameCount;
+
+		return next;
 	}
 }

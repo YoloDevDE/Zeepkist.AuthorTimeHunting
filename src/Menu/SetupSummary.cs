@@ -44,8 +44,15 @@ public class SetupSummary
 	private readonly Dictionary<string, (string Value, float ChangedAt)> _seen = new();
 
 	/// <summary>Draws the card at the bottom of <paramref name="room" />, or nothing when it does not fit.</summary>
-	public void Draw(ImGui gui, ImRect room, string title, string code, RunSettings setup, IReadOnlyList<ReportRow> rules,
-		IReadOnlyList<SetupChange> changes)
+	public void Draw(
+		ImGui gui,
+		ImRect room,
+		string title,
+		string code,
+		RunSettings setup,
+		IReadOnlyList<ReportRow> rules,
+		IReadOnlyList<SetupChange> changes
+	)
 	{
 		float pad = UiMetrics.Gap(gui);
 		float gap = pad * 0.5f;
@@ -69,6 +76,17 @@ public class SetupSummary
 		DrawTop(gui, top, title, code, setup, accent);
 		DrawDot(gui, top, RuleRows.TargetLabel, line * _dotLines, changes);
 		DrawTiles(gui, new ImRect(inner.X, inner.Y, inner.W, top.Y - gap - inner.Y), rules, line, setup, changes);
+	}
+
+	/// <summary>A dot in the upper right corner of a rule the player changed.</summary>
+	private static void DrawDot(ImGui gui, ImRect tile, string label, float size, IReadOnlyList<SetupChange> changes)
+	{
+		if (changes.All(change => change.Label != label))
+		{
+			return;
+		}
+
+		gui.Canvas.Circle(new Vector2(tile.Right - size, tile.Top - size), size * 0.5f, SetupChanges.Accent);
 	}
 
 	/// <summary>The target's medal, big, the gamemode's name with the target under it, and Copy Code.</summary>
@@ -97,8 +115,14 @@ public class SetupSummary
 	}
 
 	/// <summary>Two tiles side by side, row after row. A last one alone takes the whole width.</summary>
-	private void DrawTiles(ImGui gui, ImRect area, IReadOnlyList<ReportRow> rules, float line, RunSettings setup,
-		IReadOnlyList<SetupChange> changes)
+	private void DrawTiles(
+		ImGui gui,
+		ImRect area,
+		IReadOnlyList<ReportRow> rules,
+		float line,
+		RunSettings setup,
+		IReadOnlyList<SetupChange> changes
+	)
 	{
 		float gap = UiMetrics.Gap(gui) * 0.5f;
 
@@ -109,17 +133,6 @@ public class SetupSummary
 			RuleTiles.Draw(gui, tile, rules[i], setup, Hop(rules[i]));
 			DrawDot(gui, tile, rules[i].Label, line * _dotLines, changes);
 		}
-	}
-
-	/// <summary>A dot in the upper right corner of a rule the player changed.</summary>
-	private static void DrawDot(ImGui gui, ImRect tile, string label, float size, IReadOnlyList<SetupChange> changes)
-	{
-		if (changes.All(change => change.Label != label))
-		{
-			return;
-		}
-
-		gui.Canvas.Circle(new Vector2(tile.Right - size, tile.Top - size), size * 0.5f, SetupChanges.Accent);
 	}
 
 	/// <summary>1 the moment the rule changed, down to 0 when its tile is at rest. A rule seen first does not hop.</summary>

@@ -41,7 +41,7 @@ public class LobbyStanding
 			LobbyCount.Firsts => Firsts,
 			LobbyCount.Snipes => Snipes,
 			LobbyCount.Finishes => Finishes,
-			_ => Medals
+			_ => Medals,
 		};
 	}
 }

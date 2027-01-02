@@ -23,18 +23,6 @@ public class SplitSet
 
 	public int Count => Times.Count;
 
-	/// <summary>Seconds off the start at that checkpoint, or -1 where the run has none.</summary>
-	public double TimeAt(int index)
-	{
-		return index >= 0 && index < Times.Count ? Times[index] : -1d;
-	}
-
-	/// <summary>Km/h through that checkpoint, or -1 where the run has none.</summary>
-	public double SpeedAt(int index)
-	{
-		return index >= 0 && index < Speeds.Count ? Speeds[index] : -1d;
-	}
-
 	/// <summary>
 	///     The better of the two at every checkpoint, each with the speed it was driven at -
 	///     per checkpoint, not per run.
@@ -60,6 +48,18 @@ public class SplitSet
 		}
 
 		return new SplitSet(times, speeds);
+	}
+
+	/// <summary>Km/h through that checkpoint, or -1 where the run has none.</summary>
+	public double SpeedAt(int index)
+	{
+		return index >= 0 && index < Speeds.Count ? Speeds[index] : -1d;
+	}
+
+	/// <summary>Seconds off the start at that checkpoint, or -1 where the run has none.</summary>
+	public double TimeAt(int index)
+	{
+		return index >= 0 && index < Times.Count ? Times[index] : -1d;
 	}
 
 	/// <summary>Whether <paramref name="mine" /> is the one to keep. A time nobody drove never is.</summary>

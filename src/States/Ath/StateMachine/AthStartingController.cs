@@ -4,7 +4,8 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 
 public class AthStartingController : AthPhaseController
 {
-	public AthStartingController(AthController ath) : base(ath)
+	public AthStartingController(AthController ath)
+		: base(ath)
 	{
 		InitialState = new StateAthWaitingForPlaylist(this);
 		FinalState = new StateAthPhaseFinished(this);

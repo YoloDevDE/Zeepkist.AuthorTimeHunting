@@ -11,14 +11,35 @@ public class StateAthWaitingForNextRun(AthPlayingController phase) : AthState(ph
 		AthController.Ctx.ResetRetries();
 	}
 
-	public override void OnRoundEnded()
+	public override void OnPhotoModeEntered()
 	{
-		phase.Skip();
-	}
+		if (AthController.Ctx.IsPaused)
+		{
+			Logger.LogDebug("StateAthWaitingForNextRun: Photo mode entered for a break, the clock stays paused.");
+			return;
+		}
 
-	public override void OnRoundStarted()
-	{
-		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
+		if (!GameStateObserver.IsRacing)
+		{
+			Logger.LogDebug("StateAthWaitingForNextRun: Photo mode entered outside a running race, keeping the clock paused.");
+			return;
+		}
+
+		if (AthController.Ctx.Overtime)
+		{
+			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered in overtime, the run is over.");
+			phase.RunOut();
+			return;
+		}
+
+		if (AthController.Ctx.OnLastAttempt)
+		{
+			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered after the last attempt, the level is lost.");
+			Controller.TransitionTo(new StateAthLevelLost(phase));
+			return;
+		}
+
+		OnRoundStarted();
 	}
 
 	/// <summary>
@@ -41,35 +62,13 @@ public class StateAthWaitingForNextRun(AthPlayingController phase) : AthState(ph
 		Controller.TransitionTo(new StateAthLevelLost(phase));
 	}
 
-	public override void OnPhotoModeEntered()
+	public override void OnRoundEnded()
 	{
-		if (AthController.Ctx.IsPaused)
-		{
-			Logger.LogDebug("StateAthWaitingForNextRun: Photo mode entered for a break, the clock stays paused.");
-			return;
-		}
+		phase.Skip();
+	}
 
-		if (!GameStateObserver.IsRacing)
-		{
-			Logger.LogDebug(
-				"StateAthWaitingForNextRun: Photo mode entered outside a running race, keeping the clock paused.");
-			return;
-		}
-
-		if (AthController.Ctx.Overtime)
-		{
-			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered in overtime, the run is over.");
-			phase.RunOut();
-			return;
-		}
-
-		if (AthController.Ctx.OnLastAttempt)
-		{
-			Logger.LogInfo("StateAthWaitingForNextRun: Photo mode entered after the last attempt, the level is lost.");
-			Controller.TransitionTo(new StateAthLevelLost(phase));
-			return;
-		}
-
-		OnRoundStarted();
+	public override void OnRoundStarted()
+	{
+		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
 	}
 }

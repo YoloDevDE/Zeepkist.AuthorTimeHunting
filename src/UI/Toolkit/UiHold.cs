@@ -59,6 +59,20 @@ public static class UiHold
 		return Track(gui, rect, id, clicked, hint, seconds);
 	}
 
+	/// <summary>The screen's <see cref="Menu.ButtonHints" /> say what to hold while the button is <paramref name="pointed" /> at.</summary>
+	public static void Mention(string hint, bool pointed)
+	{
+		if (!pointed || hint == null)
+		{
+			return;
+		}
+
+		int purpose = hint.IndexOf(_purpose, StringComparison.Ordinal);
+
+		_pointed = purpose < 0 ? hint : hint.Substring(0, purpose);
+		_pointedFrame = Time.frameCount;
+	}
+
 	/// <summary>
 	///     The hold of a widget drawn already, by the id taken right before it: held with the mouse, or with A while
 	///     the controller's focus is on it. Imui counts its ids up, so the widget's own id is the one focus saw last. True the moment it
@@ -77,39 +91,6 @@ public static class UiHold
 		}
 
 		return Hold(gui, rect, id, seconds);
-	}
-
-	/// <summary>The screen's <see cref="Menu.ButtonHints" /> say what to hold while the button is <paramref name="pointed" /> at.</summary>
-	public static void Mention(string hint, bool pointed)
-	{
-		if (!pointed || hint == null)
-		{
-			return;
-		}
-
-		int purpose = hint.IndexOf(_purpose, StringComparison.Ordinal);
-
-		_pointed = purpose < 0 ? hint : hint.Substring(0, purpose);
-		_pointedFrame = Time.frameCount;
-	}
-
-	/// <summary>A press let go before it acted says to hold it, a click as well as a short A.</summary>
-	private static bool Release(uint id, bool clicked, string hint)
-	{
-		bool held = _held == id;
-		bool fired = _fired && IsSamePress();
-
-		if (held)
-		{
-			_held = 0;
-		}
-
-		if ((clicked || held) && !fired && hint != null)
-		{
-			FrogNotification.Warn(hint);
-		}
-
-		return false;
 	}
 
 	private static bool Hold(ImGui gui, ImRect rect, uint id, float seconds)
@@ -132,8 +113,11 @@ public static class UiHold
 
 		float progress = Mathf.Clamp01((Time.unscaledTime - _since) / seconds);
 
-		gui.Canvas.Rect(new ImRect(rect.X, rect.Y, rect.W * progress, rect.H), new Color32(255, 255, 255, _fillAlpha),
-			rect.H * 0.2f);
+		gui.Canvas.Rect(
+			new ImRect(rect.X, rect.Y, rect.W * progress, rect.H),
+			new Color32(255, 255, 255, _fillAlpha),
+			rect.H * 0.2f
+		);
 
 		if (progress < 1f)
 		{
@@ -148,5 +132,24 @@ public static class UiHold
 	private static bool IsSamePress()
 	{
 		return Time.frameCount - _heldFrame <= 1;
+	}
+
+	/// <summary>A press let go before it acted says to hold it, a click as well as a short A.</summary>
+	private static bool Release(uint id, bool clicked, string hint)
+	{
+		bool held = _held == id;
+		bool fired = _fired && IsSamePress();
+
+		if (held)
+		{
+			_held = 0;
+		}
+
+		if ((clicked || held) && !fired && hint != null)
+		{
+			FrogNotification.Warn(hint);
+		}
+
+		return false;
 	}
 }

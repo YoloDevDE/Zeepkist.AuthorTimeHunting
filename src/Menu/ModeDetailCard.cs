@@ -58,13 +58,25 @@ public static class ModeDetailCard
 		}
 
 		float title = UiText.LineHeight(gui, gui.Style.Layout.TextSize * _titleSize);
-		float free = area.H - title - inset * 2f - pad * 1.5f
-		             - WordsHeight(gui, detail, rules, blocker, width, gui.Style.Layout.TextSize);
-		float art = Mathf.Min(width * (detail.Picture == null ? _symbolShape : _pictureShape),
-			Mathf.Max(free, area.H * _leastPicture));
+		float free = area.H - title - inset * 2f - pad * 1.5f - WordsHeight(
+			gui,
+			detail,
+			rules,
+			blocker,
+			width,
+			gui.Style.Layout.TextSize
+		);
+		float art = Mathf.Min(
+			width * (detail.Picture == null ? _symbolShape : _pictureShape),
+			Mathf.Max(free, area.H * _leastPicture)
+		);
 		float room = area.H - title - art - inset * 2f - pad * 1.5f;
-		float size = UiCardText.FittedSize(gui.Style.Layout.TextSize, _smallest, room,
-			tried => WordsHeight(gui, detail, rules, blocker, width, tried));
+		float size = UiCardText.FittedSize(
+			gui.Style.Layout.TextSize,
+			_smallest,
+			room,
+			tried => WordsHeight(gui, detail, rules, blocker, width, tried)
+		);
 		float height = Mathf.Min(area.H, area.H - room + WordsHeight(gui, detail, rules, blocker, width, size));
 		ImRect card = new(area.X, area.Top - height, area.W, height);
 		ImRect inner = card.WithPadding(inset);
@@ -72,8 +84,14 @@ public static class ModeDetailCard
 		ImRect picture = new(inner.X, name.Y - pad * 0.5f - art, inner.W, art);
 
 		DrawFrame(gui, card, border, detail.Accent);
-		UiText.Draw(gui, detail.Title.ToUpperInvariant(), Color.Style.Text.Strong, name,
-			gui.Style.Layout.TextSize * _titleSize, 0.5f);
+		UiText.Draw(
+			gui,
+			detail.Title.ToUpperInvariant(),
+			Color.Style.Text.Strong,
+			name,
+			gui.Style.Layout.TextSize * _titleSize,
+			0.5f
+		);
 		DrawPicture(gui, picture, detail);
 		gui.Canvas.PushClipRect(card);
 
@@ -113,27 +131,21 @@ public static class ModeDetailCard
 		gui.Canvas.Rect(rect, Faded(detail.Accent, _tint), rect.H * 0.08f);
 		gui.Canvas.Circle(rect.Center, rect.H * 0.48f, Faded(detail.Accent, _glow));
 		gui.Canvas.Circle(rect.Center, rect.H * 0.42f, Faded(detail.Accent, _glow));
-		detail.Symbol(new ImRect(rect.Center.x - side * 0.5f, rect.Center.y - side * 0.5f, side, side),
-			Color.Style.Surface.White);
-	}
-
-	/// <summary>How tall <see cref="DrawWords" /> comes out.</summary>
-	private static float WordsHeight(ImGui gui, ModeDetail detail, IReadOnlyList<string> rules, string blocker, float width,
-		float size)
-	{
-		float height = UiCardText.Height(gui, detail.Description, width, size) + RuleList.Height(gui, rules, width, size);
-
-		if (blocker == null)
-		{
-			return height;
-		}
-
-		return height + _blockerGap * size + UiCardText.Height(gui, Warning(blocker), width, size);
+		detail.Symbol(
+			new ImRect(rect.Center.x - side * 0.5f, rect.Center.y - side * 0.5f, side, side),
+			Color.Style.Surface.White
+		);
 	}
 
 	/// <summary>The description in the middle, the rules at the left under their headings, and the blocker.</summary>
-	private static void DrawWords(ImGui gui, ImRect rect, ModeDetail detail, IReadOnlyList<string> rules, string blocker,
-		float size)
+	private static void DrawWords(
+		ImGui gui,
+		ImRect rect,
+		ModeDetail detail,
+		IReadOnlyList<string> rules,
+		string blocker,
+		float size
+	)
 	{
 		float top = rect.Top - UiCardText.Height(gui, detail.Description, rect.W, size);
 
@@ -150,15 +162,35 @@ public static class ModeDetailCard
 		UiCardText.Draw(gui, Warning(blocker), new ImRect(rect.X, rect.Y, rect.W, top - rect.Y), size, UiAlign.Centered);
 	}
 
-	private static string Warning(string blocker)
-	{
-		return $"**{blocker}|warning**";
-	}
-
 	private static Color32 Faded(Color32 colour, float opacity)
 	{
 		colour.a = (byte)(colour.a * opacity);
 
 		return colour;
+	}
+
+	private static string Warning(string blocker)
+	{
+		return $"**{blocker}|warning**";
+	}
+
+	/// <summary>How tall <see cref="DrawWords" /> comes out.</summary>
+	private static float WordsHeight(
+		ImGui gui,
+		ModeDetail detail,
+		IReadOnlyList<string> rules,
+		string blocker,
+		float width,
+		float size
+	)
+	{
+		float height = UiCardText.Height(gui, detail.Description, width, size) + RuleList.Height(gui, rules, width, size);
+
+		if (blocker == null)
+		{
+			return height;
+		}
+
+		return height + _blockerGap * size + UiCardText.Height(gui, Warning(blocker), width, size);
 	}
 }

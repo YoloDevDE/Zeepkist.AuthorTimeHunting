@@ -18,5 +18,5 @@ public enum PlaylistEnd
 	RandomLevels,
 
 	/// <summary>The game's own adventure levels come after the playlist, in random order.</summary>
-	AdventureLevels
+	AdventureLevels,
 }

@@ -61,8 +61,7 @@ public static class UiSegments
 	}
 
 	/// <returns>How wide the character was.</returns>
-	private static float Character(ImGui gui, char character, float x, float y, float height, Color32 lit,
-		Color32 unlit)
+	private static float Character(ImGui gui, char character, float x, float y, float height, Color32 lit, Color32 unlit)
 	{
 		if (character == ':')
 		{
@@ -103,42 +102,14 @@ public static class UiSegments
 		{
 			':' or '.' => height * _thickness * _colonDot,
 			'/' => height * _slashAspect,
-			_ => height * _digitAspect
+			_ => height * _digitAspect,
 		};
-	}
-
-	private static int Mask(char character)
-	{
-		if (character >= '0' && character <= '9')
-		{
-			return _digits[character - '0'];
-		}
-
-		return character == '-' ? _minus : 0;
 	}
 
 	private static void Colon(ImGui gui, float x, float y, float height, Color32 colour)
 	{
 		Dot(gui, x, y + height * 0.25f, height, colour);
 		Dot(gui, x, y + height * 0.7f, height, colour);
-	}
-
-	private static void Dot(ImGui gui, float x, float y, float height, Color32 colour)
-	{
-		float side = height * _thickness * _colonDot;
-
-		gui.Canvas.Rect(new ImRect(x, y, side, side), colour, side * 0.3f);
-	}
-
-	/// <summary>A plus as two crossed bars in a digit's cell. No display has one, so it has no unlit segments.</summary>
-	private static void Plus(ImGui gui, float x, float y, float height, Color32 colour)
-	{
-		float width = height * _digitAspect;
-		float t = height * _thickness;
-		float middle = y + height * 0.5f;
-
-		gui.Canvas.Rect(new ImRect(x, middle - t * 0.5f, width, t), colour, t * 0.2f);
-		gui.Canvas.Rect(new ImRect(x + (width - t) * 0.5f, middle - width * 0.5f, t, width), colour, t * 0.2f);
 	}
 
 	private static void Digit(ImGui gui, ImRect cell, int mask, Color32 lit, Color32 unlit)
@@ -151,6 +122,34 @@ public static class UiSegments
 
 			gui.Canvas.Rect(segments[segment], on ? lit : unlit, segments[segment].H * 0.2f);
 		}
+	}
+
+	private static void Dot(ImGui gui, float x, float y, float height, Color32 colour)
+	{
+		float side = height * _thickness * _colonDot;
+
+		gui.Canvas.Rect(new ImRect(x, y, side, side), colour, side * 0.3f);
+	}
+
+	private static int Mask(char character)
+	{
+		if (character >= '0' && character <= '9')
+		{
+			return _digits[character - '0'];
+		}
+
+		return character == '-' ? _minus : 0;
+	}
+
+	/// <summary>A plus as two crossed bars in a digit's cell. No display has one, so it has no unlit segments.</summary>
+	private static void Plus(ImGui gui, float x, float y, float height, Color32 colour)
+	{
+		float width = height * _digitAspect;
+		float t = height * _thickness;
+		float middle = y + height * 0.5f;
+
+		gui.Canvas.Rect(new ImRect(x, middle - t * 0.5f, width, t), colour, t * 0.2f);
+		gui.Canvas.Rect(new ImRect(x + (width - t) * 0.5f, middle - width * 0.5f, t, width), colour, t * 0.2f);
 	}
 
 	/// <summary>The seven bars of a digit, in the order of the bits in <see cref="_digits" />. Imui's y runs up.</summary>
@@ -166,11 +165,9 @@ public static class UiSegments
 		[
 			new ImRect(cell.X + t + gap, cell.Y + cell.H - t, across, t),
 			new ImRect(cell.X + cell.W - t, cell.Y + half + t * 0.5f + gap, t, down),
-			new ImRect(cell.X + cell.W - t, cell.Y + t + gap, t, down),
-			new ImRect(cell.X + t + gap, cell.Y, across, t),
-			new ImRect(cell.X, cell.Y + t + gap, t, down),
-			new ImRect(cell.X, cell.Y + half + t * 0.5f + gap, t, down),
-			new ImRect(cell.X + t + gap, cell.Y + half - t * 0.5f, across, t)
+			new ImRect(cell.X + cell.W - t, cell.Y + t + gap, t, down), new ImRect(cell.X + t + gap, cell.Y, across, t),
+			new ImRect(cell.X, cell.Y + t + gap, t, down), new ImRect(cell.X, cell.Y + half + t * 0.5f + gap, t, down),
+			new ImRect(cell.X + t + gap, cell.Y + half - t * 0.5f, across, t),
 		];
 	}
 }

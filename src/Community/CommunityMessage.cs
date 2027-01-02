@@ -278,6 +278,12 @@ public class CommunityMessage
 	/// <summary>The hunt is over because its clock ran out.</summary>
 	public bool RanOutOfTime { get; set; }
 
+	/// <summary>Whether <paramref name="text" /> is a hunt's message without the hidden block: nothing new for the mod.</summary>
+	public static bool IsBrief(string text)
+	{
+		return text != null && text.StartsWith(LevelChatMark);
+	}
+
 	/// <summary>
 	///     Whether <paramref name="text" /> is a Community Hunt's message, without reading it: the game runs every
 	///     server message through its word filter before it shows it, which may change what a read needs.
@@ -287,33 +293,28 @@ public class CommunityMessage
 		return text != null && text.StartsWith(_hiddenOpen);
 	}
 
-	/// <summary>
-	///     The oldest ATH that reads the hunt's message <paramref name="text" />, or null when it is none. ATH 3.0.1 and
-	///     older did not say, which makes it 0.0.
-	/// </summary>
-	public static Version VersionOf(string text)
+	/// <summary>A medal as a sprite every player's game can draw. Any Time has none.</summary>
+	public static string MedalSprite(HuntMedal medal)
 	{
-		if (text == null || !text.StartsWith(_anyOpen))
+		return medal switch
 		{
-			return null;
-		}
-
-		int end = text.IndexOf(']');
-
-		if (end < 0)
-		{
-			return null;
-		}
-
-		string version = text.Substring(_anyOpen.Length, end - _anyOpen.Length);
-
-		return Version.TryParse(version, out Version needed) ? needed : _unversioned;
+			HuntMedal.WorldRecord => $"<sprite=\"{_medalSheet}\" name=\"ApexMedal\" tint=1 color={_worldRecordTint}>",
+			HuntMedal.AnyTime => "",
+			_ => $"<sprite=\"{_medalSheet}\" name=\"{medal}Medal\">",
+		};
 	}
 
-	/// <summary>Whether <paramref name="text" /> is a hunt's message without the hidden block: nothing new for the mod.</summary>
-	public static bool IsBrief(string text)
+	/// <summary>Many of a medal, the way the hunt counts them: "ATs", "WRs", "Golds".</summary>
+	public static string Plural(HuntMedal medal)
 	{
-		return text != null && text.StartsWith(LevelChatMark);
+		return medal switch
+		{
+			HuntMedal.Gold => "Golds",
+			HuntMedal.Silver => "Silvers",
+			HuntMedal.Bronze => "Bronzes",
+			HuntMedal.AnyTime => "levels",
+			_ => RunSettings.LabelOf(medal) + "s",
+		};
 	}
 
 	/// <summary>The message <paramref name="text" /> carries, or null when it is no Community Hunt message.</summary>
@@ -354,17 +355,12 @@ public class CommunityMessage
 		}
 	}
 
-	/// <summary>
-	///     The chat line between two levels, when the server takes no server message: the level up next for everyone
-	///     to read, and in front of it, hidden, the hunt as it stands and what a client's mod needs of the level.
-	/// </summary>
-	public string PreparingNext(NextLevelView next)
+	/// <summary>The hunt from the hidden block of a chat line, or null for a line without one.</summary>
+	public static CommunityMessage ReadChat(string chat)
 	{
-		Next = next;
-		string name = $"<b>{Tinted(Color.HudStyle.Text.LevelName, next.Name)}</b>";
+		int start = chat.IndexOf(_hiddenOpen + " ", StringComparison.Ordinal);
 
-		return
-			$"{Hidden()}{_hiddenOpen} {NextData(next)}{_hiddenClose}{Tinted(_dim, "Next level")}{_lineBreak}{name} {Tinted(_dim, "by " + next.Author)}";
+		return start < 0 ? null : Read(chat.Substring(start));
 	}
 
 	/// <summary>The level up next from a chat line of <see cref="PreparingNext" />, or null for any other line.</summary>
@@ -384,23 +380,6 @@ public class CommunityMessage
 		return end < 0 ? null : ReadNext(Split(data.Substring(0, end)).ToList());
 	}
 
-	/// <summary>The hunt from the hidden block of a chat line, or null for a line without one.</summary>
-	public static CommunityMessage ReadChat(string chat)
-	{
-		int start = chat.IndexOf(_hiddenOpen + " ", StringComparison.Ordinal);
-
-		return start < 0 ? null : Read(chat.Substring(start));
-	}
-
-	/// <summary>The message while the host's lobby gathers, before the hunt. Hidden in it are only the hunt's rules.</summary>
-	public static string Waiting(string ruleCode)
-	{
-		string waiting = $"<b>Starting soon</b>  {Tinted(_dim, "join and get ready")}";
-
-		return
-			$"{_waitingOpen}{ruleCode}{_hiddenClose}{_alignLeft}{_smallSize}{_header} {ChatTable.Rule(_dim)}{_lineBreak}{Tinted(_text, waiting)}{_sizeEnd}{_alignEnd}";
-	}
-
 	/// <summary>The rule code from a message of <see cref="Waiting" />, or null for any other message.</summary>
 	public static string ReadWaiting(string text)
 	{
@@ -412,17 +391,6 @@ public class CommunityMessage
 		int end = text.IndexOf(_hiddenClose, StringComparison.Ordinal);
 
 		return end < 0 ? null : text.Substring(_waitingOpen.Length, end - _waitingOpen.Length);
-	}
-
-	/// <summary>A medal as a sprite every player's game can draw. Any Time has none.</summary>
-	public static string MedalSprite(HuntMedal medal)
-	{
-		return medal switch
-		{
-			HuntMedal.WorldRecord => $"<sprite=\"{_medalSheet}\" name=\"ApexMedal\" tint=1 color={_worldRecordTint}>",
-			HuntMedal.AnyTime => "",
-			_ => $"<sprite=\"{_medalSheet}\" name=\"{medal}Medal\">"
-		};
 	}
 
 	/// <summary>A time as the message carries it: "23:05", "1:02:00", whole seconds rounded down like the race clock.</summary>
@@ -438,23 +406,50 @@ public class CommunityMessage
 		return whole.TotalHours >= 1 ? whole.ToString(@"h\:mm\:ss") : whole.ToString(@"m\:ss");
 	}
 
-	public string Write()
+	/// <summary><paramref name="text" /> in <paramref name="color" />, as a TextMeshPro tag.</summary>
+	public static string Tinted(Color32 color, string text)
 	{
-		return Hidden() + Shown();
+		return $"<{Color.ToHex(color)}>{text}</color>";
 	}
 
-	/// <summary>The message without its hidden block, for the seconds between two pieces of news. The mark says whose it is.</summary>
-	public string WriteBrief()
+	/// <summary>
+	///     The oldest ATH that reads the hunt's message <paramref name="text" />, or null when it is none. ATH 3.0.1 and
+	///     older did not say, which makes it 0.0.
+	/// </summary>
+	public static Version VersionOf(string text)
 	{
-		return LevelChatMark + Shown();
+		if (text == null || !text.StartsWith(_anyOpen))
+		{
+			return null;
+		}
+
+		int end = text.IndexOf(']');
+
+		if (end < 0)
+		{
+			return null;
+		}
+
+		string version = text.Substring(_anyOpen.Length, end - _anyOpen.Length);
+
+		return Version.TryParse(version, out Version needed) ? needed : _unversioned;
+	}
+
+	/// <summary>The message while the host's lobby gathers, before the hunt. Hidden in it are only the hunt's rules.</summary>
+	public static string Waiting(string ruleCode)
+	{
+		string waiting = $"<b>Starting soon</b>  {Tinted(_dim, "join and get ready")}";
+
+		return
+			$"{_waitingOpen}{ruleCode}{_hiddenClose}{_alignLeft}{_smallSize}{_header} {ChatTable.Rule(_dim)}{_lineBreak}{Tinted(_text, waiting)}{_sizeEnd}{_alignEnd}";
 	}
 
 	/// <summary>The hidden block on its own, which a chat line can carry too.</summary>
 	public string Hidden()
 	{
-		return $"{_hiddenOpen} {string.Join(_separator, DataParts())}{_dataEnd}{SkipPart()}{_separator}"
-		       + $"{MedalsPart()}{_separator}{CostPart()}{_separator}{string.Join(" ", LevelMedalists)}"
-		       + $"{PointsPart()}{ExtrasPart()}{_hiddenClose}";
+		return $"{_hiddenOpen} {string.Join(_separator, DataParts())}{_dataEnd}{SkipPart()}{_separator}" +
+		       $"{MedalsPart()}{_separator}{CostPart()}{_separator}{string.Join(" ", LevelMedalists)}" +
+		       $"{PointsPart()}{ExtrasPart()}{_hiddenClose}";
 	}
 
 	/// <summary>
@@ -473,47 +468,388 @@ public class CommunityMessage
 		return still.Write();
 	}
 
-	/// <summary><paramref name="text" /> in <paramref name="color" />, as a TextMeshPro tag.</summary>
-	public static string Tinted(Color32 color, string text)
+	/// <summary>
+	///     The chat line between two levels, when the server takes no server message: the level up next for everyone
+	///     to read, and in front of it, hidden, the hunt as it stands and what a client's mod needs of the level.
+	/// </summary>
+	public string PreparingNext(NextLevelView next)
 	{
-		return $"<{Color.ToHex(color)}>{text}</color>";
+		Next = next;
+		string name = $"<b>{Tinted(Color.HudStyle.Text.LevelName, next.Name)}</b>";
+
+		return
+			$"{Hidden()}{_hiddenOpen} {NextData(next)}{_hiddenClose}{Tinted(_dim, "Next level")}{_lineBreak}{name} {Tinted(_dim, "by " + next.Author)}";
 	}
 
-	/// <summary>Many of a medal, the way the hunt counts them: "ATs", "WRs", "Golds".</summary>
-	public static string Plural(HuntMedal medal)
+	public string Write()
 	{
-		return medal switch
+		return Hidden() + Shown();
+	}
+
+	/// <summary>The message without its hidden block, for the seconds between two pieces of news. The mark says whose it is.</summary>
+	public string WriteBrief()
+	{
+		return LevelChatMark + Shown();
+	}
+
+	/// <summary>"7656119...:3 7656119...:1": each player's Steam id and medals or points.</summary>
+	private static string CountsPart(Dictionary<ulong, int> counts)
+	{
+		return string.Join(
+			" ",
+			counts.Select(pair =>
+				$"{pair.Key.ToString(CultureInfo.InvariantCulture)}:" + pair.Value.ToString(CultureInfo.InvariantCulture)
+			)
+		);
+	}
+
+	private static string Milliseconds(TimeSpan? time)
+	{
+		int milliseconds = time == null ? _noTime : Math.Max(0, (int)time.Value.TotalMilliseconds);
+
+		return milliseconds.ToString(CultureInfo.InvariantCulture);
+	}
+
+	private static string Name(string name)
+	{
+		string safe = Safe(name);
+
+		return safe.Length > _longestName ? safe.Substring(0, _longestName).Trim() : safe;
+	}
+
+	private static string NextData(NextLevelView next)
+	{
+		string[] parts =
+		[
+			_nextMark + Safe(next.LevelUid), Name(next.Name), Name(next.Author), next.TargetTime, next.SkipTime,
+			next.WorkshopId.ToString(CultureInfo.InvariantCulture),
+		];
+
+		return string.Join(_separator, parts);
+	}
+
+	private static CommunityMessage Parse(string[] parts)
+	{
+		if (parts[0].StartsWith(_overPrefix))
 		{
-			HuntMedal.Gold => "Golds",
-			HuntMedal.Silver => "Silvers",
-			HuntMedal.Bronze => "Bronzes",
-			HuntMedal.AnyTime => "levels",
-			_ => RunSettings.LabelOf(medal) + "s"
-		};
-	}
-
-	/// <summary>What everyone reads.</summary>
-	private string Shown()
-	{
-		List<string> lines = IsOver ? OverLines() : RunningLines();
-
-		return $"{_alignLeft}{string.Join(_lineBreak, lines)}{_alignEnd}";
-	}
-
-	/// <summary>The hunt as plain text for a client's mod: target, team, clock and the countdown - or the result.</summary>
-	private string[] DataParts()
-	{
-		string team = $"{TeamScore} {Plural(Goal)}{_collectedSuffix}";
-
-		if (IsOver)
-		{
-			return [_overPrefix + Result, team];
+			return new CommunityMessage { Result = parts[0].Substring(_overPrefix.Length), TeamScore = Team(parts.Last()) };
 		}
 
-		string target = $"{RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}";
-		string countdown = CountdownData();
+		if (parts.Length < 3)
+		{
+			throw new FormatException("A running hunt's message has at least three parts.");
+		}
 
-		return countdown == null ? [target, team, ClockData()] : [target, team, ClockData(), countdown];
+		CommunityMessage message = Target(parts[0]);
+		message.TeamScore = Team(parts[1]);
+		ReadClock(message, parts[2]);
+
+		if (parts.Length < 4)
+		{
+			return message;
+		}
+
+		if (parts[3] == _paused)
+		{
+			message.Paused = true;
+			return message;
+		}
+
+		if (parts[3].StartsWith(_snipePrefix))
+		{
+			message.Snipe = Time(Without(parts[3], _snipePrefix, ""));
+			return message;
+		}
+
+		message.NextLevel = Time(Without(parts[3], _nextPrefix, ""));
+
+		return message;
+	}
+
+	/// <summary>"23:05 left", "12:40 played" or "Overtime".</summary>
+	private static void ReadClock(CommunityMessage message, string part)
+	{
+		if (part == _overtime)
+		{
+			message.Overtime = true;
+			return;
+		}
+
+		if (part.EndsWith(_playedSuffix))
+		{
+			message.CountsUp = true;
+			message.Clock = Time(Without(part, "", _playedSuffix));
+			return;
+		}
+
+		message.Clock = Time(Without(part, "", _leftSuffix));
+	}
+
+	/// <summary>The number at <paramref name="field" /> behind each Steam id. Players without that field are left out.</summary>
+	private static Dictionary<ulong, int> ReadCounts(string part, int field)
+	{
+		return part.Split([' '], StringSplitOptions.RemoveEmptyEntries)
+			.Select(pair => pair.Split(':'))
+			.Where(pair => pair.Length > field)
+			.ToDictionary(
+				pair => ulong.Parse(pair[0], CultureInfo.InvariantCulture),
+				pair => int.Parse(pair[field], CultureInfo.InvariantCulture)
+			);
+	}
+
+	/// <summary>What only some messages carry: the points, the teams, the playlist's mark, the rule code and the level up next.</summary>
+	private static void ReadExtras(CommunityMessage message, List<string> extras)
+	{
+		List<string> marks = extras.TakeWhile(part => !part.StartsWith(_nextMark)).ToList();
+		string points = marks.FirstOrDefault(part => part.StartsWith(_pointsMark));
+		string teams = marks.FirstOrDefault(part => part.StartsWith(_teamsMark));
+		string lost = marks.FirstOrDefault(part => part.StartsWith(_lostMark));
+		string progress = marks.FirstOrDefault(part => part.StartsWith(_progressMark));
+
+		message.FixedPlaylist = marks.Contains(_playlistMark);
+		message.Invalid = marks.Contains(_invalidMark);
+		message.RanOutOfTime = marks.Contains(_timeoutMark);
+		message.VotesClosed = marks.Contains(_votesClosedMark);
+		message.RuleCode = marks.FirstOrDefault(part => part.StartsWith(_codeMark))?.Substring(_codeMark.Length);
+		message.Progress = progress == null ? null : HuntProgress.Read(progress.Substring(_progressMark.Length));
+		message.LostMs = lost == null ? null : int.Parse(lost.Substring(_lostMark.Length), CultureInfo.InvariantCulture);
+		message.Next = ReadNext(extras.Skip(marks.Count).ToList());
+		ReadTimes(message, marks.FirstOrDefault(part => part.StartsWith(_timesMark)));
+		message.Teams = teams == null ? new Dictionary<ulong, int>() : ReadCounts(teams.Substring(_teamsMark.Length), 1);
+
+		if (points == null)
+		{
+			return;
+		}
+
+		message.ScoresPoints = true;
+		message.Points = ReadCounts(points.Substring(_pointsMark.Length), 1);
+	}
+
+	private static TimeSpan? ReadMilliseconds(string text)
+	{
+		int milliseconds = int.Parse(text, CultureInfo.InvariantCulture);
+
+		return milliseconds == _noTime ? null : TimeSpan.FromMilliseconds(milliseconds);
+	}
+
+	private static NextLevelView ReadNext(List<string> parts)
+	{
+		if (parts.Count < _nextParts)
+		{
+			return null;
+		}
+
+		return NextLevelView.FromMessage(
+			parts[0].Substring(_nextMark.Length),
+			parts[1],
+			parts[2],
+			parts[3],
+			parts[4],
+			WorkshopId(parts)
+		);
+	}
+
+	/// <summary>The exact times in place of the whole seconds. A hunt that is over has none.</summary>
+	private static void ReadTimes(CommunityMessage message, string times)
+	{
+		if (times == null)
+		{
+			return;
+		}
+
+		TimeSpan?[] read = times.Substring(_timesMark.Length).Split(' ').Select(ReadMilliseconds).ToArray();
+
+		if (read.Length < 3 || read[0] == null)
+		{
+			throw new FormatException($"'{times}' is missing a time.");
+		}
+
+		message.Clock = read[0].Value;
+		message.Snipe = read[1];
+		message.NextLevel = read[2];
+	}
+
+	/// <summary><paramref name="text" /> without what the hidden block is built from.</summary>
+	private static string Safe(string text)
+	{
+		return (text ?? "").Replace('|', ' ').Replace('<', ' ').Replace('>', ' ').Trim();
+	}
+
+	private static string[] Split(string part)
+	{
+		return part.Split([_separator], StringSplitOptions.None).Select(piece => piece.Trim()).ToArray();
+	}
+
+	private static string Strong(int count)
+	{
+		return Tinted(_text, $"<b>{count.ToString(CultureInfo.InvariantCulture)}</b>");
+	}
+
+	private static string StrongTime(Color32 color, TimeSpan time)
+	{
+		return Tinted(color, $"<b>{Short(time)}</b>");
+	}
+
+	/// <summary>"AT 00:42.310": the goal's label and its time, or "WR any" where any finish takes the level.</summary>
+	private static CommunityMessage Target(string part)
+	{
+		int space = part.IndexOf(' ');
+
+		if (space < 0)
+		{
+			throw new FormatException($"'{part}' is no medal and time.");
+		}
+
+		string label = part.Substring(0, space);
+		HuntMedal goal = Enum.GetValues(typeof(HuntMedal))
+			.Cast<HuntMedal>()
+			.FirstOrDefault(medal => RunSettings.LabelOf(medal) == label);
+
+		string time = part.Substring(space + 1);
+
+		if (time == TimeFormatter.FormatTime(TimeFormatter.NoLimit))
+		{
+			return new CommunityMessage { Goal = goal, TargetTime = TimeFormatter.NoLimit };
+		}
+
+		if (!TimeSpan.TryParseExact(time, _timeFormats, CultureInfo.InvariantCulture, out TimeSpan target))
+		{
+			throw new FormatException($"'{part}' has no time.");
+		}
+
+		return new CommunityMessage { Goal = goal, TargetTime = target.TotalSeconds };
+	}
+
+	/// <summary>"7 ATs collected": the count in front.</summary>
+	private static int Team(string part)
+	{
+		return int.Parse(part.Split(' ')[0], CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>"23:05" or "1:02:00".</summary>
+	private static TimeSpan Time(string part)
+	{
+		int[] fields = part.Split(':').Select(field => int.Parse(field, CultureInfo.InvariantCulture)).ToArray();
+
+		if (fields.Length < 2 || fields.Length > 3)
+		{
+			throw new FormatException($"'{part}' is no time.");
+		}
+
+		int hours = fields.Length == 3 ? fields[0] : 0;
+
+		return new TimeSpan(hours, fields[fields.Length - 2], fields[fields.Length - 1]);
+	}
+
+	/// <summary>The hidden parts after the free skip medal: the medals, the skip's cost, who took the level and the extras.</summary>
+	private static CommunityMessage WithHidden(CommunityMessage message, string[] hiddenParts)
+	{
+		if (hiddenParts.Length < _fixedParts)
+		{
+			return message;
+		}
+
+		message.Medals = ReadCounts(hiddenParts[1], 1);
+		message.Firsts = ReadCounts(hiddenParts[1], 2);
+
+		string[] cost = hiddenParts[2].Split(' ');
+
+		if (cost.Length < _costFields || !Enum.IsDefined(typeof(SkipKind), cost[0]))
+		{
+			throw new FormatException($"'{hiddenParts[2]}' is no skip cost.");
+		}
+
+		message.NextSkip = (SkipKind)Enum.Parse(typeof(SkipKind), cost[0]);
+		message.PenaltyMs = int.Parse(cost[1], CultureInfo.InvariantCulture);
+		message.Golds = int.Parse(cost[2], CultureInfo.InvariantCulture);
+		message.Penalties = int.Parse(cost[3], CultureInfo.InvariantCulture);
+		message.FreeSkips = int.Parse(cost[4], CultureInfo.InvariantCulture);
+		message.LevelNumber = int.Parse(cost[5], CultureInfo.InvariantCulture);
+		message.LevelMedalists = hiddenParts[3]
+			.Split([' '], StringSplitOptions.RemoveEmptyEntries)
+			.Select(id => ulong.Parse(id, CultureInfo.InvariantCulture))
+			.ToList();
+
+		ReadExtras(message, hiddenParts.Skip(_fixedParts).ToList());
+
+		return message;
+	}
+
+	private static CommunityMessage WithSkip(CommunityMessage message, string hidden)
+	{
+		if (hidden == "")
+		{
+			return message;
+		}
+
+		CommunityMessage skip = Target(hidden);
+		message.SkipMedal = skip.Goal;
+		message.SkipTime = skip.TargetTime;
+
+		return message;
+	}
+
+	private static string Without(string part, string prefix, string suffix)
+	{
+		if (!part.StartsWith(prefix) || !part.EndsWith(suffix))
+		{
+			throw new FormatException($"'{part}' does not read '{prefix}...{suffix}'.");
+		}
+
+		return part.Substring(prefix.Length, part.Length - prefix.Length - suffix.Length);
+	}
+
+	/// <summary>The last part of the level up next, which the first beta of 3.1.0 did not write.</summary>
+	private static ulong WorkshopId(List<string> parts)
+	{
+		return parts.Count > _nextParts ? ulong.Parse(parts[_nextParts], CultureInfo.InvariantCulture) : 0UL;
+	}
+
+	private string ClockData()
+	{
+		if (Overtime)
+		{
+			return _overtime;
+		}
+
+		return CountsUp ? Short(Clock) + _playedSuffix : Short(Clock) + _leftSuffix;
+	}
+
+	/// <summary>The clock, red in its last minute and in overtime: time left or time played.</summary>
+	private string ClockShown()
+	{
+		if (Paused)
+		{
+			return $"{StrongTime(_calm, Clock)} {Tinted(_calm, _paused)}";
+		}
+
+		if (Overtime)
+		{
+			return $"{StrongTime(Color.HudStyle.Clock.Overtime, Clock)} {Tinted(Color.HudStyle.Clock.Overtime, _overtime)}";
+		}
+
+		if (CountsUp)
+		{
+			return $"{StrongTime(_text, Clock)} {Tinted(_dim, _playedSuffix.Trim())}";
+		}
+
+		string time = StrongTime(Clock.TotalSeconds < 60 ? _alert : _text, Clock);
+
+		return $"{time} {Tinted(_dim, _leftSuffix.Trim())}";
+	}
+
+	private string CodePart()
+	{
+		return RuleCode == null ? "" : _separator + _codeMark + RuleCode;
+	}
+
+	/// <summary>"Penalty 300000 2 1 0 7": the next skip, the penalty, the golds, penalties and free skips, and the level's number.</summary>
+	private string CostPart()
+	{
+		return $"{NextSkip} {PenaltyMs.ToString(CultureInfo.InvariantCulture)} " +
+		       $"{Golds.ToString(CultureInfo.InvariantCulture)} {Penalties.ToString(CultureInfo.InvariantCulture)} " +
+		       $"{FreeSkips.ToString(CultureInfo.InvariantCulture)} {LevelNumber.ToString(CultureInfo.InvariantCulture)}";
 	}
 
 	/// <summary>Paused, the snipe window, or the time to the next level; null when there is none.</summary>
@@ -532,14 +868,94 @@ public class CommunityMessage
 		return NextLevel == null ? null : _nextPrefix + Short(NextLevel.Value);
 	}
 
-	private string ClockData()
+	/// <summary>The hunt as plain text for a client's mod: target, team, clock and the countdown - or the result.</summary>
+	private string[] DataParts()
 	{
-		if (Overtime)
+		string team = $"{TeamScore} {Plural(Goal)}{_collectedSuffix}";
+
+		if (IsOver)
 		{
-			return _overtime;
+			return [_overPrefix + Result, team];
 		}
 
-		return CountsUp ? Short(Clock) + _playedSuffix : Short(Clock) + _leftSuffix;
+		string target = $"{RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}";
+		string countdown = CountdownData();
+
+		return countdown == null ? [target, team, ClockData()] : [target, team, ClockData(), countdown];
+	}
+
+	/// <summary>What stands behind the points, each with its mark.</summary>
+	private string ExtrasPart()
+	{
+		return $"{TeamsPart()}{PlaylistPart()}{InvalidPart()}{VotesPart()}{CodePart()}{ProgressPart()}{TimesPart()}" +
+		       $"{LostPart()}{TimeoutPart()}{NextPart()}";
+	}
+
+	private int FirstsOf(ulong steamId)
+	{
+		return Firsts.TryGetValue(steamId, out int firsts) ? firsts : 0;
+	}
+
+	private string InvalidPart()
+	{
+		return Invalid ? _separator + _invalidMark : "";
+	}
+
+	private string LostPart()
+	{
+		return LostMs == null ? "" : _separator + _lostMark + LostMs.Value.ToString(CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>"7656119...:3:1": each player's Steam id, medals and firsts.</summary>
+	private string MedalsPart()
+	{
+		return string.Join(
+			" ",
+			Medals.Select(pair =>
+				$"{pair.Key.ToString(CultureInfo.InvariantCulture)}:" + $"{pair.Value.ToString(CultureInfo.InvariantCulture)}:" +
+				FirstsOf(pair.Key).ToString(CultureInfo.InvariantCulture)
+			)
+		);
+	}
+
+	/// <summary>" | Next uid | name | author | 00:42.310 | 00:45.000 | 2808079413", or nothing while no level is known.</summary>
+	private string NextPart()
+	{
+		return Next == null ? "" : _separator + NextData(Next);
+	}
+
+	/// <summary>The end for everyone: how long it was, then the podium or the team, then the titles.</summary>
+	private List<string> OverLines()
+	{
+		List<string> lines =
+		[
+			$"{_bigSize}{Tinted(Color.HudZeepkist.Medal.AuthorText, "<b>HUNT OVER</b>")}{_clockColumn}{Tinted(_text, Result)}{_sizeEnd}",
+		];
+
+		lines.AddRange(Leaders.Select(leader => $"{_smallSize}{leader}{_sizeEnd}"));
+
+		return lines;
+	}
+
+	private string PlaylistPart()
+	{
+		return FixedPlaylist ? _separator + _playlistMark : "";
+	}
+
+	/// <summary>" | Free4All 7656119...:18", or nothing for one team.</summary>
+	private string PointsPart()
+	{
+		if (!ScoresPoints)
+		{
+			return "";
+		}
+
+		return _separator + _pointsMark + " " + CountsPart(Points);
+	}
+
+	private string ProgressPart()
+	{
+		return Progress == null ? "" : _separator + _progressMark + Progress.Write();
 	}
 
 	/// <summary>
@@ -551,8 +967,7 @@ public class CommunityMessage
 		string target = $"{MedalSprite(Goal)} <b>{RunSettings.LabelOf(Goal)} {TimeFormatter.FormatTime(TargetTime)}</b>";
 		List<string> lines =
 		[
-			$"{_bigSize}{Tinted(_text, target)}{_clockColumn}{ClockShown()}{_sizeEnd}",
-			$"{_smallSize}{TeamGrid()}{_sizeEnd}"
+			$"{_bigSize}{Tinted(_text, target)}{_clockColumn}{ClockShown()}{_sizeEnd}", $"{_smallSize}{TeamGrid()}{_sizeEnd}",
 		];
 
 		lines.AddRange(Leaders.Select(leader => $"{_smallSize}{leader}{_sizeEnd}"));
@@ -560,17 +975,29 @@ public class CommunityMessage
 		return lines;
 	}
 
-	/// <summary>The end for everyone: how long it was, then the podium or the team, then the titles.</summary>
-	private List<string> OverLines()
+	/// <summary>What everyone reads.</summary>
+	private string Shown()
 	{
-		List<string> lines =
-		[
-			$"{_bigSize}{Tinted(Color.HudZeepkist.Medal.AuthorText, "<b>HUNT OVER</b>")}{_clockColumn}{Tinted(_text, Result)}{_sizeEnd}"
-		];
+		List<string> lines = IsOver ? OverLines() : RunningLines();
 
-		lines.AddRange(Leaders.Select(leader => $"{_smallSize}{leader}{_sizeEnd}"));
+		return $"{_alignLeft}{string.Join(_lineBreak, lines)}{_alignEnd}";
+	}
 
-		return lines;
+	/// <summary>"G 00:40.123", or nothing when the hunt has no free skip medal.</summary>
+	private string SkipPart()
+	{
+		return SkipTime > 0d ? $"{RunSettings.LabelOf(SkipMedal)} {TimeFormatter.FormatTime(SkipTime)}" : "";
+	}
+
+	/// <summary>What leaving the level would cost the team right now; null once the team has it.</summary>
+	private string SkipShown()
+	{
+		return NextSkip switch
+		{
+			SkipKind.Gold or SkipKind.FreeSkip or SkipKind.None => Tinted(Color.HudStyle.Skip.Free, "<b>free</b>"),
+			SkipKind.Penalty => Tinted(_alert, $"<b>-{Short(TimeSpan.FromMilliseconds(PenaltyMs))}</b>"),
+			_ => null,
+		};
 	}
 
 	/// <summary>
@@ -624,123 +1051,15 @@ public class CommunityMessage
 		return ChatTable.Grid(headings, values);
 	}
 
-	private static string StrongTime(Color32 color, TimeSpan time)
-	{
-		return Tinted(color, $"<b>{Short(time)}</b>");
-	}
-
-	private static string Strong(int count)
-	{
-		return Tinted(_text, $"<b>{count.ToString(CultureInfo.InvariantCulture)}</b>");
-	}
-
-	/// <summary>What leaving the level would cost the team right now; null once the team has it.</summary>
-	private string SkipShown()
-	{
-		return NextSkip switch
-		{
-			SkipKind.Gold or SkipKind.FreeSkip or SkipKind.None => Tinted(Color.HudStyle.Skip.Free, "<b>free</b>"),
-			SkipKind.Penalty => Tinted(_alert, $"<b>-{Short(TimeSpan.FromMilliseconds(PenaltyMs))}</b>"),
-			_ => null
-		};
-	}
-
-	/// <summary>The clock, red in its last minute and in overtime: time left or time played.</summary>
-	private string ClockShown()
-	{
-		if (Paused)
-		{
-			return $"{StrongTime(_calm, Clock)} {Tinted(_calm, _paused)}";
-		}
-
-		if (Overtime)
-		{
-			return $"{StrongTime(Color.HudStyle.Clock.Overtime, Clock)} {Tinted(Color.HudStyle.Clock.Overtime, _overtime)}";
-		}
-
-		if (CountsUp)
-		{
-			return $"{StrongTime(_text, Clock)} {Tinted(_dim, _playedSuffix.Trim())}";
-		}
-
-		string time = StrongTime(Clock.TotalSeconds < 60 ? _alert : _text, Clock);
-
-		return $"{time} {Tinted(_dim, _leftSuffix.Trim())}";
-	}
-
-	/// <summary>"G 00:40.123", or nothing when the hunt has no free skip medal.</summary>
-	private string SkipPart()
-	{
-		return SkipTime > 0d ? $"{RunSettings.LabelOf(SkipMedal)} {TimeFormatter.FormatTime(SkipTime)}" : "";
-	}
-
-	/// <summary>What stands behind the points, each with its mark.</summary>
-	private string ExtrasPart()
-	{
-		return $"{TeamsPart()}{PlaylistPart()}{InvalidPart()}{VotesPart()}{CodePart()}{ProgressPart()}{TimesPart()}"
-		       + $"{LostPart()}{TimeoutPart()}{NextPart()}";
-	}
-
-	/// <summary>"7656119...:3:1": each player's Steam id, medals and firsts.</summary>
-	private string MedalsPart()
-	{
-		return string.Join(" ", Medals.Select(pair => $"{pair.Key.ToString(CultureInfo.InvariantCulture)}:"
-		                                              + $"{pair.Value.ToString(CultureInfo.InvariantCulture)}:"
-		                                              + FirstsOf(pair.Key).ToString(CultureInfo.InvariantCulture)));
-	}
-
-	private int FirstsOf(ulong steamId)
-	{
-		return Firsts.TryGetValue(steamId, out int firsts) ? firsts : 0;
-	}
-
-	/// <summary>"7656119...:3 7656119...:1": each player's Steam id and medals or points.</summary>
-	private static string CountsPart(Dictionary<ulong, int> counts)
-	{
-		return string.Join(" ", counts.Select(pair => $"{pair.Key.ToString(CultureInfo.InvariantCulture)}:"
-		                                              + pair.Value.ToString(CultureInfo.InvariantCulture)));
-	}
-
-	/// <summary>" | Free4All 7656119...:18", or nothing for one team.</summary>
-	private string PointsPart()
-	{
-		if (!ScoresPoints)
-		{
-			return "";
-		}
-
-		return _separator + _pointsMark + " " + CountsPart(Points);
-	}
-
 	/// <summary>" | Teams 7656119...:1", or nothing without teams.</summary>
 	private string TeamsPart()
 	{
 		return HasTeams ? _separator + _teamsMark + CountsPart(Teams) : "";
 	}
 
-	private string PlaylistPart()
+	private string TimeoutPart()
 	{
-		return FixedPlaylist ? _separator + _playlistMark : "";
-	}
-
-	private string InvalidPart()
-	{
-		return Invalid ? _separator + _invalidMark : "";
-	}
-
-	private string VotesPart()
-	{
-		return VotesClosed ? _separator + _votesClosedMark : "";
-	}
-
-	private string CodePart()
-	{
-		return RuleCode == null ? "" : _separator + _codeMark + RuleCode;
-	}
-
-	private string ProgressPart()
-	{
-		return Progress == null ? "" : _separator + _progressMark + Progress.Write();
+		return RanOutOfTime ? _separator + _timeoutMark : "";
 	}
 
 	/// <summary>" | Times 1385123 18000 -1": the clock, the snipe window and the next level, or nothing once the hunt is over.</summary>
@@ -749,308 +1068,8 @@ public class CommunityMessage
 		return IsOver ? "" : $"{_separator}{_timesMark}{Milliseconds(Clock)} {Milliseconds(Snipe)} {Milliseconds(NextLevel)}";
 	}
 
-	private string LostPart()
+	private string VotesPart()
 	{
-		return LostMs == null ? "" : _separator + _lostMark + LostMs.Value.ToString(CultureInfo.InvariantCulture);
-	}
-
-	private string TimeoutPart()
-	{
-		return RanOutOfTime ? _separator + _timeoutMark : "";
-	}
-
-	private static string Milliseconds(TimeSpan? time)
-	{
-		int milliseconds = time == null ? _noTime : Math.Max(0, (int)time.Value.TotalMilliseconds);
-
-		return milliseconds.ToString(CultureInfo.InvariantCulture);
-	}
-
-	/// <summary>" | Next uid | name | author | 00:42.310 | 00:45.000 | 2808079413", or nothing while no level is known.</summary>
-	private string NextPart()
-	{
-		return Next == null ? "" : _separator + NextData(Next);
-	}
-
-	private static string NextData(NextLevelView next)
-	{
-		string[] parts =
-		[
-			_nextMark + Safe(next.LevelUid), Name(next.Name), Name(next.Author), next.TargetTime, next.SkipTime,
-			next.WorkshopId.ToString(CultureInfo.InvariantCulture)
-		];
-
-		return string.Join(_separator, parts);
-	}
-
-	private static string Name(string name)
-	{
-		string safe = Safe(name);
-
-		return safe.Length > _longestName ? safe.Substring(0, _longestName).Trim() : safe;
-	}
-
-	/// <summary><paramref name="text" /> without what the hidden block is built from.</summary>
-	private static string Safe(string text)
-	{
-		return (text ?? "").Replace('|', ' ').Replace('<', ' ').Replace('>', ' ').Trim();
-	}
-
-	/// <summary>"Penalty 300000 2 1 0 7": the next skip, the penalty, the golds, penalties and free skips, and the level's number.</summary>
-	private string CostPart()
-	{
-		return $"{NextSkip} {PenaltyMs.ToString(CultureInfo.InvariantCulture)} "
-		       + $"{Golds.ToString(CultureInfo.InvariantCulture)} {Penalties.ToString(CultureInfo.InvariantCulture)} "
-		       + $"{FreeSkips.ToString(CultureInfo.InvariantCulture)} {LevelNumber.ToString(CultureInfo.InvariantCulture)}";
-	}
-
-	private static string[] Split(string part)
-	{
-		return part.Split([_separator], StringSplitOptions.None).Select(piece => piece.Trim()).ToArray();
-	}
-
-	/// <summary>The number at <paramref name="field" /> behind each Steam id. Players without that field are left out.</summary>
-	private static Dictionary<ulong, int> ReadCounts(string part, int field)
-	{
-		return part.Split([' '], StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split(':'))
-			.Where(pair => pair.Length > field).ToDictionary(pair => ulong.Parse(pair[0], CultureInfo.InvariantCulture),
-				pair => int.Parse(pair[field], CultureInfo.InvariantCulture));
-	}
-
-	/// <summary>The hidden parts after the free skip medal: the medals, the skip's cost, who took the level and the extras.</summary>
-	private static CommunityMessage WithHidden(CommunityMessage message, string[] hiddenParts)
-	{
-		if (hiddenParts.Length < _fixedParts)
-		{
-			return message;
-		}
-
-		message.Medals = ReadCounts(hiddenParts[1], 1);
-		message.Firsts = ReadCounts(hiddenParts[1], 2);
-
-		string[] cost = hiddenParts[2].Split(' ');
-
-		if (cost.Length < _costFields || !Enum.IsDefined(typeof(SkipKind), cost[0]))
-		{
-			throw new FormatException($"'{hiddenParts[2]}' is no skip cost.");
-		}
-
-		message.NextSkip = (SkipKind)Enum.Parse(typeof(SkipKind), cost[0]);
-		message.PenaltyMs = int.Parse(cost[1], CultureInfo.InvariantCulture);
-		message.Golds = int.Parse(cost[2], CultureInfo.InvariantCulture);
-		message.Penalties = int.Parse(cost[3], CultureInfo.InvariantCulture);
-		message.FreeSkips = int.Parse(cost[4], CultureInfo.InvariantCulture);
-		message.LevelNumber = int.Parse(cost[5], CultureInfo.InvariantCulture);
-		message.LevelMedalists = hiddenParts[3].Split([' '], StringSplitOptions.RemoveEmptyEntries)
-			.Select(id => ulong.Parse(id, CultureInfo.InvariantCulture)).ToList();
-
-		ReadExtras(message, hiddenParts.Skip(_fixedParts).ToList());
-
-		return message;
-	}
-
-	/// <summary>What only some messages carry: the points, the teams, the playlist's mark, the rule code and the level up next.</summary>
-	private static void ReadExtras(CommunityMessage message, List<string> extras)
-	{
-		List<string> marks = extras.TakeWhile(part => !part.StartsWith(_nextMark)).ToList();
-		string points = marks.FirstOrDefault(part => part.StartsWith(_pointsMark));
-		string teams = marks.FirstOrDefault(part => part.StartsWith(_teamsMark));
-		string lost = marks.FirstOrDefault(part => part.StartsWith(_lostMark));
-		string progress = marks.FirstOrDefault(part => part.StartsWith(_progressMark));
-
-		message.FixedPlaylist = marks.Contains(_playlistMark);
-		message.Invalid = marks.Contains(_invalidMark);
-		message.RanOutOfTime = marks.Contains(_timeoutMark);
-		message.VotesClosed = marks.Contains(_votesClosedMark);
-		message.RuleCode = marks.FirstOrDefault(part => part.StartsWith(_codeMark))?.Substring(_codeMark.Length);
-		message.Progress = progress == null ? null : HuntProgress.Read(progress.Substring(_progressMark.Length));
-		message.LostMs = lost == null ? null : int.Parse(lost.Substring(_lostMark.Length), CultureInfo.InvariantCulture);
-		message.Next = ReadNext(extras.Skip(marks.Count).ToList());
-		ReadTimes(message, marks.FirstOrDefault(part => part.StartsWith(_timesMark)));
-		message.Teams = teams == null ? new Dictionary<ulong, int>() : ReadCounts(teams.Substring(_teamsMark.Length), 1);
-
-		if (points == null)
-		{
-			return;
-		}
-
-		message.ScoresPoints = true;
-		message.Points = ReadCounts(points.Substring(_pointsMark.Length), 1);
-	}
-
-	/// <summary>The exact times in place of the whole seconds. A hunt that is over has none.</summary>
-	private static void ReadTimes(CommunityMessage message, string times)
-	{
-		if (times == null)
-		{
-			return;
-		}
-
-		TimeSpan?[] read = times.Substring(_timesMark.Length).Split(' ').Select(ReadMilliseconds).ToArray();
-
-		if (read.Length < 3 || read[0] == null)
-		{
-			throw new FormatException($"'{times}' is missing a time.");
-		}
-
-		message.Clock = read[0].Value;
-		message.Snipe = read[1];
-		message.NextLevel = read[2];
-	}
-
-	private static TimeSpan? ReadMilliseconds(string text)
-	{
-		int milliseconds = int.Parse(text, CultureInfo.InvariantCulture);
-
-		return milliseconds == _noTime ? null : TimeSpan.FromMilliseconds(milliseconds);
-	}
-
-	private static NextLevelView ReadNext(List<string> parts)
-	{
-		if (parts.Count < _nextParts)
-		{
-			return null;
-		}
-
-		return NextLevelView.FromMessage(parts[0].Substring(_nextMark.Length), parts[1], parts[2], parts[3], parts[4],
-			WorkshopId(parts));
-	}
-
-	/// <summary>The last part of the level up next, which the first beta of 3.1.0 did not write.</summary>
-	private static ulong WorkshopId(List<string> parts)
-	{
-		return parts.Count > _nextParts ? ulong.Parse(parts[_nextParts], CultureInfo.InvariantCulture) : 0UL;
-	}
-
-	private static CommunityMessage WithSkip(CommunityMessage message, string hidden)
-	{
-		if (hidden == "")
-		{
-			return message;
-		}
-
-		CommunityMessage skip = Target(hidden);
-		message.SkipMedal = skip.Goal;
-		message.SkipTime = skip.TargetTime;
-
-		return message;
-	}
-
-	private static CommunityMessage Parse(string[] parts)
-	{
-		if (parts[0].StartsWith(_overPrefix))
-		{
-			return new CommunityMessage { Result = parts[0].Substring(_overPrefix.Length), TeamScore = Team(parts.Last()) };
-		}
-
-		if (parts.Length < 3)
-		{
-			throw new FormatException("A running hunt's message has at least three parts.");
-		}
-
-		CommunityMessage message = Target(parts[0]);
-		message.TeamScore = Team(parts[1]);
-		ReadClock(message, parts[2]);
-
-		if (parts.Length < 4)
-		{
-			return message;
-		}
-
-		if (parts[3] == _paused)
-		{
-			message.Paused = true;
-			return message;
-		}
-
-		if (parts[3].StartsWith(_snipePrefix))
-		{
-			message.Snipe = Time(Without(parts[3], _snipePrefix, ""));
-			return message;
-		}
-
-		message.NextLevel = Time(Without(parts[3], _nextPrefix, ""));
-
-		return message;
-	}
-
-	/// <summary>"AT 00:42.310": the goal's label and its time, or "WR any" where any finish takes the level.</summary>
-	private static CommunityMessage Target(string part)
-	{
-		int space = part.IndexOf(' ');
-
-		if (space < 0)
-		{
-			throw new FormatException($"'{part}' is no medal and time.");
-		}
-
-		string label = part.Substring(0, space);
-		HuntMedal goal = Enum.GetValues(typeof(HuntMedal)).Cast<HuntMedal>()
-			.FirstOrDefault(medal => RunSettings.LabelOf(medal) == label);
-
-		string time = part.Substring(space + 1);
-
-		if (time == TimeFormatter.FormatTime(TimeFormatter.NoLimit))
-		{
-			return new CommunityMessage { Goal = goal, TargetTime = TimeFormatter.NoLimit };
-		}
-
-		if (!TimeSpan.TryParseExact(time, _timeFormats, CultureInfo.InvariantCulture,
-			    out TimeSpan target))
-		{
-			throw new FormatException($"'{part}' has no time.");
-		}
-
-		return new CommunityMessage { Goal = goal, TargetTime = target.TotalSeconds };
-	}
-
-	/// <summary>"7 ATs collected": the count in front.</summary>
-	private static int Team(string part)
-	{
-		return int.Parse(part.Split(' ')[0], CultureInfo.InvariantCulture);
-	}
-
-	/// <summary>"23:05" or "1:02:00".</summary>
-	private static TimeSpan Time(string part)
-	{
-		int[] fields = part.Split(':').Select(field => int.Parse(field, CultureInfo.InvariantCulture)).ToArray();
-
-		if (fields.Length < 2 || fields.Length > 3)
-		{
-			throw new FormatException($"'{part}' is no time.");
-		}
-
-		int hours = fields.Length == 3 ? fields[0] : 0;
-
-		return new TimeSpan(hours, fields[fields.Length - 2], fields[fields.Length - 1]);
-	}
-
-	/// <summary>"23:05 left", "12:40 played" or "Overtime".</summary>
-	private static void ReadClock(CommunityMessage message, string part)
-	{
-		if (part == _overtime)
-		{
-			message.Overtime = true;
-			return;
-		}
-
-		if (part.EndsWith(_playedSuffix))
-		{
-			message.CountsUp = true;
-			message.Clock = Time(Without(part, "", _playedSuffix));
-			return;
-		}
-
-		message.Clock = Time(Without(part, "", _leftSuffix));
-	}
-
-	private static string Without(string part, string prefix, string suffix)
-	{
-		if (!part.StartsWith(prefix) || !part.EndsWith(suffix))
-		{
-			throw new FormatException($"'{part}' does not read '{prefix}...{suffix}'.");
-		}
-
-		return part.Substring(prefix.Length, part.Length - prefix.Length - suffix.Length);
+		return VotesClosed ? _separator + _votesClosedMark : "";
 	}
 }

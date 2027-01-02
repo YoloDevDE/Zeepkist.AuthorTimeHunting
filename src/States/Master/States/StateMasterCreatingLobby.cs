@@ -64,14 +64,31 @@ public class StateMasterCreatingLobby : MasterState
 	private bool _roundStarted;
 
 	/// <summary><paramref name="gamemode" /> is null when the lobby is for no hunt.</summary>
-	public StateMasterCreatingLobby(AthMasterController controller, Gamemode gamemode, RunSnapshot resume,
-		LobbyPurpose purpose) : base(controller)
+	public StateMasterCreatingLobby(AthMasterController controller, Gamemode gamemode, RunSnapshot resume, LobbyPurpose purpose)
+		: base(controller)
 	{
 		_gamemode = gamemode;
 		_resume = resume;
 		_purpose = purpose;
 		_multiplayer = purpose == LobbyPurpose.Community;
 		_isPublic = _multiplayer && controller.Services.Gamemodes.Setup.Lobby == LobbyKind.Public;
+	}
+
+	/// <summary>Loads the scene a lobby is played in, unless the online menu is on screen and does it by itself.</summary>
+	public static void EnterTheGameScene()
+	{
+		if (Object.FindObjectOfType<LobbyManager>() != null)
+		{
+			return;
+		}
+
+		if (PlayerManager.Instance != null)
+		{
+			PlayerManager.Instance.singlePlayer = true;
+			PlayerManager.Instance.amountOfPlayers = 1;
+		}
+
+		SceneManager.LoadScene(_gameScene);
 	}
 
 	public override async void Enter()
@@ -107,6 +124,16 @@ public class StateMasterCreatingLobby : MasterState
 		_cts.Dispose();
 	}
 
+	public override void OnAdjustUiRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnCommunityStartRequested()
+	{
+		OnStartRequested();
+	}
+
 	/// <summary>Moves before the lobby stands are the connect settling; after that only the own lobby counts.</summary>
 	public override void OnLocationChanged()
 	{
@@ -119,24 +146,14 @@ public class StateMasterCreatingLobby : MasterState
 		OnStopRequested();
 	}
 
-	public override void OnStartRequested()
-	{
-		FrogNotification.Warn("ATH is already starting");
-	}
-
 	public override void OnResumeRequested()
 	{
 		OnStartRequested();
 	}
 
-	public override void OnCommunityStartRequested()
+	public override void OnStartRequested()
 	{
-		OnStartRequested();
-	}
-
-	public override void OnAdjustUiRequested()
-	{
-		OnStartRequested();
+		FrogNotification.Warn("ATH is already starting");
 	}
 
 	public override void OnStopRequested()
@@ -147,70 +164,9 @@ public class StateMasterCreatingLobby : MasterState
 		AthMaster.FollowGame();
 	}
 
-	/// <summary>
-	///     From the first round on every sound belongs to the hunt, so the game is unmuted here, and the Start
-	///     Window opens over the lobby. <see cref="Exit" /> unmutes too, so a canceled start never leaves the game
-	///     silent.
-	/// </summary>
-	private void OnRoundStarted()
-	{
-		_roundStarted = true;
-		AthMaster.Services.Playlist.StartRateLimit();
-		AthMaster.Services.Silence.Restore();
-		AthMaster.Services.Loading.Reveal();
-	}
-
-	/// <summary>The Start Window is for a new hunt: a resumed one goes on by itself, and a lobby without a hunt has none.</summary>
-	private void ShowWelcome()
-	{
-		if (_gamemode == null)
-		{
-			return;
-		}
-
-		if (_resume != null)
-		{
-			AthMaster.Services.Loading.Continue();
-			return;
-		}
-
-		AthMaster.Services.Loading.ShowWelcome(_gamemode);
-	}
-
-	private void HideFromTheRoomList()
-	{
-		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
-
-		if (_isPublic || lobby == null || !lobby.IsPublic)
-		{
-			return;
-		}
-
-		lobby.IsPublic = _isPublic;
-
-		ZeepkistNetwork.NetworkClient?.SendPacket(new ChangeLobbyVisibilityPacket { Visiblity = _isPublic });
-	}
-
 	private static bool IsNewLobby(string previousLobbyId)
 	{
 		return GameStateObserver.LobbyId != null && GameStateObserver.LobbyId != previousLobbyId;
-	}
-
-	/// <summary>Loads the scene a lobby is played in, unless the online menu is on screen and does it by itself.</summary>
-	public static void EnterTheGameScene()
-	{
-		if (Object.FindObjectOfType<LobbyManager>() != null)
-		{
-			return;
-		}
-
-		if (PlayerManager.Instance != null)
-		{
-			PlayerManager.Instance.singlePlayer = true;
-			PlayerManager.Instance.amountOfPlayers = 1;
-		}
-
-		SceneManager.LoadScene(_gameScene);
 	}
 
 	private string CommunityLobbyName()
@@ -231,11 +187,13 @@ public class StateMasterCreatingLobby : MasterState
 
 		// The game keeps the lobby it last left until the new one replaces it, so that id is never ours.
 		string previousLobbyId = ZeepkistNetwork.CurrentLobby?.ID;
-		ZeepkistNetwork.CreateLobby(_multiplayer ? CommunityLobbyName() : _lobbyName,
-			_multiplayer ? _communityMaxPlayers : _maxPlayers, _isPublic);
+		ZeepkistNetwork.CreateLobby(
+			_multiplayer ? CommunityLobbyName() : _lobbyName,
+			_multiplayer ? _communityMaxPlayers : _maxPlayers,
+			_isPublic
+		);
 
-		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame && IsNewLobby(previousLobbyId), _timeout,
-			    _cts.Token))
+		if (!await Wait.UntilAsync(() => ZeepkistNetwork.IsConnectedToGame && IsNewLobby(previousLobbyId), _timeout, _cts.Token))
 		{
 			return false;
 		}
@@ -306,5 +264,49 @@ public class StateMasterCreatingLobby : MasterState
 		}
 
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, _gamemode, _resume));
+	}
+
+	private void HideFromTheRoomList()
+	{
+		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
+
+		if (_isPublic || lobby == null || !lobby.IsPublic)
+		{
+			return;
+		}
+
+		lobby.IsPublic = _isPublic;
+
+		ZeepkistNetwork.NetworkClient?.SendPacket(new ChangeLobbyVisibilityPacket { Visiblity = _isPublic });
+	}
+
+	/// <summary>
+	///     From the first round on every sound belongs to the hunt, so the game is unmuted here, and the Start
+	///     Window opens over the lobby. <see cref="Exit" /> unmutes too, so a canceled start never leaves the game
+	///     silent.
+	/// </summary>
+	private void OnRoundStarted()
+	{
+		_roundStarted = true;
+		AthMaster.Services.Playlist.StartRateLimit();
+		AthMaster.Services.Silence.Restore();
+		AthMaster.Services.Loading.Reveal();
+	}
+
+	/// <summary>The Start Window is for a new hunt: a resumed one goes on by itself, and a lobby without a hunt has none.</summary>
+	private void ShowWelcome()
+	{
+		if (_gamemode == null)
+		{
+			return;
+		}
+
+		if (_resume != null)
+		{
+			AthMaster.Services.Loading.Continue();
+			return;
+		}
+
+		AthMaster.Services.Loading.ShowWelcome(_gamemode);
 	}
 }

@@ -27,12 +27,6 @@ public class UiSlideIn
 
 	private float _since = float.NegativeInfinity;
 
-	public void Restart(bool back)
-	{
-		_back = back;
-		_since = Time.unscaledTime;
-	}
-
 	/// <summary>Called right before the drawing. Pair it with <see cref="End" />.</summary>
 	public void Begin(ImGui gui)
 	{
@@ -55,5 +49,11 @@ public class UiSlideIn
 			buffer.Vertices[i].Position.x += offset;
 			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * _progress);
 		}
+	}
+
+	public void Restart(bool back)
+	{
+		_back = back;
+		_since = Time.unscaledTime;
 	}
 }

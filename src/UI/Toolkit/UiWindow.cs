@@ -10,6 +10,12 @@ public static class UiWindow
 	/// <summary>How much of the theme's window color is kept.</summary>
 	private const float _opacity = 0.82f;
 
+	/// <summary>The color such a window's back has, for a shape painted to look like one.</summary>
+	public static Color32 Back(ImGui gui, float opacity)
+	{
+		return Faded(gui.Style.Window.Box.BackColor, opacity);
+	}
+
 	/// <summary>
 	///     Fades the theme's window and title bar for the next window and returns the style to put back. Imui paints
 	///     the back inside BeginWindow, so the style can be put back right after it.
@@ -31,12 +37,6 @@ public static class UiWindow
 		gui.Style.Window.TitleBar.BackColor = Faded(previous.TitleBar.BackColor, opacity);
 
 		return previous;
-	}
-
-	/// <summary>The color such a window's back has, for a shape painted to look like one.</summary>
-	public static Color32 Back(ImGui gui, float opacity)
-	{
-		return Faded(gui.Style.Window.Box.BackColor, opacity);
 	}
 
 	private static Color Faded(Color color, float opacity)

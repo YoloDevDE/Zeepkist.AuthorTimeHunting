@@ -91,6 +91,12 @@ public class CardOverlay : IZeepGUIDrawer
 	/// <summary>Whether all cards are in. Before that no press counts, so one meant for the race picks nothing.</summary>
 	private bool AllIn => Progress(_dealt.Count - 1) >= 1f;
 
+	public void Hide()
+	{
+		_pick?.TrySetResult(null);
+		_pick = null;
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -129,23 +135,8 @@ public class CardOverlay : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Back over the screen, and over the game's pause menu, which had the mouse meanwhile.</summary>
-	private void Unfold(bool clicked)
-	{
-		if (!clicked)
-		{
-			return;
-		}
-
-		_folded = false;
-		_focus = true;
-		Plugin.Instance.Services.PauseMenu.Close();
-		UiFocus.Reset();
-	}
-
 	/// <summary>Shows the cards and waits for the pick. Null when the level went away before there was one.</summary>
-	public Task<HuntCard> PickAsync(bool good, string title, string question, List<HuntCard> dealt, CardHand hand,
-		int next)
+	public Task<HuntCard> PickAsync(bool good, string title, string question, List<HuntCard> dealt, CardHand hand, int next)
 	{
 		_good = good;
 		_title = title;
@@ -164,10 +155,21 @@ public class CardOverlay : IZeepGUIDrawer
 		return _pick.Task;
 	}
 
-	public void Hide()
+	private static Color32 Accent(bool good)
 	{
-		_pick?.TrySetResult(null);
-		_pick = null;
+		return good ? Color.Style.Status.Positive : Color.Style.Status.Bad;
+	}
+
+	private static string InPlayText(CardHand hand, int next)
+	{
+		List<string> cards = hand.On(next).Select(active => $"{active.Card.Name} ({active.LeftOn(next)})").ToList();
+
+		if (hand.DoublesLeft > 0)
+		{
+			cards.Add($"{HuntCards.DoubleDown.Name} ({hand.DoublesLeft})");
+		}
+
+		return cards.Count == 0 ? null : "Still in play: " + string.Join(", ", cards);
 	}
 
 	private void Draw(ImGui gui)
@@ -187,62 +189,6 @@ public class CardOverlay : IZeepGUIDrawer
 		{
 			gui.Style.Window = previous;
 		}
-	}
-
-	private void DrawWindow(ImGui gui, ImRect screen)
-	{
-		bool open = true;
-
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, screen, _windowFlags))
-		{
-			return;
-		}
-
-		UiFocus.Begin(gui);
-
-		try
-		{
-			DrawContent(gui, screen);
-		}
-		finally
-		{
-			UiFocus.End(gui);
-			gui.EndWindow();
-		}
-	}
-
-	/// <summary>The game dimmed, how the level went, the cards, and under them the ones already in play.</summary>
-	private void DrawContent(ImGui gui, ImRect screen)
-	{
-		float row = gui.GetRowHeight();
-		float text = gui.Style.Layout.TextSize;
-		float margin = UiMetrics.Margin(gui);
-		float gap = margin * _gap;
-		float height = Mathf.Min(screen.H * _cardHeight, (screen.W * _rowWidth - gap * 2f) / 3f / _cardShape);
-		float width = height * _cardShape;
-		float all = width * _dealt.Count + gap * (_dealt.Count - 1);
-		ImRect cards = new(screen.Center.x - all * 0.5f, screen.Center.y - height * 0.5f, all, height);
-		UiColumn above = new(new ImRect(screen.X, cards.Top + gap, screen.W, row * (_titleRows + _textRows)), row);
-		UiColumn below = new(new ImRect(screen.X, screen.Y, screen.W, cards.Y - gap - screen.Y), row);
-
-		gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
-		UiText.Centre(gui, UiScreen.Spaced(_title), Accent(_good), above.Row(_titleRows),
-			text * _titleSize);
-		UiText.Centre(gui, _question, Color.Style.Text.Default, above.Row(_textRows), text * _textSize);
-
-		for (int index = 0; index < _dealt.Count; index++)
-		{
-			DrawCard(gui, new ImRect(cards.X + index * (width + gap), cards.Y, width, height), index);
-		}
-
-		DrawLine(gui, below.Row(_textRows), text * _textSize);
-
-		if (_picked != null)
-		{
-			return;
-		}
-
-		ButtonHints.Draw(gui, screen, null, UiFocus.PadInUse ? null : "Hide");
 	}
 
 	/// <summary>One card on its way in from below, or in its place and ready to be picked.</summary>
@@ -282,11 +228,37 @@ public class CardOverlay : IZeepGUIDrawer
 		Pick(card);
 	}
 
-	private void Pick(HuntCard card)
+	/// <summary>The game dimmed, how the level went, the cards, and under them the ones already in play.</summary>
+	private void DrawContent(ImGui gui, ImRect screen)
 	{
-		_picked = card;
-		Plugin.Instance.Services.Sounds.Stamp();
-		_pick.TrySetResult(card);
+		float row = gui.GetRowHeight();
+		float text = gui.Style.Layout.TextSize;
+		float margin = UiMetrics.Margin(gui);
+		float gap = margin * _gap;
+		float height = Mathf.Min(screen.H * _cardHeight, (screen.W * _rowWidth - gap * 2f) / 3f / _cardShape);
+		float width = height * _cardShape;
+		float all = width * _dealt.Count + gap * (_dealt.Count - 1);
+		ImRect cards = new(screen.Center.x - all * 0.5f, screen.Center.y - height * 0.5f, all, height);
+		UiColumn above = new(new ImRect(screen.X, cards.Top + gap, screen.W, row * (_titleRows + _textRows)), row);
+		UiColumn below = new(new ImRect(screen.X, screen.Y, screen.W, cards.Y - gap - screen.Y), row);
+
+		gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
+		UiText.Centre(gui, UiScreen.Spaced(_title), Accent(_good), above.Row(_titleRows), text * _titleSize);
+		UiText.Centre(gui, _question, Color.Style.Text.Default, above.Row(_textRows), text * _textSize);
+
+		for (int index = 0; index < _dealt.Count; index++)
+		{
+			DrawCard(gui, new ImRect(cards.X + index * (width + gap), cards.Y, width, height), index);
+		}
+
+		DrawLine(gui, below.Row(_textRows), text * _textSize);
+
+		if (_picked != null)
+		{
+			return;
+		}
+
+		ButtonHints.Draw(gui, screen, null, UiFocus.PadInUse ? null : "Hide");
 	}
 
 	/// <summary>The cards already in play, and once one is picked that the next level is on its way.</summary>
@@ -302,6 +274,28 @@ public class CardOverlay : IZeepGUIDrawer
 		UiText.Centre(gui, line, Color.Style.Text.Default, row, UiText.Fit(gui, line, size, row.W * _rowWidth));
 	}
 
+	private void DrawWindow(ImGui gui, ImRect screen)
+	{
+		bool open = true;
+
+		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, screen, _windowFlags))
+		{
+			return;
+		}
+
+		UiFocus.Begin(gui);
+
+		try
+		{
+			DrawContent(gui, screen);
+		}
+		finally
+		{
+			UiFocus.End(gui);
+			gui.EndWindow();
+		}
+	}
+
 	/// <summary>Puts the focus on the first card, once.</summary>
 	private void FocusFirst()
 	{
@@ -314,25 +308,29 @@ public class CardOverlay : IZeepGUIDrawer
 		UiFocus.FocusNext();
 	}
 
+	private void Pick(HuntCard card)
+	{
+		_picked = card;
+		Plugin.Instance.Services.Sounds.Stamp();
+		_pick.TrySetResult(card);
+	}
+
 	private float Progress(int index)
 	{
 		return Mathf.Clamp01((Time.unscaledTime - _shownAt - index * _dealStep) / _dealSeconds);
 	}
 
-	private static string InPlayText(CardHand hand, int next)
+	/// <summary>Back over the screen, and over the game's pause menu, which had the mouse meanwhile.</summary>
+	private void Unfold(bool clicked)
 	{
-		List<string> cards = hand.On(next).Select(active => $"{active.Card.Name} ({active.LeftOn(next)})").ToList();
-
-		if (hand.DoublesLeft > 0)
+		if (!clicked)
 		{
-			cards.Add($"{HuntCards.DoubleDown.Name} ({hand.DoublesLeft})");
+			return;
 		}
 
-		return cards.Count == 0 ? null : "Still in play: " + string.Join(", ", cards);
-	}
-
-	private static Color32 Accent(bool good)
-	{
-		return good ? Color.Style.Status.Positive : Color.Style.Status.Bad;
+		_folded = false;
+		_focus = true;
+		Plugin.Instance.Services.PauseMenu.Close();
+		UiFocus.Reset();
 	}
 }

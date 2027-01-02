@@ -57,60 +57,48 @@ public class DuelLevelTable(MedalArt medals)
 		gui.Canvas.Rect(card, Color.Style.Surface.Panel, line * 0.3f);
 		DrawHead(gui, head, view);
 		DrawLevels(gui, levels, view, line);
-		DrawBar(gui, new ImRect(inner.X, inner.Y + line * _barLines, inner.W, line * _barLines), view.Own.PlayerName,
-			view.OwnColor, view.OwnTimeline, view.OwnMs, view.Minute);
-		DrawBar(gui, new ImRect(inner.X, inner.Y, inner.W, line * _barLines), view.Rival.PlayerName,
-			view.RivalColor, view.RivalTimeline, view.RivalMs, view.Minute);
+		DrawBar(
+			gui,
+			new ImRect(inner.X, inner.Y + line * _barLines, inner.W, line * _barLines),
+			view.Own.PlayerName,
+			view.OwnColor,
+			view.OwnTimeline,
+			view.OwnMs,
+			view.Minute
+		);
+		DrawBar(
+			gui,
+			new ImRect(inner.X, inner.Y, inner.W, line * _barLines),
+			view.Rival.PlayerName,
+			view.RivalColor,
+			view.RivalTimeline,
+			view.RivalMs,
+			view.Minute
+		);
 	}
 
-	private static void DrawHead(ImGui gui, ImRect head, DuelRecapView view)
+	private static void DrawBar(
+		ImGui gui,
+		ImRect row,
+		string name,
+		Color32 color,
+		IReadOnlyList<TimelineSegment> timeline,
+		double spentMs,
+		float minute
+	)
 	{
-		DrawName(gui, UiWidgets.Cell(head, _columns, 0), "Levels", Color.Style.Text.Muted, 0f);
-		DrawName(gui, UiWidgets.Cell(head, _columns, 1), view.Own.PlayerName, view.OwnColor, 1f);
-		DrawName(gui, UiWidgets.Cell(head, _columns, 2), "Gap", Color.Style.Text.Muted, 0.5f);
-		DrawName(gui, UiWidgets.Cell(head, _columns, 3), view.Rival.PlayerName, view.RivalColor, 0f);
-	}
+		ImRect bar = UiWidgets.Cell(row, _barColumns, 1);
+		float height = row.H * 0.45f;
 
-	private static void DrawName(ImGui gui, ImRect cell, string name, Color32 color, float align)
-	{
-		UiText.Draw(gui, name, color, cell, UiText.Fit(gui, name, gui.Style.Layout.TextSize, cell.W * 0.95f), align);
-	}
-
-	/// <summary>All levels if they fit, else the wheel and the right stick scroll them.</summary>
-	private void DrawLevels(ImGui gui, ImRect area, DuelRecapView view, float line)
-	{
-		_rows.Draw(gui, area, view.Levels.Count, line * _leastLevelLines, line * _levelLines,
-			(row, index) => DrawLevel(gui, row, view, index));
-	}
-
-	private void DrawLevel(ImGui gui, ImRect row, DuelRecapView view, int index)
-	{
-		DuelLevelRow level = view.Levels[index];
-		float size = Mathf.Min(gui.Style.Layout.TextSize, row.H * _levelText);
-
-		if (index % 2 == 0)
-		{
-			gui.Canvas.Rect(row, Color.Style.Surface.Track, row.H * 0.15f);
-		}
-
-		DrawLevelName(gui, UiWidgets.Cell(row, _columns, 0), level, index + 1, size);
-		DrawPlayer(gui, UiWidgets.Cell(row, _columns, 1), level.Own, level.OwnIsFaster, size, false);
-		DrawGap(gui, UiWidgets.Cell(row, _columns, 2), view, level, size);
-		DrawPlayer(gui, UiWidgets.Cell(row, _columns, 3), level.Rival, level.RivalIsFaster, size, true);
-	}
-
-	/// <summary>The picture, the number and the name.</summary>
-	private static void DrawLevelName(ImGui gui, ImRect cell, DuelLevelRow level, int number, float size)
-	{
-		float pad = cell.H * 0.08f;
-		float height = cell.H - pad * 2f;
-		ImRect picture = new(cell.X + pad, cell.Y + pad, height * _pictureAspect, height);
-		ImRect count = new(picture.Right + cell.H * 0.3f, cell.Y, size * 1.5f, cell.H);
-		ImRect name = new(count.Right, cell.Y, cell.Right - count.Right - cell.H * 0.3f, cell.H);
-
-		UiThumbnail.Draw(gui, picture, level.Uid, height * 0.12f);
-		UiText.Draw(gui, $"{number}.", Color.Style.Text.Section, count, size, 0f);
-		UiText.Draw(gui, level.Name, Color.Style.Text.LevelName, name, UiText.Fit(gui, level.Name, size, name.W), 0f);
+		DrawName(gui, UiWidgets.Cell(row, _barColumns, 0), name, color, 0f);
+		UiWidgets.Timeline(gui, new ImRect(bar.X, bar.Center.y - height * 0.5f, bar.W, height), timeline, minute);
+		UiText.Right(
+			gui,
+			TimeFormatter.FormatDuration((int)spentMs),
+			Color.Style.Text.Strong,
+			UiWidgets.Cell(row, _barColumns, 2),
+			gui.Style.Layout.TextSize
+		);
 	}
 
 	/// <summary>The gap between both times in the color of the faster player, with an arrow on their side.</summary>
@@ -130,6 +118,85 @@ public class DuelLevelTable(MedalArt medals)
 
 		UiText.Draw(gui, level.Gap, color, cell, size, 0.5f);
 		gui.Canvas.Line([tip + back + Vector2.up * arrow, tip, tip + back + Vector2.down * arrow], color, false, size * 0.12f);
+	}
+
+	private static void DrawHead(ImGui gui, ImRect head, DuelRecapView view)
+	{
+		DrawName(gui, UiWidgets.Cell(head, _columns, 0), "Levels", Color.Style.Text.Muted, 0f);
+		DrawName(gui, UiWidgets.Cell(head, _columns, 1), view.Own.PlayerName, view.OwnColor, 1f);
+		DrawName(gui, UiWidgets.Cell(head, _columns, 2), "Gap", Color.Style.Text.Muted, 0.5f);
+		DrawName(gui, UiWidgets.Cell(head, _columns, 3), view.Rival.PlayerName, view.RivalColor, 0f);
+	}
+
+	/// <summary>The picture, the number and the name.</summary>
+	private static void DrawLevelName(ImGui gui, ImRect cell, DuelLevelRow level, int number, float size)
+	{
+		float pad = cell.H * 0.08f;
+		float height = cell.H - pad * 2f;
+		ImRect picture = new(cell.X + pad, cell.Y + pad, height * _pictureAspect, height);
+		ImRect count = new(picture.Right + cell.H * 0.3f, cell.Y, size * 1.5f, cell.H);
+		ImRect name = new(count.Right, cell.Y, cell.Right - count.Right - cell.H * 0.3f, cell.H);
+
+		UiThumbnail.Draw(gui, picture, level.Uid, height * 0.12f);
+		UiText.Draw(gui, $"{number}.", Color.Style.Text.Section, count, size, 0f);
+		UiText.Draw(gui, level.Name, Color.Style.Text.LevelName, name, UiText.Fit(gui, level.Name, size, name.W), 0f);
+	}
+
+	private static void DrawName(ImGui gui, ImRect cell, string name, Color32 color, float align)
+	{
+		UiText.Draw(gui, name, color, cell, UiText.Fit(gui, name, gui.Style.Layout.TextSize, cell.W * 0.95f), align);
+	}
+
+	private static void DrawTime(ImGui gui, ImRect rect, LevelRow level, bool faster, float size, float align)
+	{
+		if (level.PersonalBest == null)
+		{
+			UiText.Draw(gui, level.Status, Color.Style.Text.Muted, rect, size, align);
+			return;
+		}
+
+		UiText.Draw(gui, level.PersonalBest, faster ? Color.Style.Status.Positive : Color.Style.Text.Default, rect, size, align);
+	}
+
+	private void DrawLevel(ImGui gui, ImRect row, DuelRecapView view, int index)
+	{
+		DuelLevelRow level = view.Levels[index];
+		float size = Mathf.Min(gui.Style.Layout.TextSize, row.H * _levelText);
+
+		if (index % 2 == 0)
+		{
+			gui.Canvas.Rect(row, Color.Style.Surface.Track, row.H * 0.15f);
+		}
+
+		DrawLevelName(gui, UiWidgets.Cell(row, _columns, 0), level, index + 1, size);
+		DrawPlayer(gui, UiWidgets.Cell(row, _columns, 1), level.Own, level.OwnIsFaster, size, false);
+		DrawGap(gui, UiWidgets.Cell(row, _columns, 2), view, level, size);
+		DrawPlayer(gui, UiWidgets.Cell(row, _columns, 3), level.Rival, level.RivalIsFaster, size, true);
+	}
+
+	/// <summary>All levels if they fit, else the wheel and the right stick scroll them.</summary>
+	private void DrawLevels(ImGui gui, ImRect area, DuelRecapView view, float line)
+	{
+		_rows.Draw(
+			gui,
+			area,
+			view.Levels.Count,
+			line * _leastLevelLines,
+			line * _levelLines,
+			(row, index) => DrawLevel(gui, row, view, index)
+		);
+	}
+
+	/// <summary>The medal, or a dot in the color of how the level went.</summary>
+	private void DrawMedal(ImGui gui, ImRect rect, LevelRow level)
+	{
+		if (level.Medal == null)
+		{
+			gui.Canvas.Circle(rect.Center, rect.W * 0.25f, level.StatusColour);
+			return;
+		}
+
+		UiWidgets.Medal(gui, rect, medals.Of(level.Medal.Value), level.StatusColour);
 	}
 
 	/// <summary>
@@ -154,45 +221,19 @@ public class DuelLevelTable(MedalArt medals)
 
 		DrawTime(gui, UiWidgets.Piece(cell, 0f, time, !right), level, faster, size, alignIn);
 		DrawMedal(gui, UiWidgets.Piece(cell, time + pad * 2f, icon, !right).WithPadding(0f, 0f, pad, pad), level);
-		UiIcons.Draw(gui, UiWidgets.Piece(cell, edge, icon, !right).WithPadding(0f, 0f, pad, pad), UiIcon.Repeat,
-			Color.Style.Text.Default);
-		UiText.Draw(gui, level.Attempts, Color.Style.Text.Default, UiWidgets.Piece(cell, edge - pad * 2f - count, count, !right),
+		UiIcons.Draw(
+			gui,
+			UiWidgets.Piece(cell, edge, icon, !right).WithPadding(0f, 0f, pad, pad),
+			UiIcon.Repeat,
+			Color.Style.Text.Default
+		);
+		UiText.Draw(
+			gui,
+			level.Attempts,
+			Color.Style.Text.Default,
+			UiWidgets.Piece(cell, edge - pad * 2f - count, count, !right),
 			size,
-			1f - alignIn);
-	}
-
-	/// <summary>The medal, or a dot in the color of how the level went.</summary>
-	private void DrawMedal(ImGui gui, ImRect rect, LevelRow level)
-	{
-		if (level.Medal == null)
-		{
-			gui.Canvas.Circle(rect.Center, rect.W * 0.25f, level.StatusColour);
-			return;
-		}
-
-		UiWidgets.Medal(gui, rect, medals.Of(level.Medal.Value), level.StatusColour);
-	}
-
-	private static void DrawTime(ImGui gui, ImRect rect, LevelRow level, bool faster, float size, float align)
-	{
-		if (level.PersonalBest == null)
-		{
-			UiText.Draw(gui, level.Status, Color.Style.Text.Muted, rect, size, align);
-			return;
-		}
-
-		UiText.Draw(gui, level.PersonalBest, faster ? Color.Style.Status.Positive : Color.Style.Text.Default, rect, size, align);
-	}
-
-	private static void DrawBar(ImGui gui, ImRect row, string name, Color32 color, IReadOnlyList<TimelineSegment> timeline,
-		double spentMs, float minute)
-	{
-		ImRect bar = UiWidgets.Cell(row, _barColumns, 1);
-		float height = row.H * 0.45f;
-
-		DrawName(gui, UiWidgets.Cell(row, _barColumns, 0), name, color, 0f);
-		UiWidgets.Timeline(gui, new ImRect(bar.X, bar.Center.y - height * 0.5f, bar.W, height), timeline, minute);
-		UiText.Right(gui, TimeFormatter.FormatDuration((int)spentMs), Color.Style.Text.Strong,
-			UiWidgets.Cell(row, _barColumns, 2), gui.Style.Layout.TextSize);
+			1f - alignIn
+		);
 	}
 }

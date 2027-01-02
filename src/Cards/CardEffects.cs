@@ -29,31 +29,6 @@ public static class CardEffects
 	/// <summary>How many levels a hunt with cards plays before its target gets one medal harder.</summary>
 	public const int LevelsPerMedal = 5;
 
-	/// <summary>Whether the card would do something on this level, under its rules and with the cards in hand.</summary>
-	public static bool Fits(CardEffect effect, RunSettings rules, CardHand hand, int level)
-	{
-		return effect switch
-		{
-			CardEffect.EasierTarget => !rules.HuntsRandomTargets && rules.Goal is not (HuntMedal.Bronze or HuntMedal.AnyTime),
-			CardEffect.HarderTarget => !rules.HuntsRandomTargets && rules.Goal != HuntMedal.WorldRecord,
-			CardEffect.ShortLevels => DrawsAny(rules) && rules.MostAuthorSeconds == 0,
-			CardEffect.LongLevels => DrawsAny(rules) && rules.LeastAuthorSeconds == 0,
-			CardEffect.PopularLevels => DrawsAny(rules) && rules.LeastRecords < ManyRecords,
-			CardEffect.DesertedLevels => DrawsAny(rules) && rules.MostRecords != FewRecords,
-			CardEffect.MoreTime => rules.LevelLimitMinutes > 0,
-			CardEffect.LessTime => rules.LevelLimitMinutes > LessMinutes,
-			CardEffect.RandomTargets => !rules.HuntsRandomTargets,
-			CardEffect.FewAttempts => rules.AttemptLimit == 0 || rules.AttemptLimit > Attempts,
-			CardEffect.NoPause => rules.PauseAllowed,
-			CardEffect.ClearBadCards => hand.HasBadCards(level),
-			CardEffect.ExtraLife => rules.LifeCount > 0,
-			CardEffect.DoubleCards => hand.DoublesLeft == 0,
-			CardEffect.RandomRespawns => rules.Duel,
-			CardEffect.LoseLife => rules.Duel && rules.LifeCount > 0,
-			_ => false
-		};
-	}
-
 	/// <summary>
 	///     A copy of the rules with the card in play. Two cards about the same thing do not add up to an empty pool of
 	///     levels: the later one wins.
@@ -112,6 +87,31 @@ public static class CardEffects
 		}
 
 		return changed;
+	}
+
+	/// <summary>Whether the card would do something on this level, under its rules and with the cards in hand.</summary>
+	public static bool Fits(CardEffect effect, RunSettings rules, CardHand hand, int level)
+	{
+		return effect switch
+		{
+			CardEffect.EasierTarget => !rules.HuntsRandomTargets && rules.Goal is not (HuntMedal.Bronze or HuntMedal.AnyTime),
+			CardEffect.HarderTarget => !rules.HuntsRandomTargets && rules.Goal != HuntMedal.WorldRecord,
+			CardEffect.ShortLevels => DrawsAny(rules) && rules.MostAuthorSeconds == 0,
+			CardEffect.LongLevels => DrawsAny(rules) && rules.LeastAuthorSeconds == 0,
+			CardEffect.PopularLevels => DrawsAny(rules) && rules.LeastRecords < ManyRecords,
+			CardEffect.DesertedLevels => DrawsAny(rules) && rules.MostRecords != FewRecords,
+			CardEffect.MoreTime => rules.LevelLimitMinutes > 0,
+			CardEffect.LessTime => rules.LevelLimitMinutes > LessMinutes,
+			CardEffect.RandomTargets => !rules.HuntsRandomTargets,
+			CardEffect.FewAttempts => rules.AttemptLimit == 0 || rules.AttemptLimit > Attempts,
+			CardEffect.NoPause => rules.PauseAllowed,
+			CardEffect.ClearBadCards => hand.HasBadCards(level),
+			CardEffect.ExtraLife => rules.LifeCount > 0,
+			CardEffect.DoubleCards => hand.DoublesLeft == 0,
+			CardEffect.RandomRespawns => rules.Duel,
+			CardEffect.LoseLife => rules.Duel && rules.LifeCount > 0,
+			_ => false,
+		};
 	}
 
 	/// <summary>

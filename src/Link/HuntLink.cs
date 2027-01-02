@@ -83,50 +83,70 @@ public class HuntLink : IDisposable
 		Leave();
 	}
 
-	private void Tick()
+	private static void Send(string text, IEnumerable<Connection> guests)
 	{
-		if (Time.unscaledTime < _tickAt || !SteamClient.IsValid)
+		foreach (Connection guest in guests)
 		{
-			return;
+			Result result = guest.SendMessage(text);
+
+			LinkTraffic.Sent(guest, text);
+
+			if (result != Result.OK)
+			{
+				Logger.LogDebug($"HuntLink: A message to connection {guest.Id} did not go out: {result}.");
+			}
 		}
-
-		_tickAt = Time.unscaledTime + _tickSeconds;
-
-		if (!IsNeeded())
-		{
-			StopHosting();
-			Leave();
-			return;
-		}
-
-		if (GameStateObserver.IsLobbyHost)
-		{
-			Leave();
-			Host();
-			return;
-		}
-
-		StopHosting();
-		Follow();
 	}
 
-	/// <summary>Whether the lobby has or had a hunt. Any other lobby is none of ATH's business.</summary>
-	private bool IsNeeded()
+	private void Connect()
 	{
-		string lobbyId = GameStateObserver.LobbyId;
-
-		if (lobbyId == null)
+		if (_hostId == 0UL || _attempts >= _maxAttempts || Time.unscaledTime < _retryAt)
 		{
-			_huntLobbyId = null;
-			return false;
+			return;
 		}
 
-		if (SetupCode != null || _watch.SeesHunt)
+		try
 		{
-			_huntLobbyId = lobbyId;
+			_connection = SteamNetworkingSockets.ConnectRelay<LinkConnection>(_hostId, _port);
+			Logger.LogInfo($"HuntLink: Connecting directly to the host {_hostId}, attempt {_attempts + 1}.");
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"HuntLink: Steam made no connection: {e.Message}");
+			RetryLater();
+		}
+	}
+
+	private void Follow()
+	{
+		ulong hostId = ZeepkistNetwork.PlayerList.FirstOrDefault(player => player.isHost)?.SteamID ?? 0UL;
+
+		if (hostId != _hostId)
+		{
+			Leave();
+			_hostId = hostId;
 		}
 
-		return _huntLobbyId == lobbyId;
+		if (_connection == null)
+		{
+			Connect();
+			return;
+		}
+
+		foreach (string text in _connection.TakeReceived())
+		{
+			_attempts = 0;
+			_watch.ReadLink(text);
+		}
+
+		if (!_connection.Lost)
+		{
+			return;
+		}
+
+		_connection = null;
+		_watch.LoseLink();
+		RetryLater();
 	}
 
 	/// <summary>
@@ -165,43 +185,45 @@ public class HuntLink : IDisposable
 		_socket.Newcomers.Clear();
 	}
 
-	/// <summary>The hunt this player runs, or the result of the one they just stopped. Another host's is not theirs to tell.</summary>
-	private CommunityMessage OwnHunt()
-	{
-		CommunityMessage message = _watch.Message;
-
-		if (message == null || (_watch.Hosted == null && !message.IsOver))
-		{
-			return null;
-		}
-
-		return message;
-	}
-
-	private string SetupMessage()
-	{
-		return SetupCode == null ? null : CommunityMessage.Waiting(SetupCode);
-	}
-
 	/// <summary>The clock only runs while the host races.</summary>
 	private bool IsClockDue(CommunityMessage hunt)
 	{
 		return hunt != null && !hunt.IsOver && GameStateObserver.IsRacing && Time.unscaledTime - _sentAt >= _clockSeconds;
 	}
 
-	private static void Send(string text, IEnumerable<Connection> guests)
+	/// <summary>Whether the lobby has or had a hunt. Any other lobby is none of ATH's business.</summary>
+	private bool IsNeeded()
 	{
-		foreach (Connection guest in guests)
+		string lobbyId = GameStateObserver.LobbyId;
+
+		if (lobbyId == null)
 		{
-			Result result = guest.SendMessage(text);
-
-			LinkTraffic.Sent(guest, text);
-
-			if (result != Result.OK)
-			{
-				Logger.LogDebug($"HuntLink: A message to connection {guest.Id} did not go out: {result}.");
-			}
+			_huntLobbyId = null;
+			return false;
 		}
+
+		if (SetupCode != null || _watch.SeesHunt)
+		{
+			_huntLobbyId = lobbyId;
+		}
+
+		return _huntLobbyId == lobbyId;
+	}
+
+	/// <summary>The player is the host now, the host changed, or the lobby is left.</summary>
+	private void Leave()
+	{
+		if (_hostId == 0UL)
+		{
+			return;
+		}
+
+		_connection?.HangUp();
+		_connection = null;
+		_hostId = 0UL;
+		_attempts = 0;
+		_retryAt = 0f;
+		_watch.LoseLink();
 	}
 
 	private bool Listen()
@@ -225,55 +247,17 @@ public class HuntLink : IDisposable
 		}
 	}
 
-	private void Follow()
+	/// <summary>The hunt this player runs, or the result of the one they just stopped. Another host's is not theirs to tell.</summary>
+	private CommunityMessage OwnHunt()
 	{
-		ulong hostId = ZeepkistNetwork.PlayerList.FirstOrDefault(player => player.isHost)?.SteamID ?? 0UL;
+		CommunityMessage message = _watch.Message;
 
-		if (hostId != _hostId)
+		if (message == null || (_watch.Hosted == null && !message.IsOver))
 		{
-			Leave();
-			_hostId = hostId;
+			return null;
 		}
 
-		if (_connection == null)
-		{
-			Connect();
-			return;
-		}
-
-		foreach (string text in _connection.TakeReceived())
-		{
-			_attempts = 0;
-			_watch.ReadLink(text);
-		}
-
-		if (!_connection.Lost)
-		{
-			return;
-		}
-
-		_connection = null;
-		_watch.LoseLink();
-		RetryLater();
-	}
-
-	private void Connect()
-	{
-		if (_hostId == 0UL || _attempts >= _maxAttempts || Time.unscaledTime < _retryAt)
-		{
-			return;
-		}
-
-		try
-		{
-			_connection = SteamNetworkingSockets.ConnectRelay<LinkConnection>(_hostId, _port);
-			Logger.LogInfo($"HuntLink: Connecting directly to the host {_hostId}, attempt {_attempts + 1}.");
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"HuntLink: Steam made no connection: {e.Message}");
-			RetryLater();
-		}
+		return message;
 	}
 
 	private void RetryLater()
@@ -289,20 +273,9 @@ public class HuntLink : IDisposable
 		Logger.LogInfo("HuntLink: The host takes no direct connection, the hunt comes from the server message.");
 	}
 
-	/// <summary>The player is the host now, the host changed, or the lobby is left.</summary>
-	private void Leave()
+	private string SetupMessage()
 	{
-		if (_hostId == 0UL)
-		{
-			return;
-		}
-
-		_connection?.HangUp();
-		_connection = null;
-		_hostId = 0UL;
-		_attempts = 0;
-		_retryAt = 0f;
-		_watch.LoseLink();
+		return SetupCode == null ? null : CommunityMessage.Waiting(SetupCode);
 	}
 
 	private void StopHosting()
@@ -317,5 +290,32 @@ public class HuntLink : IDisposable
 		_news = null;
 		_retryAt = 0f;
 		Logger.LogInfo("HuntLink: No longer hosting.");
+	}
+
+	private void Tick()
+	{
+		if (Time.unscaledTime < _tickAt || !SteamClient.IsValid)
+		{
+			return;
+		}
+
+		_tickAt = Time.unscaledTime + _tickSeconds;
+
+		if (!IsNeeded())
+		{
+			StopHosting();
+			Leave();
+			return;
+		}
+
+		if (GameStateObserver.IsLobbyHost)
+		{
+			Leave();
+			Host();
+			return;
+		}
+
+		StopHosting();
+		Follow();
 	}
 }

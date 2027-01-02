@@ -11,8 +11,15 @@ public class Gamemode
 {
 	private readonly RunSettings _settings;
 
-	public Gamemode(string id, string displayName, string variant, string description, string tagline, UiIcon icon,
-		RunSettings settings)
+	public Gamemode(
+		string id,
+		string displayName,
+		string variant,
+		string description,
+		string tagline,
+		UiIcon icon,
+		RunSettings settings
+	)
 	{
 		Id = id;
 		DisplayName = displayName;

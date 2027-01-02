@@ -96,9 +96,9 @@ public class ModServices
 		DuelRecap = new DuelRecapOverlay(Medals, Recap);
 		Finishes = new FinishWatch(Watch);
 		TeamPanel = new TeamPanel(Watch, Finishes, Snipes, Medals);
-		HudElements = new HudElements([
-			new LevelCard.LevelCard(), new MedalsCard(Medals), new SplitsPanel(), TeamPanel, new DuelProgress(Duel)
-		]);
+		HudElements = new HudElements(
+			[new LevelCard.LevelCard(), new MedalsCard(Medals), new SplitsPanel(), TeamPanel, new DuelProgress(Duel)]
+		);
 		CommunityRun = new CommunityRun(this);
 		Reconnect = new ReconnectPrompt(CommunityRun);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
@@ -106,17 +106,15 @@ public class ModServices
 		AnimationTest = new AnimationTestWindow(this);
 		ScreenshotTour = new ScreenshotTour(this);
 		HuntDebug = new HuntDebugWindow(this);
-		FrameCost = new FrameCost([
-			QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, HudElements, AdjustUi, HudSimulate,
-			AnimationTest,
-			HudToolbar,
-			LevelSummary,
-			DuelLobby, DuelWait, DuelRecap,
-			Recap,
-			CardPick, Break, PauseRules, Menu,
-			Loading, Recovery, ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Reconnect, Overhaul, DevOverlay, TrophyDebug,
-			NetworkLog, HuntDebug
-		]);
+		FrameCost = new FrameCost(
+			[
+				QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, HudElements, AdjustUi, HudSimulate, AnimationTest,
+				HudToolbar,
+				LevelSummary, DuelLobby, DuelWait, DuelRecap, Recap, CardPick, Break, PauseRules, Menu, Loading, Recovery,
+				ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Reconnect, Overhaul, DevOverlay, TrophyDebug, NetworkLog,
+				HuntDebug,
+			]
+		);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
 		_gameplayOff = ControlsApi.GameplayInputOverride.Override(false, () => KeepsPauseMenuShut);
 		_menuOn = ControlsApi.MenuInputOverride.Override(true, () => KeepsPauseMenuShut);
@@ -280,17 +278,12 @@ public class ModServices
 	///     own menus stay shut. A screen that closes keeps the keys for a moment, or the same Escape would also step back
 	///     in the game's menu behind it. Nothing has them while ATH's UI is hidden.
 	/// </summary>
-	public bool KeepsPauseMenuShut =>
-		!UiSwitch.Hidden && (HasKeys || Time.frameCount - _hadKeysAt <= _closingFrames);
-
-	private bool HasKeys => CoversGame || DuelPanel.OwnsController || Reconnect.Open || UiEscape.Takes;
+	public bool KeepsPauseMenuShut => !UiSwitch.Hidden && (HasKeys || Time.frameCount - _hadKeysAt <= _closingFrames);
 
 	/// <summary>Whether an ATH screen is up that the game cannot be played behind.</summary>
 	public bool CoversGame =>
-		Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible || Overhaul.Visible || CardPick.Open
-		|| DuelLobby.Visible || DuelWait.Open || DuelRecap.Visible;
-
-	private bool StartWindowShown => Loading.Visible && !Loading.Folded && !AdjustUi.Visible;
+		Menu.Visible || LeavePrompt.OwnsController || StartWindowShown || Recap.Visible || Overhaul.Visible || CardPick.Open ||
+		DuelLobby.Visible || DuelWait.Open || DuelRecap.Visible;
 
 	/// <summary>The level's picture behind the game's menus during a break.</summary>
 	public BreakBackdrop Backdrop { get; } = new();
@@ -370,55 +363,9 @@ public class ModServices
 
 	public PlaylistPicks PlaylistPicks { get; } = new(StorageApi.CreateModStorage(Plugin.Instance));
 
-	/// <summary>Called every frame, so the keys stay with ATH for a moment after its last screen closed.</summary>
-	public void NoteKeys()
-	{
-		if (!HasKeys)
-		{
-			return;
-		}
+	private bool HasKeys => CoversGame || DuelPanel.OwnsController || Reconnect.Open || UiEscape.Takes;
 
-		_hadKeysAt = Time.frameCount;
-	}
-
-	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
-	public void ReleaseController()
-	{
-		_gameplayOff.Dispose();
-		_menuOn.Dispose();
-		_onlineOff.Dispose();
-		_spectateOff.Dispose();
-		_defaultOff.Dispose();
-		_menuPointer.Dispose();
-		_controllerLock.Dispose();
-	}
-
-	public void PublishRun(AthController run)
-	{
-		SoloRun = run;
-		ShowHunt(run);
-		Stay.ActiveRun = run;
-		Results.ActiveRun = run;
-		Loading.ActiveRun = run;
-	}
-
-	/// <summary>The Hunt Bar and the Level Card fade in at the start of a hunt, and only then.</summary>
-	public void FadeInHud()
-	{
-		RunOverlay.FadeIn();
-		HudElements.FadeIn();
-	}
-
-	/// <summary>Puts a hunt on the Hunt Bar, the Level Card, the pause menu and the race timer, or takes it off.</summary>
-	public void ShowHunt(IHuntRun run)
-	{
-		RunHudView.Clear();
-
-		RunOverlay.ActiveRun = run;
-		HudElements.ActiveRun = run;
-		PauseMenu.ActiveRun = run;
-		RaceTime.ActiveRun = run;
-	}
+	private bool StartWindowShown => Loading.Visible && !Loading.Folded && !AdjustUi.Visible;
 
 	/// <summary>
 	///     Closes the windows a player opened before a loading screen. The run's overlays stay,
@@ -450,8 +397,8 @@ public class ModServices
 			return Duel.Levels();
 		}
 
-		bool prepared = settings.RandomPlaylist && settings.Pool == LevelPool.Any && settings.RejectDuplicateLevels
-		                && !settings.MixesAdventure && !settings.NeedsRecordTimes && !Developer.Developer.TestLevels;
+		bool prepared = settings.RandomPlaylist && settings.Pool == LevelPool.Any && settings.RejectDuplicateLevels &&
+		                !settings.MixesAdventure && !settings.NeedsRecordTimes && !Developer.Developer.TestLevels;
 
 		if (!prepared)
 		{
@@ -463,6 +410,36 @@ public class ModServices
 		PrepareNextHunt();
 
 		return levels;
+	}
+
+	/// <summary>
+	///     Downloads the levels in the background, each with its picture, so a screen that shows one of them later
+	///     has it at once. A level that does not come is only logged.
+	/// </summary>
+	public void DownloadAhead(IEnumerable<LevelItem> levels)
+	{
+		foreach (LevelItem level in levels)
+		{
+			_ = DownloadWithPictureAsync(level);
+		}
+	}
+
+	/// <summary>The Hunt Bar and the Level Card fade in at the start of a hunt, and only then.</summary>
+	public void FadeInHud()
+	{
+		RunOverlay.FadeIn();
+		HudElements.FadeIn();
+	}
+
+	/// <summary>Called every frame, so the keys stay with ATH for a moment after its last screen closed.</summary>
+	public void NoteKeys()
+	{
+		if (!HasKeys)
+		{
+			return;
+		}
+
+		_hadKeysAt = Time.frameCount;
 	}
 
 	/// <summary>
@@ -482,6 +459,43 @@ public class ModServices
 		_ = PrepareAsync(_preparedLevels);
 	}
 
+	public void PublishRun(AthController run)
+	{
+		SoloRun = run;
+		ShowHunt(run);
+		Stay.ActiveRun = run;
+		Results.ActiveRun = run;
+		Loading.ActiveRun = run;
+	}
+
+	/// <summary>Gives the controller back to the game for good, when ATH is turned off.</summary>
+	public void ReleaseController()
+	{
+		_gameplayOff.Dispose();
+		_menuOn.Dispose();
+		_onlineOff.Dispose();
+		_spectateOff.Dispose();
+		_defaultOff.Dispose();
+		_menuPointer.Dispose();
+		_controllerLock.Dispose();
+	}
+
+	/// <summary>Puts a hunt on the Hunt Bar, the Level Card, the pause menu and the race timer, or takes it off.</summary>
+	public void ShowHunt(IHuntRun run)
+	{
+		RunHudView.Clear();
+
+		RunOverlay.ActiveRun = run;
+		HudElements.ActiveRun = run;
+		PauseMenu.ActiveRun = run;
+		RaceTime.ActiveRun = run;
+	}
+
+	private RandomLevelService AnyLevels()
+	{
+		return new RandomLevelService(GraphQL, LocalLevelCache, new RunSettings());
+	}
+
 	/// <summary>A pool with nothing fetched yet. What it draws behind a playlist is none of the playlist's own levels.</summary>
 	private RandomLevelService ColdLevels(RunSettings settings)
 	{
@@ -495,9 +509,38 @@ public class ModServices
 		return levels;
 	}
 
-	private RandomLevelService AnyLevels()
+	/// <summary>Downloads the level, a few seconds apart until Steam answers or the tries run out.</summary>
+	private async Task<bool> DownloadAheadAsync(LevelItem level)
 	{
-		return new RandomLevelService(GraphQL, LocalLevelCache, new RunSettings());
+		for (int attempt = 1; attempt <= _downloadTries; attempt++)
+		{
+			if (await WorkshopDownloads.EnsureDownloadedAsync(level.ToOnlineZeepLevel()))
+			{
+				return true;
+			}
+
+			await Task.Delay(_retryMilliseconds);
+		}
+
+		return false;
+	}
+
+	private async Task DownloadWithPictureAsync(LevelItem level)
+	{
+		try
+		{
+			if (!await DownloadAheadAsync(level))
+			{
+				Logger.LogWarning($"ModServices: '{level.Name}' could not be downloaded ahead.");
+				return;
+			}
+
+			LevelThumbnails.Get(level.FileUid);
+		}
+		catch (Exception e)
+		{
+			Logger.LogWarning($"ModServices: Could not download '{level.Name}' ahead: {e.Message}");
+		}
 	}
 
 	private async Task PrepareAsync(RandomLevelService levels)
@@ -524,51 +567,5 @@ public class ModServices
 		{
 			Logger.LogWarning($"ModServices: Could not prepare the next hunt's first level: {e.Message}");
 		}
-	}
-
-	/// <summary>
-	///     Downloads the levels in the background, each with its picture, so a screen that shows one of them later
-	///     has it at once. A level that does not come is only logged.
-	/// </summary>
-	public void DownloadAhead(IEnumerable<LevelItem> levels)
-	{
-		foreach (LevelItem level in levels)
-		{
-			_ = DownloadWithPictureAsync(level);
-		}
-	}
-
-	private async Task DownloadWithPictureAsync(LevelItem level)
-	{
-		try
-		{
-			if (!await DownloadAheadAsync(level))
-			{
-				Logger.LogWarning($"ModServices: '{level.Name}' could not be downloaded ahead.");
-				return;
-			}
-
-			LevelThumbnails.Get(level.FileUid);
-		}
-		catch (Exception e)
-		{
-			Logger.LogWarning($"ModServices: Could not download '{level.Name}' ahead: {e.Message}");
-		}
-	}
-
-	/// <summary>Downloads the level, a few seconds apart until Steam answers or the tries run out.</summary>
-	private async Task<bool> DownloadAheadAsync(LevelItem level)
-	{
-		for (int attempt = 1; attempt <= _downloadTries; attempt++)
-		{
-			if (await WorkshopDownloads.EnsureDownloadedAsync(level.ToOnlineZeepLevel()))
-			{
-				return true;
-			}
-
-			await Task.Delay(_retryMilliseconds);
-		}
-
-		return false;
 	}
 }

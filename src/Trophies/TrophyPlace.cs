@@ -7,5 +7,5 @@ public enum TrophyPlace
 	Multiplayer,
 
 	/// <summary>For what the lobby decides in a multiplayer hunt: when a level is skipped, and who gets to finish it.</summary>
-	Singleplayer
+	Singleplayer,
 }

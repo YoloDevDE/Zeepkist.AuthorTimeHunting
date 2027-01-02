@@ -39,7 +39,7 @@ public class HuntCard(string id, string name, bool good, CardEffect effect, int 
 		{
 			0 => "At once",
 			1 => "Next level",
-			_ => $"Next {levels} levels{doubled}"
+			_ => $"Next {levels} levels{doubled}",
 		};
 	}
 }

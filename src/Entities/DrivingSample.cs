@@ -8,9 +8,16 @@ public class DrivingSample
 	/// <summary>How fast a zeepkist turns around itself before ZeepStyle plays its "oiia", in degrees a second.</summary>
 	public const double OiiaDegreesPerSecond = 600d;
 
-	public DrivingSample(double speedKmh, bool armsUp, int groundedWheels, double spinDegrees,
-		IReadOnlyList<string> surfaces, bool touched, int steerDirection,
-		double catMeters)
+	public DrivingSample(
+		double speedKmh,
+		bool armsUp,
+		int groundedWheels,
+		double spinDegrees,
+		IReadOnlyList<string> surfaces,
+		bool touched,
+		int steerDirection,
+		double catMeters
+	)
 	{
 		GroundedWheels = groundedWheels;
 		Surfaces = surfaces;

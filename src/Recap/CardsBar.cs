@@ -29,19 +29,6 @@ public static class CardsBar
 
 	private const float _levelSize = 0.75f;
 
-	/// <summary>How tall the cards are with their title, or 0 for a hunt without any.</summary>
-	public static float Height(ImGui gui, IReadOnlyList<PickedCard> cards)
-	{
-		if (cards.Count == 0)
-		{
-			return 0f;
-		}
-
-		int lines = Lines(cards.Count);
-
-		return gui.GetRowHeight() * (_titleRows + _chipRows * lines) + Gap(gui) * (lines + 1);
-	}
-
 	public static void Draw(ImGui gui, ImRect area, IReadOnlyList<PickedCard> cards)
 	{
 		if (cards.Count == 0)
@@ -56,8 +43,7 @@ public static class CardsBar
 		float width = (area.W - gap * (columns - 1)) / columns;
 		float height = gui.GetRowHeight() * _chipRows;
 
-		UiText.Draw(gui, "CARDS", Color.Style.Text.Section, new ImRect(area.X, area.Top - title, area.W, title), text * 0.8f,
-			0f);
+		UiText.Draw(gui, "CARDS", Color.Style.Text.Section, new ImRect(area.X, area.Top - title, area.W, title), text * 0.8f, 0f);
 
 		for (int i = 0; i < cards.Count; i++)
 		{
@@ -66,6 +52,24 @@ public static class CardsBar
 
 			DrawChip(gui, new ImRect(x, top - height, width, height), HuntCards.Of(cards[i].Id), cards[i].Level);
 		}
+	}
+
+	/// <summary>How tall the cards are with their title, or 0 for a hunt without any.</summary>
+	public static float Height(ImGui gui, IReadOnlyList<PickedCard> cards)
+	{
+		if (cards.Count == 0)
+		{
+			return 0f;
+		}
+
+		int lines = Lines(cards.Count);
+
+		return gui.GetRowHeight() * (_titleRows + _chipRows * lines) + Gap(gui) * (lines + 1);
+	}
+
+	private static int Columns(int cards)
+	{
+		return Mathf.Max(_columns, (cards + _mostLines - 1) / _mostLines);
 	}
 
 	/// <summary>The card's symbol, and beside it its name over the level it was picked after.</summary>
@@ -89,24 +93,24 @@ public static class CardsBar
 			return;
 		}
 
-		UiText.Draw(gui, card.Name, accent, new ImRect(words.X, words.Center.y, words.W, words.H * 0.5f),
-			text * _nameSize, 0f);
-		UiText.Draw(gui, $"Level {level}", Color.Style.Text.Muted, new ImRect(words.X, words.Y, words.W, words.H * 0.5f),
-			text * _levelSize, 0f);
-	}
-
-	private static int Columns(int cards)
-	{
-		return Mathf.Max(_columns, (cards + _mostLines - 1) / _mostLines);
-	}
-
-	private static int Lines(int cards)
-	{
-		return (cards + Columns(cards) - 1) / Columns(cards);
+		UiText.Draw(gui, card.Name, accent, new ImRect(words.X, words.Center.y, words.W, words.H * 0.5f), text * _nameSize, 0f);
+		UiText.Draw(
+			gui,
+			$"Level {level}",
+			Color.Style.Text.Muted,
+			new ImRect(words.X, words.Y, words.W, words.H * 0.5f),
+			text * _levelSize,
+			0f
+		);
 	}
 
 	private static float Gap(ImGui gui)
 	{
 		return gui.Style.Layout.Spacing * 1.5f;
+	}
+
+	private static int Lines(int cards)
+	{
+		return (cards + Columns(cards) - 1) / Columns(cards);
 	}
 }

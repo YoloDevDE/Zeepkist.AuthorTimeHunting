@@ -21,6 +21,12 @@ public class Heartbeat
 	/// <summary>When the heart beats next.</summary>
 	private float _nextAt;
 
+	/// <summary>How long after a beat the next one comes, with this many seconds left.</summary>
+	public static float Pause(float seconds)
+	{
+		return Mathf.Lerp(_racingSeconds, _calmSeconds, seconds / _fasterFrom);
+	}
+
 	/// <summary>Called every frame of overtime with what is <paramref name="left" /> of it, or null where it has no end.</summary>
 	public void Follow(TimeSpan? left, HudSounds sounds)
 	{
@@ -33,11 +39,5 @@ public class Heartbeat
 
 		_nextAt = Time.unscaledTime + Pause(seconds);
 		sounds.Heartbeat(1f - Mathf.Clamp01(seconds / _louderFrom));
-	}
-
-	/// <summary>How long after a beat the next one comes, with this many seconds left.</summary>
-	public static float Pause(float seconds)
-	{
-		return Mathf.Lerp(_racingSeconds, _calmSeconds, seconds / _fasterFrom);
 	}
 }

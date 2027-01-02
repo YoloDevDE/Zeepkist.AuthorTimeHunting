@@ -66,6 +66,16 @@ public static class CardRows
 		DrawNext(gui, ctx.Cards.Collected, rows.Row(1f));
 	}
 
+	private static Color32 DotColor(IReadOnlyList<bool> collected, int level)
+	{
+		if (level >= collected.Count)
+		{
+			return Color.Style.Surface.Unlit;
+		}
+
+		return collected[level] ? Color.Style.Status.Positive : Color.Style.Status.Bad;
+	}
+
 	/// <summary>A card's symbol and name in its color, and how long it still counts.</summary>
 	private static void DrawCard(ImGui gui, HuntCard card, string left, ImRect row)
 	{
@@ -94,15 +104,5 @@ public static class CardRows
 
 			gui.Canvas.Circle(new Vector2(x, row.Center.y), size * _dotSize, DotColor(collected, level));
 		}
-	}
-
-	private static Color32 DotColor(IReadOnlyList<bool> collected, int level)
-	{
-		if (level >= collected.Count)
-		{
-			return Color.Style.Surface.Unlit;
-		}
-
-		return collected[level] ? Color.Style.Status.Positive : Color.Style.Status.Bad;
 	}
 }

@@ -209,6 +209,37 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 	public bool Visible => _view != null;
 
+	/// <summary>How tall a card is: its picture, then its lines.</summary>
+	public static float CardHeight(ImGui gui, float text, float width)
+	{
+		return width / _pictureAspect + _cardLines * text * _cardLine * _cardText + Padding(gui) * 2f;
+	}
+
+	/// <summary>
+	///     The card of the level just played: its picture, how it went, and the stamp with how it ended, pressed
+	///     <paramref name="press" /> of the way down. Also for a level looked back on, its stamp already down.
+	/// </summary>
+	public void DrawCard(ImGui gui, ImRect card, LevelSummaryView view, float text, float press)
+	{
+		InCard(
+			gui,
+			card,
+			() =>
+			{
+				DrawBackdrop(gui, card, view.Uid);
+				DrawSummary(gui, card, view, text);
+			}
+		);
+		DrawStamp(gui, card, view, text, press);
+	}
+
+	public void Hide()
+	{
+		_view = null;
+		_run = null;
+		_next = null;
+	}
+
 	public void OnZeepGUI(ImGui gui)
 	{
 		UiTheme.Read(gui);
@@ -237,6 +268,12 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>Another level is up next than the one shown: it is asked for again.</summary>
+	public void RefreshNext()
+	{
+		_next = null;
+	}
+
 	public void Show(IHuntRun run)
 	{
 		_run = run;
@@ -251,93 +288,145 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		_ticked = false;
 	}
 
-	/// <summary>Another level is up next than the one shown: it is asked for again.</summary>
-	public void RefreshNext()
-	{
-		_next = null;
-	}
-
-	public void Hide()
-	{
-		_view = null;
-		_run = null;
-		_next = null;
-	}
-
 	/// <summary>
-	///     The card of the level just played: its picture, how it went, and the stamp with how it ended, pressed
-	///     <paramref name="press" /> of the way down. Also for a level looked back on, its stamp already down.
+	///     An accent line under the picture, and under that the column for the card's lines, its title already in
+	///     it.
 	/// </summary>
-	public void DrawCard(ImGui gui, ImRect card, LevelSummaryView view, float text, float press)
+	private static UiColumn Card(ImGui gui, ImRect card, string title, Color32 accent, float text)
 	{
-		InCard(gui, card, () =>
-		{
-			DrawBackdrop(gui, card, view.Uid);
-			DrawSummary(gui, card, view, text);
-		});
-		DrawStamp(gui, card, view, text, press);
+		float padding = Padding(gui);
+		float line = text * _cardLine * _cardText;
+		ImRect picture = Picture(card);
+
+		gui.Canvas.Rect(new ImRect(card.X, picture.Y - padding * 0.4f, card.W, padding * 0.4f), accent);
+
+		UiColumn column = new(
+			new ImRect(card.X + padding, card.Y + padding, card.W - padding * 2f, picture.Y - card.Y - padding * 2f),
+			line
+		);
+
+		UiText.Draw(gui, title, accent, column.Row(1f), text * 0.8f, 0f);
+		column.Space(0.2f);
+
+		return column;
 	}
 
-	/// <summary>How tall a card is: its picture, then its lines.</summary>
-	public static float CardHeight(ImGui gui, float text, float width)
+	/// <summary>How wide each of the two cards is in a row of <paramref name="width" />, the arrow between them.</summary>
+	private static float CardWidth(float width)
 	{
-		return width / _pictureAspect + _cardLines * text * _cardLine * _cardText + Padding(gui) * 2f;
+		return width * (1f - _arrowWidth) * 0.5f;
 	}
 
-	private void Draw(ImGui gui, LevelSummaryView view)
+	private static void Cell(ImGui gui, ImRect rect, string value, Color32 colour, float size, float alignX)
 	{
-		gui.Canvas.PushOrder(UiScreen.Order);
-		_fade.Begin(gui);
+		gui.Canvas.PushClipRect(rect);
 
 		try
 		{
-			Paint(gui, view);
+			gui.Canvas.Text(value.AsSpan(), colour, rect, UiText.Fit(gui, value, size, rect.W), alignX);
 		}
 		finally
 		{
-			_fade.End(gui);
-			gui.Canvas.PopOrder();
+			gui.Canvas.PopClipRect();
 		}
 	}
 
-	private void Paint(ImGui gui, LevelSummaryView view)
+	/// <summary>"-5:00" or "+3:00"; null when the level did nothing to the clock.</summary>
+	private static string ChangeText(double change)
 	{
-		ImRect screen = UiScreen.Full(gui);
-		float text = gui.Style.Layout.TextSize;
-
-		_next ??= _run.Next();
-
-		gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
-
-		if (view.Lobby != null)
+		if (change == 0d)
 		{
-			_lobby.Draw(gui, view, _next, Time.unscaledTime - _shownAt, (picture, size) => DrawStamp(gui, picture, view, size,
-				UiMotion.Ease(Progress(_stampAt, _stampSeconds))), row => DrawTime(gui, row, view));
-			Stamp(view);
-			Tick(view);
+			return null;
+		}
+
+		return (change < 0d ? "-" : "+") + Clock(Math.Abs(change));
+	}
+
+	private static string Clock(double milliseconds)
+	{
+		return TimeFormatter.FormatDuration((int)Math.Max(0d, milliseconds));
+	}
+
+	/// <summary>"+1" or "-1"; null when the count stayed.</summary>
+	private static string CountChange(int change)
+	{
+		if (change == 0)
+		{
+			return null;
+		}
+
+		return (change < 0 ? "-" : "+") + Digits(Math.Abs(change));
+	}
+
+	private static string Digits(int count)
+	{
+		return count.ToString(CultureInfo.InvariantCulture);
+	}
+
+	private static void DrawArrow(ImGui gui, ImRect rect)
+	{
+		float size = Mathf.Min(rect.W, rect.H) * 0.6f;
+		ImRect icon = new(rect.X + (rect.W - size) * 0.5f, rect.Y + (rect.H - size) * 0.5f, size, size);
+
+		UiIcons.Draw(gui, icon, UiIcon.Play, _ath);
+	}
+
+	/// <summary>The card's solid panel, and the level's whole picture across its top. Just the panel without one.</summary>
+	private static void DrawBackdrop(ImGui gui, ImRect card, string levelUid)
+	{
+		gui.Canvas.Rect(card, Color.Style.Surface.Panel, card.H * _cardRadius);
+		UiThumbnail.DrawCover(gui, Picture(card), LevelThumbnails.Get(levelUid), 0f);
+	}
+
+	/// <summary>A change to the right of a count, sliding into it and fading as it is counted in.</summary>
+	private static void DrawChange(ImGui gui, ImRect face, string text, Color32 colour, float eased)
+	{
+		if (text == null || eased >= 1f)
+		{
 			return;
 		}
 
-		UiColumn body = new(UiScreen.Column(screen), text * _lineHeight);
+		float height = face.H * _changeHeight;
+		float width = UiSegments.Width(text, height);
+		float x = Mathf.Lerp(face.Right + face.H * 0.4f, face.Center.x - width * 0.5f, eased);
 
-		body.Space(_topSpace);
-		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText, body.Row(_titleSize), text * _titleSize);
-		body.Space(_titleGap);
+		UiSegments.Draw(
+			gui,
+			new ImRect(x, face.Y + (face.H - height) * 0.5f, width, height),
+			text,
+			Faded(colour, 1f - eased),
+			Faded(Color.Style.Surface.Segment, 1f - eased)
+		);
+	}
 
-		float cardText = text * _cardTextScale;
-		float width = body.Width * _cardScale;
-		ImRect row = body.Row(CardHeight(gui, cardText, CardWidth(width)) / (text * _lineHeight));
-		ImRect cards = new(row.Center.x - width * 0.5f, row.Y, width, row.H);
+	/// <summary>A heading over each column of the stack cards, where the cards put that column.</summary>
+	private static void DrawColumnHeaders(ImGui gui, ImRect row, float text)
+	{
+		float picture = text * _lineHeight * _tileRows * _pictureAspect;
+		float gap = gui.Style.Layout.Spacing * 1.5f;
+		ImRect info = new(row.X + picture + gap, row.Y, row.W - picture - gap * 2f, row.H);
 
-		DrawCards(gui, cards, view, cardText);
-		Stamp(view);
-		Chime(view);
-		Tick(view);
-		body.Space(0.3f);
-		DrawGamemode(gui, body, view, text);
-		DrawScore(gui, body, view);
-		body.Space(0.3f);
-		DrawRun(gui, body, view, text);
+		for (int i = 0; i < _columnHeaders.Length; i++)
+		{
+			Cell(
+				gui,
+				UiWidgets.Cell(info, _weights, i),
+				_columnHeaders[i],
+				Color.Style.Text.Muted,
+				text * 0.75f,
+				i >= 3 ? 1f : 0f
+			);
+		}
+	}
+
+	private static void DrawDelta(ImGui gui, ImRect row, LevelSummaryView view, float size)
+	{
+		if (view.TargetDelta == null)
+		{
+			return;
+		}
+
+		Stat(gui, row, view.TargetDeltaLabel, view.TargetDelta, view.TargetDeltaColour, size);
 	}
 
 	/// <summary>The hunt's rule code, small under its name when the player saved it under one.</summary>
@@ -358,40 +447,14 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		UiText.Centre(gui, view.RuleCode, Color.Style.Text.Muted, body.Row(0.7f), text * 0.8f);
 	}
 
-	/// <summary>The level just played, an arrow, and the level up next.</summary>
-	private void DrawCards(ImGui gui, ImRect row, LevelSummaryView view, float text)
+	private static void DrawScrollHint(ImGui gui, ImRect screen, bool scrolls)
 	{
-		float arrow = row.W * _arrowWidth;
-		float card = CardWidth(row.W);
-
-		ImRect summary = new(row.X, row.Y, card, row.H);
-		ImRect between = new(row.X + card, row.Y, arrow, row.H);
-		ImRect next = new(row.X + card + arrow, row.Y, card, row.H);
-
-		DrawCard(gui, summary, view, text, UiMotion.Ease(Progress(_stampAt, _stampSeconds)));
-
-		DrawArrow(gui, between);
-		InCard(gui, next, () =>
+		if (!scrolls)
 		{
-			DrawBackdrop(gui, next, _next?.LevelUid);
-			DrawNext(gui, next, text);
-			DrawRecapIcon(gui, next);
-		});
-	}
-
-	/// <summary>Cuts what <paramref name="draw" /> puts on a card to the card's rounded shape, so no corner is sharp.</summary>
-	private static void InCard(ImGui gui, ImRect card, Action draw)
-	{
-		gui.Canvas.PushRectMask(card, card.H * _cardRadius);
-
-		try
-		{
-			draw();
+			return;
 		}
-		finally
-		{
-			gui.Canvas.PopRectMask();
-		}
+
+		ButtonHints.DrawScroll(gui, screen);
 	}
 
 	private static void DrawSummary(ImGui gui, ImRect card, LevelSummaryView view, float text)
@@ -419,85 +482,64 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		return $"{attempts}  -  {crashes}  -  {view.TimeHere}";
 	}
 
+	private static Color32 Faded(Color32 colour, float opacity)
+	{
+		return new Color32(colour.r, colour.g, colour.b, (byte)(colour.a * opacity));
+	}
+
 	/// <summary>
-	///     A stamp on the lower part of the level's picture with how it ended. It lands once the screen has faded in,
-	///     shrinking into place like one pressed onto paper. A broken level's picture is dimmed under it, its time came
-	///     back, and over the stamp stands why it was written off.
+	///     The icon and its number as one group in the middle of its column, so the counts sit under the
+	///     middle of the screen instead of each hanging off the left of its third.
 	/// </summary>
-	private void DrawStamp(ImGui gui, ImRect card, LevelSummaryView view, float text, float press)
+	private static ImRect Group(ImGui gui, ImRect rect, int before, int count, string ending)
 	{
-		if (view.Verdict == null)
-		{
-			return;
-		}
+		float number = UiSegments.Width(Digits(Mathf.Max(before, count)) + ending, rect.H * _countHeight);
+		float width = Mathf.Min(rect.W, IconSize(rect) + gui.Style.Layout.InnerSpacing + number + 2f);
 
-		if (view.Status == LevelStatus.Broken)
-		{
-			gui.Canvas.Rect(Picture(card), Color.Style.Surface.Shade, card.H * _cardRadius);
-		}
-
-		if (press <= 0f)
-		{
-			return;
-		}
-
-		float size = text * _stampSize * Mathf.Lerp(_stampGrow, 1f, press);
-		float height = size * 1.8f;
-		float icon = height * 0.6f;
-		float width = icon + UiText.Width(gui, view.Verdict, size) + height;
-		ImRect picture = Picture(card);
-		Vector2 centre = new(picture.Center.x, picture.Y + picture.H * 0.25f);
-		ImRect pill = new(centre.x - width * 0.5f, centre.y - height * 0.5f, width, height);
-
-		gui.Canvas.Rect(pill, Faded(StampColour(view), press), height * 0.5f);
-		DrawStampIcon(gui, new ImRect(pill.X + height * 0.4f, pill.Y + (height - icon) * 0.5f, icon, icon), view,
-			press);
-		UiText.Draw(gui, view.Verdict, Faded(Color.Style.Surface.White, press),
-			new ImRect(pill.X + height * 0.4f + icon, pill.Y, width - height * 0.4f - icon, height), size, 0.5f);
-
-		if (view.Status != LevelStatus.Broken)
-		{
-			return;
-		}
-
-		UiText.Centre(gui, _refunded, Faded(Color.Style.Text.Strong, press),
-			new ImRect(pill.X - width, pill.Y - height, width * 3f, height), text * _stampNote);
-
-		if (view.BrokenReason == null)
-		{
-			return;
-		}
-
-		ImRect above = new(picture.X, pill.Top, picture.W, height);
-
-		UiText.Centre(gui, view.BrokenReason, Faded(Color.Style.Text.Strong, press), above,
-			UiText.Fit(gui, view.BrokenReason, text * _stampNote, above.W * 0.95f));
+		return new ImRect(rect.X + (rect.W - width) * 0.5f, rect.Y, width, rect.H);
 	}
 
-	/// <summary>The medal a level was won or skipped with, else a symbol for how it ended.</summary>
-	private void DrawStampIcon(ImGui gui, ImRect rect, LevelSummaryView view, float press)
+	private static float IconSize(ImRect rect)
 	{
-		switch (view.Status)
-		{
-			case LevelStatus.Target:
-				UiWidgets.Medal(gui, rect, _medals.Of(view.Goal), Faded(Color.Style.Surface.White, press));
-				return;
-			case LevelStatus.Second:
-				UiWidgets.Medal(gui, rect, _medals.Of(view.SkipMedal), Faded(Color.Style.Surface.White, press));
-				return;
-		}
-
-		UiIcons.Draw(gui, rect, StampIcon(view.Status), Faded(Color.Style.Surface.White, press));
+		return Mathf.Min(rect.H, rect.W * 0.5f);
 	}
 
-	private static UiIcon StampIcon(LevelStatus status)
+	/// <summary>Cuts what <paramref name="draw" /> puts on a card to the card's rounded shape, so no corner is sharp.</summary>
+	private static void InCard(ImGui gui, ImRect card, Action draw)
 	{
-		return status switch
+		gui.Canvas.PushRectMask(card, card.H * _cardRadius);
+
+		try
 		{
-			LevelStatus.Free => UiIcon.Skip,
-			LevelStatus.Failed => UiIcon.Skull,
-			_ => UiIcon.Warning
-		};
+			draw();
+		}
+		finally
+		{
+			gui.Canvas.PopRectMask();
+		}
+	}
+
+	private static void Left(ImGui gui, string value, Color32 colour, ImRect row, float size)
+	{
+		if (string.IsNullOrEmpty(value))
+		{
+			return;
+		}
+
+		gui.Canvas.Text(value.AsSpan(), colour, row, UiText.Fit(gui, value, size, row.W), 0f);
+	}
+
+	private static float Padding(ImGui gui)
+	{
+		return gui.Style.Layout.Spacing * 2f;
+	}
+
+	/// <summary>Where the picture sits on a card: across its top, as wide as the card and in its own shape.</summary>
+	private static ImRect Picture(ImRect card)
+	{
+		float height = card.W / _pictureAspect;
+
+		return new ImRect(card.X, card.Top - height, card.W, height);
 	}
 
 	private static Color32 StampColour(LevelSummaryView view)
@@ -508,13 +550,189 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			LevelStatus.Second => Color32.Lerp(MedalColours.Of(view.SkipMedal), Color.black, _stampDarken),
 			LevelStatus.Free => Color32.Lerp(Color.Style.Skip.Free, Color.black, _stampDarken),
 			LevelStatus.Failed => Color32.Lerp(Color.Style.Skip.Penalty, Color.black, _stampDarken),
-			_ => Color.Style.Action.Broken
+			_ => Color.Style.Action.Broken,
 		};
 	}
 
-	private static Color32 Faded(Color32 colour, float opacity)
+	private static UiIcon StampIcon(LevelStatus status)
 	{
-		return new Color32(colour.r, colour.g, colour.b, (byte)(colour.a * opacity));
+		return status switch
+		{
+			LevelStatus.Free => UiIcon.Skip,
+			LevelStatus.Failed => UiIcon.Skull,
+			_ => UiIcon.Warning,
+		};
+	}
+
+	/// <summary>A small gray label on the left, its value bigger on the right.</summary>
+	private static void Stat(ImGui gui, ImRect row, string label, string value, Color32 colour, float size)
+	{
+		gui.Canvas.Text(label.AsSpan(), Color.Style.Text.Muted, row, size * _labelSize, 0f);
+		gui.Canvas.Text(value.AsSpan(), colour, row, size * _valueSize, 1f);
+	}
+
+	private static Color32 Tint(int count, Color32 colour)
+	{
+		return count == 0 ? Color.Style.Text.Muted : colour;
+	}
+
+	private static string Total(double milliseconds)
+	{
+		TimeSpan time = TimeSpan.FromMilliseconds(milliseconds);
+
+		return time.ToString(time.TotalHours >= 1d ? @"h\:mm\:ss" : @"mm\:ss", CultureInfo.InvariantCulture);
+	}
+
+	/// <summary>The chime, once, as this level's medal is counted in. A penalty is no medal and does not ring.</summary>
+	private void Chime(LevelSummaryView view)
+	{
+		bool medal = view.AuthorMedals != view.AuthorMedalsBefore || view.GoldMedals != view.GoldMedalsBefore;
+
+		if (_chimed || !medal || Progress(_medalAt, _medalSeconds) <= 0f)
+		{
+			return;
+		}
+
+		_chimed = true;
+		_sounds.Chime();
+	}
+
+	private void Draw(ImGui gui, LevelSummaryView view)
+	{
+		gui.Canvas.PushOrder(UiScreen.Order);
+		_fade.Begin(gui);
+
+		try
+		{
+			Paint(gui, view);
+		}
+		finally
+		{
+			_fade.End(gui);
+			gui.Canvas.PopOrder();
+		}
+	}
+
+	/// <summary>The level just played, an arrow, and the level up next.</summary>
+	private void DrawCards(ImGui gui, ImRect row, LevelSummaryView view, float text)
+	{
+		float arrow = row.W * _arrowWidth;
+		float card = CardWidth(row.W);
+
+		ImRect summary = new(row.X, row.Y, card, row.H);
+		ImRect between = new(row.X + card, row.Y, arrow, row.H);
+		ImRect next = new(row.X + card + arrow, row.Y, card, row.H);
+
+		DrawCard(gui, summary, view, text, UiMotion.Ease(Progress(_stampAt, _stampSeconds)));
+
+		DrawArrow(gui, between);
+		InCard(
+			gui,
+			next,
+			() =>
+			{
+				DrawBackdrop(gui, next, _next?.LevelUid);
+				DrawNext(gui, next, text);
+				DrawRecapIcon(gui, next);
+			}
+		);
+	}
+
+	/// <summary>
+	///     The time left as the run bar's digital display, in a neutral color. A penalty or a refund first stands
+	///     beside it, then slides into it while the clock counts to its new value, lit in the change's color for
+	///     just that moment.
+	/// </summary>
+	private void DrawClock(ImGui gui, ImRect row, LevelSummaryView view)
+	{
+		float counted = Progress(_changeAt, _changeSeconds);
+		float eased = UiMotion.Ease(counted);
+		float glow = view.TimeChangeMs == 0d ? 0f : Mathf.Sin(counted * Mathf.PI);
+		Color32 colour = view.TimeChangeMs < 0d ? Color.Style.Skip.Penalty : Color.Style.Status.Positive;
+
+		string clock = Clock(view.TimeLeftMs - view.TimeChangeMs * (1d - eased));
+		float height = row.H * _clockHeight;
+		float width = UiSegments.Width(clock, height);
+		ImRect face = new(row.X + (row.W - width) * 0.5f, row.Y + (row.H - height) * 0.5f, width, height);
+
+		UiSegments.Draw(gui, face, clock, Color32.Lerp(Color.Style.Text.Default, colour, glow), Color.Style.Surface.Segment);
+		DrawChange(gui, face, ChangeText(view.TimeChangeMs), colour, eased);
+	}
+
+	/// <summary>
+	///     A count as digital digits, counted in the way the clock is: a "+1" or "-1" beside it slides into it, and the
+	///     digits light up white for just that moment. <paramref name="ending" /> stands behind the count: "/3".
+	/// </summary>
+	private void DrawCount(ImGui gui, ImRect rect, int before, int count, string ending, Color32 colour)
+	{
+		float counted = Progress(_medalAt, _medalSeconds);
+		float eased = UiMotion.Ease(counted);
+		float glow = count == before ? 0f : Mathf.Sin(counted * Mathf.PI);
+		string digits = Digits(Mathf.RoundToInt(Mathf.Lerp(before, count, eased))) + ending;
+		string change = CountChange(count - before);
+
+		float height = rect.H * _countHeight;
+		ImRect face = new(rect.X, rect.Y + (rect.H - height) * 0.5f, UiSegments.Width(digits, height), height);
+
+		UiSegments.Draw(
+			gui,
+			face,
+			digits,
+			Color32.Lerp(Tint(count, colour), Color.Style.Surface.White, glow),
+			Color.Style.Surface.Segment
+		);
+		DrawChange(gui, face, change, colour, eased);
+	}
+
+	/// <summary>The free skips left of all the hunt started with, behind a hairline: a stock, not something achieved.</summary>
+	private void DrawFreeSkips(ImGui gui, ImRect rect, LevelSummaryView view)
+	{
+		int left = view.FreeSkips.Value;
+		string all = $"/{Digits(view.AllFreeSkips)}";
+		Color32 colour = Color.Style.Skip.Free;
+		ImRect icon = Group(gui, rect, view.FreeSkipsBefore, left, all)
+			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
+
+		RunBarBand.Divider(gui, new ImRect(rect.X, rect.Y + rect.H * 0.15f, 1f, rect.H * 0.7f));
+		UiWidgets.Medal(gui, icon, _medals.FreeSkips(left), Tint(left, colour));
+		DrawCount(gui, number, view.FreeSkipsBefore, left, all, colour);
+	}
+
+	/// <summary>The level just played, dropping onto the stack from a little above its place as the screen fades in.</summary>
+	private void DrawLatest(ImGui gui, ImRect row, LevelRow level, float text)
+	{
+		float drop = UiMotion.Ease(Progress(0f, _dropSeconds));
+		ImRect dropped = new(row.X, row.Y + row.H * _dropHeight * (1f - drop), row.W, row.H);
+
+		DrawTile(gui, dropped, level, text);
+	}
+
+	/// <summary>The medal the level earned, its picture before its name in its color. None without one.</summary>
+	private void DrawMedal(ImGui gui, ImRect rect, LevelRow level, float size)
+	{
+		if (level.Medal == null)
+		{
+			Cell(gui, rect, "None", Color.Style.Text.Muted, size, 0f);
+			return;
+		}
+
+		HuntMedal earned = level.Medal.Value;
+		float side = Mathf.Min(rect.H * 0.5f, rect.W);
+		ImRect icon = new(rect.X, rect.Y + (rect.H - side) * 0.5f, side, side);
+		float gap = side * 0.3f;
+		ImRect name = new(icon.Right + gap, rect.Y, rect.W - side - gap, rect.H);
+
+		UiWidgets.Medal(gui, icon, _medals.Of(earned), MedalColours.Of(earned));
+		Cell(gui, name, RunSettings.NameOf(earned), MedalColours.Of(earned), size, 0f);
+	}
+
+	private void DrawMedalCount(ImGui gui, ImRect rect, Texture2D medal, int before, int count, Color32 colour)
+	{
+		ImRect icon = Group(gui, rect, before, count, "")
+			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
+
+		UiWidgets.Medal(gui, icon, medal, Tint(count, colour));
+		DrawCount(gui, number, before, count, "", colour);
 	}
 
 	private void DrawNext(ImGui gui, ImRect card, float text)
@@ -540,11 +758,56 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		Left(gui, "by " + _next.Author, Color.Style.Text.AuthorName, side.Row(0.9f), size * 0.9f);
 		side.Space(0.5f);
 
-		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.Goal), _next.TargetTime,
-			MedalColours.Of(_next.Goal), size);
+		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.Goal), _next.TargetTime, MedalColours.Of(_next.Goal), size);
 		DrawNextSkip(gui, side, size);
 		side.Space(1f);
 		Left(gui, _prepare, Color.Style.Status.Positive, side.Row(_statusSize), size * _statusSize);
+	}
+
+	/// <summary>The next level's free skip medal, if the hunt has one.</summary>
+	private void DrawNextSkip(ImGui gui, UiColumn side, float size)
+	{
+		if (!_next.HasSkipMedal)
+		{
+			return;
+		}
+
+		Stat(
+			gui,
+			side.Row(_valueRows),
+			RunSettings.NameOf(_next.SkipMedal),
+			_next.SkipTime,
+			MedalColours.Of(_next.SkipMedal),
+			size
+		);
+	}
+
+	/// <summary>The levels before the one just played, skipping those scrolled out of <paramref name="area" />.</summary>
+	private void DrawOlder(ImGui gui, UiColumn list, ImRect area, IReadOnlyList<LevelRow> levels, float text)
+	{
+		foreach (LevelRow level in levels.Skip(1))
+		{
+			ImRect row = list.Row(_tileRows);
+
+			list.Space(_tileGap);
+
+			if (row.Y > area.Top || row.Top < area.Y)
+			{
+				continue;
+			}
+
+			DrawTile(gui, row, level, text);
+		}
+	}
+
+	private void DrawPenaltyCount(ImGui gui, ImRect rect, LevelSummaryView view)
+	{
+		ImRect icon = Group(gui, rect, view.PenaltiesBefore, view.Penalties, "")
+			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
+		Color32 colour = Color.Style.Skip.Penalty;
+
+		UiIcons.Draw(gui, icon, UiIcon.Skull, Tint(view.Penalties, colour));
+		DrawCount(gui, number, view.PenaltiesBefore, view.Penalties, "", colour);
 	}
 
 	/// <summary>The recap has no picture, so a trophy stands in its place.</summary>
@@ -558,85 +821,20 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect picture = Picture(card);
 		float size = picture.H * _recapIcon;
 
-		UiIcons.Draw(gui, new ImRect(picture.Center.x - size * 0.5f, picture.Center.y - size * 0.5f, size, size),
-			UiIcon.Trophy, Color.Zeepkist.Medal.Gold);
+		UiIcons.Draw(
+			gui,
+			new ImRect(picture.Center.x - size * 0.5f, picture.Center.y - size * 0.5f, size, size),
+			UiIcon.Trophy,
+			Color.Zeepkist.Medal.Gold
+		);
 	}
 
-	/// <summary>The next level's free skip medal, if the hunt has one.</summary>
-	private void DrawNextSkip(ImGui gui, UiColumn side, float size)
+	/// <summary>The run so far: a stack of all its levels, the one just played laid on top.</summary>
+	private void DrawRun(ImGui gui, UiColumn body, LevelSummaryView view, float text)
 	{
-		if (!_next.HasSkipMedal)
-		{
-			return;
-		}
-
-		Stat(gui, side.Row(_valueRows), RunSettings.NameOf(_next.SkipMedal), _next.SkipTime, MedalColours.Of(_next.SkipMedal),
-			size);
-	}
-
-	/// <summary>The card's solid panel, and the level's whole picture across its top. Just the panel without one.</summary>
-	private static void DrawBackdrop(ImGui gui, ImRect card, string levelUid)
-	{
-		gui.Canvas.Rect(card, Color.Style.Surface.Panel, card.H * _cardRadius);
-		UiThumbnail.DrawCover(gui, Picture(card), LevelThumbnails.Get(levelUid), 0f);
-	}
-
-	/// <summary>Where the picture sits on a card: across its top, as wide as the card and in its own shape.</summary>
-	private static ImRect Picture(ImRect card)
-	{
-		float height = card.W / _pictureAspect;
-
-		return new ImRect(card.X, card.Top - height, card.W, height);
-	}
-
-	/// <summary>
-	///     An accent line under the picture, and under that the column for the card's lines, its title already in
-	///     it.
-	/// </summary>
-	private static UiColumn Card(ImGui gui, ImRect card, string title, Color32 accent, float text)
-	{
-		float padding = Padding(gui);
-		float line = text * _cardLine * _cardText;
-		ImRect picture = Picture(card);
-
-		gui.Canvas.Rect(new ImRect(card.X, picture.Y - padding * 0.4f, card.W, padding * 0.4f), accent);
-
-		UiColumn column = new(new ImRect(card.X + padding, card.Y + padding, card.W - padding * 2f,
-			picture.Y - card.Y - padding * 2f), line);
-
-		UiText.Draw(gui, title, accent, column.Row(1f), text * 0.8f, 0f);
-		column.Space(0.2f);
-
-		return column;
-	}
-
-	/// <summary>How wide each of the two cards is in a row of <paramref name="width" />, the arrow between them.</summary>
-	private static float CardWidth(float width)
-	{
-		return width * (1f - _arrowWidth) * 0.5f;
-	}
-
-	private static float Padding(ImGui gui)
-	{
-		return gui.Style.Layout.Spacing * 2f;
-	}
-
-	private static void DrawArrow(ImGui gui, ImRect rect)
-	{
-		float size = Mathf.Min(rect.W, rect.H) * 0.6f;
-		ImRect icon = new(rect.X + (rect.W - size) * 0.5f, rect.Y + (rect.H - size) * 0.5f, size, size);
-
-		UiIcons.Draw(gui, icon, UiIcon.Play, _ath);
-	}
-
-	private static void DrawDelta(ImGui gui, ImRect row, LevelSummaryView view, float size)
-	{
-		if (view.TargetDelta == null)
-		{
-			return;
-		}
-
-		Stat(gui, row, view.TargetDeltaLabel, view.TargetDelta, view.TargetDeltaColour, size);
+		UiText.Draw(gui, _runTitle, Color.Style.Text.Muted, body.Row(0.8f), text * 0.8f, 0f);
+		DrawColumnHeaders(gui, body.Row(0.8f), text);
+		DrawStack(gui, body, view.Levels, text);
 	}
 
 	/// <summary>
@@ -651,8 +849,14 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		ImRect medals = new(row.X + row.W * (1f - _medalsWidth) * 0.5f, row.Y, row.W * _medalsWidth, row.H);
 		int columns = 2 + (view.HasSkipMedal ? 1 : 0) + (view.FreeSkips != null ? 1 : 0);
 
-		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 0, columns), _medals.Of(view.Goal), view.AuthorMedalsBefore,
-			view.AuthorMedals, MedalColours.Of(view.Goal));
+		DrawMedalCount(
+			gui,
+			UiWidgets.Column(gui, medals, 0, columns),
+			_medals.Of(view.Goal),
+			view.AuthorMedalsBefore,
+			view.AuthorMedals,
+			MedalColours.Of(view.Goal)
+		);
 		DrawPenaltyCount(gui, UiWidgets.Column(gui, medals, view.HasSkipMedal ? 2 : 1, columns), view);
 
 		DrawTime(gui, body.Row(_scoreSize), view);
@@ -667,278 +871,14 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		DrawMedalCount(gui, UiWidgets.Column(gui, medals, 1, columns), _medals.Of(view.SkipMedal), view.GoldMedalsBefore,
-			view.GoldMedals, MedalColours.Of(view.SkipMedal));
-	}
-
-	/// <summary>The clock with this level's change, between what penalty skips cost the hunt and what time gains gave it.</summary>
-	private void DrawTime(ImGui gui, ImRect row, LevelSummaryView view)
-	{
-		DrawClock(gui, row, view);
-		DrawTimeLost(gui, row, view);
-		DrawTimeGained(gui, row, view);
-	}
-
-	/// <summary>
-	///     The time left as the run bar's digital display, in a neutral color. A penalty or a refund first stands
-	///     beside it, then slides into it while the clock counts to its new value, lit in the change's color for
-	///     just that moment.
-	/// </summary>
-	private void DrawClock(ImGui gui, ImRect row, LevelSummaryView view)
-	{
-		float counted = Progress(_changeAt, _changeSeconds);
-		float eased = UiMotion.Ease(counted);
-		float glow = view.TimeChangeMs == 0d ? 0f : Mathf.Sin(counted * Mathf.PI);
-		Color32 colour = view.TimeChangeMs < 0d ? Color.Style.Skip.Penalty : Color.Style.Status.Positive;
-
-		string clock = Clock(view.TimeLeftMs - view.TimeChangeMs * (1d - eased));
-		float height = row.H * _clockHeight;
-		float width = UiSegments.Width(clock, height);
-		ImRect face = new(row.X + (row.W - width) * 0.5f, row.Y + (row.H - height) * 0.5f, width, height);
-
-		UiSegments.Draw(gui, face, clock, Color32.Lerp(Color.Style.Text.Default, colour, glow),
-			Color.Style.Surface.Segment);
-		DrawChange(gui, face, ChangeText(view.TimeChangeMs), colour, eased);
-	}
-
-	/// <summary>What penalty skips cost the hunt so far, left of the clock. Only where a skip can cost time.</summary>
-	private void DrawTimeLost(ImGui gui, ImRect row, LevelSummaryView view)
-	{
-		if (view.TimeLostMs == null)
-		{
-			return;
-		}
-
-		ImRect tile = new(row.X, row.Center.y - row.H * _timeTileHeight * 0.5f, row.W * _timeTileWidth,
-			row.H * _timeTileHeight);
-		Color32 colour = Color.Style.Status.Bad;
-
-		DrawTimeTile(gui, tile, "Time lost", "-", view.TimeLostMs.Value, view.LostHereMs, colour,
-			square => UiWidgets.Medal(gui, square, _medals.Skull, colour));
-	}
-
-	/// <summary>What time gains put back on the clock so far, right of it. Only in a hunt with a time gain.</summary>
-	private void DrawTimeGained(ImGui gui, ImRect row, LevelSummaryView view)
-	{
-		if (view.TimeGainedMs == null)
-		{
-			return;
-		}
-
-		float width = row.W * _timeTileWidth;
-		ImRect tile = new(row.Right - width, row.Center.y - row.H * _timeTileHeight * 0.5f, width,
-			row.H * _timeTileHeight);
-		Color32 colour = Color.Style.Status.Positive;
-
-		DrawTimeTile(gui, tile, "Time gained", "+", view.TimeGainedMs.Value, view.GainedHereMs, colour,
-			square => UiIcons.Draw(gui, square, UiIcon.Hourglass, colour));
-	}
-
-	/// <summary>A total that counts this level's share in along with the clock, hopping while it does.</summary>
-	private void DrawTimeTile(ImGui gui, ImRect tile, string label, string sign, double total, double here, Color32 colour,
-		Action<ImRect> symbol)
-	{
-		float counted = Progress(_changeAt, _changeSeconds);
-		double shown = total - here * (1d - UiMotion.Ease(counted));
-		float hop = here == 0d ? 0f : Mathf.Sin(counted * Mathf.PI);
-
-		UiTile.Draw(gui, tile, label, sign + Total(shown), colour, symbol, hop);
-	}
-
-	private static string Total(double milliseconds)
-	{
-		TimeSpan time = TimeSpan.FromMilliseconds(milliseconds);
-
-		return time.ToString(time.TotalHours >= 1d ? @"h\:mm\:ss" : @"mm\:ss", CultureInfo.InvariantCulture);
-	}
-
-	/// <summary>"-5:00" or "+3:00"; null when the level did nothing to the clock.</summary>
-	private static string ChangeText(double change)
-	{
-		if (change == 0d)
-		{
-			return null;
-		}
-
-		return (change < 0d ? "-" : "+") + Clock(Math.Abs(change));
-	}
-
-	/// <summary>A change to the right of a count, sliding into it and fading as it is counted in.</summary>
-	private static void DrawChange(ImGui gui, ImRect face, string text, Color32 colour, float eased)
-	{
-		if (text == null || eased >= 1f)
-		{
-			return;
-		}
-
-		float height = face.H * _changeHeight;
-		float width = UiSegments.Width(text, height);
-		float x = Mathf.Lerp(face.Right + face.H * 0.4f, face.Center.x - width * 0.5f, eased);
-
-		UiSegments.Draw(gui, new ImRect(x, face.Y + (face.H - height) * 0.5f, width, height), text,
-			Faded(colour, 1f - eased), Faded(Color.Style.Surface.Segment, 1f - eased));
-	}
-
-	private static string Clock(double milliseconds)
-	{
-		return TimeFormatter.FormatDuration((int)Math.Max(0d, milliseconds));
-	}
-
-	private void DrawMedalCount(ImGui gui, ImRect rect, Texture2D medal, int before, int count, Color32 colour)
-	{
-		ImRect icon = Group(gui, rect, before, count, "")
-			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
-
-		UiWidgets.Medal(gui, icon, medal, Tint(count, colour));
-		DrawCount(gui, number, before, count, "", colour);
-	}
-
-	private void DrawPenaltyCount(ImGui gui, ImRect rect, LevelSummaryView view)
-	{
-		ImRect icon = Group(gui, rect, view.PenaltiesBefore, view.Penalties, "")
-			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
-		Color32 colour = Color.Style.Skip.Penalty;
-
-		UiIcons.Draw(gui, icon, UiIcon.Skull, Tint(view.Penalties, colour));
-		DrawCount(gui, number, view.PenaltiesBefore, view.Penalties, "", colour);
-	}
-
-	/// <summary>The free skips left of all the hunt started with, behind a hairline: a stock, not something achieved.</summary>
-	private void DrawFreeSkips(ImGui gui, ImRect rect, LevelSummaryView view)
-	{
-		int left = view.FreeSkips.Value;
-		string all = $"/{Digits(view.AllFreeSkips)}";
-		Color32 colour = Color.Style.Skip.Free;
-		ImRect icon = Group(gui, rect, view.FreeSkipsBefore, left, all)
-			.TakeLeft(IconSize(rect), gui.Style.Layout.InnerSpacing, out ImRect number);
-
-		RunBarBand.Divider(gui, new ImRect(rect.X, rect.Y + rect.H * 0.15f, 1f, rect.H * 0.7f));
-		UiWidgets.Medal(gui, icon, _medals.FreeSkips(left), Tint(left, colour));
-		DrawCount(gui, number, view.FreeSkipsBefore, left, all, colour);
-	}
-
-	/// <summary>
-	///     A count as digital digits, counted in the way the clock is: a "+1" or "-1" beside it slides into it, and the
-	///     digits light up white for just that moment. <paramref name="ending" /> stands behind the count: "/3".
-	/// </summary>
-	private void DrawCount(ImGui gui, ImRect rect, int before, int count, string ending, Color32 colour)
-	{
-		float counted = Progress(_medalAt, _medalSeconds);
-		float eased = UiMotion.Ease(counted);
-		float glow = count == before ? 0f : Mathf.Sin(counted * Mathf.PI);
-		string digits = Digits(Mathf.RoundToInt(Mathf.Lerp(before, count, eased))) + ending;
-		string change = CountChange(count - before);
-
-		float height = rect.H * _countHeight;
-		ImRect face = new(rect.X, rect.Y + (rect.H - height) * 0.5f, UiSegments.Width(digits, height), height);
-
-		UiSegments.Draw(gui, face, digits, Color32.Lerp(Tint(count, colour), Color.Style.Surface.White, glow),
-			Color.Style.Surface.Segment);
-		DrawChange(gui, face, change, colour, eased);
-	}
-
-	/// <summary>The thud, once, as the stamp lands.</summary>
-	private void Stamp(LevelSummaryView view)
-	{
-		if (_stamped || view.Verdict == null || Progress(_stampAt, _stampSeconds) < 1f)
-		{
-			return;
-		}
-
-		_stamped = true;
-		_sounds.Stamp();
-	}
-
-	/// <summary>The chime, once, as this level's medal is counted in. A penalty is no medal and does not ring.</summary>
-	private void Chime(LevelSummaryView view)
-	{
-		bool medal = view.AuthorMedals != view.AuthorMedalsBefore || view.GoldMedals != view.GoldMedalsBefore;
-
-		if (_chimed || !medal || Progress(_medalAt, _medalSeconds) <= 0f)
-		{
-			return;
-		}
-
-		_chimed = true;
-		_sounds.Chime();
-	}
-
-	/// <summary>The ticks, once, as this level's change is counted into the clock.</summary>
-	private void Tick(LevelSummaryView view)
-	{
-		if (_ticked || view.TimeChangeMs == 0d || Progress(_changeAt, _changeSeconds) <= 0f)
-		{
-			return;
-		}
-
-		_ticked = true;
-		_sounds.Tick();
-	}
-
-	/// <summary>How far a step that starts <paramref name="at" /> seconds into the summary is, from 0 to 1.</summary>
-	private float Progress(float at, float seconds)
-	{
-		return Mathf.Clamp01((Time.unscaledTime - _shownAt - at) / seconds);
-	}
-
-	/// <summary>"+1" or "-1"; null when the count stayed.</summary>
-	private static string CountChange(int change)
-	{
-		if (change == 0)
-		{
-			return null;
-		}
-
-		return (change < 0 ? "-" : "+") + Digits(Math.Abs(change));
-	}
-
-	private static string Digits(int count)
-	{
-		return count.ToString(CultureInfo.InvariantCulture);
-	}
-
-	/// <summary>
-	///     The icon and its number as one group in the middle of its column, so the counts sit under the
-	///     middle of the screen instead of each hanging off the left of its third.
-	/// </summary>
-	private static ImRect Group(ImGui gui, ImRect rect, int before, int count, string ending)
-	{
-		float number = UiSegments.Width(Digits(Mathf.Max(before, count)) + ending, rect.H * _countHeight);
-		float width = Mathf.Min(rect.W, IconSize(rect) + gui.Style.Layout.InnerSpacing + number + 2f);
-
-		return new ImRect(rect.X + (rect.W - width) * 0.5f, rect.Y, width, rect.H);
-	}
-
-	private static float IconSize(ImRect rect)
-	{
-		return Mathf.Min(rect.H, rect.W * 0.5f);
-	}
-
-	private static Color32 Tint(int count, Color32 colour)
-	{
-		return count == 0 ? Color.Style.Text.Muted : colour;
-	}
-
-	/// <summary>The run so far: a stack of all its levels, the one just played laid on top.</summary>
-	private void DrawRun(ImGui gui, UiColumn body, LevelSummaryView view, float text)
-	{
-		UiText.Draw(gui, _runTitle, Color.Style.Text.Muted, body.Row(0.8f), text * 0.8f, 0f);
-		DrawColumnHeaders(gui, body.Row(0.8f), text);
-		DrawStack(gui, body, view.Levels, text);
-	}
-
-	/// <summary>A heading over each column of the stack cards, where the cards put that column.</summary>
-	private static void DrawColumnHeaders(ImGui gui, ImRect row, float text)
-	{
-		float picture = text * _lineHeight * _tileRows * _pictureAspect;
-		float gap = gui.Style.Layout.Spacing * 1.5f;
-		ImRect info = new(row.X + picture + gap, row.Y, row.W - picture - gap * 2f, row.H);
-
-		for (int i = 0; i < _columnHeaders.Length; i++)
-		{
-			Cell(gui, UiWidgets.Cell(info, _weights, i), _columnHeaders[i], Color.Style.Text.Muted, text * 0.75f,
-				i >= 3 ? 1f : 0f);
-		}
+		DrawMedalCount(
+			gui,
+			UiWidgets.Column(gui, medals, 1, columns),
+			_medals.Of(view.SkipMedal),
+			view.GoldMedalsBefore,
+			view.GoldMedals,
+			MedalColours.Of(view.SkipMedal)
+		);
 	}
 
 	/// <summary>
@@ -978,41 +918,90 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 		}
 	}
 
-	private static void DrawScrollHint(ImGui gui, ImRect screen, bool scrolls)
+	/// <summary>
+	///     A stamp on the lower part of the level's picture with how it ended. It lands once the screen has faded in,
+	///     shrinking into place like one pressed onto paper. A broken level's picture is dimmed under it, its time came
+	///     back, and over the stamp stands why it was written off.
+	/// </summary>
+	private void DrawStamp(ImGui gui, ImRect card, LevelSummaryView view, float text, float press)
 	{
-		if (!scrolls)
+		if (view.Verdict == null)
 		{
 			return;
 		}
 
-		ButtonHints.DrawScroll(gui, screen);
-	}
-
-	/// <summary>The levels before the one just played, skipping those scrolled out of <paramref name="area" />.</summary>
-	private void DrawOlder(ImGui gui, UiColumn list, ImRect area, IReadOnlyList<LevelRow> levels, float text)
-	{
-		foreach (LevelRow level in levels.Skip(1))
+		if (view.Status == LevelStatus.Broken)
 		{
-			ImRect row = list.Row(_tileRows);
-
-			list.Space(_tileGap);
-
-			if (row.Y > area.Top || row.Top < area.Y)
-			{
-				continue;
-			}
-
-			DrawTile(gui, row, level, text);
+			gui.Canvas.Rect(Picture(card), Color.Style.Surface.Shade, card.H * _cardRadius);
 		}
+
+		if (press <= 0f)
+		{
+			return;
+		}
+
+		float size = text * _stampSize * Mathf.Lerp(_stampGrow, 1f, press);
+		float height = size * 1.8f;
+		float icon = height * 0.6f;
+		float width = icon + UiText.Width(gui, view.Verdict, size) + height;
+		ImRect picture = Picture(card);
+		Vector2 centre = new(picture.Center.x, picture.Y + picture.H * 0.25f);
+		ImRect pill = new(centre.x - width * 0.5f, centre.y - height * 0.5f, width, height);
+
+		gui.Canvas.Rect(pill, Faded(StampColour(view), press), height * 0.5f);
+		DrawStampIcon(gui, new ImRect(pill.X + height * 0.4f, pill.Y + (height - icon) * 0.5f, icon, icon), view, press);
+		UiText.Draw(
+			gui,
+			view.Verdict,
+			Faded(Color.Style.Surface.White, press),
+			new ImRect(pill.X + height * 0.4f + icon, pill.Y, width - height * 0.4f - icon, height),
+			size,
+			0.5f
+		);
+
+		if (view.Status != LevelStatus.Broken)
+		{
+			return;
+		}
+
+		UiText.Centre(
+			gui,
+			_refunded,
+			Faded(Color.Style.Text.Strong, press),
+			new ImRect(pill.X - width, pill.Y - height, width * 3f, height),
+			text * _stampNote
+		);
+
+		if (view.BrokenReason == null)
+		{
+			return;
+		}
+
+		ImRect above = new(picture.X, pill.Top, picture.W, height);
+
+		UiText.Centre(
+			gui,
+			view.BrokenReason,
+			Faded(Color.Style.Text.Strong, press),
+			above,
+			UiText.Fit(gui, view.BrokenReason, text * _stampNote, above.W * 0.95f)
+		);
 	}
 
-	/// <summary>The level just played, dropping onto the stack from a little above its place as the screen fades in.</summary>
-	private void DrawLatest(ImGui gui, ImRect row, LevelRow level, float text)
+	/// <summary>The medal a level was won or skipped with, else a symbol for how it ended.</summary>
+	private void DrawStampIcon(ImGui gui, ImRect rect, LevelSummaryView view, float press)
 	{
-		float drop = UiMotion.Ease(Progress(0f, _dropSeconds));
-		ImRect dropped = new(row.X, row.Y + row.H * _dropHeight * (1f - drop), row.W, row.H);
+		switch (view.Status)
+		{
+			case LevelStatus.Target:
+				UiWidgets.Medal(gui, rect, _medals.Of(view.Goal), Faded(Color.Style.Surface.White, press));
+				return;
+			case LevelStatus.Second:
+				UiWidgets.Medal(gui, rect, _medals.Of(view.SkipMedal), Faded(Color.Style.Surface.White, press));
+				return;
+		}
 
-		DrawTile(gui, dropped, level, text);
+		UiIcons.Draw(gui, rect, StampIcon(view.Status), Faded(Color.Style.Surface.White, press));
 	}
 
 	/// <summary>
@@ -1034,61 +1023,167 @@ public class LevelSummaryOverlay : IZeepGUIDrawer
 
 		UiThumbnail.Draw(gui, picture, level.Uid, radius);
 		Cell(gui, new ImRect(names.X, names.Y + half, names.W, half), level.Name, Color.Style.Text.LevelName, size, 0f);
-		Cell(gui, new ImRect(names.X, names.Y, names.W, half), "by " + level.Author, Color.Style.Text.AuthorName,
-			size * 0.85f, 0f);
+		Cell(
+			gui,
+			new ImRect(names.X, names.Y, names.W, half),
+			"by " + level.Author,
+			Color.Style.Text.AuthorName,
+			size * 0.85f,
+			0f
+		);
 		Cell(gui, UiWidgets.Cell(info, _weights, 1), level.Status, level.StatusColour, size, 0f);
 		DrawMedal(gui, UiWidgets.Cell(info, _weights, 2), level, size);
 		Cell(gui, UiWidgets.Cell(info, _weights, 3), level.Attempts, Color.Style.Text.Default, size, 1f);
 		Cell(gui, UiWidgets.Cell(info, _weights, 4), level.Duration, Color.Style.Text.Muted, size, 1f);
 	}
 
-	/// <summary>The medal the level earned, its picture before its name in its color. None without one.</summary>
-	private void DrawMedal(ImGui gui, ImRect rect, LevelRow level, float size)
+	/// <summary>The clock with this level's change, between what penalty skips cost the hunt and what time gains gave it.</summary>
+	private void DrawTime(ImGui gui, ImRect row, LevelSummaryView view)
 	{
-		if (level.Medal == null)
-		{
-			Cell(gui, rect, "None", Color.Style.Text.Muted, size, 0f);
-			return;
-		}
-
-		HuntMedal earned = level.Medal.Value;
-		float side = Mathf.Min(rect.H * 0.5f, rect.W);
-		ImRect icon = new(rect.X, rect.Y + (rect.H - side) * 0.5f, side, side);
-		float gap = side * 0.3f;
-		ImRect name = new(icon.Right + gap, rect.Y, rect.W - side - gap, rect.H);
-
-		UiWidgets.Medal(gui, icon, _medals.Of(earned), MedalColours.Of(earned));
-		Cell(gui, name, RunSettings.NameOf(earned), MedalColours.Of(earned), size, 0f);
+		DrawClock(gui, row, view);
+		DrawTimeLost(gui, row, view);
+		DrawTimeGained(gui, row, view);
 	}
 
-	private static void Cell(ImGui gui, ImRect rect, string value, Color32 colour, float size, float alignX)
+	/// <summary>What time gains put back on the clock so far, right of it. Only in a hunt with a time gain.</summary>
+	private void DrawTimeGained(ImGui gui, ImRect row, LevelSummaryView view)
 	{
-		gui.Canvas.PushClipRect(rect);
-
-		try
-		{
-			gui.Canvas.Text(value.AsSpan(), colour, rect, UiText.Fit(gui, value, size, rect.W), alignX);
-		}
-		finally
-		{
-			gui.Canvas.PopClipRect();
-		}
-	}
-
-	/// <summary>A small gray label on the left, its value bigger on the right.</summary>
-	private static void Stat(ImGui gui, ImRect row, string label, string value, Color32 colour, float size)
-	{
-		gui.Canvas.Text(label.AsSpan(), Color.Style.Text.Muted, row, size * _labelSize, 0f);
-		gui.Canvas.Text(value.AsSpan(), colour, row, size * _valueSize, 1f);
-	}
-
-	private static void Left(ImGui gui, string value, Color32 colour, ImRect row, float size)
-	{
-		if (string.IsNullOrEmpty(value))
+		if (view.TimeGainedMs == null)
 		{
 			return;
 		}
 
-		gui.Canvas.Text(value.AsSpan(), colour, row, UiText.Fit(gui, value, size, row.W), 0f);
+		float width = row.W * _timeTileWidth;
+		ImRect tile = new(row.Right - width, row.Center.y - row.H * _timeTileHeight * 0.5f, width, row.H * _timeTileHeight);
+		Color32 colour = Color.Style.Status.Positive;
+
+		DrawTimeTile(
+			gui,
+			tile,
+			"Time gained",
+			"+",
+			view.TimeGainedMs.Value,
+			view.GainedHereMs,
+			colour,
+			square => UiIcons.Draw(gui, square, UiIcon.Hourglass, colour)
+		);
+	}
+
+	/// <summary>What penalty skips cost the hunt so far, left of the clock. Only where a skip can cost time.</summary>
+	private void DrawTimeLost(ImGui gui, ImRect row, LevelSummaryView view)
+	{
+		if (view.TimeLostMs == null)
+		{
+			return;
+		}
+
+		ImRect tile = new(row.X, row.Center.y - row.H * _timeTileHeight * 0.5f, row.W * _timeTileWidth, row.H * _timeTileHeight);
+		Color32 colour = Color.Style.Status.Bad;
+
+		DrawTimeTile(
+			gui,
+			tile,
+			"Time lost",
+			"-",
+			view.TimeLostMs.Value,
+			view.LostHereMs,
+			colour,
+			square => UiWidgets.Medal(gui, square, _medals.Skull, colour)
+		);
+	}
+
+	/// <summary>A total that counts this level's share in along with the clock, hopping while it does.</summary>
+	private void DrawTimeTile(
+		ImGui gui,
+		ImRect tile,
+		string label,
+		string sign,
+		double total,
+		double here,
+		Color32 colour,
+		Action<ImRect> symbol
+	)
+	{
+		float counted = Progress(_changeAt, _changeSeconds);
+		double shown = total - here * (1d - UiMotion.Ease(counted));
+		float hop = here == 0d ? 0f : Mathf.Sin(counted * Mathf.PI);
+
+		UiTile.Draw(gui, tile, label, sign + Total(shown), colour, symbol, hop);
+	}
+
+	private void Paint(ImGui gui, LevelSummaryView view)
+	{
+		ImRect screen = UiScreen.Full(gui);
+		float text = gui.Style.Layout.TextSize;
+
+		_next ??= _run.Next();
+
+		gui.Canvas.Rect(screen, Color.Style.Surface.Shade);
+
+		if (view.Lobby != null)
+		{
+			_lobby.Draw(
+				gui,
+				view,
+				_next,
+				Time.unscaledTime - _shownAt,
+				(picture, size) => DrawStamp(gui, picture, view, size, UiMotion.Ease(Progress(_stampAt, _stampSeconds))),
+				row => DrawTime(gui, row, view)
+			);
+			Stamp(view);
+			Tick(view);
+			return;
+		}
+
+		UiColumn body = new(UiScreen.Column(screen), text * _lineHeight);
+
+		body.Space(_topSpace);
+		UiText.Centre(gui, _spacedTitle, Color.Zeepkist.Medal.AuthorText, body.Row(_titleSize), text * _titleSize);
+		body.Space(_titleGap);
+
+		float cardText = text * _cardTextScale;
+		float width = body.Width * _cardScale;
+		ImRect row = body.Row(CardHeight(gui, cardText, CardWidth(width)) / (text * _lineHeight));
+		ImRect cards = new(row.Center.x - width * 0.5f, row.Y, width, row.H);
+
+		DrawCards(gui, cards, view, cardText);
+		Stamp(view);
+		Chime(view);
+		Tick(view);
+		body.Space(0.3f);
+		DrawGamemode(gui, body, view, text);
+		DrawScore(gui, body, view);
+		body.Space(0.3f);
+		DrawRun(gui, body, view, text);
+	}
+
+	/// <summary>How far a step that starts <paramref name="at" /> seconds into the summary is, from 0 to 1.</summary>
+	private float Progress(float at, float seconds)
+	{
+		return Mathf.Clamp01((Time.unscaledTime - _shownAt - at) / seconds);
+	}
+
+	/// <summary>The thud, once, as the stamp lands.</summary>
+	private void Stamp(LevelSummaryView view)
+	{
+		if (_stamped || view.Verdict == null || Progress(_stampAt, _stampSeconds) < 1f)
+		{
+			return;
+		}
+
+		_stamped = true;
+		_sounds.Stamp();
+	}
+
+	/// <summary>The ticks, once, as this level's change is counted into the clock.</summary>
+	private void Tick(LevelSummaryView view)
+	{
+		if (_ticked || view.TimeChangeMs == 0d || Progress(_changeAt, _changeSeconds) <= 0f)
+		{
+			return;
+		}
+
+		_ticked = true;
+		_sounds.Tick();
 	}
 }

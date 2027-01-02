@@ -64,25 +64,6 @@ public class DevOverlay : IZeepGUIDrawer
 		}
 	}
 
-	private void DrawWindow(ImGui gui, ImRect rect, List<string> lines, Color32 back)
-	{
-		bool open = true;
-
-		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOver, rect, _windowFlags))
-		{
-			return;
-		}
-
-		try
-		{
-			DrawLines(gui, rect, lines, back);
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
-	}
-
 	private static void DrawLines(ImGui gui, ImRect rect, List<string> lines, Color32 back)
 	{
 		float size = gui.Style.Layout.TextSize * _textSize;
@@ -106,7 +87,7 @@ public class DevOverlay : IZeepGUIDrawer
 		[
 			$"{fps:0} FPS - frame {cost.FrameMs:0.0} ms - ATH {cost.DrawMs:0.00} ms - {cost.CollectionsPerSecond} GC/s",
 			$"Heaviest: {heaviest.Name} {heaviest.AverageMs:0.00} ms, peak {heaviest.PeakMs:0.00} ms",
-			Developer.FreshProfile ? "Profile: fresh, the dev-profile files" : "Profile: your own"
+			Developer.FreshProfile ? "Profile: fresh, the dev-profile files" : "Profile: your own",
 		];
 
 		lines.AddRange(RunLines(Plugin.Instance.Services.RunOverlay.ActiveRun?.Ctx));
@@ -126,9 +107,28 @@ public class DevOverlay : IZeepGUIDrawer
 		return
 		[
 			$"Level {ctx.Levels.Count} - {level?.LevelUid ?? "-"} - {level?.Status.ToString() ?? "-"}",
-			$"Clock {ctx.GetClockTime().TotalSeconds:0} s - free skips {ctx.AvaiableFreeSkips} - paused {ctx.IsPaused}"
-			+ $" - over {ctx.IsOver}",
-			ctx.Cheated ? "Cheated: stays out of the real history" : "No cheats"
+			$"Clock {ctx.GetClockTime().TotalSeconds:0} s - free skips {ctx.AvaiableFreeSkips} - paused {ctx.IsPaused}" +
+			$" - over {ctx.IsOver}",
+			ctx.Cheated ? "Cheated: stays out of the real history" : "No cheats",
 		];
+	}
+
+	private void DrawWindow(ImGui gui, ImRect rect, List<string> lines, Color32 back)
+	{
+		bool open = true;
+
+		if (!gui.BeginWindow(_windowTitle, ref open, ref _mouseOver, rect, _windowFlags))
+		{
+			return;
+		}
+
+		try
+		{
+			DrawLines(gui, rect, lines, back);
+		}
+		finally
+		{
+			gui.EndWindow();
+		}
 	}
 }

@@ -50,6 +50,53 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		_cts = null;
 	}
 
+	private async Task<OnlineZeeplevel> DrawFirstLevel(CancellationToken stopped)
+	{
+		for (int attempt = 0; attempt < _playlistAttempts; attempt++)
+		{
+			OnlineZeeplevel level = await TryStartPlaylist(stopped);
+
+			if (level != null)
+			{
+				return level;
+			}
+		}
+
+		return null;
+	}
+
+	/// <summary>
+	///     The levels a resumed run is done with, empty for a new one. A level the server cannot play is left
+	///     out. So is <paramref name="first" />, or the skip to it would land on its older entry.
+	/// </summary>
+	private List<OnlineZeeplevel> PlayedBefore(OnlineZeeplevel first)
+	{
+		return AthController.Ctx.Levels
+			.Where(level => AdventureLevels.IsPlayable(level.LevelUid, level.WorkshopId) && level.LevelUid != first.UID)
+			.Select(level => level.ToOnlineZeepLevel())
+			.ToList();
+	}
+
+	/// <summary>A resumed run goes on where it stopped: one playlist entry for each level it is done with.</summary>
+	private async Task PushFixedPlaylist(CancellationToken stopped)
+	{
+		List<OnlineZeeplevel> levels = await RandomLevels.Playable(AthController.Ctx.Settings.Playlist);
+		stopped.ThrowIfCancellationRequested();
+		AthController.Ctx.Settings.Playlist = levels;
+		int first = AthController.Ctx.Levels.Count;
+
+		if (first >= levels.Count)
+		{
+			FrogNotification.Error("The playlist has no level the server can play - pick another one");
+			phase.Fail();
+			return;
+		}
+
+		await PlaylistService.StartPlaylist(levels);
+		stopped.ThrowIfCancellationRequested();
+		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, levels[first], first));
+	}
+
 	private async Task PushPlaylist(CancellationToken stopped)
 	{
 		ZeepkistNetwork.CurrentLobby.RoundTime = PlaylistService.DayLongRoundSeconds;
@@ -89,52 +136,6 @@ public class StateAthWaitingForPlaylist(AthStartingController phase) : AthState(
 		await PlaylistService.StartPlaylist(levels);
 		stopped.ThrowIfCancellationRequested();
 		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, level, index));
-	}
-
-	/// <summary>
-	///     The levels a resumed run is done with, empty for a new one. A level the server cannot play is left
-	///     out. So is <paramref name="first" />, or the skip to it would land on its older entry.
-	/// </summary>
-	private List<OnlineZeeplevel> PlayedBefore(OnlineZeeplevel first)
-	{
-		return AthController.Ctx.Levels
-			.Where(level => AdventureLevels.IsPlayable(level.LevelUid, level.WorkshopId) && level.LevelUid != first.UID)
-			.Select(level => level.ToOnlineZeepLevel()).ToList();
-	}
-
-	/// <summary>A resumed run goes on where it stopped: one playlist entry for each level it is done with.</summary>
-	private async Task PushFixedPlaylist(CancellationToken stopped)
-	{
-		List<OnlineZeeplevel> levels = await RandomLevels.Playable(AthController.Ctx.Settings.Playlist);
-		stopped.ThrowIfCancellationRequested();
-		AthController.Ctx.Settings.Playlist = levels;
-		int first = AthController.Ctx.Levels.Count;
-
-		if (first >= levels.Count)
-		{
-			FrogNotification.Error("The playlist has no level the server can play - pick another one");
-			phase.Fail();
-			return;
-		}
-
-		await PlaylistService.StartPlaylist(levels);
-		stopped.ThrowIfCancellationRequested();
-		Controller.TransitionTo(new StateAthWaitingForFirstLevel(phase, levels[first], first));
-	}
-
-	private async Task<OnlineZeeplevel> DrawFirstLevel(CancellationToken stopped)
-	{
-		for (int attempt = 0; attempt < _playlistAttempts; attempt++)
-		{
-			OnlineZeeplevel level = await TryStartPlaylist(stopped);
-
-			if (level != null)
-			{
-				return level;
-			}
-		}
-
-		return null;
 	}
 
 	private async Task<OnlineZeeplevel> TryStartPlaylist(CancellationToken stopped)

@@ -11,6 +11,9 @@ public abstract class StateMachineBase
 {
 	private bool _stopped;
 
+	/// <summary>The machine has nothing left to do. Whoever started it decides what comes next.</summary>
+	public event Action StateMachineFinished;
+
 	public StateBase CurrentState { get; private set; }
 
 	/// <summary>
@@ -24,13 +27,45 @@ public abstract class StateMachineBase
 
 	public abstract StateBase FinalState { get; }
 
-	/// <summary>The machine has nothing left to do. Whoever started it decides what comes next.</summary>
-	public event Action StateMachineFinished;
-
 	public void Init()
 	{
 		Logger.LogDebug($"StateMachine: Initializing with initial state {InitialState.GetType().Name}");
 		TransitionTo(InitialState);
+	}
+
+	public void InvokeFinish()
+	{
+		StateMachineFinished?.Invoke();
+	}
+
+	public void StopGracefully()
+	{
+		try
+		{
+			Logger.LogDebug(
+				$"StateMachine: Disposing. Current state: {(CurrentState == null ? "null" : CurrentState.GetType().Name)}"
+			);
+
+			if (CurrentState == null)
+			{
+				Logger.LogDebug("StateMachine: No current state to exit during disposal");
+				return;
+			}
+
+			TransitionToFinalState();
+
+			Logger.LogDebug($"StateMachine: Exiting current state {CurrentState.GetType().Name} during disposal");
+			CurrentState.Exit();
+		}
+		catch (Exception ex)
+		{
+			Logger.LogError(ex, "StateMachine.StopGracefully");
+		}
+		finally
+		{
+			_stopped = true;
+			Logger.LogDebug("StateMachine: Disposal complete");
+		}
 	}
 
 	public void TransitionTo(StateBase nextState)
@@ -48,12 +83,14 @@ public abstract class StateMachineBase
 		}
 
 		Logger.LogDebug(
-			$"StateMachine: Transitioning from {(CurrentState == null ? "null" : CurrentState.GetType().Name)} to {nextState.GetType().Name}");
+			$"StateMachine: Transitioning from {(CurrentState == null ? "null" : CurrentState.GetType().Name)} to {nextState.GetType().Name}"
+		);
 
 		if (CurrentState != null)
 		{
 			Logger.LogDebug(
-				$"StateMachine: Disposing sub-state machine of {CurrentState.GetType().Name} -> {CurrentState.SubStateMachine?.GetType().Name}[{CurrentState.SubStateMachine?.CurrentState?.GetType().Name}]");
+				$"StateMachine: Disposing sub-state machine of {CurrentState.GetType().Name} -> {CurrentState.SubStateMachine?.GetType().Name}[{CurrentState.SubStateMachine?.CurrentState?.GetType().Name}]"
+			);
 			CurrentState.SubStateMachine?.StopGracefully();
 
 			Logger.LogDebug($"StateMachine: Exiting state {CurrentState.GetType().Name}");
@@ -85,54 +122,6 @@ public abstract class StateMachineBase
 		CurrentState.SubStateMachine?.Update();
 	}
 
-	public void StopGracefully()
-	{
-		try
-		{
-			Logger.LogDebug(
-				$"StateMachine: Disposing. Current state: {(CurrentState == null ? "null" : CurrentState.GetType().Name)}");
-
-			if (CurrentState == null)
-			{
-				Logger.LogDebug("StateMachine: No current state to exit during disposal");
-				return;
-			}
-
-			TransitionToFinalState();
-
-			Logger.LogDebug($"StateMachine: Exiting current state {CurrentState.GetType().Name} during disposal");
-			CurrentState.Exit();
-		}
-		catch (Exception ex)
-		{
-			Logger.LogError(ex, "StateMachine.StopGracefully");
-		}
-		finally
-		{
-			_stopped = true;
-			Logger.LogDebug("StateMachine: Disposal complete");
-		}
-	}
-
-	public void InvokeFinish()
-	{
-		StateMachineFinished?.Invoke();
-	}
-
-	private void TransitionToFinalState()
-	{
-		if (CurrentState == FinalState)
-		{
-			Logger.LogDebug(
-				$"StateMachine: Already in final state ({FinalState.GetType().Name}), skipping transition");
-
-			return;
-		}
-
-		Logger.LogDebug($"StateMachine: Transitioning to final state {FinalState.GetType().Name} during disposal");
-		TransitionTo(FinalState);
-	}
-
 	private static StateBase Leaf(StateBase state)
 	{
 		StateBase sub = state?.SubStateMachine?.CurrentState;
@@ -143,5 +132,18 @@ public abstract class StateMachineBase
 		}
 
 		return Leaf(sub);
+	}
+
+	private void TransitionToFinalState()
+	{
+		if (CurrentState == FinalState)
+		{
+			Logger.LogDebug($"StateMachine: Already in final state ({FinalState.GetType().Name}), skipping transition");
+
+			return;
+		}
+
+		Logger.LogDebug($"StateMachine: Transitioning to final state {FinalState.GetType().Name} during disposal");
+		TransitionTo(FinalState);
 	}
 }

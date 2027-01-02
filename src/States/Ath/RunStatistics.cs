@@ -33,7 +33,9 @@ public class RunStatistics
 
 	/// <summary>A Yahtzee's best medals, one level each, in any order.</summary>
 	private static readonly IReadOnlyList<HuntMedal?> _yahtzee =
-		[HuntMedal.WorldRecord, HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold];
+	[
+		HuntMedal.WorldRecord, HuntMedal.Apex, HuntMedal.Expert, HuntMedal.Author, HuntMedal.Gold,
+	];
 
 	private readonly IReadOnlyList<Level> _levels;
 
@@ -117,27 +119,39 @@ public class RunStatistics
 
 	public Level BiggestTimeSink =>
 		_levels.Where(level => !level.LevelBroken && level.GetPlayDuration().TotalMinutes >= TimeSinkThresholdInMinutes)
-			.OrderByDescending(level => level.GetPlayDuration()).FirstOrDefault();
+			.OrderByDescending(level => level.GetPlayDuration())
+			.FirstOrDefault();
 
-	public Level EasiestBeatenLevel => _levels.Where(level => level.TargetBeaten).OrderBy(level => level.Attempt)
-		.ThenBy(level => level.GetPlayDuration()).FirstOrDefault();
+	public Level EasiestBeatenLevel =>
+		_levels.Where(level => level.TargetBeaten)
+			.OrderBy(level => level.Attempt)
+			.ThenBy(level => level.GetPlayDuration())
+			.FirstOrDefault();
 
 	public (string Author, List<Level> Levels) MostBeatenAuthor =>
-		_levels.Where(level => level.TargetBeaten).GroupBy(level => level.Author)
-			.Where(group => group.Count() >= FanClubLevels).OrderByDescending(group => group.Count())
-			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
+		_levels.Where(level => level.TargetBeaten)
+			.GroupBy(level => level.Author)
+			.Where(group => group.Count() >= FanClubLevels)
+			.OrderByDescending(group => group.Count())
+			.Select(group => (Author: group.Key, Levels: group.ToList()))
+			.FirstOrDefault();
 
 	/// <summary>The mapper whose levels came up most often, beaten, broken or skipped.</summary>
 	public (string Author, List<Level> Levels) HauntingAuthor =>
-		_levels.GroupBy(level => level.Author).Where(group => group.Count() >= HauntingAuthorMinimumLevels)
+		_levels.GroupBy(level => level.Author)
+			.Where(group => group.Count() >= HauntingAuthorMinimumLevels)
 			.OrderByDescending(group => group.Count())
-			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
+			.Select(group => (Author: group.Key, Levels: group.ToList()))
+			.FirstOrDefault();
 
 	/// <summary>The mapper whose levels got away most often, not taken at least twice.</summary>
 	public (string Author, List<Level> Levels) MostMissedAuthor =>
-		_levels.Where(level => !level.TargetBeaten && !level.LevelBroken).GroupBy(level => level.Author)
-			.Where(group => group.Count() >= HauntingAuthorMinimumLevels).OrderByDescending(group => group.Count())
-			.Select(group => (Author: group.Key, Levels: group.ToList())).FirstOrDefault();
+		_levels.Where(level => !level.TargetBeaten && !level.LevelBroken)
+			.GroupBy(level => level.Author)
+			.Where(group => group.Count() >= HauntingAuthorMinimumLevels)
+			.OrderByDescending(group => group.Count())
+			.Select(group => (Author: group.Key, Levels: group.ToList()))
+			.FirstOrDefault();
 
 	public int TotalCrashes => _levels.Sum(level => level.Crashes);
 
@@ -150,20 +164,22 @@ public class RunStatistics
 	public Level BiggestAuthorMargin => TimedWins().OrderByDescending(TargetMargin).FirstOrDefault();
 
 	/// <summary>The author time that took the least of the hour, from arriving on the level to taking it.</summary>
-	public Level FastestAuthorTime =>
-		BeatenLevels().OrderBy(level => level.GetPlayDuration()).FirstOrDefault();
+	public Level FastestAuthorTime => BeatenLevels().OrderBy(level => level.GetPlayDuration()).FirstOrDefault();
 
 	/// <summary>The target taken after the most attempts.</summary>
 	public Level HardestTaken => BeatenLevels().OrderByDescending(level => level.Attempt).FirstOrDefault();
 
 	/// <summary>The level that got away after the most attempts.</summary>
-	public Level MostAttemptsMissed => _levels.Where(level => !level.TargetBeaten && !level.LevelBroken)
-		.OrderByDescending(level => level.Attempt).FirstOrDefault();
+	public Level MostAttemptsMissed =>
+		_levels.Where(level => !level.TargetBeaten && !level.LevelBroken)
+			.OrderByDescending(level => level.Attempt)
+			.FirstOrDefault();
 
 	/// <summary>The finished level that missed the target by the least.</summary>
-	public Level ClosestMiss => _levels
-		.Where(level => !level.TargetBeaten && !level.LevelBroken && level.PersonalBestTime >= 0)
-		.OrderBy(level => level.PersonalBestTime - level.TargetTime).FirstOrDefault();
+	public Level ClosestMiss =>
+		_levels.Where(level => !level.TargetBeaten && !level.LevelBroken && level.PersonalBestTime >= 0)
+			.OrderBy(level => level.PersonalBestTime - level.TargetTime)
+			.FirstOrDefault();
 
 	/// <summary>The most targets taken in a row, in the order the levels were played.</summary>
 	public List<Level> LongestAuthorStreak
@@ -187,23 +203,25 @@ public class RunStatistics
 	///     Every target the hunt took, as long as it skipped no level - a broken one aside. The level the hunt ended
 	///     on, neither taken nor skipped, does not spoil it. Empty once a skip did.
 	/// </summary>
-	public List<Level> FlawlessLevels =>
-		_levels.Any(level => level.Skipped && !level.LevelBroken) ? [] : BeatenLevels();
+	public List<Level> FlawlessLevels => _levels.Any(level => level.Skipped && !level.LevelBroken) ? [] : BeatenLevels();
 
 	/// <summary>The fastest any checkpoint was driven through on the level's reference run, and on which level.</summary>
 	public (Level Level, double Speed) TopSpeed =>
 		_levels.Select(level => (Level: level, Speed: FastestCheckpoint(level)))
-			.OrderByDescending(entry => entry.Speed).FirstOrDefault();
+			.OrderByDescending(entry => entry.Speed)
+			.FirstOrDefault();
 
 	/// <summary>The levels whose world record, someone else's, the best run beat.</summary>
-	public List<Level> WorldRecordLevels => KnownLevels()
-		.Where(level => !level.Board.HeldByYou && level.BestBeats(level.Board.WorldRecordTime)).ToList();
+	public List<Level> WorldRecordLevels =>
+		KnownLevels().Where(level => !level.Board.HeldByYou && level.BestBeats(level.Board.WorldRecordTime)).ToList();
 
 	/// <summary>The player whose world records the run took most of, four at least.</summary>
 	public (string Holder, List<Level> Levels) MostRobbedHolder =>
 		WorldRecordLevels.GroupBy(level => level.Board.WorldRecordHolderId)
-			.Where(group => group.Count() >= BountyRecords).OrderByDescending(group => group.Count())
-			.Select(group => (Holder: group.First().Board.WorldRecordHolder, Levels: group.ToList())).FirstOrDefault();
+			.Where(group => group.Count() >= BountyRecords)
+			.OrderByDescending(group => group.Count())
+			.Select(group => (Holder: group.First().Board.WorldRecordHolder, Levels: group.ToList()))
+			.FirstOrDefault();
 
 	/// <summary>The first Yahtzee of the run, broken levels left out, or none.</summary>
 	public List<Level> YahtzeeLevels
@@ -213,9 +231,11 @@ public class RunStatistics
 			List<Level> played = _levels.Where(level => !level.LevelBroken).ToList();
 			int starts = Math.Max(0, played.Count - _yahtzee.Count + 1);
 
-			return Enumerable.Range(0, starts).Select(start => played.GetRange(start, _yahtzee.Count))
-				.FirstOrDefault(row => row.Select(level => level.BestMedal()).OrderBy(medal => medal)
-					.SequenceEqual(_yahtzee.OrderBy(medal => medal))) ?? [];
+			return Enumerable.Range(0, starts)
+				.Select(start => played.GetRange(start, _yahtzee.Count))
+				.FirstOrDefault(row =>
+					row.Select(level => level.BestMedal()).OrderBy(medal => medal).SequenceEqual(_yahtzee.OrderBy(medal => medal))
+				) ?? [];
 		}
 	}
 
@@ -225,7 +245,8 @@ public class RunStatistics
 		get
 		{
 			List<Level> levels = WorldRecordLevels.GroupBy(level => level.Board.WorldRecordHolderId)
-				.Select(holder => holder.First()).ToList();
+				.Select(holder => holder.First())
+				.ToList();
 
 			return levels.Count >= KleptomancyRecords ? levels : [];
 		}
@@ -289,22 +310,29 @@ public class RunStatistics
 	public double TotalDistanceMeters => _levels.Sum(level => level.DistanceMeters);
 
 	/// <summary>The level with the longest time on exactly two wheels in one go, or null for none.</summary>
-	public Level LongestTwoWheelLevel => _levels.Where(level => level.LongestTwoWheelSeconds > 0d)
-		.OrderByDescending(level => level.LongestTwoWheelSeconds).FirstOrDefault();
+	public Level LongestTwoWheelLevel =>
+		_levels.Where(level => level.LongestTwoWheelSeconds > 0d)
+			.OrderByDescending(level => level.LongestTwoWheelSeconds)
+			.FirstOrDefault();
 
 	/// <summary>One level of each author the run played, the first one.</summary>
 	public List<Level> LevelPerAuthor =>
-		_levels.Where(level => !string.IsNullOrEmpty(level.Author)).GroupBy(level => level.Author)
-			.Select(author => author.First()).ToList();
+		_levels.Where(level => !string.IsNullOrEmpty(level.Author))
+			.GroupBy(level => level.Author)
+			.Select(author => author.First())
+			.ToList();
 
 	/// <summary>The time driven on each surface over the whole run, the most first.</summary>
-	public List<KeyValuePair<string, double>> SurfaceTotals => _levels.SelectMany(level => level.SurfaceSeconds)
-		.GroupBy(entry => entry.Key).Select(group => new KeyValuePair<string, double>(group.Key, group.Sum(e => e.Value)))
-		.OrderByDescending(entry => entry.Value).ToList();
+	public List<KeyValuePair<string, double>> SurfaceTotals =>
+		_levels.SelectMany(level => level.SurfaceSeconds)
+			.GroupBy(entry => entry.Key)
+			.Select(group => new KeyValuePair<string, double>(group.Key, group.Sum(e => e.Value)))
+			.OrderByDescending(entry => entry.Value)
+			.ToList();
 
 	/// <summary>The time spent on 0, 1, 2, 3 and 4 wheels over the whole run, by that number.</summary>
-	public double[] WheelTotals => Enumerable.Range(0, 5)
-		.Select(wheels => _levels.Sum(level => level.WheelSeconds[wheels])).ToArray();
+	public double[] WheelTotals =>
+		Enumerable.Range(0, 5).Select(wheels => _levels.Sum(level => level.WheelSeconds[wheels])).ToArray();
 
 	/// <summary>The levels the player made.</summary>
 	public List<Level> OwnLevels => KnownLevels().Where(level => level.Board.MadeByYou).ToList();
@@ -313,16 +341,18 @@ public class RunStatistics
 	public Level MostCrashedLevel => CrashedLevels.FirstOrDefault();
 
 	/// <summary>The level with the longest time in the air in one go, or null for a run that never left the ground.</summary>
-	public Level LongestAirLevel => _levels.Where(level => level.LongestAirSeconds > 0d)
-		.OrderByDescending(level => level.LongestAirSeconds).FirstOrDefault();
+	public Level LongestAirLevel =>
+		_levels.Where(level => level.LongestAirSeconds > 0d).OrderByDescending(level => level.LongestAirSeconds).FirstOrDefault();
 
 	/// <summary>The targets taken by a thousandth of a second or less.</summary>
 	public List<Level> PhotoFinishLevels =>
 		BeatenLevels().Where(level => Math.Round(TargetMargin(level) * 1000d) <= PhotoFinishMs).ToList();
 
 	/// <summary>The targets taken at least a fifth faster than the author time.</summary>
-	public List<Level> CrushedLevels => BeatenLevels()
-		.Where(level => level.AuthorTime > 0d && level.PersonalBestTime <= level.AuthorTime * CrushedShare).ToList();
+	public List<Level> CrushedLevels =>
+		BeatenLevels()
+			.Where(level => level.AuthorTime > 0d && level.PersonalBestTime <= level.AuthorTime * CrushedShare)
+			.ToList();
 
 	/// <summary>The level the zeepkist went fastest on, anywhere on it.</summary>
 	public Level FastestLevel => _levels.OrderByDescending(level => level.TopSpeedKmh).FirstOrDefault();
@@ -332,16 +362,19 @@ public class RunStatistics
 	public double TotalSpinSeconds => _levels.Sum(level => level.SpinSeconds);
 
 	/// <summary>The levels the arms were up on, the longest first.</summary>
-	public List<Level> ArmsUpLevels => _levels.Where(level => level.ArmsUpSeconds > 0d)
-		.OrderByDescending(level => level.ArmsUpSeconds).ToList();
+	public List<Level> ArmsUpLevels =>
+		_levels.Where(level => level.ArmsUpSeconds > 0d).OrderByDescending(level => level.ArmsUpSeconds).ToList();
 
 	/// <summary>The levels the zeepkist spun on, the longest first.</summary>
 	public List<Level> SpinLevels =>
 		_levels.Where(level => level.SpinSeconds > 0d).OrderByDescending(level => level.SpinSeconds).ToList();
 
 	/// <summary>The levels whose best run beat The Big 3, the player aside when they are one of them.</summary>
-	public List<Level> BigThreeLevels => KnownLevels().Where(level => level.Board.BigThree.Count > 0)
-		.Where(level => level.Board.BigThree.Values.All(time => level.BestBeats(time))).ToList();
+	public List<Level> BigThreeLevels =>
+		KnownLevels()
+			.Where(level => level.Board.BigThree.Count > 0)
+			.Where(level => level.Board.BigThree.Values.All(time => level.BestBeats(time)))
+			.ToList();
 
 	/// <summary>
 	///     The targets of a run that never skipped and never wrote a level off: every level taken but the one it
@@ -361,13 +394,57 @@ public class RunStatistics
 	}
 
 	/// <summary>The levels whose author time nobody had beaten, and the best run did.</summary>
-	public List<Level> UnbeatenLevels => KnownLevels()
-		.Where(level => !level.Board.Uncharted && level.Board.WorldRecordTime > level.AuthorTime)
-		.Where(level => level.BestBeats(level.AuthorTime)).ToList();
+	public List<Level> UnbeatenLevels =>
+		KnownLevels()
+			.Where(level => !level.Board.Uncharted && level.Board.WorldRecordTime > level.AuthorTime)
+			.Where(level => level.BestBeats(level.AuthorTime))
+			.ToList();
 
 	/// <summary>The levels nobody had a record on, finished.</summary>
 	public List<Level> UnchartedLevels =>
 		KnownLevels().Where(level => level.Board.Uncharted && level.PersonalBestTime >= 0).ToList();
+
+	/// <summary>Seconds the best run was under the hunt's target.</summary>
+	public static double TargetMargin(Level level)
+	{
+		return level.TargetTime - level.PersonalBestTime;
+	}
+
+	/// <summary>The levels finished with at least <paramref name="checkpoints" /> checkpoints on them.</summary>
+	public List<Level> FinishedWithCheckpoints(int checkpoints)
+	{
+		return _levels.Where(level => level.PersonalBestTime >= 0 && level.Checkpoints >= checkpoints).ToList();
+	}
+
+	/// <summary>The levels whose best run beat <paramref name="medal" />, the world record one too.</summary>
+	public List<Level> LevelsBeating(HuntMedal medal)
+	{
+		return _levels.Where(level => !level.LevelBroken).Where(level => level.BestBeats(MedalTime(level, medal))).ToList();
+	}
+
+	/// <summary>The levels made before <paramref name="before" />, by the date their uid starts with.</summary>
+	public List<Level> LevelsMadeBefore(DateTime before)
+	{
+		return _levels.Where(level => MadeOn(level) < before).ToList();
+	}
+
+	/// <summary>The levels whose best run beat a medal faster than <paramref name="goal" />, the world record aside.</summary>
+	public List<Level> LevelsPast(HuntMedal goal)
+	{
+		List<HuntMedal> faster = RunSettings.Ladder.TakeWhile(medal => medal != goal)
+			.Where(medal => medal != HuntMedal.WorldRecord)
+			.ToList();
+
+		return _levels.Where(level => !level.LevelBroken)
+			.Where(level => faster.Any(medal => level.BestBeats(MedalTime(level, medal))))
+			.ToList();
+	}
+
+	/// <summary>The levels a free skip was spent on with an author time of at least <paramref name="seconds" />.</summary>
+	public List<Level> LongFreeSkips(double seconds)
+	{
+		return _levels.Where(level => level.FreeSkipped && level.AuthorTime >= seconds).ToList();
+	}
 
 	/// <summary>The levels taken on the first attempt and finished <paramref name="finishes" /> times or more after it.</summary>
 	public List<Level> LovedLevels(int finishes)
@@ -381,39 +458,16 @@ public class RunStatistics
 	/// </summary>
 	public List<Level> SightreadLevels(double seconds)
 	{
-		return KnownLevels().Where(level => level.FirstAttemptFinish && level.Board.NewToYou && level.AuthorTime >= seconds)
+		return KnownLevels()
+			.Where(level => level.FirstAttemptFinish && level.Board.NewToYou && level.AuthorTime >= seconds)
 			.ToList();
-	}
-
-	/// <summary>The levels a free skip was spent on with an author time of at least <paramref name="seconds" />.</summary>
-	public List<Level> LongFreeSkips(double seconds)
-	{
-		return _levels.Where(level => level.FreeSkipped && level.AuthorTime >= seconds).ToList();
-	}
-
-	/// <summary>The levels finished with at least <paramref name="checkpoints" /> checkpoints on them.</summary>
-	public List<Level> FinishedWithCheckpoints(int checkpoints)
-	{
-		return _levels.Where(level => level.PersonalBestTime >= 0 && level.Checkpoints >= checkpoints).ToList();
-	}
-
-	/// <summary>The levels made before <paramref name="before" />, by the date their uid starts with.</summary>
-	public List<Level> LevelsMadeBefore(DateTime before)
-	{
-		return _levels.Where(level => MadeOn(level) < before).ToList();
 	}
 
 	/// <summary>The levels skipped this soon after arriving, the broken ones aside.</summary>
 	public List<Level> SkippedEarly(double seconds)
 	{
 		return _levels.Where(level => level.Skipped && !level.LevelBroken && !level.TargetBeaten)
-			.Where(level => level.GetPlayDuration().TotalSeconds <= seconds).ToList();
-	}
-
-	/// <summary>The targets taken with at most <paramref name="milliseconds" /> left on the clock, before it ran out.</summary>
-	public List<Level> TakenInLastMilliseconds(int milliseconds)
-	{
-		return BeatenLevels().Where(level => level.ClockAtTargetMs >= 0 && level.ClockAtTargetMs <= milliseconds)
+			.Where(level => level.GetPlayDuration().TotalSeconds <= seconds)
 			.ToList();
 	}
 
@@ -423,33 +477,10 @@ public class RunStatistics
 		return BeatenLevels().Where(level => level.Crashes >= crashes).ToList();
 	}
 
-	/// <summary>The levels whose best run beat a medal faster than <paramref name="goal" />, the world record aside.</summary>
-	public List<Level> LevelsPast(HuntMedal goal)
+	/// <summary>The targets taken with at most <paramref name="milliseconds" /> left on the clock, before it ran out.</summary>
+	public List<Level> TakenInLastMilliseconds(int milliseconds)
 	{
-		List<HuntMedal> faster = RunSettings.Ladder.TakeWhile(medal => medal != goal)
-			.Where(medal => medal != HuntMedal.WorldRecord).ToList();
-
-		return _levels.Where(level => !level.LevelBroken)
-			.Where(level => faster.Any(medal => level.BestBeats(MedalTime(level, medal)))).ToList();
-	}
-
-	/// <summary>The levels whose best run beat <paramref name="medal" />, the world record one too.</summary>
-	public List<Level> LevelsBeating(HuntMedal medal)
-	{
-		return _levels.Where(level => !level.LevelBroken).Where(level => level.BestBeats(MedalTime(level, medal)))
-			.ToList();
-	}
-
-	/// <summary>Seconds the best run was under the hunt's target.</summary>
-	public static double TargetMargin(Level level)
-	{
-		return level.TargetTime - level.PersonalBestTime;
-	}
-
-	/// <summary>The targets taken that had a time to beat. Any finish takes the others, so no gap says anything.</summary>
-	private IEnumerable<Level> TimedWins()
-	{
-		return BeatenLevels().Where(level => level.TargetTime < TimeFormatter.NoLimit);
+		return BeatenLevels().Where(level => level.ClockAtTargetMs >= 0 && level.ClockAtTargetMs <= milliseconds).ToList();
 	}
 
 	private static double FastestCheckpoint(Level level)
@@ -463,8 +494,13 @@ public class RunStatistics
 	private static DateTime MadeOn(Level level)
 	{
 		string uid = level.LevelUid ?? "";
-		bool dated = DateTime.TryParseExact(uid.Length >= 8 ? uid.Substring(0, 8) : "", "ddMMyyyy",
-			CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime made);
+		bool dated = DateTime.TryParseExact(
+			uid.Length >= 8 ? uid.Substring(0, 8) : "",
+			"ddMMyyyy",
+			CultureInfo.InvariantCulture,
+			DateTimeStyles.None,
+			out DateTime made
+		);
 
 		return dated ? made : DateTime.MaxValue;
 	}
@@ -479,14 +515,8 @@ public class RunStatistics
 			HuntMedal.Expert => level.Board?.ExpertTime ?? 0d,
 			HuntMedal.Author => level.AuthorTime,
 			HuntMedal.Gold => level.GoldTime,
-			_ => 0d
+			_ => 0d,
 		};
-	}
-
-	/// <summary>The levels GTR answered for, broken ones left out.</summary>
-	private List<Level> KnownLevels()
-	{
-		return _levels.Where(level => level.Board != null && !level.LevelBroken).ToList();
 	}
 
 	private List<Level> BeatenLevels()
@@ -498,5 +528,17 @@ public class RunStatistics
 	private List<Level> CountedCheckpoints()
 	{
 		return _levels.Where(level => level.Checkpoints >= 0).ToList();
+	}
+
+	/// <summary>The levels GTR answered for, broken ones left out.</summary>
+	private List<Level> KnownLevels()
+	{
+		return _levels.Where(level => level.Board != null && !level.LevelBroken).ToList();
+	}
+
+	/// <summary>The targets taken that had a time to beat. Any finish takes the others, so no gap says anything.</summary>
+	private IEnumerable<Level> TimedWins()
+	{
+		return BeatenLevels().Where(level => level.TargetTime < TimeFormatter.NoLimit);
 	}
 }

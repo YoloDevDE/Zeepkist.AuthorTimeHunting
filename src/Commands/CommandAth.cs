@@ -8,10 +8,18 @@ namespace AuthorTimeHunting.Commands;
 /// </summary>
 public class CommandAth : ILocalChatCommand
 {
+	/// <summary>The player typed /ath in the chat: the ATH Menu opens or closes.</summary>
+	public static event Action CommandTrigger;
+
 	public string Prefix => "/";
 	public string Command => "ath";
 
 	public string Description => "Shows or hides the Author-Time-Hunting window.";
+
+	public static void Raise()
+	{
+		CommandTrigger?.Invoke();
+	}
 
 	public void Handle(string arguments)
 	{
@@ -21,13 +29,5 @@ public class CommandAth : ILocalChatCommand
 		}
 
 		Raise();
-	}
-
-	/// <summary>The player typed /ath in the chat: the ATH Menu opens or closes.</summary>
-	public static event Action CommandTrigger;
-
-	public static void Raise()
-	{
-		CommandTrigger?.Invoke();
 	}
 }

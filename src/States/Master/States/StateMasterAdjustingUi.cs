@@ -22,6 +22,11 @@ public class StateMasterAdjustingUi(AthMasterController controller) : MasterStat
 		AthMaster.Services.AdjustUi.Close();
 	}
 
+	public override void OnAdjustUiRequested()
+	{
+		AthMaster.Services.AdjustUi.Open(true);
+	}
+
 	public override void OnLocationChanged()
 	{
 		if (GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
@@ -36,11 +41,6 @@ public class StateMasterAdjustingUi(AthMasterController controller) : MasterStat
 	public override void OnStopRequested()
 	{
 		GoBack();
-	}
-
-	public override void OnAdjustUiRequested()
-	{
-		AthMaster.Services.AdjustUi.Open(true);
 	}
 
 	/// <summary>The HUD Editor is done; the lobby stays, and a hunt started from the ATH Menu takes it over.</summary>

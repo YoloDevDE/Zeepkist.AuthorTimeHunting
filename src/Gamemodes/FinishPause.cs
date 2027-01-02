@@ -13,5 +13,5 @@ public enum FinishPause
 	AllCheckpoints,
 
 	/// <summary>No finish: only ATH Pause stops the clock.</summary>
-	Never
+	Never,
 }

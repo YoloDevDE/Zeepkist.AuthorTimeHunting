@@ -28,8 +28,11 @@ public static class UiWarningFrame
 
 	public static void Draw(ImGui gui, ImRect rect, ImRectRadius radius, RunHudView view)
 	{
-		Draw(gui, view, (inset, thickness, colour) => gui.Canvas.RectOutline(rect.WithPadding(inset), colour, thickness,
-			radius - inset));
+		Draw(
+			gui,
+			view,
+			(inset, thickness, colour) => gui.Canvas.RectOutline(rect.WithPadding(inset), colour, thickness, radius - inset)
+		);
 	}
 
 	/// <summary>The same around another shape: <paramref name="outline" /> draws it at an inset, in a thickness and a color.</summary>
@@ -58,7 +61,7 @@ public static class UiWarningFrame
 		{
 			RunWarning.ShortTime => Color.Style.Clock.Low,
 			RunWarning.Overtime => Color.Style.Clock.Overtime,
-			_ => Color.Style.Status.Alert
+			_ => Color.Style.Status.Alert,
 		};
 	}
 

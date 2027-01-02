@@ -25,13 +25,6 @@ public static class RuleList
 	/// <summary>The smallest the text gets to fit all rules, against the theme's.</summary>
 	private const float _smallest = 0.7f;
 
-	/// <summary>How tall the rules come out <paramref name="width" /> wide.</summary>
-	public static float Height(ImGui gui, IReadOnlyList<string> rules, float width, float size)
-	{
-		return rules.Sum(rule => GapOver(rule) * size
-		                         + UiCardText.Height(gui, rule, width - Indent(rule, size), size * _ruleSize));
-	}
-
 	/// <summary>The rules from the top of <paramref name="rect" /> down.</summary>
 	public static void Draw(ImGui gui, ImRect rect, IReadOnlyList<string> rules, float size, Color32 accent)
 	{
@@ -50,8 +43,12 @@ public static class RuleList
 	/// <summary>The same in text as big as all of them fit into <paramref name="rect" />, cut off where even the smallest does not.</summary>
 	public static void DrawFitted(ImGui gui, ImRect rect, IReadOnlyList<string> rules, Color32 accent)
 	{
-		float size = UiCardText.FittedSize(gui.Style.Layout.TextSize, _smallest, rect.H,
-			tried => Height(gui, rules, rect.W, tried));
+		float size = UiCardText.FittedSize(
+			gui.Style.Layout.TextSize,
+			_smallest,
+			rect.H,
+			tried => Height(gui, rules, rect.W, tried)
+		);
 
 		gui.Canvas.PushClipRect(rect);
 
@@ -63,6 +60,13 @@ public static class RuleList
 		{
 			gui.Canvas.PopClipRect();
 		}
+	}
+
+	/// <summary>How tall the rules come out <paramref name="width" /> wide.</summary>
+	public static float Height(ImGui gui, IReadOnlyList<string> rules, float width, float size)
+	{
+		return rules.Sum(rule => GapOver(rule) * size + UiCardText.Height(gui, rule, width - Indent(rule, size), size * _ruleSize)
+		);
 	}
 
 	/// <summary>A rule with a dot in front of its first line, or a heading over the next ones.</summary>
@@ -80,13 +84,13 @@ public static class RuleList
 		gui.Canvas.Circle(new Vector2(rect.X - size * _indent * 0.5f, rect.Top - line * 0.5f), size * _dotSize, accent);
 	}
 
-	private static float Indent(string rule, float size)
-	{
-		return UiCardText.IsHeading(rule) ? 0f : size * _indent;
-	}
-
 	private static float GapOver(string rule)
 	{
 		return UiCardText.IsHeading(rule) ? _headingGap : _lineGap;
+	}
+
+	private static float Indent(string rule, float size)
+	{
+		return UiCardText.IsHeading(rule) ? 0f : size * _indent;
 	}
 }

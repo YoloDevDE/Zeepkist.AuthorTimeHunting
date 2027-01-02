@@ -44,29 +44,6 @@ public static class ClipboardWriter
 		}
 	}
 
-	/// <summary>Hands <paramref name="bytes" /> to the clipboard, which owns them from then on, unless it refuses them.</summary>
-	private static bool Put(uint format, byte[] bytes)
-	{
-		IntPtr memory = GlobalAlloc(_moveable, new UIntPtr((uint)bytes.Length));
-
-		if (memory == IntPtr.Zero)
-		{
-			return false;
-		}
-
-		Marshal.Copy(bytes, 0, GlobalLock(memory), bytes.Length);
-		GlobalUnlock(memory);
-
-		if (SetClipboardData(format, memory) != IntPtr.Zero)
-		{
-			return true;
-		}
-
-		GlobalFree(memory);
-
-		return false;
-	}
-
 	/// <summary>
 	///     The picture as a device-independent bitmap: a header, then the rows bottom up in blue, green, red, each
 	///     padded to four bytes - the order Unity already keeps its rows in.
@@ -93,6 +70,56 @@ public static class ClipboardWriter
 		return bytes;
 	}
 
+	[DllImport("user32.dll", SetLastError = true)]
+	private static extern bool CloseClipboard();
+
+	[DllImport("user32.dll", SetLastError = true)]
+	private static extern bool EmptyClipboard();
+
+	[DllImport("kernel32.dll", SetLastError = true)]
+	private static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
+
+	[DllImport("kernel32.dll", SetLastError = true)]
+	private static extern IntPtr GlobalFree(IntPtr memory);
+
+	[DllImport("kernel32.dll", SetLastError = true)]
+	private static extern IntPtr GlobalLock(IntPtr memory);
+
+	[DllImport("kernel32.dll", SetLastError = true)]
+	private static extern bool GlobalUnlock(IntPtr memory);
+
+	[DllImport("user32.dll", SetLastError = true)]
+	private static extern bool OpenClipboard(IntPtr owner);
+
+	/// <summary>Hands <paramref name="bytes" /> to the clipboard, which owns them from then on, unless it refuses them.</summary>
+	private static bool Put(uint format, byte[] bytes)
+	{
+		IntPtr memory = GlobalAlloc(_moveable, new UIntPtr((uint)bytes.Length));
+
+		if (memory == IntPtr.Zero)
+		{
+			return false;
+		}
+
+		Marshal.Copy(bytes, 0, GlobalLock(memory), bytes.Length);
+		GlobalUnlock(memory);
+
+		if (SetClipboardData(format, memory) != IntPtr.Zero)
+		{
+			return true;
+		}
+
+		GlobalFree(memory);
+
+		return false;
+	}
+
+	[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+	private static extern uint RegisterClipboardFormat(string name);
+
+	[DllImport("user32.dll", SetLastError = true)]
+	private static extern IntPtr SetClipboardData(uint format, IntPtr data);
+
 	private static void WriteHeader(byte[] bytes, int width, int height, int imageBytes)
 	{
 		BitConverter.GetBytes(_headerBytes).CopyTo(bytes, 0);
@@ -102,31 +129,4 @@ public static class ClipboardWriter
 		BitConverter.GetBytes((short)24).CopyTo(bytes, 14);
 		BitConverter.GetBytes(imageBytes).CopyTo(bytes, 20);
 	}
-
-	[DllImport("user32.dll", SetLastError = true)]
-	private static extern bool OpenClipboard(IntPtr owner);
-
-	[DllImport("user32.dll", SetLastError = true)]
-	private static extern bool CloseClipboard();
-
-	[DllImport("user32.dll", SetLastError = true)]
-	private static extern bool EmptyClipboard();
-
-	[DllImport("user32.dll", SetLastError = true)]
-	private static extern IntPtr SetClipboardData(uint format, IntPtr data);
-
-	[DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-	private static extern uint RegisterClipboardFormat(string name);
-
-	[DllImport("kernel32.dll", SetLastError = true)]
-	private static extern IntPtr GlobalAlloc(uint flags, UIntPtr bytes);
-
-	[DllImport("kernel32.dll", SetLastError = true)]
-	private static extern IntPtr GlobalLock(IntPtr memory);
-
-	[DllImport("kernel32.dll", SetLastError = true)]
-	private static extern bool GlobalUnlock(IntPtr memory);
-
-	[DllImport("kernel32.dll", SetLastError = true)]
-	private static extern IntPtr GlobalFree(IntPtr memory);
 }

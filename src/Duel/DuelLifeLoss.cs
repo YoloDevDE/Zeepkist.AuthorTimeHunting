@@ -47,6 +47,19 @@ public class DuelLifeLoss
 
 	private float Age => Time.unscaledTime - _since;
 
+	/// <summary>The lost heart in <paramref name="rect" />, blinking, and faint like any lost one in the end.</summary>
+	public void DrawHeart(ImGui gui, ImRect rect, Color32 faint)
+	{
+		_heart = rect.Center;
+
+		float progress = Mathf.Clamp01(Age / _seconds);
+		float swell = Mathf.Sin(progress * Mathf.PI) * _growth * rect.H * 0.5f;
+		bool white = Mathf.Repeat(Age * _blinksPerSecond, 1f) < 0.5f;
+		Color32 blink = white ? Color.Style.Surface.White : Color.Style.Status.Bad;
+
+		UiIcons.Draw(gui, rect.WithPadding(-swell), UiIcon.Heart, Color32.Lerp(blink, faint, progress * progress * progress));
+	}
+
 	/// <summary>Draws the red under everything in the <paramref name="window" />.</summary>
 	public void DrawWave(ImGui gui, ImRect window)
 	{
@@ -65,50 +78,6 @@ public class DuelLifeLoss
 		{
 			gui.Canvas.PopRectMask();
 		}
-	}
-
-	/// <summary>The lost heart in <paramref name="rect" />, blinking, and faint like any lost one in the end.</summary>
-	public void DrawHeart(ImGui gui, ImRect rect, Color32 faint)
-	{
-		_heart = rect.Center;
-
-		float progress = Mathf.Clamp01(Age / _seconds);
-		float swell = Mathf.Sin(progress * Mathf.PI) * _growth * rect.H * 0.5f;
-		bool white = Mathf.Repeat(Age * _blinksPerSecond, 1f) < 0.5f;
-		Color32 blink = white ? Color.Style.Surface.White : Color.Style.Status.Bad;
-
-		UiIcons.Draw(gui, rect.WithPadding(-swell), UiIcon.Heart, Color32.Lerp(blink, faint, progress * progress * progress));
-	}
-
-	private void DrawFlood(ImGui gui, ImRect window)
-	{
-		if (_heart == null || Age < _floodSeconds)
-		{
-			gui.Canvas.Rect(window, Red(Mathf.Clamp01(Age / _floodSeconds)));
-			return;
-		}
-
-		float progress = (Age - _floodSeconds) / (_driedSeconds - _floodSeconds);
-		float reach = Reach(window, _heart.Value);
-		float edge = reach * UiMotion.Ease(progress);
-
-		DrawRing(gui, _heart.Value, edge, reach, Red(1f));
-
-		for (int ripple = 1; ripple <= _ripples; ripple++)
-		{
-			float radius = edge - reach * _rippleStep * ripple;
-
-			DrawRing(gui, _heart.Value, radius, radius + reach * _rippleThickness, Red((1f - progress) * _rippleAlpha));
-		}
-	}
-
-	/// <summary>How far the farthest corner of the window is from the heart.</summary>
-	private static float Reach(ImRect window, Vector2 heart)
-	{
-		float x = Mathf.Max(heart.x - window.Left, window.Right - heart.x);
-		float y = Mathf.Max(heart.y - window.Bottom, window.Top - heart.y);
-
-		return new Vector2(x, y).magnitude;
 	}
 
 	private static void DrawRing(ImGui gui, Vector2 center, float inner, float outer, Color32 color)
@@ -131,10 +100,41 @@ public class DuelLifeLoss
 		gui.Canvas.Line(ring, color, true, outer - inner);
 	}
 
+	/// <summary>How far the farthest corner of the window is from the heart.</summary>
+	private static float Reach(ImRect window, Vector2 heart)
+	{
+		float x = Mathf.Max(heart.x - window.Left, window.Right - heart.x);
+		float y = Mathf.Max(heart.y - window.Bottom, window.Top - heart.y);
+
+		return new Vector2(x, y).magnitude;
+	}
+
 	private static Color32 Red(float share)
 	{
 		Color32 red = Color.Style.Status.Bad;
 
 		return new Color32(red.r, red.g, red.b, (byte)(_floodAlpha * share));
+	}
+
+	private void DrawFlood(ImGui gui, ImRect window)
+	{
+		if (_heart == null || Age < _floodSeconds)
+		{
+			gui.Canvas.Rect(window, Red(Mathf.Clamp01(Age / _floodSeconds)));
+			return;
+		}
+
+		float progress = (Age - _floodSeconds) / (_driedSeconds - _floodSeconds);
+		float reach = Reach(window, _heart.Value);
+		float edge = reach * UiMotion.Ease(progress);
+
+		DrawRing(gui, _heart.Value, edge, reach, Red(1f));
+
+		for (int ripple = 1; ripple <= _ripples; ripple++)
+		{
+			float radius = edge - reach * _rippleStep * ripple;
+
+			DrawRing(gui, _heart.Value, radius, radius + reach * _rippleThickness, Red((1f - progress) * _rippleAlpha));
+		}
 	}
 }

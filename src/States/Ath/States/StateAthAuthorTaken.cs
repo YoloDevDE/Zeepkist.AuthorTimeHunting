@@ -50,51 +50,6 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		_skipAt = Time.unscaledTime + _successSeconds;
 	}
 
-	public override void Update()
-	{
-		AthController.Ctx.CurrentLevel.TrackDriving(GameStateObserver.CurrentDriving, Time.deltaTime);
-
-		if (Time.unscaledTime < _skipAt)
-		{
-			return;
-		}
-
-		if (IsLastLevel())
-		{
-			phase.RunOut();
-			return;
-		}
-
-		MoveOn();
-	}
-
-	/// <summary>Keeps the level to drive on: from here a respawn only respawns.</summary>
-	public void Stay()
-	{
-		Staying = true;
-	}
-
-	/// <summary>
-	///     An author time taken in overtime, or the one that brings in the targets or levels the hunt ends after, is
-	///     the run's last: leaving the level ends the run. Any other is left for the next level with the target skip.
-	/// </summary>
-	public override void OnRoundEnded()
-	{
-		if (IsLastLevel())
-		{
-			phase.RunOut();
-			return;
-		}
-
-		AthController.Services.Sounds.TargetSkip();
-		Controller.InvokeFinish();
-	}
-
-	public override void OnRoundStarted()
-	{
-		AthController.Ctx.CurrentLevel.SealAttempt();
-	}
-
 	public override void OnCrossedFinishLine(float time)
 	{
 		if (!GameStateObserver.AllCheckpointsPassed)
@@ -123,6 +78,56 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		MoveOn();
 	}
 
+	/// <summary>
+	///     An author time taken in overtime, or the one that brings in the targets or levels the hunt ends after, is
+	///     the run's last: leaving the level ends the run. Any other is left for the next level with the target skip.
+	/// </summary>
+	public override void OnRoundEnded()
+	{
+		if (IsLastLevel())
+		{
+			phase.RunOut();
+			return;
+		}
+
+		AthController.Services.Sounds.TargetSkip();
+		Controller.InvokeFinish();
+	}
+
+	public override void OnRoundStarted()
+	{
+		AthController.Ctx.CurrentLevel.SealAttempt();
+	}
+
+	/// <summary>Keeps the level to drive on: from here a respawn only respawns.</summary>
+	public void Stay()
+	{
+		Staying = true;
+	}
+
+	public override void Update()
+	{
+		AthController.Ctx.CurrentLevel.TrackDriving(GameStateObserver.CurrentDriving, Time.deltaTime);
+
+		if (Time.unscaledTime < _skipAt)
+		{
+			return;
+		}
+
+		if (IsLastLevel())
+		{
+			phase.RunOut();
+			return;
+		}
+
+		MoveOn();
+	}
+
+	private bool IsLastLevel()
+	{
+		return AthController.Ctx.Overtime || AthController.Ctx.HasReachedEnd;
+	}
+
 	private void MoveOn()
 	{
 		if (Staying)
@@ -131,10 +136,5 @@ public class StateAthAuthorTaken(AthPlayingController phase) : AthState(phase, p
 		}
 
 		phase.MoveOn();
-	}
-
-	private bool IsLastLevel()
-	{
-		return AthController.Ctx.Overtime || AthController.Ctx.HasReachedEnd;
 	}
 }

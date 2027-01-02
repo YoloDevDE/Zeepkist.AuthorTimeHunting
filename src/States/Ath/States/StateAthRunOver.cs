@@ -32,6 +32,18 @@ public class StateAthRunOver(AthController controller) : AthState(controller)
 		FollowCountdown();
 	}
 
+	/// <summary>Going into photo mode instead of respawning brings it too.</summary>
+	public override void OnPhotoModeEntered()
+	{
+		Recap();
+	}
+
+	/// <summary>Every respawn brings the recap back, which is what the Race Timer promises.</summary>
+	public override void OnPlayerSpawned()
+	{
+		Recap();
+	}
+
 	public override void Update()
 	{
 		FollowCountdown();
@@ -45,16 +57,18 @@ public class StateAthRunOver(AthController controller) : AthState(controller)
 		AthRequests.Stop();
 	}
 
-	/// <summary>Every respawn brings the recap back, which is what the Race Timer promises.</summary>
-	public override void OnPlayerSpawned()
+	/// <summary>Only from here does the hunt close by itself, so it never does during an attempt.</summary>
+	private void EndCountdown()
 	{
-		Recap();
-	}
+		if (_countdown == null)
+		{
+			return;
+		}
 
-	/// <summary>Going into photo mode instead of respawning brings it too.</summary>
-	public override void OnPhotoModeEntered()
-	{
-		Recap();
+		_countdown.End();
+		_countdown = null;
+		AthController.Services.Duel.Reveal();
+		AthController.Ctx.StartClosing();
 	}
 
 	/// <summary>A recap the player opened early needs no countdown any more.</summary>
@@ -83,19 +97,5 @@ public class StateAthRunOver(AthController controller) : AthState(controller)
 	{
 		EndCountdown();
 		AthController.ShowRecap();
-	}
-
-	/// <summary>Only from here does the hunt close by itself, so it never does during an attempt.</summary>
-	private void EndCountdown()
-	{
-		if (_countdown == null)
-		{
-			return;
-		}
-
-		_countdown.End();
-		_countdown = null;
-		AthController.Services.Duel.Reveal();
-		AthController.Ctx.StartClosing();
 	}
 }

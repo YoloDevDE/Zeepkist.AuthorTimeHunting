@@ -44,161 +44,23 @@ public class AthToolbar : IZeepToolbarDrawer
 		}
 	}
 
-	private void DrawItems(ImGui gui)
+	/// <summary>A submenu with every option of a setting, as radio buttons. A click leaves it open.</summary>
+	private static void Choice<T>(ImGui gui, string label, ConfigEntry<T> entry, Func<T, string> name)
 	{
-		if (UiSwitch.Hidden)
-		{
-			DrawShowUi(gui);
-			return;
-		}
-
-		DrawStart(gui);
-		DrawMenuItem(gui);
-		DrawSettings(gui);
-
-		gui.Separator();
-		DrawHud(gui);
-		DrawGameplay(gui);
-	}
-
-	/// <summary>The only item while ATH's UI is hidden, for whoever forgot the key.</summary>
-	private void DrawShowUi(ImGui gui)
-	{
-		if (!gui.Menu("Show ATH UI".AsSpan()))
+		if (!gui.BeginMenu(label))
 		{
 			return;
 		}
 
-		_services.UiSwitch.Toggle();
-	}
-
-	/// <summary>
-	///     Quickstart, or Resume Hunt while a hunt is left behind. Neither while a hunt runs, a lobby still loads, or the
-	///     ATH Menu is open, which has both.
-	/// </summary>
-	private void DrawStart(ImGui gui)
-	{
-		bool loading = GameStateObserver.IsInOnlineLobby && !GameStateObserver.IsLevelReady;
-
-		if (_services.RunOverlay.ActiveRun != null || StateMasterCommunityHunt.IsActive || loading || _services.Menu.Visible)
+		foreach (T option in Enum.GetValues(typeof(T)))
 		{
-			return;
+			bool picked = entry.Value.Equals(option);
+
+			if (gui.Radio(picked, name(option).AsSpan()) != picked)
+			{
+				entry.Value = option;
+			}
 		}
-
-		if (_services.Snapshots.Saved == null)
-		{
-			DrawQuickstart(gui);
-			return;
-		}
-
-		if (!HoldItem(gui, "Resume Hunt", "Hold Resume Hunt to resume it"))
-		{
-			return;
-		}
-
-		AthRequests.Resume();
-	}
-
-	private void DrawQuickstart(ImGui gui)
-	{
-		if (!HoldItem(gui, "Quickstart", "Hold Quickstart to start a hunt"))
-		{
-			return;
-		}
-
-		_services.Menu.Quickstart();
-	}
-
-	private void DrawSettings(ImGui gui)
-	{
-		if (!gui.Menu("Settings".AsSpan()))
-		{
-			return;
-		}
-
-		_services.Menu.ShowSettings();
-	}
-
-	private void DrawMenuItem(ImGui gui)
-	{
-		string label = _services.Menu.Visible ? "Close ATH Menu" : "ATH Menu";
-
-		if (!gui.Menu(label.AsSpan()))
-		{
-			return;
-		}
-
-		_services.Menu.Toggle();
-	}
-
-	/// <summary>The HUD Editor and Simulate, without their heading while there is none of them to show.</summary>
-	private void DrawEditors(ImGui gui)
-	{
-		if (!EditorOpens() && !_services.AdjustUi.Visible)
-		{
-			return;
-		}
-
-		Heading(gui, "HUD Editor");
-		DrawHudEditor(gui);
-		DrawSimulate(gui);
-	}
-
-	/// <summary>
-	///     On the level it is driven on, or from the game's menus, where it brings a lobby of its own. Not from the level
-	///     editor, which it would leave, and not over the ATH Menu, which has it too.
-	/// </summary>
-	private bool EditorOpens()
-	{
-		if (AdjustUiWindow.OpensInLevel)
-		{
-			return true;
-		}
-
-		bool inMenus = GameStateObserver.Location is GameLocation.MainMenu or GameLocation.OnlineMenu;
-
-		return inMenus && !_services.Menu.Visible;
-	}
-
-	/// <summary>The HUD Editor: held to open, a click to close it like its X.</summary>
-	private void DrawHudEditor(ImGui gui)
-	{
-		if (_services.AdjustUi.Visible)
-		{
-			DrawCloseEditor(gui);
-			return;
-		}
-
-		if (!EditorOpens() || !HoldItem(gui, "Open HUD Editor", "Hold Open HUD Editor to open it"))
-		{
-			return;
-		}
-
-		AthRequests.AdjustUi();
-	}
-
-	private void DrawCloseEditor(ImGui gui)
-	{
-		string label = _services.AdjustUi.Testing ? "Close Animation Test" : "Close HUD Editor";
-
-		if (!gui.Menu(label.AsSpan()))
-		{
-			return;
-		}
-
-		_services.AdjustUi.Finish();
-	}
-
-	private void DrawHud(ImGui gui)
-	{
-		if (!gui.BeginMenu("HUD"))
-		{
-			return;
-		}
-
-		DrawEditors(gui);
-		DrawAthHud(gui);
-		DrawPauseMenu(gui);
 
 		gui.EndMenu();
 	}
@@ -237,17 +99,6 @@ public class AthToolbar : IZeepToolbarDrawer
 		Switch(gui, "Show Hunt Buttons in Pause Menu", config.PauseMenuHuntButtons);
 	}
 
-	/// <summary>The Simulate window on and off, only while the HUD Editor is open.</summary>
-	private void DrawSimulate(ImGui gui)
-	{
-		if (!_services.AdjustUi.Edits)
-		{
-			return;
-		}
-
-		_services.HudSimulate.Shown = gui.Checkbox(_services.HudSimulate.Shown, "Simulate".AsSpan());
-	}
-
 	/// <summary>A title in a dividing line, wide enough to keep some line on both sides of it.</summary>
 	private static void Heading(ImGui gui, string title)
 	{
@@ -256,33 +107,6 @@ public class AthToolbar : IZeepToolbarDrawer
 
 		gui.AddSpacingIfLayoutFrameNotEmpty();
 		ImSeparator.Separator(gui, title.AsSpan(), gui.AddLayoutRect(width, gui.GetRowHeight()));
-	}
-
-	/// <summary>A checkbox, whose click leaves the dropdown open for the next one.</summary>
-	private static void Switch(ImGui gui, string label, ConfigEntry<bool> entry)
-	{
-		entry.Value = gui.Checkbox(entry.Value, label.AsSpan());
-	}
-
-	/// <summary>A submenu with every option of a setting, as radio buttons. A click leaves it open.</summary>
-	private static void Choice<T>(ImGui gui, string label, ConfigEntry<T> entry, Func<T, string> name)
-	{
-		if (!gui.BeginMenu(label))
-		{
-			return;
-		}
-
-		foreach (T option in Enum.GetValues(typeof(T)))
-		{
-			bool picked = entry.Value.Equals(option);
-
-			if (gui.Radio(picked, name(option).AsSpan()) != picked)
-			{
-				entry.Value = option;
-			}
-		}
-
-		gui.EndMenu();
 	}
 
 	/// <summary>An item that starts something: true once held, and only then the dropdown closes.</summary>
@@ -309,5 +133,181 @@ public class AthToolbar : IZeepToolbarDrawer
 	private static void StayOpen(ImGui gui)
 	{
 		gui.GetCurrentScope<ImMenuState>().Clicked = 0;
+	}
+
+	/// <summary>A checkbox, whose click leaves the dropdown open for the next one.</summary>
+	private static void Switch(ImGui gui, string label, ConfigEntry<bool> entry)
+	{
+		entry.Value = gui.Checkbox(entry.Value, label.AsSpan());
+	}
+
+	private void DrawCloseEditor(ImGui gui)
+	{
+		string label = _services.AdjustUi.Testing ? "Close Animation Test" : "Close HUD Editor";
+
+		if (!gui.Menu(label.AsSpan()))
+		{
+			return;
+		}
+
+		_services.AdjustUi.Finish();
+	}
+
+	/// <summary>The HUD Editor and Simulate, without their heading while there is none of them to show.</summary>
+	private void DrawEditors(ImGui gui)
+	{
+		if (!EditorOpens() && !_services.AdjustUi.Visible)
+		{
+			return;
+		}
+
+		Heading(gui, "HUD Editor");
+		DrawHudEditor(gui);
+		DrawSimulate(gui);
+	}
+
+	private void DrawHud(ImGui gui)
+	{
+		if (!gui.BeginMenu("HUD"))
+		{
+			return;
+		}
+
+		DrawEditors(gui);
+		DrawAthHud(gui);
+		DrawPauseMenu(gui);
+
+		gui.EndMenu();
+	}
+
+	/// <summary>The HUD Editor: held to open, a click to close it like its X.</summary>
+	private void DrawHudEditor(ImGui gui)
+	{
+		if (_services.AdjustUi.Visible)
+		{
+			DrawCloseEditor(gui);
+			return;
+		}
+
+		if (!EditorOpens() || !HoldItem(gui, "Open HUD Editor", "Hold Open HUD Editor to open it"))
+		{
+			return;
+		}
+
+		AthRequests.AdjustUi();
+	}
+
+	private void DrawItems(ImGui gui)
+	{
+		if (UiSwitch.Hidden)
+		{
+			DrawShowUi(gui);
+			return;
+		}
+
+		DrawStart(gui);
+		DrawMenuItem(gui);
+		DrawSettings(gui);
+
+		gui.Separator();
+		DrawHud(gui);
+		DrawGameplay(gui);
+	}
+
+	private void DrawMenuItem(ImGui gui)
+	{
+		string label = _services.Menu.Visible ? "Close ATH Menu" : "ATH Menu";
+
+		if (!gui.Menu(label.AsSpan()))
+		{
+			return;
+		}
+
+		_services.Menu.Toggle();
+	}
+
+	private void DrawQuickstart(ImGui gui)
+	{
+		if (!HoldItem(gui, "Quickstart", "Hold Quickstart to start a hunt"))
+		{
+			return;
+		}
+
+		_services.Menu.Quickstart();
+	}
+
+	private void DrawSettings(ImGui gui)
+	{
+		if (!gui.Menu("Settings".AsSpan()))
+		{
+			return;
+		}
+
+		_services.Menu.ShowSettings();
+	}
+
+	/// <summary>The only item while ATH's UI is hidden, for whoever forgot the key.</summary>
+	private void DrawShowUi(ImGui gui)
+	{
+		if (!gui.Menu("Show ATH UI".AsSpan()))
+		{
+			return;
+		}
+
+		_services.UiSwitch.Toggle();
+	}
+
+	/// <summary>The Simulate window on and off, only while the HUD Editor is open.</summary>
+	private void DrawSimulate(ImGui gui)
+	{
+		if (!_services.AdjustUi.Edits)
+		{
+			return;
+		}
+
+		_services.HudSimulate.Shown = gui.Checkbox(_services.HudSimulate.Shown, "Simulate".AsSpan());
+	}
+
+	/// <summary>
+	///     Quickstart, or Resume Hunt while a hunt is left behind. Neither while a hunt runs, a lobby still loads, or the
+	///     ATH Menu is open, which has both.
+	/// </summary>
+	private void DrawStart(ImGui gui)
+	{
+		bool loading = GameStateObserver.IsInOnlineLobby && !GameStateObserver.IsLevelReady;
+
+		if (_services.RunOverlay.ActiveRun != null || StateMasterCommunityHunt.IsActive || loading || _services.Menu.Visible)
+		{
+			return;
+		}
+
+		if (_services.Snapshots.Saved == null)
+		{
+			DrawQuickstart(gui);
+			return;
+		}
+
+		if (!HoldItem(gui, "Resume Hunt", "Hold Resume Hunt to resume it"))
+		{
+			return;
+		}
+
+		AthRequests.Resume();
+	}
+
+	/// <summary>
+	///     On the level it is driven on, or from the game's menus, where it brings a lobby of its own. Not from the level
+	///     editor, which it would leave, and not over the ATH Menu, which has it too.
+	/// </summary>
+	private bool EditorOpens()
+	{
+		if (AdjustUiWindow.OpensInLevel)
+		{
+			return true;
+		}
+
+		bool inMenus = GameStateObserver.Location is GameLocation.MainMenu or GameLocation.OnlineMenu;
+
+		return inMenus && !_services.Menu.Visible;
 	}
 }

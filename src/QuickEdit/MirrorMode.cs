@@ -8,5 +8,5 @@ public enum MirrorMode
 
 	On,
 
-	Off
+	Off,
 }

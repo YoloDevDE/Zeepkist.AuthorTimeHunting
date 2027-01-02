@@ -44,22 +44,6 @@ public class AthMasterController : StateMachineBase
 
 	private MasterState Current => CurrentState as MasterState;
 
-	/// <summary>Drops any claim on a lobby and moves to the state of wherever the player is now.</summary>
-	public void FollowGame()
-	{
-		OwnLobbyId = null;
-		Services.Duel.DropStart();
-		Services.Duel.Spectator.Settle();
-		StateBase next = StateForLocation();
-
-		if (CurrentState != null && CurrentState.GetType() == next.GetType())
-		{
-			return;
-		}
-
-		TransitionTo(next);
-	}
-
 	/// <summary>Lets go of every request and ends whatever is running, a hunt included, the way leaving it would.</summary>
 	public void Dispose()
 	{
@@ -82,14 +66,40 @@ public class AthMasterController : StateMachineBase
 		StopGracefully();
 	}
 
-	private void OnStartRequested()
+	/// <summary>Drops any claim on a lobby and moves to the state of wherever the player is now.</summary>
+	public void FollowGame()
 	{
-		Current?.OnStartRequested();
+		OwnLobbyId = null;
+		Services.Duel.DropStart();
+		Services.Duel.Spectator.Settle();
+		StateBase next = StateForLocation();
+
+		if (CurrentState != null && CurrentState.GetType() == next.GetType())
+		{
+			return;
+		}
+
+		TransitionTo(next);
 	}
 
-	private void OnDuelStartRequested()
+	private void OnAdjustUiRequested()
 	{
-		Current?.OnDuelStartRequested();
+		Current?.OnAdjustUiRequested();
+	}
+
+	private void OnCommunityLobbyRequested()
+	{
+		Current?.OnCommunityLobbyRequested();
+	}
+
+	private void OnCommunityStartRequested()
+	{
+		Current?.OnCommunityStartRequested();
+	}
+
+	private void OnCommunityTakeOverRequested()
+	{
+		Current?.OnCommunityTakeOverRequested();
 	}
 
 	private void OnDuelLobbyRequested()
@@ -102,34 +112,24 @@ public class AthMasterController : StateMachineBase
 		Current?.OnDuelReturnRequested();
 	}
 
-	private void OnReconnectRequested()
-	{
-		Current?.OnReconnectRequested();
-	}
-
 	private void OnDuelSpectateRequested()
 	{
 		Current?.OnDuelSpectateRequested();
 	}
 
-	private void OnCommunityStartRequested()
+	private void OnDuelStartRequested()
 	{
-		Current?.OnCommunityStartRequested();
+		Current?.OnDuelStartRequested();
 	}
 
-	private void OnCommunityLobbyRequested()
+	private void OnLocationChanged()
 	{
-		Current?.OnCommunityLobbyRequested();
+		Current?.OnLocationChanged();
 	}
 
-	private void OnCommunityTakeOverRequested()
+	private void OnReconnectRequested()
 	{
-		Current?.OnCommunityTakeOverRequested();
-	}
-
-	private void OnResumeRequested()
-	{
-		Current?.OnResumeRequested();
+		Current?.OnReconnectRequested();
 	}
 
 	private void OnRestartRequested()
@@ -137,9 +137,9 @@ public class AthMasterController : StateMachineBase
 		Current?.OnRestartRequested();
 	}
 
-	private void OnStopRequested()
+	private void OnResumeRequested()
 	{
-		Current?.OnStopRequested();
+		Current?.OnResumeRequested();
 	}
 
 	private void OnSkipBrokenRequested()
@@ -147,14 +147,14 @@ public class AthMasterController : StateMachineBase
 		Current?.OnSkipBrokenRequested();
 	}
 
-	private void OnAdjustUiRequested()
+	private void OnStartRequested()
 	{
-		Current?.OnAdjustUiRequested();
+		Current?.OnStartRequested();
 	}
 
-	private void OnLocationChanged()
+	private void OnStopRequested()
 	{
-		Current?.OnLocationChanged();
+		Current?.OnStopRequested();
 	}
 
 	/// <summary>Any lobby reached this way is foreign - the own one is only ever entered by starting a hunt.</summary>
@@ -166,7 +166,7 @@ public class AthMasterController : StateMachineBase
 			GameLocation.OnlineMenu => new StateMasterOnlineMenu(this),
 			GameLocation.Editor => new StateMasterEditor(this),
 			GameLocation.Lobby => new StateMasterForeignLobby(this),
-			_ => new StateMasterOffline(this)
+			_ => new StateMasterOffline(this),
 		};
 	}
 }

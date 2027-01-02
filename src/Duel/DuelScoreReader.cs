@@ -37,8 +37,33 @@ public static class DuelScoreReader
 			PastMs = past.Select(TimeOf).ToList(),
 			Readiness = before.Readiness,
 			HasReports = before.HasReports,
-			LobbyId = GameStateObserver.LobbyId
+			LobbyId = GameStateObserver.LobbyId,
 		};
+	}
+
+	private static DuelActivity ActivityOf(AthCtx hunt)
+	{
+		if (hunt.IsOver)
+		{
+			return DuelActivity.Done;
+		}
+
+		if (hunt.IsPaused)
+		{
+			return DuelActivity.Paused;
+		}
+
+		if (hunt.CurrentLevel == null || !GameStateObserver.IsRacing)
+		{
+			return DuelActivity.Loading;
+		}
+
+		if (GameStateObserver.IsGamePaused)
+		{
+			return DuelActivity.InMenu;
+		}
+
+		return GameStateObserver.HasFinished ? DuelActivity.Finished : DuelActivity.Driving;
 	}
 
 	private static string CardsOf(AthCtx hunt)
@@ -69,30 +94,5 @@ public static class DuelScoreReader
 	private static int TimeOf(Level level)
 	{
 		return level.LevelBroken ? 0 : (int)level.GetPlayDuration().TotalMilliseconds;
-	}
-
-	private static DuelActivity ActivityOf(AthCtx hunt)
-	{
-		if (hunt.IsOver)
-		{
-			return DuelActivity.Done;
-		}
-
-		if (hunt.IsPaused)
-		{
-			return DuelActivity.Paused;
-		}
-
-		if (hunt.CurrentLevel == null || !GameStateObserver.IsRacing)
-		{
-			return DuelActivity.Loading;
-		}
-
-		if (GameStateObserver.IsGamePaused)
-		{
-			return DuelActivity.InMenu;
-		}
-
-		return GameStateObserver.HasFinished ? DuelActivity.Finished : DuelActivity.Driving;
 	}
 }

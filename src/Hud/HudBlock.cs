@@ -17,17 +17,9 @@ public abstract class HudBlock : HudElement
 	/// <summary>How tall it came out last frame.</summary>
 	private float _height;
 
-	protected HudBlock(string title, HudTarget target) : base(title, target)
+	protected HudBlock(string title, HudTarget target)
+		: base(title, target)
 	{
-	}
-
-	protected abstract float RowsWidth(ImGui gui);
-
-	protected abstract void DrawRows(ImGui gui, RunHudView view, AthCtx ctx);
-
-	protected static float HeadingWidth(ImGui gui, string heading)
-	{
-		return UiText.Width(gui, heading, gui.Style.Layout.TextSize * UiWidgets.HeadingSize);
 	}
 
 	protected static void DrawHeading(ImGui gui, string heading)
@@ -35,11 +27,9 @@ public abstract class HudBlock : HudElement
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), heading);
 	}
 
-	protected override Vector2 Size(ImGui gui, AthCtx ctx)
+	protected static float HeadingWidth(ImGui gui, string heading)
 	{
-		float height = _height > 0f ? _height : gui.GetRowHeight() * _fallbackRows;
-
-		return new Vector2(RowsWidth(gui) + Pad(gui) * 2f, height);
+		return UiText.Width(gui, heading, gui.Style.Layout.TextSize * UiWidgets.HeadingSize);
 	}
 
 	/// <summary>The rows in a column of their own, cut off at its edges.</summary>
@@ -60,5 +50,16 @@ public abstract class HudBlock : HudElement
 			gui.Layout.Pop();
 			gui.Canvas.PopClipRect();
 		}
+	}
+
+	protected abstract void DrawRows(ImGui gui, RunHudView view, AthCtx ctx);
+
+	protected abstract float RowsWidth(ImGui gui);
+
+	protected override Vector2 Size(ImGui gui, AthCtx ctx)
+	{
+		float height = _height > 0f ? _height : gui.GetRowHeight() * _fallbackRows;
+
+		return new Vector2(RowsWidth(gui) + Pad(gui) * 2f, height);
 	}
 }

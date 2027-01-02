@@ -13,5 +13,5 @@ public enum TypedSkip
 	Force,
 
 	/// <summary>Another skip command: to a level by its number, or a change to how the lobby votes.</summary>
-	Other
+	Other,
 }

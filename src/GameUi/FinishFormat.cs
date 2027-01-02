@@ -10,5 +10,5 @@ public enum FinishFormat
 	ShortGaps,
 
 	/// <summary>Only the gap, without a leading zero: + 1.234.</summary>
-	SpacedGaps
+	SpacedGaps,
 }

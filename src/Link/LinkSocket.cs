@@ -13,6 +13,14 @@ public class LinkSocket : SocketManager
 	/// <summary>Who connected and has not been told of the hunt yet.</summary>
 	public List<Connection> Newcomers { get; } = [];
 
+	public override void OnConnected(Connection connection, ConnectionInfo info)
+	{
+		base.OnConnected(connection, info);
+		Newcomers.Add(connection);
+		LinkTraffic.Open(connection, info.Identity.SteamId, "Hunt");
+		Logger.LogInfo($"LinkSocket: {info.Identity.SteamId} is connected directly, {Connected.Count} in all.");
+	}
+
 	public override void OnConnecting(Connection connection, ConnectionInfo info)
 	{
 		ulong steamId = info.Identity.SteamId;
@@ -26,14 +34,6 @@ public class LinkSocket : SocketManager
 		}
 
 		connection.Accept();
-	}
-
-	public override void OnConnected(Connection connection, ConnectionInfo info)
-	{
-		base.OnConnected(connection, info);
-		Newcomers.Add(connection);
-		LinkTraffic.Open(connection, info.Identity.SteamId, "Hunt");
-		Logger.LogInfo($"LinkSocket: {info.Identity.SteamId} is connected directly, {Connected.Count} in all.");
 	}
 
 	public override void OnDisconnected(Connection connection, ConnectionInfo info)

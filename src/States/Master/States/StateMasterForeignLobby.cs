@@ -20,41 +20,15 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		EndTimedOutRun();
 	}
 
-	public override void OnStartRequested()
-	{
-		if (!IsOwnEmptyLobby() || AthMaster.Services.Snapshots.Saved != null)
-		{
-			base.OnStartRequested();
-
-			return;
-		}
-
-		TakeLobbyOver(AthMaster.Services.Gamemodes.ForRun());
-	}
-
-	/// <summary>Whoever still hosts the lobby the duel's players met in stays, the others open one of their own.</summary>
-	public override void OnDuelStartRequested()
-	{
-		Gamemode gamemode = AthMaster.Services.Duel.Gamemode;
-
-		if (IsOwnEmptyLobby())
-		{
-			TakeLobbyOver(gamemode);
-			return;
-		}
-
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
-	}
-
-	public override void OnDuelReturnRequested()
-	{
-		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.DuelReturn));
-	}
-
 	/// <summary>A lobby the player is already in is good enough to set up the HUD in.</summary>
 	public override void OnAdjustUiRequested()
 	{
 		AthMaster.Services.AdjustUi.Open(true);
+	}
+
+	public override void OnCommunityLobbyRequested()
+	{
+		OpenCommunityLobby();
 	}
 
 	/// <summary>
@@ -80,11 +54,6 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		Controller.TransitionTo(new StateMasterLobbySetup(AthMaster));
 	}
 
-	public override void OnCommunityLobbyRequested()
-	{
-		OpenCommunityLobby();
-	}
-
 	/// <summary>The hunt's host is gone and the player hosts the lobby now: their ATH runs the hunt on.</summary>
 	public override void OnCommunityTakeOverRequested()
 	{
@@ -100,6 +69,43 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, handover.Rules, handover));
 	}
 
+	public override void OnDuelReturnRequested()
+	{
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, null, null, LobbyPurpose.DuelReturn));
+	}
+
+	/// <summary>Whoever still hosts the lobby the duel's players met in stays, the others open one of their own.</summary>
+	public override void OnDuelStartRequested()
+	{
+		Gamemode gamemode = AthMaster.Services.Duel.Gamemode;
+
+		if (IsOwnEmptyLobby())
+		{
+			TakeLobbyOver(gamemode);
+			return;
+		}
+
+		Controller.TransitionTo(new StateMasterConnectingToServer(AthMaster, gamemode, null, LobbyPurpose.Hunt));
+	}
+
+	public override void OnStartRequested()
+	{
+		if (!IsOwnEmptyLobby() || AthMaster.Services.Snapshots.Saved != null)
+		{
+			base.OnStartRequested();
+
+			return;
+		}
+
+		TakeLobbyOver(AthMaster.Services.Gamemodes.ForRun());
+	}
+
+	/// <summary>Hosted by the player, with nobody else in it - the same as the lobby a start would open.</summary>
+	private static bool IsOwnEmptyLobby()
+	{
+		return GameStateObserver.IsInOnlineLobby && ZeepkistNetwork.IsMasterClient && ZeepkistNetwork.PlayerList.Count == 1;
+	}
+
 	private void TakeLobbyOver(Gamemode gamemode)
 	{
 		Logger.LogInfo("StateMasterForeignLobby: The player hosts this lobby alone, the hunt starts in it.");
@@ -109,11 +115,5 @@ public class StateMasterForeignLobby(AthMasterController controller) : MasterSta
 		AthMaster.Services.Loading.ShowWelcome(gamemode);
 		AthMaster.Services.Loading.Reveal();
 		Controller.TransitionTo(new StateMasterWaitingForRace(AthMaster, gamemode, null));
-	}
-
-	/// <summary>Hosted by the player, with nobody else in it - the same as the lobby a start would open.</summary>
-	private static bool IsOwnEmptyLobby()
-	{
-		return GameStateObserver.IsInOnlineLobby && ZeepkistNetwork.IsMasterClient && ZeepkistNetwork.PlayerList.Count == 1;
 	}
 }

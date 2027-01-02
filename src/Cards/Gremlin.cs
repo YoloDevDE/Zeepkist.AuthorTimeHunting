@@ -42,8 +42,8 @@ public class Gremlin(AthCtx hunt)
 	{
 		Level level = hunt.CurrentLevel;
 
-		if (_strikesAt == null || GameStateObserver.RunTime < _strikesAt || hunt.OnLastAttempt || hunt.Overtime
-		    || level.TargetAcquired || GameStateObserver.IsGamePaused || !AutoRespawn.Respawn())
+		if (_strikesAt == null || GameStateObserver.RunTime < _strikesAt || hunt.OnLastAttempt || hunt.Overtime ||
+		    level.TargetAcquired || GameStateObserver.IsGamePaused || !AutoRespawn.Respawn())
 		{
 			return;
 		}

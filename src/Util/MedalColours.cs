@@ -6,21 +6,15 @@ namespace AuthorTimeHunting.Util;
 /// <summary>The color each medal's name and time are written in.</summary>
 public static class MedalColours
 {
-	public static Color32 Of(HuntMedal medal)
-	{
-		return Of(medal, Color.Zeepkist);
-	}
-
-	/// <summary>The same for text straight over the race, whatever the theme.</summary>
-	public static Color32 OverRace(HuntMedal medal)
-	{
-		return Of(medal, Color.HudZeepkist);
-	}
-
 	/// <summary>The same for a surface with white on it or a piece of a bar, where the author purple does not have to be read.</summary>
 	public static Color32 Filled(HuntMedal medal)
 	{
 		return medal == HuntMedal.Author ? Color.Zeepkist.Medal.Author : Of(medal);
+	}
+
+	public static Color32 Of(HuntMedal medal)
+	{
+		return Of(medal, Color.Zeepkist);
 	}
 
 	/// <summary>Gold, silver and bronze for the first three places, counted from 1, and muted for everyone else.</summary>
@@ -31,8 +25,14 @@ public static class MedalColours
 			1 => Color.Zeepkist.Medal.Gold,
 			2 => Color.Zeepkist.Medal.Silver,
 			3 => Color.Zeepkist.Medal.Bronze,
-			_ => Color.Style.Text.Muted
+			_ => Color.Style.Text.Muted,
 		};
+	}
+
+	/// <summary>The same for text straight over the race, whatever the theme.</summary>
+	public static Color32 OverRace(HuntMedal medal)
+	{
+		return Of(medal, Color.HudZeepkist);
 	}
 
 	private static Color32 Of(HuntMedal medal, ColorExtensions.ZeepkistColors colors)
@@ -45,7 +45,7 @@ public static class MedalColours
 			HuntMedal.Author => colors.Medal.AuthorText,
 			HuntMedal.Silver => colors.Medal.Silver,
 			HuntMedal.Bronze => colors.Medal.Bronze,
-			_ => colors.Medal.Gold
+			_ => colors.Medal.Gold,
 		};
 	}
 }

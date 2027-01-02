@@ -35,13 +35,6 @@ public class TraceService
 		Logger.LogDebug("TraceService: Tracing keys, screens and the lobby playlist.");
 	}
 
-	public void Tick()
-	{
-		TraceScreen();
-		TraceKeys();
-		TracePlaylist();
-	}
-
 	public void Dispose()
 	{
 		if (_behaviour == null)
@@ -53,23 +46,23 @@ public class TraceService
 		_behaviour = null;
 	}
 
-	/// <summary>Compares the parts rather than the sentence, so no strings are built per frame.</summary>
-	private void TraceScreen()
+	public void Tick()
 	{
-		string scene = SceneManager.GetActiveScene().name;
-		bool inGame = PlayerManager.Instance != null && PlayerManager.Instance.currentMaster != null;
-		ZeepkistLobbyState? lobby = LobbyState();
+		TraceScreen();
+		TraceKeys();
+		TracePlaylist();
+	}
 
-		if (scene == _lastSceneName && inGame == _lastInGame && lobby == _lastLobbyState)
+	private static string Describe(List<OnlineZeeplevel> playlist, int index, int count)
+	{
+		if (playlist == null || index < 0 || index >= count)
 		{
-			return;
+			return $"at index {index} of {count} entries - OUT OF RANGE";
 		}
 
-		_lastSceneName = scene;
-		_lastInGame = inGame;
-		_lastLobbyState = lobby;
+		OnlineZeeplevel level = playlist[index];
 
-		Logger.LogDebug($"Trace: Screen is now {ScreenText(scene, inGame, lobby)}.");
+		return $"at index {index} of {count}: '{level.Name}' by {level.Author} (UID {level.UID}, workshop {level.WorkshopID})";
 	}
 
 	private static ZeepkistLobbyState? LobbyState()
@@ -82,10 +75,26 @@ public class TraceService
 		return (ZeepkistLobbyState)ZeepkistNetwork.CurrentLobby.GameState;
 	}
 
+	private static void LogPressedKeys()
+	{
+		foreach (KeyCode key in _keys)
+		{
+			if (!Input.GetKeyDown(key))
+			{
+				continue;
+			}
+
+			Logger.LogDebug($"Trace: Key {key} pressed on screen {Screen()}.");
+		}
+	}
+
 	private static string Screen()
 	{
-		return ScreenText(SceneManager.GetActiveScene().name,
-			PlayerManager.Instance != null && PlayerManager.Instance.currentMaster != null, LobbyState());
+		return ScreenText(
+			SceneManager.GetActiveScene().name,
+			PlayerManager.Instance != null && PlayerManager.Instance.currentMaster != null,
+			LobbyState()
+		);
 	}
 
 	private static string ScreenText(string scene, bool inGame, ZeepkistLobbyState? lobby)
@@ -110,17 +119,14 @@ public class TraceService
 		}
 	}
 
-	private static void LogPressedKeys()
+	private static string Uid(List<OnlineZeeplevel> playlist, int index)
 	{
-		foreach (KeyCode key in _keys)
+		if (playlist == null || index < 0 || index >= playlist.Count)
 		{
-			if (!Input.GetKeyDown(key))
-			{
-				continue;
-			}
-
-			Logger.LogDebug($"Trace: Key {key} pressed on screen {Screen()}.");
+			return "";
 		}
+
+		return playlist[index].UID ?? "";
 	}
 
 	private void TracePlaylist()
@@ -147,26 +153,22 @@ public class TraceService
 		Logger.LogDebug($"Trace: Playlist is now {Describe(playlist, index, count)}.");
 	}
 
-	private static string Describe(List<OnlineZeeplevel> playlist, int index, int count)
+	/// <summary>Compares the parts rather than the sentence, so no strings are built per frame.</summary>
+	private void TraceScreen()
 	{
-		if (playlist == null || index < 0 || index >= count)
+		string scene = SceneManager.GetActiveScene().name;
+		bool inGame = PlayerManager.Instance != null && PlayerManager.Instance.currentMaster != null;
+		ZeepkistLobbyState? lobby = LobbyState();
+
+		if (scene == _lastSceneName && inGame == _lastInGame && lobby == _lastLobbyState)
 		{
-			return $"at index {index} of {count} entries - OUT OF RANGE";
+			return;
 		}
 
-		OnlineZeeplevel level = playlist[index];
+		_lastSceneName = scene;
+		_lastInGame = inGame;
+		_lastLobbyState = lobby;
 
-		return
-			$"at index {index} of {count}: '{level.Name}' by {level.Author} (UID {level.UID}, workshop {level.WorkshopID})";
-	}
-
-	private static string Uid(List<OnlineZeeplevel> playlist, int index)
-	{
-		if (playlist == null || index < 0 || index >= playlist.Count)
-		{
-			return "";
-		}
-
-		return playlist[index].UID ?? "";
+		Logger.LogDebug($"Trace: Screen is now {ScreenText(scene, inGame, lobby)}.");
 	}
 }

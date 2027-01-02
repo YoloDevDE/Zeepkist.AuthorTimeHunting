@@ -33,8 +33,7 @@ public class UiTabs
 
 	/// <summary>Draws the tabs, the last thing in the page's fixed header. A <paramref name="marked" /> one has a dot.</summary>
 	/// <returns>The tab open from now on.</returns>
-	public T Bar<T>(ImGui gui, IReadOnlyList<T> tabs, T open, Func<T, string> name,
-		Func<T, bool> marked)
+	public T Bar<T>(ImGui gui, IReadOnlyList<T> tabs, T open, Func<T, string> name, Func<T, bool> marked)
 	{
 		float pad = Pad(gui);
 		ImRect line = gui.AddLayoutRect(gui.GetLayoutWidth(), UiMetrics.ButtonHeight(gui));
@@ -73,18 +72,24 @@ public class UiTabs
 		gui.AddSpacing(pad);
 	}
 
-	/// <summary>The room between the folder's edge and its rows.</summary>
-	private static float Pad(ImGui gui)
-	{
-		return UiMetrics.Gap(gui) * 0.5f;
-	}
-
 	/// <summary>The folder under the tabs, square where the first tab grows out of it.</summary>
 	private static void DrawFolder(ImGui gui, ImRect folder)
 	{
 		float radius = UiMetrics.ButtonHeight(gui) * 0.3f;
 
 		gui.Canvas.Rect(folder, Color.Style.Surface.Panel, new ImRectRadius(0f, radius, radius, radius));
+	}
+
+	private static void DrawMark(ImGui gui, ImRect rect, bool marked)
+	{
+		if (!marked)
+		{
+			return;
+		}
+
+		float inset = rect.H * _markInset;
+
+		gui.Canvas.Circle(new Vector2(rect.Right - inset, rect.Top - inset), rect.H * _markSize * 0.5f, Color.Style.Status.Close);
 	}
 
 	/// <summary>
@@ -107,8 +112,7 @@ public class UiTabs
 		if (open)
 		{
 			gui.Canvas.Rect(rect, panel, new ImRectRadius(radius, radius));
-			gui.Canvas.Rect(new ImRect(rect.X + radius, rect.Top - 2f, rect.W - radius * 2f, 2f),
-				Color.Zeepkist.Medal.Author);
+			gui.Canvas.Rect(new ImRect(rect.X + radius, rect.Top - 2f, rect.W - radius * 2f, 2f), Color.Zeepkist.Medal.Author);
 			UiText.Draw(gui, label, Color.Style.Text.Strong, rect, size, 0.5f);
 
 			return clicked;
@@ -116,25 +120,23 @@ public class UiTabs
 
 		float share = hovered ? _hoveredShare : _closedShare;
 
-		gui.Canvas.Rect(rect, new Color32(panel.r, panel.g, panel.b, (byte)(panel.a * share)),
-			new ImRectRadius(radius, radius));
-		UiText.Draw(gui, label, hovered ? Color.Style.Text.Default : Color.Style.Text.Muted, rect,
-			size, 0.5f);
+		gui.Canvas.Rect(rect, new Color32(panel.r, panel.g, panel.b, (byte)(panel.a * share)), new ImRectRadius(radius, radius));
+		UiText.Draw(gui, label, hovered ? Color.Style.Text.Default : Color.Style.Text.Muted, rect, size, 0.5f);
 
 		return clicked;
 	}
 
-	private static void DrawMark(ImGui gui, ImRect rect, bool marked)
+	private static int IndexOf<T>(IReadOnlyList<T> tabs, T open)
 	{
-		if (!marked)
+		for (int tab = 0; tab < tabs.Count; tab++)
 		{
-			return;
+			if (EqualityComparer<T>.Default.Equals(tabs[tab], open))
+			{
+				return tab;
+			}
 		}
 
-		float inset = rect.H * _markInset;
-
-		gui.Canvas.Circle(new Vector2(rect.Right - inset, rect.Top - inset), rect.H * _markSize * 0.5f,
-			Color.Style.Status.Close);
+		return -1;
 	}
 
 	/// <summary>A tab changed by LB or RB also takes the focus to its first row.</summary>
@@ -153,16 +155,9 @@ public class UiTabs
 		return tabs[picked];
 	}
 
-	private static int IndexOf<T>(IReadOnlyList<T> tabs, T open)
+	/// <summary>The room between the folder's edge and its rows.</summary>
+	private static float Pad(ImGui gui)
 	{
-		for (int tab = 0; tab < tabs.Count; tab++)
-		{
-			if (EqualityComparer<T>.Default.Equals(tabs[tab], open))
-			{
-				return tab;
-			}
-		}
-
-		return -1;
+		return UiMetrics.Gap(gui) * 0.5f;
 	}
 }

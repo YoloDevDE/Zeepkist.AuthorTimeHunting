@@ -38,8 +38,13 @@ public static class TrophyStrip
 			return;
 		}
 
-		UiText.Centre(gui, $"+{UiNumbers.Text(trophies.Count - shown)}", Color.Style.Text.Default,
-			new ImRect(rect.X + shown * step, rect.Y, size, size), gui.Style.Layout.TextSize);
+		UiText.Centre(
+			gui,
+			$"+{UiNumbers.Text(trophies.Count - shown)}",
+			Color.Style.Text.Default,
+			new ImRect(rect.X + shown * step, rect.Y, size, size),
+			gui.Style.Layout.TextSize
+		);
 	}
 
 	private static void DrawTile(ImGui gui, ImRect tile, TrophyKind trophy)

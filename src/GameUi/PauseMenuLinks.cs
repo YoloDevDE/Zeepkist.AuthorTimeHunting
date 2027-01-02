@@ -82,16 +82,54 @@ public class PauseMenuLinks
 		PlaceCounter(Vector2.zero);
 	}
 
-	/// <summary>The game's buttons on screen right now, top to bottom.</summary>
-	private List<GenericButton> MenuButtons()
+	/// <summary>The button at this place, or the last one of a shorter row.</summary>
+	private static GenericButton At(List<GenericButton> buttons, int index)
 	{
-		List<GenericButton> buttons =
-		[
-			_menu.ContinueButton, _menu.ResetButton, _menu.PhotoModeButton, _menu.HostControlButton, _menu.SettingsButton,
-			_menu.QuitButton, _menu.MuteButton
-		];
+		return buttons[Mathf.Min(index, buttons.Count - 1)];
+	}
 
-		return buttons.Where(button => button.gameObject.activeInHierarchy).ToList();
+	/// <summary>The first button of the panel that does something right now, or null without a panel.</summary>
+	private static GenericButton Entry(List<List<GenericButton>> rows)
+	{
+		if (rows.Count == 0)
+		{
+			return null;
+		}
+
+		return rows.SelectMany(row => row).FirstOrDefault(button => !button.disabled) ?? rows[0][0];
+	}
+
+	private static void LinkRow(List<List<GenericButton>> rows, int index)
+	{
+		List<GenericButton> row = rows[index];
+
+		for (int i = 0; i < row.Count; i++)
+		{
+			row[i].up = index > 0 ? At(rows[index - 1], i) : null;
+			row[i].down = index < rows.Count - 1 ? At(rows[index + 1], i) : null;
+			row[i].left = i > 0 ? row[i - 1] : null;
+			row[i].right = i < row.Count - 1 ? row[i + 1] : null;
+		}
+	}
+
+	/// <summary>Within the panel: side by side in a row, up and down to the button at the same place of the next one.</summary>
+	private static void LinkRows(List<List<GenericButton>> rows)
+	{
+		for (int row = 0; row < rows.Count; row++)
+		{
+			LinkRow(rows, row);
+		}
+	}
+
+	private static void Place(RectTransform part, Rect place)
+	{
+		if (part == null)
+		{
+			return;
+		}
+
+		part.anchorMin = place.min;
+		part.anchorMax = place.max;
 	}
 
 	/// <summary>
@@ -114,28 +152,6 @@ public class PauseMenuLinks
 		}
 	}
 
-	/// <summary>Within the panel: side by side in a row, up and down to the button at the same place of the next one.</summary>
-	private static void LinkRows(List<List<GenericButton>> rows)
-	{
-		for (int row = 0; row < rows.Count; row++)
-		{
-			LinkRow(rows, row);
-		}
-	}
-
-	private static void LinkRow(List<List<GenericButton>> rows, int index)
-	{
-		List<GenericButton> row = rows[index];
-
-		for (int i = 0; i < row.Count; i++)
-		{
-			row[i].up = index > 0 ? At(rows[index - 1], i) : null;
-			row[i].down = index < rows.Count - 1 ? At(rows[index + 1], i) : null;
-			row[i].left = i > 0 ? row[i - 1] : null;
-			row[i].right = i < row.Count - 1 ? row[i + 1] : null;
-		}
-	}
-
 	private void LinkSubscribe(List<List<GenericButton>> right)
 	{
 		if (right.Count == 0)
@@ -155,37 +171,21 @@ public class PauseMenuLinks
 		}
 	}
 
+	/// <summary>The game's buttons on screen right now, top to bottom.</summary>
+	private List<GenericButton> MenuButtons()
+	{
+		List<GenericButton> buttons =
+		[
+			_menu.ContinueButton, _menu.ResetButton, _menu.PhotoModeButton, _menu.HostControlButton, _menu.SettingsButton,
+			_menu.QuitButton, _menu.MuteButton,
+		];
+
+		return buttons.Where(button => button.gameObject.activeInHierarchy).ToList();
+	}
+
 	private void PlaceCounter(Vector2 shift)
 	{
 		Place(_counter, new Rect(_counterHome.position + shift, _counterHome.size));
 		Place(_counterBack, new Rect(_counterBackHome.position + shift, _counterBackHome.size));
-	}
-
-	private static void Place(RectTransform part, Rect place)
-	{
-		if (part == null)
-		{
-			return;
-		}
-
-		part.anchorMin = place.min;
-		part.anchorMax = place.max;
-	}
-
-	/// <summary>The first button of the panel that does something right now, or null without a panel.</summary>
-	private static GenericButton Entry(List<List<GenericButton>> rows)
-	{
-		if (rows.Count == 0)
-		{
-			return null;
-		}
-
-		return rows.SelectMany(row => row).FirstOrDefault(button => !button.disabled) ?? rows[0][0];
-	}
-
-	/// <summary>The button at this place, or the last one of a shorter row.</summary>
-	private static GenericButton At(List<GenericButton> buttons, int index)
-	{
-		return buttons[Mathf.Min(index, buttons.Count - 1)];
 	}
 }

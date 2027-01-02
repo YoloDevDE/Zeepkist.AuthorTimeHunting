@@ -92,17 +92,6 @@ public class CardDealer(AthController ath)
 		return HuntCards.Deal(good, ctx.NextRules, ctx.Cards, next);
 	}
 
-	/// <summary>In a duel a level taken is a card for the opponent, and a level lost one to catch up with.</summary>
-	private string Question(bool good)
-	{
-		if (ath.Ctx.Settings.Duel)
-		{
-			return good ? "Pick a card to throw at your opponent" : "You are behind - pick a card to help you";
-		}
-
-		return good ? "Pick a card to help you" : "Pick the card that hurts least";
-	}
-
 	/// <summary>
 	///     Whether the level was taken, or lost at a price. Null for a level that deals no cards: a broken one, one left by
 	///     a skip that is free, and the hunt's last.
@@ -139,6 +128,17 @@ public class CardDealer(AthController ath)
 		}
 
 		await SwapNextLevelAsync();
+	}
+
+	/// <summary>In a duel a level taken is a card for the opponent, and a level lost one to catch up with.</summary>
+	private string Question(bool good)
+	{
+		if (ath.Ctx.Settings.Duel)
+		{
+			return good ? "Pick a card to throw at your opponent" : "You are behind - pick a card to help you";
+		}
+
+		return good ? "Pick a card to help you" : "Pick the card that hurts least";
 	}
 
 	/// <summary>Draws another next level under the new rules. When that fails, the one drawn before stays.</summary>

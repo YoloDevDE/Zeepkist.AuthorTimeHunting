@@ -14,5 +14,5 @@ public enum AthMenuPage
 	HudEditor,
 	Settings,
 	Credits,
-	Exit
+	Exit,
 }

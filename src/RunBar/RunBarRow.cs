@@ -56,13 +56,20 @@ public class RunBarRow
 	///     controls are out, and <paramref name="open" /> how far what Compact tucks away is;
 	///     <paramref name="author" /> is the author count's color, green after a new one.
 	/// </summary>
-	public void Draw(ImGui gui, IHuntRun run, RunHudView view, HudVertical vertical, HudHorizontal horizontal,
-		float reveal, float open, Color32 author)
+	public void Draw(
+		ImGui gui,
+		IHuntRun run,
+		RunHudView view,
+		HudVertical vertical,
+		HudHorizontal horizontal,
+		float reveal,
+		float open,
+		Color32 author
+	)
 	{
 		float height = BodyHeight(gui);
 		float message = MessageDrawer.Height(gui, RunMessage.Out);
-		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).y + message,
-			MessageDrawer.Height(gui, VoteMessage.Out));
+		float tab = Mathf.Max(TabSize(gui, view, UiMotion.Ease(reveal)).y + message, MessageDrawer.Height(gui, VoteMessage.Out));
 		ImRect rect = RunBarPlacement.Place(gui, vertical, horizontal, BodyWidth(gui, view, open), height + tab, height);
 		Color32 back = RunBarBand.Back(gui);
 		ImStyleWindow previous = gui.Style.Window;
@@ -81,32 +88,241 @@ public class RunBarRow
 		}
 	}
 
-	private void DrawWindow(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool bottom, float reveal, float open,
-		Color32 author, Color32 back)
+	private static float BodyHeight(ImGui gui)
 	{
-		bool shown = true;
+		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + RunBarBand.StripRows + RunBarBand.StripGapRows +
+		                             RunBarBand.ClockHeightRows);
+	}
 
-		if (!gui.BeginWindow(_windowTitle, ref shown, ref _mouseOver, rect, _windowFlags))
+	/// <summary>
+	///     The clock, its two sides and the room around them: a hairline with its gaps on each side, a gap at each end. Compact,
+	///     only the clock and its room, but never narrower than the rule code under it.
+	/// </summary>
+	private static float BodyWidth(ImGui gui, RunHudView view, float open)
+	{
+		float row = gui.GetRowHeight();
+		float sides = SideWidth(gui, view) * 2f + row * RunBarBand.SectionGapRows * 4f;
+
+		float middle = row * (RunBarBand.ClockWidthRows + RunBarBand.SectionGapRows * 2f + RunBarBand.PadRows * 2f);
+		float compact = Mathf.Max(middle, CodeSize(gui, view, 0f).x + RunBarBand.Radius(gui) * 2f);
+
+		return Mathf.Lerp(compact, middle + sides, open);
+	}
+
+	private static List<string> CodeLines(ImGui gui, RunHudView view)
+	{
+		return RunBarCode.Lines(gui, view, gui.GetRowHeight() * _codeRows);
+	}
+
+	/// <summary>The rule code and the room around it, or nothing without one.</summary>
+	private static Vector2 CodeSize(ImGui gui, RunHudView view, float ease)
+	{
+		Vector2 code = RunBarCode.BesideSize(gui, CodeLines(gui, view), ease);
+		float pad = gui.GetRowHeight() * RunBarBand.TabPadRows;
+
+		return code.y <= 0f ? Vector2.zero : new Vector2(code.x + pad * 4f, code.y + pad);
+	}
+
+	/// <summary>The hairline before the free skips, which are the last of the counts.</summary>
+	private static void DivideFreeSkips(ImGui gui, float medal, ImRect content, RunHudView view)
+	{
+		if (view.FreeSkips == null)
 		{
 			return;
 		}
 
+		Divider(gui, content.X + medal * (RunBarBand.MedalCounts(view) - 1), content);
+	}
+
+	private static void Divider(ImGui gui, float x, ImRect content)
+	{
+		RunBarBand.Divider(gui, new ImRect(x, content.Y + content.H * 0.15f, 1f, content.H * 0.7f));
+	}
+
+	/// <summary>
+	///     The controls, only as much of them as <paramref name="shown" /> has room for. Not drawn at all while fully
+	///     in, so a button cannot be clicked through the band's edge.
+	/// </summary>
+	private static void DrawControls(ImGui gui, ImRect shown, IHuntRun run, RunHudView view, bool bottom)
+	{
+		if (shown.H <= 0f)
+		{
+			return;
+		}
+
+		Vector2 size = RunBarBand.ControlsSize(gui);
+
+		gui.Canvas.PushClipRect(shown);
+
 		try
 		{
-			DrawContent(gui, rect, run, view, bottom, reveal, open, author, back);
+			RunBarBand.DrawControls(
+				gui,
+				new ImRect(shown.Center.x - size.x * 0.5f, bottom ? shown.Y : shown.Top - size.y, size.x, size.y),
+				run,
+				view,
+				false
+			);
 		}
 		finally
 		{
-			gui.EndWindow();
+			gui.Canvas.PopClipRect();
 		}
+	}
+
+	/// <summary>
+	///     A message sliding out of the band under the clock, over the tab: never narrower than it, and round where it
+	///     is wider.
+	/// </summary>
+	private static void DrawMessage(ImGui gui, ImRect body, ImRect clock, float tab, bool bottom, Color32 back)
+	{
+		float height = MessageDrawer.Height(gui, RunMessage.Out);
+		float radius = RunBarBand.Radius(gui);
+		float width = Mathf.Max(MessageWidth(gui, body), tab);
+		float outer = width > tab ? radius : 0f;
+		ImRect drawer = new(clock.Center.x - width * 0.5f, bottom ? body.Top : body.Y - height, width, height);
+		ImRectRadius corners = bottom ? new ImRectRadius(outer, outer) : new ImRectRadius(0f, 0f, outer, outer);
+
+		if (height <= 0f)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(drawer, back, corners);
+		MessageDrawer.DrawRunMessage(gui, drawer, bottom);
+	}
+
+	/// <summary>
+	///     The tab under the clock - over it at the bottom of the screen: the rule code along its outer edge, and the
+	///     controls between it and the band as far as they are out.
+	/// </summary>
+	private static void DrawTab(
+		ImGui gui,
+		ImRect body,
+		ImRect clock,
+		IHuntRun run,
+		RunHudView view,
+		bool bottom,
+		float reveal,
+		Color32 back
+	)
+	{
+		float ease = UiMotion.Ease(reveal);
+		float radius = RunBarBand.Radius(gui);
+		float code = CodeSize(gui, view, ease).y;
+		float message = MessageDrawer.Height(gui, RunMessage.Out);
+		Vector2 size = TabSize(gui, view, ease);
+		ImRect tab = new(clock.Center.x - size.x * 0.5f, bottom ? body.Top + message : body.Y - message - size.y, size.x, size.y);
+		ImRectRadius corners = bottom ? new ImRectRadius(radius, radius) : new ImRectRadius(0f, 0f, radius, radius);
+
+		if (size.y <= 0f)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(tab, back, corners);
+		gui.Canvas.PushClipRect(tab);
+
+		try
+		{
+			RunBarCode.DrawBeside(
+				gui,
+				new ImRect(tab.X, bottom ? tab.Top - code : tab.Y, tab.W, code),
+				view,
+				CodeLines(gui, view),
+				ease
+			);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
+
+		DrawControls(gui, new ImRect(tab.X, bottom ? tab.Y : tab.Y + code, tab.W, tab.H - code), run, view, bottom);
+	}
+
+	/// <summary>
+	///     The votes to skip, sliding out of the band under Skip, beside what is out under the clock,
+	///     <paramref name="taken" /> wide: it moves aside for that, and gets narrower at the band's end.
+	/// </summary>
+	private static void DrawVotes(ImGui gui, ImRect body, ImRect clock, float taken, bool bottom, Color32 back)
+	{
+		float row = gui.GetRowHeight();
+		float height = MessageDrawer.Height(gui, VoteMessage.Out);
+		float radius = RunBarBand.Radius(gui);
+		float left = clock.Center.x + taken * 0.5f + row * RunBarBand.SectionGapRows;
+		float right = body.Right - radius;
+		float width = MessageDrawer.Width(gui, VoteMessage.Line, right - left);
+		float skip = clock.Right + row * (RunBarBand.SectionGapRows * 2f + _skipRows * 0.5f);
+		ImRect drawer = new(
+			Mathf.Clamp(skip - width * 0.5f, left, right - width),
+			bottom ? body.Top : body.Y - height,
+			width,
+			height
+		);
+		ImRectRadius corners = bottom ? new ImRectRadius(radius, radius) : new ImRectRadius(0f, 0f, radius, radius);
+
+		if (height <= 0f || width <= 0f)
+		{
+			return;
+		}
+
+		gui.Canvas.Rect(drawer, back, corners);
+		MessageDrawer.Draw(gui, drawer, VoteMessage.Line, VoteMessage.LineColour, bottom);
+	}
+
+	private static float MedalsWidth(ImGui gui, RunHudView view)
+	{
+		int counts = RunBarBand.MedalCounts(view);
+
+		float divided = view.FreeSkips == null ? 0f : gui.GetRowHeight() * _dividedRows;
+
+		return RunBarBand.MedalWidth(gui) * counts + gui.Style.Layout.Spacing * (counts - 1) + divided;
+	}
+
+	/// <summary>How wide the message is, or 0 while it is in.</summary>
+	private static float MessageWidth(ImGui gui, ImRect body)
+	{
+		if (RunMessage.Out <= 0f)
+		{
+			return 0f;
+		}
+
+		return MessageDrawer.Width(gui, RunMessage.Line, body.W - RunBarBand.Radius(gui) * 2f);
+	}
+
+	/// <summary>How wide each side of the clock is: the medals or the buttons, whichever need more room.</summary>
+	private static float SideWidth(ImGui gui, RunHudView view)
+	{
+		float buttons = gui.GetRowHeight() * (_skipRows + RunBarBand.SectionGapRows + RunBarBand.ButtonRows);
+
+		return Mathf.Max(MedalsWidth(gui, view), buttons);
+	}
+
+	/// <summary>The tab as far as it is out. With the controls in, it is only as big as the rule code.</summary>
+	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease)
+	{
+		Vector2 controls = RunBarBand.ControlsSize(gui) * ease;
+		Vector2 code = CodeSize(gui, view, ease);
+
+		return new Vector2(Mathf.Max(controls.x, code.x), controls.y + code.y);
 	}
 
 	/// <summary>
 	///     The band against the edge, the timeline along that edge, the sections beside it, the tab past them. The band
 	///     closes on the clock in its middle: the sections keep their place beside it and are cut off at its ends.
 	/// </summary>
-	private void DrawContent(ImGui gui, ImRect rect, IHuntRun run, RunHudView view, bool bottom, float reveal, float open,
-		Color32 author, Color32 back)
+	private void DrawContent(
+		ImGui gui,
+		ImRect rect,
+		IHuntRun run,
+		RunHudView view,
+		bool bottom,
+		float reveal,
+		float open,
+		Color32 author,
+		Color32 back
+	)
 	{
 		float row = gui.GetRowHeight();
 		float pad = row * RunBarBand.PadRows;
@@ -117,15 +333,18 @@ public class RunBarRow
 		float width = BodyWidth(gui, view, 1f) - end * 2f;
 
 		ImRect body = new(rect.X, bottom ? rect.Y : rect.Top - height, rect.W, height);
-		ImRect content = new(body.Center.x - width * 0.5f, bottom ? body.Top - pad - sections : body.Y + pad, width,
-			sections);
+		ImRect content = new(body.Center.x - width * 0.5f, bottom ? body.Top - pad - sections : body.Y + pad, width, sections);
 
 		gui.Canvas.Rect(body, back, RunBarBand.Radius(gui));
 		UiWarningFrame.Draw(gui, body, RunBarBand.Radius(gui), view);
 		QuickEditFrame.Draw(gui, body, RunBarBand.Radius(gui), HudTarget.RunBar);
 
-		UiWidgets.Timeline(gui, new ImRect(body.X + pad, bottom ? body.Y + pad : body.Top - pad - strip, body.W - pad * 2f,
-			strip), view.Timeline, view.Minute);
+		UiWidgets.Timeline(
+			gui,
+			new ImRect(body.X + pad, bottom ? body.Y + pad : body.Top - pad - strip, body.W - pad * 2f, strip),
+			view.Timeline,
+			view.Minute
+		);
 
 		ImRect clock = DrawSections(gui, body, content, view, open, author);
 		float tab = TabSize(gui, view, UiMotion.Ease(reveal)).x;
@@ -168,8 +387,13 @@ public class RunBarRow
 			DivideFreeSkips(gui, medal, content, view);
 			Divider(gui, clock.X - gap, content);
 			Divider(gui, skip.X - gap, content);
-			RunBarBand.DrawSkips(gui, skip, broken, view,
-				(inner, colour) => RunBarBand.SkipInLine(gui, inner, view, colour, _medals));
+			RunBarBand.DrawSkips(
+				gui,
+				skip,
+				broken,
+				view,
+				(inner, colour) => RunBarBand.SkipInLine(gui, inner, view, colour, _medals)
+			);
 		}
 		finally
 		{
@@ -179,202 +403,32 @@ public class RunBarRow
 		return clock;
 	}
 
-	/// <summary>The hairline before the free skips, which are the last of the counts.</summary>
-	private static void DivideFreeSkips(ImGui gui, float medal, ImRect content, RunHudView view)
+	private void DrawWindow(
+		ImGui gui,
+		ImRect rect,
+		IHuntRun run,
+		RunHudView view,
+		bool bottom,
+		float reveal,
+		float open,
+		Color32 author,
+		Color32 back
+	)
 	{
-		if (view.FreeSkips == null)
+		bool shown = true;
+
+		if (!gui.BeginWindow(_windowTitle, ref shown, ref _mouseOver, rect, _windowFlags))
 		{
 			return;
 		}
-
-		Divider(gui, content.X + medal * (RunBarBand.MedalCounts(view) - 1), content);
-	}
-
-	private static void Divider(ImGui gui, float x, ImRect content)
-	{
-		RunBarBand.Divider(gui, new ImRect(x, content.Y + content.H * 0.15f, 1f, content.H * 0.7f));
-	}
-
-	/// <summary>
-	///     A message sliding out of the band under the clock, over the tab: never narrower than it, and round where it
-	///     is wider.
-	/// </summary>
-	private static void DrawMessage(ImGui gui, ImRect body, ImRect clock, float tab, bool bottom, Color32 back)
-	{
-		float height = MessageDrawer.Height(gui, RunMessage.Out);
-		float radius = RunBarBand.Radius(gui);
-		float width = Mathf.Max(MessageWidth(gui, body), tab);
-		float outer = width > tab ? radius : 0f;
-		ImRect drawer = new(clock.Center.x - width * 0.5f, bottom ? body.Top : body.Y - height, width, height);
-		ImRectRadius corners = bottom ? new ImRectRadius(outer, outer) : new ImRectRadius(0f, 0f, outer, outer);
-
-		if (height <= 0f)
-		{
-			return;
-		}
-
-		gui.Canvas.Rect(drawer, back, corners);
-		MessageDrawer.DrawRunMessage(gui, drawer, bottom);
-	}
-
-	/// <summary>How wide the message is, or 0 while it is in.</summary>
-	private static float MessageWidth(ImGui gui, ImRect body)
-	{
-		if (RunMessage.Out <= 0f)
-		{
-			return 0f;
-		}
-
-		return MessageDrawer.Width(gui, RunMessage.Line, body.W - RunBarBand.Radius(gui) * 2f);
-	}
-
-	/// <summary>
-	///     The votes to skip, sliding out of the band under Skip, beside what is out under the clock,
-	///     <paramref name="taken" /> wide: it moves aside for that, and gets narrower at the band's end.
-	/// </summary>
-	private static void DrawVotes(ImGui gui, ImRect body, ImRect clock, float taken, bool bottom, Color32 back)
-	{
-		float row = gui.GetRowHeight();
-		float height = MessageDrawer.Height(gui, VoteMessage.Out);
-		float radius = RunBarBand.Radius(gui);
-		float left = clock.Center.x + taken * 0.5f + row * RunBarBand.SectionGapRows;
-		float right = body.Right - radius;
-		float width = MessageDrawer.Width(gui, VoteMessage.Line, right - left);
-		float skip = clock.Right + row * (RunBarBand.SectionGapRows * 2f + _skipRows * 0.5f);
-		ImRect drawer = new(Mathf.Clamp(skip - width * 0.5f, left, right - width), bottom ? body.Top : body.Y - height,
-			width, height);
-		ImRectRadius corners = bottom ? new ImRectRadius(radius, radius) : new ImRectRadius(0f, 0f, radius, radius);
-
-		if (height <= 0f || width <= 0f)
-		{
-			return;
-		}
-
-		gui.Canvas.Rect(drawer, back, corners);
-		MessageDrawer.Draw(gui, drawer, VoteMessage.Line, VoteMessage.LineColour, bottom);
-	}
-
-	/// <summary>
-	///     The tab under the clock - over it at the bottom of the screen: the rule code along its outer edge, and the
-	///     controls between it and the band as far as they are out.
-	/// </summary>
-	private static void DrawTab(ImGui gui, ImRect body, ImRect clock, IHuntRun run, RunHudView view, bool bottom,
-		float reveal, Color32 back)
-	{
-		float ease = UiMotion.Ease(reveal);
-		float radius = RunBarBand.Radius(gui);
-		float code = CodeSize(gui, view, ease).y;
-		float message = MessageDrawer.Height(gui, RunMessage.Out);
-		Vector2 size = TabSize(gui, view, ease);
-		ImRect tab = new(clock.Center.x - size.x * 0.5f, bottom ? body.Top + message : body.Y - message - size.y, size.x,
-			size.y);
-		ImRectRadius corners = bottom ? new ImRectRadius(radius, radius) : new ImRectRadius(0f, 0f, radius, radius);
-
-		if (size.y <= 0f)
-		{
-			return;
-		}
-
-		gui.Canvas.Rect(tab, back, corners);
-		gui.Canvas.PushClipRect(tab);
 
 		try
 		{
-			RunBarCode.DrawBeside(gui, new ImRect(tab.X, bottom ? tab.Top - code : tab.Y, tab.W, code), view,
-				CodeLines(gui, view), ease);
+			DrawContent(gui, rect, run, view, bottom, reveal, open, author, back);
 		}
 		finally
 		{
-			gui.Canvas.PopClipRect();
+			gui.EndWindow();
 		}
-
-		DrawControls(gui, new ImRect(tab.X, bottom ? tab.Y : tab.Y + code, tab.W, tab.H - code), run, view, bottom);
-	}
-
-	/// <summary>
-	///     The controls, only as much of them as <paramref name="shown" /> has room for. Not drawn at all while fully
-	///     in, so a button cannot be clicked through the band's edge.
-	/// </summary>
-	private static void DrawControls(ImGui gui, ImRect shown, IHuntRun run, RunHudView view, bool bottom)
-	{
-		if (shown.H <= 0f)
-		{
-			return;
-		}
-
-		Vector2 size = RunBarBand.ControlsSize(gui);
-
-		gui.Canvas.PushClipRect(shown);
-
-		try
-		{
-			RunBarBand.DrawControls(gui, new ImRect(shown.Center.x - size.x * 0.5f,
-				bottom ? shown.Y : shown.Top - size.y, size.x, size.y), run, view, false);
-		}
-		finally
-		{
-			gui.Canvas.PopClipRect();
-		}
-	}
-
-	/// <summary>The tab as far as it is out. With the controls in, it is only as big as the rule code.</summary>
-	private static Vector2 TabSize(ImGui gui, RunHudView view, float ease)
-	{
-		Vector2 controls = RunBarBand.ControlsSize(gui) * ease;
-		Vector2 code = CodeSize(gui, view, ease);
-
-		return new Vector2(Mathf.Max(controls.x, code.x), controls.y + code.y);
-	}
-
-	/// <summary>The rule code and the room around it, or nothing without one.</summary>
-	private static Vector2 CodeSize(ImGui gui, RunHudView view, float ease)
-	{
-		Vector2 code = RunBarCode.BesideSize(gui, CodeLines(gui, view), ease);
-		float pad = gui.GetRowHeight() * RunBarBand.TabPadRows;
-
-		return code.y <= 0f ? Vector2.zero : new Vector2(code.x + pad * 4f, code.y + pad);
-	}
-
-	private static List<string> CodeLines(ImGui gui, RunHudView view)
-	{
-		return RunBarCode.Lines(gui, view, gui.GetRowHeight() * _codeRows);
-	}
-
-	private static float MedalsWidth(ImGui gui, RunHudView view)
-	{
-		int counts = RunBarBand.MedalCounts(view);
-
-		float divided = view.FreeSkips == null ? 0f : gui.GetRowHeight() * _dividedRows;
-
-		return RunBarBand.MedalWidth(gui) * counts + gui.Style.Layout.Spacing * (counts - 1) + divided;
-	}
-
-	/// <summary>How wide each side of the clock is: the medals or the buttons, whichever need more room.</summary>
-	private static float SideWidth(ImGui gui, RunHudView view)
-	{
-		float buttons = gui.GetRowHeight() * (_skipRows + RunBarBand.SectionGapRows + RunBarBand.ButtonRows);
-
-		return Mathf.Max(MedalsWidth(gui, view), buttons);
-	}
-
-	/// <summary>
-	///     The clock, its two sides and the room around them: a hairline with its gaps on each side, a gap at each end. Compact,
-	///     only the clock and its room, but never narrower than the rule code under it.
-	/// </summary>
-	private static float BodyWidth(ImGui gui, RunHudView view, float open)
-	{
-		float row = gui.GetRowHeight();
-		float sides = SideWidth(gui, view) * 2f + row * RunBarBand.SectionGapRows * 4f;
-
-		float middle = row * (RunBarBand.ClockWidthRows + RunBarBand.SectionGapRows * 2f + RunBarBand.PadRows * 2f);
-		float compact = Mathf.Max(middle, CodeSize(gui, view, 0f).x + RunBarBand.Radius(gui) * 2f);
-
-		return Mathf.Lerp(compact, middle + sides, open);
-	}
-
-	private static float BodyHeight(ImGui gui)
-	{
-		return gui.GetRowHeight() * (RunBarBand.PadRows * 2f + RunBarBand.StripRows + RunBarBand.StripGapRows +
-		                             RunBarBand.ClockHeightRows);
 	}
 }

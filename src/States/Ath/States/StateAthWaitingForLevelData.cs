@@ -50,7 +50,8 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 		catch (Exception ex)
 		{
 			Logger.LogFatal(
-				$"StateAthWaitingForLevelData: Unhandled exception, ending the run: {ex.Message}\nStack trace: {ex.StackTrace}");
+				$"StateAthWaitingForLevelData: Unhandled exception, ending the run: {ex.Message}\nStack trace: {ex.StackTrace}"
+			);
 			FrogNotification.Error("Could not process the level - the hunt was stopped");
 			phase.Fail();
 		}
@@ -63,7 +64,8 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 		if (AthController.Ctx.ConsecutiveBrokenCount >= _maxConsecutiveBrokenLevels)
 		{
 			Logger.LogFatal(
-				$"StateAthWaitingForLevelData: {_maxConsecutiveBrokenLevels} levels in a row failed to load, stopping the run.");
+				$"StateAthWaitingForLevelData: {_maxConsecutiveBrokenLevels} levels in a row failed to load, stopping the run."
+			);
 			AthController.Services.Recovery.Hide();
 			FrogNotification.Error("Levels keep failing to load - the hunt was stopped");
 			phase.Fail();
@@ -86,7 +88,8 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 		if (currentIndex < 0 || currentIndex >= playlist.Count)
 		{
 			Logger.LogWarning(
-				$"StateAthWaitingForLevelData: Playlist index {currentIndex} is outside a playlist of {playlist.Count} entries, accepting '{level.Name}' as loaded.");
+				$"StateAthWaitingForLevelData: Playlist index {currentIndex} is outside a playlist of {playlist.Count} entries, accepting '{level.Name}' as loaded."
+			);
 			return false;
 		}
 
@@ -99,16 +102,28 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 
 		if (expected.Name != level.Name)
 		{
-			Logger.LogWarning($"StateAthWaitingForLevelData: The playlist asked for '{expected.Name}' (UID {expected.UID}, "
-			                  + $"workshop {expected.WorkshopID}), but '{level.Name}' (UID {level.LevelUid}) loaded.");
+			Logger.LogWarning(
+				$"StateAthWaitingForLevelData: The playlist asked for '{expected.Name}' (UID {expected.UID}, " +
+				$"workshop {expected.WorkshopID}), but '{level.Name}' (UID {level.LevelUid}) loaded."
+			);
 
 			return true;
 		}
 
 		Logger.LogWarning(
-			$"StateAthWaitingForLevelData: '{level.Name}' loaded with UID {level.LevelUid} where the playlist says {expected.UID}, accepting it on its name.");
+			$"StateAthWaitingForLevelData: '{level.Name}' loaded with UID {level.LevelUid} where the playlist says {expected.UID}, accepting it on its name."
+		);
 
 		return false;
+	}
+
+	/// <summary>Only a hunt that draws levels rejects a duplicate: a playlist decides itself what comes again.</summary>
+	private bool IsDuplicateLevel(Level level)
+	{
+		RunSettings settings = AthController.Ctx.Settings;
+
+		return (settings.RandomPlaylist || settings.DrawsAfterPlaylist) && settings.RejectDuplicateLevels &&
+		       AthController.Ctx.Levels.Contains(level);
 	}
 
 	private bool IsNull(LevelScriptableObject level)
@@ -120,14 +135,5 @@ public class StateAthWaitingForLevelData(AthPreparingController phase) : AthStat
 
 		Logger.LogError("OnPlayerSpawned: Failed to create Level object");
 		return true;
-	}
-
-	/// <summary>Only a hunt that draws levels rejects a duplicate: a playlist decides itself what comes again.</summary>
-	private bool IsDuplicateLevel(Level level)
-	{
-		RunSettings settings = AthController.Ctx.Settings;
-
-		return (settings.RandomPlaylist || settings.DrawsAfterPlaylist) && settings.RejectDuplicateLevels
-		                                                                && AthController.Ctx.Levels.Contains(level);
 	}
 }

@@ -18,5 +18,5 @@ public enum CardEffect
 	ExtraLife,
 	DoubleCards,
 	RandomRespawns,
-	LoseLife
+	LoseLife,
 }

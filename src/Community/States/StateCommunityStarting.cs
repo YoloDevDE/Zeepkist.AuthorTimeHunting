@@ -43,17 +43,6 @@ public class StateCommunityStarting(CommunityController controller) : CommunityS
 		_cts = null;
 	}
 
-	private async Task Start(CancellationToken stopped)
-	{
-		ZeepkistNetwork.CurrentLobby.RoundTime = PlaylistService.DayLongRoundSeconds;
-		Community.Broadcast.Open();
-
-		OnlineZeeplevel first = await PushFirstLevel();
-		stopped.ThrowIfCancellationRequested();
-
-		Controller.TransitionTo(new StateCommunityLoading(Community, first, 0));
-	}
-
 	private async Task<OnlineZeeplevel> PushFirstLevel()
 	{
 		if (!Community.Ctx.Settings.RandomPlaylist)
@@ -82,5 +71,16 @@ public class StateCommunityStarting(CommunityController controller) : CommunityS
 		await Community.Services.Playlist.StartPlaylist(levels);
 
 		return levels[0];
+	}
+
+	private async Task Start(CancellationToken stopped)
+	{
+		ZeepkistNetwork.CurrentLobby.RoundTime = PlaylistService.DayLongRoundSeconds;
+		Community.Broadcast.Open();
+
+		OnlineZeeplevel first = await PushFirstLevel();
+		stopped.ThrowIfCancellationRequested();
+
+		Controller.TransitionTo(new StateCommunityLoading(Community, first, 0));
 	}
 }

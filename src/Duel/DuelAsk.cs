@@ -13,5 +13,5 @@ public enum DuelAsk
 	End,
 
 	/// <summary>The level of whoever asks is written off, with its time back on their clock.</summary>
-	Broken
+	Broken,
 }

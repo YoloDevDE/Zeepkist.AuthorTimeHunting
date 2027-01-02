@@ -41,66 +41,15 @@ public class CommunityLineup
 
 	private CommunityCtx Ctx => _community.Ctx;
 
-	/// <summary>The next level for the lobby to see, or null while it is still being drawn.</summary>
-	public NextLevelView Upcoming()
+	/// <summary>Finds the next level: on a random hunt drawn and put on the playlist, unless one already waits there.</summary>
+	public Task Buffer()
 	{
-		if (_picked != null)
+		if (_buffering == null || _buffering.IsCompleted)
 		{
-			return NextLevelView.Of(_picked, _community.RandomLevels.Drawn(_picked.UID), Ctx.Settings);
+			_buffering = BufferNow();
 		}
 
-		if (NextLevel == null || (Ctx.DrawsNext && !IsWaiting()))
-		{
-			return null;
-		}
-
-		return NextLevelView.Of(NextLevel, _community.RandomLevels.Drawn(NextLevel.UID), Ctx.Settings);
-	}
-
-	/// <summary>Whether <paramref name="loaded" /> is the level waiting after the one being raced.</summary>
-	public bool IsNext(LevelScriptableObject loaded)
-	{
-		return NextLevel != null && CommunityController.IsSame(loaded, NextLevel.UID, NextLevel.Name);
-	}
-
-	/// <summary>
-	///     The race stopped and ATH did not move the lobby on: takes the level the host picked in the playlist menu as the
-	///     next one, if the hunt will count it. Says whether there is one.
-	/// </summary>
-	public bool TakePick()
-	{
-		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
-		OnlineZeeplevel next = lobby?.Playlist?.ElementAtOrDefault(lobby.NextPlaylistIndex);
-
-		if (next == null || next.UID == NextLevel?.UID || Ctx.WasPlayed(next.UID))
-		{
-			return false;
-		}
-
-		_picked = next;
-		Logger.LogInfo($"CommunityLineup: The host picked '{next.Name}' (UID {next.UID}) at index {lobby.NextPlaylistIndex}.");
-
-		return true;
-	}
-
-	/// <summary>A random level. Without repeats, one the hunt already had is drawn again, a few times at most.</summary>
-	public async Task<OnlineZeeplevel> Draw()
-	{
-		OnlineZeeplevel level = await _community.RandomLevels.DrawRandomLevelAsync();
-
-		for (int tries = 1; tries < _draws && IsRepeat(level); tries++)
-		{
-			level = await _community.RandomLevels.DrawRandomLevelAsync();
-		}
-
-		return level;
-	}
-
-	/// <summary>Takes <paramref name="level" />, already on the lobby's playlist at <paramref name="index" />, as the next level.</summary>
-	public void Hold(OnlineZeeplevel level, int index)
-	{
-		NextLevel = level;
-		NextIndex = index;
+		return _buffering;
 	}
 
 	/// <summary>
@@ -127,6 +76,32 @@ public class CommunityLineup
 		}
 	}
 
+	/// <summary>A random level. Without repeats, one the hunt already had is drawn again, a few times at most.</summary>
+	public async Task<OnlineZeeplevel> Draw()
+	{
+		OnlineZeeplevel level = await _community.RandomLevels.DrawRandomLevelAsync();
+
+		for (int tries = 1; tries < _draws && IsRepeat(level); tries++)
+		{
+			level = await _community.RandomLevels.DrawRandomLevelAsync();
+		}
+
+		return level;
+	}
+
+	/// <summary>Takes <paramref name="level" />, already on the lobby's playlist at <paramref name="index" />, as the next level.</summary>
+	public void Hold(OnlineZeeplevel level, int index)
+	{
+		NextLevel = level;
+		NextIndex = index;
+	}
+
+	/// <summary>Whether <paramref name="loaded" /> is the level waiting after the one being raced.</summary>
+	public bool IsNext(LevelScriptableObject loaded)
+	{
+		return NextLevel != null && CommunityController.IsSame(loaded, NextLevel.UID, NextLevel.Name);
+	}
+
 	/// <summary>Makes sure a level waits after the one being raced, so the game's own skip lands on a fresh one.</summary>
 	public async void Prepare()
 	{
@@ -142,15 +117,40 @@ public class CommunityLineup
 		}
 	}
 
-	/// <summary>Finds the next level: on a random hunt drawn and put on the playlist, unless one already waits there.</summary>
-	public Task Buffer()
+	/// <summary>
+	///     The race stopped and ATH did not move the lobby on: takes the level the host picked in the playlist menu as the
+	///     next one, if the hunt will count it. Says whether there is one.
+	/// </summary>
+	public bool TakePick()
 	{
-		if (_buffering == null || _buffering.IsCompleted)
+		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
+		OnlineZeeplevel next = lobby?.Playlist?.ElementAtOrDefault(lobby.NextPlaylistIndex);
+
+		if (next == null || next.UID == NextLevel?.UID || Ctx.WasPlayed(next.UID))
 		{
-			_buffering = BufferNow();
+			return false;
 		}
 
-		return _buffering;
+		_picked = next;
+		Logger.LogInfo($"CommunityLineup: The host picked '{next.Name}' (UID {next.UID}) at index {lobby.NextPlaylistIndex}.");
+
+		return true;
+	}
+
+	/// <summary>The next level for the lobby to see, or null while it is still being drawn.</summary>
+	public NextLevelView Upcoming()
+	{
+		if (_picked != null)
+		{
+			return NextLevelView.Of(_picked, _community.RandomLevels.Drawn(_picked.UID), Ctx.Settings);
+		}
+
+		if (NextLevel == null || (Ctx.DrawsNext && !IsWaiting()))
+		{
+			return null;
+		}
+
+		return NextLevelView.Of(NextLevel, _community.RandomLevels.Drawn(NextLevel.UID), Ctx.Settings);
 	}
 
 	private async Task BufferNow()
@@ -171,17 +171,6 @@ public class CommunityLineup
 		Hold(level, ZeepkistNetwork.CurrentLobby.Playlist.Count - 1);
 		Logger.LogDebug($"CommunityLineup: '{level.Name}' (UID {level.UID}) waits at index {NextIndex}.");
 		await pushed;
-	}
-
-	/// <summary>Whether the level drawn ahead still waits after the one being raced.</summary>
-	private bool IsWaiting()
-	{
-		return NextLevel != null && NextIndex > Ctx.PlaylistIndex;
-	}
-
-	private bool IsRepeat(OnlineZeeplevel level)
-	{
-		return Ctx.Settings.RejectDuplicateLevels && Ctx.WasPlayed(level.UID);
 	}
 
 	/// <summary>The playlist's next level. Past its last one the hunt ends, starts over, or plays the missed ones again.</summary>
@@ -205,13 +194,19 @@ public class CommunityLineup
 		{
 			PlaylistEnd.StartOver => 0,
 			PlaylistEnd.Missed => NextMissed(levels, next),
-			_ => -1
+			_ => -1,
 		};
 	}
 
-	private bool PlaysMissedOnly()
+	private bool IsRepeat(OnlineZeeplevel level)
 	{
-		return Ctx.Settings.PlaylistEnd == PlaylistEnd.Missed;
+		return Ctx.Settings.RejectDuplicateLevels && Ctx.WasPlayed(level.UID);
+	}
+
+	/// <summary>Whether the level drawn ahead still waits after the one being raced.</summary>
+	private bool IsWaiting()
+	{
+		return NextLevel != null && NextIndex > Ctx.PlaylistIndex;
 	}
 
 	/// <summary>The first level from <paramref name="next" /> on, wrapping round, the team has not taken yet.</summary>
@@ -228,5 +223,10 @@ public class CommunityLineup
 		}
 
 		return -1;
+	}
+
+	private bool PlaysMissedOnly()
+	{
+		return Ctx.Settings.PlaylistEnd == PlaylistEnd.Missed;
 	}
 }

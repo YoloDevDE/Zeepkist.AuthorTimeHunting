@@ -52,7 +52,7 @@ public static class UiSegmentLetters
 		['m'] = (new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f)),
 		['n'] = (new Vector2(1f, 0f), new Vector2(0.5f, 0.5f)),
 		['o'] = (new Vector2(0.5f, 0.82f), new Vector2(0.5f, 0.64f)),
-		['p'] = (new Vector2(0.5f, 0.36f), new Vector2(0.5f, 0.18f))
+		['p'] = (new Vector2(0.5f, 0.36f), new Vector2(0.5f, 0.18f)),
 	};
 
 	/// <summary>The lit segments of every character it can write.</summary>
@@ -97,7 +97,7 @@ public static class UiSegmentLetters
 		['W'] = "bcefln",
 		['X'] = "ikln",
 		['Y'] = "ikm",
-		['Z'] = "adkl"
+		['Z'] = "adkl",
 	};
 
 	/// <summary>Whether it has every character of <paramref name="text" />: capitals, digits, spaces, dashes, slashes and colons.</summary>
@@ -110,8 +110,15 @@ public static class UiSegmentLetters
 	///     Draws <paramref name="text" /> centered in <paramref name="rect" />, <paramref name="height" /> tall. Its first
 	///     <paramref name="boldLetters" /> are bold and in a color of their own.
 	/// </summary>
-	public static void Draw(ImGui gui, ImRect rect, string text, Color32 colour, float height, int boldLetters,
-		Color32 boldColour)
+	public static void Draw(
+		ImGui gui,
+		ImRect rect,
+		string text,
+		Color32 colour,
+		float height,
+		int boldLetters,
+		Color32 boldColour
+	)
 	{
 		float x = rect.Center.x - Width(text, height) * 0.5f;
 		float y = rect.Center.y - height * 0.5f;
@@ -121,8 +128,13 @@ public static class UiSegmentLetters
 			bool bold = i < boldLetters;
 			float width = CharacterWidth(text[i], height);
 
-			Character(gui, new ImRect(x, y, width, height), text[i], bold ? boldColour : colour,
-				height * (bold ? _boldThickness : _thickness));
+			Character(
+				gui,
+				new ImRect(x, y, width, height),
+				text[i],
+				bold ? boldColour : colour,
+				height * (bold ? _boldThickness : _thickness)
+			);
 			x += width + height * _spacing;
 		}
 	}
@@ -131,11 +143,6 @@ public static class UiSegmentLetters
 	public static float Width(string text, float height)
 	{
 		return text.Sum(character => CharacterWidth(character, height) + height * _spacing) - height * _spacing;
-	}
-
-	private static float CharacterWidth(char character, float height)
-	{
-		return height * (character is ' ' or ':' ? _spaceAspect : _letterAspect);
 	}
 
 	private static void Character(ImGui gui, ImRect cell, char character, Color32 colour, float thickness)
@@ -148,6 +155,11 @@ public static class UiSegmentLetters
 
 			Segment(gui, Point(middle, from), Point(middle, to), colour, thickness);
 		}
+	}
+
+	private static float CharacterWidth(char character, float height)
+	{
+		return height * (character is ' ' or ':' ? _spaceAspect : _letterAspect);
 	}
 
 	private static Vector2 Point(ImRect cell, Vector2 share)

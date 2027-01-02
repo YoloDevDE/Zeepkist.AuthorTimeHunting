@@ -5,5 +5,5 @@ public enum LobbyKind
 {
 	Public,
 
-	Private
+	Private,
 }

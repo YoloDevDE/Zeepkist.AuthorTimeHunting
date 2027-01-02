@@ -48,8 +48,7 @@ public static class AwardsPanel
 	///     to <paramref name="open" />; the card of <paramref name="refocus" />, the trophy just come back from, takes
 	///     the focus.
 	/// </summary>
-	public static int Draw(ImGui gui, IReadOnlyList<RunAward> awards, float since, RunAward refocus,
-		Action<RunAward> open)
+	public static int Draw(ImGui gui, IReadOnlyList<RunAward> awards, float since, RunAward refocus, Action<RunAward> open)
 	{
 		float width = gui.GetLayoutWidth();
 		float gap = gui.Style.Layout.Spacing * 3f;
@@ -112,12 +111,6 @@ public static class AwardsPanel
 		MythicSwitch.Draw(gui, reveal);
 	}
 
-	/// <summary>How tall <see cref="DrawInfo" /> is: two lines.</summary>
-	public static float InfoHeight(ImGui gui)
-	{
-		return gui.GetRowHeight() * 2.2f;
-	}
-
 	/// <summary>
 	///     The line under the cards for the trophy under the pointer or the focus: its name, tier and how to earn it,
 	///     and under that what the run did. Without one, how to get there.
@@ -140,10 +133,53 @@ public static class AwardsPanel
 		string howTo = secret ? award.Kind.ShownHowTo : award.Kind.HowTo;
 		string run = secret ? "" : $"Your hunt: {award.Value} {award.Caption} {award.Detail}".Trim();
 
-		UiText.Draw(gui, $"{title}  -  {tier}  -  {howTo}",
-			TrophyCatalog.ColorOf(award.Kind.Tier), upper,
-			text, 0.5f);
+		UiText.Draw(gui, $"{title}  -  {tier}  -  {howTo}", TrophyCatalog.ColorOf(award.Kind.Tier), upper, text, 0.5f);
 		UiText.Draw(gui, run, Color.Style.Text.Strong, lower, text * 0.9f, 0.5f);
+	}
+
+	/// <summary>
+	///     The levels' pictures in their place: one fills it, two or three stand side by side, four share it as a
+	///     square. With more than four, the last square says how many more there are.
+	/// </summary>
+	public static void DrawPictures(ImGui gui, ImRect area, IReadOnlyList<string> levelUids, float radius)
+	{
+		int count = levelUids.Count;
+
+		if (count == 0)
+		{
+			return;
+		}
+
+		if (count < _maxPictures)
+		{
+			DrawSideBySide(gui, area, levelUids, radius);
+			return;
+		}
+
+		DrawSquare(gui, area, levelUids, radius);
+	}
+
+	/// <summary>How tall <see cref="DrawInfo" /> is: two lines.</summary>
+	public static float InfoHeight(ImGui gui)
+	{
+		return gui.GetRowHeight() * 2.2f;
+	}
+
+	/// <summary>
+	///     A press on a card. With the controller the first A opens it big and the next leads on; a click leads on
+	///     at once. Says whether it leads on.
+	/// </summary>
+	public static bool LeadsOn(RunAward award)
+	{
+		if (UiFocus.PadInUse && _zoomed != award)
+		{
+			_zoomed = award;
+			return false;
+		}
+
+		_zoomed = null;
+
+		return true;
 	}
 
 	/// <summary>
@@ -175,61 +211,13 @@ public static class AwardsPanel
 		TrophyCard.ShowAward(gui, rect, big, UiMotion.Ease(turned));
 	}
 
-	/// <summary>
-	///     A press on a card. With the controller the first A opens it big and the next leads on; a click leads on
-	///     at once. Says whether it leads on.
-	/// </summary>
-	public static bool LeadsOn(RunAward award)
+	/// <summary>As many columns as fit, but never more than there are cards.</summary>
+	/// <summary>As many cards side by side as the width has room for, at least one.</summary>
+	private static int Columns(float width, float gap, float cardWidth, int count)
 	{
-		if (UiFocus.PadInUse && _zoomed != award)
-		{
-			_zoomed = award;
-			return false;
-		}
+		int fit = Mathf.FloorToInt((width + gap) / (cardWidth + gap));
 
-		_zoomed = null;
-
-		return true;
-	}
-
-	/// <summary>
-	///     A press on a mythic nobody may read turns it over, big, and the next one turns it back. Says whether the press
-	///     was one: it never leads on to its levels.
-	/// </summary>
-	private static bool Turns(RunAward award)
-	{
-		if (!award.Kind.Hidden)
-		{
-			return false;
-		}
-
-		_turned = _turned == award ? null : award;
-		_turnedAt = Time.unscaledTime;
-		_zoomed = award;
-
-		return true;
-	}
-
-	/// <summary>
-	///     The levels' pictures in their place: one fills it, two or three stand side by side, four share it as a
-	///     square. With more than four, the last square says how many more there are.
-	/// </summary>
-	public static void DrawPictures(ImGui gui, ImRect area, IReadOnlyList<string> levelUids, float radius)
-	{
-		int count = levelUids.Count;
-
-		if (count == 0)
-		{
-			return;
-		}
-
-		if (count < _maxPictures)
-		{
-			DrawSideBySide(gui, area, levelUids, radius);
-			return;
-		}
-
-		DrawSquare(gui, area, levelUids, radius);
+		return Mathf.Max(1, Mathf.Min(fit, count));
 	}
 
 	private static void DrawSideBySide(ImGui gui, ImRect area, IReadOnlyList<string> levelUids, float radius)
@@ -282,12 +270,21 @@ public static class AwardsPanel
 		UiFocus.FocusLast();
 	}
 
-	/// <summary>As many columns as fit, but never more than there are cards.</summary>
-	/// <summary>As many cards side by side as the width has room for, at least one.</summary>
-	private static int Columns(float width, float gap, float cardWidth, int count)
+	/// <summary>
+	///     A press on a mythic nobody may read turns it over, big, and the next one turns it back. Says whether the press
+	///     was one: it never leads on to its levels.
+	/// </summary>
+	private static bool Turns(RunAward award)
 	{
-		int fit = Mathf.FloorToInt((width + gap) / (cardWidth + gap));
+		if (!award.Kind.Hidden)
+		{
+			return false;
+		}
 
-		return Mathf.Max(1, Mathf.Min(fit, count));
+		_turned = _turned == award ? null : award;
+		_turnedAt = Time.unscaledTime;
+		_zoomed = award;
+
+		return true;
 	}
 }

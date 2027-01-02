@@ -9,9 +9,23 @@ namespace AuthorTimeHunting.History;
 /// </summary>
 public class LevelRow
 {
-	public LevelRow(int index, string uid, string name, string author, string status, Color32 statusColour,
-		string attempts, string duration, string targetTime, string skipTime, string personalBest,
-		string authorDelta, string crashes, string wheelsLost, HuntMedal? medal)
+	public LevelRow(
+		int index,
+		string uid,
+		string name,
+		string author,
+		string status,
+		Color32 statusColour,
+		string attempts,
+		string duration,
+		string targetTime,
+		string skipTime,
+		string personalBest,
+		string authorDelta,
+		string crashes,
+		string wheelsLost,
+		HuntMedal? medal
+	)
 	{
 		Index = index;
 		Uid = uid;
@@ -72,17 +86,17 @@ public class LevelRow
 	/// <summary>The best medal the personal best earned, or null for none.</summary>
 	public HuntMedal? Medal { get; }
 
-	public LevelRow Renumbered(int index)
-	{
-		Index = index;
-
-		return this;
-	}
-
 	public void ChangeStatus(string status, Color32 colour)
 	{
 		Status = status;
 		StatusUpper = status.ToUpperInvariant();
 		StatusColour = colour;
+	}
+
+	public LevelRow Renumbered(int index)
+	{
+		Index = index;
+
+		return this;
 	}
 }

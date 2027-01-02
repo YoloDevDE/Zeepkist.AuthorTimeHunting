@@ -19,21 +19,24 @@ public class SettingsPage
 
 	private const string _resetLabel = "Reset All Progress";
 
-	private const string _resetDescription = "Clears your History, your trophies and the medals counted from them. Hold it. ATH "
-	                                         + "makes a backup first, and the old files move to the folder \"deleted\".";
+	private const string _resetDescription =
+		"Clears your History, your trophies and the medals counted from them. Hold it. ATH " +
+		"makes a backup first, and the old files move to the folder \"deleted\".";
 
 	private const string _backupLabel = "Open Backup Folder";
 
 	private const string _backupDescription =
-		"Opens the folder with ATH's files. \"backups\" has your hunts, trophies, gamemodes and settings of the last 20 days you "
-		+ "played, \"deleted\" everything you deleted. To go back to a backup, close Zeepkist and copy its .json files into the "
-		+ "folder this opens.";
+		"Opens the folder with ATH's files. \"backups\" has your hunts, trophies, gamemodes and settings of the last 20 days you " +
+		"played, \"deleted\" everything you deleted. To go back to a backup, close Zeepkist and copy its .json files into the " +
+		"folder this opens.";
 
-	private const string _nothingPointed = "Point at a setting to read what it does. LB and RB on the controller "
-	                                       + "switch the tabs.";
+	private const string _nothingPointed =
+		"Point at a setting to read what it does. LB and RB on the controller " + "switch the tabs.";
 
 	private static readonly SettingsTab[] _tabs =
-		[SettingsTab.General, SettingsTab.Sound, SettingsTab.Hotkeys, SettingsTab.Developer];
+	[
+		SettingsTab.General, SettingsTab.Sound, SettingsTab.Hotkeys, SettingsTab.Developer,
+	];
 
 	/// <summary>The settings on the left, what the pointed one does on the right.</summary>
 	private readonly UiDescribedPage _page = new();
@@ -47,6 +50,19 @@ public class SettingsPage
 	private bool _focusPrompt;
 
 	private SettingsTab _tab = SettingsTab.General;
+
+	/// <summary>B while the prompt is open closes it. False when there was none.</summary>
+	public bool Dismiss()
+	{
+		if (!_confirmingOff)
+		{
+			return false;
+		}
+
+		_confirmingOff = false;
+
+		return true;
+	}
 
 	/// <summary>
 	///     Grouped and named the way the game's mod settings show them, in a column on the left that scrolls; on the
@@ -72,31 +88,77 @@ public class SettingsPage
 		_page.Forget();
 	}
 
-	/// <summary>B while the prompt is open closes it. False when there was none.</summary>
-	public bool Dismiss()
+	private static void DrawBackups(ImGui gui)
 	{
-		if (!_confirmingOff)
-		{
-			return false;
-		}
+		ImRect button = UiMetrics.ButtonRow(gui);
 
-		_confirmingOff = false;
+		UiFields.Describe(gui, button, _backupLabel, _backupDescription);
 
-		return true;
-	}
-
-	private void DrawTabs(ImGui gui)
-	{
-		SettingsTab open = _tab;
-
-		_tab = _tabBar.Bar(gui, _tabs, open, tab => tab.ToString(), _ => false);
-
-		if (_tab == open)
+		if (!UiWidgets.IconButton(gui, button, UiIcon.History, _backupLabel, Color.Style.Action.Skip))
 		{
 			return;
 		}
 
-		_page.Forget();
+		ProgressVault.OpenFolder();
+	}
+
+	/// <summary>Takes every hunt and trophy away once held, after a backup. Nothing is lost: the files move to the deleted ones.</summary>
+	private static void DrawReset(ImGui gui)
+	{
+		ImRect button = UiMetrics.ButtonRow(gui);
+
+		UiFields.Describe(gui, button, _resetLabel, _resetDescription);
+
+		if (!UiHold.Button(
+			    gui,
+			    button,
+			    $"Hold {_resetLabel} to clear your History and your trophies",
+			    _resetSeconds,
+			    () => UiWidgets.IconButton(gui, button, UiIcon.Warning, _resetLabel, Color.Style.Action.Stop)
+		    ))
+		{
+			return;
+		}
+
+		ModServices services = Plugin.Instance.Services;
+
+		if (!ProgressVault.BackUp(Plugin.Instance.Config) || !services.History.Clear() || !services.Trophies.Clear())
+		{
+			FrogNotification.Error("Not everything could be reset. The log says why");
+			return;
+		}
+
+		FrogNotification.Info("A fresh start. Your old hunts and trophies are in the backup folder");
+	}
+
+	/// <summary>Disabled does not turn ATH off yet: it opens the prompt that asks first.</summary>
+	private void DrawEnabled(ImGui gui, PluginConfig config)
+	{
+		if (UiFields.Switch(gui, SettingsRows.EnabledLabel, config.Enabled.Value, config.Enabled.Description.Description))
+		{
+			return;
+		}
+
+		_confirmingOff = true;
+		_focusPrompt = true;
+	}
+
+	private void DrawPromptButtons(ImGui gui, ImRect row, PluginConfig config)
+	{
+		FocusPrompt();
+
+		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Back, "Keep ATH On", Color.Style.Action.Restart))
+		{
+			_confirmingOff = false;
+		}
+
+		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Exit, "Turn ATH Off", Color.Style.Action.Stop))
+		{
+			return;
+		}
+
+		_confirmingOff = false;
+		config.Enabled.Value = false;
 	}
 
 	/// <summary>The settings of the open tab in the folder under the tabs.</summary>
@@ -126,17 +188,18 @@ public class SettingsPage
 		DrawReset(gui);
 	}
 
-	/// <summary>Disabled does not turn ATH off yet: it opens the prompt that asks first.</summary>
-	private void DrawEnabled(ImGui gui, PluginConfig config)
+	private void DrawTabs(ImGui gui)
 	{
-		if (UiFields.Switch(gui, SettingsRows.EnabledLabel, config.Enabled.Value,
-			    config.Enabled.Description.Description))
+		SettingsTab open = _tab;
+
+		_tab = _tabBar.Bar(gui, _tabs, open, tab => tab.ToString(), _ => false);
+
+		if (_tab == open)
 		{
 			return;
 		}
 
-		_confirmingOff = true;
-		_focusPrompt = true;
+		_page.Forget();
 	}
 
 	/// <summary>
@@ -149,8 +212,8 @@ public class SettingsPage
 		float pad = UiMetrics.Gap(gui) * 2f;
 		float width = Mathf.Min(view.W, gui.GetRowHeight() * _promptRows);
 		float text = gui.Style.Layout.TextSize;
-		string message = "Are you sure? The menu will close, and ATH stays off until you enable it again in the "
-		                 + "game's mod settings.";
+		string message = "Are you sure? The menu will close, and ATH stays off until you enable it again in the " +
+		                 "game's mod settings.";
 		float words = UiText.WrappedHeight(gui, message, text, width - pad * 2f);
 		float button = UiMetrics.ButtonHeight(gui);
 		float title = gui.GetRowHeight() * 1.6f;
@@ -166,26 +229,6 @@ public class SettingsPage
 		DrawPromptButtons(gui, rows.Row(button), config);
 	}
 
-	private void DrawPromptButtons(ImGui gui, ImRect row, PluginConfig config)
-	{
-		FocusPrompt();
-
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Back, "Keep ATH On",
-			    Color.Style.Action.Restart))
-		{
-			_confirmingOff = false;
-		}
-
-		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Exit, "Turn ATH Off",
-			    Color.Style.Action.Stop))
-		{
-			return;
-		}
-
-		_confirmingOff = false;
-		config.Enabled.Value = false;
-	}
-
 	private void FocusPrompt()
 	{
 		if (!_focusPrompt)
@@ -195,43 +238,5 @@ public class SettingsPage
 
 		_focusPrompt = false;
 		UiFocus.FocusNext();
-	}
-
-	/// <summary>Takes every hunt and trophy away once held, after a backup. Nothing is lost: the files move to the deleted ones.</summary>
-	private static void DrawReset(ImGui gui)
-	{
-		ImRect button = UiMetrics.ButtonRow(gui);
-
-		UiFields.Describe(gui, button, _resetLabel, _resetDescription);
-
-		if (!UiHold.Button(gui, button, $"Hold {_resetLabel} to clear your History and your trophies", _resetSeconds,
-			    () => UiWidgets.IconButton(gui, button, UiIcon.Warning, _resetLabel, Color.Style.Action.Stop)))
-		{
-			return;
-		}
-
-		ModServices services = Plugin.Instance.Services;
-
-		if (!ProgressVault.BackUp(Plugin.Instance.Config) || !services.History.Clear() || !services.Trophies.Clear())
-		{
-			FrogNotification.Error("Not everything could be reset. The log says why");
-			return;
-		}
-
-		FrogNotification.Info("A fresh start. Your old hunts and trophies are in the backup folder");
-	}
-
-	private static void DrawBackups(ImGui gui)
-	{
-		ImRect button = UiMetrics.ButtonRow(gui);
-
-		UiFields.Describe(gui, button, _backupLabel, _backupDescription);
-
-		if (!UiWidgets.IconButton(gui, button, UiIcon.History, _backupLabel, Color.Style.Action.Skip))
-		{
-			return;
-		}
-
-		ProgressVault.OpenFolder();
 	}
 }

@@ -16,5 +16,5 @@ public enum UiMedal
 	Coin1,
 	Skull,
 	YannicEyes,
-	OhNo
+	OhNo,
 }

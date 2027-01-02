@@ -61,6 +61,74 @@ public class LocalLevelCacheService
 		return available.OrderBy(_ => Random.value).Take(count).ToList();
 	}
 
+	private static void TryNotifySuccess(string message)
+	{
+		try
+		{
+			FrogNotification.Success(message);
+		}
+		catch (Exception ex)
+		{
+			Logger.LogWarning($"LocalLevelCacheService: Could not send success notification: {ex.Message}");
+		}
+	}
+
+	private static void TryNotifyWarning(string message)
+	{
+		try
+		{
+			FrogNotification.Warn(message);
+		}
+		catch (Exception ex)
+		{
+			Logger.LogWarning($"LocalLevelCacheService: Could not send warning notification: {ex.Message}");
+		}
+	}
+
+	/// <summary>
+	///     Drops levels that are neither on the workshop nor adventure levels: the server cannot fetch them, and the
+	///     run would loop on "restart the level" forever.
+	/// </summary>
+	private void AddLevel(HashSet<string> seenUids, string uid, ulong workshopId, string name, string author)
+	{
+		if (string.IsNullOrEmpty(uid))
+		{
+			return;
+		}
+
+		if (!AdventureLevels.IsPlayable(uid, workshopId))
+		{
+			_skippedLocalLevels++;
+			Logger.LogDebug($"LocalLevelCacheService: Dropped '{name}' (UID {uid}) - no workshop id.");
+			return;
+		}
+
+		if (!seenUids.Add(uid))
+		{
+			return;
+		}
+
+		CachedLevelItems.Add(
+			new LevelItem
+			{
+				FileUid = uid, WorkshopId = AdventureLevels.WorkshopIdFor(uid, workshopId), Name = name, FileAuthor = author,
+			}
+		);
+	}
+
+	private void AddPlaylist(HashSet<string> seenUids, PlaylistSaveJSON playlist)
+	{
+		if (playlist?.levels == null)
+		{
+			return;
+		}
+
+		foreach (OnlineZeeplevel level in playlist.levels)
+		{
+			AddLevel(seenUids, level.UID, level.WorkshopID, level.Name, level.Author);
+		}
+	}
+
 	private void ScanLocalPlaylists()
 	{
 		Logger.LogDebug("LocalLevelCacheService: Scanning local playlists via PlaylistApi...");
@@ -69,8 +137,7 @@ public class LocalLevelCacheService
 
 		if (!apiSuccess || CachedLevelItems.Count == 0)
 		{
-			Logger.LogWarning(
-				"LocalLevelCacheService: PlaylistApi scan failed or empty, falling back to manual file scan.");
+			Logger.LogWarning("LocalLevelCacheService: PlaylistApi scan failed or empty, falling back to manual file scan.");
 			TryScanViaFileSystem();
 		}
 
@@ -83,8 +150,37 @@ public class LocalLevelCacheService
 		}
 
 		Logger.LogDebug(
-			$"LocalLevelCacheService: Cached {CachedLevelItems.Count} unique levels, dropped {_skippedLocalLevels} without a workshop id.");
+			$"LocalLevelCacheService: Cached {CachedLevelItems.Count} unique levels, dropped {_skippedLocalLevels} without a workshop id."
+		);
 		TryNotifySuccess($"ATH: Loaded {CachedLevelItems.Count} levels from local playlists.");
+	}
+
+	/// <summary>Returns whether the file held a level list.</summary>
+	private bool TryAddZeeplist(HashSet<string> seenUids, string file)
+	{
+		try
+		{
+			string json = File.ReadAllText(file);
+			ZeeplistFile parsed = JsonConvert.DeserializeObject<ZeeplistFile>(json);
+
+			if (parsed?.Levels == null)
+			{
+				return false;
+			}
+
+			foreach (ZeeplistLevel level in parsed.Levels)
+			{
+				ulong.TryParse(level.WorkshopID, out ulong workshopId);
+				AddLevel(seenUids, level.UID, workshopId, level.Name, level.Author);
+			}
+
+			return true;
+		}
+		catch (Exception ex)
+		{
+			Logger.LogWarning($"LocalLevelCacheService: Failed to parse {Path.GetFileName(file)}: {ex.Message}");
+			return false;
+		}
 	}
 
 	private bool TryScanViaApi()
@@ -107,7 +203,8 @@ public class LocalLevelCacheService
 			}
 
 			Logger.LogDebug(
-				$"LocalLevelCacheService: PlaylistApi scan complete, {CachedLevelItems.Count} levels from {playlists.Count} playlists.");
+				$"LocalLevelCacheService: PlaylistApi scan complete, {CachedLevelItems.Count} levels from {playlists.Count} playlists."
+			);
 			return true;
 		}
 		catch (Exception ex)
@@ -121,8 +218,11 @@ public class LocalLevelCacheService
 	{
 		try
 		{
-			string playlistDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-				"Zeepkist", "Playlists");
+			string playlistDir = Path.Combine(
+				Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+				"Zeepkist",
+				"Playlists"
+			);
 
 			if (!Directory.Exists(playlistDir))
 			{
@@ -158,105 +258,12 @@ public class LocalLevelCacheService
 			}
 
 			Logger.LogDebug(
-				$"LocalLevelCacheService: File system scan complete, parsed {fileCount}/{files.Length} files, {CachedLevelItems.Count} total levels.");
+				$"LocalLevelCacheService: File system scan complete, parsed {fileCount}/{files.Length} files, {CachedLevelItems.Count} total levels."
+			);
 		}
 		catch (Exception ex)
 		{
 			Logger.LogError($"LocalLevelCacheService: File system scan failed: {ex.Message}");
-		}
-	}
-
-	private void AddPlaylist(HashSet<string> seenUids, PlaylistSaveJSON playlist)
-	{
-		if (playlist?.levels == null)
-		{
-			return;
-		}
-
-		foreach (OnlineZeeplevel level in playlist.levels)
-		{
-			AddLevel(seenUids, level.UID, level.WorkshopID, level.Name, level.Author);
-		}
-	}
-
-	/// <summary>Returns whether the file held a level list.</summary>
-	private bool TryAddZeeplist(HashSet<string> seenUids, string file)
-	{
-		try
-		{
-			string json = File.ReadAllText(file);
-			ZeeplistFile parsed = JsonConvert.DeserializeObject<ZeeplistFile>(json);
-
-			if (parsed?.Levels == null)
-			{
-				return false;
-			}
-
-			foreach (ZeeplistLevel level in parsed.Levels)
-			{
-				ulong.TryParse(level.WorkshopID, out ulong workshopId);
-				AddLevel(seenUids, level.UID, workshopId, level.Name, level.Author);
-			}
-
-			return true;
-		}
-		catch (Exception ex)
-		{
-			Logger.LogWarning($"LocalLevelCacheService: Failed to parse {Path.GetFileName(file)}: {ex.Message}");
-			return false;
-		}
-	}
-
-	/// <summary>
-	///     Drops levels that are neither on the workshop nor adventure levels: the server cannot fetch them, and the
-	///     run would loop on "restart the level" forever.
-	/// </summary>
-	private void AddLevel(HashSet<string> seenUids, string uid, ulong workshopId, string name, string author)
-	{
-		if (string.IsNullOrEmpty(uid))
-		{
-			return;
-		}
-
-		if (!AdventureLevels.IsPlayable(uid, workshopId))
-		{
-			_skippedLocalLevels++;
-			Logger.LogDebug($"LocalLevelCacheService: Dropped '{name}' (UID {uid}) - no workshop id.");
-			return;
-		}
-
-		if (!seenUids.Add(uid))
-		{
-			return;
-		}
-
-		CachedLevelItems.Add(new LevelItem
-		{
-			FileUid = uid, WorkshopId = AdventureLevels.WorkshopIdFor(uid, workshopId), Name = name, FileAuthor = author
-		});
-	}
-
-	private static void TryNotifySuccess(string message)
-	{
-		try
-		{
-			FrogNotification.Success(message);
-		}
-		catch (Exception ex)
-		{
-			Logger.LogWarning($"LocalLevelCacheService: Could not send success notification: {ex.Message}");
-		}
-	}
-
-	private static void TryNotifyWarning(string message)
-	{
-		try
-		{
-			FrogNotification.Warn(message);
-		}
-		catch (Exception ex)
-		{
-			Logger.LogWarning($"LocalLevelCacheService: Could not send warning notification: {ex.Message}");
 		}
 	}
 }

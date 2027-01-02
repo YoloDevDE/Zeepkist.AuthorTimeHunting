@@ -33,17 +33,6 @@ public static class ProgressVault
 
 	private static string Stamp => $"{DateTime.UtcNow.ToString(_stampFormat)} UTC";
 
-	/// <summary>A backup if the last one is a day old. Called before anything of ATH reads its files.</summary>
-	public static void BackUpDaily(ConfigFile config)
-	{
-		if (Directory.Exists(BackupFolder) && Directory.GetDirectories(BackupFolder).Any(IsFresh))
-		{
-			return;
-		}
-
-		BackUp(config);
-	}
-
 	/// <summary>Copies every file ATH saved and its settings into a folder of their own. False when that did not work.</summary>
 	public static bool BackUp(ConfigFile config)
 	{
@@ -57,6 +46,30 @@ public static class ProgressVault
 		{
 			Logger.LogError($"ProgressVault: Could not make a backup: {e.Message}");
 			return false;
+		}
+	}
+
+	/// <summary>A backup if the last one is a day old. Called before anything of ATH reads its files.</summary>
+	public static void BackUpDaily(ConfigFile config)
+	{
+		if (Directory.Exists(BackupFolder) && Directory.GetDirectories(BackupFolder).Any(IsFresh))
+		{
+			return;
+		}
+
+		BackUp(config);
+	}
+
+	/// <summary>Writes something that goes out of a file which stays, like one saved gamemode, to the deleted ones.</summary>
+	public static void KeepDeleted(string name, object data)
+	{
+		try
+		{
+			File.WriteAllText(NewDeletedFile(name), JsonConvert.SerializeObject(data, Formatting.Indented));
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"ProgressVault: Could not keep the deleted {name}: {e.Message}");
 		}
 	}
 
@@ -86,36 +99,16 @@ public static class ProgressVault
 		}
 	}
 
-	/// <summary>Writes something that goes out of a file which stays, like one saved gamemode, to the deleted ones.</summary>
-	public static void KeepDeleted(string name, object data)
-	{
-		try
-		{
-			File.WriteAllText(NewDeletedFile(name), JsonConvert.SerializeObject(data, Formatting.Indented));
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"ProgressVault: Could not keep the deleted {name}: {e.Message}");
-		}
-	}
-
 	/// <summary>Opens the folder with the backups and the deleted files.</summary>
 	public static void OpenFolder()
 	{
 		Application.OpenURL($"file:///{ProgressArchive.StorageFolder.Replace('\\', '/')}");
 	}
 
-	private static bool IsFresh(string folder)
-	{
-		return Path.GetFileName(folder) != _unfinished
-		       && DateTime.UtcNow - Directory.GetCreationTimeUtc(folder) < _backupEvery;
-	}
-
 	private static void Copy(ConfigFile config)
 	{
 		string[] files = Directory.Exists(ProgressArchive.StorageFolder) ?
-			Directory.GetFiles(ProgressArchive.StorageFolder, "*.json") :
-			[];
+			Directory.GetFiles(ProgressArchive.StorageFolder, "*.json") : [];
 
 		if (files.Length == 0)
 		{
@@ -155,12 +148,18 @@ public static class ProgressVault
 			return;
 		}
 
-		foreach (string folder in Directory.GetDirectories(BackupFolder, "*UTC").OrderByDescending(Path.GetFileName)
+		foreach (string folder in Directory.GetDirectories(BackupFolder, "*UTC")
+			         .OrderByDescending(Path.GetFileName)
 			         .Skip(_mostBackups))
 		{
 			Directory.Delete(folder, true);
 			Logger.LogInfo($"ProgressVault: Dropped the oldest backup {folder}.");
 		}
+	}
+
+	private static bool IsFresh(string folder)
+	{
+		return Path.GetFileName(folder) != _unfinished && DateTime.UtcNow - Directory.GetCreationTimeUtc(folder) < _backupEvery;
 	}
 
 	/// <summary>A free name that starts with the time. Characters a file cannot have become a dash.</summary>

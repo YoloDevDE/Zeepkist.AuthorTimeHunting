@@ -10,5 +10,5 @@ public enum AnimationGroup
 	Recap,
 	Multiplayer,
 	Duel,
-	Other
+	Other,
 }

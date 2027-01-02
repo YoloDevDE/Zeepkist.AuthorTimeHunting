@@ -20,20 +20,20 @@ public class TrophyFilter
 
 	private static readonly bool[] _groupings = [true, false];
 
-	private static readonly TrophySort[] _sorts =
-		[TrophySort.Rarity, TrophySort.Name, TrophySort.Newest, TrophySort.MostEarned];
+	private static readonly TrophySort[] _sorts = [TrophySort.Rarity, TrophySort.Name, TrophySort.Newest, TrophySort.MostEarned];
 
 	private readonly List<TrophyTag> _levels = [new(TrophyKind.RandomTag)];
 
 	private readonly List<TrophyTag> _places =
 	[
 		new(TrophyCatalog.NameOf(TrophyPlace.Everywhere)), new(TrophyCatalog.NameOf(TrophyPlace.Singleplayer)),
-		new(TrophyCatalog.NameOf(TrophyPlace.Multiplayer))
+		new(TrophyCatalog.NameOf(TrophyPlace.Multiplayer)),
 	];
 
 	/// <summary>Every medal a hunt can go for, also the ones no trophy needs yet.</summary>
 	private readonly List<TrophyTag> _targets = RunSettings.Ladder.Where(medal => medal != HuntMedal.AnyTime)
-		.Select(medal => new TrophyTag(medal)).ToList();
+		.Select(medal => new TrophyTag(medal))
+		.ToList();
 
 	/// <summary>Only the earned ones, only the others, or null for both.</summary>
 	private bool? _earned;
@@ -56,17 +56,9 @@ public class TrophyFilter
 
 	private IEnumerable<TrophyTag> Tags => _places.Concat(_levels).Concat(_targets);
 
-	/// <summary>The search field. Says whether its text changed.</summary>
-	public bool DrawSearch(ImGui gui, ImRect rect)
+	public List<TrophyKind> Apply(IEnumerable<TrophyKind> kinds, TrophyCabinet cabinet)
 	{
-		bool changed = gui.TextEdit(ref _search, rect, false);
-
-		if (_search.Length == 0)
-		{
-			UiText.Centre(gui, "Search trophies", Color.Style.Text.Muted, rect, gui.Style.Layout.TextSize);
-		}
-
-		return changed;
+		return Sorted(kinds.Where(kind => Shows(kind, cabinet.Of(kind.Title))), cabinet).ToList();
 	}
 
 	/// <summary>The rows of tags, the filter, the groups and the sorting. Says whether one changed.</summary>
@@ -83,6 +75,19 @@ public class TrophyFilter
 		return places || targets || before != (_earned, ByTier, _sort);
 	}
 
+	/// <summary>The search field. Says whether its text changed.</summary>
+	public bool DrawSearch(ImGui gui, ImRect rect)
+	{
+		bool changed = gui.TextEdit(ref _search, rect, false);
+
+		if (_search.Length == 0)
+		{
+			UiText.Centre(gui, "Search trophies", Color.Style.Text.Muted, rect, gui.Style.Layout.TextSize);
+		}
+
+		return changed;
+	}
+
 	/// <summary>Shows every trophy again. The groups and the order stay.</summary>
 	public void Reset()
 	{
@@ -93,11 +98,6 @@ public class TrophyFilter
 
 		_earned = null;
 		_search = "";
-	}
-
-	public List<TrophyKind> Apply(IEnumerable<TrophyKind> kinds, TrophyCabinet cabinet)
-	{
-		return Sorted(kinds.Where(kind => Shows(kind, cabinet.Of(kind.Title))), cabinet).ToList();
 	}
 
 	private static bool DrawTags(ImGui gui, string label, IReadOnlyList<TrophyTag> tags)
@@ -116,16 +116,58 @@ public class TrophyFilter
 		return changed;
 	}
 
-	private IEnumerable<TrophyKind> Sorted(IEnumerable<TrophyKind> kinds, TrophyCabinet cabinet)
+	/// <summary>
+	///     Tags that rule each other out: the trophy has none of the excluded ones, and one of the included ones if there
+	///     are any.
+	/// </summary>
+	private static bool Fits(TrophyKind kind, List<TrophyTag> tags)
 	{
-		return _sort switch
+		if (tags.Any(tag => tag.Wanted == false && tag.IsOn(kind)))
 		{
-			TrophySort.Name => kinds.OrderBy(kind => IsSecret(kind, cabinet.Of(kind.Title)))
-				.ThenBy(kind => kind.Title, StringComparer.OrdinalIgnoreCase),
-			TrophySort.Newest => kinds.OrderByDescending(kind => cabinet.Of(kind.Title)?.LastEarned ?? DateTime.MinValue),
-			TrophySort.MostEarned => kinds.OrderByDescending(kind => cabinet.Of(kind.Title)?.Count ?? 0),
-			_ => kinds.OrderByDescending(kind => kind.Tier)
+			return false;
+		}
+
+		return tags.All(tag => tag.Wanted != true) || tags.Any(tag => tag.Wanted == true && tag.IsOn(kind));
+	}
+
+	private static string GroupName(bool byTier)
+	{
+		return byTier ? "Tier" : "None";
+	}
+
+	private static bool IsSecret(TrophyKind kind, TrophyRecord record)
+	{
+		return kind.Hidden || (kind.Tier == TrophyTier.Mythic && record == null);
+	}
+
+	private static string SortName(TrophySort sort)
+	{
+		return sort == TrophySort.MostEarned ? "Most Earned" : sort.ToString();
+	}
+
+	private static string StateName(bool? earned)
+	{
+		return earned switch
+		{
+			true => "Earned",
+			false => "Not Earned",
+			_ => "All",
 		};
+	}
+
+	private static string TargetText(HuntMedal medal)
+	{
+		return $"{TrophyKind.MinimumTargetTag} {RunSettings.LabelOf(medal)} {RunSettings.NameOf(medal)}";
+	}
+
+	/// <summary>Every word typed is somewhere on the card: in its name, how to earn it, its tier or its tags.</summary>
+	private bool Matches(TrophyKind kind)
+	{
+		string target = kind.MinimumTarget == null ? "" : TargetText(kind.MinimumTarget.Value);
+		string card = $"{kind.Title} {kind.HowTo} {kind.Tier} {string.Join(" ", kind.Tags)} {target}";
+
+		return _search.Split([' '], StringSplitOptions.RemoveEmptyEntries)
+			.All(word => card.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
 	}
 
 	private bool Shows(TrophyKind kind, TrophyRecord record)
@@ -143,57 +185,15 @@ public class TrophyFilter
 		return Fits(kind, _places) && Fits(kind, _levels) && Fits(kind, _targets) && Matches(kind);
 	}
 
-	/// <summary>
-	///     Tags that rule each other out: the trophy has none of the excluded ones, and one of the included ones if there
-	///     are any.
-	/// </summary>
-	private static bool Fits(TrophyKind kind, List<TrophyTag> tags)
+	private IEnumerable<TrophyKind> Sorted(IEnumerable<TrophyKind> kinds, TrophyCabinet cabinet)
 	{
-		if (tags.Any(tag => tag.Wanted == false && tag.IsOn(kind)))
+		return _sort switch
 		{
-			return false;
-		}
-
-		return tags.All(tag => tag.Wanted != true) || tags.Any(tag => tag.Wanted == true && tag.IsOn(kind));
-	}
-
-	/// <summary>Every word typed is somewhere on the card: in its name, how to earn it, its tier or its tags.</summary>
-	private bool Matches(TrophyKind kind)
-	{
-		string target = kind.MinimumTarget == null ? "" : TargetText(kind.MinimumTarget.Value);
-		string card = $"{kind.Title} {kind.HowTo} {kind.Tier} {string.Join(" ", kind.Tags)} {target}";
-
-		return _search.Split([' '], StringSplitOptions.RemoveEmptyEntries)
-			.All(word => card.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
-	}
-
-	private static string TargetText(HuntMedal medal)
-	{
-		return $"{TrophyKind.MinimumTargetTag} {RunSettings.LabelOf(medal)} {RunSettings.NameOf(medal)}";
-	}
-
-	private static bool IsSecret(TrophyKind kind, TrophyRecord record)
-	{
-		return kind.Hidden || (kind.Tier == TrophyTier.Mythic && record == null);
-	}
-
-	private static string StateName(bool? earned)
-	{
-		return earned switch
-		{
-			true => "Earned",
-			false => "Not Earned",
-			_ => "All"
+			TrophySort.Name => kinds.OrderBy(kind => IsSecret(kind, cabinet.Of(kind.Title)))
+				.ThenBy(kind => kind.Title, StringComparer.OrdinalIgnoreCase),
+			TrophySort.Newest => kinds.OrderByDescending(kind => cabinet.Of(kind.Title)?.LastEarned ?? DateTime.MinValue),
+			TrophySort.MostEarned => kinds.OrderByDescending(kind => cabinet.Of(kind.Title)?.Count ?? 0),
+			_ => kinds.OrderByDescending(kind => kind.Tier),
 		};
-	}
-
-	private static string GroupName(bool byTier)
-	{
-		return byTier ? "Tier" : "None";
-	}
-
-	private static string SortName(TrophySort sort)
-	{
-		return sort == TrophySort.MostEarned ? "Most Earned" : sort.ToString();
 	}
 }

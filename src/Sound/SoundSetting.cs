@@ -7,17 +7,22 @@ public class SoundSetting
 {
 	private const string _section = "Sound";
 
-	public SoundSetting(ConfigFile config, AthSound sound, string category, string moment, string name,
-		string description)
+	public SoundSetting(ConfigFile config, AthSound sound, string category, string moment, string name, string description)
 	{
 		Sound = sound;
 		Category = category;
 		Moment = moment;
 		Name = name;
 		Enabled = config.Bind(_section, $"{name} Enabled", true, $"Plays this sound. {description}");
-		Volume = config.Bind(_section, $"{name} Volume", 100,
-			new ConfigDescription($"{description} The volume is in percent of the master volume.",
-				new AcceptableValueRange<int>(0, 100)));
+		Volume = config.Bind(
+			_section,
+			$"{name} Volume",
+			100,
+			new ConfigDescription(
+				$"{description} The volume is in percent of the master volume.",
+				new AcceptableValueRange<int>(0, 100)
+			)
+		);
 	}
 
 	public AthSound Sound { get; }

@@ -24,6 +24,47 @@ public static class RunBarCode
 	/// <summary>One word of a code, or one typed number like "-T47". A line only breaks between them.</summary>
 	private static readonly Regex _word = new("-?[A-Z]?[^-A-Z]+|.");
 
+	/// <summary>How much room the code takes with the copy button at its right.</summary>
+	public static Vector2 BesideSize(ImGui gui, List<string> lines, float ease)
+	{
+		if (lines.Count == 0)
+		{
+			return Vector2.zero;
+		}
+
+		Vector2 text = TextSize(gui, lines);
+
+		return new Vector2(text.x + CopyRoom(gui) * ease, Mathf.Max(text.y, CopySize(gui) * ease));
+	}
+
+	/// <summary>The copy button and the gap between it and the code.</summary>
+	public static float CopyRoom(ImGui gui)
+	{
+		return CopySize(gui) + gui.Style.Layout.InnerSpacing;
+	}
+
+	/// <summary>The code with the copy button at its right, both centered in <paramref name="area" />.</summary>
+	public static void DrawBeside(ImGui gui, ImRect area, RunHudView view, List<string> lines, float ease)
+	{
+		if (lines.Count == 0)
+		{
+			return;
+		}
+
+		Vector2 text = TextSize(gui, lines);
+		ImRect place = RunBarBand.Centered(area, text.x + CopyRoom(gui) * ease, text.y);
+		float copy = CopySize(gui);
+
+		DrawLines(gui, new ImRect(place.X, place.Y, text.x, text.y), lines);
+		DrawCopy(
+			gui,
+			area,
+			new ImRect(place.X + text.x + CopyRoom(gui) - copy, area.Center.y - copy * 0.5f, copy, copy),
+			view,
+			ease
+		);
+	}
+
 	/// <summary>
 	///     The code in lines no wider than <paramref name="width" />, unless a single word is. None while it is
 	///     switched off, or for a player in a lobby hunt, who has no code.
@@ -45,36 +86,6 @@ public static class RunBarCode
 		return lines;
 	}
 
-	/// <summary>How much room the code takes with the copy button at its right.</summary>
-	public static Vector2 BesideSize(ImGui gui, List<string> lines, float ease)
-	{
-		if (lines.Count == 0)
-		{
-			return Vector2.zero;
-		}
-
-		Vector2 text = TextSize(gui, lines);
-
-		return new Vector2(text.x + CopyRoom(gui) * ease, Mathf.Max(text.y, CopySize(gui) * ease));
-	}
-
-	/// <summary>The code with the copy button at its right, both centered in <paramref name="area" />.</summary>
-	public static void DrawBeside(ImGui gui, ImRect area, RunHudView view, List<string> lines, float ease)
-	{
-		if (lines.Count == 0)
-		{
-			return;
-		}
-
-		Vector2 text = TextSize(gui, lines);
-		ImRect place = RunBarBand.Centered(area, text.x + CopyRoom(gui) * ease, text.y);
-		float copy = CopySize(gui);
-
-		DrawLines(gui, new ImRect(place.X, place.Y, text.x, text.y), lines);
-		DrawCopy(gui, area, new ImRect(place.X + text.x + CopyRoom(gui) - copy, area.Center.y - copy * 0.5f, copy, copy),
-			view, ease);
-	}
-
 	private static void AddWord(ImGui gui, List<string> lines, string word, float width)
 	{
 		if (lines.Count == 0 || UiText.Width(gui, lines[lines.Count - 1] + word, FontSize(gui)) > width)
@@ -86,15 +97,9 @@ public static class RunBarCode
 		lines[lines.Count - 1] += word;
 	}
 
-	private static void DrawLines(ImGui gui, ImRect rect, List<string> lines)
+	private static float CopySize(ImGui gui)
 	{
-		float height = rect.H / lines.Count;
-
-		for (int line = 0; line < lines.Count; line++)
-		{
-			UiText.Centre(gui, lines[line], UiText.Default(gui),
-				new ImRect(rect.X, rect.Top - height * (line + 1), rect.W, height), FontSize(gui));
-		}
+		return gui.GetRowHeight() * _copyRows;
 	}
 
 	/// <summary>The copy button, only as much of it as lies in <paramref name="area" />. Not there while fully in.</summary>
@@ -120,12 +125,20 @@ public static class RunBarCode
 		}
 	}
 
-	private static Vector2 TextSize(ImGui gui, List<string> lines)
+	private static void DrawLines(ImGui gui, ImRect rect, List<string> lines)
 	{
-		float size = FontSize(gui);
+		float height = rect.H / lines.Count;
 
-		return new Vector2(lines.Max(line => UiText.Width(gui, line, size)) + 1f,
-			lines.Count * UiText.LineHeight(gui, size));
+		for (int line = 0; line < lines.Count; line++)
+		{
+			UiText.Centre(
+				gui,
+				lines[line],
+				UiText.Default(gui),
+				new ImRect(rect.X, rect.Top - height * (line + 1), rect.W, height),
+				FontSize(gui)
+			);
+		}
 	}
 
 	private static float FontSize(ImGui gui)
@@ -133,14 +146,10 @@ public static class RunBarCode
 		return gui.Style.Layout.TextSize * _textSize;
 	}
 
-	private static float CopySize(ImGui gui)
+	private static Vector2 TextSize(ImGui gui, List<string> lines)
 	{
-		return gui.GetRowHeight() * _copyRows;
-	}
+		float size = FontSize(gui);
 
-	/// <summary>The copy button and the gap between it and the code.</summary>
-	public static float CopyRoom(ImGui gui)
-	{
-		return CopySize(gui) + gui.Style.Layout.InnerSpacing;
+		return new Vector2(lines.Max(line => UiText.Width(gui, line, size)) + 1f, lines.Count * UiText.LineHeight(gui, size));
 	}
 }

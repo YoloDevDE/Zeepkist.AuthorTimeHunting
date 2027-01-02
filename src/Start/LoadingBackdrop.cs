@@ -77,38 +77,6 @@ public class LoadingBackdrop
 	}
 
 	/// <summary>
-	///     The game opens its loading screen in <c>SetupGame.Awake</c>, which has run by the time the scene counts
-	///     as loaded.
-	/// </summary>
-	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-	{
-		Place();
-	}
-
-	/// <summary>A scene change destroys the picture with the loading screen, so a new one gets a new picture.</summary>
-	private void Place()
-	{
-		if (_backdrop != null || _picture.Texture == null || UiSwitch.Hidden)
-		{
-			return;
-		}
-
-		SetupGame setup = Object.FindObjectOfType<SetupGame>();
-
-		if (setup == null || setup.LevelLoadingUI == null)
-		{
-			return;
-		}
-
-		Transform loading = setup.LevelLoadingUI.transform;
-		int index = BackIndex(loading);
-
-		_backdrop = Build(loading, index);
-		_credit = Credit(_backdrop.transform, loading.GetComponentInChildren<TMP_Text>(true));
-		Logger.LogDebug($"LoadingBackdrop: On '{loading.name}' at child {index} of {loading.childCount}.");
-	}
-
-	/// <summary>
 	///     Right after the children that fill the whole loading screen - its own background - and before everything
 	///     drawn on top of that.
 	/// </summary>
@@ -127,14 +95,6 @@ public class LoadingBackdrop
 		}
 
 		return index;
-	}
-
-	private static bool FillsParent(Transform child)
-	{
-		RectTransform rect = child as RectTransform;
-
-		return rect != null && rect.anchorMin == Vector2.zero && rect.anchorMax == Vector2.one
-		       && child.GetComponent<Graphic>() != null;
 	}
 
 	/// <summary>
@@ -169,6 +129,14 @@ public class LoadingBackdrop
 		return credit;
 	}
 
+	private static bool FillsParent(Transform child)
+	{
+		RectTransform rect = child as RectTransform;
+
+		return rect != null && rect.anchorMin == Vector2.zero && rect.anchorMax == Vector2.one &&
+		       child.GetComponent<Graphic>() != null;
+	}
+
 	private GameObject Build(Transform loading, int index)
 	{
 		Texture2D texture = _picture.Texture;
@@ -187,5 +155,37 @@ public class LoadingBackdrop
 		fitter.aspectRatio = (float)texture.width / texture.height;
 
 		return backdrop;
+	}
+
+	/// <summary>
+	///     The game opens its loading screen in <c>SetupGame.Awake</c>, which has run by the time the scene counts
+	///     as loaded.
+	/// </summary>
+	private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+	{
+		Place();
+	}
+
+	/// <summary>A scene change destroys the picture with the loading screen, so a new one gets a new picture.</summary>
+	private void Place()
+	{
+		if (_backdrop != null || _picture.Texture == null || UiSwitch.Hidden)
+		{
+			return;
+		}
+
+		SetupGame setup = Object.FindObjectOfType<SetupGame>();
+
+		if (setup == null || setup.LevelLoadingUI == null)
+		{
+			return;
+		}
+
+		Transform loading = setup.LevelLoadingUI.transform;
+		int index = BackIndex(loading);
+
+		_backdrop = Build(loading, index);
+		_credit = Credit(_backdrop.transform, loading.GetComponentInChildren<TMP_Text>(true));
+		Logger.LogDebug($"LoadingBackdrop: On '{loading.name}' at child {index} of {loading.childCount}.");
 	}
 }

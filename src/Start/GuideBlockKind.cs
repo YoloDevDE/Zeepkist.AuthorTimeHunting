@@ -7,5 +7,5 @@ public enum GuideBlockKind
 	Paragraph,
 	Example,
 	Cards,
-	Screenshot
+	Screenshot,
 }

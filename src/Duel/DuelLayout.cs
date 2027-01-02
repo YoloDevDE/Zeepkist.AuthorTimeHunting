@@ -7,5 +7,5 @@ public enum DuelLayout
 	Vertical,
 
 	/// <summary>One under the other, each with a timeline running to the right.</summary>
-	Horizontal
+	Horizontal,
 }

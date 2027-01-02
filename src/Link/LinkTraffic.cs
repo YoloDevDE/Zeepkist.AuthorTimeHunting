@@ -45,43 +45,22 @@ public static class LinkTraffic
 
 	private static bool Notes => Developer.Developer.On && !Paused;
 
+	public static void Clear()
+	{
+		_packets.Clear();
+		_seconds.Clear();
+		_now = new LinkSecond();
+	}
+
 	public static void Open(Connection connection, ulong steamId, string channel)
 	{
 		Shut(connection);
 		_lines.Add(new LinkLine(connection, NameOf(steamId), channel));
 	}
 
-	public static void Shut(Connection connection)
-	{
-		_lines.RemoveAll(line => line.Connection == connection);
-	}
-
-	public static void Sent(Connection connection, string text)
-	{
-		Note(connection, true, text);
-	}
-
 	public static void Received(Connection connection, string text)
 	{
 		Note(connection, false, text);
-	}
-
-	/// <summary>A server message or a chat line with the hunt in it, which reach everyone over Zeepkist's server.</summary>
-	public static void ThroughServer(bool isOut, string text)
-	{
-		if (!Notes)
-		{
-			return;
-		}
-
-		Keep(new LinkPacket(isOut, ServerChannel, _server, text));
-	}
-
-	public static void Clear()
-	{
-		_packets.Clear();
-		_seconds.Clear();
-		_now = new LinkSecond();
 	}
 
 	/// <summary>Called every frame in Devmode: closes each second and asks Steam how the lines are.</summary>
@@ -106,34 +85,25 @@ public static class LinkTraffic
 		_seconds.RemoveAt(0);
 	}
 
-	private static void Measure()
+	public static void Sent(Connection connection, string text)
 	{
-		if (!SteamClient.IsValid)
-		{
-			return;
-		}
-
-		foreach (LinkLine line in _lines)
-		{
-			ConnectionStatus status = line.Connection.QuickStatus();
-
-			line.Ping = status.Ping;
-			line.Quality = status.ConnectionQualityLocal;
-		}
+		Note(connection, true, text);
 	}
 
-	private static void Note(Connection connection, bool isOut, string text)
+	public static void Shut(Connection connection)
+	{
+		_lines.RemoveAll(line => line.Connection == connection);
+	}
+
+	/// <summary>A server message or a chat line with the hunt in it, which reach everyone over Zeepkist's server.</summary>
+	public static void ThroughServer(bool isOut, string text)
 	{
 		if (!Notes)
 		{
 			return;
 		}
 
-		LinkLine line = _lines.FirstOrDefault(known => known.Connection == connection);
-		LinkPacket packet = new(isOut, line?.Channel ?? "", line?.Who ?? "unknown", text);
-
-		Keep(packet);
-		Count(line, packet);
+		Keep(new LinkPacket(isOut, ServerChannel, _server, text));
 	}
 
 	private static void Count(LinkLine line, LinkPacket packet)
@@ -166,10 +136,40 @@ public static class LinkTraffic
 		_packets.RemoveAt(0);
 	}
 
+	private static void Measure()
+	{
+		if (!SteamClient.IsValid)
+		{
+			return;
+		}
+
+		foreach (LinkLine line in _lines)
+		{
+			ConnectionStatus status = line.Connection.QuickStatus();
+
+			line.Ping = status.Ping;
+			line.Quality = status.ConnectionQualityLocal;
+		}
+	}
+
 	private static string NameOf(ulong steamId)
 	{
 		ZeepkistNetworkPlayer player = ZeepkistNetwork.PlayerList?.FirstOrDefault(known => known.SteamID == steamId);
 
 		return player == null ? steamId.ToString() : player.Username;
+	}
+
+	private static void Note(Connection connection, bool isOut, string text)
+	{
+		if (!Notes)
+		{
+			return;
+		}
+
+		LinkLine line = _lines.FirstOrDefault(known => known.Connection == connection);
+		LinkPacket packet = new(isOut, line?.Channel ?? "", line?.Who ?? "unknown", text);
+
+		Keep(packet);
+		Count(line, packet);
 	}
 }

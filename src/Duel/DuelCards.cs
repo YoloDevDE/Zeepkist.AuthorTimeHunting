@@ -19,6 +19,11 @@ public static class DuelCards
 
 	private static readonly string[] _own = ["breather", "holiday", "extra-time", "clean-slate", "extra-life"];
 
+	public static bool CanBeThrown(HuntCard card)
+	{
+		return card != null && (_light.Contains(card.Id) || _heavy.Contains(card.Id));
+	}
+
 	/// <summary>Three cards after a level, or none when nothing is to be dealt.</summary>
 	public static List<HuntCard> Deal(bool taken, AthCtx hunt, IReadOnlyList<DuelRival> rivals)
 	{
@@ -37,9 +42,10 @@ public static class DuelCards
 		return scores.Any(score => score.Targets > hunt.AuthorMedals) ? HuntCards.Deal(Own(hunt)) : [];
 	}
 
-	public static bool CanBeThrown(HuntCard card)
+	private static IEnumerable<HuntCard> Own(AthCtx hunt)
 	{
-		return card != null && (_light.Contains(card.Id) || _heavy.Contains(card.Id));
+		return _own.Select(HuntCards.Of)
+			.Where(card => CardEffects.Fits(card.Effect, hunt.NextRules, hunt.Cards, hunt.LevelNumber + 1));
 	}
 
 	/// <summary>The opponent's last life is safe, so there is no card against it.</summary>
@@ -51,11 +57,5 @@ public static class DuelCards
 		return (leads ? _light : _light.Concat(_heavy)).Select(HuntCards.Of)
 			.Where(card => card.Effect != CardEffect.LoseLife || !lastLife)
 			.Where(card => CardEffects.Fits(card.Effect, hunt.Settings, hunt.Cards, 0));
-	}
-
-	private static IEnumerable<HuntCard> Own(AthCtx hunt)
-	{
-		return _own.Select(HuntCards.Of)
-			.Where(card => CardEffects.Fits(card.Effect, hunt.NextRules, hunt.Cards, hunt.LevelNumber + 1));
 	}
 }

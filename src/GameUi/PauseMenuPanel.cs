@@ -73,6 +73,16 @@ public class PauseMenuPanel
 	/// <summary>Where the rows of buttons go, the first one on top.</summary>
 	public Transform Rows => _rows;
 
+	public void Destroy()
+	{
+		if (_root == null)
+		{
+			return;
+		}
+
+		Object.Destroy(_root.gameObject);
+	}
+
 	/// <summary>Makes the panel as tall as this many rows need.</summary>
 	public void Fit(int rows)
 	{
@@ -85,6 +95,11 @@ public class PauseMenuPanel
 		Room.anchorMax = new Vector2(1f - _roomSide, end - _bottom * 0.5f);
 	}
 
+	public bool Holds(GenericButton button)
+	{
+		return button != null && button.transform.IsChildOf(_root);
+	}
+
 	/// <summary>Shows the panel with this many rows on it right now. Without a row it is gone.</summary>
 	public void Show(int rows)
 	{
@@ -92,50 +107,12 @@ public class PauseMenuPanel
 		Fit(rows);
 	}
 
-	public bool Holds(GenericButton button)
+	private static void Arrange(VerticalLayoutGroup layout)
 	{
-		return button != null && button.transform.IsChildOf(_root);
-	}
-
-	public void Destroy()
-	{
-		if (_root == null)
-		{
-			return;
-		}
-
-		Object.Destroy(_root.gameObject);
-	}
-
-	/// <summary>The menu's own back once more.</summary>
-	private RectTransform Back(PauseMenuUI menu)
-	{
-		RectTransform back = Child("Back", _root);
-		Image theirs = menu.GetComponent<Image>();
-		Image mine = back.gameObject.AddComponent<Image>();
-
-		mine.sprite = theirs.sprite;
-		mine.type = theirs.type;
-		mine.material = theirs.material;
-		mine.color = theirs.color;
-		mine.pixelsPerUnitMultiplier = theirs.pixelsPerUnitMultiplier;
-
-		return back;
-	}
-
-	/// <summary>A copy of the menu's headline, at the same height.</summary>
-	private void AddTitle(string text)
-	{
-		Transform theirs = _menu.transform.Find(_gameTitle);
-
-		if (theirs == null)
-		{
-			return;
-		}
-
-		GameObject title = Object.Instantiate(theirs.gameObject, _root);
-
-		GameButtons.Write(title.GetComponent<TMP_Text>(), text);
+		layout.childControlWidth = true;
+		layout.childControlHeight = true;
+		layout.childForceExpandWidth = true;
+		layout.childForceExpandHeight = true;
 	}
 
 	/// <summary>All of its parent, until its anchors say otherwise.</summary>
@@ -153,11 +130,34 @@ public class PauseMenuPanel
 		return rect;
 	}
 
-	private static void Arrange(VerticalLayoutGroup layout)
+	/// <summary>A copy of the menu's headline, at the same height.</summary>
+	private void AddTitle(string text)
 	{
-		layout.childControlWidth = true;
-		layout.childControlHeight = true;
-		layout.childForceExpandWidth = true;
-		layout.childForceExpandHeight = true;
+		Transform theirs = _menu.transform.Find(_gameTitle);
+
+		if (theirs == null)
+		{
+			return;
+		}
+
+		GameObject title = Object.Instantiate(theirs.gameObject, _root);
+
+		GameButtons.Write(title.GetComponent<TMP_Text>(), text);
+	}
+
+	/// <summary>The menu's own back once more.</summary>
+	private RectTransform Back(PauseMenuUI menu)
+	{
+		RectTransform back = Child("Back", _root);
+		Image theirs = menu.GetComponent<Image>();
+		Image mine = back.gameObject.AddComponent<Image>();
+
+		mine.sprite = theirs.sprite;
+		mine.type = theirs.type;
+		mine.material = theirs.material;
+		mine.color = theirs.color;
+		mine.pixelsPerUnitMultiplier = theirs.pixelsPerUnitMultiplier;
+
+		return back;
 	}
 }

@@ -12,5 +12,5 @@ public enum HostSkip
 	Always,
 
 	/// <summary>Never: the host has one vote like everyone else.</summary>
-	ByVote
+	ByVote,
 }

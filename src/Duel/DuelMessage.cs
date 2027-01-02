@@ -49,11 +49,6 @@ public class DuelMessage
 	/// <summary>How often the duel was started over. What was said before the last restart no longer counts.</summary>
 	public int Round { get; set; }
 
-	public string Write()
-	{
-		return JsonConvert.SerializeObject(this, _format);
-	}
-
 	/// <summary>The message <paramref name="text" /> holds, or null when it is none.</summary>
 	public static DuelMessage Read(string text)
 	{
@@ -66,5 +61,10 @@ public class DuelMessage
 			Logger.LogWarning($"DuelMessage: A message makes no sense: {e.Message}");
 			return null;
 		}
+	}
+
+	public string Write()
+	{
+		return JsonConvert.SerializeObject(this, _format);
 	}
 }

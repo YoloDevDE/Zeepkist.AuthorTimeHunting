@@ -26,8 +26,7 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		}
 		catch (Exception e)
 		{
-			Logger.LogFatal(
-				$"StateAthWaitingForFirstRun: Failed to start level: {e.Message}\nStack trace: {e.StackTrace}");
+			Logger.LogFatal($"StateAthWaitingForFirstRun: Failed to start level: {e.Message}\nStack trace: {e.StackTrace}");
 			phase.Fail();
 		}
 	}
@@ -45,6 +44,38 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		}
 
 		Controller.TransitionTo(new StateAthWaitingForFinish(phase));
+	}
+
+	/// <summary>Puts the next level on the playlist: always on random ones, else behind the playlist's last level.</summary>
+	private async Task AddLevelAsync()
+	{
+		if (!AthController.Ctx.DrawsLevels && !IsPlaylistThrough())
+		{
+			return;
+		}
+
+		AthController.Ctx.DrawsLevels = true;
+
+		try
+		{
+			Logger.LogDebug("Adding Random Level");
+			OnlineZeeplevel level = await AthController.DrawNextLevelAsync();
+
+			await PlaylistService.AddLevelToCurrentPlaylist(level);
+		}
+		catch (Exception e)
+		{
+			Logger.LogError($"StateAthWaitingForFirstRun: Could not pre-load the next level: {e.Message}");
+			FrogNotification.Warn("Could not load the next level - the playlist may run out");
+		}
+	}
+
+	/// <summary>Whether the hunt goes on behind its playlist, and no level of it waits after this one.</summary>
+	private bool IsPlaylistThrough()
+	{
+		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
+
+		return AthController.Ctx.Settings.DrawsAfterPlaylist && lobby.CurrentPlaylistIndex + 1 >= lobby.Playlist.Count;
 	}
 
 	/// <summary>
@@ -91,7 +122,8 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		}
 
 		Logger.LogWarning(
-			$"StateAthWaitingForFirstRun: '{level.Name}' (author {level.AuthorTime}, gold {level.GoldTime}): {reason}, writing it off as Autobroken.");
+			$"StateAthWaitingForFirstRun: '{level.Name}' (author {level.AuthorTime}, gold {level.GoldTime}): {reason}, writing it off as Autobroken."
+		);
 		FrogNotification.Warn($"{reason} - Autobroken", 4f);
 		level.WriteOff(reason);
 		phase.MoveOn();
@@ -116,37 +148,5 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 		}
 
 		return level.HasImpossibleMedals ? "Gold is faster than the author time" : null;
-	}
-
-	/// <summary>Puts the next level on the playlist: always on random ones, else behind the playlist's last level.</summary>
-	private async Task AddLevelAsync()
-	{
-		if (!AthController.Ctx.DrawsLevels && !IsPlaylistThrough())
-		{
-			return;
-		}
-
-		AthController.Ctx.DrawsLevels = true;
-
-		try
-		{
-			Logger.LogDebug("Adding Random Level");
-			OnlineZeeplevel level = await AthController.DrawNextLevelAsync();
-
-			await PlaylistService.AddLevelToCurrentPlaylist(level);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"StateAthWaitingForFirstRun: Could not pre-load the next level: {e.Message}");
-			FrogNotification.Warn("Could not load the next level - the playlist may run out");
-		}
-	}
-
-	/// <summary>Whether the hunt goes on behind its playlist, and no level of it waits after this one.</summary>
-	private bool IsPlaylistThrough()
-	{
-		ZeepkistLobby lobby = ZeepkistNetwork.CurrentLobby;
-
-		return AthController.Ctx.Settings.DrawsAfterPlaylist && lobby.CurrentPlaylistIndex + 1 >= lobby.Playlist.Count;
 	}
 }

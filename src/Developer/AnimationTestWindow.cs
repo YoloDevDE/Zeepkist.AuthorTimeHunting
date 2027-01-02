@@ -83,29 +83,31 @@ public class AnimationTestWindow(ModServices services) : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>A scroll bar coming and going would change the width, and with it the height, every frame.</summary>
-	private void DrawWithoutBar(ImGui gui)
+	private static UiIcon IconOf(AnimationGroup group)
 	{
-		float bar = gui.Style.Scroll.Size;
-
-		gui.Style.Scroll.Size = 0f;
-
-		try
+		return group switch
 		{
-			Draw(gui);
-		}
-		finally
-		{
-			gui.Style.Scroll.Size = bar;
-		}
+			AnimationGroup.HuntBar => UiIcon.Stopwatch,
+			AnimationGroup.Level => UiIcon.Flag,
+			AnimationGroup.Finish => UiIcon.Check,
+			AnimationGroup.Cards => UiIcon.Layers,
+			AnimationGroup.Recap => UiIcon.Trophy,
+			AnimationGroup.Multiplayer => UiIcon.People,
+			AnimationGroup.Duel => UiIcon.Lightning,
+			_ => UiIcon.Compass,
+		};
+	}
+
+	private static string NameOf(AnimationGroup group)
+	{
+		return group == AnimationGroup.HuntBar ? "Hunt Bar" : group.ToString();
 	}
 
 	private void Draw(ImGui gui)
 	{
 		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth);
 		float height = UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows);
-		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height,
-			ImWindowAnchor.BottomRight);
+		ImRect rect = ImWindowPlacement.PlaceAutoSized(gui, _windowTitle.AsSpan(), width, height, ImWindowAnchor.BottomRight);
 		bool open = true;
 		ImStyleWindow style = UiWindow.Translucent(gui);
 		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, ImWindowFlag.NoResizing);
@@ -148,44 +150,24 @@ public class AnimationTestWindow(ModServices services) : IZeepGUIDrawer
 	{
 		string label = Deck.Last == null ? "Replay Last" : $"Replay {Deck.Last.Label}";
 
-		if (UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 0, 2), UiIcon.Repeat, label, Color.Style.Action.Resume,
-			    Deck.Last != null))
+		if (UiWidgets.IconButton(
+			    gui,
+			    UiWidgets.Column(gui, row, 0, 2),
+			    UiIcon.Repeat,
+			    label,
+			    Color.Style.Action.Resume,
+			    Deck.Last != null
+		    ))
 		{
 			Deck.Play(Deck.Last);
 		}
 
-		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Stop, "Stop Animation",
-			    Color.Style.Action.Stop))
+		if (!UiWidgets.IconButton(gui, UiWidgets.Column(gui, row, 1, 2), UiIcon.Stop, "Stop Animation", Color.Style.Action.Stop))
 		{
 			return;
 		}
 
 		Deck.Stop();
-	}
-
-	/// <summary>The groups to switch between, the open one lit.</summary>
-	private void DrawGroups(ImGui gui)
-	{
-		ImRect row = default;
-
-		for (int index = 0; index < _groups.Length; index++)
-		{
-			row = index % _columns == 0 ? UiMetrics.ButtonRow(gui) : row;
-
-			DrawGroup(gui, UiWidgets.Column(gui, row, index % _columns, _columns), _groups[index]);
-		}
-	}
-
-	private void DrawGroup(ImGui gui, ImRect rect, AnimationGroup group)
-	{
-		Color32 accent = group == _group ? Color.Style.Action.Restart : Color.Style.Action.Off;
-
-		if (!UiWidgets.IconButton(gui, rect, IconOf(group), NameOf(group), accent))
-		{
-			return;
-		}
-
-		_group = group;
 	}
 
 	private void DrawDeck(ImGui gui, List<AnimationEntry> entries)
@@ -213,23 +195,45 @@ public class AnimationTestWindow(ModServices services) : IZeepGUIDrawer
 		Deck.Play(entry);
 	}
 
-	private static string NameOf(AnimationGroup group)
+	private void DrawGroup(ImGui gui, ImRect rect, AnimationGroup group)
 	{
-		return group == AnimationGroup.HuntBar ? "Hunt Bar" : group.ToString();
+		Color32 accent = group == _group ? Color.Style.Action.Restart : Color.Style.Action.Off;
+
+		if (!UiWidgets.IconButton(gui, rect, IconOf(group), NameOf(group), accent))
+		{
+			return;
+		}
+
+		_group = group;
 	}
 
-	private static UiIcon IconOf(AnimationGroup group)
+	/// <summary>The groups to switch between, the open one lit.</summary>
+	private void DrawGroups(ImGui gui)
 	{
-		return group switch
+		ImRect row = default;
+
+		for (int index = 0; index < _groups.Length; index++)
 		{
-			AnimationGroup.HuntBar => UiIcon.Stopwatch,
-			AnimationGroup.Level => UiIcon.Flag,
-			AnimationGroup.Finish => UiIcon.Check,
-			AnimationGroup.Cards => UiIcon.Layers,
-			AnimationGroup.Recap => UiIcon.Trophy,
-			AnimationGroup.Multiplayer => UiIcon.People,
-			AnimationGroup.Duel => UiIcon.Lightning,
-			_ => UiIcon.Compass
-		};
+			row = index % _columns == 0 ? UiMetrics.ButtonRow(gui) : row;
+
+			DrawGroup(gui, UiWidgets.Column(gui, row, index % _columns, _columns), _groups[index]);
+		}
+	}
+
+	/// <summary>A scroll bar coming and going would change the width, and with it the height, every frame.</summary>
+	private void DrawWithoutBar(ImGui gui)
+	{
+		float bar = gui.Style.Scroll.Size;
+
+		gui.Style.Scroll.Size = 0f;
+
+		try
+		{
+			Draw(gui);
+		}
+		finally
+		{
+			gui.Style.Scroll.Size = bar;
+		}
 	}
 }

@@ -33,13 +33,6 @@ public class UiFadeIn
 	/// <summary>Whether the last draw was already fully faded in.</summary>
 	public bool Shown => _alpha >= 1f;
 
-	/// <summary>The window opens anew, so its next draw starts the fade.</summary>
-	public void Restart()
-	{
-		_starts = true;
-		_alpha = 0f;
-	}
-
 	/// <summary>Called right before the window is drawn. Pair it with <see cref="End" />.</summary>
 	public void Begin(ImGui gui)
 	{
@@ -51,14 +44,6 @@ public class UiFadeIn
 
 		_alpha = UiMotion.Ease(Mathf.Clamp01((Time.unscaledTime - _since - _delay) / _seconds));
 		_firstVertex = gui.MeshBuffer.VerticesCount;
-	}
-
-	/// <summary>The next draw is fully there at once.</summary>
-	public void Settle()
-	{
-		_starts = false;
-		_since = float.NegativeInfinity;
-		_alpha = 1f;
 	}
 
 	public void End(ImGui gui)
@@ -74,5 +59,20 @@ public class UiFadeIn
 		{
 			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * _alpha);
 		}
+	}
+
+	/// <summary>The window opens anew, so its next draw starts the fade.</summary>
+	public void Restart()
+	{
+		_starts = true;
+		_alpha = 0f;
+	}
+
+	/// <summary>The next draw is fully there at once.</summary>
+	public void Settle()
+	{
+		_starts = false;
+		_since = float.NegativeInfinity;
+		_alpha = 1f;
 	}
 }

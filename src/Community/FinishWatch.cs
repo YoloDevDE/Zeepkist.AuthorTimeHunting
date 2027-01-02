@@ -37,6 +37,12 @@ public class FinishWatch : IDisposable
 		_behaviour = TickBehaviour.Create(nameof(FinishWatch), Tick);
 	}
 
+	/// <summary>How often the player finished the level being raced, as far as this player saw.</summary>
+	public int CountOf(ulong steamId)
+	{
+		return _finishes.TryGetValue(steamId, out int finishes) ? finishes : 0;
+	}
+
 	public void Dispose()
 	{
 		if (_behaviour != null)
@@ -56,6 +62,16 @@ public class FinishWatch : IDisposable
 		return _runs.TryGetValue(player.SteamID, out GhostRun run) && run.Finished;
 	}
 
+	public void NewLevel()
+	{
+		_finishes.Clear();
+	}
+
+	public void NoteFinish(ulong steamId)
+	{
+		_finishes[steamId] = CountOf(steamId) + 1;
+	}
+
 	/// <summary>How long the player has been on the attempt they are driving, 0 in its countdown. Null while they drive none.</summary>
 	public float? RunTimeOf(ZeepkistNetworkPlayer player)
 	{
@@ -67,34 +83,22 @@ public class FinishWatch : IDisposable
 		return player.IsLocal ? Mathf.Max(0f, (float)GameStateObserver.RunTime) : player.Zeepkist.displayRuntime;
 	}
 
-	/// <summary>How often the player finished the level being raced, as far as this player saw.</summary>
-	public int CountOf(ulong steamId)
+	private static bool CrossesFinish(Vector3 from, Vector3 to)
 	{
-		return _finishes.TryGetValue(steamId, out int finishes) ? finishes : 0;
+		return Physics.OverlapCapsule(from, to, _headRadius, Physics.AllLayers, QueryTriggerInteraction.Collide).Any(IsFinish);
 	}
 
-	public void NoteFinish(ulong steamId)
+	private static bool IsFinish(Collider collider)
 	{
-		_finishes[steamId] = CountOf(steamId) + 1;
+		BlockTriggerFinishOrCheckpoint trigger = collider.GetComponent<BlockTriggerFinishOrCheckpoint>();
+
+		return trigger != null && trigger.enabled && trigger.isFinish;
 	}
 
-	public void NewLevel()
+	/// <summary>Whether the attempt set a new best time. One longer than the attempt comes from the one before.</summary>
+	private static bool IsNewBest(GhostRun run, float time, float best)
 	{
-		_finishes.Clear();
-	}
-
-	private void Tick()
-	{
-		if (_watch.Message == null || !GameStateObserver.IsRacing)
-		{
-			_runs.Clear();
-			return;
-		}
-
-		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
-		{
-			Follow(player);
-		}
+		return best > 0f && best != run.Best && best <= time + _newAttemptSeconds;
 	}
 
 	/// <summary>Without a run time the player is dead, in photo mode or in the countdown, which says nothing yet.</summary>
@@ -145,22 +149,17 @@ public class FinishWatch : IDisposable
 		return run;
 	}
 
-	/// <summary>Whether the attempt set a new best time. One longer than the attempt comes from the one before.</summary>
-	private static bool IsNewBest(GhostRun run, float time, float best)
+	private void Tick()
 	{
-		return best > 0f && best != run.Best && best <= time + _newAttemptSeconds;
-	}
+		if (_watch.Message == null || !GameStateObserver.IsRacing)
+		{
+			_runs.Clear();
+			return;
+		}
 
-	private static bool CrossesFinish(Vector3 from, Vector3 to)
-	{
-		return Physics.OverlapCapsule(from, to, _headRadius, Physics.AllLayers, QueryTriggerInteraction.Collide)
-			.Any(IsFinish);
-	}
-
-	private static bool IsFinish(Collider collider)
-	{
-		BlockTriggerFinishOrCheckpoint trigger = collider.GetComponent<BlockTriggerFinishOrCheckpoint>();
-
-		return trigger != null && trigger.enabled && trigger.isFinish;
+		foreach (ZeepkistNetworkPlayer player in ZeepkistNetwork.PlayerList)
+		{
+			Follow(player);
+		}
 	}
 }

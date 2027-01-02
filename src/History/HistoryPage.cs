@@ -18,13 +18,16 @@ public class HistoryPage
 	/// <summary>The runs the filter shows, in its order.</summary>
 	private IReadOnlyList<HistoryRow> _shown = [];
 
-	/// <summary>Reads the records again, so a hunt finished since the last look shows up.</summary>
-	public void Refresh()
+	/// <summary>A past run's report. Its code gives its rules back, so they need not be stored with it.</summary>
+	public static RunReportView Report(RunRecord record)
 	{
-		_history = RunReportView.HistoryOnly(ZeepkistNetwork.LocalPlayer?.Username,
-			Plugin.Instance.Services.History.Records).History;
-		_filter.Read(_history);
-		_shown = _filter.Apply();
+		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
+		RunSettings settings = registry.ParseCode(record.RuleCode);
+		bool preset = settings != null && registry.Recognize(settings) != null;
+
+		return RunReportView.FromRecord(record)
+			.WithEnding(record.RanOutOfTime)
+			.WithRules(record.Gamemode, record.RuleCode, preset, settings);
 	}
 
 	/// <returns>The report of the run clicked this frame, else null. The menu drawing the page shows it.</returns>
@@ -50,6 +53,15 @@ public class HistoryPage
 		return DrawRows(gui);
 	}
 
+	/// <summary>Reads the records again, so a hunt finished since the last look shows up.</summary>
+	public void Refresh()
+	{
+		_history = RunReportView.HistoryOnly(ZeepkistNetwork.LocalPlayer?.Username, Plugin.Instance.Services.History.Records)
+			.History;
+		_filter.Read(_history);
+		_shown = _filter.Apply();
+	}
+
 	private RunReportView DrawRows(ImGui gui)
 	{
 		RunReportView picked = null;
@@ -65,16 +77,5 @@ public class HistoryPage
 		}
 
 		return picked;
-	}
-
-	/// <summary>A past run's report. Its code gives its rules back, so they need not be stored with it.</summary>
-	public static RunReportView Report(RunRecord record)
-	{
-		GamemodeRegistry registry = Plugin.Instance.Services.Gamemodes;
-		RunSettings settings = registry.ParseCode(record.RuleCode);
-		bool preset = settings != null && registry.Recognize(settings) != null;
-
-		return RunReportView.FromRecord(record).WithEnding(record.RanOutOfTime)
-			.WithRules(record.Gamemode, record.RuleCode, preset, settings);
 	}
 }

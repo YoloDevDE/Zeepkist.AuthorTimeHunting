@@ -5,5 +5,5 @@ public enum AutoskipMode
 {
 	OnRespawn,
 	OnSuccess,
-	Disabled
+	Disabled,
 }

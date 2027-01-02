@@ -56,6 +56,54 @@ public static class RunMessage
 
 	private static bool HasBar => Plugin.Instance.Services.RunOverlay.Footprint != Vector2.zero;
 
+	public static void Clear()
+	{
+		_left = 0f;
+	}
+
+	public static void HalfTime()
+	{
+		Show("Half Time", Color.Style.Status.Close);
+	}
+
+	public static void LastAttempt()
+	{
+		Show("Final Attempt", Color.Style.Status.Alert);
+	}
+
+	public static void LevelTimeLow()
+	{
+		Show("1 Minute Left", Color.Style.Status.Warning);
+	}
+
+	public static void LowTime()
+	{
+		Show("Low Time", Color.Style.Status.Warning);
+	}
+
+	/// <summary>A medal the rules care about, just taken, in its color. Only on the bar: the race timer says it too.</summary>
+	public static void MedalTaken(HuntMedal medal)
+	{
+		if (!HasBar)
+		{
+			return;
+		}
+
+		Show(TakenText(medal), MedalColours.Of(medal));
+	}
+
+	/// <summary>The recap counts down. The Hunt Bar does that in its drawer, so a message on it makes way.</summary>
+	public static void RecapComing(int seconds)
+	{
+		if (HasBar)
+		{
+			Clear();
+			return;
+		}
+
+		FrogNotification.Info($"Hunt over - your recap comes in {seconds} seconds");
+	}
+
 	public static void Show(string message, Color32 colour, float seconds = _defaultSeconds)
 	{
 		if (!HasBar)
@@ -85,52 +133,9 @@ public static class RunMessage
 		_nameColour = nameColour;
 	}
 
-	public static void HalfTime()
-	{
-		Show("Half Time", Color.Style.Status.Close);
-	}
-
-	public static void LowTime()
-	{
-		Show("Low Time", Color.Style.Status.Warning);
-	}
-
 	public static void SkipEndsRun()
 	{
 		Show("Skip Ends Hunt", Color.Style.Status.Alert);
-	}
-
-	public static void LevelTimeLow()
-	{
-		Show("1 Minute Left", Color.Style.Status.Warning);
-	}
-
-	public static void LastAttempt()
-	{
-		Show("Final Attempt", Color.Style.Status.Alert);
-	}
-
-	/// <summary>The recap counts down. The Hunt Bar does that in its drawer, so a message on it makes way.</summary>
-	public static void RecapComing(int seconds)
-	{
-		if (HasBar)
-		{
-			Clear();
-			return;
-		}
-
-		FrogNotification.Info($"Hunt over - your recap comes in {seconds} seconds");
-	}
-
-	/// <summary>A medal the rules care about, just taken, in its color. Only on the bar: the race timer says it too.</summary>
-	public static void MedalTaken(HuntMedal medal)
-	{
-		if (!HasBar)
-		{
-			return;
-		}
-
-		Show(TakenText(medal), MedalColours.Of(medal));
 	}
 
 	/// <summary>
@@ -150,11 +155,6 @@ public static class RunMessage
 		}
 
 		_left -= Time.unscaledDeltaTime;
-	}
-
-	public static void Clear()
-	{
-		_left = 0f;
 	}
 
 	/// <summary>The message while one shows, else the standing line. Without either, the last one stays.</summary>
@@ -187,7 +187,7 @@ public static class RunMessage
 			HuntMedal.WorldRecord => "WR Taken",
 			HuntMedal.Author => "Author Taken",
 			HuntMedal.AnyTime => "Level Finished",
-			_ => $"{RunSettings.NameOf(medal)} Taken"
+			_ => $"{RunSettings.NameOf(medal)} Taken",
 		};
 	}
 }

@@ -4,5 +4,5 @@ namespace AuthorTimeHunting.LevelCard;
 public enum MedalColorMode
 {
 	Color,
-	Shades
+	Shades,
 }

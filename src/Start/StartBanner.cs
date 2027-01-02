@@ -107,6 +107,17 @@ public class StartBanner
 	/// <summary>The text on screen, or null before the first one.</summary>
 	public TMP_Text Label => _label;
 
+	public void Dispose()
+	{
+		if (_label == null)
+		{
+			return;
+		}
+
+		Object.Destroy(_label.gameObject);
+		_label = null;
+	}
+
 	/// <summary>
 	///     Puts the attempt over the lamps, <paramref name="lit" /> of them lit, at the given opacity. Until
 	///     <paramref name="rolled" />, the last attempt is still on screen; then the new one rolls in over it.
@@ -157,131 +168,10 @@ public class StartBanner
 		_label.gameObject.SetActive(false);
 	}
 
-	public void Dispose()
+	/// <summary>Goes into the color itself: a color tag after an alpha tag makes the text opaque again.</summary>
+	private static string Alpha(float opacity)
 	{
-		if (_label == null)
-		{
-			return;
-		}
-
-		Object.Destroy(_label.gameObject);
-		_label = null;
-	}
-
-	/// <summary>Over the black circle while that is there. Otherwise where the game's own text is, under its menus.</summary>
-	private void Lift()
-	{
-		bool lifted = _circle != null && AnimateWhitePanel.IsAnimating;
-
-		_canvas.overrideSorting = lifted;
-
-		if (!lifted)
-		{
-			return;
-		}
-
-		_canvas.sortingOrder = _circle.rootCanvas.sortingOrder + 1;
-	}
-
-	/// <summary>The attempt over the lamps, without what the settings turn off.</summary>
-	private string Lines(int attempt, int limit, string level, bool rolled, int lit)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		List<string> lines = [];
-
-		if (config.StartAttempt.Value)
-		{
-			lines.Add(Caption(attempt, limit, rolled));
-		}
-
-		if (config.StartLevel.Value)
-		{
-			lines.Add($"<size={_levelSize}%><color={Color.ToHex(_replaced)}>{level}</color></size>");
-		}
-
-		if (config.StartLights.Value)
-		{
-			lines.Add(Lamps(lit));
-		}
-
-		return string.Join("<br>", lines);
-	}
-
-	/// <summary>"Attempt 2", or "Attempt 2 of 3" under a limit. Both numbers have one color, and turn red on the last one.</summary>
-	private string Caption(int attempt, int limit, bool rolled)
-	{
-		bool last = limit > 0 && attempt >= limit;
-		float settled = rolled ? Eased((Time.unscaledTime - _rollStarted - _rollSeconds) / _settleSeconds) : 0f;
-		Color32 limitColor = Color32.Lerp(_number, last ? _last : _number, settled);
-
-		return $"<color={Color.ToHex(_words)}>Attempt </color>{Reach()}"
-		       + $"{Number(attempt, rolled, settled, last ? _last : _number)}{Total(limit, limitColor)}";
-	}
-
-	/// <summary>" of 3", or nothing without a limit.</summary>
-	private static string Total(int limit, Color32 color)
-	{
-		if (limit <= 0)
-		{
-			return "";
-		}
-
-		return $"<color={Color.ToHex(_words)}> of </color><color={Color.ToHex(color)}>{limit}</color>";
-	}
-
-	/// <summary>
-	///     Like an odometer: only the digits that change roll. The old ones leave upward and go grey, the new ones rise from
-	///     below, pop up in white and settle to <paramref name="resting" />. Both sit on the same spot, and the old number is
-	///     padded, so the line is as wide before the roll as after it.
-	/// </summary>
-	private string Number(int attempt, bool rolled, float settled, Color32 resting)
-	{
-		string current = attempt.ToString();
-		string previous = attempt > 1 ? (attempt - 1).ToString().PadLeft(current.Length) : new string(' ', current.Length);
-
-		if (!rolled)
-		{
-			return Digits(previous, _number, 0f, 1f, 1f);
-		}
-
-		int kept = current.Zip(previous, (now, before) => now == before).TakeWhile(same => same).Count();
-		float share = Mathf.Clamp01((Time.unscaledTime - _rollStarted) / _rollSeconds);
-		float gone = Eased(share / _leaveShare);
-		string leaving = previous.Substring(kept);
-
-		return Digits(current.Substring(0, kept), Color32.Lerp(_number, resting, settled), 0f, 1f, 1f)
-		       + Digits(leaving, Color32.Lerp(_number, _replaced, gone), gone * _rollTravel, 1f - gone,
-			       Mathf.Lerp(1f, _leaveSize, gone)) + Back(leaving)
-		       + Digits(current.Substring(kept), Color32.Lerp(_arriving, resting, settled), (Swung(share) - 1f) * _rollTravel,
-			       Eased(share), Popped(share, settled));
-	}
-
-	/// <summary>
-	///     Two invisible digits as high and as low as a rolling number ever gets, taking no room. The line is then
-	///     always as tall as it is mid-roll, so neither the word nor the lamps under it move while the number does.
-	/// </summary>
-	private static string Reach()
-	{
-		return $"<mspace={Em(_digitWidth)}em><alpha=#00><voffset={Em(_rollTravel)}em>0</voffset>"
-		       + $"<space=-{Em(_digitWidth)}em><voffset=-{Em(_rollTravel)}em>0</voffset>"
-		       + $"<space=-{Em(_digitWidth)}em></mspace><alpha=#FF>";
-	}
-
-	/// <summary>
-	///     A number at a fixed width per digit, lifted by <paramref name="lift" /> ems, at an opacity and a size against the
-	///     banner's own.
-	/// </summary>
-	private static string Digits(string number, Color32 colour, float lift, float opacity, float size)
-	{
-		return $"<mspace={Em(_digitWidth)}em><voffset={Em(lift - (size - 1f) * _digitMiddle)}em>"
-		       + $"<size={Mathf.RoundToInt(size * 100f)}%><color={Color.ToHex(colour)}{Alpha(opacity)}>{number}</color></size>"
-		       + "</voffset></mspace>";
-	}
-
-	/// <summary>The size of the new digits: they grow as they come in and shrink back while they settle.</summary>
-	private static float Popped(float share, float settled)
-	{
-		return 1f + _popGrowth * Eased(share) * (1f - settled);
+		return Mathf.RoundToInt(Mathf.Clamp01(opacity) * 255f).ToString("X2");
 	}
 
 	/// <summary>A step back over <paramref name="number" />, so what follows is written on top of it.</summary>
@@ -295,10 +185,15 @@ public class StartBanner
 		return $"<space=-{Em(number.Length * _digitWidth)}em>";
 	}
 
-	/// <summary>Goes into the color itself: a color tag after an alpha tag makes the text opaque again.</summary>
-	private static string Alpha(float opacity)
+	/// <summary>
+	///     A number at a fixed width per digit, lifted by <paramref name="lift" /> ems, at an opacity and a size against the
+	///     banner's own.
+	/// </summary>
+	private static string Digits(string number, Color32 colour, float lift, float opacity, float size)
 	{
-		return Mathf.RoundToInt(Mathf.Clamp01(opacity) * 255f).ToString("X2");
+		return $"<mspace={Em(_digitWidth)}em><voffset={Em(lift - (size - 1f) * _digitMiddle)}em>" +
+		       $"<size={Mathf.RoundToInt(size * 100f)}%><color={Color.ToHex(colour)}{Alpha(opacity)}>{number}</color></size>" +
+		       "</voffset></mspace>";
 	}
 
 	/// <summary>A share of an animation's time, slow at both ends.</summary>
@@ -307,33 +202,9 @@ public class StartBanner
 		return Mathf.SmoothStep(0f, 1f, share);
 	}
 
-	/// <summary>A share of an animation's time that shoots a little past its end and swings back.</summary>
-	private static float Swung(float share)
-	{
-		float left = Mathf.Clamp01(share) - 1f;
-
-		return 1f + (_swing + 1f) * left * left * left + _swing * left * left;
-	}
-
 	private static string Em(float value)
 	{
 		return value.ToString("0.00", CultureInfo.InvariantCulture);
-	}
-
-	/// <summary>One lamp red, then two amber, then all three green.</summary>
-	private string Lamps(int lit)
-	{
-		string lamps = "";
-
-		for (int lamp = 0; lamp < _lamps; lamp++)
-		{
-			string hex = lamp < lit ? LitHex(lit) : _unlitHex;
-
-			lamps += $"<color={hex}>{_lampGlyph}</color>";
-			lamps += lamp < _lamps - 1 ? " " : "";
-		}
-
-		return lamps;
 	}
 
 	private static string LitHex(int lit)
@@ -344,6 +215,53 @@ public class StartBanner
 		}
 
 		return lit == _red ? _redHex : _amberHex;
+	}
+
+	/// <summary>The size of the new digits: they grow as they come in and shrink back while they settle.</summary>
+	private static float Popped(float share, float settled)
+	{
+		return 1f + _popGrowth * Eased(share) * (1f - settled);
+	}
+
+	/// <summary>
+	///     Two invisible digits as high and as low as a rolling number ever gets, taking no room. The line is then
+	///     always as tall as it is mid-roll, so neither the word nor the lamps under it move while the number does.
+	/// </summary>
+	private static string Reach()
+	{
+		return $"<mspace={Em(_digitWidth)}em><alpha=#00><voffset={Em(_rollTravel)}em>0</voffset>" +
+		       $"<space=-{Em(_digitWidth)}em><voffset=-{Em(_rollTravel)}em>0</voffset>" +
+		       $"<space=-{Em(_digitWidth)}em></mspace><alpha=#FF>";
+	}
+
+	/// <summary>A share of an animation's time that shoots a little past its end and swings back.</summary>
+	private static float Swung(float share)
+	{
+		float left = Mathf.Clamp01(share) - 1f;
+
+		return 1f + (_swing + 1f) * left * left * left + _swing * left * left;
+	}
+
+	/// <summary>" of 3", or nothing without a limit.</summary>
+	private static string Total(int limit, Color32 color)
+	{
+		if (limit <= 0)
+		{
+			return "";
+		}
+
+		return $"<color={Color.ToHex(_words)}> of </color><color={Color.ToHex(color)}>{limit}</color>";
+	}
+
+	/// <summary>"Attempt 2", or "Attempt 2 of 3" under a limit. Both numbers have one color, and turn red on the last one.</summary>
+	private string Caption(int attempt, int limit, bool rolled)
+	{
+		bool last = limit > 0 && attempt >= limit;
+		float settled = rolled ? Eased((Time.unscaledTime - _rollStarted - _rollSeconds) / _settleSeconds) : 0f;
+		Color32 limitColor = Color32.Lerp(_number, last ? _last : _number, settled);
+
+		return $"<color={Color.ToHex(_words)}>Attempt </color>{Reach()}" +
+		       $"{Number(attempt, rolled, settled, last ? _last : _number)}{Total(limit, limitColor)}";
 	}
 
 	/// <summary>
@@ -391,6 +309,61 @@ public class StartBanner
 		LogCanvases();
 	}
 
+	/// <summary>One lamp red, then two amber, then all three green.</summary>
+	private string Lamps(int lit)
+	{
+		string lamps = "";
+
+		for (int lamp = 0; lamp < _lamps; lamp++)
+		{
+			string hex = lamp < lit ? LitHex(lit) : _unlitHex;
+
+			lamps += $"<color={hex}>{_lampGlyph}</color>";
+			lamps += lamp < _lamps - 1 ? " " : "";
+		}
+
+		return lamps;
+	}
+
+	/// <summary>Over the black circle while that is there. Otherwise where the game's own text is, under its menus.</summary>
+	private void Lift()
+	{
+		bool lifted = _circle != null && AnimateWhitePanel.IsAnimating;
+
+		_canvas.overrideSorting = lifted;
+
+		if (!lifted)
+		{
+			return;
+		}
+
+		_canvas.sortingOrder = _circle.rootCanvas.sortingOrder + 1;
+	}
+
+	/// <summary>The attempt over the lamps, without what the settings turn off.</summary>
+	private string Lines(int attempt, int limit, string level, bool rolled, int lit)
+	{
+		PluginConfig config = Plugin.Instance.MyConfig;
+		List<string> lines = [];
+
+		if (config.StartAttempt.Value)
+		{
+			lines.Add(Caption(attempt, limit, rolled));
+		}
+
+		if (config.StartLevel.Value)
+		{
+			lines.Add($"<size={_levelSize}%><color={Color.ToHex(_replaced)}>{level}</color></size>");
+		}
+
+		if (config.StartLights.Value)
+		{
+			lines.Add(Lamps(lit));
+		}
+
+		return string.Join("<br>", lines);
+	}
+
 	/// <summary>Only an overlay canvas can be lifted over another one, so the log says what the two are.</summary>
 	private void LogCanvases()
 	{
@@ -398,5 +371,41 @@ public class StartBanner
 		string circle = _circle == null ? "not found" : $"{_circle.rootCanvas.renderMode} at {_circle.rootCanvas.sortingOrder}";
 
 		Logger.LogDebug($"StartBanner: On '{root.name}', {root.renderMode} at {root.sortingOrder}. The black circle: {circle}.");
+	}
+
+	/// <summary>
+	///     Like an odometer: only the digits that change roll. The old ones leave upward and go grey, the new ones rise from
+	///     below, pop up in white and settle to <paramref name="resting" />. Both sit on the same spot, and the old number is
+	///     padded, so the line is as wide before the roll as after it.
+	/// </summary>
+	private string Number(int attempt, bool rolled, float settled, Color32 resting)
+	{
+		string current = attempt.ToString();
+		string previous = attempt > 1 ? (attempt - 1).ToString().PadLeft(current.Length) : new string(' ', current.Length);
+
+		if (!rolled)
+		{
+			return Digits(previous, _number, 0f, 1f, 1f);
+		}
+
+		int kept = current.Zip(previous, (now, before) => now == before).TakeWhile(same => same).Count();
+		float share = Mathf.Clamp01((Time.unscaledTime - _rollStarted) / _rollSeconds);
+		float gone = Eased(share / _leaveShare);
+		string leaving = previous.Substring(kept);
+
+		return Digits(current.Substring(0, kept), Color32.Lerp(_number, resting, settled), 0f, 1f, 1f) +
+		       Digits(
+			       leaving,
+			       Color32.Lerp(_number, _replaced, gone),
+			       gone * _rollTravel,
+			       1f - gone,
+			       Mathf.Lerp(1f, _leaveSize, gone)
+		       ) + Back(leaving) + Digits(
+			       current.Substring(kept),
+			       Color32.Lerp(_arriving, resting, settled),
+			       (Swung(share) - 1f) * _rollTravel,
+			       Eased(share),
+			       Popped(share, settled)
+		       );
 	}
 }

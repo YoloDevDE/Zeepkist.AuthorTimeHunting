@@ -45,6 +45,27 @@ public class SteamAvatar : IDisposable
 		return null;
 	}
 
+	/// <summary>Steam sends the rows top down, a texture wants them bottom up.</summary>
+	private static Texture2D ToTexture(Image image)
+	{
+		int width = (int)image.Width;
+		int height = (int)image.Height;
+		int stride = width * 4;
+		byte[] rows = new byte[image.Data.Length];
+
+		for (int y = 0; y < height; y++)
+		{
+			Buffer.BlockCopy(image.Data, y * stride, rows, (height - 1 - y) * stride, stride);
+		}
+
+		Texture2D picture = new(width, height, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+
+		picture.LoadRawTextureData(rows);
+		picture.Apply();
+
+		return picture;
+	}
+
 	private async Task LoadAsync()
 	{
 		try
@@ -71,26 +92,5 @@ public class SteamAvatar : IDisposable
 		}
 
 		_picture = ToTexture(image.Value);
-	}
-
-	/// <summary>Steam sends the rows top down, a texture wants them bottom up.</summary>
-	private static Texture2D ToTexture(Image image)
-	{
-		int width = (int)image.Width;
-		int height = (int)image.Height;
-		int stride = width * 4;
-		byte[] rows = new byte[image.Data.Length];
-
-		for (int y = 0; y < height; y++)
-		{
-			Buffer.BlockCopy(image.Data, y * stride, rows, (height - 1 - y) * stride, stride);
-		}
-
-		Texture2D picture = new(width, height, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
-
-		picture.LoadRawTextureData(rows);
-		picture.Apply();
-
-		return picture;
 	}
 }

@@ -27,6 +27,20 @@ public static class UiFont
 
 	private static bool _pushed;
 
+	/// <summary>Gives the shared text drawer its own font back, and uploads the glyphs ATH added.</summary>
+	public static void Pop(ImGui gui)
+	{
+		if (!_pushed)
+		{
+			return;
+		}
+
+		_pushed = false;
+		gui.Canvas.PopSettings();
+		_fields.Swap(gui.TextDrawer, _drawer);
+		_drawer.ApplyAtlasChanges();
+	}
+
 	/// <summary>Draws the text from here on in ATH's font, until <see cref="Pop" />. Without it, nothing changes.</summary>
 	public static void Push(ImGui gui)
 	{
@@ -43,20 +57,6 @@ public static class UiFont
 		settings.FontTex = gui.TextDrawer.FontAtlas;
 		gui.Canvas.PushSettings(settings);
 		_pushed = true;
-	}
-
-	/// <summary>Gives the shared text drawer its own font back, and uploads the glyphs ATH added.</summary>
-	public static void Pop(ImGui gui)
-	{
-		if (!_pushed)
-		{
-			return;
-		}
-
-		_pushed = false;
-		gui.Canvas.PopSettings();
-		_fields.Swap(gui.TextDrawer, _drawer);
-		_drawer.ApplyAtlasChanges();
 	}
 
 	/// <summary>The drawer that holds ATH's font, loaded on the first ask. Null when it could not be.</summary>

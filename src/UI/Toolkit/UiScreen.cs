@@ -31,25 +31,6 @@ public static class UiScreen
 	/// <summary>How big the background's credit is, against the theme's text.</summary>
 	private const float _creditSize = 0.7f;
 
-	public static ImRect Full(ImGui gui)
-	{
-		return gui.Canvas.SafeScreenRect;
-	}
-
-	public static float Width(ImRect screen)
-	{
-		float low = Mathf.Min(_minColumn, screen.W);
-		float high = Mathf.Min(_maxColumn, screen.W);
-
-		return Mathf.Clamp(screen.W * _columnFraction, low, Mathf.Max(low, high));
-	}
-
-	/// <summary>How wide a menu in columns is: most of the screen, up to where a line of columns stops reading as one.</summary>
-	public static float Wide(ImRect screen)
-	{
-		return Mathf.Min(screen.W * _wideFraction, _maxWide);
-	}
-
 	public static ImRect Column(ImRect screen)
 	{
 		float width = Width(screen);
@@ -58,27 +39,19 @@ public static class UiScreen
 		return new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + margin, width, screen.H - margin * 2f);
 	}
 
-	/// <summary>
-	///     A picture scaled to cover the screen, with a veil over it so the words on top stay readable. A dark
-	///     screen until the picture has loaded.
-	/// </summary>
-	public static void Picture(ImGui gui, ImRect screen, Texture2D picture)
+	/// <summary>Who made the menu's background picture, small and gray in the bottom right corner of the screen.</summary>
+	public static void Credit(ImGui gui, ImRect screen)
 	{
-		if (picture == null)
-		{
-			gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
+		float size = gui.Style.Layout.TextSize * _creditSize;
+		float margin = UiMetrics.Margin(gui) * 0.5f;
+		ImRect corner = new(screen.X + margin, screen.Y + margin, screen.W - margin * 2f, size * 1.5f);
 
-			return;
-		}
+		UiText.Draw(gui, BackgroundCredit, Color.Style.Text.Muted, corner, size, 1f);
+	}
 
-		float scale = Mathf.Max(screen.W / picture.width, screen.H / picture.height);
-		float width = picture.width * scale;
-		float height = picture.height * scale;
-
-		gui.Image(picture,
-			new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + (screen.H - height) * 0.5f, width, height));
-
-		gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+	public static ImRect Full(ImGui gui)
+	{
+		return gui.Canvas.SafeScreenRect;
 	}
 
 	/// <summary>
@@ -99,16 +72,6 @@ public static class UiScreen
 		{
 			gui.Canvas.PopClipRect();
 		}
-	}
-
-	/// <summary>Who made the menu's background picture, small and gray in the bottom right corner of the screen.</summary>
-	public static void Credit(ImGui gui, ImRect screen)
-	{
-		float size = gui.Style.Layout.TextSize * _creditSize;
-		float margin = UiMetrics.Margin(gui) * 0.5f;
-		ImRect corner = new(screen.X + margin, screen.Y + margin, screen.W - margin * 2f, size * 1.5f);
-
-		UiText.Draw(gui, BackgroundCredit, Color.Style.Text.Muted, corner, size, 1f);
 	}
 
 	/// <summary>A small tile repeated over the whole rect, in the faint pattern tint. Nothing until it has loaded.</summary>
@@ -135,6 +98,31 @@ public static class UiScreen
 		}
 	}
 
+	/// <summary>
+	///     A picture scaled to cover the screen, with a veil over it so the words on top stay readable. A dark
+	///     screen until the picture has loaded.
+	/// </summary>
+	public static void Picture(ImGui gui, ImRect screen, Texture2D picture)
+	{
+		if (picture == null)
+		{
+			gui.Canvas.Rect(screen, Color.Style.Surface.Backdrop);
+
+			return;
+		}
+
+		float scale = Mathf.Max(screen.W / picture.width, screen.H / picture.height);
+		float width = picture.width * scale;
+		float height = picture.height * scale;
+
+		gui.Image(
+			picture,
+			new ImRect(screen.X + (screen.W - width) * 0.5f, screen.Y + (screen.H - height) * 0.5f, width, height)
+		);
+
+		gui.Canvas.Rect(screen, Color.Style.Surface.Veil);
+	}
+
 	/// <summary>A hairline the width of the content, with a lit stretch in the middle.</summary>
 	public static void Rule(ImGui gui, ImRect rect, Color32 accent)
 	{
@@ -150,5 +138,19 @@ public static class UiScreen
 	public static string Spaced(string text)
 	{
 		return string.Join(" ", text.ToCharArray());
+	}
+
+	/// <summary>How wide a menu in columns is: most of the screen, up to where a line of columns stops reading as one.</summary>
+	public static float Wide(ImRect screen)
+	{
+		return Mathf.Min(screen.W * _wideFraction, _maxWide);
+	}
+
+	public static float Width(ImRect screen)
+	{
+		float low = Mathf.Min(_minColumn, screen.W);
+		float high = Mathf.Min(_maxColumn, screen.W);
+
+		return Mathf.Clamp(screen.W * _columnFraction, low, Mathf.Max(low, high));
 	}
 }

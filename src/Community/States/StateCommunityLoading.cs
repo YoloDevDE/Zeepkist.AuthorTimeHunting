@@ -11,8 +11,7 @@ namespace AuthorTimeHunting.Community.States;
 ///     waits for it to load. A level that never loads is given up for the next one. A new level the host skipped
 ///     to by hand while it waits is taken instead.
 /// </summary>
-public class StateCommunityLoading(CommunityController controller, OnlineZeeplevel level, int index)
-	: CommunityState(controller)
+public class StateCommunityLoading(CommunityController controller, OnlineZeeplevel level, int index) : CommunityState(controller)
 {
 	private static readonly TimeSpan _roundTimeout = TimeSpan.FromSeconds(90);
 
@@ -47,17 +46,6 @@ public class StateCommunityLoading(CommunityController controller, OnlineZeeplev
 		_cts = null;
 	}
 
-	public override void Update()
-	{
-		if (_skippedAt == null || DateTime.UtcNow - _skippedAt.Value < _roundTimeout)
-		{
-			return;
-		}
-
-		Logger.LogWarning($"StateCommunityLoading: '{level.Name}' (UID {level.UID}) never started, moving on.");
-		Controller.TransitionTo(new StateCommunityNextLevel(Community));
-	}
-
 	/// <summary>
 	///     A level the hunt already had, or any level before the hunt's skip went out, is the lobby passing through:
 	///     the skip to the hunt's level follows.
@@ -80,6 +68,17 @@ public class StateCommunityLoading(CommunityController controller, OnlineZeeplev
 		Community.Services.Playlist.AdoptLobbyPlaylist();
 		Community.Ctx.PlaylistIndex = loadedIndex;
 		Controller.TransitionTo(new StateCommunityRacing(Community));
+	}
+
+	public override void Update()
+	{
+		if (_skippedAt == null || DateTime.UtcNow - _skippedAt.Value < _roundTimeout)
+		{
+			return;
+		}
+
+		Logger.LogWarning($"StateCommunityLoading: '{level.Name}' (UID {level.UID}) never started, moving on.");
+		Controller.TransitionTo(new StateCommunityNextLevel(Community));
 	}
 
 	private async Task SkipToLevel(CancellationToken stopped)

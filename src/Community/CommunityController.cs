@@ -86,6 +86,31 @@ public class CommunityController : StateMachineBase
 
 	private CommunityState Current => CurrentState as CommunityState;
 
+	/// <summary>
+	///     Whether <paramref name="loaded" /> is the level listed as <paramref name="uid" />. Some levels load with
+	///     another UID than the backend lists, so the name is the fallback.
+	/// </summary>
+	public static bool IsSame(LevelScriptableObject loaded, string uid, string name)
+	{
+		return loaded.UID == uid || loaded.Name == name;
+	}
+
+	/// <summary>The host stops the hunt early: it ends here with its result, like one whose clock ran out.</summary>
+	public void Conclude()
+	{
+		if (Broadcast.Message == null || CurrentState is StateCommunityOver)
+		{
+			return;
+		}
+
+		if (Racing)
+		{
+			ScoreLevel();
+		}
+
+		TransitionTo(new StateCommunityOver(this));
+	}
+
 	public void Dispose()
 	{
 		RacingApi.LevelLoaded -= OnLevelLoaded;
@@ -107,26 +132,6 @@ public class CommunityController : StateMachineBase
 		_behaviour = null;
 	}
 
-	/// <summary>The host moves the lobby on to the next level.</summary>
-	public void SkipLevel()
-	{
-		if (!Racing || !MaySkip)
-		{
-			return;
-		}
-
-		LeaveLevel();
-	}
-
-	/// <summary>
-	///     Moves the lobby off the level being raced: a level left without the target is a skip and is priced like
-	///     one. The hunt ends instead when the clock is out or the targets or levels it ends after are in.
-	/// </summary>
-	public void LeaveLevel()
-	{
-		LeaveLevelFor(new StateCommunityNextLevel(this));
-	}
-
 	/// <summary>
 	///     The lobby went to the level at <paramref name="index" /> by the game's own skip, a vote skip or the host's
 	///     playlist menu: the level being raced is left like any other, and the hunt goes on where the lobby is, with
@@ -140,12 +145,23 @@ public class CommunityController : StateMachineBase
 	}
 
 	/// <summary>
-	///     Whether <paramref name="loaded" /> is the level listed as <paramref name="uid" />. Some levels load with
-	///     another UID than the backend lists, so the name is the fallback.
+	///     Moves the lobby off the level being raced: a level left without the target is a skip and is priced like
+	///     one. The hunt ends instead when the clock is out or the targets or levels it ends after are in.
 	/// </summary>
-	public static bool IsSame(LevelScriptableObject loaded, string uid, string name)
+	public void LeaveLevel()
 	{
-		return loaded.UID == uid || loaded.Name == name;
+		LeaveLevelFor(new StateCommunityNextLevel(this));
+	}
+
+	/// <summary>Scores the level being raced as it stands. One team alone has nothing to score.</summary>
+	public void ScoreLevel()
+	{
+		if (!Ctx.Settings.ScoresPoints)
+		{
+			return;
+		}
+
+		Broadcast.LevelScored(Ctx.AwardPoints());
 	}
 
 	/// <summary>The level cannot be finished: its time goes back on the clock and the next level comes.</summary>
@@ -162,31 +178,15 @@ public class CommunityController : StateMachineBase
 		MoveOn(new StateCommunityNextLevel(this));
 	}
 
-	/// <summary>The host stops the hunt early: it ends here with its result, like one whose clock ran out.</summary>
-	public void Conclude()
+	/// <summary>The host moves the lobby on to the next level.</summary>
+	public void SkipLevel()
 	{
-		if (Broadcast.Message == null || CurrentState is StateCommunityOver)
+		if (!Racing || !MaySkip)
 		{
 			return;
 		}
 
-		if (Racing)
-		{
-			ScoreLevel();
-		}
-
-		TransitionTo(new StateCommunityOver(this));
-	}
-
-	/// <summary>Scores the level being raced as it stands. One team alone has nothing to score.</summary>
-	public void ScoreLevel()
-	{
-		if (!Ctx.Settings.ScoresPoints)
-		{
-			return;
-		}
-
-		Broadcast.LevelScored(Ctx.AwardPoints());
+		LeaveLevel();
 	}
 
 	public void TogglePause()
@@ -195,43 +195,24 @@ public class CommunityController : StateMachineBase
 		Broadcast.PauseChanged();
 	}
 
-	private StateBase StartNew(RunSettings settings)
-	{
-		Services.Roster.Start(settings);
-
-		return new StateCommunityStarting(this);
-	}
-
-	/// <summary>The hunt goes on as the last host left it: on the level being raced, or with the one the lobby is on now.</summary>
-	private StateBase TakeOver(CommunityHandover handover)
+	/// <summary>Right after a load the game may not have the level yet, so it is handed over on the first frame it does.</summary>
+	private void HandOverLevel()
 	{
 		LevelScriptableObject loaded = LevelApi.CurrentLevel;
-		bool sameLevel = loaded.UID == handover.LevelUid;
-		int index = ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
 
-		Services.Roster.CarryOn(Ctx.Settings, handover.Message.Teams);
-		Services.Playlist.TakeOverLobbyPlaylist();
-		Ctx.CarryOn(handover, ZeepkistNetwork.CurrentLobby.Playlist.Take(index).Select(level => level.UID));
-		Ctx.PlaylistIndex = index;
-		Lineup.CarryOn();
-		Broadcast.CarryOn();
-		Logger.LogInfo($"CommunityController: Took the hunt over on '{loaded.Name}' "
-		               + $"({(sameLevel ? "raced on" : "a new level")}), {Ctx.TeamScore} taken, {Ctx.Penalties} penalties, "
-		               + $"{Ctx.FreeSkips} free skips, the clock shows {CommunityMessage.Short(Ctx.Clock)}.");
-
-		return sameLevel ? new StateCommunityCarryingOn(this, handover) : new StateCommunityRacing(this);
-	}
-
-	/// <summary>The host handed the lobby to someone else, whose ATH runs the hunt from now on.</summary>
-	private void OnMasterChanged(ZeepkistNetworkPlayer host)
-	{
-		if (host.IsLocal)
+		if (!_levelLoaded || loaded == null)
 		{
 			return;
 		}
 
-		Logger.LogInfo($"CommunityController: {host.Username} is the host now, this ATH no longer runs the hunt.");
-		InvokeFinish();
+		_levelLoaded = false;
+		int index = ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
+		Logger.LogInfo(
+			$"CommunityController: The lobby loaded '{loaded.Name}' (UID {loaded.UID}) at index {index}; " +
+			$"the hunt is on '{Ctx.LevelName}' at {Ctx.PlaylistIndex}, next up " +
+			$"'{Lineup.NextLevel?.Name}' at {Lineup.NextIndex}."
+		);
+		Current?.OnLevelLoaded(loaded, index);
 	}
 
 	private void LeaveLevelFor(StateBase next)
@@ -256,54 +237,6 @@ public class CommunityController : StateMachineBase
 		TransitionTo(next);
 	}
 
-	private void OnLevelLoaded()
-	{
-		_levelLoaded = true;
-	}
-
-	private void Tick()
-	{
-		HandOverLevel();
-		Update();
-	}
-
-	/// <summary>Right after a load the game may not have the level yet, so it is handed over on the first frame it does.</summary>
-	private void HandOverLevel()
-	{
-		LevelScriptableObject loaded = LevelApi.CurrentLevel;
-
-		if (!_levelLoaded || loaded == null)
-		{
-			return;
-		}
-
-		_levelLoaded = false;
-		int index = ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
-		Logger.LogInfo($"CommunityController: The lobby loaded '{loaded.Name}' (UID {loaded.UID}) at index {index}; "
-		               + $"the hunt is on '{Ctx.LevelName}' at {Ctx.PlaylistIndex}, next up "
-		               + $"'{Lineup.NextLevel?.Name}' at {Lineup.NextIndex}.");
-		Current?.OnLevelLoaded(loaded, index);
-	}
-
-	/// <summary>The race stopped while the hunt was still on the level: a level the host picked by hand is named to everyone.</summary>
-	private void OnStoppedRacing()
-	{
-		if (!Racing || !Lineup.TakePick())
-		{
-			return;
-		}
-
-		Broadcast.NextLevel(Lineup.Upcoming());
-	}
-
-	private void OnPlayerJoined(ZeepkistNetworkPlayer player)
-	{
-		Logger.LogInfo($"CommunityController: {player.Username} joined, {ZeepkistNetwork.PlayerList.Count} in the lobby.");
-		Broadcast.PlayerJoined(player);
-		Leaderboard.PlayerJoined(player);
-		Info.Welcome(player);
-	}
-
 	/// <summary>
 	///     Another mod or player put a level between the drawn ones: it goes on, but it is invalid, and the server message
 	///     tells everyone. Devmode may add levels.
@@ -322,5 +255,76 @@ public class CommunityController : StateMachineBase
 	private void OnLeaderboardUpdated()
 	{
 		Current?.OnLeaderboardUpdated();
+	}
+
+	private void OnLevelLoaded()
+	{
+		_levelLoaded = true;
+	}
+
+	/// <summary>The host handed the lobby to someone else, whose ATH runs the hunt from now on.</summary>
+	private void OnMasterChanged(ZeepkistNetworkPlayer host)
+	{
+		if (host.IsLocal)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"CommunityController: {host.Username} is the host now, this ATH no longer runs the hunt.");
+		InvokeFinish();
+	}
+
+	private void OnPlayerJoined(ZeepkistNetworkPlayer player)
+	{
+		Logger.LogInfo($"CommunityController: {player.Username} joined, {ZeepkistNetwork.PlayerList.Count} in the lobby.");
+		Broadcast.PlayerJoined(player);
+		Leaderboard.PlayerJoined(player);
+		Info.Welcome(player);
+	}
+
+	/// <summary>The race stopped while the hunt was still on the level: a level the host picked by hand is named to everyone.</summary>
+	private void OnStoppedRacing()
+	{
+		if (!Racing || !Lineup.TakePick())
+		{
+			return;
+		}
+
+		Broadcast.NextLevel(Lineup.Upcoming());
+	}
+
+	private StateBase StartNew(RunSettings settings)
+	{
+		Services.Roster.Start(settings);
+
+		return new StateCommunityStarting(this);
+	}
+
+	/// <summary>The hunt goes on as the last host left it: on the level being raced, or with the one the lobby is on now.</summary>
+	private StateBase TakeOver(CommunityHandover handover)
+	{
+		LevelScriptableObject loaded = LevelApi.CurrentLevel;
+		bool sameLevel = loaded.UID == handover.LevelUid;
+		int index = ZeepkistNetwork.CurrentLobby.CurrentPlaylistIndex;
+
+		Services.Roster.CarryOn(Ctx.Settings, handover.Message.Teams);
+		Services.Playlist.TakeOverLobbyPlaylist();
+		Ctx.CarryOn(handover, ZeepkistNetwork.CurrentLobby.Playlist.Take(index).Select(level => level.UID));
+		Ctx.PlaylistIndex = index;
+		Lineup.CarryOn();
+		Broadcast.CarryOn();
+		Logger.LogInfo(
+			$"CommunityController: Took the hunt over on '{loaded.Name}' " +
+			$"({(sameLevel ? "raced on" : "a new level")}), {Ctx.TeamScore} taken, {Ctx.Penalties} penalties, " +
+			$"{Ctx.FreeSkips} free skips, the clock shows {CommunityMessage.Short(Ctx.Clock)}."
+		);
+
+		return sameLevel ? new StateCommunityCarryingOn(this, handover) : new StateCommunityRacing(this);
+	}
+
+	private void Tick()
+	{
+		HandOverLevel();
+		Update();
 	}
 }

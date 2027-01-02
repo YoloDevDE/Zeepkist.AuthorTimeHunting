@@ -34,53 +34,10 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 		AthMaster.Services.Playlist.UseDayLongRounds();
 	}
 
-	/// <summary>
-	///     The server drops the message with every level, and the host can still change the rules: it goes out again
-	///     until the lobby has it with the rules as they are.
-	/// </summary>
-	public override void Update()
-	{
-		if (!GameStateObserver.IsRacing || Time.unscaledTime - _checkedAt < _checkSeconds)
-		{
-			return;
-		}
-
-		_checkedAt = Time.unscaledTime;
-		string code = RuleCode();
-
-		if (code == _sentCode && AthMaster.Services.Watch.WaitingCode != null)
-		{
-			return;
-		}
-
-		SendMessage(code);
-	}
-
 	public override void Exit()
 	{
 		AthMaster.Services.LobbySetup.Hide();
 		AthMaster.Services.Link.SetupCode = null;
-	}
-
-	public override void OnLocationChanged()
-	{
-		if (GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
-		{
-			return;
-		}
-
-		Logger.LogInfo("StateMasterLobbySetup: The host left the lobby, dropping the hunt.");
-		AthMaster.FollowGame();
-	}
-
-	public override void OnStartRequested()
-	{
-		FrogNotification.Warn("A Community Medal Hunt is being set up");
-	}
-
-	public override void OnResumeRequested()
-	{
-		OnStartRequested();
 	}
 
 	public override void OnAdjustUiRequested()
@@ -106,11 +63,59 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 		Controller.TransitionTo(new StateMasterCommunityHunt(AthMaster, AthMaster.Services.Gamemodes.Setup, null));
 	}
 
+	public override void OnLocationChanged()
+	{
+		if (GameStateObserver.LobbyId == AthMaster.OwnLobbyId)
+		{
+			return;
+		}
+
+		Logger.LogInfo("StateMasterLobbySetup: The host left the lobby, dropping the hunt.");
+		AthMaster.FollowGame();
+	}
+
+	public override void OnResumeRequested()
+	{
+		OnStartRequested();
+	}
+
+	public override void OnStartRequested()
+	{
+		FrogNotification.Warn("A Community Medal Hunt is being set up");
+	}
+
 	public override void OnStopRequested()
 	{
 		ChatApi.SendMessage("/servermessage remove");
 		FrogNotification.Info("Community Medal Hunt canceled");
 		AthMaster.FollowGame();
+	}
+
+	/// <summary>
+	///     The server drops the message with every level, and the host can still change the rules: it goes out again
+	///     until the lobby has it with the rules as they are.
+	/// </summary>
+	public override void Update()
+	{
+		if (!GameStateObserver.IsRacing || Time.unscaledTime - _checkedAt < _checkSeconds)
+		{
+			return;
+		}
+
+		_checkedAt = Time.unscaledTime;
+		string code = RuleCode();
+
+		if (code == _sentCode && AthMaster.Services.Watch.WaitingCode != null)
+		{
+			return;
+		}
+
+		SendMessage(code);
+	}
+
+	private string RuleCode()
+	{
+		return AthMaster.Services.Gamemodes.CodeOf(AthMaster.Services.Gamemodes.Setup);
 	}
 
 	private void SendMessage(string code)
@@ -119,10 +124,5 @@ public class StateMasterLobbySetup(AthMasterController controller) : MasterState
 		_sentCode = code;
 		AthMaster.Services.Link.SetupCode = code;
 		ChatApi.SendMessage($"/servermessage white 0 {CommunityMessage.Waiting(code)}");
-	}
-
-	private string RuleCode()
-	{
-		return AthMaster.Services.Gamemodes.CodeOf(AthMaster.Services.Gamemodes.Setup);
 	}
 }

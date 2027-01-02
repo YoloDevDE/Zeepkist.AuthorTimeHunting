@@ -13,5 +13,5 @@ public enum GameLocation
 
 	Offline,
 
-	Lobby
+	Lobby,
 }

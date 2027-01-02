@@ -86,6 +86,51 @@ public class PauseMenuRules : IZeepGUIDrawer
 		}
 	}
 
+	/// <summary>The card at the bottom of the room, as tall as its rules need.</summary>
+	private void Draw(ImGui gui, ImRect room)
+	{
+		float pad = room.W * _padShare;
+		int rows = RuleTiles.Rows(_rules.Count, _columns);
+		float lines = _bannerLines + rows * _tileLines;
+		float line = Mathf.Min((room.H - pad * 3f) / lines, room.W * _lineShare);
+		ImRect card = new(room.X, room.Y, room.W, line * lines + pad * 3f);
+		ImRect inner = card.WithPadding(pad);
+		ImRect banner = new(inner.X, inner.Top - line * _bannerLines, inner.W, line * _bannerLines);
+		Color32 back = Color.Style.Surface.Panel;
+
+		back.a = byte.MaxValue;
+		gui.Canvas.Rect(card, back, pad);
+		DrawBanner(gui, banner);
+		RuleTiles.DrawAll(
+			gui,
+			new ImRect(inner.X, inner.Y, inner.W, line * rows * _tileLines),
+			_rules,
+			_settings,
+			_columns,
+			_shownAt
+		);
+	}
+
+	/// <summary>The target's medal, and beside it the gamemode, its code and the target.</summary>
+	private void DrawBanner(ImGui gui, ImRect rect)
+	{
+		Color32 accent = MedalColours.Of(_settings.Goal);
+		float pad = rect.H * 0.1f;
+		float side = rect.H - pad * 2f;
+		float small = side * _smallShare;
+		ImRect medal = new(rect.X + pad, rect.Y + pad, side, side);
+		ImRect words = new(medal.Right + pad, medal.Y, rect.Right - medal.Right - pad * 2f, side);
+		ImRect name = new(words.X, words.Top - small, words.W, small);
+		ImRect target = new(words.X, words.Y, words.W, small);
+		ImRect code = new(words.X, target.Top, words.W, name.Y - target.Top);
+
+		UiTile.Back(gui, rect, accent, UiTile.BannerTint, rect.H * 0.14f);
+		UiWidgets.Medal(gui, medal, Plugin.Instance.Services.Medals.Of(_settings.Goal), accent);
+		UiText.Draw(gui, _name, Color.Style.Text.Muted, name, small * _textShare, 0f);
+		UiText.Draw(gui, _code, Color.Style.Text.Strong, code, code.H * _textShare, 0f);
+		UiText.Draw(gui, RuleRows.Target(_settings), accent, target, small * _textShare, 0f);
+	}
+
 	/// <summary>
 	///     The rules as the menu opens, with cards the ones on this level. A player in someone else's lobby only knows them by the
 	///     host's code.
@@ -118,44 +163,5 @@ public class PauseMenuRules : IZeepGUIDrawer
 		}
 
 		return registry.ParseCode(_code) ?? ctx.Settings;
-	}
-
-	/// <summary>The card at the bottom of the room, as tall as its rules need.</summary>
-	private void Draw(ImGui gui, ImRect room)
-	{
-		float pad = room.W * _padShare;
-		int rows = RuleTiles.Rows(_rules.Count, _columns);
-		float lines = _bannerLines + rows * _tileLines;
-		float line = Mathf.Min((room.H - pad * 3f) / lines, room.W * _lineShare);
-		ImRect card = new(room.X, room.Y, room.W, line * lines + pad * 3f);
-		ImRect inner = card.WithPadding(pad);
-		ImRect banner = new(inner.X, inner.Top - line * _bannerLines, inner.W, line * _bannerLines);
-		Color32 back = Color.Style.Surface.Panel;
-
-		back.a = byte.MaxValue;
-		gui.Canvas.Rect(card, back, pad);
-		DrawBanner(gui, banner);
-		RuleTiles.DrawAll(gui, new ImRect(inner.X, inner.Y, inner.W, line * rows * _tileLines), _rules, _settings, _columns,
-			_shownAt);
-	}
-
-	/// <summary>The target's medal, and beside it the gamemode, its code and the target.</summary>
-	private void DrawBanner(ImGui gui, ImRect rect)
-	{
-		Color32 accent = MedalColours.Of(_settings.Goal);
-		float pad = rect.H * 0.1f;
-		float side = rect.H - pad * 2f;
-		float small = side * _smallShare;
-		ImRect medal = new(rect.X + pad, rect.Y + pad, side, side);
-		ImRect words = new(medal.Right + pad, medal.Y, rect.Right - medal.Right - pad * 2f, side);
-		ImRect name = new(words.X, words.Top - small, words.W, small);
-		ImRect target = new(words.X, words.Y, words.W, small);
-		ImRect code = new(words.X, target.Top, words.W, name.Y - target.Top);
-
-		UiTile.Back(gui, rect, accent, UiTile.BannerTint, rect.H * 0.14f);
-		UiWidgets.Medal(gui, medal, Plugin.Instance.Services.Medals.Of(_settings.Goal), accent);
-		UiText.Draw(gui, _name, Color.Style.Text.Muted, name, small * _textShare, 0f);
-		UiText.Draw(gui, _code, Color.Style.Text.Strong, code, code.H * _textShare, 0f);
-		UiText.Draw(gui, RuleRows.Target(_settings), accent, target, small * _textShare, 0f);
 	}
 }

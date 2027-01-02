@@ -5,20 +5,20 @@ namespace AuthorTimeHunting.Gamemodes;
 /// <summary>What a skip costs by the rules, in words: the fixed time, the extra on top, or both.</summary>
 public static class PenaltyText
 {
-	/// <summary>"05:00", "01:00 + AT", "10% of the time left".</summary>
-	public static string Short(RunSettings settings)
-	{
-		string medal = RunSettings.LabelOf(settings.PenaltyMedal);
-
-		return Joined(settings, TimeFormatter.FormatDuration(settings.PenaltyTimeMs), " + ", medal);
-	}
-
 	/// <summary>"5 min", "1 min and the level's author time", "10% of the time left".</summary>
 	public static string Long(RunSettings settings)
 	{
 		string medal = $"the level's {MedalTime(settings.PenaltyMedal)}";
 
 		return Joined(settings, GamemodeRules.Span(settings.PenaltyTimeMs), " and ", medal);
+	}
+
+	/// <summary>"05:00", "01:00 + AT", "10% of the time left".</summary>
+	public static string Short(RunSettings settings)
+	{
+		string medal = RunSettings.LabelOf(settings.PenaltyMedal);
+
+		return Joined(settings, TimeFormatter.FormatDuration(settings.PenaltyTimeMs), " + ", medal);
 	}
 
 	private static string Joined(RunSettings settings, string time, string link, string medal)
@@ -28,7 +28,7 @@ public static class PenaltyText
 			PenaltyExtra.MedalTime => medal,
 			PenaltyExtra.TimeLeft => $"{settings.PenaltyPercent}% of the time left",
 			PenaltyExtra.TimePassed => $"{settings.PenaltyPercent}% of the time passed",
-			_ => ""
+			_ => "",
 		};
 
 		if (extra.Length == 0)

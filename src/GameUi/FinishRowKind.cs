@@ -5,5 +5,5 @@ public enum FinishRowKind
 {
 	Medal,
 	Best,
-	Yours
+	Yours,
 }

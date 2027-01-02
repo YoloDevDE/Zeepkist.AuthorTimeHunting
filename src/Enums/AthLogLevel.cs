@@ -9,5 +9,5 @@ public enum AthLogLevel
 	Error,
 
 	/// <summary>What ends a hunt or keeps it from starting.</summary>
-	Fatal
+	Fatal,
 }

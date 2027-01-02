@@ -14,8 +14,14 @@ public class ModeDetail
 	/// <summary>The code of the rules <see cref="Rules" /> and <see cref="Trophies" /> were read from.</summary>
 	private string _followed;
 
-	public ModeDetail(string key, string title, string description, RunSettings settings, Color32 accent,
-		Action<ImRect, Color32> symbol)
+	public ModeDetail(
+		string key,
+		string title,
+		string description,
+		RunSettings settings,
+		Color32 accent,
+		Action<ImRect, Color32> symbol
+	)
 	{
 		Key = key;
 		Title = title;

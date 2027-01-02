@@ -9,12 +9,14 @@ namespace AuthorTimeHunting.States.Ath.StateMachine;
 /// </summary>
 public abstract class AthState : StateBase
 {
-	protected AthState(StateMachineBase machine, AthController ath) : base(machine)
+	protected AthState(StateMachineBase machine, AthController ath)
+		: base(machine)
 	{
 		AthController = ath;
 	}
 
-	protected AthState(AthController controller) : this(controller, controller)
+	protected AthState(AthController controller)
+		: this(controller, controller)
 	{
 	}
 
@@ -25,21 +27,6 @@ public abstract class AthState : StateBase
 	public RandomLevelService RandomLevels => AthController.RandomLevels;
 
 	private AthState SubState => SubStateMachine?.CurrentState as AthState;
-
-	public virtual void OnRoundStarted()
-	{
-		SubState?.OnRoundStarted();
-	}
-
-	public virtual void OnRoundEnded()
-	{
-		SubState?.OnRoundEnded();
-	}
-
-	public virtual void OnPlayerSpawned()
-	{
-		SubState?.OnPlayerSpawned();
-	}
 
 	public virtual void OnCrossedFinishLine(float time)
 	{
@@ -54,5 +41,20 @@ public abstract class AthState : StateBase
 	public virtual void OnPhotoModeEntered()
 	{
 		SubState?.OnPhotoModeEntered();
+	}
+
+	public virtual void OnPlayerSpawned()
+	{
+		SubState?.OnPlayerSpawned();
+	}
+
+	public virtual void OnRoundEnded()
+	{
+		SubState?.OnRoundEnded();
+	}
+
+	public virtual void OnRoundStarted()
+	{
+		SubState?.OnRoundStarted();
 	}
 }

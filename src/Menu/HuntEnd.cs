@@ -6,5 +6,5 @@ public enum HuntEnd
 	Never,
 	Medals,
 	Levels,
-	Time
+	Time,
 }

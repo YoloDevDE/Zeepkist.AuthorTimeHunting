@@ -5,5 +5,5 @@ public enum RecapStage
 {
 	Trophies,
 	Overview,
-	Levels
+	Levels,
 }

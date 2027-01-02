@@ -39,28 +39,14 @@ public static class RuleRows
 	{
 		return
 		[
-			new ReportRow(TargetLabel, Target(settings)),
-			new ReportRow(ClockLabel, Clock(settings)),
-			new ReportRow(TimeGainLabel, TimeGain(settings)),
-			new ReportRow(EndsAfterLabel, EndsAfter(settings)),
+			new ReportRow(TargetLabel, Target(settings)), new ReportRow(ClockLabel, Clock(settings)),
+			new ReportRow(TimeGainLabel, TimeGain(settings)), new ReportRow(EndsAfterLabel, EndsAfter(settings)),
 			new ReportRow(LivesLabel, settings.LifeCount > 0 ? settings.LifeCount.ToString() : "-"),
-			new ReportRow(CardsLabel, CardsText(settings)),
-			new ReportRow(LevelsLabel, Levels(settings)),
+			new ReportRow(CardsLabel, CardsText(settings)), new ReportRow(LevelsLabel, Levels(settings)),
 			new ReportRow(LevelTimeLabel, LevelTime(settings)),
 			new ReportRow(AttemptsLabel, settings.AttemptLimit > 0 ? settings.AttemptLimit.ToString() : "unlimited"),
-			new ReportRow(PerSkipLabel, PerSkip(settings)),
-			new ReportRow(FreeSkipsLabel, FreeSkips(settings))
+			new ReportRow(PerSkipLabel, PerSkip(settings)), new ReportRow(FreeSkipsLabel, FreeSkips(settings)),
 		];
-	}
-
-	private static string FreeSkips(RunSettings settings)
-	{
-		if (settings.SkipsCost)
-		{
-			return settings.FreeSkips.ToString();
-		}
-
-		return settings.LifeCount > 0 ? "-" : "every skip";
 	}
 
 	/// <summary>The rules that say something, for tiles under a heading that names the target already.</summary>
@@ -77,14 +63,14 @@ public static class RuleRows
 		return settings.GoalName + WithoutRecord(settings) + ties;
 	}
 
-	private static string WithoutRecord(RunSettings settings)
+	private static string CardsText(RunSettings settings)
 	{
-		if (settings.AnyTimeSetsRecord)
+		if (!settings.DealsCards)
 		{
-			return ", any time if none";
+			return "-";
 		}
 
-		return settings.LeavesOutUnrecorded ? ", records only" : "";
+		return settings.Duel ? "1 of 3 after a level" : $"1 of 3 after {CardEffects.LevelsPerDeal} levels";
 	}
 
 	private static string Clock(RunSettings settings)
@@ -98,17 +84,9 @@ public static class RuleRows
 		return TimeFormatter.FormatDuration(settings.DurationMs) + overtime;
 	}
 
-	/// <summary>The time a medal puts back, the medal, and the cap: "+3:00 for Author Time, max 15:00".</summary>
-	private static string TimeGain(RunSettings settings)
+	private static string EndLevels(RunSettings settings)
 	{
-		if (!settings.Timed || settings.TargetBonusMs <= 0)
-		{
-			return "-";
-		}
-
-		string cap = settings.ClockCapMs > 0 ? $", max {TimeFormatter.FormatDuration(settings.ClockCapMs)}" : "";
-
-		return $"+{TimeFormatter.FormatDuration(settings.TargetBonusMs)} for {RunSettings.NameOf(settings.BonusMedal)}{cap}";
+		return $"{settings.EndLevels} levels{(settings.EndCountsBroken ? ", broken too" : "")}";
 	}
 
 	private static string EndsAfter(RunSettings settings)
@@ -126,9 +104,30 @@ public static class RuleRows
 		return settings.EndLevels > 0 ? EndLevels(settings) : "-";
 	}
 
-	private static string EndLevels(RunSettings settings)
+	private static string FreeSkips(RunSettings settings)
 	{
-		return $"{settings.EndLevels} levels{(settings.EndCountsBroken ? ", broken too" : "")}";
+		if (settings.SkipsCost)
+		{
+			return settings.FreeSkips.ToString();
+		}
+
+		return settings.LifeCount > 0 ? "-" : "every skip";
+	}
+
+	/// <summary>The author times a card allows: ", up to 30s", ", 60s or more", or nothing.</summary>
+	private static string Lengths(RunSettings settings)
+	{
+		if (settings.MostAuthorSeconds > 0)
+		{
+			return $", up to {settings.MostAuthorSeconds}s";
+		}
+
+		return settings.LeastAuthorSeconds > 0 ? $", {settings.LeastAuthorSeconds}s or more" : "";
+	}
+
+	private static string LevelTime(RunSettings settings)
+	{
+		return settings.LevelLimitMinutes > 0 ? TimeFormatter.FormatDuration(settings.LevelLimitMinutes * _msPerMinute) : "-";
 	}
 
 	private static string Levels(RunSettings settings)
@@ -143,7 +142,7 @@ public static class RuleRows
 				PlaylistEnd.Missed => "Playlist, missed ones again",
 				PlaylistEnd.RandomLevels => "Playlist, then random",
 				PlaylistEnd.AdventureLevels => "Playlist, then adventure",
-				_ => "Playlist"
+				_ => "Playlist",
 			} + order;
 		}
 
@@ -156,23 +155,23 @@ public static class RuleRows
 			LevelPool.NoRecords => "Random, no records",
 			LevelPool.Unbeaten => $"Random, unbeaten {RunSettings.LabelOf(settings.UnbeatenMedal)}",
 			LevelPool.Beaten => $"Random, beaten {RunSettings.LabelOf(settings.BeatenMedal)}",
-			_ => "Random"
+			_ => "Random",
 		} + extras;
 	}
 
-	private static string CardsText(RunSettings settings)
+	private static string PerSkip(RunSettings settings)
 	{
-		if (!settings.DealsCards)
+		if (!settings.SkipsCost && settings.LifeCount > 0)
 		{
-			return "-";
+			return "1 life";
 		}
 
-		return settings.Duel ? "1 of 3 after a level" : $"1 of 3 after {CardEffects.LevelsPerDeal} levels";
-	}
+		if (!settings.SkipsCost)
+		{
+			return "free";
+		}
 
-	private static string LevelTime(RunSettings settings)
-	{
-		return settings.LevelLimitMinutes > 0 ? TimeFormatter.FormatDuration(settings.LevelLimitMinutes * _msPerMinute) : "-";
+		return "-" + PenaltyText.Short(settings);
 	}
 
 	/// <summary>What the records leave out: ", new to you, 10-50 records", or nothing.</summary>
@@ -190,29 +189,26 @@ public static class RuleRows
 		return $"{fresh}, {range} records";
 	}
 
-	/// <summary>The author times a card allows: ", up to 30s", ", 60s or more", or nothing.</summary>
-	private static string Lengths(RunSettings settings)
+	/// <summary>The time a medal puts back, the medal, and the cap: "+3:00 for Author Time, max 15:00".</summary>
+	private static string TimeGain(RunSettings settings)
 	{
-		if (settings.MostAuthorSeconds > 0)
+		if (!settings.Timed || settings.TargetBonusMs <= 0)
 		{
-			return $", up to {settings.MostAuthorSeconds}s";
+			return "-";
 		}
 
-		return settings.LeastAuthorSeconds > 0 ? $", {settings.LeastAuthorSeconds}s or more" : "";
+		string cap = settings.ClockCapMs > 0 ? $", max {TimeFormatter.FormatDuration(settings.ClockCapMs)}" : "";
+
+		return $"+{TimeFormatter.FormatDuration(settings.TargetBonusMs)} for {RunSettings.NameOf(settings.BonusMedal)}{cap}";
 	}
 
-	private static string PerSkip(RunSettings settings)
+	private static string WithoutRecord(RunSettings settings)
 	{
-		if (!settings.SkipsCost && settings.LifeCount > 0)
+		if (settings.AnyTimeSetsRecord)
 		{
-			return "1 life";
+			return ", any time if none";
 		}
 
-		if (!settings.SkipsCost)
-		{
-			return "free";
-		}
-
-		return "-" + PenaltyText.Short(settings);
+		return settings.LeavesOutUnrecorded ? ", records only" : "";
 	}
 }

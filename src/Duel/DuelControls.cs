@@ -46,14 +46,6 @@ public class DuelControls(DuelService duel, ModServices services)
 	/// <summary>How many seconds are left for the answer.</summary>
 	public int VoteLeft => Vote == null ? 0 : Mathf.Max(0, Mathf.CeilToInt(Vote.Until - Time.unscaledTime));
 
-	public void Reset()
-	{
-		Vote = null;
-		IsPausing = false;
-		_held = false;
-		_pauseLeft = _pauseSeconds;
-	}
-
 	/// <summary>What is asked for, as the words after "asks": "for a pause".</summary>
 	public static string Words(DuelAsk ask)
 	{
@@ -62,40 +54,8 @@ public class DuelControls(DuelService duel, ModServices services)
 			DuelAsk.Pause => "for a pause",
 			DuelAsk.Restart => "to restart the duel on new levels",
 			DuelAsk.End => "to end the duel as it stands",
-			_ => "to skip their level as broken for you both"
+			_ => "to skip their level as broken for you both",
 		};
-	}
-
-	/// <summary>Asks the opponent when they have a say in it. False when the player may just do it.</summary>
-	public bool MustAsk(DuelAsk ask)
-	{
-		if (!HasSay(ask))
-		{
-			return false;
-		}
-
-		Ask(ask);
-
-		return true;
-	}
-
-	/// <summary>Leaves the duel without asking anyone: the opponent wins.</summary>
-	public void GiveUp()
-	{
-		Vote = null;
-		Allow(DuelAsk.End, AthRequests.Stop);
-	}
-
-	/// <summary>The player no longer wants what they asked for.</summary>
-	public void TakeBack()
-	{
-		if (Vote == null || !Vote.Own)
-		{
-			return;
-		}
-
-		duel.Send(new DuelMessage { Kind = DuelMessageKind.Answer, Ask = Vote.Ask });
-		Vote = null;
 	}
 
 	public void Answer(bool agrees)
@@ -118,36 +78,24 @@ public class DuelControls(DuelService duel, ModServices services)
 		Carry(vote);
 	}
 
-	/// <summary>
-	///     The opponent asks. Two questions that cross are a yes to each other when they are the same - but for a restart,
-	///     which comes with levels - and a no when they are not.
-	/// </summary>
-	public void OnAsked(DuelRival rival, DuelMessage question)
+	/// <summary>Leaves the duel without asking anyone: the opponent wins.</summary>
+	public void GiveUp()
 	{
-		DuelAsk ask = question.Ask;
-		List<LevelItem> levels = question.Levels;
-		DuelVote own = Vote?.Own == true ? Vote : null;
+		Vote = null;
+		Allow(DuelAsk.End, AthRequests.Stop);
+	}
 
-		if (own != null && own.Ask == ask && ask != DuelAsk.Restart)
+	/// <summary>Asks the opponent when they have a say in it. False when the player may just do it.</summary>
+	public bool MustAsk(DuelAsk ask)
+	{
+		if (!HasSay(ask))
 		{
-			Vote = null;
-			Carry(own);
-			Share(question.LevelUid);
-			return;
+			return false;
 		}
 
-		if (own != null || !duel.IsOnScreen || (ask == DuelAsk.Restart && (levels == null || levels.Count == 0)))
-		{
-			duel.Send(new DuelMessage { Kind = DuelMessageKind.Answer, Ask = ask });
-			return;
-		}
+		Ask(ask);
 
-		Vote = new DuelVote(ask, false)
-		{
-			Until = Time.unscaledTime + _answerSeconds, Levels = levels, LevelUid = question.LevelUid
-		};
-		services.Sounds.Question();
-		FrogNotification.Warn($"{rival.Name} asks {Words(ask)}. /ath duel accept says yes", _noteSeconds);
+		return true;
 	}
 
 	/// <summary>The opponent answers, or takes their own question back.</summary>
@@ -178,6 +126,38 @@ public class DuelControls(DuelService duel, ModServices services)
 		Carry(vote);
 	}
 
+	/// <summary>
+	///     The opponent asks. Two questions that cross are a yes to each other when they are the same - but for a restart,
+	///     which comes with levels - and a no when they are not.
+	/// </summary>
+	public void OnAsked(DuelRival rival, DuelMessage question)
+	{
+		DuelAsk ask = question.Ask;
+		List<LevelItem> levels = question.Levels;
+		DuelVote own = Vote?.Own == true ? Vote : null;
+
+		if (own != null && own.Ask == ask && ask != DuelAsk.Restart)
+		{
+			Vote = null;
+			Carry(own);
+			Share(question.LevelUid);
+			return;
+		}
+
+		if (own != null || !duel.IsOnScreen || (ask == DuelAsk.Restart && (levels == null || levels.Count == 0)))
+		{
+			duel.Send(new DuelMessage { Kind = DuelMessageKind.Answer, Ask = ask });
+			return;
+		}
+
+		Vote = new DuelVote(ask, false)
+		{
+			Until = Time.unscaledTime + _answerSeconds, Levels = levels, LevelUid = question.LevelUid,
+		};
+		services.Sounds.Question();
+		FrogNotification.Warn($"{rival.Name} asks {Words(ask)}. /ath duel accept says yes", _noteSeconds);
+	}
+
 	/// <summary>The opponent goes on, so the player does too.</summary>
 	public void OnResumed()
 	{
@@ -187,6 +167,26 @@ public class DuelControls(DuelService duel, ModServices services)
 		}
 
 		EndPause();
+	}
+
+	public void Reset()
+	{
+		Vote = null;
+		IsPausing = false;
+		_held = false;
+		_pauseLeft = _pauseSeconds;
+	}
+
+	/// <summary>The player no longer wants what they asked for.</summary>
+	public void TakeBack()
+	{
+		if (Vote == null || !Vote.Own)
+		{
+			return;
+		}
+
+		duel.Send(new DuelMessage { Kind = DuelMessageKind.Answer, Ask = Vote.Ask });
+		Vote = null;
 	}
 
 	public void Tick()
@@ -210,11 +210,18 @@ public class DuelControls(DuelService duel, ModServices services)
 		TickPause();
 	}
 
-	/// <summary>An opponent who is done has no say in the player's hunt, only in a new one.</summary>
-	private bool HasSay(DuelAsk ask)
+	private void Allow(DuelAsk ask, Action action)
 	{
-		return duel.IsRacing && _allowed != ask
-		                     && duel.Rivals.Any(rival => !rival.Gone && (!rival.Score.Over || ask == DuelAsk.Restart));
+		_allowed = ask;
+
+		try
+		{
+			action();
+		}
+		finally
+		{
+			_allowed = null;
+		}
 	}
 
 	private void Ask(DuelAsk ask)
@@ -245,10 +252,12 @@ public class DuelControls(DuelService duel, ModServices services)
 			return;
 		}
 
-		duel.Send(new DuelMessage
-		{
-			Kind = DuelMessageKind.Ask, Ask = ask, LevelUid = ask == DuelAsk.Broken ? Vote.AskedOn?.LevelUid : null
-		});
+		duel.Send(
+			new DuelMessage
+			{
+				Kind = DuelMessageKind.Ask, Ask = ask, LevelUid = ask == DuelAsk.Broken ? Vote.AskedOn?.LevelUid : null,
+			}
+		);
 	}
 
 	/// <summary>The new levels go out with the question, so both can start as soon as it is answered.</summary>
@@ -270,6 +279,11 @@ public class DuelControls(DuelService duel, ModServices services)
 
 		vote.Until = Time.unscaledTime + _askSeconds;
 		duel.Send(new DuelMessage { Kind = DuelMessageKind.Ask, Ask = DuelAsk.Restart, Levels = vote.Levels });
+	}
+
+	private bool CanHold()
+	{
+		return !services.CardPick.Visible && !duel.Run.IsDrivingLastAttempt && ControlPanel.CanPause(duel.Run.Hud());
 	}
 
 	/// <summary>Does what both agreed on.</summary>
@@ -296,6 +310,21 @@ public class DuelControls(DuelService duel, ModServices services)
 		}
 	}
 
+	private void EndPause()
+	{
+		IsPausing = false;
+		_held = false;
+		duel.Run?.ResumeRun();
+		FrogNotification.Info($"The duel goes on. {PauseLeft}s of pause left", _noteSeconds);
+	}
+
+	/// <summary>An opponent who is done has no say in the player's hunt, only in a new one.</summary>
+	private bool HasSay(DuelAsk ask)
+	{
+		return duel.IsRacing && _allowed != ask &&
+		       duel.Rivals.Any(rival => !rival.Gone && (!rival.Score.Over || ask == DuelAsk.Restart));
+	}
+
 	/// <summary>
 	///     The level is broken for the player too: skipped right away when they are on it without its target, else once they
 	///     get to it.
@@ -319,30 +348,6 @@ public class DuelControls(DuelService duel, ModServices services)
 		Allow(DuelAsk.Broken, AthRequests.SkipBroken);
 	}
 
-	private void WriteOff(DuelVote vote)
-	{
-		if (duel.Run?.Ctx.CurrentLevel != vote.AskedOn)
-		{
-			return;
-		}
-
-		Allow(DuelAsk.Broken, AthRequests.SkipBroken);
-	}
-
-	private void Allow(DuelAsk ask, Action action)
-	{
-		_allowed = ask;
-
-		try
-		{
-			action();
-		}
-		finally
-		{
-			_allowed = null;
-		}
-	}
-
 	/// <summary>The break ends for both when one of them goes on, or when it is used up.</summary>
 	private void TickPause()
 	{
@@ -362,16 +367,13 @@ public class DuelControls(DuelService duel, ModServices services)
 		_held = duel.Run.Ctx.IsPaused;
 	}
 
-	private bool CanHold()
+	private void WriteOff(DuelVote vote)
 	{
-		return !services.CardPick.Visible && !duel.Run.IsDrivingLastAttempt && ControlPanel.CanPause(duel.Run.Hud());
-	}
+		if (duel.Run?.Ctx.CurrentLevel != vote.AskedOn)
+		{
+			return;
+		}
 
-	private void EndPause()
-	{
-		IsPausing = false;
-		_held = false;
-		duel.Run?.ResumeRun();
-		FrogNotification.Info($"The duel goes on. {PauseLeft}s of pause left", _noteSeconds);
+		Allow(DuelAsk.Broken, AthRequests.SkipBroken);
 	}
 }

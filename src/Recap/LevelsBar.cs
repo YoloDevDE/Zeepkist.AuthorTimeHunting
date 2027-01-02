@@ -38,10 +38,22 @@ public static class LevelsBar
 		ImRect strip = new(words.Right, inner.Y + inner.H * 0.25f, inner.W - words.W, inner.H * 0.5f);
 		string count = levels.Count == 1 ? "1 level" : $"{UiNumbers.Text(levels.Count)} levels";
 
-		UiText.Draw(gui, "LEVELS", Color.Style.Text.Section, new ImRect(words.X, words.Center.y, words.W,
-			words.H * 0.5f), text * 0.8f, 0f);
-		UiText.Draw(gui, $"{count}  -  press to list them", Color.Style.Text.Muted,
-			new ImRect(words.X, words.Y, words.W, words.H * 0.5f), text * 0.9f, 0f);
+		UiText.Draw(
+			gui,
+			"LEVELS",
+			Color.Style.Text.Section,
+			new ImRect(words.X, words.Center.y, words.W, words.H * 0.5f),
+			text * 0.8f,
+			0f
+		);
+		UiText.Draw(
+			gui,
+			$"{count}  -  press to list them",
+			Color.Style.Text.Muted,
+			new ImRect(words.X, words.Y, words.W, words.H * 0.5f),
+			text * 0.9f,
+			0f
+		);
 
 		if (levels.Count == 0)
 		{
@@ -54,8 +66,11 @@ public static class LevelsBar
 
 		for (int i = 0; i < levels.Count; i++)
 		{
-			gui.Canvas.Rect(new ImRect(left + i * (width + gap), strip.Y, width, strip.H), levels[i].StatusColour,
-				strip.H * 0.2f);
+			gui.Canvas.Rect(
+				new ImRect(left + i * (width + gap), strip.Y, width, strip.H),
+				levels[i].StatusColour,
+				strip.H * 0.2f
+			);
 		}
 	}
 }

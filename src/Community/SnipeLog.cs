@@ -21,12 +21,10 @@ public class SnipeLog
 	/// <summary>Whether the level was followed before: who has the medal already when a player joins is no news.</summary>
 	private bool _following;
 
-	public void NewLevel()
+	/// <summary>Lets the player's name flash.</summary>
+	public void Flash(ulong steamId)
 	{
-		_flashedAt.Clear();
-		_known.Clear();
-		_left.Clear();
-		_following = false;
+		_flashedAt[steamId] = DateTime.UtcNow;
 	}
 
 	/// <summary>Everyone with the medal, first one first, and what the snipe <paramref name="window" /> has left, or null.</summary>
@@ -43,18 +41,6 @@ public class SnipeLog
 		}
 	}
 
-	/// <summary>What the window had left as the player took the medal, or null for no snipe.</summary>
-	public TimeSpan? LeftOf(ulong steamId)
-	{
-		return _left.TryGetValue(steamId, out TimeSpan left) ? left : null;
-	}
-
-	/// <summary>Lets the player's name flash.</summary>
-	public void Flash(ulong steamId)
-	{
-		_flashedAt[steamId] = DateTime.UtcNow;
-	}
-
 	/// <summary>How far the player's name is lit up right now: 0 not at all, 1 fully.</summary>
 	public float GlowOf(ulong steamId)
 	{
@@ -66,5 +52,19 @@ public class SnipeLog
 		double progress = (DateTime.UtcNow - since).TotalSeconds / _flashShown.TotalSeconds;
 
 		return (float)Math.Abs(Math.Sin(progress * Math.PI * _flashes));
+	}
+
+	/// <summary>What the window had left as the player took the medal, or null for no snipe.</summary>
+	public TimeSpan? LeftOf(ulong steamId)
+	{
+		return _left.TryGetValue(steamId, out TimeSpan left) ? left : null;
+	}
+
+	public void NewLevel()
+	{
+		_flashedAt.Clear();
+		_known.Clear();
+		_left.Clear();
+		_following = false;
 	}
 }

@@ -15,7 +15,6 @@ public class SetupStep
 
 	public bool Same(SetupStep other)
 	{
-		return Preset == other.Preset && Rules.ShufflePlaylist == other.Rules.ShufflePlaylist
-		                              && Rules.SameRules(other.Rules);
+		return Preset == other.Preset && Rules.ShufflePlaylist == other.Rules.ShufflePlaylist && Rules.SameRules(other.Rules);
 	}
 }

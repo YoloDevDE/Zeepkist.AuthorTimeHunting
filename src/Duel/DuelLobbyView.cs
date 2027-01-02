@@ -52,7 +52,7 @@ public class DuelLobbyView
 			Status = StatusOf(duel),
 			Problem = invited ? duel.JoinProblem : duel.Note,
 			Joined = invited && duel.Invite.Joined,
-			IsStarting = starting
+			IsStarting = starting,
 		};
 	}
 
@@ -72,6 +72,16 @@ public class DuelLobbyView
 			default:
 				return HostStatus(duel.Lobby.Guests);
 		}
+	}
+
+	private static string HeadlineOf(DuelService duel)
+	{
+		if (duel.Phase == DuelPhase.Invited)
+		{
+			return $"{duel.Invite.Host.Name} wants a duel";
+		}
+
+		return duel.Phase == DuelPhase.Accepted ? $"{duel.Rivals[0].Name} against you" : "Who do you play against?";
 	}
 
 	private static string HostStatus(IReadOnlyList<DuelLobbyGuest> guests)
@@ -96,21 +106,6 @@ public class DuelLobbyView
 		return $"Pick your opponent, {ready} players are ready.";
 	}
 
-	private static string HeadlineOf(DuelService duel)
-	{
-		if (duel.Phase == DuelPhase.Invited)
-		{
-			return $"{duel.Invite.Host.Name} wants a duel";
-		}
-
-		return duel.Phase == DuelPhase.Accepted ? $"{duel.Rivals[0].Name} against you" : "Who do you play against?";
-	}
-
-	private static List<DuelLobbyGuest> Sorted(IEnumerable<DuelLobbyGuest> guests)
-	{
-		return guests.OrderBy(guest => RankOf(guest.State)).ToList();
-	}
-
 	private static int RankOf(DuelGuestState state)
 	{
 		return state switch
@@ -120,7 +115,12 @@ public class DuelLobbyView
 			DuelGuestState.Busy => 2,
 			DuelGuestState.Connecting => 3,
 			DuelGuestState.OtherVersion => 4,
-			_ => 5
+			_ => 5,
 		};
+	}
+
+	private static List<DuelLobbyGuest> Sorted(IEnumerable<DuelLobbyGuest> guests)
+	{
+		return guests.OrderBy(guest => RankOf(guest.State)).ToList();
 	}
 }

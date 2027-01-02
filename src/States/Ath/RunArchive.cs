@@ -16,6 +16,48 @@ public static class RunArchive
 {
 	private const float _savedSeconds = 4f;
 
+	/// <summary>Says that the last hunt is in the history, and how many trophies it added to the <paramref name="known" /> ones.</summary>
+	public static void AnnounceSaved(ModServices services, int known)
+	{
+		int earned = services.Trophies.Records.Count - known;
+
+		if (earned == 0)
+		{
+			FrogNotification.Info("Last hunt saved in History", _savedSeconds);
+			return;
+		}
+
+		string trophies = earned == 1 ? "1 new trophy" : $"{earned} new trophies";
+
+		FrogNotification.Gold($"Last hunt saved in History - {trophies}", _savedSeconds);
+	}
+
+	/// <summary>
+	///     Whether the run took more targets than every finished run in the history under the same rules - the same
+	///     rule code, or the same target for runs older than codes. None for a run that took no target or is invalid.
+	/// </summary>
+	public static bool BeatsHistory(AthCtx ctx, string code, IReadOnlyList<RunRecord> records)
+	{
+		if (ctx.AuthorMedals == 0 || ctx.Invalid)
+		{
+			return false;
+		}
+
+		return records.Where(record => !record.Aborted && !record.Invalid && SameRules(record, code, ctx.Settings.GoalName))
+			.All(record => record.AuthorMedals < ctx.AuthorMedals);
+	}
+
+	public static string PlayerName()
+	{
+		return ZeepkistNetwork.LocalPlayer?.Username;
+	}
+
+	/// <summary>The run as the history keeps it, once it is saved.</summary>
+	public static RunRecord RecordOf(AthController ath)
+	{
+		return BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, ath.RuleCode, PlayerName(), DateTime.Now);
+	}
+
 	/// <summary>True when the run went into the history.</summary>
 	public static bool Save(AthController ath)
 	{
@@ -27,8 +69,7 @@ public static class RunArchive
 			return false;
 		}
 
-		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, ath.RuleCode, PlayerName(),
-			DateTime.Now);
+		RunRecord record = BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, ath.RuleCode, PlayerName(), DateTime.Now);
 
 		ath.Services.History.Add(record);
 		Collect(ath.Services, record);
@@ -38,10 +79,52 @@ public static class RunArchive
 		return true;
 	}
 
-	/// <summary>The run as the history keeps it, once it is saved.</summary>
-	public static RunRecord RecordOf(AthController ath)
+	/// <summary>
+	///     The run left behind goes into the history as aborted, instead of being resumed, and its recap plays like after any
+	///     hunt.
+	/// </summary>
+	public static void SaveAbandoned(ModServices services)
 	{
-		return BuildRecord(ath.Ctx, ath.Gamemode?.DisplayName, ath.RuleCode, PlayerName(), DateTime.Now);
+		if (services.Snapshots.Saved == null)
+		{
+			return;
+		}
+
+		services.Recap.ShowPast(HistoryPage.Report(SaveLeftBehind(services, true)));
+	}
+
+	/// <summary>
+	///     A player's part in a multiplayer hunt goes into the history, with its trophies. Without a single finish
+	///     there is nothing to keep. True when it went into the history.
+	/// </summary>
+	public static bool SaveLobby(
+		ModServices services,
+		AthCtx ctx,
+		string gamemode,
+		string ruleCode,
+		bool aborted,
+		bool ranOutOfTime
+	)
+	{
+		if (!HasFinish(ctx))
+		{
+			Logger.LogInfo("RunArchive: No level of the multiplayer hunt was finished, so nothing is saved.");
+			return false;
+		}
+
+		if (StaysOut(ctx))
+		{
+			return false;
+		}
+
+		RunRecord record = BuildRecord(ctx, gamemode, ruleCode, PlayerName(), DateTime.Now);
+
+		record.Aborted = aborted;
+		record.RanOutOfTime = ranOutOfTime;
+		services.History.Add(record);
+		Collect(services, record);
+
+		return true;
 	}
 
 	/// <summary>
@@ -67,64 +150,6 @@ public static class RunArchive
 		AnnounceSaved(ath.Services, known);
 	}
 
-	/// <summary>Says that the last hunt is in the history, and how many trophies it added to the <paramref name="known" /> ones.</summary>
-	public static void AnnounceSaved(ModServices services, int known)
-	{
-		int earned = services.Trophies.Records.Count - known;
-
-		if (earned == 0)
-		{
-			FrogNotification.Info("Last hunt saved in History", _savedSeconds);
-			return;
-		}
-
-		string trophies = earned == 1 ? "1 new trophy" : $"{earned} new trophies";
-
-		FrogNotification.Gold($"Last hunt saved in History - {trophies}", _savedSeconds);
-	}
-
-	/// <summary>
-	///     A player's part in a multiplayer hunt goes into the history, with its trophies. Without a single finish
-	///     there is nothing to keep. True when it went into the history.
-	/// </summary>
-	public static bool SaveLobby(ModServices services, AthCtx ctx, string gamemode, string ruleCode, bool aborted,
-		bool ranOutOfTime)
-	{
-		if (!HasFinish(ctx))
-		{
-			Logger.LogInfo("RunArchive: No level of the multiplayer hunt was finished, so nothing is saved.");
-			return false;
-		}
-
-		if (StaysOut(ctx))
-		{
-			return false;
-		}
-
-		RunRecord record = BuildRecord(ctx, gamemode, ruleCode, PlayerName(), DateTime.Now);
-
-		record.Aborted = aborted;
-		record.RanOutOfTime = ranOutOfTime;
-		services.History.Add(record);
-		Collect(services, record);
-
-		return true;
-	}
-
-	/// <summary>
-	///     The run left behind goes into the history as aborted, instead of being resumed, and its recap plays like after any
-	///     hunt.
-	/// </summary>
-	public static void SaveAbandoned(ModServices services)
-	{
-		if (services.Snapshots.Saved == null)
-		{
-			return;
-		}
-
-		services.Recap.ShowPast(HistoryPage.Report(SaveLeftBehind(services, true)));
-	}
-
 	/// <summary>
 	///     The run left behind in overtime goes into the history like any run whose time ran out, and its recap plays once
 	///     the ATH Menu opens.
@@ -146,20 +171,38 @@ public static class RunArchive
 		Logger.LogInfo("RunArchive: The run left behind was thrown away.");
 	}
 
-	/// <summary>
-	///     Whether the run took more targets than every finished run in the history under the same rules - the same
-	///     rule code, or the same target for runs older than codes. None for a run that took no target or is invalid.
-	/// </summary>
-	public static bool BeatsHistory(AthCtx ctx, string code, IReadOnlyList<RunRecord> records)
+	private static RunRecord BuildRecord(AthCtx ctx, string gamemode, string ruleCode, string playerName, DateTime endedAt)
 	{
-		if (ctx.AuthorMedals == 0 || ctx.Invalid)
-		{
-			return false;
-		}
+		RunStatistics stats = new(ctx.Levels);
 
-		return records
-			.Where(record => !record.Aborted && !record.Invalid && SameRules(record, code, ctx.Settings.GoalName))
-			.All(record => record.AuthorMedals < ctx.AuthorMedals);
+		return new RunRecord
+		{
+			EndedAt = endedAt,
+			PlayerName = playerName,
+			Invalid = ctx.Invalid,
+			Gamemode = gamemode,
+			LevelsPlayed = ctx.Levels.Count,
+			AuthorMedals = ctx.AuthorMedals,
+			GoldMedals = ctx.GoldMedals,
+			Penalties = ctx.Penalties,
+			TotalAttempts = stats.TotalAttempts,
+			DurationMs = ctx.Duration,
+			DrivenMs = ctx.GetTotalLevelPlayDuration().TotalMilliseconds,
+			RanOutOfTime = ctx.IsTimeOver(),
+			Levels = ctx.Levels.Select(ToRecord).ToList(),
+			Awards = RunAwards.Build(ctx).Select(ToRecord).ToList(),
+			TargetName = ctx.Settings.GoalName,
+			Goal = ctx.Settings.Goal.ToString(),
+			SkipMedal = ctx.Settings.SkipMedal.ToString(),
+			RuleCode = ruleCode,
+			Cards = ctx.Cards.Picked.ToList(),
+		};
+	}
+
+	/// <summary>The run's trophies go into the collection, its stats do not.</summary>
+	private static void Collect(ModServices services, RunRecord record)
+	{
+		services.Trophies.Collect(record.Awards.Where(award => !IsStat(award)).Select(award => award.Title), record.EndedAt);
 	}
 
 	private static bool HasFinish(AthCtx ctx)
@@ -167,17 +210,34 @@ public static class RunArchive
 		return ctx.Levels.Any(level => level.PersonalBestTime >= 0);
 	}
 
-	/// <summary>Whether Devmode touched the hunt, which keeps it out of the history but a fresh profile's.</summary>
-	private static bool StaysOut(AthCtx ctx)
+	private static bool IsStat(RunAwardRecord award)
 	{
-		if (!ctx.Cheated || Developer.Developer.FreshProfile)
+		return TrophyCatalog.Named(award.Title, award.Fun).Tier == TrophyTier.Stats;
+	}
+
+	/// <summary>The run as it was left, the level it was left on included.</summary>
+	private static AthCtx Restored(RunSnapshot saved)
+	{
+		AthCtx ctx = new(saved);
+
+		if (ctx.ResumedLevel == null)
 		{
-			return false;
+			return ctx;
 		}
 
-		Logger.LogInfo("RunArchive: Devmode touched the hunt, so it stays out of the history.");
+		ctx.Levels.Add(ctx.ResumedLevel);
 
-		return true;
+		return ctx;
+	}
+
+	private static bool SameRules(RunRecord record, string code, string goalName)
+	{
+		if (string.IsNullOrEmpty(code))
+		{
+			return string.IsNullOrEmpty(record.RuleCode) && record.TargetName == goalName;
+		}
+
+		return record.RuleCode == code;
 	}
 
 	private static RunRecord SaveLeftBehind(ModServices services, bool aborted)
@@ -208,113 +268,6 @@ public static class RunArchive
 		return record;
 	}
 
-	private static bool SameRules(RunRecord record, string code, string goalName)
-	{
-		if (string.IsNullOrEmpty(code))
-		{
-			return string.IsNullOrEmpty(record.RuleCode) && record.TargetName == goalName;
-		}
-
-		return record.RuleCode == code;
-	}
-
-	public static string PlayerName()
-	{
-		return ZeepkistNetwork.LocalPlayer?.Username;
-	}
-
-	/// <summary>The run's trophies go into the collection, its stats do not.</summary>
-	private static void Collect(ModServices services, RunRecord record)
-	{
-		services.Trophies.Collect(record.Awards.Where(award => !IsStat(award)).Select(award => award.Title),
-			record.EndedAt);
-	}
-
-	private static bool IsStat(RunAwardRecord award)
-	{
-		return TrophyCatalog.Named(award.Title, award.Fun).Tier == TrophyTier.Stats;
-	}
-
-	/// <summary>The run as it was left, the level it was left on included.</summary>
-	private static AthCtx Restored(RunSnapshot saved)
-	{
-		AthCtx ctx = new(saved);
-
-		if (ctx.ResumedLevel == null)
-		{
-			return ctx;
-		}
-
-		ctx.Levels.Add(ctx.ResumedLevel);
-
-		return ctx;
-	}
-
-	private static RunRecord BuildRecord(AthCtx ctx, string gamemode, string ruleCode, string playerName,
-		DateTime endedAt)
-	{
-		RunStatistics stats = new(ctx.Levels);
-
-		return new RunRecord
-		{
-			EndedAt = endedAt,
-			PlayerName = playerName,
-			Invalid = ctx.Invalid,
-			Gamemode = gamemode,
-			LevelsPlayed = ctx.Levels.Count,
-			AuthorMedals = ctx.AuthorMedals,
-			GoldMedals = ctx.GoldMedals,
-			Penalties = ctx.Penalties,
-			TotalAttempts = stats.TotalAttempts,
-			DurationMs = ctx.Duration,
-			DrivenMs = ctx.GetTotalLevelPlayDuration().TotalMilliseconds,
-			RanOutOfTime = ctx.IsTimeOver(),
-			Levels = ctx.Levels.Select(ToRecord).ToList(),
-			Awards = RunAwards.Build(ctx).Select(ToRecord).ToList(),
-			TargetName = ctx.Settings.GoalName,
-			Goal = ctx.Settings.Goal.ToString(),
-			SkipMedal = ctx.Settings.SkipMedal.ToString(),
-			RuleCode = ruleCode,
-			Cards = ctx.Cards.Picked.ToList()
-		};
-	}
-
-	private static RunAwardRecord ToRecord(RunAward award)
-	{
-		return new RunAwardRecord
-		{
-			Title = award.Title,
-			Value = award.Value,
-			Caption = award.Caption,
-			Detail = award.Detail,
-			LevelUids = award.LevelUids.ToList(),
-			Fun = award.Fun,
-			Colour = RecordColours.ToHex(award.Colour)
-		};
-	}
-
-	private static RunLevelRecord ToRecord(Level level)
-	{
-		return new RunLevelRecord
-		{
-			Uid = level.LevelUid,
-			Name = level.Name,
-			Author = level.Author,
-			Status = level.StatusString,
-			BrokenReason = level.BrokenReason,
-			Attempts = level.Attempt,
-			Crashes = level.Crashes,
-			WheelsLost = level.WheelsLost,
-			DurationMs = level.GetPlayDuration().TotalMilliseconds,
-			AuthorTime = level.AuthorTime,
-			GoldTime = level.GoldTime,
-			TargetTime = level.TargetTime,
-			SkipTime = level.SkipTime,
-			PersonalBest = level.PersonalBestTime,
-			Medal = level.BestMedal()?.ToString()
-		};
-	}
-
 	private static void SavePlaylistIfConfigured(AthCtx ctx)
 	{
 		if (!Plugin.Instance.MyConfig.SavePlaylistOnRunEnd.Value)
@@ -336,5 +289,54 @@ public static class RunArchive
 		playlistSaveFile.roundLength = 420;
 		playlistSaveFile.amountOfLevels = ctx.Levels.Count;
 		playlistSaveFile.CreateEditor().Save();
+	}
+
+	/// <summary>Whether Devmode touched the hunt, which keeps it out of the history but a fresh profile's.</summary>
+	private static bool StaysOut(AthCtx ctx)
+	{
+		if (!ctx.Cheated || Developer.Developer.FreshProfile)
+		{
+			return false;
+		}
+
+		Logger.LogInfo("RunArchive: Devmode touched the hunt, so it stays out of the history.");
+
+		return true;
+	}
+
+	private static RunAwardRecord ToRecord(RunAward award)
+	{
+		return new RunAwardRecord
+		{
+			Title = award.Title,
+			Value = award.Value,
+			Caption = award.Caption,
+			Detail = award.Detail,
+			LevelUids = award.LevelUids.ToList(),
+			Fun = award.Fun,
+			Colour = RecordColours.ToHex(award.Colour),
+		};
+	}
+
+	private static RunLevelRecord ToRecord(Level level)
+	{
+		return new RunLevelRecord
+		{
+			Uid = level.LevelUid,
+			Name = level.Name,
+			Author = level.Author,
+			Status = level.StatusString,
+			BrokenReason = level.BrokenReason,
+			Attempts = level.Attempt,
+			Crashes = level.Crashes,
+			WheelsLost = level.WheelsLost,
+			DurationMs = level.GetPlayDuration().TotalMilliseconds,
+			AuthorTime = level.AuthorTime,
+			GoldTime = level.GoldTime,
+			TargetTime = level.TargetTime,
+			SkipTime = level.SkipTime,
+			PersonalBest = level.PersonalBestTime,
+			Medal = level.BestMedal()?.ToString(),
+		};
 	}
 }

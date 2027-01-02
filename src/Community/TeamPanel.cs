@@ -102,11 +102,6 @@ public class TeamPanel : HudBlock
 		return Plugin.Instance.MyConfig.ShowTeamPanel.Value && Message != null;
 	}
 
-	protected override float RowsWidth(ImGui gui)
-	{
-		return ScreenShare(gui, Window, _widthFraction, _minWidth, _maxWidth) - Pad(gui) * 2f;
-	}
-
 	protected override void DrawRows(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		CommunityMessage message = Message;
@@ -117,53 +112,9 @@ public class TeamPanel : HudBlock
 		DrawPlayers(gui, message);
 	}
 
-	/// <summary>A made-up hunt while the HUD Editor is open, or null.</summary>
-	private static CommunityMessage Sample()
+	protected override float RowsWidth(ImGui gui)
 	{
-		AdjustUiRun sample = Plugin.Instance.Services.AdjustUi.Visible ? Plugin.Instance.Services.AdjustUi.Sample : null;
-
-		if (sample == null || ZeepkistNetwork.LocalPlayer == null || !Samples)
-		{
-			return null;
-		}
-
-		ulong player = ZeepkistNetwork.LocalPlayer.SteamID;
-
-		return new CommunityMessage
-		{
-			Goal = sample.Ctx.Settings.Goal,
-			TeamScore = _sampleTeamScore,
-			LevelMedalists = [player],
-			Medals = new Dictionary<ulong, int> { [player] = _sampleScore }
-		};
-	}
-
-	/// <summary>What the hunt counts for the player: the points in a hunt for them, their medals otherwise.</summary>
-	private static int ScoreOf(CommunityMessage message, TeamRow row)
-	{
-		Dictionary<ulong, int> counts = message.ScoresPoints ? message.Points : message.Medals;
-
-		return counts.TryGetValue(row.SteamId, out int count) ? count : 0;
-	}
-
-	/// <summary>The last column's title: "POINTS" in a hunt for them, the medals otherwise, like "ATS".</summary>
-	private static string ScoreTitle(CommunityMessage message)
-	{
-		return message.ScoresPoints ? "POINTS" : CommunityMessage.Plural(message.Goal).ToUpperInvariant();
-	}
-
-	private TeamRow RowOf(ZeepkistNetworkPlayer player)
-	{
-		return new TeamRow
-		{
-			SteamId = player.SteamID,
-			Name = player.GetTaggedUsername(),
-			NameColor = player.IsLocal ? PlayerManager.Instance.GetChatColor() : player.chatColor,
-			IsLocal = player.IsLocal,
-			Best = BestOf(player),
-			Running = RunningOf(player),
-			Finished = GameStateObserver.IsRacing && _finishes.HasFinished(player)
-		};
+		return ScreenShare(gui, Window, _widthFraction, _minWidth, _maxWidth) - Pad(gui) * 2f;
 	}
 
 	/// <summary>The player's best time on the level being raced, or 0 for none.</summary>
@@ -178,32 +129,6 @@ public class TeamPanel : HudBlock
 	private static float BestOrLast(TeamRow row)
 	{
 		return row.Best > 0f ? row.Best : float.MaxValue;
-	}
-
-	/// <summary>How long the player has been driving the attempt they are on, or 0 while not driving and in the finish.</summary>
-	private float RunningOf(ZeepkistNetworkPlayer player)
-	{
-		if (_finishes.HasFinished(player))
-		{
-			return 0f;
-		}
-
-		if (player.IsLocal)
-		{
-			return GameStateObserver.IsDrivingAttempt ? (float)GameStateObserver.RunTime : 0f;
-		}
-
-		if (player.Zeepkist == null || player.Zeepkist.isDead || player.Zeepkist.isPhotoMode)
-		{
-			return 0f;
-		}
-
-		return player.Zeepkist.displayRuntime;
-	}
-
-	private static string TimeText(float time)
-	{
-		return time > 0f ? TimeFormatter.FormatTime(time) : _noTime;
 	}
 
 	/// <summary>
@@ -230,9 +155,38 @@ public class TeamPanel : HudBlock
 		return columns;
 	}
 
-	private static ImRect Row(ImGui gui)
+	/// <summary>The player's team in its color, or without teams their rank.</summary>
+	private static void DrawRank(ImGui gui, CommunityMessage message, TeamRow player, int rank, ImRect cell)
 	{
-		return gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight());
+		float size = gui.Style.Layout.TextSize;
+		int team = TeamOf(message, player);
+
+		if (team > 0)
+		{
+			UiText.Right(gui, UiNumbers.Text(team), UiTheme.Readable(TeamColors.Of(team)), cell, size);
+			return;
+		}
+
+		UiText.Right(gui, UiNumbers.Text(rank), RankColour(rank, ScoreOf(message, player)), cell, size);
+	}
+
+	/// <summary>A wheel for who is on an attempt, a flag for who is in the finish, nothing for everyone else.</summary>
+	private static void DrawState(ImGui gui, TeamRow player, ImRect cell)
+	{
+		ImRect symbol = cell.TakeRight(cell.H).WithPadding(cell.H * _symbolPad);
+
+		if (player.Finished)
+		{
+			UiIcons.Draw(gui, symbol, UiIcon.Flag, Color.Style.Status.Good);
+			return;
+		}
+
+		if (player.Running <= 0f)
+		{
+			return;
+		}
+
+		UiIcons.Draw(gui, symbol, UiIcon.Wheel, Color.Style.Status.Positive);
 	}
 
 	/// <summary>The column titles, small and dim: what each column of the rows under them holds.</summary>
@@ -247,6 +201,76 @@ public class TeamPanel : HudBlock
 		UiText.Right(gui, "THIS LEVEL", dim, columns[3], size);
 		UiText.Right(gui, "ATTEMPT", dim, columns[5], size);
 		UiText.Right(gui, ScoreTitle(message), dim, columns[6], size);
+	}
+
+	/// <summary>"3 of 10 have it": who in the lobby has the medal of the level being raced.</summary>
+	private static string HaveIt(CommunityMessage message)
+	{
+		int taken = ZeepkistNetwork.PlayerList.Count(player => message.LevelMedalists.Contains(player.SteamID));
+
+		return $"{taken} of {ZeepkistNetwork.PlayerList.Count} have it";
+	}
+
+	/// <summary>Gold, silver and bronze for the first three with a score, dim for everyone else.</summary>
+	private static Color32 RankColour(int rank, int score)
+	{
+		if (score == 0)
+		{
+			return Color.Style.Text.Muted;
+		}
+
+		return MedalColours.OfPlace(rank);
+	}
+
+	private static ImRect Row(ImGui gui)
+	{
+		return gui.AddLayoutRectWithSpacing(gui.GetLayoutWidth(), gui.GetRowHeight());
+	}
+
+	/// <summary>A made-up hunt while the HUD Editor is open, or null.</summary>
+	private static CommunityMessage Sample()
+	{
+		AdjustUiRun sample = Plugin.Instance.Services.AdjustUi.Visible ? Plugin.Instance.Services.AdjustUi.Sample : null;
+
+		if (sample == null || ZeepkistNetwork.LocalPlayer == null || !Samples)
+		{
+			return null;
+		}
+
+		ulong player = ZeepkistNetwork.LocalPlayer.SteamID;
+
+		return new CommunityMessage
+		{
+			Goal = sample.Ctx.Settings.Goal,
+			TeamScore = _sampleTeamScore,
+			LevelMedalists = [player],
+			Medals = new Dictionary<ulong, int> { [player] = _sampleScore },
+		};
+	}
+
+	/// <summary>What the hunt counts for the player: the points in a hunt for them, their medals otherwise.</summary>
+	private static int ScoreOf(CommunityMessage message, TeamRow row)
+	{
+		Dictionary<ulong, int> counts = message.ScoresPoints ? message.Points : message.Medals;
+
+		return counts.TryGetValue(row.SteamId, out int count) ? count : 0;
+	}
+
+	/// <summary>The last column's title: "POINTS" in a hunt for them, the medals otherwise, like "ATS".</summary>
+	private static string ScoreTitle(CommunityMessage message)
+	{
+		return message.ScoresPoints ? "POINTS" : CommunityMessage.Plural(message.Goal).ToUpperInvariant();
+	}
+
+	/// <summary>The player's team, or 0 for none.</summary>
+	private static int TeamOf(CommunityMessage message, TeamRow row)
+	{
+		return message.Teams.TryGetValue(row.SteamId, out int team) ? team : 0;
+	}
+
+	private static string TimeText(float time)
+	{
+		return time > 0f ? TimeFormatter.FormatTime(time) : _noTime;
 	}
 
 	/// <summary>
@@ -269,23 +293,63 @@ public class TeamPanel : HudBlock
 		DrawStatus(gui, message, bottom);
 	}
 
-	/// <summary>"3 of 10 have it": who in the lobby has the medal of the level being raced.</summary>
-	private static string HaveIt(CommunityMessage message)
+	/// <summary>
+	///     One player's row; the player's own sits on a lighter band, and a time that took the level is green. The name of
+	///     who just sniped it flashes red.
+	/// </summary>
+	private void DrawPlayer(ImGui gui, CommunityMessage message, TeamRow player, int rank)
 	{
-		int taken = ZeepkistNetwork.PlayerList.Count(player => message.LevelMedalists.Contains(player.SteamID));
+		ImRect row = Row(gui);
+		ImRect[] columns = Columns(gui, row);
+		float size = gui.Style.Layout.TextSize;
+		int score = ScoreOf(message, player);
+		Color32 colour = player.IsLocal ? Color.Style.Text.Yours : Color.Style.Text.Default;
+		Color32 time = message.LevelMedalists.Contains(player.SteamId) ? Color.Style.Status.Positive : colour;
 
-		return $"{taken} of {ZeepkistNetwork.PlayerList.Count} have it";
-	}
-
-	/// <summary>Gold, silver and bronze for the first three with a score, dim for everyone else.</summary>
-	private static Color32 RankColour(int rank, int score)
-	{
-		if (score == 0)
+		if (player.IsLocal)
 		{
-			return Color.Style.Text.Muted;
+			gui.Canvas.Rect(row, Color.Style.Surface.TileHovered, row.H * 0.2f);
 		}
 
-		return MedalColours.OfPlace(rank);
+		DrawRank(gui, message, player, rank, columns[0]);
+		UiText.Left(
+			gui,
+			player.Name,
+			Color32.Lerp(UiTheme.Readable(player.NameColor), Color.Style.Status.Alert, _snipes.GlowOf(player.SteamId)),
+			columns[1]
+		);
+		DrawTaken(gui, message, player, columns[2]);
+		UiText.Digits(gui, TimeText(player.Best), player.Best > 0f ? time : Color.Style.Text.Muted, columns[3], size, true);
+		DrawState(gui, player, columns[4]);
+		UiText.Digits(gui, TimeText(player.Running), Color.Style.Text.Muted, columns[5], size, true);
+		UiText.Right(gui, UiNumbers.Text(score), score == 0 ? Color.Style.Text.Muted : colour, columns[6], size);
+	}
+
+	/// <summary>
+	///     The players with the most medals or points, the faster on a tie, and the player's own row under a rule when it is
+	///     not among them.
+	/// </summary>
+	private void DrawPlayers(ImGui gui, CommunityMessage message)
+	{
+		List<TeamRow> players = Rows()
+			.OrderByDescending(row => ScoreOf(message, row))
+			.ThenBy(row => TeamOf(message, row))
+			.ThenBy(BestOrLast)
+			.ToList();
+		int localRank = players.FindIndex(row => row.IsLocal);
+
+		for (int i = 0; i < Mathf.Min(_maxRows, players.Count); i++)
+		{
+			DrawPlayer(gui, message, players[i], i + 1);
+		}
+
+		if (localRank < _maxRows)
+		{
+			return;
+		}
+
+		UiWidgets.Rule(gui);
+		DrawPlayer(gui, message, players[localRank], localRank + 1);
 	}
 
 	/// <summary>The end, a pause, the snipe window in red, or the time to the next level; nothing when none of them runs.</summary>
@@ -324,104 +388,6 @@ public class TeamPanel : HudBlock
 		UiText.Right(gui, $"Next level {CommunityMessage.Short(_watch.NextLevel.Value)}", Color.Style.Text.Muted, row, size);
 	}
 
-	/// <summary>
-	///     The players with the most medals or points, the faster on a tie, and the player's own row under a rule when it is
-	///     not among them.
-	/// </summary>
-	private void DrawPlayers(ImGui gui, CommunityMessage message)
-	{
-		List<TeamRow> players = Rows().OrderByDescending(row => ScoreOf(message, row)).ThenBy(row => TeamOf(message, row))
-			.ThenBy(BestOrLast).ToList();
-		int localRank = players.FindIndex(row => row.IsLocal);
-
-		for (int i = 0; i < Mathf.Min(_maxRows, players.Count); i++)
-		{
-			DrawPlayer(gui, message, players[i], i + 1);
-		}
-
-		if (localRank < _maxRows)
-		{
-			return;
-		}
-
-		UiWidgets.Rule(gui);
-		DrawPlayer(gui, message, players[localRank], localRank + 1);
-	}
-
-	/// <summary>The lobby's players.</summary>
-	private IEnumerable<TeamRow> Rows()
-	{
-		return ZeepkistNetwork.PlayerList.Select(RowOf);
-	}
-
-	/// <summary>
-	///     One player's row; the player's own sits on a lighter band, and a time that took the level is green. The name of
-	///     who just sniped it flashes red.
-	/// </summary>
-	private void DrawPlayer(ImGui gui, CommunityMessage message, TeamRow player, int rank)
-	{
-		ImRect row = Row(gui);
-		ImRect[] columns = Columns(gui, row);
-		float size = gui.Style.Layout.TextSize;
-		int score = ScoreOf(message, player);
-		Color32 colour = player.IsLocal ? Color.Style.Text.Yours : Color.Style.Text.Default;
-		Color32 time = message.LevelMedalists.Contains(player.SteamId) ? Color.Style.Status.Positive : colour;
-
-		if (player.IsLocal)
-		{
-			gui.Canvas.Rect(row, Color.Style.Surface.TileHovered, row.H * 0.2f);
-		}
-
-		DrawRank(gui, message, player, rank, columns[0]);
-		UiText.Left(gui, player.Name, Color32.Lerp(UiTheme.Readable(player.NameColor), Color.Style.Status.Alert,
-			_snipes.GlowOf(player.SteamId)), columns[1]);
-		DrawTaken(gui, message, player, columns[2]);
-		UiText.Digits(gui, TimeText(player.Best), player.Best > 0f ? time : Color.Style.Text.Muted, columns[3], size, true);
-		DrawState(gui, player, columns[4]);
-		UiText.Digits(gui, TimeText(player.Running), Color.Style.Text.Muted, columns[5], size, true);
-		UiText.Right(gui, UiNumbers.Text(score), score == 0 ? Color.Style.Text.Muted : colour, columns[6], size);
-	}
-
-	/// <summary>A wheel for who is on an attempt, a flag for who is in the finish, nothing for everyone else.</summary>
-	private static void DrawState(ImGui gui, TeamRow player, ImRect cell)
-	{
-		ImRect symbol = cell.TakeRight(cell.H).WithPadding(cell.H * _symbolPad);
-
-		if (player.Finished)
-		{
-			UiIcons.Draw(gui, symbol, UiIcon.Flag, Color.Style.Status.Good);
-			return;
-		}
-
-		if (player.Running <= 0f)
-		{
-			return;
-		}
-
-		UiIcons.Draw(gui, symbol, UiIcon.Wheel, Color.Style.Status.Positive);
-	}
-
-	/// <summary>The player's team in its color, or without teams their rank.</summary>
-	private static void DrawRank(ImGui gui, CommunityMessage message, TeamRow player, int rank, ImRect cell)
-	{
-		float size = gui.Style.Layout.TextSize;
-		int team = TeamOf(message, player);
-
-		if (team > 0)
-		{
-			UiText.Right(gui, UiNumbers.Text(team), UiTheme.Readable(TeamColors.Of(team)), cell, size);
-			return;
-		}
-
-		UiText.Right(gui, UiNumbers.Text(rank), RankColour(rank, ScoreOf(message, player)), cell, size);
-	}
-
-	/// <summary>The player's team, or 0 for none.</summary>
-	private static int TeamOf(CommunityMessage message, TeamRow row)
-	{
-		return message.Teams.TryGetValue(row.SteamId, out int team) ? team : 0;
-	}
-
 	/// <summary>The goal medal, for a player who took the level being raced.</summary>
 	private void DrawTaken(ImGui gui, CommunityMessage message, TeamRow player, ImRect cell)
 	{
@@ -431,5 +397,46 @@ public class TeamPanel : HudBlock
 		}
 
 		UiWidgets.Medal(gui, cell, _medals.Of(message.Goal), Color.Style.Text.Default);
+	}
+
+	private TeamRow RowOf(ZeepkistNetworkPlayer player)
+	{
+		return new TeamRow
+		{
+			SteamId = player.SteamID,
+			Name = player.GetTaggedUsername(),
+			NameColor = player.IsLocal ? PlayerManager.Instance.GetChatColor() : player.chatColor,
+			IsLocal = player.IsLocal,
+			Best = BestOf(player),
+			Running = RunningOf(player),
+			Finished = GameStateObserver.IsRacing && _finishes.HasFinished(player),
+		};
+	}
+
+	/// <summary>The lobby's players.</summary>
+	private IEnumerable<TeamRow> Rows()
+	{
+		return ZeepkistNetwork.PlayerList.Select(RowOf);
+	}
+
+	/// <summary>How long the player has been driving the attempt they are on, or 0 while not driving and in the finish.</summary>
+	private float RunningOf(ZeepkistNetworkPlayer player)
+	{
+		if (_finishes.HasFinished(player))
+		{
+			return 0f;
+		}
+
+		if (player.IsLocal)
+		{
+			return GameStateObserver.IsDrivingAttempt ? (float)GameStateObserver.RunTime : 0f;
+		}
+
+		if (player.Zeepkist == null || player.Zeepkist.isDead || player.Zeepkist.isPhotoMode)
+		{
+			return 0f;
+		}
+
+		return player.Zeepkist.displayRuntime;
 	}
 }

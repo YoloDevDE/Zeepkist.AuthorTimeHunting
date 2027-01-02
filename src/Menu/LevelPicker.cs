@@ -45,6 +45,85 @@ public class LevelPicker
 		DrawAdded(gui);
 	}
 
+	/// <summary>The level on screen, if the server can play it.</summary>
+	private static void DrawCurrent(ImGui gui)
+	{
+		LevelScriptableObject level = LevelApi.CurrentLevel;
+
+		if (level == null || !AdventureLevels.IsPlayable(level.UID, level.WorkshopID))
+		{
+			return;
+		}
+
+		Heading(gui, "THE LEVEL YOU ARE ON");
+		DrawLevel(
+			gui,
+			new ZeeplistLevel
+			{
+				UID = level.UID, WorkshopID = level.WorkshopID.ToString(), Name = level.Name, Author = level.Author,
+			},
+			level.Author
+		);
+	}
+
+	/// <summary>A level. A click adds it or takes it out again.</summary>
+	private static void DrawLevel(ImGui gui, ZeeplistLevel level, string note)
+	{
+		if (!PickRow.Draw(gui, level.Name, note, Picks.Has(level.UID)))
+		{
+			return;
+		}
+
+		Picks.Toggle(level);
+	}
+
+	private static ZeeplistLevel Entry(LevelItem level)
+	{
+		return new ZeeplistLevel
+		{
+			UID = level.FileUid, WorkshopID = level.WorkshopId.ToString(), Name = level.Name, Author = level.FileAuthor,
+		};
+	}
+
+	private static void Heading(ImGui gui, string title)
+	{
+		gui.AddSpacing(UiMetrics.Gap(gui) * 2f);
+		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), title);
+	}
+
+	private void DrawAdded(ImGui gui)
+	{
+		if (Picks.Levels.Count == 0)
+		{
+			return;
+		}
+
+		Heading(gui, $"ADDED   {UiNumbers.Text(Picks.Levels.Count)}");
+
+		foreach (ZeeplistLevel level in Picks.Levels.Skip(_pager.First).Take(_perPage).ToList())
+		{
+			DrawLevel(gui, level, level.Author);
+		}
+
+		_pager.Draw(gui, Picks.Levels.Count);
+	}
+
+	private void DrawFound(ImGui gui)
+	{
+		string note = Note();
+
+		if (note != null)
+		{
+			UiText.Paragraph(gui, note, Color.Style.Text.Muted);
+			return;
+		}
+
+		foreach (LevelItem level in _found.ToList())
+		{
+			DrawLevel(gui, Entry(level), $"{level.FileAuthor}, {TimeFormatter.FormatTime(level.ValidationTimeAuthor)}");
+		}
+	}
+
 	private void DrawSearch(ImGui gui)
 	{
 		ImRect field = UiMetrics.ButtonRow(gui);
@@ -65,44 +144,6 @@ public class LevelPicker
 		}
 
 		Search(_typed.Trim());
-	}
-
-	private async void Search(string name)
-	{
-		_searched = name;
-		_found = [];
-		_searching = name.Length >= _fewestLetters;
-
-		if (!_searching)
-		{
-			return;
-		}
-
-		List<LevelItem> found = await Plugin.Instance.Services.GraphQL.SearchLevelsAsync(name);
-
-		if (_searched != name)
-		{
-			return;
-		}
-
-		_found = found;
-		_searching = false;
-	}
-
-	private void DrawFound(ImGui gui)
-	{
-		string note = Note();
-
-		if (note != null)
-		{
-			UiText.Paragraph(gui, note, Color.Style.Text.Muted);
-			return;
-		}
-
-		foreach (LevelItem level in _found.ToList())
-		{
-			DrawLevel(gui, Entry(level), $"{level.FileAuthor}, {TimeFormatter.FormatTime(level.ValidationTimeAuthor)}");
-		}
 	}
 
 	/// <summary>What stands in place of the levels found, or null when there are some.</summary>
@@ -128,64 +169,25 @@ public class LevelPicker
 			"No level has that name.";
 	}
 
-	/// <summary>The level on screen, if the server can play it.</summary>
-	private static void DrawCurrent(ImGui gui)
+	private async void Search(string name)
 	{
-		LevelScriptableObject level = LevelApi.CurrentLevel;
+		_searched = name;
+		_found = [];
+		_searching = name.Length >= _fewestLetters;
 
-		if (level == null || !AdventureLevels.IsPlayable(level.UID, level.WorkshopID))
+		if (!_searching)
 		{
 			return;
 		}
 
-		Heading(gui, "THE LEVEL YOU ARE ON");
-		DrawLevel(gui,
-			new ZeeplistLevel
-			{
-				UID = level.UID, WorkshopID = level.WorkshopID.ToString(), Name = level.Name, Author = level.Author
-			},
-			level.Author);
-	}
+		List<LevelItem> found = await Plugin.Instance.Services.GraphQL.SearchLevelsAsync(name);
 
-	private void DrawAdded(ImGui gui)
-	{
-		if (Picks.Levels.Count == 0)
+		if (_searched != name)
 		{
 			return;
 		}
 
-		Heading(gui, $"ADDED   {UiNumbers.Text(Picks.Levels.Count)}");
-
-		foreach (ZeeplistLevel level in Picks.Levels.Skip(_pager.First).Take(_perPage).ToList())
-		{
-			DrawLevel(gui, level, level.Author);
-		}
-
-		_pager.Draw(gui, Picks.Levels.Count);
-	}
-
-	/// <summary>A level. A click adds it or takes it out again.</summary>
-	private static void DrawLevel(ImGui gui, ZeeplistLevel level, string note)
-	{
-		if (!PickRow.Draw(gui, level.Name, note, Picks.Has(level.UID)))
-		{
-			return;
-		}
-
-		Picks.Toggle(level);
-	}
-
-	private static void Heading(ImGui gui, string title)
-	{
-		gui.AddSpacing(UiMetrics.Gap(gui) * 2f);
-		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), title);
-	}
-
-	private static ZeeplistLevel Entry(LevelItem level)
-	{
-		return new ZeeplistLevel
-		{
-			UID = level.FileUid, WorkshopID = level.WorkshopId.ToString(), Name = level.Name, Author = level.FileAuthor
-		};
+		_found = found;
+		_searching = false;
 	}
 }

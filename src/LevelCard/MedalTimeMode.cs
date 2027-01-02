@@ -6,5 +6,5 @@ public enum MedalTimeMode
 	TimeAndDelta,
 	Time,
 	Delta,
-	None
+	None,
 }

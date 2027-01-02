@@ -7,5 +7,5 @@ public enum LobbyCount
 	Medals,
 	Firsts,
 	Snipes,
-	Finishes
+	Finishes,
 }

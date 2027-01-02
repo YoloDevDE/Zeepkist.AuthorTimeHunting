@@ -34,25 +34,33 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 		Ctx.FollowRace(false);
 	}
 
-	public override void Update()
+	public override void OnLeaderboardUpdated()
 	{
-		Ctx.FollowRace(GameStateObserver.IsRacing && !Ctx.Paused);
-		Community.Leaderboard.Update();
+		List<CommunityScore> taken = Ctx.TakeMedals();
 
-		if ((Ctx.IsTimeOver || Ctx.Overtime) && !HoldsOvertime())
+		if (Ctx.Sniping)
 		{
-			Community.ScoreLevel();
-			Controller.TransitionTo(new StateCommunityOver(Community));
-			return;
+			Community.Leaderboard.Sniped(taken);
 		}
 
-		if (ShouldAdvance())
+		Community.Leaderboard.OnLeaderboardUpdated();
+
+		foreach (CommunityScore score in taken)
 		{
-			Community.LeaveLevel();
-			return;
+			bool opensSnipe = Ctx.Settings.HasSnipe && Ctx.SnipeEndsAt == null && !MovesOnByQuota();
+
+			if (opensSnipe)
+			{
+				Ctx.SnipeEndsAt = Ctx.LevelPlayed + TimeSpan.FromSeconds(Ctx.Settings.SnipeSeconds);
+			}
+
+			Community.Broadcast.MedalTaken(score, opensSnipe);
 		}
 
-		Community.Broadcast.Refresh(Community.Lineup.Upcoming());
+		if (Ctx.PayBonus())
+		{
+			Community.Broadcast.BonusPaid();
+		}
 	}
 
 	/// <summary>
@@ -84,33 +92,25 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 		Community.FollowLobby(index);
 	}
 
-	public override void OnLeaderboardUpdated()
+	public override void Update()
 	{
-		List<CommunityScore> taken = Ctx.TakeMedals();
+		Ctx.FollowRace(GameStateObserver.IsRacing && !Ctx.Paused);
+		Community.Leaderboard.Update();
 
-		if (Ctx.Sniping)
+		if ((Ctx.IsTimeOver || Ctx.Overtime) && !HoldsOvertime())
 		{
-			Community.Leaderboard.Sniped(taken);
+			Community.ScoreLevel();
+			Controller.TransitionTo(new StateCommunityOver(Community));
+			return;
 		}
 
-		Community.Leaderboard.OnLeaderboardUpdated();
-
-		foreach (CommunityScore score in taken)
+		if (ShouldAdvance())
 		{
-			bool opensSnipe = Ctx.Settings.HasSnipe && Ctx.SnipeEndsAt == null && !MovesOnByQuota();
-
-			if (opensSnipe)
-			{
-				Ctx.SnipeEndsAt = Ctx.LevelPlayed + TimeSpan.FromSeconds(Ctx.Settings.SnipeSeconds);
-			}
-
-			Community.Broadcast.MedalTaken(score, opensSnipe);
+			Community.LeaveLevel();
+			return;
 		}
 
-		if (Ctx.PayBonus())
-		{
-			Community.Broadcast.BonusPaid();
-		}
+		Community.Broadcast.Refresh(Community.Lineup.Upcoming());
 	}
 
 	/// <summary>
@@ -139,11 +139,28 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 		return true;
 	}
 
+	/// <summary>
+	///     Whether enough of the lobby has the medal: a number of players, or a share of the lobby. The host counts as
+	///     a player like everyone else.
+	/// </summary>
+	private bool IsQuotaReached()
+	{
+		return Ctx.QuotaNeed > 0 && Ctx.LevelMedalists >= Ctx.QuotaNeed;
+	}
+
+	/// <summary>Whether the quota already sends the lobby on, which leaves nothing to snipe.</summary>
+	private bool MovesOnByQuota()
+	{
+		return Ctx.Settings.HasQuota && IsQuotaReached();
+	}
+
 	/// <summary>How long everyone whose times count has been on the attempt they are driving.</summary>
 	private List<float> RunTimes()
 	{
 		return ZeepkistNetwork.PlayerList.Where(player => Ctx.Counts(player.SteamID))
-			.Select(Community.Services.Finishes.RunTimeOf).OfType<float>().ToList();
+			.Select(Community.Services.Finishes.RunTimeOf)
+			.OfType<float>()
+			.ToList();
 	}
 
 	private bool ShouldAdvance()
@@ -154,22 +171,7 @@ public class StateCommunityRacing(CommunityController controller) : CommunitySta
 			LevelAdvance.FixedTimer => Ctx.LevelRemaining <= TimeSpan.Zero,
 			LevelAdvance.Quota => Ctx.LevelTimeUp || IsQuotaReached(),
 			LevelAdvance.SnipeOrQuota => Ctx.SnipeRemaining <= TimeSpan.Zero || IsQuotaReached(),
-			_ => false
+			_ => false,
 		};
-	}
-
-	/// <summary>Whether the quota already sends the lobby on, which leaves nothing to snipe.</summary>
-	private bool MovesOnByQuota()
-	{
-		return Ctx.Settings.HasQuota && IsQuotaReached();
-	}
-
-	/// <summary>
-	///     Whether enough of the lobby has the medal: a number of players, or a share of the lobby. The host counts as
-	///     a player like everyone else.
-	/// </summary>
-	private bool IsQuotaReached()
-	{
-		return Ctx.QuotaNeed > 0 && Ctx.LevelMedalists >= Ctx.QuotaNeed;
 	}
 }

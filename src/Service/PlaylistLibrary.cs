@@ -11,11 +11,34 @@ namespace AuthorTimeHunting.Service;
 /// <summary>The player's saved playlists, read from the game's playlist folder and named after their files.</summary>
 public static class PlaylistLibrary
 {
+	public static bool IsPlayable(OnlineZeeplevel level)
+	{
+		return AdventureLevels.IsPlayable(level.UID, level.WorkshopID);
+	}
+
+	/// <summary>The level as the server takes it.</summary>
+	public static OnlineZeeplevel Level(ZeeplistLevel level)
+	{
+		ulong.TryParse(level.WorkshopID, out ulong workshopId);
+
+		return new OnlineZeeplevel
+		{
+			UID = level.UID,
+			WorkshopID = AdventureLevels.WorkshopIdFor(level.UID, workshopId),
+			Name = level.Name,
+			Author = level.Author,
+			played = false,
+		};
+	}
+
 	/// <summary>Every saved playlist with at least one level the server can serve, by name.</summary>
 	public static List<PlaylistSaveJSON> Load()
 	{
-		string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Zeepkist",
-			"Playlists");
+		string folder = Path.Combine(
+			Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+			"Zeepkist",
+			"Playlists"
+		);
 
 		if (!Directory.Exists(folder))
 		{
@@ -48,7 +71,8 @@ public static class PlaylistLibrary
 
 			return new PlaylistSaveJSON
 			{
-				name = Path.GetFileNameWithoutExtension(file), levels = parsed.Levels.Select(Level).Where(IsPlayable).ToList()
+				name = Path.GetFileNameWithoutExtension(file),
+				levels = parsed.Levels.Select(Level).Where(IsPlayable).ToList(),
 			};
 		}
 		catch (Exception ex)
@@ -57,25 +81,5 @@ public static class PlaylistLibrary
 
 			return null;
 		}
-	}
-
-	public static bool IsPlayable(OnlineZeeplevel level)
-	{
-		return AdventureLevels.IsPlayable(level.UID, level.WorkshopID);
-	}
-
-	/// <summary>The level as the server takes it.</summary>
-	public static OnlineZeeplevel Level(ZeeplistLevel level)
-	{
-		ulong.TryParse(level.WorkshopID, out ulong workshopId);
-
-		return new OnlineZeeplevel
-		{
-			UID = level.UID,
-			WorkshopID = AdventureLevels.WorkshopIdFor(level.UID, workshopId),
-			Name = level.Name,
-			Author = level.Author,
-			played = false
-		};
 	}
 }

@@ -25,7 +25,7 @@ public class HistoryFilter
 	private static readonly HistorySort[] _sorts =
 	[
 		HistorySort.Date, HistorySort.Medals, HistorySort.Trophies, HistorySort.TrophyRarity, HistorySort.Levels,
-		HistorySort.TimeDriven
+		HistorySort.TimeDriven,
 	];
 
 	private static readonly bool[] _orders = [false, true];
@@ -33,7 +33,7 @@ public class HistoryFilter
 	private static readonly TrophyTier?[] _tiers =
 	[
 		null, TrophyTier.Mythic, TrophyTier.Legendary, TrophyTier.Epic, TrophyTier.Rare, TrophyTier.Uncommon,
-		TrophyTier.Common
+		TrophyTier.Common,
 	];
 
 	/// <summary>The lowest or the oldest first.</summary>
@@ -68,15 +68,12 @@ public class HistoryFilter
 
 	private bool NarrowsByChoice => _mode != null || _target != null || _tier != null || _trophy != null;
 
-	/// <summary>The runs there are. A choice none of them has any more is dropped.</summary>
-	public void Read(IReadOnlyList<HistoryRow> runs)
+	public IReadOnlyList<HistoryRow> Apply()
 	{
-		_runs = runs;
-		_modes = [null, .. runs.Select(run => run.Gamemode).Distinct().OrderBy(mode => mode)];
-		_targets = [null, .. runs.Select(run => (HuntMedal?)run.Goal).Distinct().OrderBy(medal => medal)];
-		_mode = _modes.Contains(_mode) ? _mode : null;
-		_target = _targets.Contains(_target) ? _target : null;
-		ReadTrophies();
+		IEnumerable<HistoryRow> shown = _runs.Where(Shows);
+		IOrderedEnumerable<HistoryRow> sorted = _ascending ? shown.OrderBy(SortKey) : shown.OrderByDescending(SortKey);
+
+		return sorted.ThenByDescending(run => run.Record.EndedAt).ToList();
 	}
 
 	/// <summary>The search, the button that shows every run again, and the one that opens the filters.</summary>
@@ -114,12 +111,15 @@ public class HistoryFilter
 		return DrawReveal(gui) || before != Choices();
 	}
 
-	public IReadOnlyList<HistoryRow> Apply()
+	/// <summary>The runs there are. A choice none of them has any more is dropped.</summary>
+	public void Read(IReadOnlyList<HistoryRow> runs)
 	{
-		IEnumerable<HistoryRow> shown = _runs.Where(Shows);
-		IOrderedEnumerable<HistoryRow> sorted = _ascending ? shown.OrderBy(SortKey) : shown.OrderByDescending(SortKey);
-
-		return sorted.ThenByDescending(run => run.Record.EndedAt).ToList();
+		_runs = runs;
+		_modes = [null, .. runs.Select(run => run.Gamemode).Distinct().OrderBy(mode => mode)];
+		_targets = [null, .. runs.Select(run => (HuntMedal?)run.Goal).Distinct().OrderBy(medal => medal)];
+		_mode = _modes.Contains(_mode) ? _mode : null;
+		_target = _targets.Contains(_target) ? _target : null;
+		ReadTrophies();
 	}
 
 	/// <summary>How many runs are in the list, and what sorts them.</summary>
@@ -130,31 +130,24 @@ public class HistoryFilter
 		return $"{count} {(_runs.Count == 1 ? "hunt" : "hunts")}, sorted by {SortName(_sort)}";
 	}
 
+	private static string SortName(HistorySort sort)
+	{
+		return sort switch
+		{
+			HistorySort.TrophyRarity => "Trophy Rarity",
+			HistorySort.TimeDriven => "Time Driven",
+			_ => sort.ToString(),
+		};
+	}
+
+	private static string TargetName(HuntMedal? target)
+	{
+		return target == null ? _all : RunSettings.NameOf(target.Value);
+	}
+
 	private (string, HuntMedal?, TrophyTier?, TrophyKind, HistorySort, bool) Choices()
 	{
 		return (_mode, _target, _tier, _trophy, _sort, _ascending);
-	}
-
-	private void ReadTrophies()
-	{
-		List<TrophyKind> earned = _runs.SelectMany(run => run.Trophies).Where(kind => !kind.Hidden)
-			.GroupBy(kind => kind.Title).Select(kinds => kinds.First()).OrderBy(kind => kind.Title).ToList();
-
-		_trophies = [null, .. earned];
-		_trophy = _trophies.FirstOrDefault(kind => kind != null && kind.Title == _trophy?.Title);
-	}
-
-	private bool DrawSearch(ImGui gui, ImRect rect)
-	{
-		bool changed = gui.TextEdit(ref _search, rect, false);
-
-		if (_search.Length == 0)
-		{
-			UiText.Centre(gui, "Search gamemode, code, date, level or trophy", Color.Style.Text.Muted, rect,
-				gui.Style.Layout.TextSize);
-		}
-
-		return changed;
 	}
 
 	/// <summary>Gray, and blue while the filters are open or leave runs out.</summary>
@@ -192,8 +185,8 @@ public class HistoryFilter
 	/// <summary>Reveal Mythics, once a run earned one.</summary>
 	private bool DrawReveal(ImGui gui)
 	{
-		if (!_runs.Any(run => run.Trophies.Any(kind => kind.Tier == TrophyTier.Mythic))
-		    || !MythicSwitch.Draw(gui, UiMetrics.ButtonRow(gui)))
+		if (!_runs.Any(run => run.Trophies.Any(kind => kind.Tier == TrophyTier.Mythic)) ||
+		    !MythicSwitch.Draw(gui, UiMetrics.ButtonRow(gui)))
 		{
 			return false;
 		}
@@ -201,6 +194,65 @@ public class HistoryFilter
 		ReadTrophies();
 
 		return true;
+	}
+
+	private bool DrawSearch(ImGui gui, ImRect rect)
+	{
+		bool changed = gui.TextEdit(ref _search, rect, false);
+
+		if (_search.Length == 0)
+		{
+			UiText.Centre(
+				gui,
+				"Search gamemode, code, date, level or trophy",
+				Color.Style.Text.Muted,
+				rect,
+				gui.Style.Layout.TextSize
+			);
+		}
+
+		return changed;
+	}
+
+	/// <summary>Every word typed is somewhere in the run: its mode, code, date, target, levels, their authors or its trophies.</summary>
+	private bool Matches(HistoryRow run)
+	{
+		string[] words = _search.Split([' '], StringSplitOptions.RemoveEmptyEntries);
+
+		if (words.Length == 0)
+		{
+			return true;
+		}
+
+		IEnumerable<string> trophies = run.Trophies.Where(kind => !kind.Hidden).Select(kind => kind.Title);
+		IEnumerable<string> levels = (run.Record.Levels ?? []).Select(level => $"{level.Name} {level.Author}");
+		string text = $"{run.When} {run.Gamemode} {run.Record.RuleCode} {RunSettings.NameOf(run.Goal)} " +
+		              $"{string.Join(" ", trophies)} {string.Join(" ", levels)}";
+
+		return words.All(word => text.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
+	}
+
+	private string OrderName(bool ascending)
+	{
+		if (_sort == HistorySort.Date)
+		{
+			return ascending ? "Oldest First" : "Newest First";
+		}
+
+		return ascending ? "Lowest First" : "Highest First";
+	}
+
+	private void ReadTrophies()
+	{
+		List<TrophyKind> earned = _runs.SelectMany(run => run.Trophies)
+			.Where(kind => !kind.Hidden)
+			.GroupBy(kind => kind.Title)
+			.Select(kinds => kinds.First())
+			.OrderBy(kind => kind.Title)
+			.ToList();
+
+		_trophies = [null, .. earned];
+		_trophy = _trophies.FirstOrDefault(kind => kind != null && kind.Title == _trophy?.Title);
 	}
 
 	private bool Shows(HistoryRow run)
@@ -223,24 +275,6 @@ public class HistoryFilter
 		return Matches(run);
 	}
 
-	/// <summary>Every word typed is somewhere in the run: its mode, code, date, target, levels, their authors or its trophies.</summary>
-	private bool Matches(HistoryRow run)
-	{
-		string[] words = _search.Split([' '], StringSplitOptions.RemoveEmptyEntries);
-
-		if (words.Length == 0)
-		{
-			return true;
-		}
-
-		IEnumerable<string> trophies = run.Trophies.Where(kind => !kind.Hidden).Select(kind => kind.Title);
-		IEnumerable<string> levels = (run.Record.Levels ?? []).Select(level => $"{level.Name} {level.Author}");
-		string text = $"{run.When} {run.Gamemode} {run.Record.RuleCode} {RunSettings.NameOf(run.Goal)} "
-		              + $"{string.Join(" ", trophies)} {string.Join(" ", levels)}";
-
-		return words.All(word => text.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0);
-	}
-
 	private double SortKey(HistoryRow run)
 	{
 		return _sort switch
@@ -250,32 +284,7 @@ public class HistoryFilter
 			HistorySort.TrophyRarity => run.Trophies.Sum(kind => Math.Pow(_tierWeight, (int)kind.Tier)),
 			HistorySort.Levels => run.Record.LevelsPlayed,
 			HistorySort.TimeDriven => run.Record.DrivenMs,
-			_ => run.Record.EndedAt.Ticks
-		};
-	}
-
-	private string OrderName(bool ascending)
-	{
-		if (_sort == HistorySort.Date)
-		{
-			return ascending ? "Oldest First" : "Newest First";
-		}
-
-		return ascending ? "Lowest First" : "Highest First";
-	}
-
-	private static string TargetName(HuntMedal? target)
-	{
-		return target == null ? _all : RunSettings.NameOf(target.Value);
-	}
-
-	private static string SortName(HistorySort sort)
-	{
-		return sort switch
-		{
-			HistorySort.TrophyRarity => "Trophy Rarity",
-			HistorySort.TimeDriven => "Time Driven",
-			_ => sort.ToString()
+			_ => run.Record.EndedAt.Ticks,
 		};
 	}
 }
