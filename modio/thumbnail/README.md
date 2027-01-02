@@ -13,4 +13,4 @@ mod.io's rules for it:
 - 8MB at most
 - no comma, semicolon or quote in the filename - curl reads those as syntax of its own
 
-Not shipped in the release zip. This folder is for the mod page, not for the game.
+Not shipped in the release zip, but the build embeds this picture for the loading screen (`AuthorTimeHunting.csproj`).

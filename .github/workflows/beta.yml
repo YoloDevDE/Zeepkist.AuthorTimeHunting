@@ -93,3 +93,13 @@ jobs:
             exit 1
           fi
           echo "Uploaded $zip to the beta project"
+
+  # The beta project's text from modio/beta/, after the file is up.
+  page:
+    needs: beta
+    uses: YoloDevDE/zeepkist-build/.github/workflows/page.yml@v1
+    with:
+      modio-mod-id: ${{ vars.MODIO_BETA_MOD_ID }}
+      path: modio/beta
+    secrets:
+      MODIO_TOKEN: ${{ secrets.MODIO_BETA_TOKEN }}

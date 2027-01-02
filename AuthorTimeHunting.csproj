@@ -19,28 +19,28 @@
 
     <!-- The mod's own picture, for the loading screen. Embedded so there is nothing to install. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\thumbnail\ATH_16-9.png" LogicalName="AuthorTimeHunting.Thumbnail.png"/>
+        <EmbeddedResource Include="modio\thumbnail\ath.png" LogicalName="AuthorTimeHunting.Thumbnail.png"/>
     </ItemGroup>
 
     <!-- What the mod's menu puts behind itself instead of a flat black screen. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\menu\ATH_Menu_Background.jpg"
+        <EmbeddedResource Include="assets\images\menu-background.jpg"
                           LogicalName="AuthorTimeHunting.MenuBackground.jpg"/>
-        <EmbeddedResource Include="assets\menu\ATH_Menu_Pattern.png" LogicalName="AuthorTimeHunting.MenuPattern.png"/>
+        <EmbeddedResource Include="assets\images\menu-pattern.png" LogicalName="AuthorTimeHunting.MenuPattern.png"/>
     </ItemGroup>
 
     <!-- The Absolute Oiia trophy's own picture, in place of its symbol. Without the file, the card shows the symbol. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\media\absolute-oiia.jpg" LogicalName="AuthorTimeHunting.AbsoluteOiia.jpg"
-                          Condition="Exists('assets\media\absolute-oiia.jpg')"/>
-        <EmbeddedResource Include="assets\icons\oiia-small.png" LogicalName="AuthorTimeHunting.AbsoluteOiiaSmall.png"
-                          Condition="Exists('assets\icons\oiia-small.png')"/>
+        <EmbeddedResource Include="assets\images\absolute-oiia.jpg" LogicalName="AuthorTimeHunting.AbsoluteOiia.jpg"
+                          Condition="Exists('assets\images\absolute-oiia.jpg')"/>
+        <EmbeddedResource Include="assets\images\absolute-oiia-small.png" LogicalName="AuthorTimeHunting.AbsoluteOiiaSmall.png"
+                          Condition="Exists('assets\images\absolute-oiia-small.png')"/>
     </ItemGroup>
 
     <!-- The tutorial's screenshot of the pause menu. Without the file, the page has only text. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\media\tutorial-pause-menu.png" LogicalName="AuthorTimeHunting.PauseMenu.png"
-                          Condition="Exists('assets\media\tutorial-pause-menu.png')"/>
+        <EmbeddedResource Include="assets\images\tutorial-pause-menu.png" LogicalName="AuthorTimeHunting.PauseMenu.png"
+                          Condition="Exists('assets\images\tutorial-pause-menu.png')"/>
     </ItemGroup>
 
     <!-- ATH's font: Barlow Semi Condensed SemiBold, SIL Open Font License (see assets/fonts/OFL.txt). -->
@@ -50,12 +50,12 @@
 
     <!-- The game's secret medal, given by its developer. ATH shows it for the world record. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\medals\WorldRecordMedal.png" LogicalName="AuthorTimeHunting.WorldRecordMedal.png"/>
+        <EmbeddedResource Include="assets\medals\world-record.png" LogicalName="AuthorTimeHunting.WorldRecordMedal.png"/>
     </ItemGroup>
 
     <!-- Akane's medal in cherry red. The Survival card wears it. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\medals\SurvivalMedal.png" LogicalName="AuthorTimeHunting.SurvivalMedal.png"/>
+        <EmbeddedResource Include="assets\medals\survival.png" LogicalName="AuthorTimeHunting.SurvivalMedal.png"/>
     </ItemGroup>
 
     <!-- The button icons, baked from Bootstrap Icons by tools/iconatlas.py. -->
@@ -86,12 +86,12 @@
 
     <!-- The start countdown's beep. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\media\Countdown_Beep.wav" LogicalName="AuthorTimeHunting.CountdownBeep.wav"/>
+        <EmbeddedResource Include="assets\sounds\countdown-beep.wav" LogicalName="AuthorTimeHunting.CountdownBeep.wav"/>
     </ItemGroup>
 
     <!-- The war horn Snipe Start can blow. -->
     <ItemGroup>
-        <EmbeddedResource Include="assets\media\539956__adharca__war-horn.wav" LogicalName="AuthorTimeHunting.WarHorn.wav"/>
+        <EmbeddedResource Include="assets\sounds\war-horn.wav" LogicalName="AuthorTimeHunting.WarHorn.wav"/>
     </ItemGroup>
 
     <ItemGroup>

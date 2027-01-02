@@ -22,4 +22,13 @@ jobs:
       project: AuthorTimeHunting
       modio-mod-id: ${{ vars.MODIO_MOD_ID }}
       activate: false
+      patch-notes: modio/patch-notes
+    secrets: inherit
+
+  # The page's text changes with the release: summary, description and tags from modio/.
+  page:
+    needs: release
+    uses: YoloDevDE/zeepkist-build/.github/workflows/page.yml@v1
+    with:
+      modio-mod-id: ${{ vars.MODIO_MOD_ID }}
     secrets: inherit

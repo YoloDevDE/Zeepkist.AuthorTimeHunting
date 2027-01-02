@@ -2,7 +2,7 @@
 
 The button symbols are Kenney's Game Icons (CC0, see assets/icons/kenney/LICENSE.txt), chunky and
 drawn as one set. Everything Kenney has no symbol for - the stopwatch, the flag and the
-trophies' own symbols - comes from Bootstrap Icons (MIT, see assets/icons/LICENSE), thickened to
+trophies' own symbols - comes from Bootstrap Icons (MIT, see assets/icons/svg/LICENSE), thickened to
 Kenney's weight. The open hands of the no hands sign are Noto Emoji's (OFL, see
 assets/icons/noto/LICENSE.txt), filled in, under Bootstrap's ban sign. The cat and the paws are Noto Emoji's too.
 

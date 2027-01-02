@@ -1,7 +1,7 @@
 name: Media
 
 # Started by hand, from the Actions tab. Nothing reaches mod.io because a branch moved - the
-# folder assets/media is the gallery that will be uploaded, and when it goes up is a separate
+# folder modio/media is the gallery that will be uploaded, and when it goes up is a separate
 # decision, the same way a release is.
 #
 # The steps live in YoloDevDE/zeepkist-build.
@@ -13,4 +13,5 @@ jobs:
     uses: YoloDevDE/zeepkist-build/.github/workflows/media.yml@v1
     with:
       modio-mod-id: ${{ vars.MODIO_MOD_ID }}
+      path: modio/media
     secrets: inherit
