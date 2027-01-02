@@ -3,8 +3,8 @@ namespace AuthorTimeHunting.Gamemodes;
 /// <summary>What a level is played for that lacks the record medal the hunt is after. A rule code holds the number.</summary>
 public enum WithoutRecord
 {
-	/// <summary>Its author time stands in.</summary>
-	BeatAuthor,
+	/// <summary>The next slower medal it has stands in.</summary>
+	NextMedal,
 
 	/// <summary>It is left out.</summary>
 	SkipLevel,

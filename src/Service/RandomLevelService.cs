@@ -34,6 +34,9 @@ public class RandomLevelService
 
 	private RunSettings _rules;
 
+	/// <summary>The levels GTR was asked for one by one, by their uid.</summary>
+	private readonly Dictionary<string, Task> _asked = new(StringComparer.OrdinalIgnoreCase);
+
 	/// <summary><paramref name="rules" /> say which levels the pool holds and whether one may come twice.</summary>
 	public RandomLevelService(GraphQLService graphQL, LocalLevelCacheService localLevelCache, RunSettings rules)
 	{
@@ -57,7 +60,7 @@ public class RandomLevelService
 
 	/// <summary>Whether only GTR knows which levels fit, so local playlists are no stand-in.</summary>
 	private bool NeedsGtr =>
-		_rules.DrawPool != LevelPool.Any || _rules.LeavesOutUnrecorded || _rules.FiltersByRecords ||
+		_rules.DrawPool != LevelPool.Any || _rules.DrawsOnlyWithGoal || _rules.FiltersByRecords ||
 		_rules.LeastAuthorSeconds > 0 || _rules.MostAuthorSeconds > 0;
 
 	private HashSet<string> FetchedLevelUids { get; } = new(StringComparer.OrdinalIgnoreCase);
@@ -175,6 +178,26 @@ public class RandomLevelService
 		LastSource = "the duel";
 	}
 
+	/// <summary>
+	///     Asks GTR for the medals of a level somebody else put on the playlist, when the rules need a time only GTR has. Done at
+	///     once for one it knows already, and asked only once for one GTR does not know.
+	/// </summary>
+	public async Task LearnAsync(string levelUid)
+	{
+		if (!_rules.NeedsRecordTimes || string.IsNullOrEmpty(levelUid) || Drawn(levelUid) != null)
+		{
+			return;
+		}
+
+		if (!_asked.TryGetValue(levelUid, out Task asked))
+		{
+			asked = AskAsync(levelUid);
+			_asked[levelUid] = asked;
+		}
+
+		await asked;
+	}
+
 	/// <summary>The level the next <see cref="DrawRandomLevelAsync" /> will hand out, fetched if need be.</summary>
 	public async Task<LevelItem> PeekNextLevelAsync()
 	{
@@ -238,6 +261,14 @@ public class RandomLevelService
 	private static List<LevelItem> Distinct(List<LevelItem> levels)
 	{
 		return levels.GroupBy(level => level.FileUid, StringComparer.OrdinalIgnoreCase).Select(group => group.First()).ToList();
+	}
+
+	private async Task AskAsync(string levelUid)
+	{
+		List<LevelItem> levels = await _graphQL.GetLevelsAsync([levelUid]);
+
+		PlaylistLevels = [.. PlaylistLevels, .. levels];
+		Logger.LogDebug($"RandomLevelService: GTR knows {levels.Count} level with the UID {levelUid}, which no pool handed out.");
 	}
 
 	private int Attempts()

@@ -76,6 +76,9 @@ public class AthCtx
 	/// <summary>The rules on the current level: the hunt's, with its cards in play and the level's own target if it has one.</summary>
 	public RunSettings LevelRules { get; private set; }
 
+	/// <summary>The medal the hunt is after, where the current level lacks it and hunts a slower one, or null.</summary>
+	public HuntMedal? MissingGoal { get; private set; }
+
 	/// <summary>The rules on the level after the current one, as far as its cards are picked by now.</summary>
 	public RunSettings NextRules => Cards.RulesOn(LevelNumber + 1, Settings);
 
@@ -449,7 +452,8 @@ public class AthCtx
 		RunSettings rules = NextRules;
 		Level level = resumed ?? StartNewLevel(levelScriptableObject, drawn, rules);
 
-		LevelRules = rules.HuntsRandomTargets || rules.DealsCards ? rules.WithGoal(level.Goal) : rules;
+		LevelRules = rules.HuntsRandomTargets || rules.Goal != level.Goal ? rules.WithGoal(level.Goal) : rules;
+		MissingGoal = rules.HuntsRandomTargets || rules.Goal == level.Goal ? null : rules.Goal;
 		LevelClock = new LevelClock(level, rules.LevelLimitMinutes);
 		CurrentLevel = level;
 		Levels.Add(level);
@@ -660,22 +664,16 @@ public class AthCtx
 		);
 	}
 
-	/// <summary>A level the pool knows nothing about is hunted for its author time, with gold as the free skip.</summary>
 	private Level NewLevel(LevelScriptableObject level, LevelItem drawn, RunSettings rules)
 	{
-		double target = rules.HuntTimeOf(rules.Goal, level, drawn);
-		double skip = rules.SkipTimeOf(level, drawn);
-		double bonus = rules.HuntTimeOf(rules.BonusMedal, level, drawn);
-		ulong workshopId = WorkshopIdOf(level, drawn);
-
-		if (target > 0d && skip > 0d)
-		{
-			return new Level(level, target, skip, bonus, workshopId, Settings.TiesCount) { Goal = rules.Goal };
-		}
-
-		Logger.LogWarning($"AthCtx: No {rules.GoalName} known for '{level.Name}', hunting its author time.");
-
-		return new Level(level, level.TimeAuthor, level.TimeGold, bonus, workshopId, Settings.TiesCount);
+		return new Level(
+			level,
+			rules.HuntTimeOf(rules.Goal, level, drawn),
+			rules.SkipTimeOf(level, drawn),
+			rules.HuntTimeOf(rules.BonusMedal, level, drawn),
+			WorkshopIdOf(level, drawn),
+			Settings.TiesCount
+		) { Goal = rules.Goal };
 	}
 
 	/// <summary>The target just taken for the first time: what the clock had left, for a comeback.</summary>
@@ -732,7 +730,14 @@ public class AthCtx
 
 	private Level StartNewLevel(LevelScriptableObject levelScriptableObject, LevelItem drawn, RunSettings rules)
 	{
-		Level level = NewLevel(levelScriptableObject, drawn, rules.On(levelScriptableObject.UID, drawn));
+		RunSettings own = rules.On(levelScriptableObject, drawn);
+
+		if (own.Goal != rules.Goal && !rules.HuntsRandomTargets)
+		{
+			Logger.LogWarning($"AthCtx: No {rules.GoalName} on '{levelScriptableObject.Name}', hunting {own.GoalName}.");
+		}
+
+		Level level = NewLevel(levelScriptableObject, drawn, own);
 		level.PenaltyTime = Settings.PenaltyMedalTime(levelScriptableObject);
 		level.Start();
 

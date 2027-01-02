@@ -537,8 +537,8 @@ public class CommunityCtx
 		LevelUid = level.UID;
 		_level = level;
 		_drawn = drawn;
-		LevelGoal = Settings.Goal;
-		TargetTime = Settings.HuntTimeOf(Settings.Goal, level, drawn);
+		LevelGoal = Settings.On(level, drawn).Goal;
+		TargetTime = Settings.HuntTimeOf(LevelGoal, level, drawn);
 		SkipTime = Settings.HasSkipMedal ? Settings.SkipTimeOf(level, drawn) : 0d;
 		BonusTime = Settings.HuntTimeOf(Settings.BonusMedal, level, drawn);
 		_penaltyTime = Settings.PenaltyMedalTime(level);
@@ -553,16 +553,12 @@ public class CommunityCtx
 		_played.Add(level.UID);
 		_staleTimes = Leaderboard().ToDictionary(entry => entry.SteamID, entry => entry.Time);
 
-		if (TargetTime > 0d)
+		if (LevelGoal == Settings.Goal)
 		{
 			return;
 		}
 
-		Logger.LogWarning(
-			$"CommunityCtx: No {RunSettings.NameOf(Settings.Goal)} known for '{level.Name}', " + "hunting its author time."
-		);
-		LevelGoal = HuntMedal.Author;
-		TargetTime = level.TimeAuthor;
+		Logger.LogWarning($"CommunityCtx: No {Settings.GoalName} on '{level.Name}', hunting {RunSettings.NameOf(LevelGoal)}.");
 	}
 
 	/// <summary>

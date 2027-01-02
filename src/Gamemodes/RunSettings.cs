@@ -85,7 +85,7 @@ public class RunSettings
 	public bool RejectDuplicateLevels { get; set; } = true;
 
 	/// <summary>What a level nobody has the goal on is played for, when the goal is a <see cref="IsRecordMedal" />.</summary>
-	public WithoutRecord WithoutRecord { get; set; } = WithoutRecord.BeatAuthor;
+	public WithoutRecord WithoutRecord { get; set; } = WithoutRecord.NextMedal;
 
 	public HuntMedal Goal { get; set; } = HuntMedal.Author;
 
@@ -257,6 +257,12 @@ public class RunSettings
 	public bool LeavesOutUnrecorded =>
 		WithoutRecord == WithoutRecord.SkipLevel && MayLackRecord && !(RandomPlaylist && Pool == LevelPool.NoRecords);
 
+	/// <summary>
+	///     Whether only levels with the goal are drawn: where the rules say so, and from the pool of beaten medals, as somebody
+	///     has to have driven those.
+	/// </summary>
+	public bool DrawsOnlyWithGoal => LeavesOutUnrecorded || (MayLackRecord && RandomPlaylist && Pool == LevelPool.Beaten);
+
 	/// <summary>Whether any finish takes a level nobody has a record on: it sets the world record the hunt is after.</summary>
 	public bool AnyTimeSetsRecord => WithoutRecord == WithoutRecord.AnyTime && Goal == HuntMedal.WorldRecord && MayLackRecord;
 
@@ -326,7 +332,7 @@ public class RunSettings
 	public string SkipLabel => LabelOf(SkipMedal);
 
 	/// <summary>The record medal every level of the pool has, or null when none is asked for.</summary>
-	private HuntMedal? NeededRecord => LeavesOutUnrecorded ? Goal : null;
+	private HuntMedal? NeededRecord => DrawsOnlyWithGoal ? Goal : null;
 
 	/// <summary>GTR works these out from the records on a level, so a level without records has none of them.</summary>
 	public static bool IsRecordMedal(HuntMedal medal)
@@ -459,7 +465,23 @@ public class RunSettings
 	/// </summary>
 	public RunSettings On(string levelUid, LevelItem drawn)
 	{
-		return HuntsRandomTargets ? WithGoal(RandomGoal(levelUid ?? "", drawn)) : this;
+		if (HuntsRandomTargets)
+		{
+			return WithGoal(RandomGoal(levelUid ?? "", drawn));
+		}
+
+		return drawn == null ? this : Hunting(GoalOn(medal => !IsRecordMedal(medal) || HuntTimeOf(medal, drawn) > 0f));
+	}
+
+	/// <summary>
+	///     The rules on a loaded level: where it lacks the goal, they hunt the next slower medal it has. Any time is the last, which
+	///     every level has.
+	/// </summary>
+	public RunSettings On(LevelScriptableObject level, LevelItem drawn)
+	{
+		RunSettings rules = On(level.UID, drawn);
+
+		return rules.Hunting(rules.GoalOn(medal => rules.HuntTimeOf(medal, level, drawn) > 0d));
 	}
 
 	/// <summary>
@@ -547,6 +569,17 @@ public class RunSettings
 			.ToList();
 
 		return medals[levelUid.Sum(letter => letter) % medals.Count];
+	}
+
+	/// <summary>The goal, or the next medal under it that is <paramref name="there" />.</summary>
+	private HuntMedal GoalOn(Func<HuntMedal, bool> there)
+	{
+		return Ladder.Skip(LadderIndex(Goal)).First(medal => medal == HuntMedal.AnyTime || there(medal));
+	}
+
+	private RunSettings Hunting(HuntMedal goal)
+	{
+		return goal == Goal ? this : WithGoal(goal);
 	}
 
 	/// <summary>Whether any finish on the level sets the world record. Not when GTR could not be asked for its records.</summary>

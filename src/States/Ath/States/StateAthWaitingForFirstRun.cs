@@ -84,21 +84,27 @@ public class StateAthWaitingForFirstRun(AthPlayingController phase) : AthState(p
 	/// </summary>
 	private void WarnWithoutRecord(LevelScriptableObject level, LevelItem drawn, bool resumed)
 	{
-		RunSettings settings = AthController.Ctx.LevelRules;
+		RunSettings rules = AthController.Ctx.LevelRules;
+		HuntMedal? missing = AthController.Ctx.MissingGoal;
 
-		if (resumed || !settings.HuntsRecord || RunSettings.TimeOf(settings.Goal, level, drawn) > 0d)
+		if (resumed)
 		{
 			return;
 		}
 
-		if (settings.HuntTimeOf(settings.Goal, level, drawn) > 0d)
+		if (missing != null)
 		{
-			Logger.LogInfo($"StateAthWaitingForFirstRun: '{level.Name}' has no record, any finish takes it.");
-			FrogNotification.Warn($"No {settings.GoalName} on this level yet - any finish sets it", 5f);
+			FrogNotification.Warn($"No {RunSettings.NameOf(missing.Value)} on this level - your target is {rules.GoalName}", 5f);
 			return;
 		}
 
-		FrogNotification.Warn($"No {settings.GoalName} on this level yet - beat the author time", 5f);
+		if (!rules.HuntsRecord || RunSettings.TimeOf(rules.Goal, level, drawn) > 0d)
+		{
+			return;
+		}
+
+		Logger.LogInfo($"StateAthWaitingForFirstRun: '{level.Name}' has no record, any finish takes it.");
+		FrogNotification.Warn($"No {rules.GoalName} on this level yet - any finish sets it", 5f);
 	}
 
 	/// <summary>

@@ -346,7 +346,7 @@ public class GraphQLService
 
 	private static bool Keeps(RunSettings rules, LevelItem level)
 	{
-		if (rules.LeavesOutUnrecorded && level.TimeOf(rules.Goal) <= 0f)
+		if (rules.DrawsOnlyWithGoal && level.TimeOf(rules.Goal) <= 0f)
 		{
 			return false;
 		}
@@ -419,7 +419,7 @@ public class GraphQLService
 		}
 
 		int pool = rules.DrawPool == LevelPool.Beaten ? RecordsFor(rules.BeatenMedal) : 0;
-		int goal = rules.LeavesOutUnrecorded ? RecordsFor(rules.Goal) : 0;
+		int goal = rules.DrawsOnlyWithGoal ? RecordsFor(rules.Goal) : 0;
 		int unbeaten = rules.DrawPool == LevelPool.Unbeaten ? 1 : 0;
 		int asked = rules.HasRecordRange ? rules.LeastRecords : 0;
 		int least = Math.Max(Math.Max(pool, goal), Math.Max(unbeaten, asked));

@@ -567,8 +567,8 @@ public static class GamemodeRules
 			return "Where nobody has a time yet, any finish sets it and takes the level.";
 		}
 
-		return settings.LeavesOutUnrecorded ?
+		return settings.DrawsOnlyWithGoal ?
 			"Levels where GTR has none are left out." :
-			"Where GTR has none, the author time stands in.";
+			"Where a level has none, the next slower medal counts.";
 	}
 }

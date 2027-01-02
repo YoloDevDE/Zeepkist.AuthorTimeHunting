@@ -55,6 +55,7 @@ public class StateCommunityNextLevel(CommunityController controller) : Community
 			return;
 		}
 
+		_ = Community.RandomLevels.LearnAsync(next.UID);
 		Community.Broadcast.NextLevel(lineup.Upcoming());
 		Controller.TransitionTo(new StateCommunityLoading(Community, next, lineup.NextIndex));
 	}
