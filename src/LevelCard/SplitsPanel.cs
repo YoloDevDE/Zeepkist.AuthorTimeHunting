@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.GameUi;
+using AuthorTimeHunting.Hud;
+using AuthorTimeHunting.QuickEdit;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
@@ -14,13 +17,11 @@ using UnityEngine;
 namespace AuthorTimeHunting.LevelCard;
 
 /// <summary>
-///     The run so far, checkpoint by checkpoint, in the Splits window of the <see cref="LevelCard" />. Which checkpoints
-///     and which numbers it shows, the two Split settings say. A number of this attempt has the one it is measured
-///     against under it in the same cell, small and grey: <see cref="Level.ReferenceSplits" />, not the game's live
-///     reference, which a setting can point at somebody else's run. Its width is measured from the widest thing each
-///     column can hold, so nothing in it ever overlaps.
+///     The attempt so far, checkpoint by checkpoint, in the rows and columns the two Split settings pick. Under each number is
+///     the one it is measured against, from <see cref="Level.ReferenceSplits" />: the game's live reference can be somebody
+///     else's.
 /// </summary>
-public static class SplitsPanel
+public class SplitsPanel : HudBlock
 {
 	/// <summary>How big the column heads and the grey numbers under the others are, against the theme's text.</summary>
 	private const float _smallSize = 0.8f;
@@ -37,17 +38,25 @@ public static class SplitsPanel
 	/// <summary>How much bigger the one checkpoint of the Last mode is.</summary>
 	private const float _lastScale = 1.4f;
 
-	/// <summary>What a time not driven yet reads as, as <see cref="SplitsTable" /> writes it.</summary>
-	private const string _noTime = "-";
-
 	private const string _widestTime = "00:00.000";
 
 	private const string _widestDelta = "+00:00.000";
 
 	private const string _widestSpeed = "9999";
 
+	public SplitsPanel() : base("ATH Splits", "Splits", HudTarget.Splits)
+	{
+	}
+
+	public override bool Enabled => Plugin.Instance.MyConfig.Splits.Value;
+
+	public override HudWindow Window => Plugin.Instance.MyConfig.SplitsWindow;
+
+	/// <summary>It has nothing to tuck away.</summary>
+	protected override LevelCardLayout Layout => LevelCardLayout.Full;
+
 	/// <summary>Wide enough for every column the column mode shows.</summary>
-	public static float Width(ImGui gui)
+	protected override float RowsWidth(ImGui gui)
 	{
 		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns = Columns(Mode());
 		float scale = Plugin.Instance.MyConfig.SplitRows.Value == SplitRowMode.Last ? _lastScale : 1f;
@@ -56,7 +65,7 @@ public static class SplitsPanel
 	}
 
 	/// <summary>The column heads, then the checkpoints the row mode picks, the finish under a rule where it shows.</summary>
-	public static void Draw(ImGui gui, AthCtx ctx)
+	protected override void DrawRows(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		SplitRowMode rows = Plugin.Instance.MyConfig.SplitRows.Value;
 

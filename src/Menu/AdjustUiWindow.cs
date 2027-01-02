@@ -59,7 +59,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>The hunt on the HUD before the HUD Editor took its place, and whether its bar and card showed.</summary>
 	private IHuntRun _hunt;
 
-	private bool _levelCardShown;
+	private bool _elementsShown;
 
 	/// <summary>Whether the window is folded down to one button, so the HUD behind it can be seen.</summary>
 	private bool _minimized;
@@ -199,10 +199,10 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		services.CloseMenus();
 		_hunt = services.RunOverlay.ActiveRun;
 		_runBarShown = services.RunOverlay.Visible;
-		_levelCardShown = services.LevelCard.Visible;
+		_elementsShown = services.HudElements.Visible;
 		_sample = new AdjustUiRun(services.Gamemodes.ForRun().CreateSettings());
 		services.ShowHunt(_sample);
-		services.LevelCard.Visible = true;
+		services.HudElements.Visible = true;
 		_minimized = false;
 		_history = new HudHistory();
 		Visible = true;
@@ -232,7 +232,7 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		_sample = null;
 		services.ShowHunt(_hunt);
 		services.RunOverlay.Visible = _runBarShown;
-		services.LevelCard.Visible = _levelCardShown;
+		services.HudElements.Visible = _elementsShown;
 		_hunt = null;
 		Logger.LogDebug("AdjustUiWindow: Closed.");
 	}

@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Hud;
 using AuthorTimeHunting.Menu;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
+using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -19,7 +22,7 @@ namespace AuthorTimeHunting.LevelCard;
 ///     stands. Each row is the medal's label, its time, a check once beaten and how far your best run is from it, as
 ///     the Labels, Times and Colors settings say; mirrored, the row reads from the right.
 /// </summary>
-public class MedalsCard
+public class MedalsCard : HudBlock
 {
 	/// <summary>The widest difference a medal shows, which Compact leaves out.</summary>
 	private const string _widestDiff = "+00:00.000";
@@ -48,34 +51,41 @@ public class MedalsCard
 
 	private readonly MedalArt _medals;
 
-	public MedalsCard(MedalArt medals)
+	public MedalsCard(MedalArt medals) : base("ATH Medals", "Medals", HudTarget.Medals)
 	{
 		_medals = medals;
 	}
+
+	public override bool Enabled => Plugin.Instance.MyConfig.ShowLevelCardMedals.Value;
+
+	public override HudWindow Window => Plugin.Instance.MyConfig.MedalsWindow;
+
+	protected override LevelCardLayout Layout => Plugin.Instance.MyConfig.MedalsLayout.Value;
 
 	/// <summary>
 	///     How wide the rows are: the label, the time, the check and the difference, as far as they show. Compact
 	///     leaves the difference out while the time shows.
 	/// </summary>
-	public static float Width(ImGui gui, float compact)
+	protected override float RowsWidth(ImGui gui)
 	{
 		float gap = Gap(gui);
 		float time = ShowsTime() ? TimeWidth(gui) + gap : 0f;
 
-		return LabelWidth(gui) + gap + time + CheckWidth(gui) + (gap + DeltaWidth(gui)) * DeltaShare(compact);
+		return LabelWidth(gui) + gap + time + CheckWidth(gui) + (gap + DeltaWidth(gui)) * DeltaShare(Compact);
 	}
 
 	/// <summary>
 	///     The medals the settings pick, by time, fastest first, then your best run: as long as it beats none of them,
 	///     at the bottom; once it does, right above the fastest one it beats, which shows its check.
 	/// </summary>
-	public void Draw(ImGui gui, RunHudView view, Level level, float compact)
+	protected override void DrawRows(ImGui gui, RunHudView view, AthCtx ctx)
 	{
+		Level level = ctx.CurrentLevel;
 		List<(HuntMedal Medal, double Time)> medals =
 			MedalLadder.Listed(level, view, Plugin.Instance.MyConfig.LevelCardMedals.Value);
 		int you = medals.FindIndex(medal => MedalLadder.Beaten(level, medal.Time));
 		List<Action> rows = medals.Select(medal => (Action)(() => DrawMedal(gui, view, level, medal.Medal, medal.Time,
-			compact))).ToList();
+			Compact))).ToList();
 
 		rows.Insert(you < 0 ? medals.Count : you, () => DrawYou(gui, level));
 

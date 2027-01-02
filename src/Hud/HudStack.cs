@@ -6,16 +6,12 @@ using AuthorTimeHunting.UI.Toolkit;
 using Imui.Core;
 using UnityEngine;
 
-namespace AuthorTimeHunting.LevelCard;
+namespace AuthorTimeHunting.Hud;
 
 /// <summary>
-///     Where the Level Card's windows go, each against the edges its place picks. Windows in a corner stand one after
-///     the other away from it; a column down the side goes on past them, a bar along the edge goes on beside them. In
-///     the middle of an edge, a bar lines up side by side and a column one under the other. Windows in the same place
-///     go by their priority, the top one nearest the edge, equal ones in the order they are listed. A window without a priority -
-///     the Hunt Bar - places itself:
-///     it is only counted, always first, centered in the middle of an edge and against the corner anywhere else. A
-///     hidden window, 0 in size, takes no room.
+///     Where the HUD elements go, each against the edges its place picks, those in the same place one after the other by their
+///     priority, equal ones as listed. The Hunt Bar, which has no priority, places itself and is only counted, always first. An
+///     element 0 in size takes no room.
 /// </summary>
 public static class HudStack
 {

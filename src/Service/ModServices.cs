@@ -10,6 +10,7 @@ using AuthorTimeHunting.Entities;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.History;
+using AuthorTimeHunting.Hud;
 using AuthorTimeHunting.Link;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.QuickEdit;
@@ -76,7 +77,7 @@ public class ModServices
 		UiSwitch = new UiSwitch(this);
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
-		LevelCard = new LevelCard.LevelCard(Medals);
+		HudElements = new HudElements(Medals);
 		Results = new ResultsScreen(Medals, false);
 		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
 		Recap = new RecapOverlay(Medals, Sounds);
@@ -104,7 +105,7 @@ public class ModServices
 		ScreenshotTour = new ScreenshotTour(this);
 		HuntDebug = new HuntDebugWindow(this);
 		FrameCost = new FrameCost([
-			QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, LevelCard, CommunityOverlay, DuelBar, AdjustUi, HudSimulate,
+			QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, HudElements, CommunityOverlay, DuelBar, AdjustUi, HudSimulate,
 			AnimationTest,
 			HudToolbar,
 			LevelSummary,
@@ -246,7 +247,8 @@ public class ModServices
 
 	public RunOverlay RunOverlay { get; }
 
-	public LevelCard.LevelCard LevelCard { get; }
+	/// <summary>The Level Card, the Medals and the Splits.</summary>
+	public HudElements HudElements { get; }
 
 	/// <summary>The drawers above in their timers, as ZeepSDK gets them, and what a frame costs.</summary>
 	public FrameCost FrameCost { get; }
@@ -405,7 +407,7 @@ public class ModServices
 	public void FadeInHud()
 	{
 		RunOverlay.FadeIn();
-		LevelCard.FadeIn();
+		HudElements.FadeIn();
 	}
 
 	/// <summary>Puts a hunt on the Hunt Bar, the Level Card, the pause menu and the race timer, or takes it off.</summary>
@@ -414,7 +416,7 @@ public class ModServices
 		RunHudView.Clear();
 
 		RunOverlay.ActiveRun = run;
-		LevelCard.ActiveRun = run;
+		HudElements.ActiveRun = run;
 		PauseMenu.ActiveRun = run;
 		RaceTime.ActiveRun = run;
 	}
