@@ -274,6 +274,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		}
 
 		Logger.LogInfo("StateAthWaitingForFinish: The target is out of reach in overtime, the run is over.");
+		RunMessage.TooLate();
 		phase.RunOut();
 	}
 
@@ -331,6 +332,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		if (TargetGone())
 		{
 			Logger.LogInfo("StateAthWaitingForFinish: The clock ran out past the author time, the run is over.");
+			RunMessage.TooLate();
 			phase.RunOut();
 			return;
 		}
@@ -338,6 +340,7 @@ public class StateAthWaitingForFinish(AthPlayingController phase) : AthState(pha
 		AthController.Ctx.Overtime = true;
 		AthController.Services.Snapshots.Keep(AthController);
 		AthController.Services.Sounds.Overtime();
+		RunMessage.LastChance();
 		Logger.LogInfo("StateAthWaitingForFinish: The clock ran out mid-attempt, overtime.");
 	}
 

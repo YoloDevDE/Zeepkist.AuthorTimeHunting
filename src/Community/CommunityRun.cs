@@ -195,8 +195,10 @@ public class CommunityRun : IHuntRun
 	public AthCtx Ctx { get; private set; }
 
 	public bool IsDriving =>
-		Ctx?.CurrentLevel != null && !Ctx.IsOver && GameStateObserver.IsRacing &&
-		Ctx.CurrentLevel.LevelUid == LevelApi.CurrentLevel?.UID;
+		Ctx?.CurrentLevel != null && !Ctx.IsOver && GameStateObserver.IsRacing && Ctx.CurrentLevel.LevelUid == LoadedUid;
+
+	/// <summary>The level the game has loaded, or null without one.</summary>
+	private static string LoadedUid => LevelApi.CurrentLevel == null ? null : LevelApi.CurrentLevel.UID;
 
 	/// <summary>
 	///     Whether ATH takes a line the player typed instead of the server. Where the host only votes, their skip becomes
@@ -610,7 +612,7 @@ public class CommunityRun : IHuntRun
 		Level level = Ctx.CurrentLevel;
 
 		if (level == null || level.PersonalBestTime >= 0 || message.IsOver || level.TargetTime == message.TargetTime ||
-		    level.LevelUid != LevelApi.CurrentLevel?.UID)
+		    level.LevelUid != LoadedUid)
 		{
 			return;
 		}
@@ -728,6 +730,7 @@ public class CommunityRun : IHuntRun
 			Ctx.Overtime = true;
 			Logger.LogInfo("CommunityRun: Overtime.");
 			_services.Sounds.Overtime();
+			RunMessage.LastChance();
 		}
 
 		if (!message.IsOver || Ctx.IsOver)
@@ -740,6 +743,7 @@ public class CommunityRun : IHuntRun
 		Ctx.CurrentLevel?.Stop();
 		GameHud.Restore();
 		Finish(message);
+		SayWhyOver();
 
 		if (Ctx.Levels.Count == 0)
 		{
@@ -1044,11 +1048,13 @@ public class CommunityRun : IHuntRun
 		_takesOver = false;
 		_services.LevelSummary.Hide();
 
-		if (_services.SoloRun == null)
+		if (_services.SoloRun != null)
 		{
-			_services.ShowHunt(null);
-			GameHud.Restore();
+			return;
 		}
+
+		_services.ShowHunt(null);
+		GameHud.Restore();
 	}
 
 	private LobbyLevelView Lobby(CommunityMessage message)
@@ -1169,7 +1175,7 @@ public class CommunityRun : IHuntRun
 	{
 		Level level = Ctx.CurrentLevel;
 
-		if (message == _noted || level == null || level.LevelUid != LevelApi.CurrentLevel?.UID)
+		if (message == _noted || level == null || level.LevelUid != LoadedUid)
 		{
 			return;
 		}
@@ -1371,7 +1377,7 @@ public class CommunityRun : IHuntRun
 			return;
 		}
 
-		_roundUid = LevelApi.CurrentLevel?.UID;
+		_roundUid = LoadedUid;
 
 		CommunityMessage message = _services.Watch.Message;
 
@@ -1509,6 +1515,17 @@ public class CommunityRun : IHuntRun
 		}
 
 		RunArchive.AnnounceSaved(_services, known);
+	}
+
+	/// <summary>The clock ran out with overtime on, and it did not come: nobody's attempt could take the target any more.</summary>
+	private void SayWhyOver()
+	{
+		if (!_ranOutOfTime || !Ctx.Settings.Overtime || Ctx.Overtime)
+		{
+			return;
+		}
+
+		RunMessage.TooLate();
 	}
 
 	/// <summary>The recap, with the whole lobby as its first page unless the player was alone.</summary>

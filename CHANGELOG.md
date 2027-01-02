@@ -156,6 +156,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Medals window** - medals your hunt does not need no longer have a dark square behind them, and without a time of your own the dashes stand right under the digits.
 - **Level Summary of a lobby** - it shows the hunt's clock now, with the time lost to skips and the time gained beside it, like in singleplayer.
 - **A hunt closes by itself** - once it is over, the Hunt Bar counts down a minute after your recap and then the hunt ends on its own. Your recap stays open. Duels are not affected.
+- **Why overtime comes or not** - overtime only starts while your attempt can still take the target, and the Hunt Bar says so now: Last Chance for the Target, or Too Late for the Target when the hunt is over at once.
 - **Softer overtime** - a low gong and two slow, dark war horns start overtime instead of the air horn.
 - **Heartbeat in overtime** - a heart beats while overtime runs, faster and louder the less is left. It has its own volume in the sound settings.
 - **Silent start lights** - while the last ten seconds beep, the start lights make no sound, so you always know which one you hear.

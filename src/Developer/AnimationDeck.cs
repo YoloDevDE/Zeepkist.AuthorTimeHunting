@@ -567,6 +567,8 @@ public class AnimationDeck
 					RunMessage.LastAttempt();
 				}
 			),
+			new AnimationEntry(AnimationGroup.HuntBar, UiIcon.Fire, "Overtime Starts", RunMessage.LastChance),
+			new AnimationEntry(AnimationGroup.HuntBar, UiIcon.Cross, "No Overtime", RunMessage.TooLate),
 		];
 	}
 

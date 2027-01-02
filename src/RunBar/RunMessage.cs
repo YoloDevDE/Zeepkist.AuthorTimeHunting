@@ -18,6 +18,9 @@ public static class RunMessage
 
 	private const string _halfTime = "HALF TIME";
 
+	/// <summary>Why the hunt ended without overtime, which otherwise looks like a bug.</summary>
+	private const string _tooLate = "TOO LATE FOR THE TARGET";
+
 	/// <summary>How long the drawer takes to slide out, and back in.</summary>
 	private const float _slideSeconds = 0.25f;
 
@@ -71,6 +74,12 @@ public static class RunMessage
 		Show("Final Attempt", Color.Style.Status.Alert);
 	}
 
+	/// <summary>Overtime starts. It is no extra time, only the attempt under way still counts.</summary>
+	public static void LastChance()
+	{
+		Show("Last Chance for the Target", Color.Style.Clock.Overtime);
+	}
+
 	public static void LevelTimeLow()
 	{
 		Show("1 Minute Left", Color.Style.Status.Warning);
@@ -92,16 +101,24 @@ public static class RunMessage
 		Show(TakenText(medal), MedalColours.Of(medal));
 	}
 
-	/// <summary>The recap counts down. The Hunt Bar does that in its drawer, so a message on it makes way.</summary>
+	/// <summary>
+	///     The recap counts down. The Hunt Bar does that in its drawer, so a message on it makes way, unless it says why the
+	///     hunt is over.
+	/// </summary>
 	public static void RecapComing(int seconds)
 	{
-		if (HasBar)
+		if (!HasBar)
 		{
-			Clear();
+			FrogNotification.Info($"Hunt over - your recap comes in {seconds} seconds");
 			return;
 		}
 
-		FrogNotification.Info($"Hunt over - your recap comes in {seconds} seconds");
+		if (_text == _tooLate)
+		{
+			return;
+		}
+
+		Clear();
 	}
 
 	public static void Show(string message, Color32 colour, float seconds = _defaultSeconds)
@@ -155,6 +172,12 @@ public static class RunMessage
 		}
 
 		_left -= Time.unscaledDeltaTime;
+	}
+
+	/// <summary>The clock is out and the attempt can no longer take the target, so there is no overtime.</summary>
+	public static void TooLate()
+	{
+		Show(_tooLate, Color.Style.Status.Alert);
 	}
 
 	/// <summary>The message while one shows, else the standing line. Without either, the last one stays.</summary>
