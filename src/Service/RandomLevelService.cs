@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -44,12 +44,6 @@ public class RandomLevelService
 		_localLevelCache = localLevelCache;
 		_rules = rules;
 	}
-
-	public int CachedCount => CachedLevels.Count;
-
-	public int PlayedCount => PlayedLevels.Count;
-
-	public int FetchedCount => FetchedLevelUids.Count;
 
 	public string LastSource { get; private set; }
 
@@ -245,12 +239,6 @@ public class RandomLevelService
 		PlayedLevels.RemoveAll(level => string.Equals(level.FileUid, levelUid, StringComparison.OrdinalIgnoreCase));
 	}
 
-	/// <summary>Where the level with this uid came from, or null if this pool never handed it out.</summary>
-	public string SourceOf(string levelUid)
-	{
-		return string.IsNullOrEmpty(levelUid) ? null : DrawnFrom.GetValueOrDefault(levelUid);
-	}
-
 	/// <summary>The levels the next draws will hand out, as far as they are fetched already.</summary>
 	public IReadOnlyList<LevelItem> Upcoming(int count)
 	{
@@ -268,6 +256,13 @@ public class RandomLevelService
 		List<LevelItem> levels = await _graphQL.GetLevelsAsync([levelUid]);
 
 		PlaylistLevels = [.. PlaylistLevels, .. levels];
+
+		// None may also mean that GTR was away for a moment, so the next one who asks tries again.
+		if (levels.Count == 0)
+		{
+			_asked.Remove(levelUid);
+		}
+
 		Logger.LogDebug($"RandomLevelService: GTR knows {levels.Count} level with the UID {levelUid}, which no pool handed out.");
 	}
 

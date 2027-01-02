@@ -41,6 +41,13 @@ public class ScreenshotSettings
 		}
 	}
 
+	/// <summary>What a multiplayer hunt and a duel show too, also for a player who has it off.</summary>
+	public void ShowOthersPanels()
+	{
+		Config.ShowTeamPanel.Value = true;
+		Config.ShowDuelProgress.Value = true;
+	}
+
 	public void PutAllBack()
 	{
 		foreach (ConfigEntryBase setting in _kept.Keys)

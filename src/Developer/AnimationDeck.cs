@@ -155,6 +155,7 @@ public class AnimationDeck
 		_services.DuelWait.Preview = null;
 		_services.DuelLobby.Preview = null;
 		_services.DuelRecap.Hide();
+		SampleChat.HideServerMessage();
 		ShowsTeamPanel = false;
 		ShowsDuelProgress = false;
 		Duel.Reset();
@@ -580,6 +581,8 @@ public class AnimationDeck
 		return
 		[
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.People, "Team Panel", () => ShowsTeamPanel = true),
+			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Info, "Server Message", SampleChat.ShowServerMessage),
+			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.PaperPlane, "Chat", SampleChat.WriteChat),
 			Simulation(AnimationGroup.Multiplayer, UiIcon.Thief, "Snipe Countdown", HudSimulation.Snipe),
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Skip, "Vote Skip 1/3", () => CountVote(1)),
 			new AnimationEntry(AnimationGroup.Multiplayer, UiIcon.Skip, "Vote Skip 2/3", () => CountVote(2)), new AnimationEntry(

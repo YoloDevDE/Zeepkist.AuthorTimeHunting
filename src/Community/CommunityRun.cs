@@ -37,9 +37,6 @@ public class CommunityRun : IHuntRun
 	/// <summary>The last seconds of a countdown that beep once a second.</summary>
 	private const int _countdownSeconds = 10;
 
-	/// <summary>How long the note that someone took the level stays, in seconds.</summary>
-	private const float _takenNoteSeconds = 3f;
-
 	private const float _skipNoteSeconds = 4f;
 
 	/// <summary>How close to its end a level's time limit is what ended the level.</summary>

@@ -69,6 +69,7 @@ public class ScreenshotTour(ModServices services)
 		_taken = 0;
 		_settings.Keep();
 		_settings.MakeSolid();
+		_settings.ShowOthersPanels();
 		SteamScreenshots.OnScreenshotReady += OnTaken;
 		Logger.LogInfo("ScreenshotTour: Started.");
 

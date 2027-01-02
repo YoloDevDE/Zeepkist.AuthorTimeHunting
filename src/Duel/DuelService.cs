@@ -831,7 +831,7 @@ public class DuelService : IDisposable
 
 		Logger.LogWarning("DuelService: The opponent's hunt never came, so there is no recap of both.");
 		_compared = true;
-		_services.Recap.ShowPast(HistoryPage.Report(_report));
+		_services.Recap.ShowPast(PastHunt.Report(_report));
 	}
 
 	/// <summary>

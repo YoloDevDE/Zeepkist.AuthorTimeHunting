@@ -24,8 +24,8 @@ public class DuelRecapView
 		_result = result;
 		Standing = standing;
 		WayBack = wayBack;
-		Own = HistoryPage.Report(own);
-		Rival = HistoryPage.Report(rival);
+		Own = PastHunt.Report(own);
+		Rival = PastHunt.Report(rival);
 		Levels = LevelsOf(own)
 			.Concat(LevelsOf(rival))
 			.Select(level => level.Uid)

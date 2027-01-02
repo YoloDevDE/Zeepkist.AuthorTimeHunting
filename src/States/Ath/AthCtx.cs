@@ -411,11 +411,6 @@ public class AthCtx
 		);
 	}
 
-	public TimeSpan GetRemainingTimeWithoutPunishments()
-	{
-		return TimeSpan.FromMilliseconds(GetBudget() - GetTotalLevelPlayDuration().TotalMilliseconds);
-	}
-
 	/// <summary>What a level did to the clock: a broken level's time back, a bonus, a penalty skip's cost.</summary>
 	public double GetTimeChange(Level level)
 	{

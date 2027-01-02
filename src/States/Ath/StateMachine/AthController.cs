@@ -87,9 +87,6 @@ public class AthController : StateMachineBase, IHuntRun
 	public override StateBase InitialState { get; }
 	public override StateBase FinalState { get; }
 
-	public bool IsBetweenAttempts =>
-		Ctx.CurrentLevel != null && CurrentLeafState is StateAthWaitingForNextRun or StateAthAuthorTaken;
-
 	/// <summary>Whether the level's last attempt is being driven. A break would end in a respawn and lose the level.</summary>
 	public bool IsDrivingLastAttempt => CurrentLeafState is StateAthWaitingForFinish && Ctx.OnLastAttempt;
 

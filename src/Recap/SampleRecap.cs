@@ -34,7 +34,7 @@ public static class SampleRecap
 			.SelectMany(tier => SampleTier(tier.ToList(), levels))
 			.ToList();
 
-		return HistoryPage.Report(hunt).WithAwards(awards);
+		return PastHunt.Report(hunt).WithAwards(awards);
 	}
 
 	/// <summary>The same with a few trophies and every card there is picked once.</summary>

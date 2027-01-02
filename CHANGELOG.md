@@ -23,6 +23,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Unfinished Hunt** - the question comes when you open the ATH Menu now, no longer in lobbies or the main menu, which only shows a small notification. Its buttons say End Hunt, Delete Hunt, Decide Later and Resume Hunt, from left to right.
 - **One hunt at a time** - while a hunt is unfinished, Quickstart becomes Resume Hunt and no new hunt starts, multiplayer included. Joining someone else's hunt still works.
 - **Skip button** - it has a new look and shows the time you gain by moving on, like +03:00 in Survival.
+- **Menu background** - the hex pattern behind the ATH Menu is drawn anew, with bolder lines.
 - **Unfinished Hunt window** - a new look: ATH's picture, your hunt so far, the level you left and the rules as tiles with colorful icons.
 - **Start window and tutorial** - the rules of the hunt stand on tiles with colorful icons, and every tutorial page has its own color.
 - **Clearer tutorial** - it starts with your goal in one sentence, with the target, the time and the levels of your hunt, and then explains them page by page. Every page has the same size, so Next stays where it is.
@@ -61,6 +62,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Simulate** - two new buttons show the whole HUD compact, or with everything out that can slide out of the Hunt Bar.
 - **A medal a level does not have** - a hunt for Apex or Expert only gets levels that have it. Where one still lacks your target, the next slower medal counts, and the HUD names it. Your own gamemodes choose under If No WR. A level you put on the playlist yourself gets its medals from GTR while it loads.
 - **HUD stays behind** - it lies under every ATH window and goes away while the pause menu is open.
+- **Shared pictures stay clean** - sharing twice in a row no longer has the frog message on the second picture.
 - **Clicks stay in front** - holding the mouse on a window no longer presses Restart or Stop on the Hunt Bar behind it.
 - **Same rules, same names** - Quick Edit and Create Gamemode call every rule the same and explain it the same way: Level Pool, and Access for a public or private lobby.
 - **Flip the Hunt Bar** - the HUD Editor swaps its sides, like the other windows: the medals with Skip and Broken, or in the vertical one what is over and under the clock.

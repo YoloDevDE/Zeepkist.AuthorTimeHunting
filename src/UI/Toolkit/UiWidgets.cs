@@ -342,59 +342,6 @@ public static class UiWidgets
 		return hovered ? CardState.Hovered : CardState.Idle;
 	}
 
-	/// <summary>
-	///     One gamemode on the Play page, in the same raised block as <see cref="Card" />. The chosen one is filled
-	///     with the accent, keeps its edge lit and wears a check. <paramref name="symbol" /> draws into the square it
-	///     is given, in the color it is given.
-	/// </summary>
-	public static bool ModeCard(
-		ImGui gui,
-		ImRect rect,
-		Action<ImRect, Color32> symbol,
-		string title,
-		string tagline,
-		Color32 accent,
-		bool chosen
-	)
-	{
-		uint id = gui.GetNextControlId();
-		bool focused = UiFocus.Register(id, rect);
-		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
-		float press = UiMotion.Press(id, gui.IsControlActive(id));
-		float lit = chosen ? 1f : hover;
-
-		ImRect drawn = Grow(rect, hover, press);
-
-		gui.Canvas.RectOutline(
-			new ImRect(drawn.X - 2f, drawn.Y - 2f, drawn.W + 4f, drawn.H + 4f),
-			Color32.Lerp(Color.Style.Surface.Outline, accent, lit),
-			1f + 2f * lit,
-			drawn.H * 0.1f
-		);
-
-		if (chosen)
-		{
-			DrawModeCard(
-				gui,
-				drawn,
-				symbol,
-				title,
-				tagline,
-				Shade(accent, hover, press),
-				Color.Style.Surface.White,
-				Color.Style.Surface.White,
-				true
-			);
-
-			return clicked;
-		}
-
-		DrawModeCard(gui, drawn, symbol, title, tagline, Face(hover, press), accent, Color.Style.Text.Strong, false);
-
-		return clicked;
-	}
-
 	/// <summary>The piece of a row that starts <paramref name="distance" /> from its left edge, or from its right one.</summary>
 	public static ImRect Piece(ImRect row, float distance, float width, bool fromRight)
 	{
@@ -650,50 +597,6 @@ public static class UiWidgets
 			words,
 			gui.Style.Layout.TextSize * 1.05f,
 			0f
-		);
-	}
-
-	/// <summary>
-	///     The stripe and band of <see cref="DrawCard" />, the symbol beside the stripe, the name in capitals with the
-	///     tagline under it, and a check in the top right corner of the chosen one.
-	/// </summary>
-	private static void DrawModeCard(
-		ImGui gui,
-		ImRect rect,
-		Action<ImRect, Color32> symbol,
-		string title,
-		string tagline,
-		Color32 back,
-		Color32 accent,
-		Color32 front,
-		bool chosen
-	)
-	{
-		float radius = rect.H * 0.1f;
-		float stripe = Mathf.Max(4f, rect.H * 0.06f);
-		float pad = rect.H * 0.16f;
-		float side = rect.H - pad * 2f;
-		float check = rect.H * 0.2f;
-
-		gui.Canvas.Rect(rect, back, radius);
-		DrawCardEdges(gui, rect, accent, stripe, radius);
-
-		ImRect inner = new(rect.X + stripe + pad, rect.Y + pad, rect.W - stripe - pad * 2f - check, side);
-		ImRect glyph = inner.TakeLeft(side, pad, out ImRect words);
-
-		symbol(glyph, accent);
-		DrawCardWords(gui, words, title, tagline, front, Color32.Lerp(front, back, 0.35f));
-
-		if (!chosen)
-		{
-			return;
-		}
-
-		UiIcons.Draw(
-			gui,
-			new ImRect(rect.Right - pad * 0.6f - check, rect.Top - pad * 0.6f - check, check, check),
-			UiIcon.Check,
-			front
 		);
 	}
 

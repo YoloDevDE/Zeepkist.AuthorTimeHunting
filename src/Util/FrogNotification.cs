@@ -23,6 +23,19 @@ public static class FrogNotification
 		Tinted(message, Color.HudZeepkist.Medal.Gold, duration);
 	}
 
+	/// <summary>Takes the message on the screen away before its time.</summary>
+	public static void Hide()
+	{
+		PlayerManager manager = PlayerManager.Instance;
+
+		if (manager == null || manager.messenger == null)
+		{
+			return;
+		}
+
+		manager.messenger.gameObject.SetActive(false);
+	}
+
 	public static void Info(string message, float duration = 2.5f)
 	{
 		Tinted(message, Color.HudStyle.Text.Default, duration);

@@ -125,7 +125,7 @@ public class HistoryColumns
 	/// <summary>The card of a run: its mode, what it came to, and the rules it ran by.</summary>
 	private static ModeDetail RunDetail(ImGui gui, HistoryRow run)
 	{
-		RunReportView report = HistoryPage.Report(run.Record);
+		RunReportView report = PastHunt.Report(run.Record);
 		RunSettings settings = Plugin.Instance.Services.Gamemodes.ParseCode(run.Record.RuleCode);
 		Texture2D medal = Plugin.Instance.Services.Medals.Of(report.Goal);
 		string levels = run.Levels == "1" ? "1 level" : $"{run.Levels} levels";
@@ -262,7 +262,7 @@ public class HistoryColumns
 			return null;
 		}
 
-		return HistoryPage.Report(run.Record);
+		return PastHunt.Report(run.Record);
 	}
 
 	/// <summary>The filters while they are open, then the runs they show.</summary>
@@ -302,7 +302,7 @@ public class HistoryColumns
 		}
 
 		_refocusShow = true;
-		Plugin.Instance.Services.Recap.ShowPast(HistoryPage.Report(_selected ?? _shown[0].Record));
+		Plugin.Instance.Services.Recap.ShowPast(PastHunt.Report(_selected ?? _shown[0].Record));
 	}
 
 	private void RefocusRun(bool selected)

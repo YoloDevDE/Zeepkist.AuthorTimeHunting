@@ -90,7 +90,7 @@ public static class RunArchive
 			return;
 		}
 
-		services.Recap.ShowPast(HistoryPage.Report(SaveLeftBehind(services, true)));
+		services.Recap.ShowPast(PastHunt.Report(SaveLeftBehind(services, true)));
 	}
 
 	/// <summary>
@@ -156,7 +156,7 @@ public static class RunArchive
 	/// </summary>
 	public static void SaveTimedOut(ModServices services)
 	{
-		services.Recap.Postpone(HistoryPage.Report(SaveLeftBehind(services, false)));
+		services.Recap.Postpone(PastHunt.Report(SaveLeftBehind(services, false)));
 		Logger.LogInfo("RunArchive: The run left behind was in overtime, so it is over and in the history.");
 	}
 

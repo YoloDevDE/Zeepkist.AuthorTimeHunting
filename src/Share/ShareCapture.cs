@@ -42,6 +42,10 @@ public static class ShareCapture
 	public static IEnumerator Take(Func<RectInt> area, string text, Action<bool> done)
 	{
 		yield return null;
+
+		// The note of a picture shared a moment ago would be on this one.
+		FrogNotification.Hide();
+
 		yield return null;
 		yield return new WaitForEndOfFrame();
 

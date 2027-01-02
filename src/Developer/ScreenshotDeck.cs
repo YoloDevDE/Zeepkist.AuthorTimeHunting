@@ -118,7 +118,7 @@ public class ScreenshotDeck(ModServices services)
 			PlayShot("Play Custom", play => play.OpenKind(PlayKind.Custom)),
 			.. _setupTabs.SelectMany(tab => Scrolled(SetupOf(tab, _singleplayer), tab == SetupTab.Save ? 3 : 2)),
 			.. Scrolled(SetupOf(SetupTab.Lobby, _multiplayer), 2), PlayShot("Save Prompt", play => play.OpenSavePrompt()),
-			Page("History", () => services.Menu.Show(AthMenuPage.History, true)), .. PastHunt(),
+			Page("History", () => services.Menu.Show(AthMenuPage.History, true)), .. LastHunt(),
 			.. Scrolled(Page("Trophies", () => services.Menu.Show(AthMenuPage.Trophies, true)), 4),
 			.. Scrolled(SettingsOf(SettingsTab.General), 3), .. Scrolled(SettingsOf(SettingsTab.Sound), 3),
 			SettingsOf(SettingsTab.Hotkeys),
@@ -255,7 +255,7 @@ public class ScreenshotDeck(ModServices services)
 	}
 
 	/// <summary>The details of a hunt in the History, if there is one.</summary>
-	private IEnumerable<ScreenshotShot> PastHunt()
+	private IEnumerable<ScreenshotShot> LastHunt()
 	{
 		RunRecord hunt = SampleRecap.Hunt();
 
@@ -264,7 +264,7 @@ public class ScreenshotDeck(ModServices services)
 			return [];
 		}
 
-		return Scrolled(Page("History Hunt", () => services.Menu.ShowRecap(HistoryPage.Report(hunt))), 2);
+		return Scrolled(Page("History Hunt", () => services.Menu.ShowRecap(PastHunt.Report(hunt))), 2);
 	}
 
 	private ScreenshotShot PlayShot(string name, Action<PlayPage> show)
