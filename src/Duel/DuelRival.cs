@@ -115,11 +115,13 @@ public class DuelRival(ulong steamId, string name, Color32 color)
 			return Drop();
 		}
 
-		if (_line.Connected && !IsReached)
+		if (!_line.Connected || IsReached)
 		{
-			IsReached = true;
-			Send(_opening);
+			return null;
 		}
+
+		IsReached = true;
+		Send(_opening);
 
 		return null;
 	}

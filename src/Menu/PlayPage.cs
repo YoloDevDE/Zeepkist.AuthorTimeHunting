@@ -1951,20 +1951,20 @@ public class PlayPage
 	{
 		string blocker = Blocker(setup);
 
-		if (blocker != null)
+		if (blocker == null)
 		{
-			UiWidgets.Card(gui, start, UiIcon.Play, "Start Hunt", blocker, Color.Style.Action.Resume, false);
-
-			return false;
+			return UiHold.Button(
+				gui,
+				start,
+				"Hold Start Hunt to start it",
+				UiHold.StartSeconds,
+				() => UiWidgets.PrimaryCard(gui, start, UiIcon.Play, "Start Hunt", StartCaption(setup), Color.Style.Action.Resume)
+			);
 		}
 
-		return UiHold.Button(
-			gui,
-			start,
-			"Hold Start Hunt to start it",
-			UiHold.StartSeconds,
-			() => UiWidgets.PrimaryCard(gui, start, UiIcon.Play, "Start Hunt", StartCaption(setup), Color.Style.Action.Resume)
-		);
+		UiWidgets.Card(gui, start, UiIcon.Play, "Start Hunt", blocker, Color.Style.Action.Resume, false);
+
+		return false;
 	}
 
 	/// <summary>How many players each team takes, and what a place on a level scores.</summary>
@@ -3727,11 +3727,14 @@ public class PlayPage
 	/// <summary>The gamemode's rules as they were changed since the page opened, at first its <paramref name="standard" />.</summary>
 	private RunSettings QuickRules(string key, RunSettings standard)
 	{
-		if (!_quickRules.TryGetValue(key, out RunSettings rules))
+		if (_quickRules.TryGetValue(key, out RunSettings known))
 		{
-			rules = standard.Copy();
-			_quickRules[key] = rules;
+			return known;
 		}
+
+		RunSettings rules = standard.Copy();
+
+		_quickRules[key] = rules;
 
 		return rules;
 	}

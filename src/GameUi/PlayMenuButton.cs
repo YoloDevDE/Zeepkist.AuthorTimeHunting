@@ -284,7 +284,7 @@ public class PlayMenuButton
 
 			Replace(image, icon == null ? thumbnail : null);
 
-			icon = icon ?? image;
+			icon = icon == null ? image : icon;
 		}
 
 		if (icon == null)

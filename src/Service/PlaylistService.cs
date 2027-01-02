@@ -505,11 +505,13 @@ public class PlaylistService
 			);
 			await Task.Delay(retryWait.Value + _retryMargin);
 
-			if (_serverMatches == true)
+			if (_serverMatches != true)
 			{
-				Logger.LogDebug($"PlaylistService: Attempt {attempt} landed late, the server has the playlist.");
-				return;
+				continue;
 			}
+
+			Logger.LogDebug($"PlaylistService: Attempt {attempt} landed late, the server has the playlist.");
+			return;
 		}
 
 		throw new InvalidOperationException($"The server did not take the playlist in {_maxPushAttempts} attempts.");

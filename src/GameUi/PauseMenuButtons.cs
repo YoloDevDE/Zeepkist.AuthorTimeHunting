@@ -552,7 +552,14 @@ public class PauseMenuButtons
 			return;
 		}
 
-		menu.GetComponentInChildren<GenericNavigator>()?.SetCancelButton(menu.ContinueButton);
+		GenericNavigator navigator = menu.GetComponentInChildren<GenericNavigator>();
+
+		if (navigator == null)
+		{
+			return;
+		}
+
+		navigator.SetCancelButton(menu.ContinueButton);
 	}
 
 	/// <summary>Each of the hunt's buttons only clickable when its action makes sense right now.</summary>

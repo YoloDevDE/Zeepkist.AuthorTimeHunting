@@ -538,13 +538,14 @@ public class GraphQLService
 
 		GraphQLResponse<JObject> response = await _graphQLClient.SendQueryAsync<JObject>(query).ConfigureAwait(false);
 
-		if (response.Errors != null && response.Errors.Any())
+		if (response.Errors == null || !response.Errors.Any())
 		{
-			Logger.LogError($"GraphQL own records failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
-			return [];
+			return [.. response.Data.SelectTokens("levels.nodes[*].id").Select(id => id.Value<int>())];
 		}
 
-		return [.. response.Data.SelectTokens("levels.nodes[*].id").Select(id => id.Value<int>())];
+		Logger.LogError($"GraphQL own records failed: {string.Join(", ", response.Errors.Select(e => e.Message))}");
+
+		return [];
 	}
 
 	private async Task<List<LevelItem>> GetRandomLevelsAsync(string bounds)

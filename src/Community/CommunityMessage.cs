@@ -492,6 +492,18 @@ public class CommunityMessage
 		return LevelChatMark + Shown();
 	}
 
+	/// <summary>One more column, or none without a value.</summary>
+	private static void AddCell(List<string> headings, List<string> values, string heading, string value)
+	{
+		if (value == null)
+		{
+			return;
+		}
+
+		headings.Add(heading);
+		values.Add(value);
+	}
+
 	/// <summary>"7656119...:3 7656119...:1": each player's Steam id and medals or points.</summary>
 	private static string CountsPart(Dictionary<ulong, int> counts)
 	{
@@ -1010,43 +1022,12 @@ public class CommunityMessage
 		List<string> headings = [taken, "Level"];
 		List<string> values = [Strong(TeamScore), Strong(LevelNumber)];
 
-		if (HasSkipMedal)
-		{
-			headings.Add(Plural(SkipMedal));
-			values.Add(Strong(Golds));
-		}
-
-		if (HasFreeSkips)
-		{
-			headings.Add("Skips");
-			values.Add(Strong(FreeSkips));
-		}
-
-		string skip = SkipShown();
-
-		if (skip != null)
-		{
-			headings.Add("Skip now");
-			values.Add(skip);
-		}
-
-		if (QuotaNeed > 0)
-		{
-			headings.Add("Have it");
-			values.Add($"{Strong(LevelMedalists.Count)}/{QuotaNeed}");
-		}
-
-		if (Snipe != null)
-		{
-			headings.Add("Snipe");
-			values.Add(StrongTime(_alert, Snipe.Value));
-		}
-
-		if (NextLevel != null)
-		{
-			headings.Add("Next level");
-			values.Add(StrongTime(_text, NextLevel.Value));
-		}
+		AddCell(headings, values, Plural(SkipMedal), HasSkipMedal ? Strong(Golds) : null);
+		AddCell(headings, values, "Skips", HasFreeSkips ? Strong(FreeSkips) : null);
+		AddCell(headings, values, "Skip now", SkipShown());
+		AddCell(headings, values, "Have it", QuotaNeed > 0 ? $"{Strong(LevelMedalists.Count)}/{QuotaNeed}" : null);
+		AddCell(headings, values, "Snipe", Snipe == null ? null : StrongTime(_alert, Snipe.Value));
+		AddCell(headings, values, "Next level", NextLevel == null ? null : StrongTime(_text, NextLevel.Value));
 
 		return ChatTable.Grid(headings, values);
 	}

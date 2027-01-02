@@ -122,11 +122,13 @@ public class PlaylistPicker
 
 		PickTab open = _tabBar.Bar(gui, _tabs, _tab, TabName, _ => false);
 
-		if (open != _tab)
+		if (open == _tab)
 		{
-			_tab = open;
-			_rows.ToTop();
+			return done;
 		}
+
+		_tab = open;
+		_rows.ToTop();
 
 		return done;
 	}

@@ -79,14 +79,15 @@ public class StateMasterWaitingForRace : MasterState
 
 	private static bool IsHudReady()
 	{
-		if (PlayerManager.Instance == null || PlayerManager.Instance.currentMaster == null ||
-		    PlayerManager.Instance.currentMaster.OnlineGameplayUI == null)
+		if (PlayerManager.Instance != null && PlayerManager.Instance.currentMaster != null &&
+		    PlayerManager.Instance.currentMaster.OnlineGameplayUI != null)
 		{
-			FrogNotification.Warn("Online HUD not ready yet, try again in a moment");
-			return false;
+			return true;
 		}
 
-		return true;
+		FrogNotification.Warn("Online HUD not ready yet, try again in a moment");
+
+		return false;
 	}
 
 	/// <summary>

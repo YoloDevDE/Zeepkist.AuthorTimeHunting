@@ -630,13 +630,14 @@ public class AthCtx
 
 		OnlineZeeplevel entry = ZeepkistNetwork.CurrentLobby?.Playlist?.FirstOrDefault(listed => listed.UID == level.UID);
 
-		if (entry == null)
+		if (entry != null)
 		{
-			Logger.LogWarning($"AthCtx: '{level.Name}' has no workshop id, a resume cannot bring it back.");
-			return 0;
+			return entry.WorkshopID;
 		}
 
-		return entry.WorkshopID;
+		Logger.LogWarning($"AthCtx: '{level.Name}' has no workshop id, a resume cannot bring it back.");
+
+		return 0;
 	}
 
 	private string ClockText()
@@ -752,18 +753,18 @@ public class AthCtx
 			return null;
 		}
 
-		if (resumed.LevelUid != levelUid)
+		if (resumed.LevelUid == levelUid)
 		{
-			Logger.LogWarning(
-				$"AthCtx: The run was left on '{resumed.Name}' (UID {resumed.LevelUid}, workshop " +
-				$"{resumed.WorkshopId}), but UID {levelUid} loaded. It stays in the run as broken."
-			);
-			resumed.WriteOff("The level did not load again");
-			Levels.Add(resumed);
-
-			return null;
+			return resumed;
 		}
 
-		return resumed;
+		Logger.LogWarning(
+			$"AthCtx: The run was left on '{resumed.Name}' (UID {resumed.LevelUid}, workshop " +
+			$"{resumed.WorkshopId}), but UID {levelUid} loaded. It stays in the run as broken."
+		);
+		resumed.WriteOff("The level did not load again");
+		Levels.Add(resumed);
+
+		return null;
 	}
 }

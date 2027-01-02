@@ -802,11 +802,14 @@ public class CommunityCtx
 
 	private CommunityTeam TeamAt(int number)
 	{
-		if (!_teams.TryGetValue(number, out CommunityTeam team))
+		if (_teams.TryGetValue(number, out CommunityTeam known))
 		{
-			team = new CommunityTeam(number);
-			_teams[number] = team;
+			return known;
 		}
+
+		CommunityTeam team = new(number);
+
+		_teams[number] = team;
 
 		return team;
 	}

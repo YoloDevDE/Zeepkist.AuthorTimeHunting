@@ -160,7 +160,10 @@ public class HealthService : IDisposable
 			return;
 		}
 
-		await PingZeepkistAsync(NetworkClientManager.Instance?.ServerSettings?.IP);
+		NetworkClientManager manager = NetworkClientManager.Instance;
+		bool known = manager != null && manager.ServerSettings != null;
+
+		await PingZeepkistAsync(known ? manager.ServerSettings.IP : null);
 	}
 
 	private void GtrUp(HttpResponseMessage response, long latencyMs)

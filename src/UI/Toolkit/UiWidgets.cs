@@ -117,24 +117,14 @@ public static class UiWidgets
 	/// </summary>
 	public static bool Card(ImGui gui, ImRect rect, UiIcon icon, string title, string caption, Color32 accent, bool enabled)
 	{
-		if (!enabled)
+		if (enabled)
 		{
-			DrawCard(
-				gui,
-				rect,
-				icon,
-				title,
-				caption,
-				Color.Style.Surface.Track,
-				Color.Style.Text.Muted,
-				Color.Style.Text.Muted,
-				0f
-			);
-
-			return false;
+			return CardButton(gui, rect, icon, title, caption, accent, false);
 		}
 
-		return CardButton(gui, rect, icon, title, caption, accent, false);
+		DrawCard(gui, rect, icon, title, caption, Color.Style.Surface.Track, Color.Style.Text.Muted, Color.Style.Text.Muted, 0f);
+
+		return false;
 	}
 
 	/// <summary>One of <paramref name="count" /> cards side by side, a <see cref="UiMetrics.Gap" /> apart.</summary>

@@ -52,13 +52,14 @@ public class LocalLevelCacheService
 
 		List<LevelItem> available = CachedLevelItems.Where(l => !excluded.Contains(l.FileUid)).ToList();
 
-		if (available.Count == 0)
+		if (available.Count > 0)
 		{
-			Logger.LogWarning("LocalLevelCacheService: All levels have been played. Playlist exhausted.");
-			return new List<LevelItem>();
+			return available.OrderBy(_ => Random.value).Take(count).ToList();
 		}
 
-		return available.OrderBy(_ => Random.value).Take(count).ToList();
+		Logger.LogWarning("LocalLevelCacheService: All levels have been played. Playlist exhausted.");
+
+		return [];
 	}
 
 	private static void TryNotifySuccess(string message)

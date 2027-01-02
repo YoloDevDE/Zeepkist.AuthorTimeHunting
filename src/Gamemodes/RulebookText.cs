@@ -207,14 +207,14 @@ public static class RulebookText
 			return $"Your goal: get as many **{medals}** as you can in **{Timer(settings.DurationMs)}** {levels}.";
 		}
 
-		if (!settings.RandomPlaylist)
+		if (settings.RandomPlaylist)
 		{
-			string target = settings.HuntsRandomTargets ? "target" : Keyword(settings.Goal);
-
-			return $"Your goal: get the **{target}** on every level {levels}. There is **no clock**.";
+			return $"Your goal: get as many **{medals}** as you like {levels}. There is **no clock**.";
 		}
 
-		return $"Your goal: get as many **{medals}** as you like {levels}. There is **no clock**.";
+		string target = settings.HuntsRandomTargets ? "target" : Keyword(settings.Goal);
+
+		return $"Your goal: get the **{target}** on every level {levels}. There is **no clock**.";
 	}
 
 	public static string GoodCard(RunSettings settings)

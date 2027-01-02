@@ -10,7 +10,15 @@ public static class Logger
 	private static ManualLogSource _logSource;
 
 	/// <summary>Info until the settings are read.</summary>
-	private static AthLogLevel Level => Plugin.Instance?.MyConfig?.LogLevel.Value ?? AthLogLevel.Info;
+	private static AthLogLevel Level
+	{
+		get
+		{
+			Plugin plugin = Plugin.Instance;
+
+			return plugin == null || plugin.MyConfig == null ? AthLogLevel.Info : plugin.MyConfig.LogLevel.Value;
+		}
+	}
 
 	public static void Initialize(ManualLogSource logSource)
 	{

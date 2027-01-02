@@ -155,7 +155,10 @@ public class StayButton
 		_copy = Object.Instantiate(slot.gameObject, slot.parent);
 		_copy.name = _label;
 		_copy.transform.SetSiblingIndex(slot.GetSiblingIndex());
-		_hint = slot.parent.Find(_hintName)?.gameObject;
+
+		Transform hint = slot.parent.Find(_hintName);
+
+		_hint = hint == null ? null : hint.gameObject;
 
 		MoveLeft((RectTransform)_copy.transform, (RectTransform)slot, (RectTransform)Slot(quit.transform));
 

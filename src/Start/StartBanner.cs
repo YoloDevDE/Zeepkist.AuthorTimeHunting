@@ -286,13 +286,8 @@ public class StartBanner
 		GameObject copy = Object.Instantiate(ui.RoundOverText.gameObject, ui.EndRoundBuffer.transform.parent, true);
 		copy.name = nameof(StartBanner);
 
-		foreach (MonoBehaviour behaviour in copy.GetComponents<MonoBehaviour>())
+		foreach (MonoBehaviour behaviour in copy.GetComponents<MonoBehaviour>().Except(copy.GetComponents<TMP_Text>()))
 		{
-			if (behaviour is TMP_Text)
-			{
-				continue;
-			}
-
 			Object.Destroy(behaviour);
 		}
 

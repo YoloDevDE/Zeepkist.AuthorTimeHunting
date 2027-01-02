@@ -96,7 +96,9 @@ public class PauseMenuLinks
 			return null;
 		}
 
-		return rows.SelectMany(row => row).FirstOrDefault(button => !button.disabled) ?? rows[0][0];
+		GenericButton clickable = rows.SelectMany(row => row).FirstOrDefault(button => !button.disabled);
+
+		return clickable == null ? rows[0][0] : clickable;
 	}
 
 	private static void LinkRow(List<List<GenericButton>> rows, int index)

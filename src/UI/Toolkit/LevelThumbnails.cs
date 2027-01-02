@@ -109,13 +109,14 @@ public static class LevelThumbnails
 
 		LevelScriptableObject level = AdventureLevels.Find(levelUid);
 
-		if (level == null || level.Thumbsprite == null)
+		if (level != null && level.Thumbsprite != null)
 		{
-			_notAdventure.Add(levelUid);
-			return null;
+			return CutOut(level.Thumbsprite);
 		}
 
-		return CutOut(level.Thumbsprite);
+		_notAdventure.Add(levelUid);
+
+		return null;
 	}
 
 	/// <summary>

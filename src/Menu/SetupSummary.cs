@@ -144,12 +144,13 @@ public class SetupSummary
 			return 0f;
 		}
 
-		if (last.Value != rule.Value)
+		if (last.Value == rule.Value)
 		{
-			_seen[rule.Label] = (rule.Value, Time.unscaledTime);
-			return 1f;
+			return 1f - Mathf.Clamp01((Time.unscaledTime - last.ChangedAt) / _hopSeconds);
 		}
 
-		return 1f - Mathf.Clamp01((Time.unscaledTime - last.ChangedAt) / _hopSeconds);
+		_seen[rule.Label] = (rule.Value, Time.unscaledTime);
+
+		return 1f;
 	}
 }

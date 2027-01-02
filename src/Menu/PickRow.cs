@@ -33,12 +33,14 @@ public static class PickRow
 		UiText.Draw(gui, name, color, title, UiText.Fit(gui, name, text, title.W), 0f);
 		UiText.Draw(gui, note, Color.Style.Text.Muted, right, UiText.Fit(gui, note, text, right.W), 1f);
 
-		if (picked)
+		if (!picked)
 		{
-			float side = mark.W;
-
-			UiIcons.Draw(gui, new ImRect(mark.X, mark.Center.y - side * 0.5f, side, side), UiIcon.Check, Color.Style.Status.Good);
+			return clicked;
 		}
+
+		float side = mark.W;
+
+		UiIcons.Draw(gui, new ImRect(mark.X, mark.Center.y - side * 0.5f, side, side), UiIcon.Check, Color.Style.Status.Good);
 
 		return clicked;
 	}

@@ -219,7 +219,7 @@ public class GameStateObserver
 
 			ReadyToReset player = master.PlayersReady[0];
 
-			return player?.ticker == null ? -1d : player.ticker.GetTicker();
+			return player == null || player.ticker == null ? -1d : player.ticker.GetTicker();
 		}
 	}
 
@@ -234,14 +234,7 @@ public class GameStateObserver
 	{
 		get
 		{
-			GameMaster master = Master;
-
-			if (master == null || master.PlayersReady == null || master.PlayersReady.Count == 0)
-			{
-				return 0f;
-			}
-
-			DamageCharacterScript driver = master.PlayersReady[0]?.character;
+			DamageCharacterScript driver = Driver;
 
 			if (driver == null)
 			{
@@ -281,14 +274,7 @@ public class GameStateObserver
 	{
 		get
 		{
-			GameMaster master = Master;
-
-			if (master == null || master.PlayersReady == null || master.PlayersReady.Count == 0)
-			{
-				return -1;
-			}
-
-			New_ControlCar car = master.PlayersReady[0]?.character?.cc;
+			New_ControlCar car = Car;
 
 			return car == null ? -1 : car.GetWheels().Count(wheel => wheel != null && wheel.enabled);
 		}
@@ -302,14 +288,7 @@ public class GameStateObserver
 	{
 		get
 		{
-			GameMaster master = Master;
-
-			if (master == null || master.PlayersReady == null || master.PlayersReady.Count == 0)
-			{
-				return null;
-			}
-
-			New_ControlCar car = master.PlayersReady[0]?.character?.cc;
+			New_ControlCar car = Car;
 
 			if (car == null || car.GetRB() == null || car.GetDead())
 			{
@@ -335,6 +314,35 @@ public class GameStateObserver
 				steerDirection,
 				catMeters
 			);
+		}
+	}
+
+	/// <summary>The player's driver, or null while there is none.</summary>
+	private static DamageCharacterScript Driver
+	{
+		get
+		{
+			GameMaster master = Master;
+
+			if (master == null || master.PlayersReady == null || master.PlayersReady.Count == 0)
+			{
+				return null;
+			}
+
+			ReadyToReset player = master.PlayersReady[0];
+
+			return player == null ? null : player.character;
+		}
+	}
+
+	/// <summary>The player's zeepkist, or null while there is none.</summary>
+	private static New_ControlCar Car
+	{
+		get
+		{
+			DamageCharacterScript driver = Driver;
+
+			return driver == null ? null : driver.cc;
 		}
 	}
 

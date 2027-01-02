@@ -57,7 +57,14 @@ public static class GameSurfaces
 			return _names[4];
 		}
 
-		int output = wheel.GetCurrentSurface()?.physics?.logicOutput ?? -1;
+		MaterialHolder surface = wheel.GetCurrentSurface();
+
+		if (surface == null || surface.physics == null)
+		{
+			return null;
+		}
+
+		int output = surface.physics.logicOutput;
 
 		return output >= 0 && output < _names.Length ? _names[output] : null;
 	}

@@ -162,18 +162,20 @@ public class AthMenu : IZeepGUIDrawer
 			bool wasVisible = field;
 			field = value;
 
-			if (value && !wasVisible)
+			if (!value || wasVisible)
 			{
-				_page = AthMenuPage.Root;
-				_entered = false;
-				_picked = false;
-				_play.Reset();
-				_opening.Restart();
-				UiFocus.Reset();
-				Plugin.Instance.Services.LevelSummary.Hide();
-				Plugin.Instance.Services.Health.Refresh();
-				Plugin.Instance.Services.ResumePrompt.Offer();
+				return;
 			}
+
+			_page = AthMenuPage.Root;
+			_entered = false;
+			_picked = false;
+			_play.Reset();
+			_opening.Restart();
+			UiFocus.Reset();
+			Plugin.Instance.Services.LevelSummary.Hide();
+			Plugin.Instance.Services.Health.Refresh();
+			Plugin.Instance.Services.ResumePrompt.Offer();
 		}
 	}
 

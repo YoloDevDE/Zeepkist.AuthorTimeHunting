@@ -40,18 +40,18 @@ public static class PlaylistLibrary
 			"Playlists"
 		);
 
-		if (!Directory.Exists(folder))
+		if (Directory.Exists(folder))
 		{
-			Logger.LogWarning($"PlaylistLibrary: There is no playlist folder at {folder}.");
-
-			return [];
+			return Directory.GetFiles(folder, "*.zeeplist", SearchOption.TopDirectoryOnly)
+				.Select(Read)
+				.Where(playlist => playlist != null && playlist.levels.Count > 0)
+				.OrderBy(playlist => playlist.name, StringComparer.OrdinalIgnoreCase)
+				.ToList();
 		}
 
-		return Directory.GetFiles(folder, "*.zeeplist", SearchOption.TopDirectoryOnly)
-			.Select(Read)
-			.Where(playlist => playlist != null && playlist.levels.Count > 0)
-			.OrderBy(playlist => playlist.name, StringComparer.OrdinalIgnoreCase)
-			.ToList();
+		Logger.LogWarning($"PlaylistLibrary: There is no playlist folder at {folder}.");
+
+		return [];
 	}
 
 	/// <summary>
