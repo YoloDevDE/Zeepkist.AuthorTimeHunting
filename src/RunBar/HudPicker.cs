@@ -116,7 +116,7 @@ public static class HudPicker
 	{
 		foreach ((HudLayout layout, HudVertical vertical, HudHorizontal horizontal) in _places)
 		{
-			if (!Shape(area, layout, vertical, horizontal).Contains(gui.Input.MousePosition))
+			if (!UiPointer.IsOn(gui, Shape(area, layout, vertical, horizontal)))
 			{
 				continue;
 			}
@@ -178,7 +178,7 @@ public static class HudPicker
 		bool picked = Picked(window, layout, vertical, horizontal);
 		float radius = Mathf.Min(shape.W, shape.H) * 0.35f;
 
-		bool pointed = shape.Contains(gui.Input.MousePosition);
+		bool pointed = UiPointer.IsOn(gui, shape);
 		bool stepped = window.Priority != null && pointed && Input.GetMouseButtonDown(1);
 
 		gui.Canvas.Rect(Grown(shape), Color.Style.Surface.Outline, radius);
@@ -264,7 +264,7 @@ public static class HudPicker
 
 	private static void RunIfPointed(ImGui gui, ImRect row, Action pointed)
 	{
-		if (!row.Contains(gui.Input.MousePosition))
+		if (!UiPointer.IsOn(gui, row))
 		{
 			return;
 		}

@@ -1,15 +1,16 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Developer;
+using AuthorTimeHunting.Hud;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
+using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
 using UnityEngine;
-using ZeepSDK.UI;
-using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.GameUi;
 
@@ -17,7 +18,7 @@ namespace AuthorTimeHunting.GameUi;
 ///     The finish in the middle of the screen, written straight over the race: the medal with its title, under them the times in
 ///     one column with the gaps behind them and a check on every medal reached. The titles and times all start on one line.
 /// </summary>
-public class FinishPanel(ModServices services) : IZeepGUIDrawer
+public class FinishPanel(ModServices services) : HudElement("ATH Finish Panel", HudTarget.FinishPanel)
 {
 	private const string _you = "YOU";
 
@@ -90,36 +91,106 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 	/// <summary>A made-up finish to look at, or null for the one on the track.</summary>
 	public FinishView Preview { get; set; }
 
-	public void OnZeepGUI(ImGui gui)
+	public override UiFadeIn OwnFade => _fade;
+
+	public override HudWindow Window => Plugin.Instance.MyConfig.FinishPanelWindow;
+
+	protected override float BaseScale => 1f;
+
+	/// <summary>The finish to show: a made-up one, the one on the track, or an example while the HUD Editor sets the panel up.</summary>
+	private FinishView View
 	{
-		FinishView view = Preview ?? services.RaceTime.Finish;
-
-		if (view == null)
+		get
 		{
-			_fade.Restart();
+			if (services.HudPanel.Edits(HudTarget.FinishPanel))
+			{
+				return SampleFinish.Author();
+			}
+
+			return Preview ?? services.RaceTime.Finish;
+		}
+	}
+
+	/// <summary>In the middle of the top, and under the Hunt Bar where that hangs there.</summary>
+	public override ImRect? Dock(ImGui gui, Vector2 size)
+	{
+		ImRect screen = gui.Canvas.SafeScreenRect;
+		float x = screen.Center.x - size.x * 0.5f + Window.OffsetX.Value;
+		float y = screen.Top - TopGap(gui, screen) - size.y - Window.OffsetY.Value;
+
+		return HudStack.OnScreen(gui, new ImRect(x, y, size.x, size.y));
+	}
+
+	/// <summary>The next finish fades in. One only covered for a moment is back at once.</summary>
+	public override void Rest()
+	{
+		if (View != null)
+		{
 			return;
 		}
 
-		if (Preview == null && IsCovered())
+		_fade.Restart();
+	}
+
+	public override bool Shows(RunHudView view)
+	{
+		if (!Plugin.Instance.MyConfig.ShowFinishPanel.Value || View == null)
 		{
-			return;
+			return false;
 		}
 
-		UiTheme.Read(gui);
-		_fade.Begin(gui);
+		return View != services.RaceTime.Finish || !IsCovered();
+	}
 
-		try
+	/// <summary>Without the Warning Frame: by default it has no back that one could go around.</summary>
+	protected override void DrawBack(ImGui gui, ImRect rect, RunHudView view)
+	{
+		float radius = RunBarBand.Radius(gui);
+
+		gui.Canvas.Rect(rect, UiWindow.Back(gui, Opacity), radius);
+		QuickEditFrame.Draw(gui, rect, radius, HudTarget.FinishPanel);
+	}
+
+	protected override void DrawContent(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
+	{
+		FinishView finish = View;
+		float row = gui.GetRowHeight();
+		List<FinishRow> rows = Shown(finish);
+		UiColumn body = new(rect.WithPadding(row * _padRows), row);
+
+		DrawHeadline(gui, body.Row(_headlineRows), finish);
+
+		if (finish.Line != null)
 		{
-			Draw(gui, view);
+			Write(gui, finish.Line, Color.HudStyle.Text.Default, body.Row(_lineRows), row * _lineSize, 0f);
 		}
-		catch (Exception e)
+
+		DrawSeparator(gui, body.Row(_partGapRows));
+
+		foreach (FinishRow time in rows)
 		{
-			Logger.LogError($"FinishPanel: Draw failed: {e.Message}\n{e.StackTrace}");
+			DrawTime(gui, body.Row(_timeRows), rows, time);
 		}
-		finally
-		{
-			_fade.End(gui);
-		}
+	}
+
+	/// <summary>It has nothing to click, so a click on it still reaches the game.</summary>
+	protected override void DrawOnScreen(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
+	{
+		DrawBack(gui, rect, view);
+		DrawContent(gui, rect, view, ctx);
+	}
+
+	protected override Vector2 Size(ImGui gui, RunHudView view, AthCtx ctx)
+	{
+		FinishView finish = View;
+		float row = gui.GetRowHeight();
+		float pad = row * _padRows;
+		List<FinishRow> rows = Shown(finish);
+		float words = Mathf.Max(HeadlineWidth(gui, finish), LineWidth(gui, finish), TimesWidth(gui, rows));
+		float line = finish.Line == null ? 0f : _lineRows;
+		float times = _partGapRows + _timeRows * rows.Count;
+
+		return new Vector2(Mathf.Max(row * _widthRows, words + pad * 2f), pad * 2f + row * (_headlineRows + line + times));
 	}
 
 	/// <summary>The attempt and the limit, red after the level's last one, as on the Start Banner.</summary>
@@ -296,35 +367,6 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 	{
 		UiText.Digits(gui, text, _shadow, Shadow(gui, rect), size, right);
 		UiText.Digits(gui, text, color, rect, size, right);
-	}
-
-	private void Draw(ImGui gui, FinishView view)
-	{
-		float row = gui.GetRowHeight();
-		float pad = row * _padRows;
-		ImRect screen = gui.Canvas.SafeScreenRect;
-		List<FinishRow> rows = Shown(view);
-		float words = Mathf.Max(HeadlineWidth(gui, view), LineWidth(gui, view), TimesWidth(gui, rows));
-		float width = Mathf.Max(row * _widthRows, words + pad * 2f);
-		float times = _partGapRows + _timeRows * rows.Count;
-		float line = view.Line == null ? 0f : _lineRows;
-		float height = pad * 2f + row * (_headlineRows + line + times);
-		ImRect panel = new(screen.Center.x - width * 0.5f, screen.Top - TopGap(gui, screen) - height, width, height);
-		UiColumn body = new(new ImRect(panel.X + pad, panel.Y + pad, width - pad * 2f, height - pad * 2f), row);
-
-		DrawHeadline(gui, body.Row(_headlineRows), view);
-
-		if (view.Line != null)
-		{
-			Write(gui, view.Line, Color.HudStyle.Text.Default, body.Row(_lineRows), row * _lineSize, 0f);
-		}
-
-		DrawSeparator(gui, body.Row(_partGapRows));
-
-		foreach (FinishRow time in rows)
-		{
-			DrawTime(gui, body.Row(_timeRows), rows, time);
-		}
 	}
 
 	/// <summary>In one line: "Attempt 7 Result:" or "Attempt 3 of 5 Result:", the medal and what the attempt brought.</summary>

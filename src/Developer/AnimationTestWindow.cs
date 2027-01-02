@@ -140,6 +140,7 @@ public class AnimationTestWindow(ModServices services) : IZeepGUIDrawer
 	{
 		UiText.Paragraph(gui, _intro, Color.Style.Text.Muted);
 		DrawControls(gui, UiMetrics.ButtonRow(gui));
+		DrawTogether(gui, UiMetrics.ButtonRow(gui));
 		gui.AddSpacing(UiMetrics.Gap(gui));
 		DrawGroups(gui);
 		gui.AddSpacing(UiMetrics.Gap(gui));
@@ -218,6 +219,19 @@ public class AnimationTestWindow(ModServices services) : IZeepGUIDrawer
 
 			DrawGroup(gui, UiWidgets.Column(gui, row, index % _columns, _columns), _groups[index]);
 		}
+	}
+
+	private void DrawTogether(ImGui gui, ImRect row)
+	{
+		string label = Deck.Together ? "Plays Together: On" : "Plays Together: Off";
+		Color32 accent = Deck.Together ? Color.Style.Action.Resume : Color.Style.Action.Off;
+
+		if (!UiWidgets.IconButton(gui, row, UiIcon.Layers, label, accent))
+		{
+			return;
+		}
+
+		Deck.Together = !Deck.Together;
 	}
 
 	/// <summary>A scroll bar coming and going would change the width, and with it the height, every frame.</summary>

@@ -1,5 +1,6 @@
 using System;
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.States;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -59,8 +60,8 @@ public static class RunBarBand
 	private const string _widestCount = "00";
 
 	/// <summary>
-	///     The band's color: the window's, as see-through as the Hunt Bar's opacity setting says. Read before
-	///     <see cref="Bare" />, which clears the window's.
+	///     The band's color: the window's, as see-through as the Hunt Bar's opacity setting says. Not to be read between
+	///     <see cref="Bare" />, which clears the window's, and putting that back.
 	/// </summary>
 	public static Color32 Back(ImGui gui)
 	{
@@ -76,6 +77,12 @@ public static class RunBarBand
 		gui.Style.Window.ContentPadding.Right = 0f;
 		gui.Style.Window.ContentPadding.Top = 0f;
 		gui.Style.Window.ContentPadding.Bottom = 0f;
+	}
+
+	/// <summary>How tall a band lying along an edge is: the clock with the timeline beside it.</summary>
+	public static float BodyHeight(ImGui gui)
+	{
+		return gui.GetRowHeight() * (PadRows * 2f + StripRows + StripGapRows + ClockHeightRows);
 	}
 
 	public static ImRect Centered(ImRect rect, float width, float height)
@@ -100,6 +107,32 @@ public static class RunBarBand
 	public static void Divider(ImGui gui, ImRect line)
 	{
 		gui.Canvas.Rect(line, Color.Style.Surface.Track);
+	}
+
+	/// <summary>
+	///     The controls side by side, sliding out of the band, only as much of them as <paramref name="shown" /> has room for. Not
+	///     drawn at all while fully in, so a button cannot be clicked through the band's edge.
+	/// </summary>
+	public static void DrawControls(ImGui gui, ImRect shown, RunBarFrame frame)
+	{
+		if (shown.H <= 0f)
+		{
+			return;
+		}
+
+		Vector2 size = ControlsSize(gui);
+		float y = frame.AtBottom ? shown.Y : shown.Top - size.y;
+
+		gui.Canvas.PushClipRect(shown);
+
+		try
+		{
+			DrawControls(gui, new ImRect(shown.Center.x - size.x * 0.5f, y, size.x, size.y), frame.Run, frame.View, false);
+		}
+		finally
+		{
+			gui.Canvas.PopClipRect();
+		}
 	}
 
 	/// <summary>
@@ -141,6 +174,16 @@ public static class RunBarBand
 		}
 	}
 
+	/// <summary>The back of a band, round at every corner, with the Warning Frame and the HUD Editor's frame around it.</summary>
+	public static void DrawIsland(ImGui gui, ImRect rect, RunHudView view)
+	{
+		float radius = Radius(gui);
+
+		gui.Canvas.Rect(rect, Back(gui), radius);
+		UiWarningFrame.Draw(gui, rect, radius, view);
+		QuickEditFrame.Draw(gui, rect, radius, HudTarget.RunBar);
+	}
+
 	/// <summary>
 	///     The medal counts, each its icon with its digits beside it. <paramref name="cell" /> is where each of them goes.
 	/// </summary>
@@ -157,7 +200,7 @@ public static class RunBarBand
 		UiIcons.Draw(gui, Icon(gui, penalties), view.LossIcon, penaltyColour);
 		Count(gui, penalties, view.LossCount, penaltyColour);
 		UiSpotlight.Draw(gui, author, HudSpot.Target);
-		UiSpotlight.Draw(gui, new ImRect(author.X, last.Y, last.Right - author.X, author.Top - last.Y), HudSpot.Score);
+		UiSpotlight.Draw(gui, Around(author, last), HudSpot.Score);
 
 		if (view.FreeSkips != null)
 		{
@@ -263,6 +306,15 @@ public static class RunBarBand
 		}
 
 		Cost(gui, new ImRect(inner.X, floor, inner.W, under - floor), view, Faded(colour, cost), cost);
+	}
+
+	/// <summary>The room two places take together, whichever comes first.</summary>
+	private static ImRect Around(ImRect one, ImRect other)
+	{
+		float left = Mathf.Min(one.X, other.X);
+		float bottom = Mathf.Min(one.Y, other.Y);
+
+		return new ImRect(left, bottom, Mathf.Max(one.Right, other.Right) - left, Mathf.Max(one.Top, other.Top) - bottom);
 	}
 
 	/// <summary>A penalty and a time gain are times, so they read like the clock. Every other cost is a word.</summary>

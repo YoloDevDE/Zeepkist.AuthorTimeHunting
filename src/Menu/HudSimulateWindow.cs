@@ -1,4 +1,5 @@
 using System;
+using AuthorTimeHunting.Hud;
 using AuthorTimeHunting.Recap;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
@@ -134,7 +135,28 @@ public class HudSimulateWindow : IZeepGUIDrawer
 			DrawSimulation(gui, UiWidgets.CardColumn(gui, row, slot % _deckColumns, _deckColumns), sample, _deck[i]);
 		}
 
+		DrawLooks(gui, UiMetrics.CardRow(gui, height));
 		DrawPreviews(gui, UiMetrics.CardRow(gui, height), sample);
+	}
+
+	/// <summary>A look the whole HUD keeps while its tile is lit.</summary>
+	private static void DrawLook(ImGui gui, ImRect rect, UiIcon icon, string label, HudLook look)
+	{
+		HudElements hud = Plugin.Instance.Services.HudElements;
+		bool on = hud.Simulated == look;
+
+		if (!UiWidgets.IconTile(gui, rect, icon, label, on ? Color.Style.Action.Resume : Color.Style.Action.Off, true))
+		{
+			return;
+		}
+
+		hud.Simulate(on ? HudLook.Standing : look);
+	}
+
+	private static void DrawLooks(ImGui gui, ImRect row)
+	{
+		DrawLook(gui, UiWidgets.CardColumn(gui, row, 0, 2), UiIcon.Layers, "Compact", HudLook.Compact);
+		DrawLook(gui, UiWidgets.CardColumn(gui, row, 1, 2), UiIcon.LayersFull, "Everything Out", HudLook.AllOut);
 	}
 
 	/// <summary>The recap and the Level Summary, two wide tiles in a color of their own: they show, not simulate.</summary>
@@ -194,12 +216,7 @@ public class HudSimulateWindow : IZeepGUIDrawer
 			return simulated & ~flip;
 		}
 
-		if ((flip & AdjustUiRun.ClockWarnings) == 0)
-		{
-			return simulated | flip;
-		}
-
-		return (simulated & ~AdjustUiRun.ClockWarnings) | flip;
+		return AdjustUiRun.With(simulated, flip);
 	}
 
 	private void Draw(ImGui gui)

@@ -58,7 +58,15 @@ headings, lead with the big one, keep the internals out of it.
 - **Medal hunts** - change the target on the Author Time Hunt's card to hunt any other medal. The old medal hunts are under Legacy, and their codes still work.
 - **Rules of a gamemode** - on the Play page they stand beside the trophies now, so the card has room for Quick Edit.
 - **Width and Height** - the Level Card, Medals, Splits and Team Panel can be made only wider or only taller.
-- **Compact While Driving** - every ATH window on the HUD has this switch now, not just the Hunt Bar. While you drive, a window shows only what you need, and the rest comes back when you respawn or reach the finish. Turn it on in the HUD Editor and the HUD shows you for a moment what it looks like.
+- **Simulate** - two new buttons show the whole HUD compact, or with everything out that can slide out of the Hunt Bar.
+- **A medal a level does not have** - a hunt for Apex or Expert only gets levels that have it. Where one still lacks your target, the next slower medal counts, and the HUD names it. Your own gamemodes choose under If No WR. A level you put on the playlist yourself gets its medals from GTR while it loads.
+- **HUD stays behind** - it lies under every ATH window and goes away while the pause menu is open.
+- **Clicks stay in front** - holding the mouse on a window no longer presses Restart or Stop on the Hunt Bar behind it.
+- **Same rules, same names** - Quick Edit and Create Gamemode call every rule the same and explain it the same way: Level Pool, and Access for a public or private lobby.
+- **Flip the Hunt Bar** - the HUD Editor swaps its sides, like the other windows: the medals with Skip and Broken, or in the vertical one what is over and under the clock.
+- **Hunt Bar in a corner** - it has the look and the small buttons of the other two layouts now, and Restart and Stop are no longer cut off.
+- **Finish Panel in the HUD Editor** - move it, make it bigger, give it a background, or turn it off and keep the game's own time. What it shows is set there too, no longer at the Stopwatch.
+- **While Driving** - every ATH window on the HUD can do nothing, get compact or hide while you drive. Compact leaves only what you need. Everything comes back when you respawn or reach the finish. Pick it in the HUD Editor and the HUD shows you for a moment what it looks like.
 - **Messages on the Hunt Bar** - they slide out of a drawer between the clock and the Hunt Controls, and the clock keeps its size.
 - **Closing the game** - ATH no longer writes an error into the log when it shuts down.
 - **Several playlists** - a Playlist Hunt takes as many of your playlists as you like, one after the other.
@@ -165,7 +173,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Fewer settings** - Count Manual Levels and Hide Server Message are gone: both are always on now.
 - **Digital clocks** - they have a dot before the milliseconds.
 - **Cards in the recap** - after a Roguelike hunt the recap shows every card you picked and after which level, in the History too.
-- **Compact Hunt Bar** - turn on Compact While Driving in the HUD Editor and the Hunt Bar is only the clock, the progress bar and the gamemode's code while you drive. The rest comes back when you respawn, reach the finish or move the mouse.
+- **Compact Hunt Bar** - set While Driving to Compact in the HUD Editor and the Hunt Bar is only the clock, the progress bar and the gamemode's code while you drive. The rest comes back when you respawn, reach the finish or move the mouse.
 - **Lobby tab** - the Players tab in Create Gamemode is called Lobby now.
 - **Trophies on playlists** - 17 more trophies count in a Playlist Hunt now, like NEVER GIVE UP and DAREDEVIL.
 - **Eligible Trophies** - the cards of all gamemodes and the Start window show which trophies the hunt can earn, and which you already have.

@@ -103,6 +103,9 @@ public class AnimationDeck
 	/// <summary>What was played last, or null before the first.</summary>
 	public AnimationEntry Last { get; private set; }
 
+	/// <summary>Whether a new animation leaves the others on, to see them side by side.</summary>
+	public bool Together { get; set; }
+
 	/// <summary>Whether the made-up Team Panel is up.</summary>
 	public bool ShowsTeamPanel { get; private set; }
 
@@ -123,12 +126,12 @@ public class AnimationDeck
 	private AdjustUiRun Sample => _services.AdjustUi.Sample;
 
 	/// <summary>
-	///     Plays <paramref name="entry" /> from its start, in place of whatever plays. The duel's events follow each other on
-	///     the same Duel Progress.
+	///     Plays <paramref name="entry" /> from its start, in place of whatever plays unless they play <see cref="Together" />. The
+	///     duel's events follow each other on the same Duel Progress.
 	/// </summary>
 	public void Play(AnimationEntry entry)
 	{
-		if (entry.Group != AnimationGroup.Duel || Last?.Group != AnimationGroup.Duel)
+		if (!Together && (entry.Group != AnimationGroup.Duel || Last?.Group != AnimationGroup.Duel))
 		{
 			Stop();
 		}
@@ -764,7 +767,7 @@ public class AnimationDeck
 
 	private AnimationEntry Simulation(AnimationGroup group, UiIcon icon, string label, HudSimulation simulation)
 	{
-		return new AnimationEntry(group, icon, label, () => Simulate(simulation));
+		return new AnimationEntry(group, icon, label, () => Simulate(AdjustUiRun.With(Sample.Simulated, simulation)));
 	}
 
 	private AnimationEntry Summary(UiIcon icon, string label, Action<Level> end)

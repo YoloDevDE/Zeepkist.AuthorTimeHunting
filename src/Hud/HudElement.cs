@@ -3,6 +3,7 @@ using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
+using BepInEx.Configuration;
 using Imui.Controls;
 using Imui.Core;
 using Imui.Style;
@@ -20,9 +21,6 @@ public abstract class HudElement
 	/// <summary>How big the elements are, as a share of the theme: a little smaller than the menus.</summary>
 	private const float _baseScale = 0.92f;
 
-	private const ImWindowFlag _windowFlags =
-		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
-
 	/// <summary>How long an element takes to tuck away what Compact leaves out, or to bring it back, in seconds.</summary>
 	private const float _compactSeconds = 0.25f;
 
@@ -39,7 +37,8 @@ public abstract class HudElement
 	/// <summary>How far it is toward Compact: 0 all out, 1 tucked away.</summary>
 	private float _compact;
 
-	private bool _mouseOver;
+	/// <summary>How far it is faded out while driving: 0 all there, 1 gone.</summary>
+	private float _hidden;
 
 	protected HudElement(string title, HudTarget target)
 	{
@@ -50,8 +49,25 @@ public abstract class HudElement
 	/// <summary>Whether drawing it went wrong. It stays away until the next hunt starts, and the others go on.</summary>
 	public bool Failed { get; private set; }
 
+	/// <summary>Whether it is all gone while driving. It keeps its room, so the others stay where they are.</summary>
+	public bool Hidden => _hidden >= 1f;
+
+	/// <summary>The fade it comes in with when it does not come with the others, or null.</summary>
+	public virtual UiFadeIn OwnFade => null;
+
+	/// <summary>Whether the others in its place make room for it although it places itself with <see cref="Dock" />.</summary>
+	public virtual bool KeepsRoom => false;
+
 	/// <summary>Its place, size and opacity as the player set them.</summary>
 	public abstract HudWindow Window { get; }
+
+	/// <summary>How big it is at 100 %, as a share of the theme.</summary>
+	protected virtual float BaseScale => _baseScale;
+
+	/// <summary>Whether the pointer is on it.</summary>
+	protected bool MouseOver { get; private set; }
+
+	protected float Opacity => Window.Opacity.Value / 100f;
 
 	/// <summary>How far it is toward Compact this frame, eased: 0 all out, 1 tucked away.</summary>
 	protected float Compact => UiMotion.Ease(_compact);
@@ -70,16 +86,18 @@ public abstract class HudElement
 
 	public void Draw(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
 	{
-		if (Failed)
+		if (Failed || Hidden)
 		{
 			return;
 		}
 
+		int firstVertex = gui.MeshBuffer.VerticesCount;
 		ImStyleSheet previous = Enter(gui);
 
 		try
 		{
-			DrawWindow(gui, rect, view, ctx);
+			DrawOnScreen(gui, rect, view, ctx);
+			UiFadeIn.Fade(gui, firstVertex, 1f - UiMotion.Ease(_hidden));
 		}
 		catch (Exception e)
 		{
@@ -91,22 +109,24 @@ public abstract class HudElement
 		}
 	}
 
-	/// <summary>Tucks away a little more while an attempt is being driven and its settings want that, or comes back out.</summary>
-	public void Follow(bool driving)
+	/// <summary>Called in every frame, on the screen or not: it makes a little more room for the race, or comes back out.</summary>
+	public virtual void Follow(RunHudView view, HudLook look)
 	{
-		bool wanted = driving && Window.CompactWhileDriving.Value;
+		DrivingMode mode = Mode(look);
+		float step = Time.unscaledDeltaTime / _compactSeconds;
 
-		_compact = Mathf.MoveTowards(_compact, wanted ? 1f : 0f, Time.unscaledDeltaTime / _compactSeconds);
+		_compact = Mathf.MoveTowards(_compact, mode == DrivingMode.Compact ? 1f : 0f, step);
+		_hidden = Mathf.MoveTowards(_hidden, mode == DrivingMode.Hide ? 1f : 0f, step);
 	}
 
 	/// <summary>How big it is in its own Scale and Font. Nothing once it failed.</summary>
-	public Vector2 Measure(ImGui gui, AthCtx ctx)
+	public Vector2 Measure(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		ImStyleSheet previous = Enter(gui);
 
 		try
 		{
-			return Size(gui, ctx);
+			return Size(gui, view, ctx);
 		}
 		catch (Exception e)
 		{
@@ -125,14 +145,21 @@ public abstract class HudElement
 	{
 	}
 
-	/// <summary>A hunt starts: an element that failed gets another try.</summary>
-	public void Retry()
-	{
-		Failed = false;
-	}
-
 	/// <summary>Whether it is on the screen this frame. Without a hunt on the HUD <paramref name="view" /> is null.</summary>
 	public abstract bool Shows(RunHudView view);
+
+	/// <summary>A hunt starts: an element that failed gets another try, and one with its own fade comes in with it.</summary>
+	public void Start()
+	{
+		Failed = false;
+
+		if (OwnFade == null)
+		{
+			return;
+		}
+
+		OwnFade.Restart();
+	}
 
 	protected static float Pad(ImGui gui)
 	{
@@ -147,16 +174,12 @@ public abstract class HudElement
 		return UiMetrics.Width(gui, share * scale, min * scale, max * scale);
 	}
 
-	protected abstract void DrawContent(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx);
-
-	protected abstract Vector2 Size(ImGui gui, AthCtx ctx);
-
 	/// <summary>The back, round at every corner, with the Warning Frame and the HUD Editor's frame around it.</summary>
-	private void DrawIsland(ImGui gui, ImRect rect, Color32 back, RunHudView view)
+	protected virtual void DrawBack(ImGui gui, ImRect rect, RunHudView view)
 	{
 		float radius = RunBarBand.Radius(gui);
 
-		gui.Canvas.Rect(rect, back, radius);
+		gui.Canvas.Rect(rect, UiWindow.Back(gui, Opacity), radius);
 
 		if (view != null)
 		{
@@ -166,37 +189,46 @@ public abstract class HudElement
 		QuickEditFrame.Draw(gui, rect, radius, _target);
 	}
 
-	/// <summary>
-	///     A window without its own back and padding: the island is its look, painted in the color the window would have, as
-	///     solid as Opacity says.
-	/// </summary>
-	private void DrawWindow(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
+	protected abstract void DrawContent(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx);
+
+	/// <summary>Under every window, so the HUD never covers a menu or takes its clicks.</summary>
+	protected virtual void DrawOnScreen(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
 	{
-		float opacity = Window.Opacity.Value / 100f;
-		Color32 back = UiWindow.Back(gui, opacity);
-		ImStyleWindow style = UiWindow.Translucent(gui, opacity);
+		UiPointer.DrawSurface(
+			gui,
+			_title,
+			rect,
+			() =>
+			{
+				MouseOver = UiPointer.IsOn(gui, rect);
+				DrawBack(gui, rect, view);
+				DrawContent(gui, rect, view, ctx);
+			}
+		);
+	}
 
-		RunBarBand.Bare(gui);
-
-		bool open = true;
-		bool began = gui.BeginWindow(_title, ref open, ref _mouseOver, rect, _windowFlags);
-
-		gui.Style.Window = style;
-
-		if (!began)
+	/// <summary>What it does in that look. One without the setting is never there while driving.</summary>
+	protected virtual DrivingMode Mode(HudLook look)
+	{
+		if (Window.WhileDriving == null)
 		{
-			return;
+			return DrivingMode.DoNothing;
 		}
 
-		try
+		return look switch
 		{
-			DrawIsland(gui, rect, back, view);
-			DrawContent(gui, rect, view, ctx);
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
+			HudLook.Driving => Window.WhileDriving.Value,
+			HudLook.Compact => DrivingMode.Compact,
+			_ => DrivingMode.DoNothing,
+		};
+	}
+
+	protected abstract Vector2 Size(ImGui gui, RunHudView view, AthCtx ctx);
+
+	/// <summary>A size setting as a factor, 1 for an element without it.</summary>
+	private static float Factor(ConfigEntry<int> percent)
+	{
+		return percent == null ? 1f : UiScale.Factor(percent.Value);
 	}
 
 	/// <summary>
@@ -207,8 +239,8 @@ public abstract class HudElement
 	{
 		ImStyleSheet previous = gui.Style;
 
-		UiScale.Push(gui, _baseScale * UiScale.Factor(Window.Scale.Value), UiScale.Factor(Window.Font.Value));
-		UiScale.Stretch(gui, UiScale.Factor(Window.Height.Value));
+		UiScale.Push(gui, BaseScale * UiScale.Factor(Window.Scale.Value), Factor(Window.Font));
+		UiScale.Stretch(gui, Factor(Window.Height));
 
 		return previous;
 	}

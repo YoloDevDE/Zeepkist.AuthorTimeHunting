@@ -70,27 +70,4 @@ public static class RunBarPlacement
 
 		return HudVertical.Top;
 	}
-
-	/// <summary>
-	///     The corner's side arm: flush with the corner end of the arm along the edge, under it in a top corner and
-	///     over it in a bottom one, growing away from it.
-	/// </summary>
-	public static ImRect SideArm(
-		ImRect edgeArm,
-		HudVertical vertical,
-		HudHorizontal horizontal,
-		float width,
-		float height,
-		float gap
-	)
-	{
-		float x = horizontal == HudHorizontal.Left ? edgeArm.X : edgeArm.Right - width;
-
-		if (vertical == HudVertical.Bottom)
-		{
-			return new ImRect(x, edgeArm.Top + gap, width, height);
-		}
-
-		return new ImRect(x, edgeArm.Y - gap - height, width, height);
-	}
 }

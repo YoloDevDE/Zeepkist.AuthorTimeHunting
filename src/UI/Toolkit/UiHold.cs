@@ -80,7 +80,7 @@ public static class UiHold
 	/// </summary>
 	public static bool Track(ImGui gui, ImRect rect, uint id, bool clicked, string hint, float seconds)
 	{
-		bool under = rect.Contains(gui.Input.MousePosition);
+		bool under = UiPointer.IsOn(gui, rect);
 		bool mouse = Input.GetMouseButton(0) && under;
 
 		Mention(hint, UiFocus.PadInUse ? UiFocus.OnLast() : under);

@@ -1,5 +1,6 @@
 using System;
 using AuthorTimeHunting.Commands;
+using AuthorTimeHunting.Hud;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
@@ -72,8 +73,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>Where the window was drawn last frame, so a click on it never picks the HUD window behind it.</summary>
 	private ImRect _rect;
 
-	private bool _runBarShown;
-
 	/// <summary>The made-up hunt on the HUD while the window is open.</summary>
 	private AdjustUiRun _sample;
 
@@ -130,11 +129,11 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		Visible = false;
 		Testing = false;
 		services.HudPanel.Close();
+		services.HudElements.Simulate(HudLook.Standing);
 		services.LevelSummary.Hide();
 		_sample.Dispose();
 		_sample = null;
 		services.ShowHunt(_hunt);
-		services.RunOverlay.Visible = _runBarShown;
 		services.HudElements.Visible = _elementsShown;
 		_hunt = null;
 		Logger.LogDebug("AdjustUiWindow: Closed.");
@@ -238,7 +237,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 
 		services.CloseMenus();
 		_hunt = services.RunOverlay.ActiveRun;
-		_runBarShown = services.RunOverlay.Visible;
 		_elementsShown = services.HudElements.Visible;
 		_sample = new AdjustUiRun(services.Gamemodes.ForRun().CreateSettings());
 		services.ShowHunt(_sample);
@@ -247,12 +245,6 @@ public class AdjustUiWindow : IZeepGUIDrawer
 		_history = new HudHistory();
 		Visible = true;
 		Logger.LogDebug("AdjustUiWindow: Opened.");
-	}
-
-	/// <summary>Back on top of the other windows, for one that just appeared over it.</summary>
-	public void Raise()
-	{
-		_raise = true;
 	}
 
 	/// <summary>The Level Summary preview covers the window until a click or Escape.</summary>

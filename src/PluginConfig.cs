@@ -54,6 +54,9 @@ public class PluginConfig
 
 	public const int MaxSplitsCheckpoints = 20;
 
+	/// <summary>How solid a HUD window's background is before the player changes it, in percent.</summary>
+	private const int _windowOpacity = 82;
+
 	/// <summary>Values the Level Card Layout and the Medals Layout had.</summary>
 	private const string _autoLayout = "Auto";
 
@@ -455,7 +458,7 @@ public class PluginConfig
 			"HUD",
 			"Show Level Card Attempts",
 			true,
-			"Your last attempts on the level in a list, with their times. With Compact While Driving it slides in while you drive."
+			"Your last attempts on the level in a list, with their times. While the Level Card is compact it is tucked away."
 		);
 
 		LevelCardOrientation = config.Bind(
@@ -491,27 +494,45 @@ public class PluginConfig
 
 		RunBarScale = SizeSetting(config, "Hunt Bar Scale", "How big the whole Hunt Bar is, its text included");
 		RunBarFont = SizeSetting(config, "Hunt Bar Font", "How big the Hunt Bar's text is, the bar keeping its size");
-		RunBarWindow = new HudWindow(
-			"Hunt Bar",
-			RunBarLayout,
-			RunBarVertical,
-			RunBarHorizontal,
-			RunBarOffsetX,
-			RunBarOffsetY,
-			RunBarScale,
-			RunBarFont,
-			RunBarOpacity,
-			BindCompact(
+		RunBarWindow = new HudWindow("Hunt Bar")
+		{
+			Layout = RunBarLayout,
+			Vertical = RunBarVertical,
+			Horizontal = RunBarHorizontal,
+			OffsetX = RunBarOffsetX,
+			OffsetY = RunBarOffsetY,
+			Scale = RunBarScale,
+			Font = RunBarFont,
+			Opacity = RunBarOpacity,
+			WhileDriving = BindDriving(
 				config,
 				"Hunt Bar",
-				false,
+				DrivingMode.DoNothing,
 				"the clock, the timeline and, unless it is vertical, the rule code. Messages still slide out, and moving the " +
 				"mouse brings everything back"
 			),
-			null,
-			null,
-			null
+		};
+		RunBarMirrorHorizontal = BindMirror(
+			config,
+			"Hunt Bar",
+			"Horizontal",
+			"in the Horizontal layout, Skip and Broken at the left and the medals at the right",
+			MirrorMode.Off
 		);
+		RunBarMirrorVertical = BindMirror(
+			config,
+			"Hunt Bar",
+			"Vertical",
+			"in the Vertical layout, Broken and Skip over the clock and the medals under it",
+			MirrorMode.Off
+		);
+		FinishPanelWindow = new HudWindow("Finish Panel")
+		{
+			OffsetX = BindOffset(config, "Finish Panel", "X", "right"),
+			OffsetY = BindOffset(config, "Finish Panel", "Y", "down"),
+			Scale = SizeSetting(config, "Finish Panel Scale", "How big the whole Finish Panel is, its text included"),
+			Opacity = BindOpacity(config, "Finish Panel", 0),
+		};
 		ThemeOverride = config.Bind(
 			"HUD",
 			"Override ZeepSDK Theme",
@@ -526,7 +547,12 @@ public class PluginConfig
 			HudLayout.Corner,
 			HudVertical.Top,
 			HudHorizontal.Right,
-			BindCompact(config, "Level Card", true, "its words, without the level's picture and your last attempts")
+			BindDriving(
+				config,
+				"Level Card",
+				DrivingMode.Compact,
+				"its words, without the level's picture and your last attempts"
+			)
 		);
 		MedalsWindow = BindWindow(
 			config,
@@ -534,7 +560,7 @@ public class PluginConfig
 			HudLayout.Corner,
 			HudVertical.Top,
 			HudHorizontal.Right,
-			BindCompact(config, "Medals", false, "the medals with their times, without the gap to them")
+			BindDriving(config, "Medals", DrivingMode.DoNothing, "the medals with their times, without the gap to them")
 		);
 		SplitsWindow = BindWindow(
 			config,
@@ -542,7 +568,7 @@ public class PluginConfig
 			HudLayout.Corner,
 			HudVertical.Top,
 			HudHorizontal.Right,
-			BindCompact(config, "Splits", false, "your last checkpoint and the next one")
+			BindDriving(config, "Splits", DrivingMode.DoNothing, "your last checkpoint and the next one")
 		);
 		LevelCardMirrorHorizontal = BindMirror(
 			config,
@@ -601,6 +627,14 @@ public class PluginConfig
 			true,
 			"ATH's Stopwatch in the middle during a hunt: the time with the medal still in reach under it. Off, the " +
 			"game shows its own race timer. The menu bar's ATH > HUD switches it too."
+		);
+
+		ShowFinishPanel = config.Bind(
+			"HUD",
+			"Show Finish Panel",
+			true,
+			"At the finish, what the attempt brought and how far you were off the medals. Off, or while the Stopwatch is off, the game " +
+			"shows its own time. The menu bar's ATH > HUD switches it too."
 		);
 
 		FinishFormat = config.Bind(
@@ -662,7 +696,7 @@ public class PluginConfig
 			HudLayout.Vertical,
 			HudVertical.Middle,
 			HudHorizontal.Left,
-			BindCompact(config, "Team Panel", false, "your own row and what the next level waits for")
+			BindDriving(config, "Team Panel", DrivingMode.DoNothing, "your own row and what the next level waits for")
 		);
 
 		ShowDuelProgress = config.Bind(
@@ -686,7 +720,12 @@ public class PluginConfig
 			HudLayout.Vertical,
 			HudVertical.Middle,
 			HudHorizontal.Left,
-			BindCompact(config, "Duel Progress", false, "the names, the timelines, the medals, the lives and the clocks")
+			BindDriving(
+				config,
+				"Duel Progress",
+				DrivingMode.DoNothing,
+				"the names, the timelines, the medals, the lives and the clocks"
+			)
 		);
 
 		ShowGameLevelName = config.Bind(
@@ -972,6 +1011,12 @@ public class PluginConfig
 
 	public HudWindow LevelCardWindow { get; }
 
+	public HudWindow FinishPanelWindow { get; }
+
+	public ConfigEntry<MirrorMode> RunBarMirrorHorizontal { get; }
+
+	public ConfigEntry<MirrorMode> RunBarMirrorVertical { get; }
+
 	public HudWindow MedalsWindow { get; }
 
 	public HudWindow SplitsWindow { get; }
@@ -989,6 +1034,8 @@ public class PluginConfig
 	public ConfigEntry<int> StopwatchOffsetY { get; }
 
 	public ConfigEntry<bool> ShowStopwatch { get; }
+
+	public ConfigEntry<bool> ShowFinishPanel { get; }
 
 	public ConfigEntry<FinishFormat> FinishFormat { get; }
 
@@ -1052,27 +1099,60 @@ public class PluginConfig
 		return _sounds[sound];
 	}
 
-	/// <summary><paramref name="left" /> is what the element still shows while driving.</summary>
-	private static ConfigEntry<bool> BindCompact(ConfigFile config, string name, bool on, string left)
+	/// <summary><paramref name="left" /> is what the element still shows while it is compact.</summary>
+	private static ConfigEntry<DrivingMode> BindDriving(ConfigFile config, string name, DrivingMode mode, string left)
 	{
 		return config.Bind(
 			"HUD",
-			$"{name} Compact While Driving",
-			on,
-			$"While you drive, the {name} is only {left}. The rest comes back when you respawn or reach the finish."
+			$"{name} While Driving",
+			mode,
+			$"What the {name} does while you drive. Compact: it is only {left}. Hide: it is gone. Everything comes back when you " +
+			"respawn or reach the finish."
 		);
 	}
 
 	/// <summary>Whether a window reads as its mirror image along one axis; Auto follows its place.</summary>
-	private static ConfigEntry<MirrorMode> BindMirror(ConfigFile config, string name, string axis, string mirrored)
+	private static ConfigEntry<MirrorMode> BindMirror(
+		ConfigFile config,
+		string name,
+		string axis,
+		string mirrored,
+		MirrorMode mode = MirrorMode.Auto
+	)
 	{
 		string auto = axis == "Horizontal" ? "on the left side of the screen" : "at the bottom of the screen";
 
 		return config.Bind(
 			"HUD",
 			$"{name} Mirror {axis}",
-			MirrorMode.Auto,
+			mode,
 			$"The {name} as its mirror image: {mirrored}. Auto: mirrored while it stands {auto}."
+		);
+	}
+
+	private static ConfigEntry<int> BindOffset(ConfigFile config, string name, string axis, string more)
+	{
+		return config.Bind(
+			"HUD",
+			$"{name} Offset {axis}",
+			0,
+			new ConfigDescription(
+				$"Moves the {name} from its place, in pixels. More is further {more}.",
+				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)
+			)
+		);
+	}
+
+	private static ConfigEntry<int> BindOpacity(ConfigFile config, string name, int percent)
+	{
+		return config.Bind(
+			"HUD",
+			$"{name} Opacity",
+			percent,
+			new ConfigDescription(
+				$"How solid the {name}'s background is, in percent: 100 hides the race behind it, 0 leaves only the text.",
+				new AcceptableValueRange<int>(0, 100)
+			)
 		);
 	}
 
@@ -1086,7 +1166,7 @@ public class PluginConfig
 		HudLayout shape,
 		HudVertical row,
 		HudHorizontal column,
-		ConfigEntry<bool> compact
+		ConfigEntry<DrivingMode> driving
 	)
 	{
 		ConfigEntry<HudLayout> layout = config.Bind(
@@ -1120,49 +1200,22 @@ public class PluginConfig
 			column,
 			$"Where the {name} sits between the left and the right."
 		);
-		ConfigEntry<int> offsetX = config.Bind(
-			"HUD",
-			$"{name} Offset X",
-			0,
-			new ConfigDescription(
-				$"Moves the {name} from its place, in pixels. More is further right.",
-				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)
-			)
-		);
-		ConfigEntry<int> offsetY = config.Bind(
-			"HUD",
-			$"{name} Offset Y",
-			0,
-			new ConfigDescription(
-				$"Moves the {name} from its place, in pixels. More is further down.",
-				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)
-			)
-		);
-		ConfigEntry<int> opacity = config.Bind(
-			"HUD",
-			$"{name} Opacity",
-			82,
-			new ConfigDescription(
-				$"How solid the {name}'s background is, in percent: 100 hides the race behind it, " + "0 leaves only the text.",
-				new AcceptableValueRange<int>(0, 100)
-			)
-		);
 
-		return new HudWindow(
-			name,
-			layout,
-			vertical,
-			horizontal,
-			offsetX,
-			offsetY,
-			SizeSetting(config, $"{name} Scale", $"How big the whole {name} is, its text included"),
-			SizeSetting(config, $"{name} Font", $"How big the {name}'s text is, its rows keeping their size"),
-			opacity,
-			compact,
-			priority,
-			StretchSetting(config, $"{name} Width", $"How wide the {name} is, its text keeping its size"),
-			StretchSetting(config, $"{name} Height", $"How tall the {name} is, its text keeping its size")
-		);
+		return new HudWindow(name)
+		{
+			Layout = layout,
+			Vertical = vertical,
+			Horizontal = horizontal,
+			OffsetX = BindOffset(config, name, "X", "right"),
+			OffsetY = BindOffset(config, name, "Y", "down"),
+			Scale = SizeSetting(config, $"{name} Scale", $"How big the whole {name} is, its text included"),
+			Font = SizeSetting(config, $"{name} Font", $"How big the {name}'s text is, its rows keeping their size"),
+			Opacity = BindOpacity(config, name, _windowOpacity),
+			WhileDriving = driving,
+			Priority = priority,
+			Width = StretchSetting(config, $"{name} Width", $"How wide the {name} is, its text keeping its size"),
+			Height = StretchSetting(config, $"{name} Height", $"How tall the {name} is, its text keeping its size"),
+		};
 	}
 
 	/// <summary>The settings that are not at their default, for whoever reads the log.</summary>
@@ -1595,8 +1648,22 @@ public class PluginConfig
 		return value;
 	}
 
+	/// <summary>The switch Compact While Driving became the choice While Driving. Without the switch in the file nothing changes.</summary>
+	private static void TakeOverCompact(ConfigFile config, HudWindow window)
+	{
+		bool now = window.WhileDriving.Value == DrivingMode.Compact;
+		bool before = TakeOld(config, "HUD", $"{window.Name} Compact While Driving", now);
+
+		if (before == now)
+		{
+			return;
+		}
+
+		window.WhileDriving.Value = before ? DrivingMode.Compact : DrivingMode.DoNothing;
+	}
+
 	/// <summary>
-	///     The layouts Auto, Full and Compact of the Level Card and the Medals became Compact While Driving. What was always Compact
+	///     The layouts Auto, Full and Compact of the Level Card and the Medals became While Driving. What was always Compact
 	///     has the parts it left out turned off instead.
 	/// </summary>
 	private void TakeOverLayouts(ConfigFile config)
@@ -1606,7 +1673,7 @@ public class PluginConfig
 
 		if (card != _autoLayout)
 		{
-			LevelCardWindow.CompactWhileDriving.Value = false;
+			LevelCardWindow.WhileDriving.Value = DrivingMode.DoNothing;
 		}
 
 		if (card == _compactLayout)
@@ -1632,6 +1699,13 @@ public class PluginConfig
 		if (TakeOld(config, "Developer", "Debug Logs", false))
 		{
 			LogLevel.Value = AthLogLevel.Debug;
+		}
+
+		HudWindow[] windows = [RunBarWindow, LevelCardWindow, MedalsWindow, SplitsWindow, TeamPanelWindow, DuelProgressWindow];
+
+		foreach (HudWindow window in windows)
+		{
+			TakeOverCompact(config, window);
 		}
 
 		TakeOverLayouts(config);

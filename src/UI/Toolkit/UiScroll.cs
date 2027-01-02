@@ -126,7 +126,7 @@ public static class UiScroll
 			return;
 		}
 
-		if (wheel.Type != ImMouseEventType.Scroll || !area.Contains(gui.Input.MousePosition))
+		if (wheel.Type != ImMouseEventType.Scroll || !UiPointer.IsOn(gui, area))
 		{
 			return;
 		}

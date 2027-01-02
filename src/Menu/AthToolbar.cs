@@ -76,6 +76,7 @@ public class AthToolbar : IZeepToolbarDrawer
 		Switch(gui, "Level Card", config.ShowLevelCard);
 		Switch(gui, "Medals", config.ShowLevelCardMedals);
 		Switch(gui, "Stopwatch", config.ShowStopwatch);
+		Switch(gui, "Finish Panel", config.ShowFinishPanel);
 		Switch(gui, "Splits", config.Splits);
 		Switch(gui, "Start Lights", config.StartLights);
 		Switch(gui, "Attempt Counter", config.StartAttempt);

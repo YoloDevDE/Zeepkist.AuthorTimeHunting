@@ -278,7 +278,7 @@ public class RaceTimeDisplay : IDisposable
 	public bool TakesResult(ReadyToReset player, float time)
 	{
 		if (!IsActive || (ActiveRun.Ctx.IsOver && !Finished) || _grinding || UiSwitch.Hidden ||
-		    !Plugin.Instance.MyConfig.ShowStopwatch.Value)
+		    !Plugin.Instance.MyConfig.ShowStopwatch.Value || !Plugin.Instance.MyConfig.ShowFinishPanel.Value)
 		{
 			return false;
 		}
@@ -710,7 +710,7 @@ public class RaceTimeDisplay : IDisposable
 			return;
 		}
 
-		_verdict.Draw(player, ActiveRun.Ctx);
+		Report(player);
 
 		if (ActiveRun.Ctx.InvalidRunTime >= 0d)
 		{
@@ -856,6 +856,18 @@ public class RaceTimeDisplay : IDisposable
 		_missedAuthor = false;
 		_goldOwned = ActiveRun.Ctx.CurrentLevel.SecondAcquired;
 		_attempt = ActiveRun.Ctx.CurrentLevel.Attempt + 1;
+	}
+
+	/// <summary>The finish on the Finish Panel, or in the game's own texts while that is off.</summary>
+	private void Report(ReadyToReset player)
+	{
+		if (!Plugin.Instance.MyConfig.ShowFinishPanel.Value)
+		{
+			_verdict.Restore();
+			return;
+		}
+
+		_verdict.Draw(player, ActiveRun.Ctx);
 	}
 
 	/// <summary>Between two starts the banner is gone. The HUD Editor keeps it up on green, to see and pick it.</summary>

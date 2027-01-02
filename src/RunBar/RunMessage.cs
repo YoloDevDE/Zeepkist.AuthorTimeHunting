@@ -57,7 +57,7 @@ public static class RunMessage
 
 	private static bool Shown => _left > 0f;
 
-	private static bool HasBar => Plugin.Instance.Services.RunOverlay.Footprint != Vector2.zero;
+	private static bool HasBar => Plugin.Instance.Services.RunOverlay.OnScreen;
 
 	public static void Clear()
 	{

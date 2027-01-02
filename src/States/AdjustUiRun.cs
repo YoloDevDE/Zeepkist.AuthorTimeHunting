@@ -92,6 +92,17 @@ public class AdjustUiRun : IHuntRun
 
 	private int PenaltyMs => Ctx.PenaltyTimeInMilliseconds;
 
+	/// <summary>Both simulations together. The clock can only warn of one thing, so a warning takes the place of the last.</summary>
+	public static HudSimulation With(HudSimulation simulated, HudSimulation added)
+	{
+		if ((added & ClockWarnings) == 0)
+		{
+			return simulated | added;
+		}
+
+		return (simulated & ~ClockWarnings) | added;
+	}
+
 	public void Dispose()
 	{
 		RacingApi.LevelLoaded -= TakeLevel;
@@ -352,7 +363,7 @@ public class AdjustUiRun : IHuntRun
 		Ctx.CurrentLevel?.PauseTiming();
 	}
 
-	/// <summary>Every spawn is a new attempt, which is what opens a Level Card set to Auto again.</summary>
+	/// <summary>Every spawn is a new attempt, which starts its clock anew.</summary>
 	private void OnPlayerSpawned()
 	{
 		Ctx.CurrentLevel?.PauseTiming();

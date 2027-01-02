@@ -60,7 +60,7 @@ public abstract class HudBlock : HudElement
 
 	protected abstract float RowsWidth(ImGui gui);
 
-	protected override Vector2 Size(ImGui gui, AthCtx ctx)
+	protected override Vector2 Size(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		float height = _height > 0f ? _height : gui.GetRowHeight() * _fallbackRows;
 

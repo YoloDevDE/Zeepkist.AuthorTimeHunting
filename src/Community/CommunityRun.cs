@@ -189,7 +189,7 @@ public class CommunityRun : IHuntRun
 	public CommunityController Hunt { get; set; }
 
 	/// <summary>Whether the Hunt Bar shows the votes to skip, in place of the game's own text.</summary>
-	public bool ShowsVotes => Ctx != null && !UiSwitch.Hidden && _services.RunOverlay.Footprint != Vector2.zero;
+	public bool ShowsVotes => Ctx != null && !UiSwitch.Hidden && _services.RunOverlay.OnScreen;
 
 	/// <summary>The player's run in the hunt, or null while the lobby runs none.</summary>
 	public AthCtx Ctx { get; private set; }

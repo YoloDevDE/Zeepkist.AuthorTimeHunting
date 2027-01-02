@@ -9,6 +9,7 @@ public enum HudTarget
 	Splits,
 	TeamPanel,
 	DuelProgress,
+	FinishPanel,
 	Stopwatch,
 	StartBanner,
 	GameLevelName,

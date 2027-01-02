@@ -41,7 +41,7 @@ public static class TrophyGrid
 		for (int i = 0; i < trophies.Count; i++)
 		{
 			ImRect tile = new(room.X + i % columns * (size + gap), room.Top - size - i / columns * (size + gap), size, size);
-			bool under = tile.Contains(gui.Input.MousePosition);
+			bool under = UiPointer.IsOn(gui, tile);
 
 			DrawTile(gui, tile, trophies[i], under);
 			pointed = under ? trophies[i] : pointed;

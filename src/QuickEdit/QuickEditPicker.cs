@@ -340,7 +340,10 @@ public class QuickEditPicker : IZeepGUIDrawer
 		return place != null && _stretch.Take(gui, place.Value, gui.Input.MousePosition);
 	}
 
-	/// <summary>The HUD window under the pointer, or none.</summary>
+	/// <summary>
+	///     The HUD element under the pointer, or none. ATH's lie over the game's, and among them the one drawn last lies on top,
+	///     which is the Hunt Bar.
+	/// </summary>
 	private HudTarget? Under(Vector2 pointer)
 	{
 		if (Covered(pointer))
@@ -348,6 +351,11 @@ public class QuickEditPicker : IZeepGUIDrawer
 			return null;
 		}
 
-		return _shown.Where(shown => shown.Value.Contains(pointer)).Select(shown => (HudTarget?)shown.Key).FirstOrDefault();
+		return _shown.Where(shown => shown.Value.Contains(pointer))
+			.Select(shown => (HudTarget?)shown.Key)
+			.OrderBy(target => HudWindowEditor.IsGames(target.Value))
+			.ThenByDescending(target => target == HudTarget.RunBar)
+			.ThenByDescending(target => target)
+			.FirstOrDefault();
 	}
 }

@@ -458,42 +458,6 @@ public static class UiWidgets
 		}
 	}
 
-	/// <summary>
-	///     A plain button with its symbol and word on the left and a value on the right, such as what pressing it
-	///     would cost.
-	/// </summary>
-	public static bool ValueButton(
-		ImGui gui,
-		ImRect rect,
-		UiIcon icon,
-		string label,
-		string value,
-		Color32 valueColour,
-		Action<ImRect> badge,
-		bool enabled
-	)
-	{
-		if (!enabled)
-		{
-			DrawValue(gui, rect, icon, label, value, Color.Style.Surface.Track, Color.Style.Text.Muted, valueColour, badge);
-
-			return false;
-		}
-
-		uint id = gui.GetNextControlId();
-		bool focused = UiFocus.Register(id, rect);
-		bool clicked = gui.InvisibleButton(id, rect) || UiFocus.Accepted(id);
-		float hover = UiMotion.Hover(id, gui.IsControlHovered(id) || focused);
-		float press = UiMotion.Press(id, gui.IsControlActive(id));
-
-		ImRect drawn = Lift(rect, hover, press);
-
-		Outline(gui, drawn, drawn.H * 0.2f);
-		DrawValue(gui, drawn, icon, label, value, Face(hover, press), Color.Style.Text.Strong, valueColour, badge);
-
-		return clicked;
-	}
-
 	private static bool CardButton(ImGui gui, ImRect rect, UiIcon icon, string title, string caption, Color32 accent, bool filled)
 	{
 		uint id = gui.GetNextControlId();
@@ -749,32 +713,6 @@ public static class UiWidgets
 
 		UiIcons.Draw(gui, glyph, icon, front);
 		UiText.Centre(gui, label, front, caption, labelSize);
-	}
-
-	/// <summary>The icon and label on the left, the value on the right with <paramref name="badge" /> drawn behind it.</summary>
-	private static void DrawValue(
-		ImGui gui,
-		ImRect rect,
-		UiIcon icon,
-		string label,
-		string value,
-		Color32 back,
-		Color32 front,
-		Color32 valueColour,
-		Action<ImRect> badge
-	)
-	{
-		float size = Mathf.Min(gui.Style.Layout.TextSize * 0.95f, rect.H * 0.5f);
-		float glyph = rect.H * 0.5f;
-		float pad = rect.H * 0.3f;
-		float gap = rect.H * 0.2f;
-		ImRect inner = new(rect.X + pad, rect.Y, rect.W - pad * 2f, rect.H);
-
-		gui.Canvas.Rect(rect, back, rect.H * 0.2f);
-		UiIcons.Draw(gui, new ImRect(inner.X, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph), icon, front);
-		UiText.Draw(gui, label, front, new ImRect(inner.X + glyph + gap, rect.Y, inner.W - glyph - gap, rect.H), size, 0f);
-		UiText.Draw(gui, value, valueColour, new ImRect(inner.X, rect.Y, inner.W - glyph - gap, rect.H), size, 1f);
-		badge(new ImRect(inner.Right - glyph, rect.Y + (rect.H - glyph) * 0.5f, glyph, glyph));
 	}
 
 	/// <summary>The three states of a plain button, as one color: resting, lit, pushed in.</summary>

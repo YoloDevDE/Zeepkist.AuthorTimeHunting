@@ -261,7 +261,6 @@ public class AthController : StateMachineBase, IHuntRun
 
 		Ctx.StartBreak();
 		Ctx.CurrentLevel?.PauseTiming();
-		Services.RunOverlay.Visible = false;
 		Services.HudElements.Visible = false;
 		Services.Menu.Visible = false;
 		Services.PhotoLock.Hold();
@@ -296,7 +295,6 @@ public class AthController : StateMachineBase, IHuntRun
 		Services.Backdrop.Hide();
 		RunHudView.Clear();
 		Services.PhotoLock.Release();
-		Services.RunOverlay.Visible = true;
 		Services.HudElements.Visible = true;
 
 		if (CurrentLeafState is StateAthWaitingForFinish)

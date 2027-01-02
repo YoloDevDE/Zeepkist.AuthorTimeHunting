@@ -284,7 +284,7 @@ public class ResumePrompt : IZeepGUIDrawer
 	/// <summary>The caption, when the pointer or the controller's focus is on the choice; null when not.</summary>
 	private static string Pointed(ImGui gui, ImRect rect, string caption)
 	{
-		bool hovered = !UiFocus.Active && rect.Contains(gui.Input.MousePosition);
+		bool hovered = !UiFocus.Active && UiPointer.IsOn(gui, rect);
 
 		return hovered || UiFocus.FocusedIn(rect) ? caption : null;
 	}

@@ -97,7 +97,10 @@ public class ModServices
 		Finishes = new FinishWatch(Watch);
 		TeamPanel = new TeamPanel(Watch, Finishes, Snipes, Medals);
 		HudElements = new HudElements(
-			[new LevelCard.LevelCard(), new MedalsCard(Medals), new SplitsPanel(), TeamPanel, new DuelProgress(Duel)]
+			[
+				RunOverlay, FinishPanel, new LevelCard.LevelCard(), new MedalsCard(Medals), new SplitsPanel(), TeamPanel,
+				new DuelProgress(Duel),
+			]
 		);
 		CommunityRun = new CommunityRun(this);
 		Reconnect = new ReconnectPrompt(CommunityRun);
@@ -108,11 +111,10 @@ public class ModServices
 		HuntDebug = new HuntDebugWindow(this);
 		FrameCost = new FrameCost(
 			[
-				QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, HudElements, AdjustUi, HudSimulate, AnimationTest,
-				HudToolbar,
-				LevelSummary, DuelLobby, DuelWait, DuelRecap, Recap, CardPick, Break, PauseRules, Menu, Loading, Recovery,
-				ResumePrompt, LeavePrompt, LobbySetup, DuelPanel, Reconnect, Overhaul, DevOverlay, TrophyDebug, NetworkLog,
-				HuntDebug,
+				QuickEditPicker, HuntHotkeys, HudElements, AdjustUi, HudSimulate, AnimationTest, HudToolbar, LevelSummary,
+				DuelLobby,
+				DuelWait, DuelRecap, Recap, CardPick, Break, PauseRules, Menu, Loading, Recovery, ResumePrompt, LeavePrompt,
+				LobbySetup, DuelPanel, Reconnect, Overhaul, DevOverlay, TrophyDebug, NetworkLog, HuntDebug,
 			]
 		);
 		Trophies = new TrophyCabinet(StorageApi.CreateModStorage(Plugin.Instance), History);
@@ -427,7 +429,6 @@ public class ModServices
 	/// <summary>The Hunt Bar and the Level Card fade in at the start of a hunt, and only then.</summary>
 	public void FadeInHud()
 	{
-		RunOverlay.FadeIn();
 		HudElements.FadeIn();
 	}
 

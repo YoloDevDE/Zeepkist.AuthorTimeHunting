@@ -33,6 +33,22 @@ public class UiFadeIn
 	/// <summary>Whether the last draw was already fully faded in.</summary>
 	public bool Shown => _alpha >= 1f;
 
+	/// <summary>Makes everything drawn since <paramref name="firstVertex" /> as see-through as <paramref name="alpha" /> says.</summary>
+	public static void Fade(ImGui gui, int firstVertex, float alpha)
+	{
+		if (alpha >= 1f)
+		{
+			return;
+		}
+
+		ImMeshBuffer buffer = gui.MeshBuffer;
+
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
+		{
+			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * alpha);
+		}
+	}
+
 	/// <summary>Called right before the window is drawn. Pair it with <see cref="End" />.</summary>
 	public void Begin(ImGui gui)
 	{
@@ -48,17 +64,7 @@ public class UiFadeIn
 
 	public void End(ImGui gui)
 	{
-		if (_alpha >= 1f)
-		{
-			return;
-		}
-
-		ImMeshBuffer buffer = gui.MeshBuffer;
-
-		for (int i = _firstVertex; i < buffer.VerticesCount; i++)
-		{
-			buffer.Vertices[i].Color.a = (byte)(buffer.Vertices[i].Color.a * _alpha);
-		}
+		Fade(gui, _firstVertex, _alpha);
 	}
 
 	/// <summary>The window opens anew, so its next draw starts the fade.</summary>

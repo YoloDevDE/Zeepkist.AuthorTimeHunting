@@ -15,6 +15,16 @@ namespace AuthorTimeHunting.Hud;
 /// </summary>
 public static class HudStack
 {
+	/// <summary>Moved back in where its offsets would take it off the screen.</summary>
+	public static ImRect OnScreen(ImGui gui, ImRect rect)
+	{
+		ImRect screen = gui.Canvas.SafeScreenRect;
+		float x = Mathf.Clamp(rect.X, screen.Left, Mathf.Max(screen.Left, screen.Right - rect.W));
+		float y = Mathf.Clamp(rect.Y, Mathf.Min(screen.Bottom, screen.Top - rect.H), screen.Top - rect.H);
+
+		return new ImRect(x, y, rect.W, rect.H);
+	}
+
 	public static ImRect Place(ImGui gui, List<(HudWindow Window, Vector2 Size)> stack, int index, float gap)
 	{
 		HudWindow window = stack[index].Window;

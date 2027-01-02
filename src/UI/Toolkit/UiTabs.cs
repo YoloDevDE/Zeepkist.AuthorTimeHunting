@@ -100,7 +100,7 @@ public class UiTabs
 	private static bool DrawTab(ImGui gui, ImRect rect, string label, bool open)
 	{
 		uint id = gui.GetNextControlId();
-		bool hovered = rect.Contains(gui.Input.MousePosition);
+		bool hovered = UiPointer.IsOn(gui, rect);
 		float radius = rect.H * 0.3f;
 		float size = UiText.Fit(gui, label, gui.Style.Layout.TextSize, rect.W * 0.95f);
 		Color32 panel = Color.Style.Surface.Panel;

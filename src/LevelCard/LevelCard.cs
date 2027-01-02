@@ -75,7 +75,7 @@ public class LevelCard : HudElement
 		UiSpotlight.Draw(gui, rect, HudSpot.LevelCard);
 	}
 
-	protected override Vector2 Size(ImGui gui, AthCtx ctx)
+	protected override Vector2 Size(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		if (BarAbove() == null)
 		{

@@ -37,6 +37,8 @@ public static class HudWindowEditor
 	/// <summary>How tall a group's heading is, in rows.</summary>
 	private const float _groupRows = 1f;
 
+	private static readonly DrivingMode[] _drivingModes = [DrivingMode.DoNothing, DrivingMode.Compact, DrivingMode.Hide];
+
 	private static readonly CardOrientation[] _orientations =
 	[
 		CardOrientation.Auto, CardOrientation.Horizontal, CardOrientation.Vertical, CardOrientation.UnderHuntBar,
@@ -126,17 +128,17 @@ public static class HudWindowEditor
 		HudWindow window = Window(target);
 
 		Check(gui, "Show", Shown(target));
-		Group(gui, "Place");
-		UiFields.Resettable(gui, PlaceEntries(window), () => DrawPlace(gui, target, window));
+		DrawPlace(gui, target, window);
 		DrawScale(gui, target);
 		UiFields.Resettable(gui, [window.Opacity], () => UiFields.Slider(gui, "Opacity", window.Opacity, 5, 0, 100, "%"));
-		DrawCompact(gui, window.CompactWhileDriving);
+		DrawWhileDriving(gui, window.WhileDriving);
 
 		switch (target)
 		{
 			case HudTarget.RunBar:
 				Group(gui, "Content");
 				Check(gui, "Rule Code", config.ShowRunBarCode);
+				DrawBarMirror(gui, config);
 				break;
 			case HudTarget.LevelCard:
 				DrawLevelCard(gui, config);
@@ -154,6 +156,11 @@ public static class HudWindowEditor
 				Group(gui, "Content");
 				Choice(gui, "Layout", config.DuelProgressLayout, _duelLayouts, layout => layout.ToString());
 				UiText.Paragraph(gui, _duelProgressHint, Color.Style.Text.Muted);
+				break;
+			case HudTarget.FinishPanel:
+				Group(gui, "Content");
+				Choice(gui, "Times", config.FinishFormat, _finishFormats, NameOf);
+				Check(gui, "Your Best Time", config.ShowFinishBest);
 				break;
 		}
 	}
@@ -217,8 +224,7 @@ public static class HudWindowEditor
 			return
 			[
 				config.ShowStopwatch, config.StopwatchOffsetX, config.StopwatchOffsetY, config.StopwatchScale,
-				config.StopwatchFont, config.StopwatchWidth, config.StopwatchHeight, config.FinishFormat,
-				config.ShowFinishBest,
+				config.StopwatchFont, config.StopwatchWidth, config.StopwatchHeight,
 			];
 		}
 
@@ -231,7 +237,8 @@ public static class HudWindowEditor
 
 		ConfigEntryBase[] own = target switch
 		{
-			HudTarget.RunBar => [config.ShowRunBarCode],
+			HudTarget.RunBar => [config.ShowRunBarCode, config.RunBarMirrorHorizontal, config.RunBarMirrorVertical],
+			HudTarget.FinishPanel => [config.FinishFormat, config.ShowFinishBest],
 			HudTarget.LevelCard =>
 			[
 				config.LevelCardOrientation, config.ShowLevelCardName, config.ShowLevelCardAuthor, config.ShowLevelCardAge,
@@ -255,10 +262,16 @@ public static class HudWindowEditor
 		return [Shown(target), .. Window(target).Entries, .. own];
 	}
 
-	/// <summary>Whether the element has places of its own to be dropped on. The Stopwatch only has its offsets.</summary>
+	/// <summary>Whether the element has places to be dropped on. The Stopwatch and the Finish Panel only have their offsets.</summary>
 	public static bool HasPlaces(HudTarget target)
 	{
-		return Movable(target) && target != HudTarget.Stopwatch;
+		return Movable(target) && target is not (HudTarget.Stopwatch or HudTarget.FinishPanel);
+	}
+
+	/// <summary>Whether the element is a text of the game and not one of ATH's own.</summary>
+	public static bool IsGames(HudTarget target)
+	{
+		return target is HudTarget.Stopwatch or HudTarget.StartBanner or HudTarget.GameLevelName or HudTarget.LiveRanking;
 	}
 
 	/// <summary>Whether the window shows at all: its switch, either one of two, or for the live ranking anything but Turn Off.</summary>
@@ -348,6 +361,7 @@ public static class HudWindowEditor
 			HudTarget.Medals => config.ShowLevelCardMedals,
 			HudTarget.TeamPanel => config.ShowTeamPanel,
 			HudTarget.DuelProgress => config.ShowDuelProgress,
+			HudTarget.FinishPanel => config.ShowFinishPanel,
 			HudTarget.Stopwatch => config.ShowStopwatch,
 			HudTarget.GameLevelName => config.ShowGameLevelName,
 			_ => config.Splits,
@@ -365,6 +379,7 @@ public static class HudWindowEditor
 			HudTarget.Medals => config.MedalsWindow,
 			HudTarget.TeamPanel => config.TeamPanelWindow,
 			HudTarget.DuelProgress => config.DuelProgressWindow,
+			HudTarget.FinishPanel => config.FinishPanelWindow,
 			_ => config.SplitsWindow,
 		};
 	}
@@ -390,23 +405,29 @@ public static class HudWindowEditor
 		return mode == MedalColorMode.Color ? "Medal Colors" : "White and Gray";
 	}
 
-	/// <summary>Turned on, the HUD shows for a moment what it looks like.</summary>
-	private static void DrawCompact(ImGui gui, ConfigEntry<bool> compact)
+	/// <summary>Only what its layout can flip: the Corner has nothing to, as its clock belongs in the corner.</summary>
+	private static void DrawBarMirror(ImGui gui, PluginConfig config)
 	{
-		bool before = compact.Value;
-
-		Check(gui, "Compact While Driving", compact);
-
-		if (before || !compact.Value)
+		switch (config.RunBarLayout.Value)
 		{
-			return;
+			case HudLayout.Horizontal:
+				Group(gui, "Flip");
+				Choice(gui, "Left and Right", config.RunBarMirrorHorizontal, _mirrorModes, mode => mode.ToString());
+				break;
+			case HudLayout.Vertical:
+				Group(gui, "Flip");
+				Choice(gui, "Top and Bottom", config.RunBarMirrorVertical, _mirrorModes, mode => mode.ToString());
+				break;
 		}
-
-		Plugin.Instance.Services.HudElements.PreviewCompact();
 	}
 
 	private static void DrawFont(ImGui gui, ConfigEntry<int> font)
 	{
+		if (font == null)
+		{
+			return;
+		}
+
 		UiFields.Resettable(gui, [font], () => UiFields.Slider(gui, "Font", font, 5, _minPercent, _maxPercent, "%"));
 	}
 
@@ -465,22 +486,16 @@ public static class HudWindowEditor
 		);
 	}
 
-	/// <summary>The little screen of places; the Hunt Bar shows itself made up while the pointer is on it and no hunt runs.</summary>
+	/// <summary>The little screen of places, for an element that has some.</summary>
 	private static void DrawPlace(ImGui gui, HudTarget target, HudWindow window)
 	{
-		if (target == HudTarget.RunBar)
+		if (!HasPlaces(target))
 		{
-			HudPicker.Draw(gui, window, () => Plugin.Instance.Services.RunOverlay.Preview());
 			return;
 		}
 
-		HudPicker.Draw(
-			gui,
-			window,
-			() =>
-			{
-			}
-		);
+		Group(gui, "Place");
+		UiFields.Resettable(gui, PlaceEntries(window), () => PickPlace(gui, target, window));
 	}
 
 	private static void DrawScale(ImGui gui, HudTarget target)
@@ -523,15 +538,13 @@ public static class HudWindowEditor
 		SoundControls.DrawOne(gui, config.Sound(AthSound.StartLights), config.StartLights.Value);
 	}
 
-	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch, its size and what the finish shows.</summary>
+	/// <summary>The Stopwatch in the middle, which is the game's race timer: its switch and its size.</summary>
 	private static void DrawStopwatch(ImGui gui)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
 
 		Check(gui, "Show", config.ShowStopwatch);
 		DrawScale(gui, HudTarget.Stopwatch);
-		Choice(gui, "At the Finish", config.FinishFormat, _finishFormats, NameOf);
-		Check(gui, "PB at the Finish", config.ShowFinishBest);
 	}
 
 	/// <summary>The size along one axis only. Nothing for the Hunt Bar, which has neither.</summary>
@@ -563,6 +576,26 @@ public static class HudWindowEditor
 		}
 
 		UiText.Paragraph(gui, _lightThemeWarning, Color.Style.Status.Warning);
+	}
+
+	/// <summary>Once changed, the HUD shows for a moment what it does.</summary>
+	private static void DrawWhileDriving(ImGui gui, ConfigEntry<DrivingMode> mode)
+	{
+		if (mode == null)
+		{
+			return;
+		}
+
+		DrivingMode before = mode.Value;
+
+		Choice(gui, "While Driving", mode, _drivingModes, NameOf);
+
+		if (mode.Value == before || mode.Value == DrivingMode.DoNothing)
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.HudElements.PreviewDriving();
 	}
 
 	/// <summary>A small heading over the rows of one group: Place, Size, Content, Mirror.</summary>
@@ -597,6 +630,11 @@ public static class HudWindowEditor
 		};
 	}
 
+	private static string NameOf(DrivingMode mode)
+	{
+		return mode == DrivingMode.DoNothing ? "Do Nothing" : mode.ToString();
+	}
+
 	private static string NameOf(CardOrientation orientation)
 	{
 		return orientation == CardOrientation.UnderHuntBar ? "Under Hunt Bar" : orientation.ToString();
@@ -611,6 +649,24 @@ public static class HudWindowEditor
 			FinishFormat.SpacedGaps => "+ 1.234",
 			_ => "00:42.345 (+1.234)",
 		};
+	}
+
+	/// <summary>The Hunt Bar shows itself made up while the pointer is on the little screen and no hunt runs.</summary>
+	private static void PickPlace(ImGui gui, HudTarget target, HudWindow window)
+	{
+		if (target == HudTarget.RunBar)
+		{
+			HudPicker.Draw(gui, window, () => Plugin.Instance.Services.RunOverlay.Preview());
+			return;
+		}
+
+		HudPicker.Draw(
+			gui,
+			window,
+			() =>
+			{
+			}
+		);
 	}
 
 	private static void PickThemeOverride(ImGui gui, PluginConfig config)
