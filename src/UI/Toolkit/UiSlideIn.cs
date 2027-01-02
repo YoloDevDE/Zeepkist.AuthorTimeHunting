@@ -6,26 +6,30 @@ using UnityEngine;
 namespace AuthorTimeHunting.UI.Toolkit;
 
 /// <summary>
-///     Slides what is drawn between <see cref="Begin" /> and <see cref="End" /> in from the right and fades it in,
-///     each time <see cref="Restart" /> is called. It moves the vertices Imui drew, the way <see cref="UiFadeIn" />
-///     fades them, so the widgets are hit where they end up.
+///     Slides and fades in what is drawn between <see cref="Begin" /> and <see cref="End" /> after a <see cref="Restart" />:
+///     from the right, and from the left on the way back. It moves the vertices Imui drew, like <see cref="UiFadeIn" />, so
+///     the widgets are hit where they end up.
 /// </summary>
 public class UiSlideIn
 {
 	private const float _seconds = 0.2f;
 
-	/// <summary>How far to the right the drawing starts, in rows.</summary>
+	/// <summary>How far to the side the drawing starts, in rows.</summary>
 	private const float _rows = 1.5f;
 
 	/// <summary>Where this frame's drawing started in Imui's vertex buffer.</summary>
 	private int _firstVertex;
 
+	/// <summary>Whether it comes from the left.</summary>
+	private bool _back;
+
 	private float _progress = 1f;
 
 	private float _since = float.NegativeInfinity;
 
-	public void Restart()
+	public void Restart(bool back)
 	{
+		_back = back;
 		_since = Time.unscaledTime;
 	}
 
@@ -44,7 +48,7 @@ public class UiSlideIn
 		}
 
 		ImMeshBuffer buffer = gui.MeshBuffer;
-		float offset = gui.GetRowHeight() * _rows * (1f - _progress);
+		float offset = gui.GetRowHeight() * _rows * (1f - _progress) * (_back ? -1f : 1f);
 
 		for (int i = _firstVertex; i < buffer.VerticesCount; i++)
 		{

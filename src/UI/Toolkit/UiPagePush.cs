@@ -54,13 +54,36 @@ public class UiPagePush
 	private static void DrawShifted(ImGui gui, Action page, float offset)
 	{
 		ImMeshBuffer buffer = gui.MeshBuffer;
-		int first = buffer.VerticesCount;
+		int firstVertex = buffer.VerticesCount;
+		int firstMesh = buffer.MeshesCount - 1;
+		Rect clip = buffer.Meshes[firstMesh].ClipRect.Rect;
 
 		page();
 
-		for (int i = first; i < buffer.VerticesCount; i++)
+		for (int i = firstVertex; i < buffer.VerticesCount; i++)
 		{
 			buffer.Vertices[i].Position.x += offset;
+		}
+
+		ShiftClips(buffer, firstMesh, clip, offset);
+	}
+
+	/// <summary>A list in the page clips its own rows: that moves along, but never out of the caller's clip.</summary>
+	private static void ShiftClips(ImMeshBuffer buffer, int firstMesh, Rect clip, float offset)
+	{
+		for (int i = firstMesh; i < buffer.MeshesCount; i++)
+		{
+			Rect own = buffer.Meshes[i].ClipRect.Rect;
+
+			if (own == clip)
+			{
+				continue;
+			}
+
+			float left = Mathf.Clamp(own.xMin + offset, clip.xMin, clip.xMax);
+			float right = Mathf.Clamp(own.xMax + offset, clip.xMin, clip.xMax);
+
+			buffer.Meshes[i].ClipRect.Rect = Rect.MinMaxRect(left, own.yMin, right, own.yMax);
 		}
 	}
 }

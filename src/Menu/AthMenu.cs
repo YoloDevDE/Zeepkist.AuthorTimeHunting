@@ -144,6 +144,9 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>The page or card on screen last frame, so a new one slides in.</summary>
 	private string _shownPage;
 
+	/// <summary>The <see cref="Depth" /> of the page on screen last frame, so the way back slides in from the other side.</summary>
+	private int _shownDepth;
+
 	public AthMenu(AthImage background, AthImage pattern, ResultsScreen recap)
 	{
 		_background = background;
@@ -1023,7 +1026,7 @@ public class AthMenu : IZeepGUIDrawer
 		}
 	}
 
-	/// <summary>Another page, another column of the Play page, or another row's card: it slides in.</summary>
+	/// <summary>Another page, another column of the Play page, or another row's card: it slides in, a step back from the left.</summary>
 	private void SlideInNewPage()
 	{
 		string shown = $"{Breadcrumb()} {_entered}";
@@ -1033,8 +1036,27 @@ public class AthMenu : IZeepGUIDrawer
 			return;
 		}
 
+		int depth = Depth();
+
+		_paging.Restart(depth < _shownDepth);
 		_shownPage = shown;
-		_paging.Restart();
+		_shownDepth = depth;
+	}
+
+	/// <summary>How many steps back it takes to the cards of the rail.</summary>
+	private int Depth()
+	{
+		if (!_entered)
+		{
+			return 0;
+		}
+
+		if (_page == AthMenuPage.Play)
+		{
+			return 1 + _play.Depth;
+		}
+
+		return Deep ? 2 : 1;
 	}
 
 	/// <summary>Puts the focus on the first widget of a page just entered.</summary>

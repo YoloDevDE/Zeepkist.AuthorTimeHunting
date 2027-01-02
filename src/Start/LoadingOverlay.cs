@@ -1126,7 +1126,7 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 		_turnedAt = Time.unscaledTime;
 		_beeps = 0;
 		_focusPending = true;
-		_paging.Restart();
+		_paging.Restart(back);
 		_autostartAt = back ? float.PositiveInfinity : AutostartAt();
 		SwitchOffIfRushed();
 	}

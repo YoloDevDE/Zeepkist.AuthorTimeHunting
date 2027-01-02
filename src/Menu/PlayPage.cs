@@ -318,6 +318,9 @@ public class PlayPage
 	/// <summary>Whether Back stays on this page: from the playlists, or from the setup to the presets.</summary>
 	public bool CanGoBack => PickingPlaylist || Customizing;
 
+	/// <summary>How many steps back stay on this page: the playlists can lie over the setup.</summary>
+	public int Depth => (PickingPlaylist ? 1 : 0) + (Customizing ? 1 : 0);
+
 	/// <summary>The rules every reset button of the setup goes back to: those of the preset it starts from.</summary>
 	private static RunSettings Preset => Plugin.Instance.Services.Gamemodes.PresetRules;
 

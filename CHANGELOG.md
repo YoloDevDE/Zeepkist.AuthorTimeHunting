@@ -115,7 +115,7 @@ headings, lead with the big one, keep the internals out of it.
 - **ATH button on Play Game** - the purple button can be turned off in the settings.
 - **Main Menu from the recap** - when you leave the recap with the controller, Main Menu takes you straight to the game's main menu.
 - **Button hints** - they say what to hold, like Hold Start Hunt, and more windows have them.
-- **Escape in the ATH Menu** - it goes back one step now, like B, and only closes the menu from its first page. The game's own menu behind it stays where it is, and an open list or a text field closes first.
+- **Escape in the ATH Menu** - it goes back one step now, like B, and only closes the menu from its first page. The game's own menu behind it stays where it is, and an open list or a text field closes first. The page before slides in from the left.
 - **No more fading back in** - the Hunt Bar, the Level Card and the menus fade in once when they open. When they were only hidden for a moment, they are back at once.
 - **Escape closes everything** - every ATH window closes with Escape now, and what still waits for you, like the start window or a card pick, folds into a small button.
 - **Backups** - ATH backs up your hunts, trophies, gamemodes and settings once a day when you start the game and keeps the last 20. What you delete moves to a folder of its own instead of being gone. Open Backup Folder in the settings leads there.
