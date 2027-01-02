@@ -1,18 +1,18 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
+using AuthorTimeHunting.Hud;
+using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.States;
+using AuthorTimeHunting.States.Ath;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
 using Imui.Core;
-using Imui.Style;
 using UnityEngine;
 using ZeepkistClient;
-using ZeepSDK.UI;
-using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Community;
 
@@ -21,12 +21,9 @@ namespace AuthorTimeHunting.Community;
 ///     the lobby - each player's best time on the level, whether they took it, the attempt they are on right now, and
 ///     their medals in the hunt, or in a hunt for points their team's or their own. The HUD Editor shows it made up.
 /// </summary>
-public class CommunityOverlay : IZeepGUIDrawer
+public class TeamPanel : HudBlock
 {
-	private const string _windowTitle = "Team Panel";
-
-	private const ImWindowFlag _windowFlags =
-		ImWindowFlag.NoCloseButton | ImWindowFlag.NoTitleBar | ImWindowFlag.NoMovingAndResizing;
+	private const string _heading = "Team Panel";
 
 	private const float _widthFraction = 0.27f;
 	private const float _minWidth = 400f;
@@ -44,9 +41,6 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	/// <summary>How big the column titles are, as a multiple of the theme's text.</summary>
 	private const float _titleSize = 0.8f;
-
-	/// <summary>What the panel is taken to need before it has been drawn once.</summary>
-	private const float _fallbackRows = 12f;
 
 	/// <summary>The medals the made-up hunt's lobby and the player have.</summary>
 	private const int _sampleTeamScore = 7;
@@ -70,14 +64,8 @@ public class CommunityOverlay : IZeepGUIDrawer
 
 	private readonly CommunityWatch _watch;
 
-	private float _contentHeight;
-
-	private bool _mouseOverWindow;
-
-	/// <summary>Whether the panel was drawn made up last frame.</summary>
-	private bool _sampled;
-
-	public CommunityOverlay(CommunityWatch watch, FinishWatch finishes, SnipeLog snipes, MedalArt medals)
+	public TeamPanel(CommunityWatch watch, FinishWatch finishes, SnipeLog snipes, MedalArt medals)
+		: base("ATH Team Panel", HudTarget.TeamPanel)
 	{
 		_watch = watch;
 		_finishes = finishes;
@@ -85,7 +73,13 @@ public class CommunityOverlay : IZeepGUIDrawer
 		_medals = medals;
 	}
 
-	public bool Visible { get; set; } = true;
+	public override HudWindow Window => Plugin.Instance.MyConfig.TeamPanelWindow;
+
+	/// <summary>It has nothing to tuck away.</summary>
+	protected override LevelCardLayout Layout => LevelCardLayout.Full;
+
+	/// <summary>The lobby's hunt, or a made-up one in the HUD Editor. Null without either.</summary>
+	private CommunityMessage Message => _watch.Message ?? Sample();
 
 	/// <summary>Whether the made-up panel shows: in the HUD Editor unless the Duel Progress has its place, or in the Animation Test.</summary>
 	private static bool Samples
@@ -103,28 +97,24 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 	}
 
-	public void OnZeepGUI(ImGui gui)
+	public override bool Shows(RunHudView view)
 	{
-		UiTheme.Read(gui);
+		return Plugin.Instance.MyConfig.ShowTeamPanel.Value && Message != null;
+	}
 
-		CommunityMessage message = Plugin.Instance.MyConfig.ShowTeamPanel.Value ? _watch.Message ?? Sample() : null;
+	protected override float RowsWidth(ImGui gui)
+	{
+		return ScreenShare(gui, Window, _widthFraction, _minWidth, _maxWidth) - Pad(gui) * 2f;
+	}
 
-		KeepUnderEditor(message != null && _watch.Message == null);
+	protected override void DrawRows(ImGui gui, RunHudView view, AthCtx ctx)
+	{
+		CommunityMessage message = Message;
 
-		if (!Visible || message == null)
-		{
-			return;
-		}
-
-		try
-		{
-			DrawSized(gui, message);
-		}
-		catch (Exception e)
-		{
-			Logger.LogError($"CommunityOverlay: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
-			Visible = false;
-		}
+		DrawHead(gui, message);
+		UiWidgets.Rule(gui);
+		DrawTitles(gui, message);
+		DrawPlayers(gui, message);
 	}
 
 	/// <summary>A made-up hunt while the HUD Editor is open, or null.</summary>
@@ -146,19 +136,6 @@ public class CommunityOverlay : IZeepGUIDrawer
 			LevelMedalists = [player],
 			Medals = new Dictionary<ulong, int> { [player] = _sampleScore }
 		};
-	}
-
-	/// <summary>Where the panel stands: at the middle of the left edge, moved by its offsets, but never off the screen.</summary>
-	private static ImRect Place(ImGui gui, float width, float height)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		ImRect screen = gui.Canvas.SafeScreenRect;
-
-		float x = screen.Left + UiMetrics.Margin(gui) + config.TeamPanelOffsetX.Value;
-		float y = screen.Bottom + (screen.H - height) * 0.5f - config.TeamPanelOffsetY.Value;
-
-		return new ImRect(Mathf.Clamp(x, screen.Left, Mathf.Max(screen.Left, screen.Right - width)),
-			Mathf.Clamp(y, Mathf.Min(screen.Bottom, screen.Top - height), screen.Top - height), width, height);
 	}
 
 	/// <summary>What the hunt counts for the player: the points in a hunt for them, their medals otherwise.</summary>
@@ -285,7 +262,7 @@ public class CommunityOverlay : IZeepGUIDrawer
 		ImRect medal = rest.TakeRight(top.H, gui.Style.Layout.InnerSpacing, out ImRect title);
 		ImRect bottom = Row(gui);
 
-		UiWidgets.Heading(gui, title, _windowTitle);
+		UiWidgets.Heading(gui, title, _heading);
 		UiWidgets.Medal(gui, medal, _medals.Of(message.Goal), Color.Style.Text.Default);
 		UiText.Right(gui, count, Color.Style.Text.Strong, words, size);
 		UiText.Left(gui, message.IsOver ? message.Result : HaveIt(message), Color.Style.Text.Muted, bottom);
@@ -454,69 +431,5 @@ public class CommunityOverlay : IZeepGUIDrawer
 		}
 
 		UiWidgets.Medal(gui, cell, _medals.Of(message.Goal), Color.Style.Text.Default);
-	}
-
-	/// <summary>Imui puts a window that appears on top, which would cover the HUD Editor.</summary>
-	private void KeepUnderEditor(bool sampled)
-	{
-		if (sampled && !_sampled)
-		{
-			Plugin.Instance.Services.AdjustUi.Raise();
-		}
-
-		_sampled = sampled;
-	}
-
-	/// <summary>The panel as big as its Scale and Font say, stretched as its Width and Height do.</summary>
-	private void DrawSized(ImGui gui, CommunityMessage message)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-		ImStyleSheet previous = gui.Style;
-		float scale = UiScale.Factor(config.TeamPanelScale.Value);
-
-		UiScale.Push(gui, scale, UiScale.Factor(config.TeamPanelFont.Value));
-		UiScale.Stretch(gui, UiScale.Factor(config.TeamPanelHeight.Value));
-
-		try
-		{
-			DrawWindow(gui, message, scale * UiScale.Factor(config.TeamPanelWidth.Value));
-		}
-		finally
-		{
-			gui.Style = previous;
-		}
-	}
-
-	private void DrawWindow(ImGui gui, CommunityMessage message, float widthScale)
-	{
-		float width = UiMetrics.Width(gui, _widthFraction, _minWidth, _maxWidth) * widthScale;
-		float height = UiMetrics.WindowHeight(gui, _contentHeight, _fallbackRows) - ImWindow.GetTitleBarHeight(gui);
-		ImRect rect = Place(gui, width, height);
-		bool open = true;
-
-		ImStyleWindow style = UiWindow.Translucent(gui);
-		bool began = gui.BeginWindow(_windowTitle, ref open, ref _mouseOverWindow, rect, _windowFlags);
-
-		gui.Style.Window = style;
-
-		if (!began)
-		{
-			return;
-		}
-
-		try
-		{
-			QuickEditFrame.Draw(gui, rect, gui.Style.Window.Box.BorderRadius, HudTarget.TeamPanel);
-			DrawHead(gui, message);
-			UiWidgets.Rule(gui);
-			DrawTitles(gui, message);
-			DrawPlayers(gui, message);
-
-			_contentHeight = UiMetrics.ContentHeight(gui);
-		}
-		finally
-		{
-			gui.EndWindow();
-		}
 	}
 }

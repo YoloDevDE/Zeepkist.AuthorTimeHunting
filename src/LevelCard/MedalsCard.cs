@@ -24,6 +24,8 @@ namespace AuthorTimeHunting.LevelCard;
 /// </summary>
 public class MedalsCard : HudBlock
 {
+	private const string _heading = "Medals";
+
 	/// <summary>The widest difference a medal shows, which Compact leaves out.</summary>
 	private const string _widestDiff = "+00:00.000";
 
@@ -51,16 +53,19 @@ public class MedalsCard : HudBlock
 
 	private readonly MedalArt _medals;
 
-	public MedalsCard(MedalArt medals) : base("ATH Medals", "Medals", HudTarget.Medals)
+	public MedalsCard(MedalArt medals) : base("ATH Medals", HudTarget.Medals)
 	{
 		_medals = medals;
 	}
 
-	public override bool Enabled => Plugin.Instance.MyConfig.ShowLevelCardMedals.Value;
-
 	public override HudWindow Window => Plugin.Instance.MyConfig.MedalsWindow;
 
 	protected override LevelCardLayout Layout => Plugin.Instance.MyConfig.MedalsLayout.Value;
+
+	public override bool Shows(RunHudView view)
+	{
+		return view != null && Plugin.Instance.MyConfig.ShowLevelCardMedals.Value;
+	}
 
 	/// <summary>
 	///     How wide the rows are: the label, the time, the check and the difference, as far as they show. Compact
@@ -71,7 +76,9 @@ public class MedalsCard : HudBlock
 		float gap = Gap(gui);
 		float time = ShowsTime() ? TimeWidth(gui) + gap : 0f;
 
-		return LabelWidth(gui) + gap + time + CheckWidth(gui) + (gap + DeltaWidth(gui)) * DeltaShare(Compact);
+		float rows = LabelWidth(gui) + gap + time + CheckWidth(gui) + (gap + DeltaWidth(gui)) * DeltaShare(Compact);
+
+		return Mathf.Max(rows, HeadingWidth(gui, _heading));
 	}
 
 	/// <summary>
@@ -94,6 +101,7 @@ public class MedalsCard : HudBlock
 			rows.Reverse();
 		}
 
+		DrawHeading(gui, _heading);
 		rows.ForEach(row => row());
 		gui.AddSpacing();
 	}

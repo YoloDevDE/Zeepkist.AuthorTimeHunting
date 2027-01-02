@@ -286,9 +286,9 @@ public class PluginConfig
 			+ "theme you picked in ZeepSDK.");
 		Theme = config.Bind("HUD", "HUD Theme", ZeepStyle.Orange,
 			"The theme ATH is drawn in while Theme Override is on.");
-		LevelCardWindow = BindWindow(config, "Level Card");
-		MedalsWindow = BindWindow(config, "Medals");
-		SplitsWindow = BindWindow(config, "Splits");
+		LevelCardWindow = BindWindow(config, "Level Card", HudLayout.Corner, HudVertical.Top, HudHorizontal.Right);
+		MedalsWindow = BindWindow(config, "Medals", HudLayout.Corner, HudVertical.Top, HudHorizontal.Right);
+		SplitsWindow = BindWindow(config, "Splits", HudLayout.Corner, HudVertical.Top, HudHorizontal.Right);
 		LevelCardMirrorHorizontal = BindMirror(config, "Level Card", "Horizontal",
 			"the picture at the left and the words at the right");
 		LevelCardMirrorVertical = BindMirror(config, "Level Card", "Vertical",
@@ -346,19 +346,7 @@ public class PluginConfig
 			"The Team Panel in a multiplayer hunt: the lobby's medals, every player's time and what the next level waits "
 			+ "for. The menu bar's ATH > HUD switches it too.");
 
-		TeamPanelOffsetX = config.Bind("HUD", "Team Panel Offset X", 0,
-			new ConfigDescription("Moves the Team Panel from its place, in pixels. More is further right.",
-				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
-
-		TeamPanelOffsetY = config.Bind("HUD", "Team Panel Offset Y", 0,
-			new ConfigDescription("Moves the Team Panel from its place, in pixels. More is further down.",
-				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
-
-		TeamPanelScale = SizeSetting(config, "Team Panel Scale", "How big the whole Team Panel is, its text included");
-		TeamPanelFont = SizeSetting(config, "Team Panel Font", "How big the Team Panel's text is, its rows keeping their size");
-		TeamPanelWidth = StretchSetting(config, "Team Panel Width", "How wide the Team Panel is, its text keeping its size");
-		TeamPanelHeight =
-			StretchSetting(config, "Team Panel Height", "How tall the Team Panel's rows are, their text keeping its size");
+		TeamPanelWindow = BindWindow(config, "Team Panel", HudLayout.Vertical, HudVertical.Middle, HudHorizontal.Left);
 
 		ShowDuelProgress = config.Bind("HUD", "Show Duel Progress", true,
 			"How far everyone in a duel is and what they do right now. The menu bar's ATH > HUD switches it too.");
@@ -367,22 +355,8 @@ public class PluginConfig
 			"Vertical: the players side by side, their timelines running down. Horizontal: one under the other, their "
 			+ "timelines running to the right.");
 
-		DuelProgressOffsetX = config.Bind("HUD", "Duel Progress Offset X", 0,
-			new ConfigDescription("Moves the Duel Progress from its place, in pixels. More is further right.",
-				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
-
-		DuelProgressOffsetY = config.Bind("HUD", "Duel Progress Offset Y", 0,
-			new ConfigDescription("Moves the Duel Progress from its place, in pixels. More is further down.",
-				new AcceptableValueRange<int>(-MaxOffset, MaxOffset)));
-
-		DuelProgressScale =
-			SizeSetting(config, "Duel Progress Scale", "How big the whole Duel Progress is, its text included");
-		DuelProgressFont =
-			SizeSetting(config, "Duel Progress Font", "How big the Duel Progress's text is, its rows keeping their size");
-		DuelProgressWidth =
-			StretchSetting(config, "Duel Progress Width", "How wide the Duel Progress is, its text keeping its size");
-		DuelProgressHeight = StretchSetting(config, "Duel Progress Height",
-			"How tall the Duel Progress's rows are, their text keeping its size");
+		DuelProgressWindow =
+			BindWindow(config, "Duel Progress", HudLayout.Vertical, HudVertical.Middle, HudHorizontal.Left);
 
 		ShowGameLevelName = config.Bind("HUD", "Show Game Level Name", false,
 			"The game's own line with the level's name and author over its leaderboard, during a hunt. Off, the Level "
@@ -652,33 +626,13 @@ public class PluginConfig
 
 	public ConfigEntry<bool> ShowTeamPanel { get; }
 
-	public ConfigEntry<int> TeamPanelOffsetX { get; }
-
-	public ConfigEntry<int> TeamPanelOffsetY { get; }
-
-	public ConfigEntry<int> TeamPanelScale { get; }
-
-	public ConfigEntry<int> TeamPanelFont { get; }
-
-	public ConfigEntry<int> TeamPanelWidth { get; }
-
-	public ConfigEntry<int> TeamPanelHeight { get; }
+	public HudWindow TeamPanelWindow { get; }
 
 	public ConfigEntry<bool> ShowDuelProgress { get; }
 
 	public ConfigEntry<DuelLayout> DuelProgressLayout { get; }
 
-	public ConfigEntry<int> DuelProgressOffsetX { get; }
-
-	public ConfigEntry<int> DuelProgressOffsetY { get; }
-
-	public ConfigEntry<int> DuelProgressScale { get; }
-
-	public ConfigEntry<int> DuelProgressFont { get; }
-
-	public ConfigEntry<int> DuelProgressWidth { get; }
-
-	public ConfigEntry<int> DuelProgressHeight { get; }
+	public HudWindow DuelProgressWindow { get; }
 
 	public ConfigEntry<bool> ShowGameLevelName { get; }
 
@@ -785,23 +739,24 @@ public class PluginConfig
 	}
 
 	/// <summary>
-	///     A Level Card window's settings, under its name: its place, top right like the game's level name, its
-	///     offsets, its Scale and Font, its Width and Height and its Opacity.
+	///     A HUD element's settings, under its name: its place, by default <paramref name="shape" />, <paramref name="row" /> and
+	///     <paramref name="column" />, its offsets, its Scale and Font, its Width and Height and its Opacity.
 	/// </summary>
-	private static HudWindow BindWindow(ConfigFile config, string name)
+	private static HudWindow BindWindow(ConfigFile config, string name, HudLayout shape, HudVertical row,
+		HudHorizontal column)
 	{
-		ConfigEntry<HudLayout> layout = config.Bind("HUD", $"{name} Place", HudLayout.Corner,
+		ConfigEntry<HudLayout> layout = config.Bind("HUD", $"{name} Place", shape,
 			$"Which way the {name} lines up. Corner: in the corner, windows there one under the other. Horizontal: "
 			+ "along the top or bottom edge, beside what is in the corner. Vertical: down the side, past what is in the "
 			+ "corner.");
 		ConfigEntry<int> priority = config.Bind("HUD", $"{name} Priority", 3,
 			new ConfigDescription($"Where the {name} goes among the windows in the same place: 1 first, 5 last. Equal "
-			                      + "ones go in the order Level Card, Medals, Splits. A right click on the place "
-			                      + "steps it.",
+			                      + "ones go in the order Level Card, Medals, Splits, Team Panel, Duel Progress. A "
+			                      + "right click on the place steps it.",
 				new AcceptableValueRange<int>(HudWindow.TopPriority, HudWindow.LowestPriority)));
-		ConfigEntry<HudVertical> vertical = config.Bind("HUD", $"{name} Vertical", HudVertical.Top,
+		ConfigEntry<HudVertical> vertical = config.Bind("HUD", $"{name} Vertical", row,
 			$"Where the {name} sits between the top and the bottom.");
-		ConfigEntry<HudHorizontal> horizontal = config.Bind("HUD", $"{name} Horizontal", HudHorizontal.Right,
+		ConfigEntry<HudHorizontal> horizontal = config.Bind("HUD", $"{name} Horizontal", column,
 			$"Where the {name} sits between the left and the right.");
 		ConfigEntry<int> offsetX = config.Bind("HUD", $"{name} Offset X", 0,
 			new ConfigDescription($"Moves the {name} from its place, in pixels. More is further right.",

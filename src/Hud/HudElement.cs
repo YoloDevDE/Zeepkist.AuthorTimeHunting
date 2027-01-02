@@ -1,3 +1,4 @@
+using System;
 using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
@@ -7,6 +8,7 @@ using Imui.Controls;
 using Imui.Core;
 using Imui.Style;
 using UnityEngine;
+using Logger = AuthorTimeHunting.Util.Logger;
 
 namespace AuthorTimeHunting.Hud;
 
@@ -17,7 +19,7 @@ namespace AuthorTimeHunting.Hud;
 public abstract class HudElement
 {
 	/// <summary>How big the elements are, as a share of the theme: a little smaller than the menus.</summary>
-	protected const float BaseScale = 0.92f;
+	private const float _baseScale = 0.92f;
 
 	private const ImWindowFlag _windowFlags =
 		ImWindowFlag.NoTitleBar | ImWindowFlag.NoCloseButton | ImWindowFlag.NoMovingAndResizing;
@@ -46,8 +48,8 @@ public abstract class HudElement
 		_target = target;
 	}
 
-	/// <summary>Whether its setting shows it.</summary>
-	public abstract bool Enabled { get; }
+	/// <summary>Whether drawing it went wrong. It stays away until the next hunt starts, and the others go on.</summary>
+	public bool Failed { get; private set; }
 
 	/// <summary>Its place, size and opacity as the player set them.</summary>
 	public abstract HudWindow Window { get; }
@@ -64,6 +66,20 @@ public abstract class HudElement
 		return gui.GetRowHeight() * _spacingRows;
 	}
 
+	/// <summary>A hunt starts: an element that failed gets another try.</summary>
+	public void Retry()
+	{
+		Failed = false;
+	}
+
+	/// <summary>Whether it is on the screen this frame. Without a hunt on the HUD <paramref name="view" /> is null.</summary>
+	public abstract bool Shows(RunHudView view);
+
+	/// <summary>Called in every frame it is not on the screen.</summary>
+	public virtual void Rest()
+	{
+	}
+
 	/// <summary>Moves on toward what its layout asks for, or back.</summary>
 	public void Follow(bool driving)
 	{
@@ -72,7 +88,7 @@ public abstract class HudElement
 		_compact = Mathf.MoveTowards(_compact, wanted ? 1f : 0f, Time.unscaledDeltaTime / _compactSeconds);
 	}
 
-	/// <summary>How big it is in its own Scale and Font.</summary>
+	/// <summary>How big it is in its own Scale and Font. Nothing once it failed.</summary>
 	public Vector2 Measure(ImGui gui, AthCtx ctx)
 	{
 		ImStyleSheet previous = Enter(gui);
@@ -80,6 +96,12 @@ public abstract class HudElement
 		try
 		{
 			return Size(gui, ctx);
+		}
+		catch (Exception e)
+		{
+			Fail(e);
+
+			return Vector2.zero;
 		}
 		finally
 		{
@@ -95,11 +117,20 @@ public abstract class HudElement
 
 	public void Draw(ImGui gui, ImRect rect, RunHudView view, AthCtx ctx)
 	{
+		if (Failed)
+		{
+			return;
+		}
+
 		ImStyleSheet previous = Enter(gui);
 
 		try
 		{
 			DrawWindow(gui, rect, view, ctx);
+		}
+		catch (Exception e)
+		{
+			Fail(e);
 		}
 		finally
 		{
@@ -116,6 +147,20 @@ public abstract class HudElement
 		return gui.Style.Layout.InnerSpacing * _padShare;
 	}
 
+	/// <summary>A width as a share of the screen, kept between two in pixels, grown and shrunk with Scale and Width.</summary>
+	protected static float ScreenShare(ImGui gui, HudWindow window, float share, float min, float max)
+	{
+		float scale = _baseScale * UiScale.Factor(window.Scale.Value) * UiScale.Factor(window.Width.Value);
+
+		return UiMetrics.Width(gui, share * scale, min * scale, max * scale);
+	}
+
+	private void Fail(Exception e)
+	{
+		Logger.LogError($"{_title}: Draw failed, hiding it: {e.Message}\n{e.StackTrace}");
+		Failed = true;
+	}
+
 	/// <summary>
 	///     ATH's theme a little smaller, then as big as Scale and Font say, the rows as tall as Height does. Hands back the
 	///     style it replaced.
@@ -124,7 +169,7 @@ public abstract class HudElement
 	{
 		ImStyleSheet previous = gui.Style;
 
-		UiScale.Push(gui, BaseScale * UiScale.Factor(Window.Scale.Value), UiScale.Factor(Window.Font.Value));
+		UiScale.Push(gui, _baseScale * UiScale.Factor(Window.Scale.Value), UiScale.Factor(Window.Font.Value));
 		UiScale.Stretch(gui, UiScale.Factor(Window.Height.Value));
 
 		return previous;
@@ -169,7 +214,12 @@ public abstract class HudElement
 		float radius = RunBarBand.Radius(gui);
 
 		gui.Canvas.Rect(rect, back, radius);
-		UiWarningFrame.Draw(gui, rect, radius, view);
+
+		if (view != null)
+		{
+			UiWarningFrame.Draw(gui, rect, radius, view);
+		}
+
 		QuickEditFrame.Draw(gui, rect, radius, _target);
 	}
 }

@@ -23,6 +23,8 @@ namespace AuthorTimeHunting.LevelCard;
 /// </summary>
 public class SplitsPanel : HudBlock
 {
+	private const string _heading = "Splits";
+
 	/// <summary>How big the column heads and the grey numbers under the others are, against the theme's text.</summary>
 	private const float _smallSize = 0.8f;
 
@@ -44,16 +46,19 @@ public class SplitsPanel : HudBlock
 
 	private const string _widestSpeed = "9999";
 
-	public SplitsPanel() : base("ATH Splits", "Splits", HudTarget.Splits)
+	public SplitsPanel() : base("ATH Splits", HudTarget.Splits)
 	{
 	}
-
-	public override bool Enabled => Plugin.Instance.MyConfig.Splits.Value;
 
 	public override HudWindow Window => Plugin.Instance.MyConfig.SplitsWindow;
 
 	/// <summary>It has nothing to tuck away.</summary>
 	protected override LevelCardLayout Layout => LevelCardLayout.Full;
+
+	public override bool Shows(RunHudView view)
+	{
+		return view != null && Plugin.Instance.MyConfig.Splits.Value;
+	}
 
 	/// <summary>Wide enough for every column the column mode shows.</summary>
 	protected override float RowsWidth(ImGui gui)
@@ -61,13 +66,17 @@ public class SplitsPanel : HudBlock
 		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns = Columns(Mode());
 		float scale = Plugin.Instance.MyConfig.SplitRows.Value == SplitRowMode.Last ? _lastScale : 1f;
 
-		return Widths(gui, columns, scale).Sum() + Gap(gui) * (columns.Count - 1);
+		float rows = Widths(gui, columns, scale).Sum() + Gap(gui) * (columns.Count - 1);
+
+		return Mathf.Max(rows, HeadingWidth(gui, _heading));
 	}
 
 	/// <summary>The column heads, then the checkpoints the row mode picks, the finish under a rule where it shows.</summary>
 	protected override void DrawRows(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		SplitRowMode rows = Plugin.Instance.MyConfig.SplitRows.Value;
+
+		DrawHeading(gui, _heading);
 
 		if (rows == SplitRowMode.None)
 		{

@@ -29,7 +29,11 @@ public class ScreenshotSettings
 	/// <summary>Nothing of the race shines through the HUD.</summary>
 	public void MakeSolid()
 	{
-		HudWindow[] windows = [Config.RunBarWindow, Config.LevelCardWindow, Config.MedalsWindow, Config.SplitsWindow];
+		HudWindow[] windows =
+		[
+			Config.RunBarWindow, Config.LevelCardWindow, Config.MedalsWindow, Config.SplitsWindow, Config.TeamPanelWindow,
+			Config.DuelProgressWindow
+		];
 
 		foreach (HudWindow window in windows)
 		{

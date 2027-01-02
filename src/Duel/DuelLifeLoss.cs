@@ -1,3 +1,4 @@
+using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -54,7 +55,7 @@ public class DuelLifeLoss
 			return;
 		}
 
-		gui.Canvas.PushRectMask(window, gui.Style.Window.Box.BorderRadius.TopLeft);
+		gui.Canvas.PushRectMask(window, RunBarBand.Radius(gui));
 
 		try
 		{

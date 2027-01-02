@@ -39,11 +39,14 @@ public class LevelCard : HudElement
 	{
 	}
 
-	public override bool Enabled => Plugin.Instance.MyConfig.ShowLevelCard.Value;
-
 	public override HudWindow Window => Plugin.Instance.MyConfig.LevelCardWindow;
 
 	protected override LevelCardLayout Layout => Plugin.Instance.MyConfig.LevelCardLayout.Value;
+
+	public override bool Shows(RunHudView view)
+	{
+		return view != null && Plugin.Instance.MyConfig.ShowLevelCard.Value;
+	}
 
 	/// <summary>Between the Hunt Bar and the race, moving along with what slides out of that bar.</summary>
 	public override ImRect? Dock(ImGui gui, Vector2 size)
@@ -309,10 +312,7 @@ public class LevelCard : HudElement
 	/// <summary>How wide the name, the author and the attempts may be, grown and shrunk with the card's Scale and Width.</summary>
 	private static float TextWidth(ImGui gui)
 	{
-		HudWindow window = Plugin.Instance.MyConfig.LevelCardWindow;
-		float scale = BaseScale * UiScale.Factor(window.Scale.Value) * UiScale.Factor(window.Width.Value);
-
-		return UiMetrics.Width(gui, _widthFraction * scale, _minWidth * scale, _maxWidth * scale);
+		return ScreenShare(gui, Plugin.Instance.MyConfig.LevelCardWindow, _widthFraction, _minWidth, _maxWidth);
 	}
 
 	/// <summary>"by" and the author, each in the color every other ATH screen gives them.</summary>

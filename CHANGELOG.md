@@ -143,6 +143,8 @@ headings, lead with the big one, keep the internals out of it.
 - **Level and time at the start** - under the attempt stands which level of the hunt it is and how long you have been on it. You can turn it off in the HUD Editor.
 - **Your time** - it has the same soft beige everywhere: Medals, finish, Level Summary and Team Panel.
 - **Team Panel** - it looks like ATH's other windows now, and shows who is on an attempt or in the finish, with the time of their attempt beside their best one.
+- **Team Panel and Duel Progress in the HUD Editor** - they work like the Level Card now: drop them on a place at the edge, set how solid their background is, and they make room for the other windows there. Your size and offsets stay as they are.
+- **HUD stays on the screen** - a window you drag past the edge stops there.
 - **Vertical Hunt Bar** - messages slide out right under the clock and push the buttons down, and the rule code stands there too. The code and what a skip costs only show while you move the mouse.
 - **Stopwatch size** - it no longer comes up too small on some levels, like after Resume Hunt.
 - **No camera jerk** - at the finish and after a crash the camera looks at your driver right away, instead of past them for a moment. The game does that on its own, so this works without a hunt too.

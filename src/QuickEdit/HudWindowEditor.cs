@@ -110,12 +110,6 @@ public static class HudWindowEditor
 			case HudTarget.StartBanner:
 				DrawStartBanner(gui);
 				return;
-			case HudTarget.TeamPanel:
-				DrawTeamPanel(gui);
-				return;
-			case HudTarget.DuelProgress:
-				DrawDuelProgress(gui);
-				return;
 			case HudTarget.GameLevelName:
 				Check(gui, "Show", Shown(target));
 				return;
@@ -150,6 +144,14 @@ public static class HudWindowEditor
 			case HudTarget.Splits:
 				DrawSplits(gui, config);
 				break;
+			case HudTarget.TeamPanel:
+				UiText.Paragraph(gui, _teamPanelHint, Color.Style.Text.Muted);
+				break;
+			case HudTarget.DuelProgress:
+				Group(gui, "Content");
+				Choice(gui, "Layout", config.DuelProgressLayout, _duelLayouts, layout => layout.ToString());
+				UiText.Paragraph(gui, _duelProgressHint, Color.Style.Text.Muted);
+				break;
 		}
 	}
 
@@ -160,25 +162,15 @@ public static class HudWindowEditor
 
 		DrawOffsets(gui, target);
 
-		switch (target)
+		if (target == HudTarget.Stopwatch)
 		{
-			case HudTarget.Stopwatch:
-				DrawFont(gui, config.StopwatchFont);
-				DrawStretch(gui, config.StopwatchWidth, config.StopwatchHeight);
-				return;
-			case HudTarget.TeamPanel:
-				DrawFont(gui, config.TeamPanelFont);
-				DrawStretch(gui, config.TeamPanelWidth, config.TeamPanelHeight);
-				return;
-			case HudTarget.DuelProgress:
-				DrawFont(gui, config.DuelProgressFont);
-				DrawStretch(gui, config.DuelProgressWidth, config.DuelProgressHeight);
-				return;
-			default:
-				DrawFont(gui, Window(target).Font);
-				DrawStretch(gui, Window(target).Width, Window(target).Height);
-				return;
+			DrawFont(gui, config.StopwatchFont);
+			DrawStretch(gui, config.StopwatchWidth, config.StopwatchHeight);
+			return;
 		}
+
+		DrawFont(gui, Window(target).Font);
+		DrawStretch(gui, Window(target).Width, Window(target).Height);
 	}
 
 	/// <summary>Puts the settings back to their defaults.</summary>
@@ -199,16 +191,14 @@ public static class HudWindowEditor
 		{
 			HudTarget.StartBanner or HudTarget.GameLevelName or HudTarget.LiveRanking => null,
 			HudTarget.Stopwatch => config.StopwatchScale,
-			HudTarget.TeamPanel => config.TeamPanelScale,
-			HudTarget.DuelProgress => config.DuelProgressScale,
 			_ => Window(target).Scale
 		};
 	}
 
-	/// <summary>Whether the element has places of its own to be dropped on. The others only have their offsets.</summary>
+	/// <summary>Whether the element has places of its own to be dropped on. The Stopwatch only has its offsets.</summary>
 	public static bool HasPlaces(HudTarget target)
 	{
-		return target is HudTarget.RunBar or HudTarget.LevelCard or HudTarget.Medals or HudTarget.Splits;
+		return Movable(target) && target != HudTarget.Stopwatch;
 	}
 
 	/// <summary>ATH's theme over ZeepSDK's, in one dropdown whose first option, Off, keeps ZeepSDK's.</summary>
@@ -255,27 +245,6 @@ public static class HudWindowEditor
 		Check(gui, "Level and Time", config.StartLevel);
 		Check(gui, "Start Lights", config.StartLights);
 		SoundControls.DrawOne(gui, config.Sound(AthSound.StartLights), config.StartLights.Value);
-	}
-
-	/// <summary>The Team Panel: its switch and size.</summary>
-	private static void DrawTeamPanel(ImGui gui)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-
-		UiText.Paragraph(gui, _teamPanelHint, Color.Style.Text.Muted);
-		Check(gui, "Show", config.ShowTeamPanel);
-		DrawScale(gui, HudTarget.TeamPanel);
-	}
-
-	/// <summary>The Duel Progress: its switch, layout and size.</summary>
-	private static void DrawDuelProgress(ImGui gui)
-	{
-		PluginConfig config = Plugin.Instance.MyConfig;
-
-		UiText.Paragraph(gui, _duelProgressHint, Color.Style.Text.Muted);
-		Check(gui, "Show", config.ShowDuelProgress);
-		Choice(gui, "Layout", config.DuelProgressLayout, _duelLayouts, layout => layout.ToString());
-		DrawScale(gui, HudTarget.DuelProgress);
 	}
 
 	private static void DrawOffsets(ImGui gui, HudTarget target)
@@ -345,24 +314,6 @@ public static class HudWindowEditor
 			return [config.LiveRanking, config.ShortRankingMedalNames];
 		}
 
-		if (target == HudTarget.TeamPanel)
-		{
-			return
-			[
-				config.ShowTeamPanel, config.TeamPanelOffsetX, config.TeamPanelOffsetY, config.TeamPanelScale,
-				config.TeamPanelFont, config.TeamPanelWidth, config.TeamPanelHeight
-			];
-		}
-
-		if (target == HudTarget.DuelProgress)
-		{
-			return
-			[
-				config.ShowDuelProgress, config.DuelProgressLayout, config.DuelProgressOffsetX, config.DuelProgressOffsetY,
-				config.DuelProgressScale, config.DuelProgressFont, config.DuelProgressWidth, config.DuelProgressHeight
-			];
-		}
-
 		if (target == HudTarget.Stopwatch)
 		{
 			return
@@ -395,6 +346,8 @@ public static class HudWindowEditor
 				config.MedalsLayout, config.LevelCardMedals, config.MedalLabels, config.MedalColors, config.MedalTimes,
 				config.MedalsMirrorHorizontal, config.MedalsMirrorVertical
 			],
+			HudTarget.TeamPanel => [],
+			HudTarget.DuelProgress => [config.DuelProgressLayout],
 			_ =>
 			[
 				config.SplitRows, config.SplitColumns, config.SplitsMaxCheckpoints, config.SplitsMirrorHorizontal,
@@ -410,8 +363,6 @@ public static class HudWindowEditor
 	{
 		return target switch
 		{
-			HudTarget.TeamPanel => "Team Panel",
-			HudTarget.DuelProgress => "Duel Progress",
 			HudTarget.Stopwatch => "Stopwatch",
 			HudTarget.StartBanner => "Attempt & Lights",
 			HudTarget.GameLevelName => "Game Level Name",
@@ -421,7 +372,7 @@ public static class HudWindowEditor
 	}
 
 	/// <summary>
-	///     Whether a drag can move the element: the HUD windows, the two panels and the Stopwatch, not the start lights or the
+	///     Whether a drag can move the element: the HUD windows and the Stopwatch, not the start lights or the
 	///     game's level name and live ranking.
 	/// </summary>
 	public static bool Movable(HudTarget target)
@@ -429,7 +380,7 @@ public static class HudWindowEditor
 		return target is not (HudTarget.StartBanner or HudTarget.GameLevelName or HudTarget.LiveRanking);
 	}
 
-	/// <summary>The offsets a drag moves: the Stopwatch's, one of the two panels', or the HUD window's.</summary>
+	/// <summary>The offsets a drag moves: the Stopwatch's or the HUD window's.</summary>
 	public static (ConfigEntry<int> X, ConfigEntry<int> Y) Offsets(HudTarget target)
 	{
 		PluginConfig config = Plugin.Instance.MyConfig;
@@ -437,16 +388,6 @@ public static class HudWindowEditor
 		if (target == HudTarget.Stopwatch)
 		{
 			return (config.StopwatchOffsetX, config.StopwatchOffsetY);
-		}
-
-		if (target == HudTarget.TeamPanel)
-		{
-			return (config.TeamPanelOffsetX, config.TeamPanelOffsetY);
-		}
-
-		if (target == HudTarget.DuelProgress)
-		{
-			return (config.DuelProgressOffsetX, config.DuelProgressOffsetY);
 		}
 
 		HudWindow window = Window(target);
@@ -463,6 +404,8 @@ public static class HudWindowEditor
 			HudTarget.RunBar => config.RunBarWindow,
 			HudTarget.LevelCard => config.LevelCardWindow,
 			HudTarget.Medals => config.MedalsWindow,
+			HudTarget.TeamPanel => config.TeamPanelWindow,
+			HudTarget.DuelProgress => config.DuelProgressWindow,
 			_ => config.SplitsWindow
 		};
 	}

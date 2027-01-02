@@ -11,6 +11,7 @@ using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.GameUi;
 using AuthorTimeHunting.History;
 using AuthorTimeHunting.Hud;
+using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.Link;
 using AuthorTimeHunting.Menu;
 using AuthorTimeHunting.QuickEdit;
@@ -77,7 +78,6 @@ public class ModServices
 		UiSwitch = new UiSwitch(this);
 		Health = new HealthService(GraphQL);
 		RunOverlay = new RunOverlay(Medals);
-		HudElements = new HudElements(Medals);
 		Results = new ResultsScreen(Medals, false);
 		LevelSummary = new LevelSummaryOverlay(Medals, Sounds);
 		Recap = new RecapOverlay(Medals, Sounds);
@@ -91,12 +91,14 @@ public class ModServices
 		Link = new HuntLink(Watch);
 		Duel = new DuelService(this);
 		DuelPanel = new DuelPanel(Duel);
-		DuelBar = new DuelBar(Duel);
 		DuelWait = new DuelWaitOverlay(Duel);
 		DuelLobby = new DuelLobbyOverlay(Duel);
 		DuelRecap = new DuelRecapOverlay(Medals, Recap);
 		Finishes = new FinishWatch(Watch);
-		CommunityOverlay = new CommunityOverlay(Watch, Finishes, Snipes, Medals);
+		TeamPanel = new TeamPanel(Watch, Finishes, Snipes, Medals);
+		HudElements = new HudElements([
+			new LevelCard.LevelCard(), new MedalsCard(Medals), new SplitsPanel(), TeamPanel, new DuelProgress(Duel)
+		]);
 		CommunityRun = new CommunityRun(this);
 		Reconnect = new ReconnectPrompt(CommunityRun);
 		LoadingBackdrop = new LoadingBackdrop(MenuBackground);
@@ -105,7 +107,7 @@ public class ModServices
 		ScreenshotTour = new ScreenshotTour(this);
 		HuntDebug = new HuntDebugWindow(this);
 		FrameCost = new FrameCost([
-			QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, HudElements, CommunityOverlay, DuelBar, AdjustUi, HudSimulate,
+			QuickEditPicker, HuntHotkeys, FinishPanel, RunOverlay, HudElements, AdjustUi, HudSimulate,
 			AnimationTest,
 			HudToolbar,
 			LevelSummary,
@@ -175,13 +177,10 @@ public class ModServices
 	/// <summary>The recap of both players of the duel.</summary>
 	public DuelRecapOverlay DuelRecap { get; }
 
-	/// <summary>The scores of everyone in the duel.</summary>
-	public DuelBar DuelBar { get; }
-
 	/// <summary>Who in that hunt is past the finish.</summary>
 	public FinishWatch Finishes { get; }
 
-	public CommunityOverlay CommunityOverlay { get; }
+	public TeamPanel TeamPanel { get; }
 
 	/// <summary>The local player's part in a Community Medal Hunt, for the race timer, the summaries and their sounds.</summary>
 	public CommunityRun CommunityRun { get; }
@@ -247,7 +246,7 @@ public class ModServices
 
 	public RunOverlay RunOverlay { get; }
 
-	/// <summary>The Level Card, the Medals and the Splits.</summary>
+	/// <summary>Everything on the HUD but the Hunt Bar: Level Card, Medals, Splits, Team Panel and Duel Progress.</summary>
 	public HudElements HudElements { get; }
 
 	/// <summary>The drawers above in their timers, as ZeepSDK gets them, and what a frame costs.</summary>

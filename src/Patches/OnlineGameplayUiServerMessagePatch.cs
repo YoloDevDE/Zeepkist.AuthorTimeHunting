@@ -17,7 +17,7 @@ public class OnlineGameplayUiServerMessagePatch
 		Describe(___serverMessageText);
 		Plugin plugin = Plugin.Instance;
 
-		if (plugin.Services == null || !plugin.Services.CommunityOverlay.Visible)
+		if (plugin.Services == null || plugin.Services.TeamPanel.Failed)
 		{
 			return;
 		}
