@@ -1049,7 +1049,7 @@ public class RecapOverlay : IZeepGUIDrawer
 			return;
 		}
 
-		Leave(() => Plugin.Instance.Services.Menu.Visible = true);
+		Leave(() => Plugin.Instance.Services.Menu.TakeOver());
 	}
 
 	/// <summary>

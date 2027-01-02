@@ -64,14 +64,14 @@ public static class SetupChanges
 
 	private static string Advance(RunSettings setup)
 	{
-		string name = PlayPage.AdvanceName(setup.Advance);
+		string name = RuleNames.AdvanceName(setup.Advance);
 
 		return setup.Advance switch
 		{
-			LevelAdvance.SnipeWindow when setup.SnipeSeconds > 0 => $"{name} {PlayPage.SecondsName(setup.SnipeSeconds)}",
-			LevelAdvance.FixedTimer => $"{name} {PlayPage.MinutesName(setup.LevelMinutes)}",
+			LevelAdvance.SnipeWindow when setup.SnipeSeconds > 0 => $"{name} {RuleNames.SecondsName(setup.SnipeSeconds)}",
+			LevelAdvance.FixedTimer => $"{name} {RuleNames.MinutesName(setup.LevelMinutes)}",
 			LevelAdvance.Quota => $"{name} {Quota(setup)}{LevelCap(setup)}",
-			LevelAdvance.SnipeOrQuota => $"Snipe {PlayPage.SecondsName(setup.SnipeSeconds)} or {Quota(setup)}",
+			LevelAdvance.SnipeOrQuota => $"Snipe {RuleNames.SecondsName(setup.SnipeSeconds)} or {Quota(setup)}",
 			_ => name,
 		};
 	}
@@ -88,7 +88,7 @@ public static class SetupChanges
 
 	private static string LevelCap(RunSettings setup)
 	{
-		return setup.LevelMinutes > 0 ? $", max {PlayPage.MinutesName(setup.LevelMinutes)}" : "";
+		return setup.LevelMinutes > 0 ? $", max {RuleNames.MinutesName(setup.LevelMinutes)}" : "";
 	}
 
 	private static string Quota(RunSettings setup)
@@ -110,12 +110,12 @@ public static class SetupChanges
 		[
 			new ReportRow(RuleRows.PlayersLabel, Players(setup)),
 			new ReportRow(_accessLabel, alone ? null : setup.Lobby.ToString()),
-			new ReportRow(_pointsLabel, setup.ScoresPoints ? PlayPage.PointTableName(setup.Points) : null),
+			new ReportRow(_pointsLabel, setup.ScoresPoints ? RuleNames.PointTableName(setup.Points) : null),
 			new ReportRow(_voteSkipLabel, alone ? null : VoteSkip(setup)),
-			new ReportRow(_hostSkipLabel, alone ? null : PlayPage.HostSkipName(setup, setup.HostSkip)), .. RuleRows.Of(setup),
-			new ReportRow(_consolationLabel, setup.SkipsCost ? Consolation(setup) : null),
+			new ReportRow(_hostSkipLabel, alone ? null : RuleNames.HostSkipName(setup, setup.HostSkip)),
+			.. RuleRows.Of(setup), new ReportRow(_consolationLabel, setup.SkipsCost ? Consolation(setup) : null),
 			new ReportRow(_rerollsLabel, alone && setup.RandomPlaylist ? Count(setup.Rerolls) : null),
-			new ReportRow("Pause at Finish", setup.HasOthers ? null : PlayPage.FinishPauseName(setup.FinishPause)),
+			new ReportRow("Pause at Finish", setup.HasOthers ? null : RuleNames.FinishPauseName(setup.FinishPause)),
 			new ReportRow("ATH Pause", setup.PauseAllowed ? "Allowed" : "Never"),
 		];
 	}
@@ -147,7 +147,7 @@ public static class SetupChanges
 
 		if (setup.VoteSkipMinutes > 0)
 		{
-			limits.Add($"after {PlayPage.MinutesName(setup.VoteSkipMinutes)}");
+			limits.Add($"after {RuleNames.MinutesName(setup.VoteSkipMinutes)}");
 		}
 
 		return limits.Count == 0 ? "any time" : string.Join(", ", limits);

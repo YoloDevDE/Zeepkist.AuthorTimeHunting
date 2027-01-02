@@ -191,8 +191,15 @@ public class AthMenu : IZeepGUIDrawer
 		UiTheme.Read(gui);
 		ToggleOnKey(gui);
 
-		if (!Visible || Plugin.Instance.Services.Recap.CoversMenu || Plugin.Instance.Services.ResumePrompt.Visible)
+		if (!Visible)
 		{
+			return;
+		}
+
+		if (Plugin.Instance.Services.Recap.CoversMenu || Plugin.Instance.Services.ResumePrompt.Visible)
+		{
+			// Something as big as the menu stood in its place, so it is there at once after it.
+			_opening.Settle();
 			return;
 		}
 
@@ -261,6 +268,13 @@ public class AthMenu : IZeepGUIDrawer
 				Enter();
 			}
 		);
+	}
+
+	/// <summary>Opens the menu in the place of a screen as big as it, so it does not fade in.</summary>
+	public void TakeOver()
+	{
+		Visible = true;
+		_opening.Settle();
 	}
 
 	public void Toggle()
