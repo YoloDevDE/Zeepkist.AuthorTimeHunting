@@ -31,7 +31,7 @@
             The beta's version, the same as the newest beta-* tag. A released ATH installed beside it wins, so unsubscribe
             that one to test. Remove before the v3.1.1 tag.
         -->
-        <MinVerVersionOverride>2.20.13</MinVerVersionOverride>
+        <MinVerVersionOverride>2.20.14</MinVerVersionOverride>
 
         <!-- Required for file:line stack traces -->
         <DebugSymbols>true</DebugSymbols>
