@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -33,13 +34,16 @@ public static class DuelRows
 	/// <summary>Clock, lead, attempts, best time.</summary>
 	private static readonly float[] _numberColumns = [0.28f, 0.2f, 0.17f, 0.35f];
 
-	/// <summary><paramref name="budgetMs" /> is the time a whole timeline stands for.</summary>
-	public static void Draw(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int budgetMs)
+	/// <summary>
+	///     <paramref name="budgetMs" /> is the time a whole timeline stands for. Compact tucks away the rank, the level and the
+	///     cards.
+	/// </summary>
+	public static void Draw(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int budgetMs, HudFolds folds)
 	{
 		for (int i = 0; i < entries.Count; i++)
 		{
 			gui.AddSpacing(i == 0 ? 0f : gui.GetRowHeight() * _gapRows);
-			DrawPlayer(gui, entries[i], rules, budgetMs);
+			DrawPlayer(gui, entries[i], rules, budgetMs, folds);
 		}
 	}
 
@@ -50,6 +54,21 @@ public static class DuelRows
 
 		DuelBadges.DrawName(gui, name, entry, 0f);
 		DuelBadges.DrawLives(gui, lives, entry, rules.LifeCount);
+	}
+
+	/// <summary>What they do on which level, and the cards they have in play.</summary>
+	private static void DrawLevel(ImGui gui, DuelEntry entry)
+	{
+		float size = gui.Style.Layout.TextSize * _lineSize;
+
+		DuelBadges.DrawValue(gui, UiMetrics.Row(gui, _lineRows), entry.ActivityIcon, entry.LevelName, entry.ActivityColor, size);
+
+		if (entry.Cards.Count == 0)
+		{
+			return;
+		}
+
+		DuelBadges.DrawCards(gui, UiMetrics.Row(gui, _lineRows), entry, size);
 	}
 
 	/// <summary>The clocks stand right under each other, so the players' time is easy to compare.</summary>
@@ -85,11 +104,9 @@ public static class DuelRows
 		);
 	}
 
-	private static void DrawPlayer(ImGui gui, DuelEntry entry, RunSettings rules, int budgetMs)
+	private static void DrawPlayer(ImGui gui, DuelEntry entry, RunSettings rules, int budgetMs, HudFolds folds)
 	{
-		float size = gui.Style.Layout.TextSize;
-
-		UiText.Draw(gui, entry.RankText, entry.RankColor, UiMetrics.Row(gui, _rankRows), size, 0f);
+		folds.Draw(gui, $"Rank of {entry.Name}", () => DrawRank(gui, entry));
 		DrawHead(gui, UiMetrics.Row(gui, _nameRows), entry, rules);
 		UiWidgets.Timeline(gui, UiMetrics.Row(gui, _barRows), entry.TimelineOf(rules, budgetMs), _minuteMs / budgetMs);
 
@@ -99,20 +116,11 @@ public static class DuelRows
 		DuelBadges.DrawTargets(gui, targets, entry, rules);
 		DuelBadges.DrawSkips(gui, skips, entry, rules);
 		DrawNumbers(gui, UiMetrics.Row(gui, _lineRows), entry, rules);
-		DuelBadges.DrawValue(
-			gui,
-			UiMetrics.Row(gui, _lineRows),
-			entry.ActivityIcon,
-			entry.LevelName,
-			entry.ActivityColor,
-			size * _lineSize
-		);
+		folds.Draw(gui, $"Level of {entry.Name}", () => DrawLevel(gui, entry));
+	}
 
-		if (entry.Cards.Count == 0)
-		{
-			return;
-		}
-
-		DuelBadges.DrawCards(gui, UiMetrics.Row(gui, _lineRows), entry, size * _lineSize);
+	private static void DrawRank(ImGui gui, DuelEntry entry)
+	{
+		UiText.Draw(gui, entry.RankText, entry.RankColor, UiMetrics.Row(gui, _rankRows), gui.Style.Layout.TextSize, 0f);
 	}
 }

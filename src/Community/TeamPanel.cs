@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Hud;
-using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
@@ -75,9 +74,6 @@ public class TeamPanel : HudBlock
 
 	public override HudWindow Window => Plugin.Instance.MyConfig.TeamPanelWindow;
 
-	/// <summary>It has nothing to tuck away.</summary>
-	protected override LevelCardLayout Layout => LevelCardLayout.Full;
-
 	/// <summary>The lobby's hunt, or a made-up one in the HUD Editor. Null without either.</summary>
 	private CommunityMessage Message => _watch.Message ?? Sample();
 
@@ -102,13 +98,15 @@ public class TeamPanel : HudBlock
 		return Plugin.Instance.MyConfig.ShowTeamPanel.Value && Message != null;
 	}
 
+	/// <summary>Compact leaves what the next level waits for and the player's own row.</summary>
 	protected override void DrawRows(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		CommunityMessage message = Message;
 
-		DrawHead(gui, message);
-		UiWidgets.Rule(gui);
-		DrawTitles(gui, message);
+		Folds.Draw(gui, _heading, () => DrawHead(gui, message));
+		DrawNews(gui, message);
+		Folds.Draw(gui, "Rule", () => UiWidgets.Rule(gui));
+		Folds.Draw(gui, "Titles", () => DrawTitles(gui, message));
 		DrawPlayers(gui, message);
 	}
 
@@ -273,10 +271,7 @@ public class TeamPanel : HudBlock
 		return time > 0f ? TimeFormatter.FormatTime(time) : _noTime;
 	}
 
-	/// <summary>
-	///     The panel's name and the medals the lobby took, over how many players have the level's and what the next level
-	///     waits for.
-	/// </summary>
+	/// <summary>The panel's name and the medals the lobby took.</summary>
 	private void DrawHead(ImGui gui, CommunityMessage message)
 	{
 		float size = gui.Style.Layout.TextSize;
@@ -284,13 +279,19 @@ public class TeamPanel : HudBlock
 		ImRect top = Row(gui);
 		ImRect words = top.TakeRight(UiText.Width(gui, count, size) + 1f, gui.Style.Layout.InnerSpacing, out ImRect rest);
 		ImRect medal = rest.TakeRight(top.H, gui.Style.Layout.InnerSpacing, out ImRect title);
-		ImRect bottom = Row(gui);
 
 		UiWidgets.Heading(gui, title, _heading);
 		UiWidgets.Medal(gui, medal, _medals.Of(message.Goal), Color.Style.Text.Default);
 		UiText.Right(gui, count, Color.Style.Text.Strong, words, size);
-		UiText.Left(gui, message.IsOver ? message.Result : HaveIt(message), Color.Style.Text.Muted, bottom);
-		DrawStatus(gui, message, bottom);
+	}
+
+	/// <summary>How many players have the level's medal, and what the next level waits for.</summary>
+	private void DrawNews(ImGui gui, CommunityMessage message)
+	{
+		ImRect row = Row(gui);
+
+		UiText.Left(gui, message.IsOver ? message.Result : HaveIt(message), Color.Style.Text.Muted, row);
+		DrawStatus(gui, message, row);
 	}
 
 	/// <summary>
@@ -340,7 +341,7 @@ public class TeamPanel : HudBlock
 
 		for (int i = 0; i < Mathf.Min(_maxRows, players.Count); i++)
 		{
-			DrawPlayer(gui, message, players[i], i + 1);
+			DrawRanked(gui, message, players[i], i + 1);
 		}
 
 		if (localRank < _maxRows)
@@ -348,8 +349,20 @@ public class TeamPanel : HudBlock
 			return;
 		}
 
-		UiWidgets.Rule(gui);
+		Folds.Draw(gui, "Rule over the player", () => UiWidgets.Rule(gui));
 		DrawPlayer(gui, message, players[localRank], localRank + 1);
+	}
+
+	/// <summary>A row of the list, which Compact tucks away unless it is the player's own.</summary>
+	private void DrawRanked(ImGui gui, CommunityMessage message, TeamRow player, int rank)
+	{
+		if (player.IsLocal)
+		{
+			DrawPlayer(gui, message, player, rank);
+			return;
+		}
+
+		Folds.Draw(gui, $"Rank {rank}", () => DrawPlayer(gui, message, player, rank));
 	}
 
 	/// <summary>The end, a pause, the snipe window in red, or the time to the next level; nothing when none of them runs.</summary>

@@ -37,13 +37,6 @@ public static class HudWindowEditor
 	/// <summary>How tall a group's heading is, in rows.</summary>
 	private const float _groupRows = 1f;
 
-	private static readonly LevelCardLayout[] _cardLayouts =
-	[
-		LevelCardLayout.Auto, LevelCardLayout.Full, LevelCardLayout.Compact,
-	];
-
-	private static readonly LevelCardLayout[] _medalsLayouts = [LevelCardLayout.Full, LevelCardLayout.Compact];
-
 	private static readonly CardOrientation[] _orientations =
 	[
 		CardOrientation.Auto, CardOrientation.Horizontal, CardOrientation.Vertical, CardOrientation.UnderHuntBar,
@@ -137,13 +130,13 @@ public static class HudWindowEditor
 		UiFields.Resettable(gui, PlaceEntries(window), () => DrawPlace(gui, target, window));
 		DrawScale(gui, target);
 		UiFields.Resettable(gui, [window.Opacity], () => UiFields.Slider(gui, "Opacity", window.Opacity, 5, 0, 100, "%"));
+		DrawCompact(gui, window.CompactWhileDriving);
 
 		switch (target)
 		{
 			case HudTarget.RunBar:
 				Group(gui, "Content");
 				Check(gui, "Rule Code", config.ShowRunBarCode);
-				Check(gui, "Compact While Driving", config.CompactRunBar);
 				break;
 			case HudTarget.LevelCard:
 				DrawLevelCard(gui, config);
@@ -238,16 +231,16 @@ public static class HudWindowEditor
 
 		ConfigEntryBase[] own = target switch
 		{
-			HudTarget.RunBar => [config.ShowRunBarCode, config.CompactRunBar],
+			HudTarget.RunBar => [config.ShowRunBarCode],
 			HudTarget.LevelCard =>
 			[
-				config.LevelCardLayout, config.LevelCardOrientation, config.ShowLevelCardName, config.ShowLevelCardAuthor,
-				config.ShowLevelCardAge, config.ShowLevelCardThumbnail, config.ShowLevelCardAttempts,
-				config.LevelCardMirrorHorizontal, config.LevelCardMirrorVertical,
+				config.LevelCardOrientation, config.ShowLevelCardName, config.ShowLevelCardAuthor, config.ShowLevelCardAge,
+				config.ShowLevelCardThumbnail, config.ShowLevelCardAttempts, config.LevelCardMirrorHorizontal,
+				config.LevelCardMirrorVertical,
 			],
 			HudTarget.Medals =>
 			[
-				config.MedalsLayout, config.LevelCardMedals, config.MedalLabels, config.MedalColors, config.MedalTimes,
+				config.LevelCardMedals, config.MedalLabels, config.MedalColors, config.MedalTimes,
 				config.MedalsMirrorHorizontal, config.MedalsMirrorVertical,
 			],
 			HudTarget.TeamPanel => [],
@@ -397,6 +390,21 @@ public static class HudWindowEditor
 		return mode == MedalColorMode.Color ? "Medal Colors" : "White and Gray";
 	}
 
+	/// <summary>Turned on, the HUD shows for a moment what it looks like.</summary>
+	private static void DrawCompact(ImGui gui, ConfigEntry<bool> compact)
+	{
+		bool before = compact.Value;
+
+		Check(gui, "Compact While Driving", compact);
+
+		if (before || !compact.Value)
+		{
+			return;
+		}
+
+		Plugin.Instance.Services.HudElements.PreviewCompact();
+	}
+
 	private static void DrawFont(ImGui gui, ConfigEntry<int> font)
 	{
 		UiFields.Resettable(gui, [font], () => UiFields.Slider(gui, "Font", font, 5, _minPercent, _maxPercent, "%"));
@@ -405,7 +413,6 @@ public static class HudWindowEditor
 	private static void DrawLevelCard(ImGui gui, PluginConfig config)
 	{
 		Group(gui, "Content");
-		Choice(gui, "Layout", config.LevelCardLayout, _cardLayouts, layout => layout.ToString());
 		Choice(gui, "Orientation", config.LevelCardOrientation, _orientations, NameOf);
 		Check(gui, "Name", config.ShowLevelCardName);
 		Check(gui, "Author", config.ShowLevelCardAuthor);
@@ -432,7 +439,6 @@ public static class HudWindowEditor
 		Choice(gui, "Medal Name", config.MedalLabels, _medalLabels, LabelModeName);
 		Choice(gui, "Numbers", config.MedalTimes, _medalTimes, TimeModeName);
 		Choice(gui, "Colors", config.MedalColors, _medalColors, ColorModeName);
-		Choice(gui, "Size", config.MedalsLayout, _medalsLayouts, layout => layout.ToString());
 		DrawMirror(gui, config.MedalsMirrorHorizontal, config.MedalsMirrorVertical);
 	}
 

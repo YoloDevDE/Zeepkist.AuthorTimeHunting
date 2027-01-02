@@ -53,37 +53,38 @@ public class SplitsPanel : HudBlock
 
 	public override HudWindow Window => Plugin.Instance.MyConfig.SplitsWindow;
 
-	/// <summary>It has nothing to tuck away.</summary>
-	protected override LevelCardLayout Layout => LevelCardLayout.Full;
-
 	public override bool Shows(RunHudView view)
 	{
 		return view != null && Plugin.Instance.MyConfig.Splits.Value;
 	}
 
-	/// <summary>The column heads, then the checkpoints the row mode picks, the finish under a rule where it shows.</summary>
+	/// <summary>
+	///     The column heads, then the checkpoints the row mode picks, the finish under a rule where it shows. Compact leaves the
+	///     column heads, the checkpoint driven last and the one driven at.
+	/// </summary>
 	protected override void DrawRows(ImGui gui, RunHudView view, AthCtx ctx)
 	{
 		SplitRowMode rows = Plugin.Instance.MyConfig.SplitRows.Value;
 
-		DrawHeading(gui, _heading);
-
 		if (rows == SplitRowMode.None)
 		{
+			DrawHeading(gui, _heading);
 			return;
 		}
+
+		Folds.Draw(gui, _heading, () => DrawHeading(gui, _heading));
 
 		IReadOnlyList<SplitRow> splits = Rows(ctx);
 		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns = Columns(Mode());
 		float scale = rows == SplitRowMode.Last ? _lastScale : 1f;
 		float[] widths = Widths(gui, columns, scale);
 
-		bool flipped = Flipped();
+		int current = Mathf.Min(Driven(ctx), splits.Count - 1);
 		List<int> shown = Shown(rows, splits.Count - 1, Driven(ctx));
 
 		DrawHeader(gui, columns, widths);
 
-		if (flipped)
+		if (Flipped())
 		{
 			shown.Reverse();
 		}
@@ -92,9 +93,13 @@ public class SplitsPanel : HudBlock
 		{
 			bool finish = index == splits.Count - 1 && rows != SplitRowMode.Last;
 
-			DrawRule(gui, finish && !flipped);
-			DrawRow(gui, splits[index], columns, widths, scale);
-			DrawRule(gui, finish && flipped);
+			if (index == current || index == current - 1)
+			{
+				DrawCheckpoint(gui, splits[index], columns, widths, scale, finish);
+				continue;
+			}
+
+			Folds.Draw(gui, $"Checkpoint {index}", () => DrawCheckpoint(gui, splits[index], columns, widths, scale, finish));
 		}
 	}
 
@@ -158,6 +163,21 @@ public class SplitsPanel : HudBlock
 		{
 			columns[column].Draw(gui, Cell(gui, row, widths, column), split);
 		}
+	}
+
+	/// <summary>A checkpoint's row, the finish with its rule.</summary>
+	private static void DrawCheckpoint(
+		ImGui gui,
+		SplitRow split,
+		List<(string Header, string Widest, Action<ImGui, ImRect, SplitRow> Draw)> columns,
+		float[] widths,
+		float scale,
+		bool finish
+	)
+	{
+		DrawRule(gui, finish && !Flipped());
+		DrawRow(gui, split, columns, widths, scale);
+		DrawRule(gui, finish && Flipped());
 	}
 
 	private static void DrawDelta(ImGui gui, ImRect cell, SplitRow split)

@@ -22,6 +22,9 @@ public abstract class HudBlock : HudElement
 	{
 	}
 
+	/// <summary>What Compact tucks away goes through here, everything else stays.</summary>
+	protected HudFolds Folds { get; } = new();
+
 	protected static void DrawHeading(ImGui gui, string heading)
 	{
 		UiWidgets.Heading(gui, UiMetrics.Row(gui, 1f), heading);
@@ -37,6 +40,7 @@ public abstract class HudBlock : HudElement
 	{
 		float pad = Pad(gui);
 
+		Folds.Shown = 1f - Compact;
 		gui.Canvas.PushClipRect(rect);
 		gui.Layout.Push(ImAxis.Vertical, rect.WithPadding(pad));
 

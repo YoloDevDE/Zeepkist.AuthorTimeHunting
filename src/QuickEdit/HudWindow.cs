@@ -24,6 +24,7 @@ public class HudWindow
 		ConfigEntry<int> scale,
 		ConfigEntry<int> font,
 		ConfigEntry<int> opacity,
+		ConfigEntry<bool> compactWhileDriving,
 		ConfigEntry<int> priority,
 		ConfigEntry<int> width,
 		ConfigEntry<int> height
@@ -38,6 +39,7 @@ public class HudWindow
 		Scale = scale;
 		Font = font;
 		Opacity = opacity;
+		CompactWhileDriving = compactWhileDriving;
 		Priority = priority;
 		Width = width;
 		Height = height;
@@ -62,6 +64,9 @@ public class HudWindow
 
 	public ConfigEntry<int> Opacity { get; }
 
+	/// <summary>Whether the window tucks away what matters less while an attempt is being driven.</summary>
+	public ConfigEntry<bool> CompactWhileDriving { get; }
+
 	/// <summary>Where the window goes among the others in its place, 1 first; null for one that never shares a place.</summary>
 	public ConfigEntry<int> Priority { get; }
 
@@ -75,7 +80,10 @@ public class HudWindow
 	{
 		get
 		{
-			ConfigEntryBase[] placed = [Layout, Vertical, Horizontal, OffsetX, OffsetY, Scale, Font, Opacity];
+			ConfigEntryBase[] placed =
+			[
+				Layout, Vertical, Horizontal, OffsetX, OffsetY, Scale, Font, Opacity, CompactWhileDriving,
+			];
 
 			if (Priority == null)
 			{

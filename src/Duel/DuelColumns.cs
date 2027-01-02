@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
+using AuthorTimeHunting.Hud;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
 using Imui.Controls;
@@ -43,39 +44,31 @@ public static class DuelColumns
 	/// <summary>The room between two columns that belongs to the "vs", in rows.</summary>
 	private const float _versusRows = 0.9f;
 
-	/// <summary><paramref name="budgetMs" /> is the time a whole timeline stands for.</summary>
-	public static void Draw(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int budgetMs)
+	/// <summary>
+	///     <paramref name="budgetMs" /> is the time a whole timeline stands for. Compact tucks away the ranks, the skips and
+	///     everything under the clocks.
+	/// </summary>
+	public static void Draw(ImGui gui, IReadOnlyList<DuelEntry> entries, RunSettings rules, int budgetMs, HudFolds folds)
 	{
 		float size = gui.Style.Layout.TextSize;
 
-		DrawLine(gui, entries, _rankRows, size, entry => entry.RankText, entry => entry.RankColor);
+		folds.Draw(
+			gui,
+			"Ranks",
+			() => DrawLine(gui, entries, _rankRows, size, entry => entry.RankText, entry => entry.RankColor)
+		);
 		DrawNames(gui, entries);
 		gui.AddSpacing(UiMetrics.Gap(gui));
 		DrawBars(gui, entries, rules, budgetMs);
 		gui.AddSpacing(UiMetrics.Gap(gui));
 		DrawTargets(gui, entries, rules);
 		DrawLives(gui, entries, rules.LifeCount);
-		DrawSkips(gui, entries, rules);
+		folds.Draw(gui, "Skips", () => DrawSkips(gui, entries, rules));
 		gui.AddSpacing(UiMetrics.Gap(gui));
 
 		DrawLine(gui, entries, _nameRows, size * _clockSize, entry => entry.TimeOn(rules), _ => Color.Style.Text.Strong);
 		DrawLine(gui, entries, _lineRows, size, entry => entry.LeadOn(rules), _ => Color.Style.Status.Positive);
-
-		size *= _lineSize;
-		DrawLine(gui, entries, _lineRows, size, entry => entry.LevelName, _ => Color.Style.Text.LevelName);
-		DrawCells(gui, entries, (cell, entry) => DrawAttempt(gui, cell, entry, size));
-		DrawCells(
-			gui,
-			entries,
-			(cell, entry) => DuelBadges.DrawValue(gui, cell, UiIcon.Trophy, entry.BestTime, Color.Style.Text.Default, size)
-		);
-
-		if (entries.All(entry => entry.Cards.Count == 0))
-		{
-			return;
-		}
-
-		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawCards(gui, cell, entry, size));
+		folds.Draw(gui, "Level", () => DrawLevel(gui, entries, size * _lineSize));
 	}
 
 	/// <summary>What they do right now, and the number of their attempt.</summary>
@@ -110,6 +103,25 @@ public static class DuelColumns
 		{
 			draw(UiWidgets.CardColumn(gui, row, i, entries.Count), entries[i]);
 		}
+	}
+
+	/// <summary>The level they are on, what they do there, their best time on it and the cards they have in play.</summary>
+	private static void DrawLevel(ImGui gui, IReadOnlyList<DuelEntry> entries, float size)
+	{
+		DrawLine(gui, entries, _lineRows, size, entry => entry.LevelName, _ => Color.Style.Text.LevelName);
+		DrawCells(gui, entries, (cell, entry) => DrawAttempt(gui, cell, entry, size));
+		DrawCells(
+			gui,
+			entries,
+			(cell, entry) => DuelBadges.DrawValue(gui, cell, UiIcon.Trophy, entry.BestTime, Color.Style.Text.Default, size)
+		);
+
+		if (entries.All(entry => entry.Cards.Count == 0))
+		{
+			return;
+		}
+
+		DrawCells(gui, entries, (cell, entry) => DuelBadges.DrawCards(gui, cell, entry, size));
 	}
 
 	/// <summary>The same line for every player, each in the middle of their column.</summary>

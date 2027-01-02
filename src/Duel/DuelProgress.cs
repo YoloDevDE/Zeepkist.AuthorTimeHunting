@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Linq;
 using AuthorTimeHunting.Gamemodes;
 using AuthorTimeHunting.Hud;
-using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.Service;
@@ -31,9 +30,6 @@ public class DuelProgress(DuelService duel) : HudBlock("ATH Duel Progress", HudT
 	private List<DuelEntry> _entries;
 
 	public override HudWindow Window => Plugin.Instance.MyConfig.DuelProgressWindow;
-
-	/// <summary>It has nothing to tuck away.</summary>
-	protected override LevelCardLayout Layout => LevelCardLayout.Full;
 
 	/// <summary>Whether the HUD Editor or the Animation Test shows this element and no duel is there to show it on.</summary>
 	private bool Samples
@@ -74,11 +70,11 @@ public class DuelProgress(DuelService duel) : HudBlock("ATH Duel Progress", HudT
 
 		if (Plugin.Instance.MyConfig.DuelProgressLayout.Value == DuelLayout.Vertical)
 		{
-			DuelColumns.Draw(gui, _entries, rules, budget);
+			DuelColumns.Draw(gui, _entries, rules, budget, Folds);
 			return;
 		}
 
-		DuelRows.Draw(gui, _entries, rules, budget);
+		DuelRows.Draw(gui, _entries, rules, budget, Folds);
 	}
 
 	protected override float RowsWidth(ImGui gui)

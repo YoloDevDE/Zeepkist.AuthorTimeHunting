@@ -1,5 +1,4 @@
 using System;
-using AuthorTimeHunting.LevelCard;
 using AuthorTimeHunting.QuickEdit;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.States.Ath;
@@ -54,9 +53,6 @@ public abstract class HudElement
 	/// <summary>Its place, size and opacity as the player set them.</summary>
 	public abstract HudWindow Window { get; }
 
-	/// <summary>When it is Compact: always, never, or on Auto while an attempt is being driven.</summary>
-	protected abstract LevelCardLayout Layout { get; }
-
 	/// <summary>How far it is toward Compact this frame, eased: 0 all out, 1 tucked away.</summary>
 	protected float Compact => UiMotion.Ease(_compact);
 
@@ -95,10 +91,10 @@ public abstract class HudElement
 		}
 	}
 
-	/// <summary>Moves on toward what its layout asks for, or back.</summary>
+	/// <summary>Tucks away a little more while an attempt is being driven and its settings want that, or comes back out.</summary>
 	public void Follow(bool driving)
 	{
-		bool wanted = Layout == LevelCardLayout.Compact || (Layout == LevelCardLayout.Auto && driving);
+		bool wanted = driving && Window.CompactWhileDriving.Value;
 
 		_compact = Mathf.MoveTowards(_compact, wanted ? 1f : 0f, Time.unscaledDeltaTime / _compactSeconds);
 	}

@@ -61,8 +61,6 @@ public class MedalsCard : HudBlock
 
 	public override HudWindow Window => Plugin.Instance.MyConfig.MedalsWindow;
 
-	protected override LevelCardLayout Layout => Plugin.Instance.MyConfig.MedalsLayout.Value;
-
 	public override bool Shows(RunHudView view)
 	{
 		return view != null && Plugin.Instance.MyConfig.ShowLevelCardMedals.Value;

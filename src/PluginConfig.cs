@@ -54,6 +54,11 @@ public class PluginConfig
 
 	public const int MaxSplitsCheckpoints = 20;
 
+	/// <summary>Values the Level Card Layout and the Medals Layout had.</summary>
+	private const string _autoLayout = "Auto";
+
+	private const string _compactLayout = "Compact";
+
 	/// <summary>The "Run" in a setting's name at the start of its line in the file, never one in a value or a description.</summary>
 	private static readonly Regex _oldKey = new(
 		@"(?<=^(?:Show )?)Run(?= Bar [^=\r\n]*=)|(?<=^Save Playlist on )Run(?= End =)|^Run(?= Over (?:Enabled|Volume) =)",
@@ -450,7 +455,7 @@ public class PluginConfig
 			"HUD",
 			"Show Level Card Attempts",
 			true,
-			"Your last attempts on the level in a list, with their times. With the Auto layout it slides in while you drive."
+			"Your last attempts on the level in a list, with their times. With Compact While Driving it slides in while you drive."
 		);
 
 		LevelCardOrientation = config.Bind(
@@ -496,6 +501,13 @@ public class PluginConfig
 			RunBarScale,
 			RunBarFont,
 			RunBarOpacity,
+			BindCompact(
+				config,
+				"Hunt Bar",
+				false,
+				"the clock, the timeline and, unless it is vertical, the rule code. Messages still slide out, and moving the " +
+				"mouse brings everything back"
+			),
 			null,
 			null,
 			null
@@ -508,9 +520,30 @@ public class PluginConfig
 			"theme you picked in ZeepSDK."
 		);
 		Theme = config.Bind("HUD", "HUD Theme", ZeepStyle.Orange, "The theme ATH is drawn in while Theme Override is on.");
-		LevelCardWindow = BindWindow(config, "Level Card", HudLayout.Corner, HudVertical.Top, HudHorizontal.Right);
-		MedalsWindow = BindWindow(config, "Medals", HudLayout.Corner, HudVertical.Top, HudHorizontal.Right);
-		SplitsWindow = BindWindow(config, "Splits", HudLayout.Corner, HudVertical.Top, HudHorizontal.Right);
+		LevelCardWindow = BindWindow(
+			config,
+			"Level Card",
+			HudLayout.Corner,
+			HudVertical.Top,
+			HudHorizontal.Right,
+			BindCompact(config, "Level Card", true, "its words, without the level's picture and your last attempts")
+		);
+		MedalsWindow = BindWindow(
+			config,
+			"Medals",
+			HudLayout.Corner,
+			HudVertical.Top,
+			HudHorizontal.Right,
+			BindCompact(config, "Medals", false, "the medals with their times, without the gap to them")
+		);
+		SplitsWindow = BindWindow(
+			config,
+			"Splits",
+			HudLayout.Corner,
+			HudVertical.Top,
+			HudHorizontal.Right,
+			BindCompact(config, "Splits", false, "your last checkpoint and the next one")
+		);
 		LevelCardMirrorHorizontal = BindMirror(
 			config,
 			"Level Card",
@@ -599,14 +632,6 @@ public class PluginConfig
 			"In the Vertical layout it stands under the clock and only comes out with them."
 		);
 
-		CompactRunBar = config.Bind(
-			"HUD",
-			"Hunt Bar Compact While Driving",
-			false,
-			"While you drive, the Hunt Bar is only the clock, the timeline and, unless it is vertical, the rule code. Everything " +
-			"else comes back when you respawn, reach the finish or move the mouse. Messages still slide out."
-		);
-
 		ShowLevelCard = config.Bind(
 			"HUD",
 			"Show Level Card",
@@ -631,7 +656,14 @@ public class PluginConfig
 			"for. The menu bar's ATH > HUD switches it too."
 		);
 
-		TeamPanelWindow = BindWindow(config, "Team Panel", HudLayout.Vertical, HudVertical.Middle, HudHorizontal.Left);
+		TeamPanelWindow = BindWindow(
+			config,
+			"Team Panel",
+			HudLayout.Vertical,
+			HudVertical.Middle,
+			HudHorizontal.Left,
+			BindCompact(config, "Team Panel", false, "your own row and what the next level waits for")
+		);
 
 		ShowDuelProgress = config.Bind(
 			"HUD",
@@ -648,7 +680,14 @@ public class PluginConfig
 			"timelines running to the right."
 		);
 
-		DuelProgressWindow = BindWindow(config, "Duel Progress", HudLayout.Vertical, HudVertical.Middle, HudHorizontal.Left);
+		DuelProgressWindow = BindWindow(
+			config,
+			"Duel Progress",
+			HudLayout.Vertical,
+			HudVertical.Middle,
+			HudHorizontal.Left,
+			BindCompact(config, "Duel Progress", false, "the names, the timelines, the medals, the lives and the clocks")
+		);
 
 		ShowGameLevelName = config.Bind(
 			"HUD",
@@ -674,27 +713,6 @@ public class PluginConfig
 			false,
 			"Medals in the live ranking have short names: AT instead of Author Time, WR instead of World Record."
 		);
-
-		LevelCardLayout = config.Bind(
-			"HUD",
-			"Level Card Layout",
-			LevelCard.LevelCardLayout.Auto,
-			"How much the Level Card shows. Full: the level's picture and your last attempts. Compact: both tucked away. Auto: Full " +
-			"while you stand, after a respawn too, and Compact once you have been driving for a moment."
-		);
-
-		MedalsLayout = config.Bind(
-			"HUD",
-			"Medals Layout",
-			LevelCard.LevelCardLayout.Full,
-			"Full: everything picked under Numbers. Compact: narrower, without the gap while the time shows."
-		);
-
-		// The Medals have no Auto any more: one saved with it shows Full.
-		if (MedalsLayout.Value == LevelCard.LevelCardLayout.Auto)
-		{
-			MedalsLayout.Value = LevelCard.LevelCardLayout.Full;
-		}
 
 		HuntLobby = config.Bind(
 			"Community",
@@ -930,10 +948,6 @@ public class PluginConfig
 
 	public ConfigEntry<MedalTimeMode> MedalTimes { get; }
 
-	public ConfigEntry<LevelCardLayout> LevelCardLayout { get; }
-
-	public ConfigEntry<LevelCardLayout> MedalsLayout { get; }
-
 	public ConfigEntry<MirrorMode> LevelCardMirrorHorizontal { get; }
 
 	public ConfigEntry<MirrorMode> LevelCardMirrorVertical { get; }
@@ -983,8 +997,6 @@ public class PluginConfig
 	public ConfigEntry<bool> ShowRunBar { get; }
 
 	public ConfigEntry<bool> ShowRunBarCode { get; }
-
-	public ConfigEntry<bool> CompactRunBar { get; }
 
 	public ConfigEntry<bool> ShowLevelCard { get; }
 
@@ -1040,6 +1052,17 @@ public class PluginConfig
 		return _sounds[sound];
 	}
 
+	/// <summary><paramref name="left" /> is what the element still shows while driving.</summary>
+	private static ConfigEntry<bool> BindCompact(ConfigFile config, string name, bool on, string left)
+	{
+		return config.Bind(
+			"HUD",
+			$"{name} Compact While Driving",
+			on,
+			$"While you drive, the {name} is only {left}. The rest comes back when you respawn or reach the finish."
+		);
+	}
+
 	/// <summary>Whether a window reads as its mirror image along one axis; Auto follows its place.</summary>
 	private static ConfigEntry<MirrorMode> BindMirror(ConfigFile config, string name, string axis, string mirrored)
 	{
@@ -1057,7 +1080,14 @@ public class PluginConfig
 	///     A HUD element's settings, under its name: its place, by default <paramref name="shape" />, <paramref name="row" /> and
 	///     <paramref name="column" />, its offsets, its Scale and Font, its Width and Height and its Opacity.
 	/// </summary>
-	private static HudWindow BindWindow(ConfigFile config, string name, HudLayout shape, HudVertical row, HudHorizontal column)
+	private static HudWindow BindWindow(
+		ConfigFile config,
+		string name,
+		HudLayout shape,
+		HudVertical row,
+		HudHorizontal column,
+		ConfigEntry<bool> compact
+	)
 	{
 		ConfigEntry<HudLayout> layout = config.Bind(
 			"HUD",
@@ -1128,6 +1158,7 @@ public class PluginConfig
 			SizeSetting(config, $"{name} Scale", $"How big the whole {name} is, its text included"),
 			SizeSetting(config, $"{name} Font", $"How big the {name}'s text is, its rows keeping their size"),
 			opacity,
+			compact,
 			priority,
 			StretchSetting(config, $"{name} Width", $"How wide the {name} is, its text keeping its size"),
 			StretchSetting(config, $"{name} Height", $"How tall the {name} is, its text keeping its size")
@@ -1553,28 +1584,56 @@ public class PluginConfig
 		);
 	}
 
-	/// <summary>Reads a switch that is gone and takes it out of the file. <paramref name="missing" /> when it is not there.</summary>
-	private static bool TakeOldSwitch(ConfigFile config, string section, string key, bool missing)
+	/// <summary>Reads a setting that is gone and takes it out of the file. <paramref name="missing" /> when it is not there.</summary>
+	private static T TakeOld<T>(ConfigFile config, string section, string key, T missing)
 	{
-		ConfigEntry<bool> old = config.Bind(section, key, missing);
-		bool on = old.Value;
+		ConfigEntry<T> old = config.Bind(section, key, missing);
+		T value = old.Value;
 
 		config.Remove(old.Definition);
 
-		return on;
+		return value;
+	}
+
+	/// <summary>
+	///     The layouts Auto, Full and Compact of the Level Card and the Medals became Compact While Driving. What was always Compact
+	///     has the parts it left out turned off instead.
+	/// </summary>
+	private void TakeOverLayouts(ConfigFile config)
+	{
+		string card = TakeOld(config, "HUD", "Level Card Layout", _autoLayout);
+		string medals = TakeOld(config, "HUD", "Medals Layout", _autoLayout);
+
+		if (card != _autoLayout)
+		{
+			LevelCardWindow.CompactWhileDriving.Value = false;
+		}
+
+		if (card == _compactLayout)
+		{
+			ShowLevelCardThumbnail.Value = false;
+			ShowLevelCardAttempts.Value = false;
+		}
+
+		if (medals == _compactLayout && MedalTimes.Value == MedalTimeMode.TimeAndDelta)
+		{
+			MedalTimes.Value = MedalTimeMode.Time;
+		}
 	}
 
 	/// <summary>What was turned off in the switches of 3.0.1 stays off in the settings that replaced them.</summary>
 	private void TakeOverOldSettings(ConfigFile config)
 	{
-		if (!TakeOldSwitch(config, "General", "Quick Reset", true))
+		if (!TakeOld(config, "General", "Quick Reset", true))
 		{
 			Autoskip.Value = AutoskipMode.Disabled;
 		}
 
-		if (TakeOldSwitch(config, "Developer", "Debug Logs", false))
+		if (TakeOld(config, "Developer", "Debug Logs", false))
 		{
 			LogLevel.Value = AthLogLevel.Debug;
 		}
+
+		TakeOverLayouts(config);
 	}
 }

@@ -784,8 +784,10 @@ public class RunOverlay : IZeepGUIDrawer
 		bool overPills = (layout == HudLayout.Vertical && _column.MouseOver) ||
 		                 (layout == HudLayout.Horizontal && _row.MouseOver);
 		bool used = _pointer.Active() || _mouseOverWindow || _mouseOverArm || overPills || view.Over;
-		bool wanted = Pose == RunBarPose.Live ? used : Pose == RunBarPose.Controls;
-		bool driving = config.CompactRunBar.Value && !wanted && VoteMessage.Out <= 0f && IsDriving(run, view);
+		bool compact = config.RunBarWindow.CompactWhileDriving.Value;
+		bool previews = compact && Plugin.Instance.Services.HudElements.PreviewsCompact;
+		bool wanted = Pose == RunBarPose.Live ? used && !previews : Pose == RunBarPose.Controls;
+		bool driving = previews || (compact && !wanted && VoteMessage.Out <= 0f && IsDriving(run, view));
 		bool tucks = Pose == RunBarPose.Live ? driving : Pose == RunBarPose.Compact;
 
 		_compact = Mathf.MoveTowards(_compact, tucks ? 1f : 0f, Time.unscaledDeltaTime / _compactSeconds);

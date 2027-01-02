@@ -42,8 +42,6 @@ public class LevelCard : HudElement
 
 	public override HudWindow Window => Plugin.Instance.MyConfig.LevelCardWindow;
 
-	protected override LevelCardLayout Layout => Plugin.Instance.MyConfig.LevelCardLayout.Value;
-
 	/// <summary>Between the Hunt Bar and the race, moving along with what slides out of that bar.</summary>
 	public override ImRect? Dock(ImGui gui, Vector2 size)
 	{

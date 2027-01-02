@@ -58,6 +58,7 @@ headings, lead with the big one, keep the internals out of it.
 - **Medal hunts** - change the target on the Author Time Hunt's card to hunt any other medal. The old medal hunts are under Legacy, and their codes still work.
 - **Rules of a gamemode** - on the Play page they stand beside the trophies now, so the card has room for Quick Edit.
 - **Width and Height** - the Level Card, Medals, Splits and Team Panel can be made only wider or only taller.
+- **Compact While Driving** - every ATH window on the HUD has this switch now, not just the Hunt Bar. While you drive, a window shows only what you need, and the rest comes back when you respawn or reach the finish. Turn it on in the HUD Editor and the HUD shows you for a moment what it looks like.
 - **Messages on the Hunt Bar** - they slide out of a drawer between the clock and the Hunt Controls, and the clock keeps its size.
 - **Closing the game** - ATH no longer writes an error into the log when it shuts down.
 - **Several playlists** - a Playlist Hunt takes as many of your playlists as you like, one after the other.
