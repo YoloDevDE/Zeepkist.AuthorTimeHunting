@@ -131,6 +131,8 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private readonly MedalArt _medals;
 
+	private readonly UiPagePush _push = new();
+
 	private readonly UiFadeIn _resultFade = new(0f);
 
 	/// <summary>The levels and their details, the way the ATH Menu's recap draws them.</summary>
@@ -141,11 +143,9 @@ public class RecapOverlay : IZeepGUIDrawer
 
 	private readonly UiFadeIn _rulesFade = new(0.3f);
 
-	private readonly UiTabs _tabs = new();
-
-	private readonly UiPagePush _push = new();
-
 	private readonly HudSounds _sounds;
+
+	private readonly UiTabs _tabs = new();
 
 	private readonly UiFadeIn _timeFade = new(0.15f);
 
@@ -163,15 +163,18 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// <summary>The stage or the area just changed: its first widget takes the focus.</summary>
 	private bool _focusPage;
 
+	private LobbyRecapView _heldLobby;
+
 	/// <summary>
 	///     The recap that was up when a past run was shared or shown from the history, and its run, to put back after
 	///     it. Both null when none was.
 	/// </summary>
 	private RunReportView _heldReport;
 
-	private LobbyRecapView _heldLobby;
-
 	private IHuntRun _heldRun;
+
+	/// <summary>The player hosts the multiplayer hunt of the recap, or did until it closed by itself.</summary>
+	private bool _hosted;
 
 	/// <summary>The whole lobby after a hunt with others, or null. It is the recap's first page then.</summary>
 	private LobbyRecapView _lobby;
@@ -184,13 +187,13 @@ public class RecapOverlay : IZeepGUIDrawer
 	/// </summary>
 	private bool _newBest;
 
+	/// <summary>When the recap came up, which the lock on closing it counts from.</summary>
+	private float _openedAt;
+
 	/// <summary>Whether the player's own page was open already, so it only comes in piece by piece the first time.</summary>
 	private bool _ownSeen;
 
 	private RecapPage _page;
-
-	/// <summary>When the recap came up, which the lock on closing it counts from.</summary>
-	private float _openedAt;
 
 	/// <summary>The frame a past run's recap closed in: the key that closed it must not reach the menu under it.</summary>
 	private int _pastClosed = -1;
@@ -204,9 +207,6 @@ public class RecapOverlay : IZeepGUIDrawer
 	private RunReportView _report;
 
 	private IHuntRun _run;
-
-	/// <summary>The player hosts the multiplayer hunt of the recap, or did until it closed by itself.</summary>
-	private bool _hosted;
 
 	/// <summary>Where the overview was drawn last, in screen pixels from the bottom left.</summary>
 	private RectInt _shareCard;

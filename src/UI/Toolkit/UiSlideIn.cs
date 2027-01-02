@@ -17,11 +17,11 @@ public class UiSlideIn
 	/// <summary>How far to the side the drawing starts, in rows.</summary>
 	private const float _rows = 1.5f;
 
-	/// <summary>Where this frame's drawing started in Imui's vertex buffer.</summary>
-	private int _firstVertex;
-
 	/// <summary>Whether it comes from the left.</summary>
 	private bool _back;
+
+	/// <summary>Where this frame's drawing started in Imui's vertex buffer.</summary>
+	private int _firstVertex;
 
 	private float _progress = 1f;
 

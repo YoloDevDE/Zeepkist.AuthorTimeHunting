@@ -195,7 +195,8 @@ public class StateMasterConnectingToServer : MasterState
 
 		if (_purpose == LobbyPurpose.Reconnect)
 		{
-			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.CommunityRun.LeftLobbyId, _purpose));
+			Controller.TransitionTo(new StateMasterJoiningLobby(AthMaster, AthMaster.Services.CommunityRun.LeftLobbyId,
+				_purpose));
 			return;
 		}
 

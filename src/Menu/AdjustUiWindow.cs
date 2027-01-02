@@ -53,13 +53,13 @@ public class AdjustUiWindow : IZeepGUIDrawer
 	/// <summary>How tall the content came out last frame; the window is sized to it.</summary>
 	private float _contentHeight;
 
+	private bool _elementsShown;
+
 	/// <summary>The changes since the window opened, for Undo and Redo.</summary>
 	private HudHistory _history;
 
 	/// <summary>The hunt on the HUD before the HUD Editor took its place, and whether its bar and card showed.</summary>
 	private IHuntRun _hunt;
-
-	private bool _elementsShown;
 
 	/// <summary>Whether the window is folded down to one button, so the HUD behind it can be seen.</summary>
 	private bool _minimized;

@@ -141,11 +141,11 @@ public class AthMenu : IZeepGUIDrawer
 	/// <summary>B left the page: the next frame puts the focus back on the page's row of the rail.</summary>
 	private bool _refocusRail;
 
-	/// <summary>The page or card on screen last frame, so a new one slides in.</summary>
-	private string _shownPage;
-
 	/// <summary>The <see cref="Depth" /> of the page on screen last frame, so the way back slides in from the other side.</summary>
 	private int _shownDepth;
+
+	/// <summary>The page or card on screen last frame, so a new one slides in.</summary>
+	private string _shownPage;
 
 	public AthMenu(AthImage background, AthImage pattern, ResultsScreen recap)
 	{

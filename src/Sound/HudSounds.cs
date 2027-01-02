@@ -550,8 +550,6 @@ public class HudSounds : IDisposable
 	/// <summary>What plays each sound, for <see cref="Preview" />.</summary>
 	private readonly Dictionary<AthSound, Action> _previews;
 
-	private FMOD.Sound _gong;
-
 	private FMOD.Sound _alert;
 
 	private FMOD.Sound _author;
@@ -563,22 +561,27 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _clockLow;
 
-	private FMOD.Sound _clockwork;
+	private FMOD.Sound _clockPause;
 
 	private FMOD.Sound _clockStart;
 
 	private FMOD.Sound _clockStop;
 
-	private FMOD.Sound _clockPause;
-
-	private FMOD.Sound _finalAttempt;
-
-	private FMOD.Sound _heart;
+	private FMOD.Sound _clockwork;
 
 	private FMOD.Sound _commonReveal;
 
 	/// <summary>Where the beeps are played, through <see cref="_softener" />.</summary>
 	private ChannelGroup _countdown;
+
+	/// <summary>When one of the last ten seconds was heard last. The next one is a second later.</summary>
+	private float _countedAt = float.NegativeInfinity;
+
+	private FMOD.Sound _criticalSkip;
+
+	private FMOD.Sound _epicReveal;
+
+	private FMOD.Sound _finalAttempt;
 
 	/// <summary>Where overtime starts, through <see cref="_finaleSoftener" /> and <see cref="_finaleLimiter" />.</summary>
 	private ChannelGroup _finale;
@@ -587,15 +590,15 @@ public class HudSounds : IDisposable
 
 	private DSP _finaleSoftener;
 
-	private FMOD.Sound _criticalSkip;
-
-	private FMOD.Sound _epicReveal;
-
 	private FMOD.Sound _freeSkip;
 
 	private FMOD.Sound _gold;
 
+	private FMOD.Sound _gong;
+
 	private FMOD.Sound _halfTime;
+
+	private FMOD.Sound _heart;
 
 	private FMOD.Sound _lastSkip;
 
@@ -635,13 +638,13 @@ public class HudSounds : IDisposable
 
 	private FMOD.Sound _rareReveal;
 
+	private DSP _reverb;
+
 	private FMOD.Sound _rivalMatchPoint;
 
 	private FMOD.Sound _rivalMedal;
 
 	private FMOD.Sound _rivalOut;
-
-	private DSP _reverb;
 
 	/// <summary>The low-pass that takes the rasp off the beep.</summary>
 	private DSP _softener;
@@ -665,9 +668,6 @@ public class HudSounds : IDisposable
 	private FMOD.Sound _warHorn;
 
 	private FMOD.Sound _warning;
-
-	/// <summary>When one of the last ten seconds was heard last. The next one is a second later.</summary>
-	private float _countedAt = float.NegativeInfinity;
 
 	public HudSounds()
 	{

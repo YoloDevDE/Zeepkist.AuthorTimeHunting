@@ -1,3 +1,4 @@
+using System;
 using AuthorTimeHunting.RunBar;
 using AuthorTimeHunting.UI.Toolkit;
 using AuthorTimeHunting.Util;
@@ -60,6 +61,6 @@ public static class EffortRow
 
 	private static string[] Parts(string value)
 	{
-		return value.Split([_of], System.StringSplitOptions.None);
+		return value.Split([_of], StringSplitOptions.None);
 	}
 }

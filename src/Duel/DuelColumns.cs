@@ -10,7 +10,10 @@ using UnityEngine;
 
 namespace AuthorTimeHunting.Duel;
 
-/// <summary>The vertical Duel Progress: "Timo vs Akane" side by side, each with the Hunt Bar's timeline standing up and their state under it.</summary>
+/// <summary>
+///     The vertical Duel Progress: "Timo vs Akane" side by side, each with the Hunt Bar's timeline standing up and their state
+///     under it.
+/// </summary>
 public static class DuelColumns
 {
 	private const string _versus = "vs";

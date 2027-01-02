@@ -117,9 +117,6 @@ public class RaceTimeDisplay : IDisposable
 
 	private readonly FinishVerdict _verdict = new();
 
-	/// <summary>Whether the game's race results took the finish's place. They end with a respawn.</summary>
-	private bool _dismissed;
-
 	/// <summary>The attempt being started, taken during the countdown so the number holds while it fades.</summary>
 	private int _attempt;
 
@@ -130,6 +127,9 @@ public class RaceTimeDisplay : IDisposable
 	private int _celebratedAttempt;
 
 	private Level _celebratedLevel;
+
+	/// <summary>Whether the game's race results took the finish's place. They end with a respawn.</summary>
+	private bool _dismissed;
 
 	/// <summary>Whether this level already had gold when this attempt started.</summary>
 	private bool _goldOwned;
@@ -151,14 +151,14 @@ public class RaceTimeDisplay : IDisposable
 	/// <summary>Whether this attempt has already been told the author time is behind it.</summary>
 	private bool _missedAuthor;
 
-	/// <summary>Whether this start was already announced as the level's last attempt.</summary>
-	private bool _warnedOfLast;
-
 	/// <summary>Whether the player respawned since the last finish, which takes it off the screen.</summary>
 	private bool _spawned;
 
 	/// <summary>Whether the label took the medal sprites. If it did not, the two letters stand in.</summary>
 	private bool _sprites;
+
+	/// <summary>Whether this start was already announced as the level's last attempt.</summary>
+	private bool _warnedOfLast;
 
 	public RaceTimeDisplay(HudSounds sounds, AthImage worldRecord)
 	{

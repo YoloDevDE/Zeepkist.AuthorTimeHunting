@@ -51,10 +51,12 @@ public class CommunityRun : IHuntRun
 	/// <summary>The longest gap in the messages of a hunt that still goes on.</summary>
 	private static readonly TimeSpan _gapTime = TimeSpan.FromSeconds(10);
 
+	private readonly ClockClicks _clicks;
+
+	private readonly Heartbeat _heartbeat = new();
+
 	/// <summary>The name of everyone seen in the hunt, by Steam id, for a new host to know who has left.</summary>
 	private readonly Dictionary<ulong, string> _names = new();
-
-	private readonly ClockClicks _clicks;
 
 	private readonly ModServices _services;
 
@@ -63,11 +65,11 @@ public class CommunityRun : IHuntRun
 
 	private int _brokenBefore;
 
-	/// <summary>The level a guest last fetched ahead, so each is asked for once.</summary>
-	private string _fetchedUid;
-
 	/// <summary>Brings up the recap once the hunt is over, or null before that and after it.</summary>
 	private RecapCountdown _countdown;
+
+	/// <summary>The level a guest last fetched ahead, so each is asked for once.</summary>
+	private string _fetchedUid;
 
 	private int _freeSkipsBefore;
 
@@ -82,28 +84,27 @@ public class CommunityRun : IHuntRun
 	/// <summary>Half the hunt's time by the host's rules, or 0 without a clock and once half time was announced.</summary>
 	private double _halfTimeMs;
 
-	private readonly Heartbeat _heartbeat = new();
+	private DateTime _keptAt;
 
 	/// <summary>The whole second each countdown last beeped on, so each beep sounds once.</summary>
 	private int _lastClockBeep = int.MaxValue;
 
-	/// <summary>The quarter second of the clock's last minute that ticked last.</summary>
-	private int _lastClockTick = int.MaxValue;
-
 	/// <summary>The hunt's clock last frame. 0 before the first, so nobody who joins late hears of half time.</summary>
 	private double _lastClockMs;
 
+	/// <summary>The quarter second of the clock's last minute that ticked last.</summary>
+	private int _lastClockTick = int.MaxValue;
+
 	private int _lastSnipeBeep = int.MaxValue;
-
-	private DateTime _keptAt;
-
-	/// <summary>Since when the hunt's message is missed, and whether the player stayed in the lobby without it: then the hunt is over there.</summary>
-	private DateTime _leftAt;
-
-	private bool _stayed;
 
 	/// <summary>The run put aside when the hunt's message went, to carry on with if the hunt comes back.</summary>
 	private AthCtx _left;
+
+	/// <summary>
+	///     Since when the hunt's message is missed, and whether the player stayed in the lobby without it: then the hunt is over
+	///     there.
+	/// </summary>
+	private DateTime _leftAt;
 
 	/// <summary>The level whose skip was noted, so each sounds once.</summary>
 	private Level _leftLevel;
@@ -142,6 +143,8 @@ public class CommunityRun : IHuntRun
 
 	/// <summary>The host's rules out of that code, or null while they are not known.</summary>
 	private RunSettings _rules;
+
+	private bool _stayed;
 
 	/// <summary>The player became the lobby's host and takes the hunt over once a level is raced.</summary>
 	private bool _takesOver;
@@ -256,17 +259,6 @@ public class CommunityRun : IHuntRun
 		Hunt?.TogglePause();
 	}
 
-	/// <summary>Continue in the pause menu lets the lobby's clock run again, if the player hosts the hunt and paused it.</summary>
-	public void EndPause()
-	{
-		if (Hunt?.Ctx.Paused != true)
-		{
-			return;
-		}
-
-		Hunt.TogglePause();
-	}
-
 	public void ReopenRecap()
 	{
 		if (_services.Recap.Visible && !_services.Recap.ShowsPast)
@@ -276,6 +268,17 @@ public class CommunityRun : IHuntRun
 
 		_services.Recap.Show(this, Report(), !Ctx.RecapShown, LobbyPage());
 		Ctx.RecapShown = true;
+	}
+
+	/// <summary>Continue in the pause menu lets the lobby's clock run again, if the player hosts the hunt and paused it.</summary>
+	public void EndPause()
+	{
+		if (Hunt?.Ctx.Paused != true)
+		{
+			return;
+		}
+
+		Hunt.TogglePause();
 	}
 
 	private LobbyLevelView Lobby(CommunityMessage message)

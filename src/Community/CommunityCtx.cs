@@ -60,6 +60,9 @@ public class CommunityCtx
 	/// <summary>The level being raced and what the level pool knew of it, for the medal any time earns on it.</summary>
 	private LevelItem _drawn;
 
+	/// <summary>When the hunt whose clock ran out ends, on <see cref="LevelPlayed" />. Null while the clock runs.</summary>
+	private TimeSpan? _endsAt;
+
 	private LevelScriptableObject _level;
 
 	/// <summary>How long the level had run under the last host, on a hunt taken over.</summary>
@@ -69,9 +72,6 @@ public class CommunityCtx
 
 	/// <summary>The last host's ATH did not say what the skips cost before this player took over.</summary>
 	private bool _lostUnknown;
-
-	/// <summary>When the hunt whose clock ran out ends, on <see cref="LevelPlayed" />. Null while the clock runs.</summary>
-	private TimeSpan? _endsAt;
 
 	private int _penaltyMs;
 

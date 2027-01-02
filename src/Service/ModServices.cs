@@ -44,6 +44,8 @@ public class ModServices
 
 	private const int _retryMilliseconds = 5000;
 
+	private readonly ControllerLock _controllerLock;
+
 	/// <summary>While an ATH screen has the controller, the game's own hotkeys do nothing.</summary>
 	private readonly IDisposable _defaultOff;
 
@@ -53,15 +55,13 @@ public class ModServices
 	/// <summary>While an ATH screen has the controller, its buttons are read - even mid-race, where the game turns them off.</summary>
 	private readonly IDisposable _menuOn;
 
+	private readonly MenuPointer _menuPointer;
+
 	/// <summary>While an ATH screen has the controller, the online buttons - chat and leaderboard - do nothing.</summary>
 	private readonly IDisposable _onlineOff;
 
 	/// <summary>While an ATH screen has the controller, the spectator camera stays where it is.</summary>
 	private readonly IDisposable _spectateOff;
-
-	private readonly ControllerLock _controllerLock;
-
-	private readonly MenuPointer _menuPointer;
 
 	/// <summary>The last frame ATH had the keys, from <see cref="NoteKeys" />.</summary>
 	private int _hadKeysAt = -1;

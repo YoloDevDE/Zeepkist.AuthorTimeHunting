@@ -65,11 +65,11 @@ public class DuelLobbyOverlay(DuelService duel) : IZeepGUIDrawer
 	/// <summary>The most players the host's list shows.</summary>
 	private const int _shownGuests = 8;
 
-	/// <summary>The check of the picked one, name, state.</summary>
-	private static readonly float[] _guestColumns = [0.08f, 0.54f, 0.38f];
-
 	/// <summary>How much of a row its check takes.</summary>
 	private const float _checkShare = 0.7f;
+
+	/// <summary>The check of the picked one, name, state.</summary>
+	private static readonly float[] _guestColumns = [0.08f, 0.54f, 0.38f];
 
 	private static readonly string _title = UiScreen.Spaced("DUEL LOBBY");
 

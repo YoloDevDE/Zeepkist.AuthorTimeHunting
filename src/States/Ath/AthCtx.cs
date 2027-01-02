@@ -27,6 +27,9 @@ public class AthCtx
 	/// <summary>How long a hunt that is over stays on the HUD before it closes by itself, in seconds.</summary>
 	private const int _closingSeconds = 60;
 
+	/// <summary>When the hunt, which is over, closes by itself. Null before, and in a duel, which goes back to its lobby.</summary>
+	private DateTime? _closesAt;
+
 	/// <summary>Half time sounds once a run, even if a time bonus lifts the clock back over the half.</summary>
 	private bool _halfTimeAnnounced;
 
@@ -35,9 +38,6 @@ public class AthCtx
 
 	/// <summary>The whole second of the last countdown beep, so each one sounds once.</summary>
 	private int _lastCountdownSecond = int.MaxValue;
-
-	/// <summary>When the hunt, which is over, closes by itself. Null before, and in a duel, which goes back to its lobby.</summary>
-	private DateTime? _closesAt;
 
 	/// <summary>When the break on now started.</summary>
 	private DateTime _pausedAt;

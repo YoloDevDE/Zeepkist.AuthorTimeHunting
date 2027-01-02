@@ -41,7 +41,10 @@ public class FinishPanel(ModServices services) : IZeepGUIDrawer
 
 	private const float _gapRows = 0.9f;
 
-	/// <summary>How tall the headline, the line under it, a time's row and the gap over the first one are, and the room a check takes, in rows.</summary>
+	/// <summary>
+	///     How tall the headline, the line under it, a time's row and the gap over the first one are, and the room a check takes,
+	///     in rows.
+	/// </summary>
 	private const float _headlineRows = 1.7f;
 
 	private const float _lineRows = 1.5f;

@@ -16,9 +16,6 @@ public class SampleDuel
 {
 	public const string Opponent = "Opponent";
 
-	/// <summary>The opponent's made-up chat color.</summary>
-	public static readonly Color32 OpponentColor = new(255, 150, 70, 255);
-
 	/// <summary>How many targets win it.</summary>
 	public const int EndTargets = 5;
 
@@ -27,13 +24,16 @@ public class SampleDuel
 	/// <summary>The opponent has lost one already.</summary>
 	private const int _rivalLives = _lives - 1;
 
+	private const int _gainedMs = 60000;
+
+	/// <summary>The opponent's made-up chat color.</summary>
+	public static readonly Color32 OpponentColor = new(255, 150, 70, 255);
+
 	/// <summary>The rules it is played by.</summary>
 	public static readonly RunSettings Rules = new()
 	{
 		Duel = true, DurationMs = 900000, EndTargets = EndTargets, Lives = _lives
 	};
-
-	private const int _gainedMs = 60000;
 
 	private bool _gone;
 

@@ -137,12 +137,6 @@ public class Level
 		StartTime = EndTime - Carried;
 	}
 
-	/// <summary>The lobby is still on the level, so its time runs on.</summary>
-	public void ReopenShared()
-	{
-		EndTime = default;
-	}
-
 	public string LevelUid { get; }
 
 	public ulong WorkshopId { get; }
@@ -457,6 +451,12 @@ public class Level
 	///     included, not only the time spent driving.
 	/// </summary>
 	public bool Shared { get; set; }
+
+	/// <summary>The lobby is still on the level, so its time runs on.</summary>
+	public void ReopenShared()
+	{
+		EndTime = default;
+	}
 
 	/// <summary>The medal a run of <paramref name="time" /> earns on this level.</summary>
 	public LevelStatus MedalFor(double time)

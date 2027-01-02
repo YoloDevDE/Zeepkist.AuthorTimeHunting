@@ -11,7 +11,8 @@ namespace AuthorTimeHunting.Duel;
 
 /// <summary>
 ///     The levels of a duel on its recap: each level with its picture on the left, then both players mirrored,
-///     with the gap between their times in the middle. Under them the time of both as two timelines, so it is easy to see who was where.
+///     with the gap between their times in the middle. Under them the time of both as two timelines, so it is easy to see who was
+///     where.
 /// </summary>
 public class DuelLevelTable(MedalArt medals)
 {

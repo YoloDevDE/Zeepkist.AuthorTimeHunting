@@ -35,13 +35,13 @@ public class HudToolbar : IZeepGUIDrawer
 
 	private bool _mouseOverWindow;
 
+	private ImRect? _place;
+
 	/// <summary>Where the toolbar was drawn last frame, or nothing while it is not there.</summary>
 	private ImRect _rect;
 
 	/// <summary>The element the toolbar is at, and where that was seen last.</summary>
 	private HudTarget _target;
-
-	private ImRect? _place;
 
 	public void OnZeepGUI(ImGui gui)
 	{

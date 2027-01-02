@@ -52,6 +52,8 @@ public class CardOverlay : IZeepGUIDrawer
 
 	private const string _waiting = "Getting the next level ready...";
 
+	private readonly UiFoldedWindow _small = new("ATH Cards Folded", UiIcon.LayersFull, 6.5f);
+
 	private List<HuntCard> _dealt = [];
 
 	private bool _focus;
@@ -80,8 +82,6 @@ public class CardOverlay : IZeepGUIDrawer
 
 	/// <summary>How the levels went that the cards are for.</summary>
 	private string _title;
-
-	private readonly UiFoldedWindow _small = new("ATH Cards Folded", UiIcon.LayersFull, 6.5f);
 
 	public bool Visible => _pick != null;
 

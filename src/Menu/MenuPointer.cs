@@ -1,7 +1,6 @@
 using System;
 using AuthorTimeHunting.Service;
 using AuthorTimeHunting.Util;
-using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace AuthorTimeHunting.Menu;

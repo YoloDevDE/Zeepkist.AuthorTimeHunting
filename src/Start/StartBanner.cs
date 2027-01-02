@@ -12,7 +12,8 @@ namespace AuthorTimeHunting.Start;
 
 /// <summary>
 ///     The Start Banner: a copy of the game's "Round ending :)" text, in the same place and type, that shows the
-///     attempt, which level it is on and the start lights while a level starts, each with a setting of its own. A level's last attempt turns
+///     attempt, which level it is on and the start lights while a level starts, each with a setting of its own. A level's last
+///     attempt turns
 ///     red.
 /// </summary>
 public class StartBanner
@@ -95,13 +96,13 @@ public class StartBanner
 
 	private string _lampGlyph;
 
-	/// <summary>When the banner came up, or below 0 while it is hidden.</summary>
-	private float _shownAt = -1f;
-
 	private float _rollStarted;
 
 	/// <summary>The attempt that last rolled in, so each one rolls exactly once.</summary>
 	private int _rolledAttempt;
+
+	/// <summary>When the banner came up, or below 0 while it is hidden.</summary>
+	private float _shownAt = -1f;
 
 	/// <summary>The text on screen, or null before the first one.</summary>
 	public TMP_Text Label => _label;

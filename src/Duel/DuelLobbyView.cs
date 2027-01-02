@@ -4,7 +4,10 @@ using AuthorTimeHunting.Gamemodes;
 
 namespace AuthorTimeHunting.Duel;
 
-/// <summary>What the <see cref="DuelLobbyOverlay" /> shows: the lobby the player hosts for a duel or is invited in, or a made-up one.</summary>
+/// <summary>
+///     What the <see cref="DuelLobbyOverlay" /> shows: the lobby the player hosts for a duel or is invited in, or a made-up
+///     one.
+/// </summary>
 public class DuelLobbyView
 {
 	/// <summary>Whether the player hosts it and picks the opponent.</summary>

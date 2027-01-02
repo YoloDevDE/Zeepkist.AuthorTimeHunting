@@ -21,9 +21,9 @@ public class HudStretch
 	/// <summary>The edges across from the ones held.</summary>
 	private Vector2 _fixed;
 
-	private Vector2 _pressedAt;
-
 	private Vector2Int _offset;
+
+	private Vector2 _pressedAt;
 
 	private Vector2Int _size;
 
@@ -106,7 +106,10 @@ public class HudStretch
 		_tall = false;
 	}
 
-	/// <summary>The size in percent once an edge that was <paramref name="before" /> away from the fixed one is <paramref name="now" /> away.</summary>
+	/// <summary>
+	///     The size in percent once an edge that was <paramref name="before" /> away from the fixed one is <paramref name="now" />
+	///     away.
+	/// </summary>
 	private static int Stretched(int percent, float before, float now)
 	{
 		return Mathf.RoundToInt(percent * Mathf.Max(0f, now / before));

@@ -49,9 +49,6 @@ public class AnimationDeck
 	/// <summary>How long the cards stay up once one is picked, which a hunt fills with the next level's download.</summary>
 	private const int _pickedMilliseconds = 1500;
 
-	private static readonly HudSpot[] _spots =
-		[HudSpot.Timer, HudSpot.LevelCard, HudSpot.Target, HudSpot.Score, HudSpot.Skip, HudSpot.Broken];
-
 	/// <summary>How long the start lights take until they are green.</summary>
 	private const float _startSeconds = 1.9f;
 
@@ -67,6 +64,9 @@ public class AnimationDeck
 
 	/// <summary>How long a Level Summary takes to count its medal and its time in.</summary>
 	private const float _summarySeconds = 4f;
+
+	private static readonly HudSpot[] _spots =
+		[HudSpot.Timer, HudSpot.LevelCard, HudSpot.Target, HudSpot.Score, HudSpot.Skip, HudSpot.Broken];
 
 	private readonly ModServices _services;
 

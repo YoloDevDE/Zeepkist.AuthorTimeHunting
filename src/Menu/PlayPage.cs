@@ -235,9 +235,6 @@ public class PlayPage
 	/// <summary>The picked levels last put into the setup, so they are copied in once, not every frame.</summary>
 	private PlaylistSaveJSON _appliedPlaylist;
 
-	/// <summary>Where the quick edit sat last frame, so B knows the focus was in it.</summary>
-	private ImRect _quickArea;
-
 	/// <summary>The category whose modes the third column lists, by its group's id. Null until drawn.</summary>
 	private string _category;
 
@@ -253,11 +250,11 @@ public class PlayPage
 	/// <summary>Why the code typed last was not used, or null.</summary>
 	private string _codeError;
 
-	/// <summary>What the player changed in the setup since it opened, null before that.</summary>
-	private SetupHistory _history;
-
 	/// <summary>Right was pressed on a gamemode: the next frame puts the focus on its Play.</summary>
 	private bool _focusPlay;
+
+	/// <summary>What the player changed in the setup since it opened, null before that.</summary>
+	private SetupHistory _history;
 
 	/// <summary>The kind whose categories the second column lists. Null until drawn.</summary>
 	private PlayKind? _kind;
@@ -265,8 +262,14 @@ public class PlayPage
 	/// <summary>Where the mode column sat last frame, so B knows the focus was on a mode.</summary>
 	private ImRect _modeColumn;
 
+	/// <summary>The gamemode whose card the page opens on, or null for the card of its category.</summary>
+	private Gamemode _opensOn;
+
 	/// <summary>A click picked the shown gamemode, so pointing at another one does not change the card.</summary>
 	private bool _pinned;
+
+	/// <summary>Where the quick edit sat last frame, so B knows the focus was in it.</summary>
+	private ImRect _quickArea;
 
 	/// <summary>B left the modes, or A pressed a kind: the next frame puts the focus on the selected category.</summary>
 	private bool _refocusCategory;
@@ -291,9 +294,6 @@ public class PlayPage
 
 	/// <summary>The setup's code the field was last filled with, so a changed setup fills it again.</summary>
 	private string _shownCode;
-
-	/// <summary>The gamemode whose card the page opens on, or null for the card of its category.</summary>
-	private Gamemode _opensOn;
 
 	/// <summary>A playlist mode was pressed, so the playlist picked next starts it.</summary>
 	private bool _startAfterPick;

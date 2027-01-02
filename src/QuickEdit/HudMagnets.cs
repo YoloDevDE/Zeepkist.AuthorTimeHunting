@@ -84,7 +84,7 @@ public class HudMagnets
 		}
 
 		bool onBar = config.RunBarLayout.Value == HudLayout.Horizontal && config.RunBarVertical.Value == vertical
-		             && config.RunBarHorizontal.Value == horizontal;
+		                                                               && config.RunBarHorizontal.Value == horizontal;
 
 		if (onBar)
 		{

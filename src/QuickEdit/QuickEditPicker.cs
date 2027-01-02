@@ -27,6 +27,8 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 	private readonly HudMagnets _magnets = new();
 
+	private readonly HudStretch _stretch = new();
+
 	/// <summary>Whether the held element was pulled, not only clicked: a click must not drop it on a place.</summary>
 	private bool _dragged;
 
@@ -41,8 +43,6 @@ public class QuickEditPicker : IZeepGUIDrawer
 
 	/// <summary>What a drag moved the offsets by that did not make a whole pixel yet.</summary>
 	private Vector2 _rest;
-
-	private readonly HudStretch _stretch = new();
 
 	private Dictionary<HudTarget, ImRect> _shown = new();
 

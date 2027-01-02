@@ -13,7 +13,8 @@ namespace AuthorTimeHunting.Recap;
 
 /// <summary>
 ///     The Level Summary in multiplayer: the level with its stamp, then the lobby one row after another, the fastest
-///     last and bigger, each medal pressed on like a stamp. Under them the hunt's clock, and small what the player did and what comes
+///     last and bigger, each medal pressed on like a stamp. Under them the hunt's clock, and small what the player did and what
+///     comes
 ///     next.
 /// </summary>
 public class LobbySummary

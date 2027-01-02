@@ -119,7 +119,8 @@ public class LevelSummaryView
 	/// <summary>
 	///     A player's level in a Community Medal Hunt: their own level, under the team's medals, golds and penalties
 	///     and the hunt's clock as its server message has them, and the counts from before the level:
-	///     <paramref name="gainedBefore" /> is null where the host does not say what time gains gave. Without a message, the player's own run.
+	///     <paramref name="gainedBefore" /> is null where the host does not say what time gains gave. Without a message, the player's
+	///     own run.
 	/// </summary>
 	public static LevelSummaryView FromCommunity(AthCtx ctx, CommunityMessage message, TimeSpan clock,
 		int penaltiesBefore, int freeSkipsBefore, double? gainedBefore)

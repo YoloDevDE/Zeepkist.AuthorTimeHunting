@@ -140,32 +140,6 @@ public class AthController : StateMachineBase, IHuntRun
 		return IsRunOut() ? NextLevelView.Recap() : NextLevelView.From(this);
 	}
 
-	/// <summary>
-	///     Whether the run has nothing left to play: the clock is up, the targets or levels it ends after are in, or
-	///     the playlist is through. A hunt that draws levels never runs out, it just draws another one.
-	/// </summary>
-	public bool IsRunOut()
-	{
-		if (Ctx.IsTimeOver() || Ctx.HasReachedEnd)
-		{
-			return true;
-		}
-
-		if (Ctx.Settings.RandomPlaylist || Ctx.Settings.DrawsAfterPlaylist)
-		{
-			return false;
-		}
-
-		List<OnlineZeeplevel> playlist = ZeepkistNetwork.CurrentLobby.Playlist;
-
-		return Ctx.Settings.PlaylistEnd switch
-		{
-			PlaylistEnd.StartOver => false,
-			PlaylistEnd.Missed => playlist.All(level => Ctx.HasTaken(level.UID)),
-			_ => Ctx.Levels.Count >= playlist.Count
-		};
-	}
-
 	/// <summary>A break while the run is on, back to the race during one. In a duel the opponent has to agree to a break.</summary>
 	public void TogglePause()
 	{
@@ -201,6 +175,32 @@ public class AthController : StateMachineBase, IHuntRun
 			Logger.LogError($"AthController: Could not skip the level: {ex.Message}");
 			RunMessage.Show("Skip Failed", Color.Style.Status.Bad);
 		}
+	}
+
+	/// <summary>
+	///     Whether the run has nothing left to play: the clock is up, the targets or levels it ends after are in, or
+	///     the playlist is through. A hunt that draws levels never runs out, it just draws another one.
+	/// </summary>
+	public bool IsRunOut()
+	{
+		if (Ctx.IsTimeOver() || Ctx.HasReachedEnd)
+		{
+			return true;
+		}
+
+		if (Ctx.Settings.RandomPlaylist || Ctx.Settings.DrawsAfterPlaylist)
+		{
+			return false;
+		}
+
+		List<OnlineZeeplevel> playlist = ZeepkistNetwork.CurrentLobby.Playlist;
+
+		return Ctx.Settings.PlaylistEnd switch
+		{
+			PlaylistEnd.StartOver => false,
+			PlaylistEnd.Missed => playlist.All(level => Ctx.HasTaken(level.UID)),
+			_ => Ctx.Levels.Count >= playlist.Count
+		};
 	}
 
 	/// <summary>

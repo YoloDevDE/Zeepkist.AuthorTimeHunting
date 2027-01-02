@@ -66,10 +66,10 @@ public class PauseMenuButtons
 	/// <summary>The pause menu the buttons were added to. A new scene brings a new one.</summary>
 	private PauseMenuUI _menu;
 
+	private GenericButton _moveHud;
+
 	/// <summary>When the menu opened, in the clock's own terms.</summary>
 	private DateTime _openedAt;
-
-	private GenericButton _moveHud;
 
 	private GenericButton _pause;
 

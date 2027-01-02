@@ -31,14 +31,11 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 	/// <summary>The rows the window is tall before it has measured what it holds.</summary>
 	private const float _fallbackRows = 8f;
 
-	private float _contentHeight;
-
 	private readonly UiFoldedWindow _small = new("ATH Duel Folded", UiIcon.Lightning, 6f);
 
-	private bool _folded;
+	private float _contentHeight;
 
-	/// <summary>What the window was about last frame, so something new unfolds it.</summary>
-	private (DuelPhase Phase, DuelVote Vote, bool Closes) _topic;
+	private bool _folded;
 
 	private bool _mouseOverWindow;
 
@@ -53,6 +50,9 @@ public class DuelPanel(DuelService duel) : IZeepGUIDrawer
 
 	/// <summary>What the window showed last frame, so the focus starts anew on another question.</summary>
 	private DuelPhase _shown;
+
+	/// <summary>What the window was about last frame, so something new unfolds it.</summary>
+	private (DuelPhase Phase, DuelVote Vote, bool Closes) _topic;
 
 	private DuelView _view = new();
 

@@ -11,7 +11,8 @@ using ZeepkistNetworking;
 namespace AuthorTimeHunting.States.Master.States;
 
 /// <summary>
-///     Joins a lobby by its id from the lobby server, for the way back after a duel or into a hunt, or to watch an opponent. ATH leaves it
+///     Joins a lobby by its id from the lobby server, for the way back after a duel or into a hunt, or to watch an opponent. ATH
+///     leaves it
 ///     alone from there.
 /// </summary>
 public class StateMasterJoiningLobby(AthMasterController controller, string lobbyId, LobbyPurpose purpose)

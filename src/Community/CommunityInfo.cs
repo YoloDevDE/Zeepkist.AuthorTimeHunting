@@ -42,7 +42,8 @@ public class CommunityInfo : IDisposable
 	{
 		if (!_ctx.Counts(player.SteamID))
 		{
-			string full = $"{GamemodeRules.Teams(_ctx.Settings)}, no place left. You can drive along, but your times do not count.";
+			string full =
+				$"{GamemodeRules.Teams(_ctx.Settings)}, no place left. You can drive along, but your times do not count.";
 			Whisper(player, ChatTable.Heading(_brand, "HUNT IS FULL", ClockText()) + ChatTable.LineBreak + full);
 			return;
 		}

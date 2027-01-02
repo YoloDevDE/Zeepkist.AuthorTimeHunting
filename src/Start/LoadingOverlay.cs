@@ -183,9 +183,9 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 
 	private readonly UiFadeIn _rulesFade = new(0.6f);
 
-	private readonly UiFadeIn _statusFade = new(1.2f);
-
 	private readonly UiFoldedWindow _small = new("ATH Start Folded", UiIcon.Play, 6f);
+
+	private readonly UiFadeIn _statusFade = new(1.2f);
 
 	private readonly AthImage _thumbnail;
 
@@ -242,11 +242,11 @@ public class LoadingOverlay : IZeepGUIDrawer, IDisposable
 	/// <summary>How often this hunt has drawn its first level anew.</summary>
 	private int _rerollsUsed;
 
-	/// <summary>The made-up hunt the window is only looked at with, or null.</summary>
-	private IHuntRun _sample;
-
 	/// <summary>When the hop along the start page's rules begins.</summary>
 	private float _rulesAt;
+
+	/// <summary>The made-up hunt the window is only looked at with, or null.</summary>
+	private IHuntRun _sample;
 
 	/// <summary>
 	///     Finished once the hunt may go to its first level, or false once Reroll asked for another one. See

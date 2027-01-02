@@ -98,7 +98,7 @@ public static class ChatTable
 	/// <summary>A label with a number in every column behind it.</summary>
 	public static string Numbers(string label, Color32 color, IEnumerable<string> numbers)
 	{
-		IEnumerable<string> columns = numbers.Select((number, index) => At(_numberColumn + (index * _numberStep)) + number);
+		IEnumerable<string> columns = numbers.Select((number, index) => At(_numberColumn + index * _numberStep) + number);
 
 		return CommunityMessage.Tinted(_dim, label) + CommunityMessage.Tinted(color, string.Concat(columns));
 	}

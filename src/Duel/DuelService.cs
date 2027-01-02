@@ -102,10 +102,10 @@ public class DuelService : IDisposable
 	/// <summary>The player's whole hunt once it is over.</summary>
 	private RunRecord _report;
 
-	private float _reportedAt;
-
 	/// <summary>When the player stops waiting for the opponent's whole hunt.</summary>
 	private float _reportDueAt;
+
+	private float _reportedAt;
 
 	private DuelResult _result;
 
@@ -198,12 +198,13 @@ public class DuelService : IDisposable
 		{
 			if (Invite?.Rules == null)
 			{
-				return $"{Invite?.Host.Name} has ATH {Invite?.Version}, you have {MyPluginInfo.PLUGIN_VERSION}. You both need the same one";
+				return
+					$"{Invite?.Host.Name} has ATH {Invite?.Version}, you have {MyPluginInfo.PLUGIN_VERSION}. You both need the same one";
 			}
 
-			return _services.Snapshots.Saved == null
-				? null
-				: "You have an unfinished hunt. Resume or end it in the ATH Menu first";
+			return _services.Snapshots.Saved == null ?
+				null :
+				"You have an unfinished hunt. Resume or end it in the ATH Menu first";
 		}
 	}
 
@@ -789,9 +790,9 @@ public class DuelService : IDisposable
 				OnInviteAnswered(letter.From, message.State);
 				break;
 			case DuelMessageKind.InviteOver when Invite?.Host.SteamId == letter.From:
-				DropInvite(message.Agrees
-					? $"{Invite.Host.Name} started the duel with someone else"
-					: $"{Invite.Host.Name} called the duel off");
+				DropInvite(message.Agrees ?
+					$"{Invite.Host.Name} started the duel with someone else" :
+					$"{Invite.Host.Name} called the duel off");
 				break;
 			case DuelMessageKind.Challenge when rival == null:
 				OnChallenged(letter.From, message);

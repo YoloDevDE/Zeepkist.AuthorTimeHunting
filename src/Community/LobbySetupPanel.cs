@@ -63,14 +63,14 @@ public class LobbySetupPanel : IZeepGUIDrawer
 
 	private bool _mouseOverWindow;
 
-	/// <summary>Where the window was drawn last, which its small button takes the corner of.</summary>
-	private ImRect _rect;
-
 	/// <summary>Whether the question about a new lobby is up, instead of the setup.</summary>
 	private bool _offeringNewLobby;
 
 	/// <summary>Whether the new lobby is for a duel, not for a multiplayer hunt.</summary>
 	private bool _offersDuel;
+
+	/// <summary>Where the window was drawn last, which its small button takes the corner of.</summary>
+	private ImRect _rect;
 
 	private bool _settingUp;
 

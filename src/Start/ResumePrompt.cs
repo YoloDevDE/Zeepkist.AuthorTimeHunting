@@ -418,7 +418,8 @@ public class ResumePrompt : IZeepGUIDrawer
 	}
 
 	/// <summary>
-	///     The ways out on the left, and on the right Resume. All but Decide Later only act once held. Returns what the one pointed at does.
+	///     The ways out on the left, and on the right Resume. All but Decide Later only act once held. Returns what the one pointed at
+	///     does.
 	/// </summary>
 	private string DrawChoices(ImGui gui, ModServices services, ImRect row)
 	{

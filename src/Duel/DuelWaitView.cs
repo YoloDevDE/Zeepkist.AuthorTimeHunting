@@ -37,7 +37,9 @@ public class DuelWaitView
 			Count = end > 0 ? $"{targets} / {end}" : targets.ToString(),
 			Share = Mathf.Clamp01((float)targets / Mathf.Max(1, end > 0 ? end : targets)),
 			Status = StatusOf(duel, rival),
-			CanSpectate = rival.Score.LobbyId != null && !rival.Score.Over && (duel.RivalPlaysOn || !duel.IsOpener || !HasAllTargets(duel)),
+			CanSpectate =
+				rival.Score.LobbyId != null && !rival.Score.Over &&
+				(duel.RivalPlaysOn || !duel.IsOpener || !HasAllTargets(duel)),
 			GoesBack = duel.GoesBack,
 			CanSkip = duel.RivalPlaysOn
 		};
